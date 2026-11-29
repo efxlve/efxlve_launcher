@@ -39,7 +39,7 @@ import { rememberPreferredVersion } from "../../library/store-filter";
 import { openStoreUrl, storeUrlFor } from "../../store/store-view";
 import { applySelectiveInstall, closeSelectiveModal, renderSelectiveModal } from "../../dlc/selective-install";
 import { renderInstallDialog } from "../../install/install-dialog";
-import { gogInstallGame } from "../../../gog";
+import { gogGetGameDetails, gogInstallGame } from "../../../gog";
 import { ensureCopyHealth, epicOpenFolder, fetchAndRenderAchievements, fetchAndRenderRequirements, forgetRaProgress, isCompanionApp, refreshAchievementSummary, renderRequirementsBody, repaintAchievementsTab, repaintDlcsTab, renderDrawerAchievements, steamAchSourceCache, createEmulatorAchievements, useLocalAchievementSource, applyStoreSteamAppId, clearStoreSteamAppIdForGame, useStoreDefinitionSource, achievementSteamAppIdFor } from "../../drawer/drawer-view";
 import { refreshSystemFacts } from "../../drawer/system-tab";
 import { steamSetAchievementSource, steamGetAchievementSource } from "../../../steam";
@@ -56,6 +56,24 @@ import {
   epicListBackups,
   epicStorePageUrlForGame,
 } from "../../../epic";
+
+/**
+ * GOG game pages use the product slug; the numeric id redirects to the home
+ * page. The slug comes from the product API, with a title search as fallback.
+ */
+function openGogStorePage(id: string): void {
+  const cleanId = id.replace(/^gog::/, "");
+  const title = summaryOf(id)?.title || cleanId;
+  const search = () =>
+    void openStoreUrl(`https://www.gog.com/en/games?query=${encodeURIComponent(title)}`, "store");
+  void gogGetGameDetails(cleanId)
+    .then((details) => {
+      const slug = details.slug?.trim();
+      if (slug) void openStoreUrl(`https://www.gog.com/en/game/${slug}`, "store");
+      else search();
+    })
+    .catch(search);
+}
 
 /** Saves the chosen store copy and shows it on the open game page and in the library. */
 function selectGameVersion(appName: string): void {
@@ -175,10 +193,7 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
             : storeUrlFor(source);
           void openStoreUrl(url, "store");
         } else if (id.startsWith("gog::")) {
-          const s = summaryOf(id);
-          const title = s ? s.title : id.slice(5);
-          const url = `https://www.gog.com/en/games?query=${encodeURIComponent(title)}`;
-          void openStoreUrl(url, "store");
+          openGogStorePage(id);
         } else if (id.startsWith("steam::")) {
           // Steam is a first-class storefront in the embedded store view.
           void openStoreUrl(`https://store.steampowered.com/app/${id.slice(7)}`, "store");
@@ -343,8 +358,7 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
     case "open-store-achievements":
       if (id) {
         if (id.startsWith("gog::")) {
-          const cleanId = id.slice(5);
-          void openStoreUrl(`https://www.gog.com/en/game/${cleanId}`, "store");
+          openGogStorePage(id);
         } else {
           const s = summaryOf(id);
           const title = s ? s.title : id;
