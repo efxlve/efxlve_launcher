@@ -1169,7 +1169,10 @@ function ensureOverviewData(s: EpicSummary): void {
           s.description = cleanStoreDescription(details.description);
           paintAboutText(s);
         }
-        if (details.hero_url) {
+        // A saved custom hero outranks the store banner. The details answer
+        // can land after the page painted, and overwriting it here was what
+        // made a freshly picked hero revert to the official GOG art.
+        if (details.hero_url && !S.customHeroes[appName]) {
           // The store answer is cached, the picture behind it must be too: keep
           // both the image and its blurred backdrop on the same cached URL.
           const heroEl = modalRoot.querySelector<HTMLImageElement>(".gp-hero-img");
