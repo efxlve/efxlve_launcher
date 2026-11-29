@@ -20,6 +20,7 @@ import { setEpicGamesRaw, setEpicSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { localizeMessage, t } from "../../i18n";
+import { primeVisibleCovers } from "../library/library-view";
 import {
   epicCachedLibrary,
   epicEnsureBinary,
@@ -102,6 +103,9 @@ export async function refreshEpic(forceSync = false): Promise<void> {
     setEpicGamesRaw(cached.games);
     S.epicPhase = "library";
     if (forceSync) S.epicSyncing = true;
+    // Paint the first grid from the disk image cache; cache misses keep their
+    // store URL and are fetched by the browser as before.
+    await primeVisibleCovers();
     render();
     perfMark("library:epic-cached");
     // Achievement summaries wait until the list finishes. Starting them now

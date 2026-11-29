@@ -8,6 +8,7 @@
 
 import { epicPortrait, getThirdPartyLauncher, requiresThirdPartyLauncher, type EpicAchievementSummary, type EpicSummary } from "../epic";
 import { cachedSteamCover, steamCdnPortrait } from "./steam-art-cache";
+import { cachedImage, IMAGE_COVER_WIDTH } from "./picture-cache";
 import { t } from "../i18n";
 import { FAV_KEY } from "./constants";
 import { icon, epicPlatinumIcon } from "./icons";
@@ -436,8 +437,11 @@ function hashCover(value: string): string {
  */
 export function epicArt(s: EpicSummary): string {
   const key = epicArtKey(s);
-  const mark = (markup: string) =>
-    markup.replace(/^<(img|div)\b/, `<$1 data-cover-art data-cover-key="${key}"`);
+  const mark = (markup: string, source = "") =>
+    markup.replace(
+      /^<(img|div)\b/,
+      `<$1 data-cover-art data-cover-key="${key}"${source.startsWith("http") ? ` data-img-url="${esc(source)}" data-img-width="${IMAGE_COVER_WIDTH}"` : ""}`,
+    );
   const custom = S.customCovers[s.appName];
   if (custom) return mark(`<img src="${esc(custom)}" alt="" decoding="async" />`);
   if (s.appName.startsWith("custom::")) {
@@ -446,26 +450,27 @@ export function epicArt(s: EpicSummary): string {
     if (cover) {
       const fallback = game?.headerUrl || game?.heroUrl;
       const attr = fallback && fallback !== cover ? ` data-art-fallback="${esc(fallback)}"` : "";
-      return mark(`<img src="${esc(cover)}"${attr} alt="" decoding="async" />`);
+      return mark(`<img src="${esc(cachedImage(cover, IMAGE_COVER_WIDTH))}"${attr} alt="" decoding="async" />`, cover);
     }
     return mark(`<div class="pcover">${icon("gamepad-2", 32)}</div>`);
   }
   if (s.appName.startsWith("steam::")) {
-    return mark(steamPortraitImg(s.appName.slice("steam::".length)));
+    const appId = s.appName.slice("steam::".length);
+    return mark(steamPortraitImg(appId), cachedSteamCover(appId) || "");
   }
   const g = rawOf(s.appName);
   let url = g ? epicPortrait(g) : s.cover;
   if (url && url.includes("_product_card_v2_mobile_slider_639.jpg")) {
     const original = url;
     url = url.replace("_product_card_v2_mobile_slider_639.jpg", "_glx_vertical_cover.jpg");
-    return mark(`<img src="${esc(url)}" data-art-fallback="${esc(original)}" alt="" decoding="async" />`);
+    return mark(`<img src="${esc(cachedImage(url, IMAGE_COVER_WIDTH))}" data-art-fallback="${esc(original)}" alt="" decoding="async" />`, url);
   }
   if (url) {
     const steamApp = url.match(/\/apps\/(\d+)\//);
     if (steamApp) {
-      return mark(`<img src="${esc(url)}" data-steam-app="${esc(steamApp[1])}" data-art-step="0" alt="" decoding="async" />`);
+      return mark(`<img src="${esc(cachedImage(url, IMAGE_COVER_WIDTH))}" data-steam-app="${esc(steamApp[1])}" data-art-step="0" alt="" decoding="async" />`, url);
     }
-    return mark(`<img src="${esc(url)}" alt="" decoding="async" />`);
+    return mark(`<img src="${esc(cachedImage(url, IMAGE_COVER_WIDTH))}" alt="" decoding="async" />`, url);
   }
   return mark(`<div class="pcover">${icon("gamepad-2", 32)}</div>`);
 }
@@ -518,7 +523,7 @@ function steamPortraitImg(appId: string): string {
   if (cached === "") return `<div class="pcover">${icon("gamepad-2", 32)}</div>`;
   const src = cached || steamCdnPortrait(appId);
   const step = cached ? "resolved" : "0";
-  return `<img src="${esc(src)}" data-steam-app="${esc(appId)}" data-art-step="${step}" alt="" decoding="async" />`;
+  return `<img src="${esc(cachedImage(src, IMAGE_COVER_WIDTH))}" data-steam-app="${esc(appId)}" data-art-step="${step}" alt="" decoding="async" />`;
 }
 
 /**

@@ -1,4 +1,4 @@
-//! On-disk cache for the pictures the game page paints.
+//! On-disk cache for the pictures the game page and the library paint.
 //!
 //! Every metadata source already caches its answers on disk (IGDB, HLTB, the
 //! critic service, Wikipedia, the store specs), so a game page opens without a
@@ -29,6 +29,10 @@ const MAX_FILE_BYTES: usize = 3 * 1024 * 1024;
 /// How much base64 one call may return in total, so a page with many pictures
 /// cannot hand the WebView hundreds of megabytes at once.
 const MAX_CALL_BYTES: u64 = 24 * 1024 * 1024;
+
+/// A boot-time library read stays smaller than a full page batch: those
+/// pictures are held in memory until the first paint, not discarded after it.
+const MAX_PRIME_BYTES: u64 = 8 * 1024 * 1024;
 
 /// The directory cap, trimmed by age after a download batch.
 const MAX_DIR_BYTES: u64 = 512 * 1024 * 1024;
@@ -154,14 +158,22 @@ async fn write_atomic(dir: &Path, target: &Path, bytes: &[u8]) -> std::io::Resul
     Ok(())
 }
 
-/// Downloads one URL into the cache. `None` means "keep using the network URL".
-/// `max_width` asks for a resized JPEG variant; zero keeps the original bytes.
-async fn cache_one(
-    client: &reqwest::Client,
-    dir: &Path,
-    url: &str,
-    max_width: u32,
-) -> Option<PathBuf> {
+/// The file already on disk for this URL and width, without decoding or
+/// resizing. Used by the boot-time library pass, which must stay a pure read.
+fn read_cached(dir: &Path, url: &str, max_width: u32) -> Option<PathBuf> {
+    let key = cache_key(url);
+    if max_width > 0 {
+        let variant = variant_path(dir, &key, max_width);
+        if variant.is_file() {
+            return Some(variant);
+        }
+    }
+    existing_file(dir, &key)
+}
+
+/// Returns a picture already on disk. `None` means the URL has no cached copy,
+/// not that it cannot be fetched: callers use this to paint before the network.
+async fn cached_one(dir: &Path, url: &str, max_width: u32) -> Option<PathBuf> {
     let key = cache_key(url);
     if max_width > 0 {
         let variant = variant_path(dir, &key, max_width);
@@ -170,19 +182,32 @@ async fn cache_one(
         }
     }
     // An original already on disk is resized locally; no second download.
-    if let Some(original) = existing_file(dir, &key) {
-        if max_width == 0 {
-            return Some(original);
-        }
-        let bytes = tokio::fs::read(&original).await.ok()?;
-        if let Some(resized) = resize_image(&bytes, max_width) {
-            let target = variant_path(dir, &key, max_width);
-            if write_atomic(dir, &target, &resized).await.is_ok() {
-                return Some(target);
-            }
-        }
+    let original = existing_file(dir, &key)?;
+    if max_width == 0 {
         return Some(original);
     }
+    let bytes = tokio::fs::read(&original).await.ok()?;
+    if let Some(resized) = resize_image(&bytes, max_width) {
+        let target = variant_path(dir, &key, max_width);
+        if write_atomic(dir, &target, &resized).await.is_ok() {
+            return Some(target);
+        }
+    }
+    Some(original)
+}
+
+/// Downloads one URL into the cache. `None` means "keep using the network URL".
+/// `max_width` asks for a resized JPEG variant; zero keeps the original bytes.
+async fn cache_one(
+    client: &reqwest::Client,
+    dir: &Path,
+    url: &str,
+    max_width: u32,
+) -> Option<PathBuf> {
+    if let Some(hit) = cached_one(dir, url, max_width).await {
+        return Some(hit);
+    }
+    let key = cache_key(url);
     let response = client.get(url).send().await.ok()?;
     if !response.status().is_success() {
         return None;
@@ -363,6 +388,47 @@ pub async fn cache_images(
     answer
 }
 
+/// The pictures already on disk, without touching the network. The library
+/// paints its first cards from this answer so a slow connection never re-fetches
+/// a cover the user has already seen.
+#[tauri::command]
+pub async fn cached_images(
+    app: AppHandle,
+    urls: Vec<String>,
+    max_width: Option<u32>,
+) -> Vec<CachedImage> {
+    let max_width = max_width.unwrap_or(0).min(4096);
+    let mut answer: Vec<CachedImage> = urls
+        .iter()
+        .map(|url| CachedImage {
+            url: url.clone(),
+            data_url: String::new(),
+        })
+        .collect();
+
+    let Some(dir) = image_dir(&app) else {
+        return answer;
+    };
+
+    let mut carried = 0u64;
+    for (index, url) in urls.iter().enumerate().take(MAX_URLS_PER_CALL) {
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            continue;
+        }
+        if carried >= MAX_PRIME_BYTES {
+            break;
+        }
+        let Some(path) = read_cached(&dir, url, max_width) else {
+            continue;
+        };
+        if let Some(data_url) = file_to_data_url(&path) {
+            carried += data_url.len() as u64;
+            answer[index].data_url = data_url;
+        }
+    }
+    answer
+}
+
 /// How much room the cache takes, for the settings row that manages it.
 #[tauri::command]
 pub async fn image_cache_size(app: AppHandle) -> u64 {
@@ -442,6 +508,24 @@ mod tests {
         assert_eq!(mime_for(Path::new("x.jpg")), "image/jpeg");
         assert_eq!(file_to_data_url(&dir.join("missing.png")), None);
         let _ = std::fs::remove_file(&png);
+    }
+
+    #[tokio::test]
+    async fn a_cached_cover_is_read_without_a_network_client() {
+        let dir = std::env::temp_dir().join(format!(
+            "efxlve-image-cache-cover-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        let url = "https://example.com/cover.jpg";
+        let path = dir.join(format!("{}.jpg", cache_key(url)));
+        std::fs::write(&path, b"cover").expect("write");
+
+        // A width miss still returns the original so the first paint stays local.
+        assert_eq!(read_cached(&dir, url, 480), Some(path.clone()));
+        assert_eq!(cached_one(&dir, url, 0).await, Some(path));
+        assert!(read_cached(&dir, "https://example.com/missing.jpg", 480).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

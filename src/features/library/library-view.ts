@@ -19,6 +19,7 @@ import { collectionMarker, isCollectionIcon } from "../../core/collection-icons"
 import { ensureGameRatingsLoaded, gameRatingOf } from "../../core/game-ratings";
 import { hltbStoryHoursOf } from "../../core/hltb-times";
 import { primeGameScene } from "../../core/game-scene";
+import { IMAGE_COVER_WIDTH, primeCachedImages, warmImages } from "../../core/picture-cache";
 import { isSmartCollection, smartCollection } from "./smart-collections";
 import { storeLogo } from "../store/store-logos";
 import { STORE_LABELS } from "../store/store-view";
@@ -985,26 +986,50 @@ function rememberPrefetchedCover(url: string): void {
 }
 
 /**
- * Warms the covers just past the rendered chunk, a few at a time and only while
- * the machine is idle. Nothing is drawn: an `Image` object is enough to put the
- * picture in the browser's cache.
+ * Reads the first library screen's covers back from the disk cache. Awaiting
+ * this before the first paint keeps a seen cover off the network; misses stay
+ * on their store URL.
+ */
+export async function primeVisibleCovers(): Promise<void> {
+  if (!isTauri || S.view !== "library") return;
+  const urls = epicVisibleSummaries()
+    .slice(0, INITIAL_CARD_CHUNK)
+    .map((s) => epicArtUrl(s))
+    .filter((url) => url.startsWith("http"));
+  if (urls.length === 0) return;
+  await primeCachedImages(urls, IMAGE_COVER_WIDTH);
+}
+
+/**
+ * Warms the covers the grid is about to paint and the next idle chunk. The
+ * disk cache is read first, then misses are downloaded once and kept for the
+ * next launch; a browser-only prefetch lost them when the WebView restarted.
  */
 function prefetchNextCovers(visible: EpicSummary[], renderedCount: number): void {
-  if (S.offlineMode || S.libPagination) return;
+  if (S.libPagination) return;
   const prefetch = S.reduceEffects ? Math.min(8, PREFETCH_COVERS) : PREFETCH_COVERS;
-  const ahead = visible.slice(renderedCount, renderedCount + prefetch);
-  const urls = ahead
-    .map((s) => epicArtUrl(s))
-    .filter((url) => url && !prefetchedCovers.has(url));
+  const take = (items: EpicSummary[]): string[] =>
+    items
+      .map((s) => epicArtUrl(s))
+      .filter((url) => url.startsWith("http") && !prefetchedCovers.has(url));
+  const visibleUrls = take(visible.slice(0, renderedCount));
+  const aheadUrls = take(visible.slice(renderedCount, renderedCount + prefetch));
+  const urls = [...new Set([...visibleUrls, ...aheadUrls])];
   if (urls.length === 0) return;
 
   const start = (): void => {
-    for (const url of urls) {
-      rememberPrefetchedCover(url);
-      const img = new Image();
-      img.decoding = "async";
-      img.src = url;
+    // Offline, the cache hits still paint; there is nothing to download.
+    if (!S.offlineMode) {
+      for (const url of urls) rememberPrefetchedCover(url);
     }
+    void Promise.all([
+      primeCachedImages(visibleUrls, IMAGE_COVER_WIDTH),
+      primeCachedImages(aheadUrls, IMAGE_COVER_WIDTH),
+    ]).then(() => {
+      if (S.offlineMode) return;
+      warmImages(visibleUrls, IMAGE_COVER_WIDTH);
+      warmImages(aheadUrls, IMAGE_COVER_WIDTH);
+    });
   };
   // `requestIdleCallback` is the point of this: a start-up burst of requests is
   // what the chunked grid exists to avoid.
@@ -1572,6 +1597,9 @@ export function syncPinnedCollectionTabs(revealId?: string): void {
 }
 
 export function renderEpic(): string {
+  // A library entered after boot (from another tab) still gets its cached
+  // covers back before the network copies are needed.
+  void primeVisibleCovers();
   lastCollectionsSig = collectionsSignature();
   if (!isTauri) {
     return emptyState("zap", t("lib.epicIntegration"), t("lib.desktopOnly"));

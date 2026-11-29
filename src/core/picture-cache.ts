@@ -1,8 +1,8 @@
 /**
- * The pictures the game page paints come from the network (IGDB, the store
- * CDNs), and every source that carries data already caches its answers on disk.
- * This is the same idea for images: ask Rust once for a batch of URLs, get each
- * picture back as a `data:` URL, and paint from that after.
+ * The pictures the game page and the library paint come from the network (IGDB,
+ * the store CDNs), and every source that carries data already caches its answers
+ * on disk. This is the same idea for images: ask Rust once for a batch of URLs,
+ * get each picture back as a `data:` URL, and paint from that after.
  *
  * Deliberately not a file path plus Tauri's asset protocol: the first version
  * worked that way and the protocol (with a prefetch that ran at boot) is the
@@ -23,12 +23,14 @@ interface CachedImage {
 /** URL → `data:` URL, for the pictures already on disk. */
 const cachedPictures = new Map<string, string>();
 /** Keep the decoded data URLs bounded; a long session must not grow forever. */
-const PICTURE_CACHE_LIMIT = 32;
+const PICTURE_CACHE_LIMIT = 96;
 /** Strings are UTF-16; a 16 MB payload is roughly 32 MB of JS memory. */
 const PICTURE_CACHE_BYTES_LIMIT = 16 * 1024 * 1024;
 let cachedBytes = 0;
 /** URLs asked for in this session, so a repaint does not ask twice. */
 const requested = new Set<string>();
+/** Cache-only reads in flight, so a second render does not repeat the IPC. */
+const priming = new Set<string>();
 
 /** Standard renditions: the CSS size and the cache request must not drift. */
 export const IMAGE_HERO_WIDTH = 1600;
@@ -101,6 +103,9 @@ export function warmImages(
       for (const entry of entries) {
         if (entry.dataUrl) {
           rememberPicture(entry.url, width, entry.dataUrl);
+          // The memory map can evict the picture later; a later warm may read
+          // the same file from disk again instead of calling the network.
+          requested.delete(pictureKey(entry.url, width));
           landed = true;
         }
       }
@@ -110,6 +115,42 @@ export function warmImages(
       // A cache miss is not an error: the network URL stays on screen.
       for (const url of wanted) requested.delete(pictureKey(url, width));
     });
+}
+
+/**
+ * Reads pictures the disk cache already holds, without a network request. The
+ * library calls this before its first paint, so a cover the player has seen in
+ * an earlier session is painted local even when the connection is slow.
+ */
+export async function primeCachedImages(
+  urls: Array<string | null | undefined>,
+  width = 0,
+): Promise<number> {
+  if (!isTauri) return 0;
+  const wanted: string[] = [];
+  for (const url of urls) {
+    if (!url || !url.startsWith("http")) continue;
+    const key = pictureKey(url, width);
+    if (cachedPictures.has(key) || priming.has(key)) continue;
+    priming.add(key);
+    wanted.push(url);
+  }
+  if (wanted.length === 0) return 0;
+  let landed = 0;
+  try {
+    const entries = await invoke<CachedImage[]>("cached_images", { urls: wanted, maxWidth: width });
+    for (const entry of entries) {
+      if (!entry.dataUrl) continue;
+      rememberPicture(entry.url, width, entry.dataUrl);
+      landed += 1;
+    }
+    if (landed > 0) swapPaintedImages();
+    return landed;
+  } catch {
+    return 0;
+  } finally {
+    for (const url of wanted) priming.delete(pictureKey(url, width));
+  }
 }
 
 /**
