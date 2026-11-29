@@ -30,6 +30,9 @@ fn create_client() -> Result<reqwest::Client, GogError> {
     headers.insert(USER_AGENT, HeaderValue::from_static(APP_USER_AGENT));
     reqwest::Client::builder()
         .default_headers(headers)
+        // A hung endpoint must not leave the library or an achievement tab
+        // spinning forever; slow downloads run through gogdl, not this client.
+        .timeout(std::time::Duration::from_secs(30))
         .build()
         .map_err(|e| GogError::Http(e.to_string()))
 }
@@ -179,10 +182,15 @@ pub async fn fetch_user_library(access_token: &str) -> Result<Vec<GogGameSummary
             .map_err(|e| GogError::Http(e.to_string()))?;
 
         if !res.status().is_success() {
-            if page == 1 {
+            if res.status().as_u16() == 401 {
                 return Err(GogError::NotAuthenticated);
             }
-            break;
+            // A failed later page must not replace a complete cached library
+            // with the pages fetched so far.
+            return Err(GogError::Http(format!(
+                "library page {page} {}",
+                res.status()
+            )));
         }
 
         let val: Value = res
