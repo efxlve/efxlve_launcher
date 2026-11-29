@@ -2127,6 +2127,7 @@
   "gog.cloudNoSaves": "No files in the GOG cloud for this game.",
   "gog.cloudUnavailable": "GOG Cloud saves are not available for this game.",
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
+  "gog.cloudUploadNote": "Upload the current local save folder to GOG's cloud. GOG Galaxy owns this copy; a local backup is made first.",
   "gog.notDownloading": "진행 중인 GOG 다운로드가 없습니다.",
   "gog.verifyBusy": "파일을 검증하기 전에 현재 GOG 다운로드를 끝내세요.",
   "gog.accountBusy": "Finish the current GOG download before switching accounts.",

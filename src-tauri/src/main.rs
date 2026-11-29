@@ -2811,6 +2811,7 @@ fn main() {
             gogdl::commands::gog_get_game_dlcs,
             gogdl::commands::gog_cloud_saves,
             gogdl::commands::gog_cloud_restore,
+            gogdl::commands::gog_cloud_upload,
             gogdl::commands::gog_save_path,
             gogdl::commands::gog_get_achievements,
             gogdl::commands::gog_get_achievements_summary,

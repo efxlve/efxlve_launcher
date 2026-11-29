@@ -14,7 +14,7 @@ import { openEpicModal, scheduleRender } from "../../../core/render";
 import { netMtuFix } from "../../../net-diag";
 import { checkMtuAfterSyncFailure } from "../../manage/mtu-guard";
 import { openInstalledOptions } from "../../dlc/selective-install";
-import { gogCloudRestore, gogVerifyGame } from "../../../gog";
+import { gogCloudRestore, gogCloudUpload, gogVerifyGame } from "../../../gog";
 import { askConfirm } from "../../../core/confirm-dialog";
 import { nileCreateDesktopShortcut, nileVerify } from "../../../nile";
 import {
@@ -285,6 +285,37 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
         }
       }
       return true;
+
+    case "gog-cloud-upload": {
+      const location = t.dataset.location;
+      if (!id || !location) return true;
+      if (S.runningGames.has(id)) {
+        toast(i18nT("cloud.closeGameFirst"), "err");
+        return true;
+      }
+      void (async () => {
+        const confirmed = await askConfirm({
+          title: i18nT("cloud.uploadBtn"),
+          body: i18nT("gog.cloudUploadNote"),
+          confirm: i18nT("cloud.uploadBtn"),
+          cancel: i18nT("common.cancel"),
+        });
+        if (!confirmed) return;
+        S.gogCloudUploading = id;
+        updateGogCloudBoxInPlace(id);
+        try {
+          await gogCloudUpload(id, location);
+          S.gogCloudCache.delete(id);
+          toast(i18nT("cloud.uploadSuccess"), "ok");
+        } catch (err) {
+          toast(localizeMessage(String(err)), "err");
+        } finally {
+          S.gogCloudUploading = null;
+          updateGogCloudBoxInPlace(id);
+        }
+      })();
+      return true;
+    }
 
     case "gog-cloud-restore": {
       const location = t.dataset.location;

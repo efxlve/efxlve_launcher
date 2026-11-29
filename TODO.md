@@ -67,8 +67,9 @@ Open work only. Delete the item when it lands.
 
 ## GOG
 
-- GOG Cloud is read and restored in Manage; upload and delete still belong to
-  Galaxy. A write path needs a tested save-sync protocol before it ships.
+- GOG Cloud can be listed, uploaded and restored from Manage. Deleting a cloud
+  copy stays in GOG Galaxy: the storage API has no reversible trash, so the
+  launcher does not offer a permanent delete.
 
 ## Media archive (disc / USB)
 

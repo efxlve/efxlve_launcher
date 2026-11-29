@@ -337,6 +337,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `gog_clear_resumable` | `gogClearResumable({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
 | `gog_cloud_restore` | `gogCloudRestore({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_cloud_saves` | `gogCloudSaves({ ... })` | `src-tauri/src/gogdl/commands.rs` |
+| `gog_cloud_upload` | `gogCloudUpload({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_default_install_dir` | `gogDefaultInstallDir({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_detect_galaxy_games` | `gogDetectGalaxyGames({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_get_achievements` | `gogGetAchievements({ ... })` | `src-tauri/src/gogdl/commands.rs` |

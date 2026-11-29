@@ -2127,6 +2127,7 @@
   "gog.cloudNoSaves": "No files in the GOG cloud for this game.",
   "gog.cloudUnavailable": "GOG Cloud saves are not available for this game.",
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
+  "gog.cloudUploadNote": "Upload the current local save folder to GOG's cloud. GOG Galaxy owns this copy; a local backup is made first.",
   "gog.notDownloading": "Aucun téléchargement GOG en cours.",
   "gog.verifyBusy": "Terminez le téléchargement GOG en cours avant de vérifier les fichiers.",
   "gog.accountBusy": "Finish the current GOG download before switching accounts.",

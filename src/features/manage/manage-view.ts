@@ -701,8 +701,13 @@ function renderGogCloudBox(appName: string): string {
       (location.name === "__default" ? t("drawer.storeTitleGog") : location.name);
     const when = location.lastModified ? new Date(location.lastModified).toLocaleString() : "";
     const meta = `${location.fileCount} ${t("ach.files")}${when ? ` • ${esc(when)}` : ""}`;
+    const busy =
+      S.gogCloudRestoring === appName || S.gogCloudUploading === appName;
+    const upload = location.path
+      ? `<button class="btn ghost small" data-act="gog-cloud-upload" data-id="${esc(appName)}" data-location="${esc(location.name)}" ${busy ? "disabled" : ""} title="${t("gog.cloudUploadNote")}">${icon("upload", 13)} ${t("cloud.uploadBtn")}</button>`
+      : "";
     const action = location.path
-      ? `<button class="btn ghost small" data-act="gog-cloud-restore" data-id="${esc(appName)}" data-location="${esc(location.name)}" ${S.gogCloudRestoring === appName ? "disabled" : ""} title="${t("gog.cloudRestoreNote")}">${icon("download", 13)} ${t("cloud.previewRestore")}</button>`
+      ? `${upload}<button class="btn ghost small" data-act="gog-cloud-restore" data-id="${esc(appName)}" data-location="${esc(location.name)}" ${busy ? "disabled" : ""} title="${t("gog.cloudRestoreNote")}">${icon("download", 13)} ${t("cloud.previewRestore")}</button>`
       : `<button class="btn ghost small" disabled title="${t("backup.noSaveDir")}">${icon("download", 13)} ${t("cloud.previewRestore")}</button>`;
     return `
       <div class="row mg-row">

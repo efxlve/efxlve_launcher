@@ -419,6 +419,96 @@ pub async fn gog_cloud_saves(
     Ok(session.summary())
 }
 
+/// Uploads one local save folder to GOG's cloud through gogdl's save-sync.
+/// Galaxy owns the cloud copy; this is an explicit, confirmed write.
+#[command]
+pub async fn gog_cloud_upload(
+    app: AppHandle,
+    game_id: String,
+    location: String,
+) -> Result<(), String> {
+    use std::process::Stdio;
+
+    let clean_id = game_id.trim_start_matches("gog::").to_string();
+    let composite_id = format!("gog::{clean_id}");
+    let tokens = load_auth_tokens(&app).ok_or_else(|| cmd_error(GogError::NotAuthenticated))?;
+    let install_path = load_installed_games(&app)
+        .get(&clean_id)
+        .map(|info| info.install_path.clone());
+    let Some(session) =
+        super::cloud::open_session(&tokens.refresh_token, &clean_id, install_path.as_deref())
+            .await
+            .map_err(cmd_error)?
+    else {
+        return Err("@t:gog.cloudUnavailable".to_string());
+    };
+    let Some(target) = session.restore_target(&location) else {
+        return Err("@t:backup.noSaveDir".to_string());
+    };
+    if !target.is_dir() || !crate::legendary::backup::tree_has_save_files(&target) {
+        return Err("@t:backup.noSaveDir".to_string());
+    }
+
+    // Keep a local copy before replacing the cloud version.
+    let backup_name = composite_id.clone();
+    let target_text = target.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::legendary::backup::create_backup(&backup_name, Some(&target_text))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let bin = super::paths::ensure_binary(&app)
+        .await
+        .map_err(cmd_error)?;
+    let runtime_auth = super::paths::runtime_auth_file(&app)?;
+    let gogdl_config = super::paths::gogdl_config_root(&app);
+    let mut cmd = tokio::process::Command::new(bin);
+    cmd.arg("--auth-config-path")
+        .arg(runtime_auth.path())
+        .arg("save-sync")
+        .arg(&target)
+        .arg(&clean_id)
+        .arg("--ts")
+        .arg("0")
+        .arg("--name")
+        .arg(&location)
+        .arg("--skip-download")
+        .arg("--force-upload")
+        .arg("--os")
+        .arg("windows")
+        .env("GOGDL_CONFIG_PATH", &gogdl_config)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.as_std_mut().process_group(0);
+    }
+
+    let output = tokio::time::timeout(Duration::from_secs(10 * 60), cmd.output())
+        .await
+        .map_err(|_| cmd_error(GogError::Timeout))?
+        .map_err(|e| cmd_error(GogError::Io(e.to_string())))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let tail: Vec<&str> = stderr.lines().rev().take(8).collect();
+    let tail = tail.into_iter().rev().collect::<Vec<_>>().join("\n");
+    Err(cmd_error(GogError::CommandFailed {
+        exit: output.status.code().unwrap_or(-1),
+        stderr_tail: tail,
+    }))
+}
+
 /// Restores one GOG cloud save location, after snapshotting the local folder.
 #[command]
 pub async fn gog_cloud_restore(

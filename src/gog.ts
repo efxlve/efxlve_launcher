@@ -102,6 +102,12 @@ export const gogCloudRestore = (gameId: string, location: string) =>
     location,
   });
 
+export const gogCloudUpload = (gameId: string, location: string) =>
+  invoke<void>("gog_cloud_upload", {
+    gameId: gameId.replace(/^gog::/, ""),
+    location,
+  });
+
 /** One add-on of a GOG game, as the drawer's Add-ons tab lists it. */
 export interface GogDlcInfo {
   gameId: string;
