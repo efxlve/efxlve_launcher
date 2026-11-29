@@ -189,9 +189,28 @@ pub async fn gog_stop_game(app: AppHandle, game_id: String) -> Result<String, St
     let composite_id = format!("gog::{clean_id}");
 
     let installed_map = load_installed_games(&app);
-    if let Some(entry) = installed_map.get(&clean_id) {
-        let install_path = PathBuf::from(&entry.install_path);
-        let candidate_exes = discover_game_executables(&install_path, entry.executable.as_deref());
+    // A title delegated to the official client has no launcher record; its
+    // Galaxy registry path still lets Stop find the running process tree.
+    let resolved = installed_map.get(&clean_id).map(|entry| {
+        (
+            PathBuf::from(&entry.install_path),
+            entry.executable.clone(),
+        )
+    }).or_else(|| {
+        super::galaxy::detect_galaxy_games()
+            .into_iter()
+            .find(|game| game.game_id == clean_id)
+            .map(|game| {
+                let executable = if game.executable.trim().is_empty() {
+                    None
+                } else {
+                    Some(game.executable)
+                };
+                (PathBuf::from(game.install_path), executable)
+            })
+    });
+    if let Some((install_path, executable)) = resolved {
+        let candidate_exes = discover_game_executables(&install_path, executable.as_deref());
         let pids = game_process_pids(Some(&install_path), &candidate_exes);
         for pid in pids {
             #[cfg(windows)]
@@ -201,6 +220,16 @@ pub async fn gog_stop_game(app: AppHandle, game_id: String) -> Result<String, St
                 const CREATE_NO_WINDOW: u32 = 0x08000000;
                 cmd.creation_flags(CREATE_NO_WINDOW);
                 let _ = cmd.output().await;
+            }
+            #[cfg(not(windows))]
+            {
+                // The game was spawned in its own process group; TERM lets the
+                // SDK and the save writer close cleanly before the supervisor
+                // sees the process tree disappear.
+                let _ = tokio::process::Command::new("kill")
+                    .args(["-TERM", &pid.to_string()])
+                    .status()
+                    .await;
             }
         }
     }
