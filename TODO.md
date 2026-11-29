@@ -73,14 +73,17 @@ Open work only. Delete the item when it lands.
   keeps pointing at the old folder until its next scan.
 - The transfer slot is single: no queue, and a paused download does not survive
   an app restart.
-- Stop is a no-op on Linux/macOS and for Galaxy-delegated copies that were not
-  imported.
-- A completed install leaves the library row's path, size and version stale
-  until the next library sync.
-- Folder import trusts the chosen `.info` file; a folder for another product is
-  registered under the requested id.
 - GOG auth tokens are plain JSON; the Steam vault/DPAPI path has no GOG
   equivalent.
+- GamesDB enrichment repeats for every game on each library sync because the
+  fetched studio is not carried into the next snapshot; a large library repeats
+  that burst on every boot.
+- GOG's product screenshots and the profile avatar are fetched but not shown;
+  the account card also has no owned-game count.
+- The System tab only shows GOG language chips when the product publishes
+  hardware requirements.
+- The store gallery shows local captures and Galaxy's screenshot folder, not
+  the screenshots published on the GOG product page.
 
 ## Media archive (disc / USB)
 
