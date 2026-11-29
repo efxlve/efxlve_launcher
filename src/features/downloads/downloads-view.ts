@@ -23,6 +23,7 @@ import { getRecentDownloads, type RecentDownload } from "../../core/recent";
 import type { EpicSummary } from "../../epic";
 import type { SteamGame } from "../../steam";
 import { steamDownloadLabel, steamDownloadWaiting } from "../library/steam-library";
+import { gogQueuedInstalls } from "./gog-queue";
 import { ubiClientDownloads } from "../../companion";
 import { scheduleRender } from "../../core/render";
 
@@ -571,6 +572,23 @@ export function renderDownloads(): string {
       `<span class="dl-order">${idx + 1}</span>`);
   }).join("");
 
+  // GOG holds a second request in the frontend because the backend owns one
+  // gogdl slot. It shares the queue section with Epic.
+  const gogQueue = gogQueuedInstalls();
+  const gogQueueRows = gogQueue
+    .map((row, idx) =>
+      gameRow(
+        summaryOf(row.appName),
+        row.appName,
+        t("dl.queued"),
+        `<button class="icon-btn danger" data-act="gog-queue-remove" data-idx="${idx}" title="${t("dl.removeFromQueue")}">${icon("x", 16)}</button>`,
+        `<span class="dl-order">${queueApps.length + idx + 1}</span>`,
+      ),
+    )
+    .join("");
+  const allQueueRows = queueRows + gogQueueRows;
+  const queueCount = queueApps.length + gogQueue.length;
+
   const updateRows = updates.map((s) => {
     const isIgnored = S.ignoredUpdates.has(s.appName);
     const info = S.availableUpdates.get(s.appName);
@@ -755,7 +773,7 @@ export function renderDownloads(): string {
       </div>
       ${active ? renderActiveCard(active) : steamCardGame ? renderSteamActiveCard(steamCardGame) : idle}
       ${resumableRows ? section(t("downloads.resumableTitle"), resumable.length, resumableRows) : ""}
-      ${queueRows ? section(t("dl.queueTitle"), queueApps.length, queueRows) : ""}
+      ${allQueueRows ? section(t("dl.queueTitle"), queueCount, allQueueRows) : ""}
       ${steamRows ? section(t("steam.downloading"), steamDownloading.length - (steamCardGame ? 1 : 0), steamRows) : ""}
       ${ubiRows ? section(t("external.ubisoftTitle"), ubiJobs.length, ubiRows) : ""}
       ${ubiClientRows ? section(t("external.ubisoftTitle"), ubiClientDownloading.length, ubiClientRows) : ""}

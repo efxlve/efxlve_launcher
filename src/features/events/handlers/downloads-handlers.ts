@@ -31,6 +31,7 @@ import {
   gogResumeInstall,
   gogSetInstallDir,
 } from "../../../gog";
+import { removeGogQueuedInstall } from "../../downloads/gog-queue";
 import { amazonSetInstallDir } from "../../../nile";
 import {
   browseInstallDir,
@@ -157,6 +158,15 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
         })();
       }
       return true;
+
+    case "gog-queue-remove": {
+      const index = Number(t.dataset.idx);
+      if (Number.isInteger(index)) {
+        removeGogQueuedInstall(index);
+        if (S.view === "downloads") render();
+      }
+      return true;
+    }
 
     case "gog-clear-resumable":
       if (id) {

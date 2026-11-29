@@ -19,7 +19,8 @@ import { esc, fmtBytes } from "../../core/utils";
 import { toast } from "../../core/toast";
 import { scheduleRender } from "../../core/render";
 import { currentLanguage, localizeMessage, t } from "../../i18n";
-import { gogInstallGame, gogInstallSize } from "../../gog";
+import { gogInstallSize } from "../../gog";
+import { gogInstallOrQueue } from "../downloads/gog-queue";
 import { companionGameAction, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
 import { setView } from "../store/store-view";
 import {
@@ -118,7 +119,7 @@ export async function openInstallDialog(appName: string): Promise<void> {
     // Updates reuse the existing folder; skip the dialog (mirrors the Epic path).
     if (s.installed && s.installPath) {
       try {
-        await gogInstallGame(appName, s.installPath);
+        await gogInstallOrQueue(appName, s.installPath);
       } catch (e) {
         toast(localizeMessage(String(e)), "err");
       }
@@ -762,7 +763,7 @@ export async function confirmInstall(): Promise<void> {
     closeInstallDialog();
     // gogdl appends the game's own install folder to this base.
     try {
-      await gogInstallGame(appName, dir ?? undefined, language, {
+      await gogInstallOrQueue(appName, dir ?? undefined, language, {
         withDlcs: S.installDialogWithDlcs,
       });
     } catch (e) {

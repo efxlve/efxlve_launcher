@@ -39,7 +39,8 @@ import { rememberPreferredVersion } from "../../library/store-filter";
 import { openStoreUrl, storeUrlFor } from "../../store/store-view";
 import { applySelectiveInstall, closeSelectiveModal, renderSelectiveModal } from "../../dlc/selective-install";
 import { renderInstallDialog } from "../../install/install-dialog";
-import { gogGetGameDetails, gogInstallGame } from "../../../gog";
+import { gogGetGameDetails } from "../../../gog";
+import { gogInstallOrQueue } from "../../downloads/gog-queue";
 import { ensureCopyHealth, epicOpenFolder, fetchAndRenderAchievements, fetchAndRenderRequirements, forgetRaProgress, isCompanionApp, refreshAchievementSummary, renderRequirementsBody, repaintAchievementsTab, repaintDlcsTab, renderDrawerAchievements, steamAchSourceCache, createEmulatorAchievements, useLocalAchievementSource, applyStoreSteamAppId, clearStoreSteamAppIdForGame, useStoreDefinitionSource, achievementSteamAppIdFor } from "../../drawer/drawer-view";
 import { refreshSystemFacts } from "../../drawer/system-tab";
 import { steamSetAchievementSource, steamGetAchievementSource } from "../../../steam";
@@ -161,7 +162,7 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
         if (dlcId) {
           void (async () => {
             try {
-              await gogInstallGame(id, undefined, undefined, { dlcIds: [dlcId] });
+              await gogInstallOrQueue(id, undefined, undefined, { dlcIds: [dlcId] });
               toast(i18n("dl.dlcQueued"), "ok");
             } catch (err) {
               toast(i18n("dl.dlcInstallFailed", { msg: String(err) }), "err");

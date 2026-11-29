@@ -9,7 +9,7 @@
 
 import { epicInstall } from "../../core/epic-actions";
 import { delegateClientAction, delegateEnabled } from "../../core/client-delegation";
-import { gogInstallGame } from "../../gog";
+import { gogInstallOrQueue } from "./gog-queue";
 import { installAmazonGame } from "../auth/amazon-auth-actions";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
@@ -80,7 +80,7 @@ async function runAutoUpdate(): Promise<void> {
       }
       // Reuse the recorded folder: without it gogdl falls back to the default
       // root and overwrites the install record with a second copy.
-      await gogInstallGame(`gog::${g.id}`, g.installPath ?? undefined);
+      await gogInstallOrQueue(`gog::${g.id}`, g.installPath ?? undefined);
     } catch {
       /* same: another active download is expected */
     }

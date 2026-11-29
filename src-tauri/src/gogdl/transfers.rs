@@ -957,6 +957,17 @@ pub async fn gog_cancel_download(app: AppHandle, game_id: String) -> Result<(), 
     if let Some(pid) = pid_to_kill {
         kill_gogdl(pid).await;
     }
+    // Release the single slot now: the monitor may never run again after the
+    // kill, and a queued game must be allowed to start.
+    {
+        let mut state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        if state_guard
+            .as_ref()
+            .is_some_and(|state| state.active_game_id.as_deref() == Some(composite_id.as_str()))
+        {
+            *state_guard = None;
+        }
+    }
 
     clear_resumable(&app);
     let _ = app.emit(

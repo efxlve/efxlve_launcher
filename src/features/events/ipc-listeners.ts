@@ -70,6 +70,7 @@ import {
   type AchievementNotificationOptions,
 } from "../../steam";
 import { clearLaunchStatus, loadEpicResumableDownloads, refreshEpicInstalled, epicPlay, updateLaunchStatus } from "../../core/epic-actions";
+import { advanceGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
 import { syncInstalledWatch } from "../library/installed-watch";
@@ -820,6 +821,7 @@ export async function initApp(hooks: {
           .catch(() => {});
         // Re-read the build ids so a following update (or a rollback) shows up.
         void refreshGogUpdates(true);
+        void advanceGogQueue();
       } else {
         // DLC app names are not in the summary map (summarize filters DLCs out),
         // so a `summaryOf` gate skipped the installed refresh after every DLC
@@ -894,6 +896,7 @@ export async function initApp(hooks: {
       // A failed attempt keeps its partial files and resume record, so the game
       // must stay visible as resumable instead of falling back to "Install".
       void loadEpicResumableDownloads();
+      if (event.payload.id.startsWith("gog::")) void advanceGogQueue();
     });
     listenLater<DownloadCancelledEvent>("download-cancelled", (event) => {
       noteDownloadInterrupted();
@@ -909,6 +912,7 @@ export async function initApp(hooks: {
       stopSpeedChartTimer();
       updateBadge();
       toast(t("dl.cancelled"), "");
+      if (event.payload.id.startsWith("gog::")) void advanceGogQueue();
       void epicGetQueue().then((q) => {
         S.dlQueueStatus = q;
         if (S.view === "downloads") render();

@@ -69,8 +69,6 @@ Open work only. Delete the item when it lands.
 
 - GOG Cloud is read and restored in Manage; upload and delete still belong to
   Galaxy. A write path needs a tested save-sync protocol before it ships.
-- The transfer slot is single: a second GOG game waits for the first to finish
-  through the UI, but there is no backend queue.
 - A move updates an existing Galaxy registry entry only. Creating the key for a
   game Galaxy has never seen would need an elevated HKLM write.
 
