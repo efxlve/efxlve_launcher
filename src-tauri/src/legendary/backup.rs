@@ -250,6 +250,42 @@ fn collect_tree_files(root: &Path, base: &Path, files: &mut Vec<(String, PathBuf
     }
 }
 
+/// True when a save tree holds at least one real file. An empty folder, or one
+/// that only has a game log/dump, is not a save: an automatic exit sync must
+/// stay quiet instead of uploading a zero-file/diagnostic archive (or reporting
+/// a cloud failure for it).
+pub fn tree_has_save_files(root: &Path) -> bool {
+    if root.is_file() {
+        return !is_diagnostic_file(root);
+    }
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_file() {
+            if !is_diagnostic_file(&entry.path()) {
+                return true;
+            }
+        } else if file_type.is_dir() && tree_has_save_files(&entry.path()) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Logs, crash dumps and temp files appear beside saves but are not save data.
+fn is_diagnostic_file(path: &Path) -> bool {
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(extension.as_str(), "log" | "dmp" | "tmp")
+}
+
 /// SHA-256 over sorted relative paths and file bytes. Timestamps are ignored,
 /// so the same saves produce the same hash on Windows and Unix.
 pub fn tree_content_hash(root: &Path) -> Option<String> {
@@ -2013,10 +2049,18 @@ pub fn is_restore_snapshot(id: &str) -> bool {
 /// Creates a backup only when the save tree differs from the newest one. The
 /// exit hook uses this so closing a game twice does not duplicate archives.
 pub fn create_backup_if_changed(app_name: &str) -> Result<Option<SaveBackupInfo>, String> {
-    let save_path = resolve_save_path(app_name, None)?;
+    let Ok(save_path) = resolve_save_path(app_name, None) else {
+        // An automatic exit pass with no known save folder has nothing to do.
+        return Ok(None);
+    };
     let source = PathBuf::from(&save_path);
     if !source.exists() {
-        return Err(format!("@t:backup.saveDirMissing\u{1f}{save_path}"));
+        return Ok(None);
+    }
+    // A folder the game created before writing a save has nothing to back up.
+    // Treat it like an unchanged tree instead of uploading an empty archive.
+    if !tree_has_save_files(&source) {
+        return Ok(None);
     }
     if let Some(latest) = list_backups(app_name)
         .into_iter()
@@ -2631,6 +2675,23 @@ mod tests {
         let third = tree_content_hash(&root).unwrap();
         assert_ne!(first, third);
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_empty_save_folder_has_nothing_to_back_up() {
+        let root = std::env::temp_dir().join(format!("efxlve_empty_save_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("nested")).unwrap();
+        assert!(!tree_has_save_files(&root));
+        // A log left by a title that only reached its menu is not a save.
+        std::fs::write(root.join("game.log"), b"x").unwrap();
+        assert!(!tree_has_save_files(&root));
+        std::fs::write(root.join("nested").join("settings.ini"), b"x").unwrap();
+        assert!(tree_has_save_files(&root));
+        let single = root.join("nested").join("settings.ini");
+        assert!(tree_has_save_files(&single));
+        assert!(!tree_has_save_files(&root.join("game.log")));
         let _ = std::fs::remove_dir_all(&root);
     }
 

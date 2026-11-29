@@ -1296,44 +1296,53 @@ pub(super) async fn spawn_launched(
         // end in "Game not installed" instead of a real upload.
         if should_sync && epic_cloud {
             let save_path = crate::legendary::commands::resolve_save_path(&app_name_bg);
-            let (success, message) = match crate::legendary::commands::run_cloud_sync(
-                &bin_bg,
-                &app_bg,
-                &app_name_bg,
-                save_path.as_deref(),
-            )
-            .await
-            {
-                // The helper already folds the silent `-y` skip into `false`.
-                Ok((true, _)) => (true, String::new()),
-                Ok((false, text)) if crate::legendary::commands::sync_skipped(&text) => {
-                    (false, "@t:manage.syncNoSavePath".to_string())
-                }
-                Ok((false, text)) => (false, short_error(&text)),
-                Err(e) => (false, e),
-            };
-            // The manual button records the time; without the same record here the
-            // Manage panel keeps an old "Last synced" and the automatic upload
-            // looks like it never ran.
-            let synced_at = if success {
-                let now = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_millis().to_string())
-                    .unwrap_or_default();
-                crate::legendary::commands::update_game_last_cloud_sync(&app_name_bg, &now);
-                now
-            } else {
-                String::new()
-            };
-            let _ = app_bg.emit(
-                "cloud-sync-complete",
-                serde_json::json!({
-                    "id": app_name_bg,
-                    "success": success,
-                    "message": message,
-                    "syncedAt": synced_at
-                }),
-            );
+            // A title that only reached its menu may have created an empty save
+            // folder. There is nothing to upload, and downloading here (after the
+            // game closed) would be too late: stay quiet instead of reporting a
+            // failed upload for an empty tree.
+            let local_saves = save_path
+                .as_deref()
+                .is_some_and(|path| crate::legendary::backup::tree_has_save_files(Path::new(path)));
+            if local_saves {
+                let (success, message) = match crate::legendary::commands::run_cloud_sync(
+                    &bin_bg,
+                    &app_bg,
+                    &app_name_bg,
+                    save_path.as_deref(),
+                )
+                .await
+                {
+                    // The helper already folds the silent `-y` skip into `false`.
+                    Ok((true, _)) => (true, String::new()),
+                    Ok((false, text)) if crate::legendary::commands::sync_skipped(&text) => {
+                        (false, "@t:manage.syncNoSavePath".to_string())
+                    }
+                    Ok((false, text)) => (false, short_error(&text)),
+                    Err(e) => (false, e),
+                };
+                // The manual button records the time; without the same record here the
+                // Manage panel keeps an old "Last synced" and the automatic upload
+                // looks like it never ran.
+                let synced_at = if success {
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis().to_string())
+                        .unwrap_or_default();
+                    crate::legendary::commands::update_game_last_cloud_sync(&app_name_bg, &now);
+                    now
+                } else {
+                    String::new()
+                };
+                let _ = app_bg.emit(
+                    "cloud-sync-complete",
+                    serde_json::json!({
+                        "id": app_name_bg,
+                        "success": success,
+                        "message": message,
+                        "syncedAt": synced_at
+                    }),
+                );
+            }
         }
     });
 

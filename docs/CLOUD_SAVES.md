@@ -206,7 +206,9 @@ the cheaper roots miss.
   an untested provider; changing the destination clears the old result.
 - Auto-sync on game exit is a separate switch. It backs up the changed save
   locally, and uploads it when a provider is configured; it works with no
-  account setup. The per-game **Include in automatic backups** switch opts a
+  account setup. A missing save folder, or one that only holds a game log or
+  crash dump, has nothing to upload and is skipped without a failure notice.
+  The per-game **Include in automatic backups** switch opts a
   game out of the exit backup, the daily run and both bulk buttons.
 - **Local backups** is the first group on the page. **Back up all games
   locally** walks every installed game from a supported store (Epic, GOG,
