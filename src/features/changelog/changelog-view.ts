@@ -30,6 +30,34 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
+    version: "0.1.80",
+    date: "2026-11-29",
+    added: [
+      {
+        en: "GOG cloud saves work end to end: saves upload on exit, restore from a backup, and Galaxy picks up a moved or restored game.",
+        tr: "GOG bulut kayıtları baştan sona çalışıyor: kayıtlar çıkışta yükleniyor, yedekten geri yükleniyor ve Galaxy taşınan ya da geri yüklenen oyunu görüyor.",
+      },
+      {
+        en: "GOG games queue behind the active transfer, pick a language and install size first, resume after a restart, and list their add-ons and store screenshots.",
+        tr: "GOG oyunları etkin aktarımın arkasında sıraya giriyor, önce dil ve kurulum boyutu seçiliyor, yeniden başlatmadan sonra devam ediyor; ek paketler ve mağaza ekran görüntüleri listeleniyor.",
+      },
+    ],
+    fixed: [
+      {
+        en: "Renamed games keep their chosen name in the library, the game page and notifications, and a Store game installed on another drive is found instead of offered for install again.",
+        tr: "Yeniden adlandırılan oyunlar kütüphanede, oyun sayfasında ve bildirimlerde seçilen adı koruyor; başka sürücüye kurulmuş Mağaza oyunu yeniden kurulum önerilmeden bulunuyor.",
+      },
+      {
+        en: "GOG requests fail fast instead of hanging or returning cut-off data, its caches stay per account, and an interrupted install queue survives a restart.",
+        tr: "GOG istekleri takılmak ya da eksik veri döndürmek yerine hemen hata veriyor, önbellekler hesap başına tutuluyor ve yarıda kalan kurulum sırası yeniden başlatmaya dayanıyor.",
+      },
+      {
+        en: "Controller repeat moves one card per tap, profile rows no longer duplicate, and Steam achievements refresh with the latest answer.",
+        tr: "Kontrolcü tekrarı her basışta tek kart ilerletiyor, profil satırları çoğalmıyor ve Steam başarımları en güncel yanıtla yenileniyor.",
+      },
+    ],
+  },
+  {
     version: "0.1.79",
     date: "2026-11-27",
     fixed: [
