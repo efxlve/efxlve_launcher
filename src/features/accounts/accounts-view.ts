@@ -62,7 +62,7 @@ const CAPS: Record<string, Cap[]> = {
     { key: "launch", state: "yes" },
     { key: "achievements", state: "yes" },
     { key: "playtime", state: "yes" },
-    { key: "cloud", state: "yes" },
+    { key: "cloud", state: "via" },
     { key: "store", state: "yes" },
     { key: "screenshots", state: "hotkey" },
   ],

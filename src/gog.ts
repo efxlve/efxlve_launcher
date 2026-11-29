@@ -56,6 +56,35 @@ export async function gogListGames(): Promise<GogGameSummary[]> {
 }
 
 /** Download and installed size of the newest public build, when GOG has one. */
+/** One save location in a game's GOG cloud storage. */
+export interface GogCloudLocation {
+  name: string;
+  path: string | null;
+  fileCount: number;
+  lastModified: string | null;
+}
+
+export interface GogCloudSaves {
+  available: boolean;
+  locations: GogCloudLocation[];
+}
+
+export interface GogCloudRestoreResult {
+  restored: number;
+  path: string;
+}
+
+export const gogCloudSaves = (gameId: string) =>
+  invoke<GogCloudSaves>("gog_cloud_saves", {
+    gameId: gameId.replace(/^gog::/, ""),
+  });
+
+export const gogCloudRestore = (gameId: string, location: string) =>
+  invoke<GogCloudRestoreResult>("gog_cloud_restore", {
+    gameId: gameId.replace(/^gog::/, ""),
+    location,
+  });
+
 /** One add-on of a GOG game, as the drawer's Add-ons tab lists it. */
 export interface GogDlcInfo {
   gameId: string;

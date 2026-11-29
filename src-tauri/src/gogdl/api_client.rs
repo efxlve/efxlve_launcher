@@ -822,7 +822,9 @@ fn sizes_for_depots(depots: &[Value], game_id: &str, requested: &str) -> (u64, u
 
 /// Build metadata JSON behind a feed entry. Zlib-compressed, except a few
 /// legacy links that answer plain JSON.
-async fn fetch_build_metadata(build: &GogBuildInfo) -> Result<Option<Value>, GogError> {
+pub(super) async fn fetch_build_metadata(
+    build: &GogBuildInfo,
+) -> Result<Option<Value>, GogError> {
     if !build.link.starts_with("https://") {
         return Ok(None);
     }

@@ -189,6 +189,21 @@ Steam's own `compatdata` tree is the last resort: the app id is Steam's, not the
 launcher's, so every Proton prefix in every Steam library is searched only after
 the cheaper roots miss.
 
+### GOG cloud saves
+
+GOG Galaxy keeps its own cloud copy. `gogdl/cloud.rs` reads it without using
+`gogdl save-sync`: the account refresh token is exchanged with the game's
+`clientId` / `clientSecret` from its build manifest for a game-scoped token,
+then `cloudstorage.gog.com/v1/<user>/<client>` is listed. Files are gzip
+compressed and the listing carries no sizes, so the Manage panel shows the file
+count and the newest timestamp per save location.
+
+Uploads and deletes stay with Galaxy. A restore resolves each save location from
+GOG's remote config, writes only below that folder (relative cloud paths are
+sanitized), and snapshots the current folder as a normal local backup first.
+When the detector misses a game's folder, set it in Manage before restoring; a
+location without a local folder stays list-only.
+
 ---
 
 ## 4. User flows

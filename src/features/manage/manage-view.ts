@@ -15,7 +15,7 @@ import { formatSyncStamp, t } from "../../i18n";
 
 import { epicGetGameSettings, getThirdPartyLauncher, requiresThirdPartyLauncher, type EpicSummary, type GameLocalSettings } from "../../epic";
 import { nileGameSettings } from "../../nile";
-import { gogSavePath } from "../../gog";
+import { gogCloudSaves, gogSavePath } from "../../gog";
 import type { GameSource } from "../../core/types";
 import { renderBackupListHtml } from "../drawer/drawer-widgets";
 import { storeVersionLabel } from "../drawer/external-versions";
@@ -671,6 +671,58 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
 }
 
 /**
+ * GOG cloud saves are read-only here: Galaxy owns uploads. The summary arrives
+ * asynchronously and patches the Manage block in place.
+ */
+function ensureGogCloud(appName: string): void {
+  if (S.gogCloudCache.has(appName) || S.gogCloudLoading.has(appName)) return;
+  S.gogCloudLoading.add(appName);
+  gogCloudSaves(appName)
+    .then((data) => S.gogCloudCache.set(appName, data))
+    .catch(() => S.gogCloudCache.set(appName, { available: false, locations: [] }))
+    .finally(() => {
+      S.gogCloudLoading.delete(appName);
+      updateGogCloudBoxInPlace(appName);
+    });
+}
+
+function renderGogCloudBox(appName: string): string {
+  const data = S.gogCloudCache.get(appName);
+  if (!data) {
+    ensureGogCloud(appName);
+    return `<span class="mg-inline">${icon("refresh", 13, "spin")} ${t("cloud.statusChecking")}</span>`;
+  }
+  if (!data.available || data.locations.length === 0) {
+    return t("gog.cloudNoSaves");
+  }
+  return data.locations.map((location) => {
+    const label =
+      location.path ||
+      (location.name === "__default" ? t("drawer.storeTitleGog") : location.name);
+    const when = location.lastModified ? new Date(location.lastModified).toLocaleString() : "";
+    const meta = `${location.fileCount} ${t("ach.files")}${when ? ` • ${esc(when)}` : ""}`;
+    const action = location.path
+      ? `<button class="btn ghost small" data-act="gog-cloud-restore" data-id="${esc(appName)}" data-location="${esc(location.name)}" ${S.gogCloudRestoring === appName ? "disabled" : ""} title="${t("gog.cloudRestoreNote")}">${icon("download", 13)} ${t("cloud.previewRestore")}</button>`
+      : `<button class="btn ghost small" disabled title="${t("backup.noSaveDir")}">${icon("download", 13)} ${t("cloud.previewRestore")}</button>`;
+    return `
+      <div class="row mg-row">
+        <div class="row-main">
+          <div class="mg-title">${esc(label)}</div>
+          <div class="mg-desc tabular-nums">${esc(meta)}</div>
+        </div>
+        <div class="row-actions">${action}</div>
+      </div>`;
+  }).join("");
+}
+
+export function updateGogCloudBoxInPlace(appName: string): void {
+  if (S.currentModalAppName !== appName) return;
+  const box = document.getElementById("gog-cloud-box");
+  if (!box) return;
+  box.innerHTML = renderGogCloudBox(appName);
+}
+
+/**
  * Shared manage state for one GOG title. Legendary's installed data has no
  * GOG row, so the live catalog supplies the title/install path and the GOG
  * detector supplies the save folder.
@@ -992,6 +1044,10 @@ export function renderDrawerManage(s: EpicSummary): string {
             <div class="mg-inline" style="margin-top: 8px;">
               <button class="btn ghost small" data-view="settings" data-settings-section="cloud">${icon("settings", 13)} ${t("cloud.openSettings")}</button>
             </div>
+          </div>
+          <div class="row mg-row stack">
+            <div class="mg-title">${t("gog.cloudSavesTitle")}</div>
+            <div id="gog-cloud-box" class="mg-desc">${renderGogCloudBox(s.appName)}</div>
           </div>
           <div id="manage-cloud-container" class="manage-cloud-container">${renderManageCloudBackupRow(s.appName)}</div>
         `)}

@@ -24,7 +24,7 @@ import type {
   XtoolProgress,
 } from "../archive";
 import type { ExophaseData } from "../exophase";
-import type { GogDlcInfo } from "../gog";
+import type { GogCloudSaves, GogDlcInfo } from "../gog";
 import { initialLanguage, t } from "../i18n";
 import type { MtuProbe } from "../net-diag";
 import {
@@ -421,6 +421,10 @@ export const S = {
   /** Add-ons of each GOG game, loaded when its Add-ons tab opens. */
   gogDlcCache: (new Map()) as Map<string, GogDlcInfo[]>,
   gogDlcLoading: (new Set()) as Set<string>,
+  /** Read-only GOG cloud save summary, loaded by the Manage panel. */
+  gogCloudCache: (new Map()) as Map<string, GogCloudSaves>,
+  gogCloudLoading: (new Set()) as Set<string>,
+  gogCloudRestoring: (null) as string | null,
   /** Amazon Games (Nile) items, keyed `amazon::<product id>`. */
   amazonSummaries: ([]) as LibraryItem[],
   steamSummaries: ([]) as LibraryItem[],

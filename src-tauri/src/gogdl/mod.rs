@@ -3,6 +3,7 @@
 pub mod accounts;
 pub mod api_client;
 pub mod cache;
+pub mod cloud;
 pub mod commands;
 pub mod galaxy;
 pub mod galaxy_playtime;

@@ -322,6 +322,66 @@ pub async fn gog_get_game_dlcs(
     .map_err(cmd_error)
 }
 
+/// Read-only GOG cloud save summary for one game.
+#[command]
+pub async fn gog_cloud_saves(
+    app: AppHandle,
+    game_id: String,
+) -> Result<super::cloud::GogCloudSaves, String> {
+    let clean_id = game_id.trim_start_matches("gog::");
+    let tokens = load_auth_tokens(&app).ok_or_else(|| cmd_error(GogError::NotAuthenticated))?;
+    let install_path = load_installed_games(&app)
+        .get(clean_id)
+        .map(|info| info.install_path.clone());
+    let Some(session) =
+        super::cloud::open_session(&tokens.refresh_token, clean_id, install_path.as_deref())
+            .await
+            .map_err(cmd_error)?
+    else {
+        return Ok(super::cloud::GogCloudSaves::default());
+    };
+    Ok(session.summary())
+}
+
+/// Restores one GOG cloud save location, after snapshotting the local folder.
+#[command]
+pub async fn gog_cloud_restore(
+    app: AppHandle,
+    game_id: String,
+    location: String,
+) -> Result<super::cloud::GogCloudRestoreResult, String> {
+    let clean_id = game_id.trim_start_matches("gog::").to_string();
+    let composite_id = format!("gog::{clean_id}");
+    let tokens = load_auth_tokens(&app).ok_or_else(|| cmd_error(GogError::NotAuthenticated))?;
+    let install_path = load_installed_games(&app)
+        .get(&clean_id)
+        .map(|info| info.install_path.clone());
+    let Some(session) =
+        super::cloud::open_session(&tokens.refresh_token, &clean_id, install_path.as_deref())
+            .await
+            .map_err(cmd_error)?
+    else {
+        return Err("@t:gog.cloudUnavailable".to_string());
+    };
+    let Some(target) = session.restore_target(&location) else {
+        return Err("@t:backup.noSaveDir".to_string());
+    };
+    // A restore overwrites files, so keep the current saves as a local backup.
+    if target.is_dir() && crate::legendary::backup::tree_has_save_files(&target) {
+        let name = composite_id.clone();
+        let target_text = target.to_string_lossy().to_string();
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::legendary::backup::create_backup(&name, Some(&target_text))
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+    }
+    session
+        .restore_location(&location, &target)
+        .await
+        .map_err(cmd_error)
+}
+
 /// Short-lived answer cache. The drawer and the running-session poll both ask
 /// for the same game; without this, every open became a Gameplay API request.
 static ACHIEVEMENTS_CACHE: Mutex<Option<HashMap<String, (Instant, GameAchievementsResponse)>>> =

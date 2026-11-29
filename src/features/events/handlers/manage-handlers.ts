@@ -14,7 +14,8 @@ import { openEpicModal, scheduleRender } from "../../../core/render";
 import { netMtuFix } from "../../../net-diag";
 import { checkMtuAfterSyncFailure } from "../../manage/mtu-guard";
 import { openInstalledOptions } from "../../dlc/selective-install";
-import { gogVerifyGame } from "../../../gog";
+import { gogCloudRestore, gogVerifyGame } from "../../../gog";
+import { askConfirm } from "../../../core/confirm-dialog";
 import { nileCreateDesktopShortcut, nileVerify } from "../../../nile";
 import {
   closeManagePopup,
@@ -23,6 +24,7 @@ import {
   resetVerifyInPlace,
   setManageSearchOpen,
   setManageTab,
+  updateGogCloudBoxInPlace,
   updateManageModalInputsInPlace,
   updateManageSyncBar,
   updateVerifyProgressInPlace,
@@ -283,6 +285,37 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
         }
       }
       return true;
+
+    case "gog-cloud-restore": {
+      const location = t.dataset.location;
+      if (!id || !location) return true;
+      if (S.runningGames.has(id)) {
+        toast(i18nT("cloud.closeGameFirst"), "err");
+        return true;
+      }
+      void (async () => {
+        const confirmed = await askConfirm({
+          title: i18nT("cloud.previewTitle"),
+          body: i18nT("gog.cloudRestoreNote"),
+          confirm: i18nT("cloud.previewRestore"),
+          cancel: i18nT("common.cancel"),
+        });
+        if (!confirmed) return;
+        S.gogCloudRestoring = id;
+        updateGogCloudBoxInPlace(id);
+        try {
+          const result = await gogCloudRestore(id, location);
+          const restored = result.restored > 0;
+          toast(i18nT(restored ? "cloud.downloadSuccess" : "gog.cloudNoSaves"), restored ? "ok" : "");
+        } catch (err) {
+          toast(localizeMessage(String(err)), "err");
+        } finally {
+          S.gogCloudRestoring = null;
+          updateGogCloudBoxInPlace(id);
+        }
+      })();
+      return true;
+    }
 
     case "manage-confirm-save-folder":
       if (id) {
