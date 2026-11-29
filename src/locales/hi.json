@@ -1089,6 +1089,7 @@
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
   "gog.notDownloading": "कोई GOG डाउनलोड नहीं चल रहा है।",
   "gog.verifyBusy": "फ़ाइलों को सत्यापित करने से पहले वर्तमान GOG डाउनलोड समाप्त करें।",
+  "gog.accountBusy": "Finish the current GOG download before switching accounts.",
   "steam.detected": "पाया गया",
   "steam.signInCta": "Steam में साइन इन करें",
   "steam.qrLogin": "QR से साइन इन करें",

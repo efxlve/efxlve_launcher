@@ -107,6 +107,8 @@ pub async fn gog_logout(app: AppHandle) -> Result<(), String> {
     // Keep the signed-out account's snapshots in its own folder; the shared
     // copies must not reach the next account that signs in.
     super::accounts::ensure_current_gog_account_saved(&gog_dir, None);
+    // Clear the friend-list status while the old tokens still exist.
+    super::presence::go_offline(&app).await;
     clear_auth_tokens(&app);
     super::accounts::clear_global_sidecars(&gog_dir);
     clear_achievements_memory();
@@ -123,6 +125,12 @@ pub async fn gog_cached_library(app: AppHandle) -> Result<GogCachedLibrary, Stri
         if let Some(inst) = installed_map.get(&g.game_id) {
             g.is_installed = true;
             g.install_path = Some(inst.install_path.clone());
+            if !inst.version.is_empty() {
+                g.version = Some(inst.version.clone());
+            }
+            if inst.install_size > 0 {
+                g.install_size = inst.install_size;
+            }
         }
     }
     Ok(cached)
@@ -485,9 +493,11 @@ pub async fn gog_sync_achievements(
     }
 
     let mut cache = load_achievements_cache(&app);
-    // Older builds cached a transient HTTP failure as "no achievements". Retry
-    // those rows once a day so a hidden game can recover without a manual open.
-    let retry_unsupported = std::fs::metadata(super::paths::achievements_cache_path(&app))
+    // Refresh every cached row once a day: progress made in Galaxy or the
+    // official client never reached an already-cached game otherwise. The same
+    // pass retries rows an older build cached as "no achievements" after a
+    // transient HTTP failure.
+    let refresh_stale = std::fs::metadata(super::paths::achievements_cache_path(&app))
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.elapsed().ok())
@@ -501,7 +511,7 @@ pub async fn gog_sync_achievements(
             let key = format!("gog::{id}");
             match cache.get(&key).or_else(|| cache.get(id.as_str())) {
                 None => true,
-                Some(summary) => retry_unsupported && !summary.supported,
+                Some(_) => refresh_stale,
             }
         })
         .collect();
@@ -600,18 +610,30 @@ pub async fn gog_switch_account(
     app: AppHandle,
     user_id: String,
 ) -> Result<super::accounts::SavedGogAccount, String> {
+    if super::transfers::transfer_active() {
+        return Err("@t:gog.accountBusy".to_string());
+    }
     let gog_dir = super::paths::gog_config_dir(&app);
     let cached = load_cached_library(&app);
     let username = cached.account.as_deref();
+    // The old account must not stay online after its tokens are replaced.
+    super::presence::go_offline(&app).await;
     let switched = super::accounts::switch_gog_account(&gog_dir, &user_id, username)?;
     clear_achievements_memory();
+    let _ = super::presence::go_online(&app).await;
     Ok(switched)
 }
 
 /// Removes a saved GOG account.
 #[command]
 pub async fn gog_remove_saved_account(app: AppHandle, user_id: String) -> Result<(), String> {
+    if super::transfers::transfer_active() {
+        return Err("@t:gog.accountBusy".to_string());
+    }
     let gog_dir = super::paths::gog_config_dir(&app);
+    if load_auth_tokens(&app).is_some_and(|tokens| tokens.user_id == user_id) {
+        super::presence::go_offline(&app).await;
+    }
     let removed = super::accounts::remove_saved_gog_account(&gog_dir, &user_id);
     clear_achievements_memory();
     removed

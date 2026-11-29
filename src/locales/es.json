@@ -2127,6 +2127,7 @@
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
   "gog.notDownloading": "No hay ninguna descarga de GOG en curso.",
   "gog.verifyBusy": "Termina la descarga actual de GOG antes de verificar los archivos.",
+  "gog.accountBusy": "Finish the current GOG download before switching accounts.",
   "steam.openDownloads": "Abrir descargas de Steam",
   "manage.eosCloudNotice": "Tus partidas se sincronizan automáticamente con los servidores en la nube de Epic Online Services (EOS) al salir del juego, o puedes sincronizar manualmente.",
   "cloud.openSettings": "Ajustes de copia en la nube",

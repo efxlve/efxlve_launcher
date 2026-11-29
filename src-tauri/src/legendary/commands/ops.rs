@@ -167,6 +167,16 @@ pub fn epic_set_offline_mode(app: AppHandle, enabled: bool) -> Result<(), String
     let mut s = crate::load_settings(&app);
     s.offline_mode = Some(enabled);
     crate::save_settings(&app, &s);
+    // GOG presence follows the switch immediately instead of waiting for the
+    // next four-minute heartbeat.
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if enabled {
+            crate::gogdl::presence::go_offline(&handle).await;
+        } else {
+            let _ = crate::gogdl::presence::go_online(&handle).await;
+        }
+    });
     Ok(())
 }
 

@@ -43,7 +43,7 @@ import { localizeMessage, formatSyncStamp, setLanguage, t } from "../../i18n";
 import { noteDiscordMessage, setDiscordInCall, updatePageHeader } from "../../core/nav";
 import { getVersion } from "@tauri-apps/api/app";
 import { eglLauncherPresent } from "../../egl-removal";
-import { gogPauseDownload, gogResumeDownload } from "../../gog";
+import { gogCachedLibrary, gogPauseDownload, gogResumeDownload } from "../../gog";
 import { loadNotifications, pushNotification } from "../notifications/notifications";
 import {
   notifyCloudUploadDone,
@@ -799,6 +799,25 @@ export async function initApp(hooks: {
           rebuildAllGamesMap();
           if (S.view === "library") patchLibraryCardDom(id);
         }
+        // The installed record now has the real folder and version. Re-read the
+        // local cache so Open Folder and the game page do not wait for a restart.
+        void gogCachedLibrary()
+          .then((cached) => {
+            const fresh = cached.games.find((g) => g.game_id === cleanId);
+            const current = S.gogSummariesMap.get(cleanId);
+            if (!fresh || !current) return;
+            current.installed = true;
+            current.installPath = fresh.install_path ?? current.installPath;
+            if (fresh.version) {
+              current.version = fresh.version;
+              current.installedVersion = fresh.version;
+            }
+            if (fresh.install_size > 0) current.installSize = fresh.install_size;
+            rebuildAllGamesMap();
+            if (S.view === "library") patchLibraryCardDom(id);
+            if (S.currentModalAppName === id) openEpicModal(id, false);
+          })
+          .catch(() => {});
         // Re-read the build ids so a following update (or a rollback) shows up.
         void refreshGogUpdates(true);
       } else {

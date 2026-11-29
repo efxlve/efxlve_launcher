@@ -2127,6 +2127,7 @@
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
   "gog.notDownloading": "沒有正在進行的 GOG 下載。",
   "gog.verifyBusy": "驗證檔案前，請先完成目前的 GOG 下載。",
+  "gog.accountBusy": "Finish the current GOG download before switching accounts.",
   "steam.openDownloads": "開啟 Steam 下載",
   "manage.eosCloudNotice": "結束遊戲時，存檔會自動與 Epic Online Services (EOS) 雲端伺服器同步，也可以手動同步。",
   "cloud.openSettings": "雲端備份設定",

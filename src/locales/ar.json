@@ -2127,6 +2127,7 @@
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
   "gog.notDownloading": "لا يوجد تنزيل GOG قيد التشغيل.",
   "gog.verifyBusy": "أنهِ تنزيل GOG الحالي قبل التحقق من الملفات.",
+  "gog.accountBusy": "Finish the current GOG download before switching accounts.",
   "steam.openDownloads": "فتح تنزيلات Steam",
   "manage.eosCloudNotice": "تتم مزامنة حفظك تلقائيًا مع خوادم سحابة Epic Online Services (EOS) عند الخروج من اللعبة، أو يمكنك المزامنة يدويًا.",
   "cloud.openSettings": "إعدادات النسخ الاحتياطي السحابي",

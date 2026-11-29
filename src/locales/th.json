@@ -2127,6 +2127,7 @@
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
   "gog.notDownloading": "ไม่มีการดาวน์โหลด GOG ที่กำลังทำงาน",
   "gog.verifyBusy": "ตรวจสอบไฟล์ก่อน ให้ดาวน์โหลด GOG ที่ค้างอยู่เสร็จก่อน",
+  "gog.accountBusy": "Finish the current GOG download before switching accounts.",
   "steam.openDownloads": "เปิดการดาวน์โหลด Steam",
   "manage.eosCloudNotice": "เซฟจะซิงก์กับเซิร์ฟเวอร์คลาวด์ของ Epic Online Services (EOS) อัตโนมัติเมื่อออกจากเกม หรือซิงก์เองก็ได้",
   "cloud.openSettings": "การตั้งค่าสำรองบนคลาวด์",

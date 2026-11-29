@@ -23,6 +23,11 @@ const OFFLINE_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Sends one heartbeat. Returns true when the service accepted it.
 pub async fn go_online(app: &AppHandle) -> bool {
+    // Offline mode is a promise to the player: no store traffic, including the
+    // presence heartbeat that would show them online to friends.
+    if crate::load_settings(app).offline_mode.unwrap_or(false) {
+        return false;
+    }
     let Some(tokens) = load_auth_tokens(app) else {
         return false;
     };

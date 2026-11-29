@@ -1089,6 +1089,7 @@
   "gog.cloudRestoreNote": "Every file in this cloud save overwrites the matching file in the game's local save folder. The current folder is backed up first.",
   "gog.notDownloading": "Çalışan bir GOG indirmesi yok.",
   "gog.verifyBusy": "Dosyaları doğrulamadan önce mevcut GOG indirmesini bitirin.",
+  "gog.accountBusy": "Finish the current GOG download before switching accounts.",
   "steam.detected": "Algılandı",
   "steam.signInCta": "Steam'e Giriş Yap",
   "steam.qrLogin": "QR ile Giriş",
