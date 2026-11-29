@@ -96,6 +96,8 @@ export async function syncGogLibrary(force = false): Promise<void> {
     const items = games.map(gogToLibraryItem);
     setGogSummaries(items);
     S.gogSyncing = false;
+    // The sync stores the owned-game count on the account card.
+    void loadSavedGogAccounts();
     scheduleRender();
     void syncGogAchievements();
     void refreshGogUpdates(force);
