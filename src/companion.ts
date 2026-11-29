@@ -10,6 +10,15 @@ import type { GameSource, LibraryItem } from "./core/types";
 
 export type CompanionStore = "ea" | "ubisoft" | "xbox" | "battlenet" | "riot";
 
+/** Product name of one companion client, for status text and toasts. */
+export function companionBrand(store: CompanionStore): string {
+  if (store === "ea") return "EA App";
+  if (store === "ubisoft") return "Ubisoft Connect";
+  if (store === "xbox") return "Xbox";
+  if (store === "riot") return "Riot Client";
+  return "Battle.net";
+}
+
 export interface CompanionGame {
   store: CompanionStore;
   id: string;
@@ -295,9 +304,13 @@ export const ubiOpenSaves = (productId: number, installPath?: string, title?: st
     title: title || null,
   });
 
-/** Install, uninstall or launch a game inside its own client. */
+/**
+ * Runs install, uninstall or launch through the client. The answer is true only
+ * when this launcher removed the files itself (a direct Ubisoft uninstall);
+ * false means the client owns the rest of the flow.
+ */
 export const companionGameAction = (store: CompanionStore, id: string, action: "install" | "uninstall" | "launch") =>
-  invoke<void>("companion_game_action", { store, id, action });
+  invoke<boolean>("companion_game_action", { store, id, action });
 
 /** Playtime the store's own service reports for a linked account. */
 export const companionPlaytimes = (store: CompanionStore) =>

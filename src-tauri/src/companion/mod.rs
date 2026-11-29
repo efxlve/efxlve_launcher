@@ -2196,8 +2196,16 @@ async fn ubisoft_uri_for(action: &str, title: &str) -> Option<String> {
 /// client's own protocol handlers or tools: the client does the work, the
 /// launcher only starts it. A game without a known id falls back to opening the
 /// client.
+///
+/// The boolean is true when this launcher removed the files itself (a direct
+/// Ubisoft uninstall); false means the client owns the rest of the flow.
 #[tauri::command]
-pub async fn companion_game_action(app: tauri::AppHandle, store: String, id: String, action: String) -> Result<(), String> {
+pub async fn companion_game_action(
+    app: tauri::AppHandle,
+    store: String,
+    id: String,
+    action: String,
+) -> Result<bool, String> {
     if !accounts::is_store(&store) || id.is_empty() {
         return Err("Unknown game".into());
     }
@@ -2215,7 +2223,7 @@ pub async fn companion_game_action(app: tauri::AppHandle, store: String, id: Str
                 track_direct_ubi_session(&app, &installed, Some(&game.id));
                 schedule_update_check(&app, installed.product_id);
             }
-            return launched;
+            return launched.map(|_| false);
         }
     }
     if store == "ubisoft" && action == "uninstall" && !game.install_path.is_empty() {
@@ -2223,7 +2231,9 @@ pub async fn companion_game_action(app: tauri::AppHandle, store: String, id: Str
             .into_iter()
             .find(|row| row.install_dir.eq_ignore_ascii_case(&game.install_path))
         {
-            return ubi_direct::uninstall_game(installed.product_id, true).await;
+            return ubi_direct::uninstall_game(installed.product_id, true)
+                .await
+                .map(|_| true);
         }
     }
     // A catalog-only row has no numeric launch/install id, so the generic match
@@ -2240,41 +2250,48 @@ pub async fn companion_game_action(app: tauri::AppHandle, store: String, id: Str
             if action == "launch" {
                 if let Ok(id) = game.store_id.parse::<u32>() {
                     if id > 0 {
-                        return launch::open_game(&format!("uplay://launch/{id}/0"), "");
+                        return launch::open_game(&format!("uplay://launch/{id}/0"), "")
+                            .map(|_| false);
                     }
                 }
             }
             if let Some(uri) = ubisoft_uri_for(&action, &game.name).await {
-                return launch::open_game(&uri, "");
+                return launch::open_game(&uri, "").map(|_| false);
             }
         }
     }
     // Riot: launch, install and uninstall are product flags on the client exe.
     if store == "riot" {
         return match riot::action_command(&game.id, &action) {
-            Some((exe, args)) => launch::run_command(&exe, &args),
-            None => launch::open_client(&store),
+            Some((exe, args)) => launch::run_command(&exe, &args).map(|_| false),
+            None => launch::open_client(&store).map(|_| false),
         };
     }
     match action.as_str() {
         // EA has no headless uninstaller: the EA app's library owns the flow.
-        "uninstall" if store == "ea" => launch::open_client(&store),
+        "uninstall" if store == "ea" => launch::open_client(&store).map(|_| false),
         // Battle.net ships an official headless uninstaller in the agent folder.
         "uninstall" if store == "battlenet" => {
             match battlenet::uninstall_command(&game.id, &game.name) {
-                Some((exe, args)) => launch::run_command(&exe, &args),
-                None => launch::open_client(&store),
+                Some((exe, args)) => launch::run_command(&exe, &args).map(|_| false),
+                None => launch::open_client(&store).map(|_| false),
             }
         }
-        "install" if !game.install_uri.is_empty() => launch::open_game(&game.install_uri, ""),
-        "uninstall" if !game.uninstall_uri.is_empty() => launch::open_game(&game.uninstall_uri, ""),
+        "install" if !game.install_uri.is_empty() => {
+            launch::open_game(&game.install_uri, "").map(|_| false)
+        }
+        "uninstall" if !game.uninstall_uri.is_empty() => {
+            launch::open_game(&game.uninstall_uri, "").map(|_| false)
+        }
         "launch" if !game.launch_uri.is_empty() || !game.launch_exe.is_empty() => {
-            launch::open_game(&game.launch_uri, &game.launch_exe)
+            launch::open_game(&game.launch_uri, &game.launch_exe).map(|_| false)
         }
         // No install protocol: open the client on the product's own page, where
         // it offers install or uninstall.
-        "install" | "uninstall" if !game.launch_uri.is_empty() => launch::open_game(&game.launch_uri, ""),
-        _ => launch::open_client(&store),
+        "install" | "uninstall" if !game.launch_uri.is_empty() => {
+            launch::open_game(&game.launch_uri, "").map(|_| false)
+        }
+        _ => launch::open_client(&store).map(|_| false),
     }
 }
 

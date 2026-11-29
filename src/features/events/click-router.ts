@@ -140,7 +140,7 @@ import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadCompanionLibrary } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
-import { companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectImportSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
+import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectImportSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
 import { collectionGames } from "../../core/game-collections";
 import { allStoreSummaries, rebuildAllGamesMap, summaryOf } from "../../core/selectors";
@@ -1135,11 +1135,12 @@ document.addEventListener("click", (e) => {
   } else if (act === "companion-uninstall" && id) {
     const store = (t.dataset.store as CompanionStore) || "ubisoft";
     const gameId = id.startsWith(`${store}::`) ? id.slice(store.length + 2) : id;
+    const title = summaryOf(id)?.title || id;
     // Ask first: the client's own uninstaller then runs without this app in
     // the loop, so a stray click would be final.
     void askConfirm({
       title: i18nT("manage.uninstallTitle"),
-      name: summaryOf(id)?.title || id,
+      name: title,
       body: i18nT("confirm.uninstallBody"),
       confirm: i18nT("common.uninstall"),
       cancel: i18nT("common.cancel"),
@@ -1147,7 +1148,10 @@ document.addEventListener("click", (e) => {
       if (!ok) return;
       if (store === "xbox") {
         void xboxUninstall(gameId)
-          .then(() => loadCompanionLibrary())
+          .then(() => {
+            toast(i18nT("dl.uninstalled", { a1: title }), "ok");
+            return loadCompanionLibrary();
+          })
           .catch((e: unknown) => toast(String(e), "err"));
         return;
       }
@@ -1161,7 +1165,15 @@ document.addEventListener("click", (e) => {
         return;
       }
       void companionGameAction(store, gameId, "uninstall")
-        .then(() => loadCompanionLibrary())
+        .then((removed) => {
+          toast(
+            removed
+              ? i18nT("dl.uninstalled", { a1: title })
+              : i18nT("launchers.delegateOpened", { a1: companionBrand(store) }),
+            "ok",
+          );
+          return loadCompanionLibrary();
+        })
         .catch((e: unknown) => toast(String(e), "err"));
     });
   } else if (act === "ubi-direct-cancel" && id) {

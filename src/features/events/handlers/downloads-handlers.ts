@@ -60,7 +60,7 @@ import {
   type EpicSettings,
 } from "../../../epic";
 import { cancelAmazonDownload, uninstallAmazonGame } from "../../auth/amazon-auth-actions";
-import { companionGameAction, eaSetInstallDir, ubiSetInstallDir, xboxUninstall, type CompanionStore } from "../../../companion";
+import { companionBrand, companionGameAction, eaSetInstallDir, ubiSetInstallDir, xboxUninstall, type CompanionStore } from "../../../companion";
 import { loadCompanionLibrary } from "../../library/companion-library";
 import { steamGameAction } from "../../../steam";
 
@@ -622,9 +622,10 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
 
     case "storage-uninstall":
       if (id) {
+        const title = summaryOf(id)?.title || id;
         void askConfirm({
           title: i18nT("manage.uninstallTitle"),
-          name: summaryOf(id)?.title || id,
+          name: title,
           body: i18nT("confirm.uninstallBody"),
           confirm: i18nT("common.uninstall"),
           cancel: i18nT("common.cancel"),
@@ -634,15 +635,33 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
           if (id.startsWith("amazon::")) {
             void uninstallAmazonGame(id.slice(8));
           } else if (id.startsWith("steam::")) {
-            void steamGameAction(id.slice(7), "uninstall").catch((e: unknown) => toast(String(e), "err"));
+            void steamGameAction(id.slice(7), "uninstall")
+              .then(() => toast(i18nT("steam.opening"), "ok"))
+              .catch((e: unknown) => toast(String(e), "err"));
           } else if (isCompanionKey(id)) {
             const store = sourceOfKey(id) as CompanionStore;
             const gameId = id.slice(id.indexOf("::") + 2);
             // Xbox removes the package itself; the other stores hand back.
-            const call = store === "xbox"
-              ? xboxUninstall(gameId).then(() => loadCompanionLibrary())
-              : companionGameAction(store, gameId, "uninstall");
-            void call.catch((e: unknown) => toast(String(e), "err"));
+            if (store === "xbox") {
+              void xboxUninstall(gameId)
+                .then(() => {
+                  toast(i18nT("dl.uninstalled", { a1: title }), "ok");
+                  return loadCompanionLibrary();
+                })
+                .catch((e: unknown) => toast(String(e), "err"));
+            } else {
+              void companionGameAction(store, gameId, "uninstall")
+                .then((removed) => {
+                  toast(
+                    removed
+                      ? i18nT("dl.uninstalled", { a1: title })
+                      : i18nT("launchers.delegateOpened", { a1: companionBrand(store) }),
+                    "ok",
+                  );
+                  return loadCompanionLibrary();
+                })
+                .catch((e: unknown) => toast(String(e), "err"));
+            }
           } else {
             void epicUninstall(id);
           }
