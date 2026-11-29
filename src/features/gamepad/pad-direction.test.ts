@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PadDirectionInput, type PadDirectionSample } from "./pad-direction";
+import { PAD_REPEAT_DEFAULTS, PadDirectionInput, type PadDirectionSample } from "./pad-direction";
+
+const D = PAD_REPEAT_DEFAULTS;
 
 function sample(overrides: Partial<PadDirectionSample> = {}): PadDirectionSample {
   return {
@@ -14,40 +16,49 @@ function sample(overrides: Partial<PadDirectionSample> = {}): PadDirectionSample
 }
 
 describe("PadDirectionInput", () => {
-  it("does not double-press during a normal D-pad tap shorter than firstDelayMs", () => {
+  it("gives a normal D-pad tap exactly one step", () => {
+    // A controller tap lasts 100–300 ms; the repeat must not start inside it.
+    expect(D.firstDelayMs).toBeGreaterThanOrEqual(350);
     const input = new PadDirectionInput();
     expect(input.update(sample({ right: true }), 0)).toEqual({
       step: "right",
       activeDir: "right",
       isInitial: true,
     });
-    // Previously 85 ms already triggered a repeat; normal 100–250 ms taps must stay single.
-    for (const t of [16, 85, 140, 220, 300]) {
+    for (let t = 16; t < 300; t += 16) {
       expect(input.update(sample({ right: true }), t)).toEqual({
         step: null,
         activeDir: "right",
         isInitial: false,
       });
     }
-    expect(input.update(sample(), 310)).toEqual({
+    expect(input.update(sample(), 320)).toEqual({
       step: null,
       activeDir: null,
       isInitial: false,
     });
   });
 
-  it("repeats cleanly after firstDelayMs and accelerates on long holds", () => {
+  it("starts repeating only after the hold delay, then accelerates", () => {
     const input = new PadDirectionInput();
-    expect(input.update(sample({ down: true }), 0).step).toBe("down");
-    expect(input.update(sample({ down: true }), 319).step).toBeNull();
-    expect(input.update(sample({ down: true }), 320).step).toBe("down");
-    expect(input.update(sample({ down: true }), 420).step).toBeNull();
-    expect(input.update(sample({ down: true }), 425).step).toBe("down");
+    const steps: number[] = [];
+    const hold = sample({ down: true });
+    for (let t = 0; t <= D.accel2AfterMs + D.accel2Ms * 4; t++) {
+      if (input.update(hold, t).step) steps.push(t);
+    }
 
-    // Past accel1AfterMs (900ms), interval drops to 72ms.
-    expect(input.update(sample({ down: true }), 920).step).toBe("down");
-    expect(input.update(sample({ down: true }), 991).step).toBeNull();
-    expect(input.update(sample({ down: true }), 992).step).toBe("down");
+    // The press itself is the first step, and nothing repeats during the delay.
+    expect(steps[0]).toBe(0);
+    expect(steps[1]).toBe(D.firstDelayMs);
+
+    const gaps = steps.slice(2).map((t, i) => t - steps[i + 1]);
+    // The first repeats keep the base interval, then each tier shortens it.
+    expect(gaps[0]).toBe(D.repeatMs);
+    expect(gaps[1]).toBe(D.repeatMs);
+    expect(gaps[gaps.length - 1]).toBe(D.accel2Ms);
+    for (let i = 1; i < gaps.length; i++) {
+      expect(gaps[i]).toBeLessThanOrEqual(gaps[i - 1]);
+    }
   });
 
   it("uses hysteresis on the analog stick to prevent threshold chatter", () => {
@@ -112,6 +123,7 @@ describe("PadDirectionInput", () => {
     const input = new PadDirectionInput();
     input.syncHeld(sample({ left: true }), 100);
     expect(input.update(sample({ left: true }), 116).step).toBeNull();
-    expect(input.update(sample({ left: true }), 420).step).toBe("left");
+    expect(input.update(sample({ left: true }), 100 + D.firstDelayMs - 1).step).toBeNull();
+    expect(input.update(sample({ left: true }), 100 + D.firstDelayMs).step).toBe("left");
   });
 });

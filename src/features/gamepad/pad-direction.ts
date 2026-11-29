@@ -51,13 +51,18 @@ export interface PadDirectionResult {
   isInitial: boolean;
 }
 
-const DEFAULTS: Required<PadRepeatOptions> = {
-  firstDelayMs: 320,
-  repeatMs: 105,
-  accel1AfterMs: 900,
-  accel1Ms: 72,
-  accel2AfterMs: 1650,
-  accel2Ms: 48,
+/**
+ * Calm, console-like cadence: one step per tap, and a hold only starts
+ * repeating after 400 ms. A shorter delay made a normal 150–300 ms press
+ * chain a second step, which reads as a double press on a card grid.
+ */
+export const PAD_REPEAT_DEFAULTS: Required<PadRepeatOptions> = {
+  firstDelayMs: 400,
+  repeatMs: 140,
+  accel1AfterMs: 1100,
+  accel1Ms: 100,
+  accel2AfterMs: 2000,
+  accel2Ms: 75,
   stickEngage: 0.50,
   stickRelease: 0.30,
   snapbackGuardMs: 110,
@@ -106,7 +111,7 @@ export class PadDirectionInput {
   private hasRepeated = false;
 
   constructor(options: PadRepeatOptions = {}) {
-    this.opts = { ...DEFAULTS, ...options };
+    this.opts = { ...PAD_REPEAT_DEFAULTS, ...options };
   }
 
   reset(): void {
