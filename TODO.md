@@ -69,21 +69,10 @@ Open work only. Delete the item when it lands.
 
 - GOG Cloud is read and restored in Manage; upload and delete still belong to
   Galaxy. A write path needs a tested save-sync protocol before it ships.
-- A moved GOG install updates the launcher record. Galaxy's registry `path`
-  keeps pointing at the old folder until its next scan.
-- The transfer slot is single: no queue, and a paused download does not survive
-  an app restart.
-- GOG auth tokens are plain JSON; the Steam vault/DPAPI path has no GOG
-  equivalent.
-- GamesDB enrichment repeats for every game on each library sync because the
-  fetched studio is not carried into the next snapshot; a large library repeats
-  that burst on every boot.
-- GOG's product screenshots and the profile avatar are fetched but not shown;
-  the account card also has no owned-game count.
-- The System tab only shows GOG language chips when the product publishes
-  hardware requirements.
-- The store gallery shows local captures and Galaxy's screenshot folder, not
-  the screenshots published on the GOG product page.
+- The transfer slot is single: a second GOG game waits for the first to finish
+  through the UI, but there is no backend queue.
+- A move updates an existing Galaxy registry entry only. Creating the key for a
+  game Galaxy has never seen would need an elevated HKLM write.
 
 ## Media archive (disc / USB)
 

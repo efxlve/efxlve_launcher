@@ -147,7 +147,7 @@ pub mod dpapi {
 
 /// Writes a vault file only the current user may read. Windows relies on DPAPI
 /// for the bytes; Unix relies on the `0600` mode set at creation.
-fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::io::Write;

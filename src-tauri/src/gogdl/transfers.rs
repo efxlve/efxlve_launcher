@@ -14,8 +14,8 @@ use super::cache::{
 use super::cmd_error;
 use super::models::GogInstalledInfo;
 use super::paths::{
-    auth_json_path, ensure_binary, gogdl_config_root, gogdl_manifest_path,
-    legacy_gogdl_manifest_path, migrate_legacy_manifest,
+    ensure_binary, gogdl_config_root, gogdl_manifest_path, legacy_gogdl_manifest_path,
+    migrate_legacy_manifest,
 };
 
 /// gogdl's progress thread keeps printing the same counters when its workers
@@ -404,7 +404,10 @@ pub async fn gog_install_game(
             return Err(cmd_error(e));
         }
     };
-    let auth_path = auth_json_path(&app);
+    // gogdl needs a plaintext auth file; the vault stays sealed and this
+    // private temporary copy is removed when the monitor task ends.
+    let runtime_auth = super::paths::runtime_auth_file(&app)?;
+    let auth_path = runtime_auth.path().to_path_buf();
 
     // gogdl's `download` appends the game's own install folder to `--path`;
     // `update` takes the game folder as-is. A fresh install therefore passes
@@ -524,6 +527,8 @@ pub async fn gog_install_game(
     let workers = crate::profile_workers(crate::load_settings(&app).network_profile.as_deref());
 
     tokio::spawn(async move {
+        // Keep the plaintext token file alive until gogdl exits.
+        let _keep_auth = runtime_auth;
         // A paused transfer releases the sleep request until it resumes.
         let mut awake = Some(crate::keep_awake::keep_awake());
         let mut cmd = tokio::process::Command::new(&bin_path);
@@ -1355,7 +1360,8 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
     let language = info.language.trim().to_string();
 
     let bin_path = ensure_binary(&app).await.map_err(cmd_error)?;
-    let auth_path = auth_json_path(&app);
+    let runtime_auth = super::paths::runtime_auth_file(&app)?;
+    let auth_path = runtime_auth.path().to_path_buf();
     // Verify reads the stored manifest; copy a pre-launcher one on first use.
     migrate_legacy_manifest(&app, &clean_id);
     let gogdl_config = gogdl_config_root(&app);
@@ -1365,6 +1371,8 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
     let target_clone = target_dir.clone();
 
     tokio::spawn(async move {
+        // Keep the plaintext token file alive until gogdl exits.
+        let _keep_auth = runtime_auth;
         // A repair that downloads missing files is still a transfer.
         let _awake = crate::keep_awake::keep_awake();
         let mut cmd = tokio::process::Command::new(&bin_path);

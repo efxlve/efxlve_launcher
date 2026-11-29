@@ -256,6 +256,7 @@ export interface SavedGogAccount {
   last_used: number;
   is_active: boolean;
   game_count: number | null;
+  avatar_url: string | null;
 }
 
 export const gogGetSavedAccounts = () =>

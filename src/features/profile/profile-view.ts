@@ -448,7 +448,14 @@ export function profileSelection(): ProfileSelection {
 }
 
 export function accountAvatar(account: ProfileAccount): string | null {
-  return avatarFor(account.key);
+  const custom = avatarFor(account.key);
+  if (custom) return custom;
+  // GOG publishes the profile picture; use it when no custom avatar is set.
+  if (account.kind === "gog") {
+    const saved = (S.gogSavedAccounts || []).find((entry) => entry.user_id === account.id);
+    if (saved?.avatar_url) return saved.avatar_url;
+  }
+  return null;
 }
 
 /** Recently played games for the rail, scoped to one store and capped by limit. */

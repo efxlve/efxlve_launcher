@@ -1,6 +1,6 @@
 //! GOG binary and file system paths.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 use super::GogError;
@@ -210,9 +210,73 @@ pub fn migrate_legacy_manifest(app: &AppHandle, game_id: &str) {
     let _ = std::fs::copy(legacy, target);
 }
 
-/// `<app_data>/gog/auth.json` containing OAuth2 tokens.
+/// Legacy plaintext token file. Only read for migration; new tokens live in
+/// `auth.vault`.
 pub fn auth_json_path(app: &AppHandle) -> PathBuf {
     gog_config_dir(app).join("auth.json")
+}
+
+/// DPAPI-sealed OAuth2 tokens (plain bytes with mode 0600 on Unix).
+pub fn auth_vault_path(app: &AppHandle) -> PathBuf {
+    gog_config_dir(app).join("auth.vault")
+}
+
+/// A plaintext auth file handed to gogdl for one child process. On drop it
+/// copies a refreshed token back into the sealed vault, then removes itself.
+pub struct RuntimeAuthFile {
+    path: PathBuf,
+    vault: PathBuf,
+}
+
+impl RuntimeAuthFile {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for RuntimeAuthFile {
+    fn drop(&mut self) {
+        // gogdl may refresh and rewrite this file; keep the rotated token
+        // instead of silently logging the account out after the next launch.
+        if let Some(tokens) = super::cache::load_plain_tokens(&self.path) {
+            let _ = super::cache::save_vault_tokens(&self.vault, &tokens);
+        }
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Counter that keeps two same-process gogdl runs from sharing one file.
+static RUNTIME_AUTH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Decrypts the vault into a private runtime file for gogdl.
+pub fn runtime_auth_file(app: &AppHandle) -> Result<RuntimeAuthFile, String> {
+    let tokens = super::cache::load_auth_tokens(app)
+        .ok_or_else(|| "@t:err.notAuthenticated".to_string())?;
+    let json = super::cache::tokens_json(&tokens).map_err(super::cmd_error)?;
+    let seq = RUNTIME_AUTH_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = gog_config_dir(app).join(format!(
+        "auth.runtime.{}.{seq}.json",
+        std::process::id()
+    ));
+    crate::steam_auth::vault::write_private(&path, &json)
+        .map_err(|e| format!("@t:err.io\u{1f}{e}"))?;
+    Ok(RuntimeAuthFile {
+        path,
+        vault: auth_vault_path(app),
+    })
+}
+
+/// Removes plaintext runtime token files a crash left behind.
+pub fn cleanup_runtime_auth(app: &AppHandle) {
+    let Ok(entries) = std::fs::read_dir(gog_config_dir(app)) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with("auth.runtime.") && name.ends_with(".json") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// `<app_data>/gog/installed.json` containing local installation metadata.

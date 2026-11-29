@@ -15,6 +15,8 @@ pub struct SavedGogAccount {
     pub last_used: u64,
     pub is_active: bool,
     pub game_count: Option<usize>,
+    #[serde(default)]
+    pub avatar_url: Option<String>,
 }
 
 fn current_timestamp() -> u64 {
@@ -41,6 +43,7 @@ fn accounts_meta_file(gog_dir: &Path) -> PathBuf {
 }
 
 const AUTH_JSON: &str = "auth.json";
+const AUTH_VAULT: &str = "auth.vault";
 const LIBRARY_SNAPSHOT: &str = "efxlve_gog_library_snapshot.json";
 const ACHIEVEMENTS_CACHE: &str = "achievements_cache.json";
 
@@ -58,23 +61,10 @@ fn restore_or_remove(src: &Path, dst: &Path) {
     }
 }
 
-/// Reads the current auth.json to extract the active user_id.
+/// Reads the active account from the sealed vault, or a legacy auth.json.
 fn read_active_gog_user(gog_dir: &Path) -> Option<String> {
-    let path = gog_dir.join(AUTH_JSON);
-    let bytes = fs::read(&path).ok()?;
-    // Auth is stored as {"46899977096215655": {"user_id": "...", ...}}
-    if let Ok(map) =
-        serde_json::from_slice::<std::collections::HashMap<String, serde_json::Value>>(&bytes)
-    {
-        for val in map.values() {
-            if let Some(uid) = val.get("user_id").and_then(|v| v.as_str()) {
-                if !uid.is_empty() {
-                    return Some(uid.to_string());
-                }
-            }
-        }
-    }
-    None
+    let tokens = super::cache::load_tokens_from_dir(gog_dir)?;
+    (!tokens.user_id.is_empty()).then_some(tokens.user_id)
 }
 
 fn dedup_saved_accounts(list: &mut Vec<SavedGogAccount>) {
@@ -134,8 +124,11 @@ pub fn ensure_current_gog_account_saved(gog_dir: &Path, username: Option<&str>) 
     };
     let _ = fs::create_dir_all(&acc_dir);
 
-    // Copy auth.json
-    copy_if_file(&gog_dir.join(AUTH_JSON), &acc_dir.join(AUTH_JSON));
+    // Archive the sealed tokens for this account, converting a legacy copy.
+    if let Some(tokens) = super::cache::load_tokens_from_dir(gog_dir) {
+        let _ = super::cache::save_vault_tokens(&acc_dir.join(AUTH_VAULT), &tokens);
+        let _ = fs::remove_file(acc_dir.join(AUTH_JSON));
+    }
     archive_sidecars(gog_dir, &acc_dir);
 
     // Update metadata
@@ -155,6 +148,7 @@ pub fn ensure_current_gog_account_saved(gog_dir: &Path, username: Option<&str>) 
             last_used: now,
             is_active: true,
             game_count: None,
+            avatar_url: None,
         });
     }
 
@@ -172,16 +166,19 @@ pub fn clear_global_sidecars(gog_dir: &Path) {
     let _ = fs::remove_file(gog_dir.join(ACHIEVEMENTS_CACHE));
 }
 
-/// Finishes a fresh OAuth login: the new auth.json is copied into its account
-/// folder without touching that folder's snapshots, and the folder's own
-/// library and achievement snapshots become the global ones. A brand-new
+/// Finishes a fresh OAuth login: the new sealed token vault is copied into its
+/// account folder without touching that folder's snapshots, and the folder's
+/// own library and achievement snapshots become the global ones. A brand-new
 /// account therefore starts empty instead of inheriting the previous user.
 pub fn adopt_logged_in_account(gog_dir: &Path, user_id: &str, username: &str) {
     let Ok(acc_dir) = account_folder(gog_dir, user_id) else {
         return;
     };
     let _ = fs::create_dir_all(&acc_dir);
-    copy_if_file(&gog_dir.join(AUTH_JSON), &acc_dir.join(AUTH_JSON));
+    if let Some(tokens) = super::cache::load_tokens_from_dir(gog_dir) {
+        let _ = super::cache::save_vault_tokens(&acc_dir.join(AUTH_VAULT), &tokens);
+    }
+    let _ = fs::remove_file(acc_dir.join(AUTH_JSON));
     restore_or_remove(
         &acc_dir.join(LIBRARY_SNAPSHOT),
         &gog_dir.join(LIBRARY_SNAPSHOT),
@@ -210,11 +207,28 @@ pub fn adopt_logged_in_account(gog_dir: &Path, user_id: &str, username: &str) {
             last_used: now,
             is_active: true,
             game_count: None,
+            avatar_url: None,
         });
     }
     for acc in list.iter_mut() {
         acc.is_active = acc.user_id == user_id;
     }
+    write_accounts_meta(gog_dir, &list);
+}
+
+/// Keeps the saved account's GOG avatar in step with the profile fetch.
+pub fn set_saved_account_avatar(gog_dir: &Path, user_id: &str, avatar_url: Option<&str>) {
+    let Some(avatar_url) = avatar_url.map(str::trim).filter(|url| !url.is_empty()) else {
+        return;
+    };
+    let mut list = read_accounts_meta(gog_dir);
+    let Some(account) = list.iter_mut().find(|account| account.user_id == user_id) else {
+        return;
+    };
+    if account.avatar_url.as_deref() == Some(avatar_url) {
+        return;
+    }
+    account.avatar_url = Some(avatar_url.to_string());
     write_accounts_meta(gog_dir, &list);
 }
 
@@ -263,18 +277,19 @@ pub fn switch_gog_account(
     // 1. Save current
     ensure_current_gog_account_saved(gog_dir, current_username);
 
-    // 2. Locate target
+    // 2. Locate target and read its sealed tokens (legacy auth.json migrates)
     let target_dir = account_folder(gog_dir, target_user_id)?;
-    let target_auth = target_dir.join(AUTH_JSON);
-    if !target_auth.is_file() {
-        return Err(format!(
+    let target_tokens = super::cache::load_tokens_from_dir(&target_dir).ok_or_else(|| {
+        format!(
             "Saved credentials for GOG account {} not found",
             target_user_id
-        ));
-    }
+        )
+    })?;
 
-    // 3. Restore target auth.json
-    let _ = fs::copy(&target_auth, gog_dir.join(AUTH_JSON));
+    // 3. Restore the target's vault as the global token file
+    super::cache::save_vault_tokens(&gog_dir.join(AUTH_VAULT), &target_tokens)
+        .map_err(|error| error.to_string())?;
+    let _ = fs::remove_file(gog_dir.join(AUTH_JSON));
 
     // 4. Restore sidecars
     restore_or_remove(
@@ -316,10 +331,11 @@ pub fn remove_saved_gog_account(gog_dir: &Path, target_user_id: &str) -> Result<
     list.retain(|a| a.user_id != target_user_id);
     write_accounts_meta(gog_dir, &list);
 
-    // If removing the currently active user, remove auth.json and the global
-    // snapshots too; they belong to the account that no longer exists.
+    // If removing the currently active user, remove the token vault and the
+    // global snapshots too; they belong to the account that no longer exists.
     if let Some(active_id) = read_active_gog_user(gog_dir) {
         if active_id == target_user_id {
+            let _ = fs::remove_file(gog_dir.join(AUTH_VAULT));
             let _ = fs::remove_file(gog_dir.join(AUTH_JSON));
             clear_global_sidecars(gog_dir);
         }
@@ -365,6 +381,7 @@ mod tests {
             last_used: 100,
             is_active: false,
             game_count: None,
+            avatar_url: None,
         });
         write_accounts_meta(&dir, &meta);
 
@@ -391,7 +408,7 @@ mod tests {
         // Account A is active and its snapshots are the global ones.
         fs::write(
             dir.join("auth.json"),
-            r#"{"46899977096215655": {"access_token": "a", "user_id": "user_a"}}"#,
+            r#"{"46899977096215655": {"access_token": "a", "refresh_token": "a", "user_id": "user_a"}}"#,
         )
         .unwrap();
         fs::write(dir.join(LIBRARY_SNAPSHOT), "a-library").unwrap();
@@ -402,7 +419,7 @@ mod tests {
         // A different account completes OAuth: nothing of A may survive.
         fs::write(
             dir.join("auth.json"),
-            r#"{"46899977096215655": {"access_token": "b", "user_id": "user_b"}}"#,
+            r#"{"46899977096215655": {"access_token": "b", "refresh_token": "b", "user_id": "user_b"}}"#,
         )
         .unwrap();
         adopt_logged_in_account(&dir, "user_b", "UserB");
@@ -416,7 +433,7 @@ mod tests {
         fs::write(dir.join(LIBRARY_SNAPSHOT), "b-library").unwrap();
         fs::write(
             dir.join("auth.json"),
-            r#"{"46899977096215655": {"access_token": "a2", "user_id": "user_a"}}"#,
+            r#"{"46899977096215655": {"access_token": "a2", "refresh_token": "a2", "user_id": "user_a"}}"#,
         )
         .unwrap();
         adopt_logged_in_account(&dir, "user_a", "UserA");

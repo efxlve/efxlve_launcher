@@ -54,6 +54,11 @@ pub async fn gog_auth_status(app: AppHandle) -> Result<GogAuthStatus, String> {
                     &gog_dir,
                     Some(&profile.username),
                 );
+                super::accounts::set_saved_account_avatar(
+                    &gog_dir,
+                    &tokens.user_id,
+                    profile.avatar_url.as_deref(),
+                );
             }
         }
     }
@@ -86,12 +91,17 @@ pub async fn gog_auth_code(app: AppHandle, code: String) -> Result<GogAuthStatus
             });
 
     let gog_dir = super::paths::gog_config_dir(&app);
-    // Archive the outgoing account before auth.json is replaced; otherwise the
+    // Archive the outgoing account before the token vault is replaced; otherwise the
     // new account would inherit its library and achievement snapshots.
     super::accounts::ensure_current_gog_account_saved(&gog_dir, None);
 
     save_auth_tokens(&app, &tokens).map_err(cmd_error)?;
     super::accounts::adopt_logged_in_account(&gog_dir, &tokens.user_id, &profile.username);
+    super::accounts::set_saved_account_avatar(
+        &gog_dir,
+        &tokens.user_id,
+        profile.avatar_url.as_deref(),
+    );
 
     Ok(GogAuthStatus {
         logged_in: true,
@@ -651,6 +661,11 @@ pub async fn gog_get_saved_accounts(
                         Some(&profile.username),
                         Some(&tokens.user_id),
                         &cached.games,
+                    );
+                    super::accounts::set_saved_account_avatar(
+                        &gog_dir,
+                        &tokens.user_id,
+                        profile.avatar_url.as_deref(),
                     );
                 }
             }

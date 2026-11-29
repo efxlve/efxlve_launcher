@@ -2062,6 +2062,8 @@ fn main() {
                 heartbeat::init(dir);
                 perf::start_session();
             }
+            // A crash during a GOG transfer can leave a plaintext token file.
+            gogdl::paths::cleanup_runtime_auth(app.handle());
             // A legendary transfer cannot be adopted by a new launcher
             // process: it still holds installed.json.lock and would fail every
             // update. Only this installation's own binary is matched, so

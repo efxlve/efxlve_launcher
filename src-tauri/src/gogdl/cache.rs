@@ -4,45 +4,92 @@ use std::path::{Path, PathBuf};
 use tauri::AppHandle;
 
 use super::models::{GogAuthTokens, GogCachedLibrary, GogGameSummary, GogInstalledInfo};
-use super::paths::{auth_json_path, installed_json_path, library_snapshot_path};
+use super::paths::{
+    auth_json_path, auth_vault_path, installed_json_path, library_snapshot_path,
+};
 use super::GogError;
+use crate::steam_auth::vault::{dpapi, write_private};
 
 pub const GOG_CLIENT_ID: &str = "46899977096215655";
 
-/// Read saved GOG OAuth2 tokens from disk.
-/// Supports both the gogdl dictionary format `{"46899977096215655": {...}}` and direct format.
-pub fn load_auth_tokens(app: &AppHandle) -> Option<GogAuthTokens> {
-    let path = auth_json_path(app);
-    let bytes = fs::read(&path).ok()?;
-    if let Ok(map) = serde_json::from_slice::<HashMap<String, GogAuthTokens>>(&bytes) {
+fn parse_tokens(bytes: &[u8]) -> Option<GogAuthTokens> {
+    if let Ok(map) = serde_json::from_slice::<HashMap<String, GogAuthTokens>>(bytes) {
         if let Some(tokens) = map.get(GOG_CLIENT_ID) {
             return Some(tokens.clone());
         }
     }
-    serde_json::from_slice(&bytes).ok()
+    serde_json::from_slice(bytes).ok()
 }
 
-/// Persist GOG OAuth2 tokens to disk in gogdl-compatible dictionary format.
-pub fn save_auth_tokens(app: &AppHandle, tokens: &GogAuthTokens) -> Result<(), GogError> {
-    let path = auth_json_path(app);
-    let mut map = HashMap::new();
-    let mut t = tokens.clone();
-    if t.login_time.is_none() {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs_f64())
-            .unwrap_or(0.0);
-        t.login_time = Some(now);
+/// gogdl-compatible token dictionary, including the login timestamp.
+pub fn tokens_json(tokens: &GogAuthTokens) -> Result<Vec<u8>, GogError> {
+    let mut current = tokens.clone();
+    if current.login_time.is_none() {
+        current.login_time = Some(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_secs_f64())
+                .unwrap_or(0.0),
+        );
     }
-    map.insert(GOG_CLIENT_ID.to_string(), t);
-    let json = serde_json::to_vec_pretty(&map)?;
-    fs::write(&path, json).map_err(|e| GogError::Io(e.to_string()))
+    let mut map = HashMap::new();
+    map.insert(GOG_CLIENT_ID.to_string(), current);
+    serde_json::to_vec_pretty(&map).map_err(GogError::from)
+}
+
+/// Reads a sealed vault file.
+pub fn load_vault_tokens(path: &Path) -> Option<GogAuthTokens> {
+    let sealed = fs::read(path).ok()?;
+    let plain = dpapi::unprotect(&sealed).ok()?;
+    parse_tokens(&plain)
+}
+
+/// Reads a legacy plaintext auth.json.
+pub fn load_plain_tokens(path: &Path) -> Option<GogAuthTokens> {
+    let bytes = fs::read(path).ok()?;
+    parse_tokens(&bytes)
+}
+
+/// Tokens for one account folder, preferring the sealed vault.
+pub fn load_tokens_from_dir(gog_dir: &Path) -> Option<GogAuthTokens> {
+    load_vault_tokens(&gog_dir.join("auth.vault"))
+        .or_else(|| load_plain_tokens(&gog_dir.join("auth.json")))
+}
+
+/// Writes one sealed vault file (DPAPI on Windows, 0600 on Unix).
+pub fn save_vault_tokens(path: &Path, tokens: &GogAuthTokens) -> Result<(), GogError> {
+    let plain = tokens_json(tokens)?;
+    let sealed = dpapi::protect(&plain).map_err(GogError::Io)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| GogError::Io(e.to_string()))?;
+    }
+    write_private(path, &sealed).map_err(|e| GogError::Io(e.to_string()))
+}
+
+/// Read saved GOG OAuth2 tokens, migrating a legacy auth.json on first use.
+pub fn load_auth_tokens(app: &AppHandle) -> Option<GogAuthTokens> {
+    if let Some(tokens) = load_vault_tokens(&auth_vault_path(app)) {
+        return Some(tokens);
+    }
+    let legacy = auth_json_path(app);
+    let tokens = load_plain_tokens(&legacy)?;
+    if save_auth_tokens(app, &tokens).is_ok() {
+        let _ = fs::remove_file(&legacy);
+    }
+    Some(tokens)
+}
+
+/// Persist GOG OAuth2 tokens in the sealed vault and drop any legacy copy.
+pub fn save_auth_tokens(app: &AppHandle, tokens: &GogAuthTokens) -> Result<(), GogError> {
+    save_vault_tokens(&auth_vault_path(app), tokens)?;
+    let _ = fs::remove_file(auth_json_path(app));
+    Ok(())
 }
 
 /// Remove saved GOG OAuth2 tokens from disk (logout).
 pub fn clear_auth_tokens(app: &AppHandle) {
-    let path = auth_json_path(app);
-    let _ = fs::remove_file(path);
+    let _ = fs::remove_file(auth_vault_path(app));
+    let _ = fs::remove_file(auth_json_path(app));
 }
 
 /// Parses `goggame-<id>.info` in the target directory, when it exists.
@@ -288,6 +335,31 @@ mod tests {
         assert_eq!(info.executable.as_deref(), Some("bin\\Test Game.exe"));
 
         let _ = fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn tokens_round_trip_through_the_sealed_vault() {
+        let tokens = GogAuthTokens {
+            access_token: "access".to_string(),
+            refresh_token: "refresh".to_string(),
+            expires_in: 3600,
+            user_id: "user".to_string(),
+            session_id: None,
+            login_time: None,
+        };
+        let plain = tokens_json(&tokens).unwrap();
+        assert_eq!(parse_tokens(&plain).unwrap().user_id, "user");
+
+        let dir = std::env::temp_dir().join("efxlve_test_gog_vault");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("auth.vault");
+        save_vault_tokens(&path, &tokens).unwrap();
+        let back = load_vault_tokens(&path).expect("vault");
+        assert_eq!(back.access_token, "access");
+        assert_eq!(back.refresh_token, "refresh");
+        assert!(back.login_time.is_some());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

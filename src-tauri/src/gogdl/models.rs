@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Tokens persisted in `auth.json`.
+/// Tokens persisted in the sealed `auth.vault`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GogAuthTokens {
     pub access_token: String,

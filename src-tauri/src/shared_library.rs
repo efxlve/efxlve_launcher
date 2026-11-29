@@ -157,16 +157,11 @@ fn gog_snapshot(account_dir: &Path) -> gogdl::models::GogCachedLibrary {
     serde_json::from_str::<gogdl::models::GogCachedLibrary>(&text).unwrap_or(empty)
 }
 
-/// Active GOG user id from `<gog>/auth.json` (written by gogdl).
+/// Active GOG user id from the sealed token vault, or a legacy auth.json.
 fn read_active_gog_user(gog_dir: &Path) -> Option<String> {
-    let bytes = std::fs::read(gog_dir.join("auth.json")).ok()?;
-    let map: std::collections::HashMap<String, serde_json::Value> =
-        serde_json::from_slice(&bytes).ok()?;
-    map.values().find_map(|v| {
-        v.get("user_id")
-            .and_then(|id| id.as_str())
-            .map(str::to_string)
-    })
+    gogdl::cache::load_tokens_from_dir(gog_dir)
+        .map(|tokens| tokens.user_id)
+        .filter(|id| !id.is_empty())
 }
 
 /// Builds the shared index from every saved account except the active ones.
