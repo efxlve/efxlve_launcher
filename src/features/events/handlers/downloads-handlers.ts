@@ -22,7 +22,15 @@ import { epicDownload } from "../../auth/auth-actions";
 import { epicCancel, epicUninstall, refreshEpicInstalled } from "../../../core/epic-actions";
 import { noteDownloadInterrupted } from "../../downloads/finish-action";
 import { closeManagePopup } from "../../manage/manage-view";
-import { gogCancelDownload, gogImportGame, gogPauseDownload, gogResumeDownload, gogSetInstallDir } from "../../../gog";
+import {
+  gogCancelDownload,
+  gogClearResumable,
+  gogImportGame,
+  gogPauseDownload,
+  gogResumeDownload,
+  gogResumeInstall,
+  gogSetInstallDir,
+} from "../../../gog";
 import { amazonSetInstallDir } from "../../../nile";
 import {
   browseInstallDir,
@@ -150,6 +158,18 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       }
       return true;
 
+    case "gog-clear-resumable":
+      if (id) {
+        void gogClearResumable()
+          .then(() => {
+            S.epicResumable.delete(id);
+            if (S.view === "downloads") render();
+            else if (S.view === "library") patchLibraryCardDom(id);
+          })
+          .catch((err) => toast(String(err), "err"));
+      }
+      return true;
+
     case "epic-cancel":
       if (id) {
         noteDownloadInterrupted();
@@ -203,6 +223,20 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       return true;
 
     case "dl-resume":
+      if (id?.startsWith("gog::") && S.epicResumable.has(id)) {
+        // A row left by a restart has no live process to unpause.
+        const row = S.epicResumable.get(id)!;
+        S.epicResumable.delete(id);
+        if (S.view === "downloads") render();
+        void gogResumeInstall()
+          .then(() => toast(i18nT("dl.resumed"), ""))
+          .catch((err) => {
+            S.epicResumable.set(id, row);
+            if (S.view === "downloads") render();
+            toast(localizeMessage(String(err)), "err");
+          });
+        return true;
+      }
       if (id?.startsWith("gog::")) {
         if (S.autoPausedDl === id) S.autoPausedDl = null;
         gogResumeDownload(id)

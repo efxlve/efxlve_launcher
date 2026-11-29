@@ -34,7 +34,7 @@ import { closeManagePopup } from "../features/manage/manage-view";
 import { t, currentLanguage, localizeMessage } from "../i18n";
 import { clientName, delegateClientAction, delegateEnabled, delegatedStoreOf, installHandoffAction } from "./client-delegation";
 import { askConfirm } from "./confirm-dialog";
-import { gogLaunchGame, gogStopGame, gogUninstallGame } from "../gog";
+import { gogLaunchGame, gogResumableDownload, gogStopGame, gogUninstallGame } from "../gog";
 import { steamGameAction } from "../steam";
 import { watchSteamAchievements } from "./steam-watch";
 import { companionLaunch } from "../companion";
@@ -532,12 +532,28 @@ export async function epicUninstall(appName: string): Promise<void> {
 export async function loadEpicResumableDownloads(): Promise<void> {
   if (!isTauri) return;
   try {
-    const rows = await epicResumableDownloads();
+    const [rows, gog] = await Promise.all([
+      epicResumableDownloads(),
+      gogResumableDownload().catch(() => null),
+    ]);
     const running = new Set<string>(
       [...S.downloads.entries()].filter(([, d]) => !d.done).map(([id]) => id),
     );
     if (S.dlQueueStatus.active) running.add(S.dlQueueStatus.active);
     for (const id of S.dlQueueStatus.queue) running.add(id);
+    // A GOG transfer is one row: the arguments live on disk and gogdl resumes
+    // the partial files. Progress is unknown until it restarts.
+    if (gog) {
+      rows.push({
+        appName: gog.gameId,
+        installDir: gog.installPath,
+        installTags: [],
+        repair: false,
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+      });
+    }
     S.epicResumable = new Map(
       rows.filter((row) => !running.has(row.appName)).map((row) => [row.appName, row]),
     );

@@ -56,6 +56,23 @@ export async function gogListGames(): Promise<GogGameSummary[]> {
 }
 
 /** Download and installed size of the newest public build, when GOG has one. */
+/** An unfinished GOG transfer saved across a launcher restart. */
+export interface GogResumableTransfer {
+  gameId: string;
+  installPath: string;
+  language: string | null;
+  withDlcs: boolean;
+  dlcIds: string[];
+  startedAt: number;
+}
+
+export const gogResumableDownload = () =>
+  invoke<GogResumableTransfer | null>("gog_resumable_download");
+
+export const gogResumeInstall = () => invoke<void>("gog_resume_install");
+
+export const gogClearResumable = () => invoke<void>("gog_clear_resumable");
+
 /** One save location in a game's GOG cloud storage. */
 export interface GogCloudLocation {
   name: string;

@@ -526,12 +526,14 @@ export function renderDownloads(): string {
       const meta = [t("dl.statusPaused"), row.progress > 0 ? `%${row.progress}` : "", size]
         .filter(Boolean)
         .join(" · ");
+      // A GOG row has no live process to cancel; forget the saved arguments.
+      const cancelAct = row.appName.startsWith("gog::") ? "gog-clear-resumable" : "epic-cancel";
       return gameRow(
         summaryOf(row.appName),
         row.appName,
         meta,
         `<button class="btn primary small" data-act="dl-resume" data-id="${esc(row.appName)}">${icon("play", 13)} ${t("downloads.resume")}</button>
-         <button class="icon-btn danger" data-act="epic-cancel" data-id="${esc(row.appName)}" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
+         <button class="icon-btn danger" data-act="${cancelAct}" data-id="${esc(row.appName)}" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
       );
     })
     .join("");

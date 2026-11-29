@@ -29,6 +29,7 @@ import { invalidateLibraryVisibleCache } from "../library/library-view";
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadSavedGogAccounts } from "./gog-account-switcher";
 import { epicGetPlaytimes } from "../../epic";
+import { loadEpicResumableDownloads } from "../../core/epic-actions";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
 
 /** Clean extraction of code from input, whether pasted as raw code or full redirect URL. */
@@ -276,6 +277,8 @@ export async function initGogSession(): Promise<void> {
       }
       
       await loadSavedGogAccounts();
+      // A GOG transfer interrupted by the last exit is offered on Downloads.
+      void loadEpicResumableDownloads();
 
       // 2. Background silent sync
       void syncGogLibrary();
