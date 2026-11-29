@@ -198,11 +198,14 @@ then `cloudstorage.gog.com/v1/<user>/<client>` is listed. Files are gzip
 compressed and the listing carries no sizes, so the Manage panel shows the file
 count and the newest timestamp per save location.
 
-Uploads and deletes stay with Galaxy. A restore resolves each save location from
-GOG's remote config, writes only below that folder (relative cloud paths are
-sanitized), and snapshots the current folder as a normal local backup first.
-When the detector misses a game's folder, set it in Manage before restoring; a
-location without a local folder stays list-only.
+The Manage panel can also upload a location: it snapshots the local folder as a
+normal backup first, then runs `gogdl save-sync --skip-download --force-upload`
+for that save location. Deleting a cloud copy stays in Galaxy; the storage API
+has no reversible trash. A restore resolves each save location from GOG's remote
+config, writes only below that folder (relative cloud paths are sanitized), and
+snapshots the current folder first. When the detector misses a game's folder,
+set it in Manage before restoring or uploading; a location without a local
+folder stays list-only.
 
 ---
 
