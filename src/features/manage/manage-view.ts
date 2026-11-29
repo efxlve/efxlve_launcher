@@ -1022,7 +1022,7 @@ export function renderDrawerManage(s: EpicSummary): string {
         ${group("files", "folder", t("manage.groupFiles"), `
           ${row(t("gog.managedBy"), t("gog.managedByDesc"), "")}
           ${row(t("manage.installLocation"), `<span id="manage-install-path" class="mg-path">${esc(s.installPath || t("manage.unspecified"))}</span>`,
-            `<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>`,
+            `${s.installed && IS_WINDOWS ? `<button class="btn ghost small" data-act="open-move-game-modal" data-id="${s.appName}" title="${t("manage.moveTitle")}">${icon("hard-drive", 13)} ${t("manage.move")}</button>` : ""}<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>`,
             gogCopyMissing ? `<div class="mg-note is-err">${icon("alert-triangle", 12)} ${t("sys.copyHealthTip")}</div>` : "")}
           <div class="row mg-row">
             <div class="row-main">
@@ -1049,6 +1049,16 @@ export function renderDrawerManage(s: EpicSummary): string {
             <div class="mg-title">${t("gog.cloudSavesTitle")}</div>
             <div id="gog-cloud-box" class="mg-desc">${renderGogCloudBox(s.appName)}</div>
           </div>
+          ${row(t("manage.localBackupTitle"), t("manage.backupDesc"),
+            `<button class="btn ghost small" data-act="manage-open-backup-folder" data-id="${s.appName}" title="${t("manage.openBackupFolder")}">${icon("folder", 13)} ${t("manage.folder")}</button>
+             <button class="btn ghost small" data-act="manage-import-backup" data-id="${s.appName}">${icon("upload", 13)} ${t("manage.importSave")}</button>
+             <button class="btn primary small" data-act="manage-create-backup" data-id="${s.appName}" ${S.isBackingUp ? "disabled" : ""}>${S.isBackingUp ? t("manage.backingUp") : t("manage.backup")}</button>`,
+            `<div id="manage-backup-list" class="backup-list">${renderBackupListHtml(s.appName)}</div>`)}
+          ${row(t("manage.autoBackupTitle"), t("manage.autoBackupDesc"),
+            toggle("manage-toggle-auto-backup", !gogSettings.backupExcluded))}
+          ${row(t("manage.backupRetentionTitle"), t("manage.backupRetentionDesc"),
+            `<input id="manage-backup-retention" type="number" min="0" max="100" class="input" style="width:80px" value="${Number(gogSettings.backupRetention ?? 0)}" />
+             <button class="btn ghost small" data-act="manage-save-retention" data-id="${s.appName}">${t("common.save")}</button>`)}
           <div id="manage-cloud-container" class="manage-cloud-container">${renderManageCloudBackupRow(s.appName)}</div>
         `)}
         ${group("cover", "image", t("manage.groupCover"), row(t("manage.coverTitle"), t("manage.coverDesc"),

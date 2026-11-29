@@ -2184,6 +2184,11 @@ fn main() {
             legendary::move_game::recover_interrupted_moves(
                 &legendary::skip::default_config_dir(),
             );
+            // GOG records live in their own folder, so a journal written there
+            // needs the same recovery pass.
+            legendary::move_game::recover_interrupted_moves(&gogdl::paths::gog_config_dir(
+                app.handle(),
+            ));
             // The hotkey listener must already know the configured folder.
             let screenshot_settings = load_settings(app.handle());
             legendary::screenshots::set_screenshot_root(screenshot_settings.screenshot_dir);
@@ -2815,6 +2820,7 @@ fn main() {
             gogdl::transfers::gog_resume_download,
             gogdl::transfers::gog_uninstall_game,
             gogdl::transfers::gog_import_game,
+            gogdl::transfers::gog_move_game,
             gogdl::transfers::gog_verify_game,
             gogdl::launcher::gog_launch_game,
             gogdl::launcher::gog_stop_game,

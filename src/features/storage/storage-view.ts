@@ -4,8 +4,8 @@
  *
  * Rows start from each store's metadata size and are replaced by the real
  * folder size as the background measurement lands (store metadata under-reports
- * some installs). Move is offered where the launcher supports it (Epic and
- * Amazon); uninstall routes to the owning store's own flow.
+ * some installs). Move is offered where the launcher supports it (Epic, Amazon
+ * and GOG); uninstall routes to the owning store's own flow.
  */
 
 import { storageRoot } from "../../core/dom";
@@ -149,7 +149,7 @@ function moveButton(g: StorageGame): string {
   // Moving builds a drive-letter target (`X:\Games`), which has no Unix
   // equivalent; the action is hidden there.
   if (!IS_WINDOWS) return "";
-  if (g.source !== "epic" && g.source !== "amazon") return "";
+  if (g.source !== "epic" && g.source !== "amazon" && g.source !== "gog") return "";
   if (g.source === "epic") {
     const partner = getThirdPartyLauncher(rawOf(g.key));
     if (requiresThirdPartyLauncher(partner)) {
@@ -162,7 +162,7 @@ function moveButton(g: StorageGame): string {
 /** True when this row can join a batch move. */
 function movableGame(g: StorageGame): boolean {
   if (!IS_WINDOWS) return false;
-  if (g.source !== "epic" && g.source !== "amazon") return false;
+  if (g.source !== "epic" && g.source !== "amazon" && g.source !== "gog") return false;
   if (g.source === "epic") {
     const partner = getThirdPartyLauncher(rawOf(g.key));
     if (requiresThirdPartyLauncher(partner)) return false;

@@ -21,6 +21,7 @@ import {
   epicSelectFolderDialog,
 } from "../../epic";
 import { nileGameSettings, nileMoveGame } from "../../nile";
+import { gogMoveGame } from "../../gog";
 import { loadAmazonSession } from "../auth/amazon-auth-actions";
 import { updateManageModalInputsInPlace } from "../manage/manage-view";
 import { renderMoveGameModalFrame } from "./move-game-view";
@@ -76,7 +77,7 @@ export async function openMoveGamesModal(appNames: string[]): Promise<void> {
   const unique = [...new Set(appNames)].filter((id) => {
     const sum = summaryOf(id);
     const source = sourceOfKey(id);
-    return Boolean(sum?.installed) && (source === "epic" || source === "amazon");
+    return Boolean(sum?.installed) && (source === "epic" || source === "amazon" || source === "gog");
   });
   if (unique.length === 0) {
     toast(t("move.noSelection"), "");
@@ -172,10 +173,13 @@ async function moveOneGame(appName: string, target: string): Promise<MoveOutcome
   }
 
   const isAmazon = appName.startsWith("amazon::");
+  const isGog = appName.startsWith("gog::");
   try {
     const res = isAmazon
       ? await nileMoveGame(appName, target)
-      : await epicMoveGame(appName, target);
+      : isGog
+        ? await gogMoveGame(appName, target)
+        : await epicMoveGame(appName, target);
     if (!res.success) {
       return { ok: false, message: res.message || t("common.error"), newPath: "" };
     }
@@ -254,7 +258,7 @@ export async function startMoveGame(appName: string): Promise<void> {
   }
 
   const movedAmazon = batch.some((id) => id.startsWith("amazon::"));
-  const movedEpic = batch.some((id) => !id.startsWith("amazon::"));
+  const movedEpic = batch.some((id) => !id.startsWith("amazon::") && !id.startsWith("gog::"));
   closeMoveGameModal();
   const doneMessage = batch.length > 1
     ? t("move.batchDone", { count: moved })
@@ -273,10 +277,14 @@ export async function startMoveGame(appName: string): Promise<void> {
   const manageApp = S.activeManageSettings?.appName;
   if (manageApp && batch.includes(manageApp)) {
     try {
+      // GOG settings are kept in the existing object: applyMovedGamePath has
+      // already written the new folder, and Legendary has no GOG row to read.
       const freshSettings = manageApp.startsWith("amazon::")
         ? await nileGameSettings(manageApp.slice(8))
-        : await epicGetGameSettings(manageApp);
-      if (S.activeManageSettings?.appName === manageApp) {
+        : manageApp.startsWith("gog::")
+          ? S.activeManageSettings
+          : await epicGetGameSettings(manageApp);
+      if (freshSettings && S.activeManageSettings?.appName === manageApp) {
         S.activeManageSettings = freshSettings;
         updateManageModalInputsInPlace(freshSettings);
       }

@@ -1106,7 +1106,13 @@ pub fn trigger_auto_sync_on_exit(app: AppHandle, app_name: String) {
         // UI: `cloud-sync-complete` is the channel the frontend already listens to.
         let local_res = tauri::async_runtime::spawn_blocking({
             let name = app_name.clone();
-            move || create_backup_if_changed(&name, None)
+            let handle = app.clone();
+            move || {
+                // A GOG record carries no title for the detector; resolve the
+                // save folder from the GOG catalog first.
+                let save_path = crate::gogdl::commands::save_path_for_game(&handle, &name);
+                create_backup_if_changed(&name, save_path.as_deref())
+            }
         })
         .await;
 

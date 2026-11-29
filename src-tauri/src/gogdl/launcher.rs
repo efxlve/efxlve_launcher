@@ -166,6 +166,12 @@ pub async fn gog_launch_game(app: AppHandle, game_id: String) -> Result<String, 
         let _ = crate::legendary::playtime::record_session(&comp_id_clone, elapsed);
         crate::legendary::playtime_session::finish();
         crate::comet::stop();
+        // Same opt-in exit backup Epic uses; the GOG save folder is resolved by
+        // the manager. It runs after the playtime record so both see a closed game.
+        crate::cloud_backup::manager::trigger_auto_sync_on_exit(
+            app_clone.clone(),
+            comp_id_clone.clone(),
+        );
 
         let _ = app_clone.emit(
             "game-status",

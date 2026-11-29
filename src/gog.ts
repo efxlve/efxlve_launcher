@@ -164,6 +164,13 @@ export async function gogVerifyGame(gameId: string): Promise<void> {
   return invoke<void>("gog_verify_game", { gameId });
 }
 
+/** Moves an installed GOG folder and points the GOG install record at it. */
+export const gogMoveGame = (appName: string, targetBasePath: string) =>
+  invoke<import("./epic-commands").MoveGameResult>("gog_move_game", {
+    appName,
+    targetBasePath,
+  });
+
 export interface GogGameDetails {
   game_id: string;
   title: string;

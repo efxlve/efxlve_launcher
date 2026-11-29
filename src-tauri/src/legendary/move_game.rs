@@ -533,6 +533,8 @@ pub(crate) enum MoveRecord {
     Epic,
     /// Nile's `installed.json` list (Amazon games).
     Amazon,
+    /// GOG's `installed.json` map, keyed by the bare product id.
+    Gog,
 }
 
 impl MoveRecord {
@@ -540,6 +542,7 @@ impl MoveRecord {
         match self {
             Self::Epic => "epic",
             Self::Amazon => "amazon",
+            Self::Gog => "gog",
         }
     }
 
@@ -547,8 +550,18 @@ impl MoveRecord {
         match value {
             "epic" => Some(Self::Epic),
             "amazon" => Some(Self::Amazon),
+            "gog" => Some(Self::Gog),
             _ => None,
         }
+    }
+}
+
+/// The key a store's install record uses for the game.
+fn record_key<'a>(record: MoveRecord, app_name: &'a str) -> &'a str {
+    if record == MoveRecord::Gog {
+        app_name.strip_prefix("gog::").unwrap_or(app_name)
+    } else {
+        app_name
     }
 }
 
@@ -694,11 +707,12 @@ fn repair_move_record(config_dir: &Path, journal: &MoveJournal) {
         return;
     };
     match record {
-        MoveRecord::Epic => {
+        MoveRecord::Epic | MoveRecord::Gog => {
             let Ok(mut map) = serde_json::from_str::<HashMap<String, serde_json::Value>>(&text) else {
                 return;
             };
-            let Some(entry) = map.get_mut(&journal.app_name) else {
+            let key = record_key(record, &journal.app_name);
+            let Some(entry) = map.get_mut(key) else {
                 return;
             };
             let Some(object) = entry.as_object_mut() else {
@@ -894,15 +908,16 @@ async fn move_game_folder_internal(
     let mut installed_map: HashMap<String, serde_json::Value> = HashMap::new();
     let mut installed_list: Vec<serde_json::Value> = Vec::new();
     let cur_install_path_str = match record {
-        MoveRecord::Epic => {
+        MoveRecord::Epic | MoveRecord::Gog => {
             installed_map =
                 serde_json::from_str::<HashMap<String, serde_json::Value>>(&text).unwrap_or_default();
+            let key = record_key(record, app_name);
             installed_map
-                .get(app_name)
+                .get(key)
                 .and_then(|entry| entry.get("install_path"))
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| {
-                    if installed_map.contains_key(app_name) {
+                    if installed_map.contains_key(key) {
                         "@t:move.noCurrentPath".to_string()
                     } else {
                         format!("@t:move.noInstallRecord\u{1f}{app_name}")
@@ -1139,27 +1154,30 @@ async fn move_game_folder_internal(
     let new_path_str = new_game_path.to_string_lossy().to_string();
 
     match record {
-        MoveRecord::Epic => {
+        MoveRecord::Epic | MoveRecord::Gog => {
             // A) installed.json
-            write_epic_install_path(&installed_file, app_name, &new_path_str, &installed_map).await;
+            let key = record_key(record, app_name);
+            write_epic_install_path(&installed_file, key, &new_path_str, &installed_map).await;
 
-            // B) legendary move <app> <target_base> --skip-move
-            let bin_path =
-                crate::legendary::paths::resolve_binary(app).unwrap_or_else(|_| PathBuf::from("legendary"));
+            if record == MoveRecord::Epic {
+                // B) legendary move <app> <target_base> --skip-move
+                let bin_path = crate::legendary::paths::resolve_binary(app)
+                    .unwrap_or_else(|_| PathBuf::from("legendary"));
 
-            let mut move_cmd = tokio::process::Command::new(bin_path);
-            move_cmd.args([
-                "move",
-                app_name,
-                &target_base.to_string_lossy(),
-                "--skip-move",
-            ]);
-            #[cfg(windows)]
-            move_cmd.creation_flags(0x08000000);
-            let _ = move_cmd.output().await;
+                let mut move_cmd = tokio::process::Command::new(bin_path);
+                move_cmd.args([
+                    "move",
+                    app_name,
+                    &target_base.to_string_lossy(),
+                    "--skip-move",
+                ]);
+                #[cfg(windows)]
+                move_cmd.creation_flags(0x08000000);
+                let _ = move_cmd.output().await;
 
-            // C) Epic Games Launcher manifest (.item) update
-            update_egl_manifest(app_name, &cur_path, &new_game_path).await;
+                // C) Epic Games Launcher manifest (.item) update
+                update_egl_manifest(app_name, &cur_path, &new_game_path).await;
+            }
         }
         MoveRecord::Amazon => {
             // Nile keys its records by product id and reads `path` on launch.
@@ -1587,6 +1605,47 @@ mod tests {
             Some(target.to_string_lossy().as_ref())
         );
         assert_eq!(map["TestGame"]["title"], "Test");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_gog_move_repairs_the_bare_product_record() {
+        let base = std::env::temp_dir().join(format!(
+            "efxlve_move_gog_{}_{:x}",
+            std::process::id(),
+            now_ms()
+        ));
+        let config = base.join("gog");
+        let target = base.join("target");
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("goggame-123456.info"), b"{}").unwrap();
+        let journal = MoveJournal {
+            app_name: "gog::123456".to_string(),
+            record: "gog".to_string(),
+            source: base.join("source").to_string_lossy().to_string(),
+            target: target.to_string_lossy().to_string(),
+            stage: base.join(".efxlve-move-gog").to_string_lossy().to_string(),
+        };
+        write_move_journal(&config, &journal).unwrap();
+        std::fs::write(
+            config.join("installed.json"),
+            r#"{"123456":{"game_id":"123456","title":"Test","install_path":"C:\\Old","language":"de-DE"}}"#,
+        )
+        .unwrap();
+
+        recover_interrupted_moves(&config);
+
+        let map: HashMap<String, serde_json::Value> = serde_json::from_str(
+            &std::fs::read_to_string(config.join("installed.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            map["123456"]["install_path"].as_str(),
+            Some(target.to_string_lossy().as_ref())
+        );
+        assert_eq!(map["123456"]["language"], "de-DE");
+        assert!(!map.contains_key("gog::123456"));
         let _ = std::fs::remove_dir_all(base);
     }
 

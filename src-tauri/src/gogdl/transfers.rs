@@ -1148,6 +1148,40 @@ pub async fn gog_import_game(
     Ok(info)
 }
 
+/// Moves an installed GOG game folder and updates the GOG install record. The
+/// move engine owns the copy, journal and safe-path checks; GOG only differs in
+/// where its record lives and that it has no external CLI to update.
+#[command]
+pub async fn gog_move_game(
+    app: AppHandle,
+    app_name: String,
+    target_base_path: String,
+) -> Result<crate::legendary::move_game::MoveGameResult, String> {
+    let clean_id = app_name.trim_start_matches("gog::").to_string();
+    {
+        let state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        if state_guard
+            .as_ref()
+            .and_then(|state| state.active_game_id.as_deref())
+            .is_some()
+        {
+            return Err("@t:move.gameDownloading".to_string());
+        }
+    }
+    if !load_installed_games(&app).contains_key(&clean_id) {
+        return Err(format!("@t:move.noInstallRecord\u{1f}{app_name}"));
+    }
+    let config = super::paths::gog_config_dir(&app);
+    crate::legendary::move_game::move_game_folder_record(
+        app,
+        &config,
+        app_name,
+        target_base_path,
+        crate::legendary::move_game::MoveRecord::Gog,
+    )
+    .await
+}
+
 /// Verifies and repairs an installed GOG game through `gogdl repair`.
 #[command]
 pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), String> {
