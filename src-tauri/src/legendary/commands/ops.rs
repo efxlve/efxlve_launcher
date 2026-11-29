@@ -189,11 +189,16 @@ pub fn epic_set_auto_desktop_shortcut(app: AppHandle, enabled: bool) -> Result<(
 /// Backs up a game's saves.
 #[tauri::command]
 pub async fn epic_backup_save(
+    app: AppHandle,
     app_name: String,
     save_path_override: Option<String>,
 ) -> Result<crate::legendary::backup::SaveBackupInfo, String> {
+    // GOG's installed data does not carry a title for the save-path detector;
+    // resolve it from the cached GOG catalog first.
+    let resolved_override = save_path_override
+        .or_else(|| crate::gogdl::commands::save_path_for_game(&app, &app_name));
     tauri::async_runtime::spawn_blocking(move || {
-        crate::legendary::backup::create_backup(&app_name, save_path_override.as_deref())
+        crate::legendary::backup::create_backup(&app_name, resolved_override.as_deref())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -257,10 +262,12 @@ pub async fn epic_import_backup(
 /// Creates a backup only when the save tree changed since the newest one.
 #[tauri::command]
 pub async fn epic_backup_save_if_changed(
+    app: AppHandle,
     app_name: String,
 ) -> Result<Option<crate::legendary::backup::SaveBackupInfo>, String> {
+    let save_path = crate::gogdl::commands::save_path_for_game(&app, &app_name);
     tauri::async_runtime::spawn_blocking(move || {
-        crate::legendary::backup::create_backup_if_changed(&app_name)
+        crate::legendary::backup::create_backup_if_changed(&app_name, save_path.as_deref())
     })
     .await
     .map_err(|e| e.to_string())?

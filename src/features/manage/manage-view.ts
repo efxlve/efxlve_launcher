@@ -15,6 +15,7 @@ import { formatSyncStamp, t } from "../../i18n";
 
 import { epicGetGameSettings, getThirdPartyLauncher, requiresThirdPartyLauncher, type EpicSummary, type GameLocalSettings } from "../../epic";
 import { nileGameSettings } from "../../nile";
+import { gogSavePath } from "../../gog";
 import type { GameSource } from "../../core/types";
 import { renderBackupListHtml } from "../drawer/drawer-widgets";
 import { storeVersionLabel } from "../drawer/external-versions";
@@ -670,6 +671,50 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
 }
 
 /**
+ * Shared manage state for one GOG title. Legendary's installed data has no
+ * GOG row, so the live catalog supplies the title/install path and the GOG
+ * detector supplies the save folder.
+ */
+function ensureGogManageSettings(s: EpicSummary): GameLocalSettings {
+  const existing = S.activeManageSettings;
+  if (existing && existing.appName === s.appName) return existing;
+  const seeded: GameLocalSettings = {
+    appName: s.appName,
+    title: s.title,
+    launchParameters: "",
+    autoUpdate: true,
+    highPriority: false,
+    cloudSavesEnabled: true,
+    lastCloudSync: null,
+    installSize: s.installSize || 0,
+    installPath: s.installPath || "",
+    version: s.installedVersion || s.version || "1.0",
+    wrapper: "",
+    envVars: {},
+    backupRetention: 0,
+    backupExcluded: false,
+  };
+  S.activeManageSettings = seeded;
+  void Promise.all([
+    epicGetGameSettings(s.appName).catch(() => null),
+    gogSavePath(s.appName).catch(() => null),
+  ]).then(([loaded, detected]) => {
+    if (S.activeManageSettings?.appName !== s.appName) return;
+    const current = S.activeManageSettings;
+    S.activeManageSettings = {
+      ...current,
+      ...(loaded || {}),
+      title: s.title,
+      installPath: s.installPath || current.installPath,
+      installSize: s.installSize || current.installSize,
+      detectedSavePath: detected || loaded?.detectedSavePath || "",
+    };
+    updateManageModalInputsInPlace(S.activeManageSettings);
+  });
+  return seeded;
+}
+
+/**
  * Shared manage state for one Amazon title. The save-path row, the local/cloud
  * backups and the move refresh all read `S.activeManageSettings`, so seed it
  * from the library item and replace it with the backend values when they load.
@@ -917,6 +962,9 @@ export function renderDrawerManage(s: EpicSummary): string {
     const ptGog = S.playtimeMap.get(s.appName);
     const playtimeGog = playtimeTotalLabel(s.appName, s.title);
     const gogCopyMissing = installPathIssue(s);
+    const gogSettings = ensureGogManageSettings(s);
+    const activeSavePath =
+      gogSettings.customSavePath || gogSettings.savePath || gogSettings.detectedSavePath || "";
     return `
       <div class="manage-tab-content">
         ${group("files", "folder", t("manage.groupFiles"), `
@@ -924,6 +972,13 @@ export function renderDrawerManage(s: EpicSummary): string {
           ${row(t("manage.installLocation"), `<span id="manage-install-path" class="mg-path">${esc(s.installPath || t("manage.unspecified"))}</span>`,
             `<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>`,
             gogCopyMissing ? `<div class="mg-note is-err">${icon("alert-triangle", 12)} ${t("sys.copyHealthTip")}</div>` : "")}
+          <div class="row mg-row">
+            <div class="row-main">
+              <div class="mg-title">${t("manage.saveFolderTitle")}</div>
+              <div class="mg-desc"><span id="manage-save-path" class="mg-path">${esc(activeSavePath || t("manage.noSaveDirDetected"))}</span></div>
+            </div>
+            <div id="manage-save-path-actions" class="row-actions">${renderSavePathActions(s.appName, activeSavePath, Boolean(gogSettings.customSavePath), gogSettings.detectedSavePath || "")}</div>
+          </div>
           ${installSizeRow(s.installSize, s.installed, s.appName)}
           ${s.installed ? row(t("manage.verifyTitle"), t("manage.verifyDesc"),
             `<button id="manage-verify-btn" class="btn ghost small" data-act="manage-verify" data-id="${s.appName}">${icon("shield", 13)} ${t("manage.verify")}</button>`,

@@ -142,6 +142,10 @@ export async function gogGetSystemRequirements(gameId: string): Promise<GameRequ
   return invoke<GameRequirementsResponse>("gog_get_system_requirements", { gameId });
 }
 
+/** Save folder detected from the GOG catalog title and install path. */
+export const gogSavePath = (gameId: string) =>
+  invoke<string | null>("gog_save_path", { gameId });
+
 /** Convert a raw GOG summary into the unified LibraryItem format. */
 export function gogToLibraryItem(g: GogGameSummary): LibraryItem {
   return {

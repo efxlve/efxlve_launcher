@@ -235,6 +235,47 @@ pub async fn gog_get_game_details(
     game_details(&app, game_id.trim_start_matches("gog::")).await
 }
 
+/// Save folder a GOG title writes to, resolved from the cached catalog title
+/// and install path. Backups otherwise have no title for the detector and fail
+/// with "no save folder" even though the game has one.
+pub fn save_path_for_game(app: &AppHandle, app_name: &str) -> Option<String> {
+    // Every other store resolves its own installed title; only a GOG row has
+    // no Legendary record to read a title and install path from.
+    if !app_name.starts_with("gog::") {
+        return None;
+    }
+    // A path the player chose in Manage always wins over detection.
+    if let Some(custom) = crate::legendary::commands::load_all_game_custom_configs()
+        .get(app_name)
+        .and_then(|config| config.custom_save_path.as_deref())
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+    {
+        return Some(custom.to_string());
+    }
+    let clean = app_name.strip_prefix("gog::").unwrap_or(app_name);
+    let library = load_cached_library(app);
+    let (title, install_path) = match library.games.iter().find(|g| g.game_id == clean) {
+        Some(game) => (game.title.clone(), game.install_path.clone()),
+        None => {
+            let installed = load_installed_games(app);
+            let info = installed.get(clean)?;
+            (info.title.clone(), Some(info.install_path.clone()))
+        }
+    };
+    crate::legendary::backup::detect_save_path(
+        app_name,
+        Some(&title),
+        install_path.as_deref(),
+    )
+}
+
+/// Save folder detected for one GOG title, for the Manage save-path row.
+#[command]
+pub fn gog_save_path(app: AppHandle, game_id: String) -> Option<String> {
+    save_path_for_game(&app, &game_id)
+}
+
 /// Download and installed size of one GOG title, from the public build feed.
 /// The install dialog paints it before the folder choice; a title without a
 /// public Windows build answers `null` and the dialog keeps its dashes.

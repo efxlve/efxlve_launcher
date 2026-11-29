@@ -2048,8 +2048,11 @@ pub fn is_restore_snapshot(id: &str) -> bool {
 
 /// Creates a backup only when the save tree differs from the newest one. The
 /// exit hook uses this so closing a game twice does not duplicate archives.
-pub fn create_backup_if_changed(app_name: &str) -> Result<Option<SaveBackupInfo>, String> {
-    let Ok(save_path) = resolve_save_path(app_name, None) else {
+pub fn create_backup_if_changed(
+    app_name: &str,
+    save_path_override: Option<&str>,
+) -> Result<Option<SaveBackupInfo>, String> {
+    let Ok(save_path) = resolve_save_path(app_name, save_path_override) else {
         // An automatic exit pass with no known save folder has nothing to do.
         return Ok(None);
     };
@@ -2074,7 +2077,7 @@ pub fn create_backup_if_changed(app_name: &str) -> Result<Option<SaveBackupInfo>
             }
         }
     }
-    create_backup(app_name, None).map(Some)
+    create_backup(app_name, save_path_override).map(Some)
 }
 
 /// Every local backup, newest first, across every game and store.

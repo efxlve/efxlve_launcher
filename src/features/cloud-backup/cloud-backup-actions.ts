@@ -237,7 +237,8 @@ export async function bulkCloudBackupAction(): Promise<void> {
   const failedTitles: string[] = [];
   for (const key of games) {
     try {
-      await cloudBackupUploadGame(key);
+      const uploadId = key.startsWith("gog::") ? (await epicBackupSave(key)).id : undefined;
+      await cloudBackupUploadGame(key, uploadId);
     } catch (error) {
       if (!String(error).includes("backup.noSaveDir")) {
         failed += 1;
@@ -402,7 +403,13 @@ export async function uploadGameCloudAction(appName: string, backupId?: string):
   updateManageCloudRowInPlace(appName);
   toast(t("cloud.uploading"), "");
   try {
-    const entry = await cloudBackupUploadGame(appName, backupId);
+    // A GOG row has no title in Legendary's installed data, so pack the local
+    // backup through the command that knows the GOG catalog before uploading.
+    let localId = backupId;
+    if (!localId && appName.startsWith("gog::")) {
+      localId = (await epicBackupSave(appName)).id;
+    }
+    const entry = await cloudBackupUploadGame(appName, localId);
     const unchanged = !backupId && entry.timestamp < Math.floor(Date.now() / 1000) - 30;
     toast(t(unchanged ? "cloud.uploadUnchanged" : "cloud.uploadSuccess"), unchanged ? "" : "ok");
     notifyCloudUploadDone(appName, unchanged);
