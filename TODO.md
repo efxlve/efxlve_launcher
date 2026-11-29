@@ -65,12 +65,6 @@ Open work only. Delete the item when it lands.
   removed directly. Program Files uninstallers may still need an elevated
   launcher.
 
-## GOG
-
-- GOG Cloud can be listed, uploaded and restored from Manage. Deleting a cloud
-  copy stays in GOG Galaxy: the storage API has no reversible trash, so the
-  launcher does not offer a permanent delete.
-
 ## Media archive (disc / USB)
 
 - Windows IMAPI2, Linux `xorriso` and macOS `drutil` burn/erase paths are
