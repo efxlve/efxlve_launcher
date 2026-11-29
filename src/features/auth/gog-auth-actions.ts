@@ -28,6 +28,8 @@ import {
 import { invalidateLibraryVisibleCache } from "../library/library-view";
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadSavedGogAccounts } from "./gog-account-switcher";
+import { epicGetPlaytimes } from "../../epic";
+import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
 
 /** Clean extraction of code from input, whether pasted as raw code or full redirect URL. */
 export function extractGogAuthCode(raw: string): string {
@@ -72,6 +74,7 @@ export async function gogLoginWithCode(rawCode: string): Promise<void> {
     S.gogAccountId = status.user_id || null;
     S.gogPhase = "library";
     S.gogAccountsAddMode = false;
+    await resetGogAccountCaches();
     await loadSavedGogAccounts();
     toast(t("accounts.connected"));
     await syncGogLibrary();
@@ -196,6 +199,37 @@ export async function syncGogPlaytime(): Promise<void> {
   }
 }
 
+/**
+ * Drops cached GOG answers that belong to the account being replaced or signed
+ * out. Other stores' summaries stay. Local session hours recorded by the
+ * launcher are restored; Galaxy hours from the previous account are not.
+ */
+export async function resetGogAccountCaches(): Promise<void> {
+  for (const key of [...S.loadedAchievements.keys()]) {
+    if (key.startsWith("gog::")) S.loadedAchievements.delete(key);
+  }
+  for (const key of [...S.loadingAchFor]) {
+    if (key.startsWith("gog::")) S.loadingAchFor.delete(key);
+  }
+  for (const [key, summary] of Object.entries(S.epicAchSummaries)) {
+    if (key.startsWith("gog::") || summary?.app_name?.startsWith("gog::")) {
+      delete S.epicAchSummaries[key];
+    }
+  }
+  clearAchievementSummaryCacheFor("gog::");
+
+  for (const key of [...S.playtimeMap.keys()]) {
+    if (key.startsWith("gog::")) S.playtimeMap.delete(key);
+  }
+  const local = await epicGetPlaytimes().catch(() => ({}));
+  for (const [key, rec] of Object.entries(local)) {
+    if (key.startsWith("gog::")) S.playtimeMap.set(key, rec);
+  }
+
+  S.libraryDataRev++;
+  invalidateLibraryVisibleCache();
+}
+
 /** Disconnect the GOG account and clear local cache. */
 export async function gogLogoutAction(): Promise<void> {
   try {
@@ -207,6 +241,7 @@ export async function gogLogoutAction(): Promise<void> {
   S.gogAccountId = null;
   S.gogPhase = "login";
   setGogSummaries([]);
+  await resetGogAccountCaches();
   void loadSharedLibrary();
   scheduleRender();
 }

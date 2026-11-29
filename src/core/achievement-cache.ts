@@ -102,6 +102,21 @@ export function refreshCachedAchievementSummaries(): void {
   S.cachedAchSummaries = next;
 }
 
+/** Drops the rows that belong to one store, e.g. GOG on an account switch. */
+export function clearAchievementSummaryCacheFor(prefix: string): void {
+  const store = ensureRows();
+  let changed = false;
+  for (const key of Object.keys(store)) {
+    if (!key.startsWith(prefix)) continue;
+    delete store[key];
+    delete S.cachedAchSummaries[key];
+    changed = true;
+  }
+  if (changed) {
+    scheduleSave();
+  }
+}
+
 /** Drops every row; account switches and companion unlinks call this. */
 export function clearAchievementSummaryCache(): void {
   if (saveTimer) {

@@ -5,12 +5,11 @@
 import { gogGetSavedAccounts, gogSwitchAccount as gogSwitchAccountIpc, gogRemoveSavedAccount as gogRemoveAccountIpc, type SavedGogAccount } from "../../gog";
 import { S } from "../../core/state";
 import { render, scheduleRender } from "../../core/render";
-import { initGogSession } from "./gog-auth-actions";
+import { initGogSession, resetGogAccountCaches } from "./gog-auth-actions";
 import { loadSharedLibrary } from "../library/shared-library";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
 import { setGogSummaries } from "../../core/selectors";
-import { clearAchievementSummaryCache } from "../../core/achievement-cache";
 
 export async function loadSavedGogAccounts(): Promise<SavedGogAccount[]> {
   try {
@@ -35,10 +34,9 @@ export async function switchGogAccount(userId: string): Promise<void> {
     // Profile follows the newly active account.
     S.profileAccount = null;
 
-    // Clear GOG state for fresh hydration
+    // Clear GOG state for fresh hydration; other stores keep their answers.
     setGogSummaries([]);
-    S.epicAchSummaries = {};
-    clearAchievementSummaryCache();
+    await resetGogAccountCaches();
 
     await loadSavedGogAccounts();
     render();
@@ -56,6 +54,15 @@ export async function switchGogAccount(userId: string): Promise<void> {
 export async function removeSavedGogAccount(userId: string): Promise<void> {
   try {
     await gogRemoveAccountIpc(userId);
+    if (userId === S.gogAccountId) {
+      // The backend removed the active auth.json; mirror the signed-out state.
+      S.gogAccount = "";
+      S.gogAccountId = null;
+      S.gogPhase = "login";
+      setGogSummaries([]);
+      await resetGogAccountCaches();
+      void loadSharedLibrary();
+    }
     await loadSavedGogAccounts();
     toast(t("settings.accountRemoved"), "ok");
     scheduleRender();

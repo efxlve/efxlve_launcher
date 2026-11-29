@@ -539,10 +539,15 @@ pub async fn fetch_gog_achievements(
         if res.status().as_u16() == 401 {
             return Err(GogError::NotAuthenticated);
         }
-        return Ok(crate::legendary::models::GameAchievementsResponse {
-            supported: Some(false),
-            ..Default::default()
-        });
+        // 404 is GOG's authoritative "this game has no achievements". Any other
+        // status is transient and must not be cached as an empty set.
+        if res.status().as_u16() == 404 {
+            return Ok(crate::legendary::models::GameAchievementsResponse {
+                supported: Some(false),
+                ..Default::default()
+            });
+        }
+        return Err(GogError::Http(format!("HTTP {}", res.status())));
     }
 
     let val: Value = res

@@ -165,6 +165,59 @@ pub fn ensure_current_gog_account_saved(gog_dir: &Path, username: Option<&str>) 
     write_accounts_meta(gog_dir, &list);
 }
 
+/// Removes the library and achievement snapshots shared by every account.
+/// Each account keeps its own copy under `accounts/<user_id>/`.
+pub fn clear_global_sidecars(gog_dir: &Path) {
+    let _ = fs::remove_file(gog_dir.join(LIBRARY_SNAPSHOT));
+    let _ = fs::remove_file(gog_dir.join(ACHIEVEMENTS_CACHE));
+}
+
+/// Finishes a fresh OAuth login: the new auth.json is copied into its account
+/// folder without touching that folder's snapshots, and the folder's own
+/// library and achievement snapshots become the global ones. A brand-new
+/// account therefore starts empty instead of inheriting the previous user.
+pub fn adopt_logged_in_account(gog_dir: &Path, user_id: &str, username: &str) {
+    let Ok(acc_dir) = account_folder(gog_dir, user_id) else {
+        return;
+    };
+    let _ = fs::create_dir_all(&acc_dir);
+    copy_if_file(&gog_dir.join(AUTH_JSON), &acc_dir.join(AUTH_JSON));
+    restore_or_remove(
+        &acc_dir.join(LIBRARY_SNAPSHOT),
+        &gog_dir.join(LIBRARY_SNAPSHOT),
+    );
+    restore_or_remove(
+        &acc_dir.join(ACHIEVEMENTS_CACHE),
+        &gog_dir.join(ACHIEVEMENTS_CACHE),
+    );
+
+    let mut list = read_accounts_meta(gog_dir);
+    let now = current_timestamp();
+    let name = if username.trim().is_empty() {
+        "GOG User".to_string()
+    } else {
+        username.trim().to_string()
+    };
+    if let Some(existing) = list.iter_mut().find(|a| a.user_id == user_id) {
+        if name != "GOG User" {
+            existing.username = name;
+        }
+        existing.last_used = now;
+    } else {
+        list.push(SavedGogAccount {
+            user_id: user_id.to_string(),
+            username: name,
+            last_used: now,
+            is_active: true,
+            game_count: None,
+        });
+    }
+    for acc in list.iter_mut() {
+        acc.is_active = acc.user_id == user_id;
+    }
+    write_accounts_meta(gog_dir, &list);
+}
+
 /// Returns all saved GOG accounts, sorted by active first then last_used descending.
 pub fn list_saved_gog_accounts(
     gog_dir: &Path,
@@ -250,10 +303,12 @@ pub fn remove_saved_gog_account(gog_dir: &Path, target_user_id: &str) -> Result<
     list.retain(|a| a.user_id != target_user_id);
     write_accounts_meta(gog_dir, &list);
 
-    // If removing the currently active user, remove auth.json too
+    // If removing the currently active user, remove auth.json and the global
+    // snapshots too; they belong to the account that no longer exists.
     if let Some(active_id) = read_active_gog_user(gog_dir) {
         if active_id == target_user_id {
             let _ = fs::remove_file(gog_dir.join(AUTH_JSON));
+            clear_global_sidecars(gog_dir);
         }
     }
 
@@ -306,6 +361,50 @@ mod tests {
         let list2 = list_saved_gog_accounts(&dir, Some("SecondGogUser"));
         assert_eq!(list2.len(), 1);
         assert_eq!(list2[0].user_id, "gog_user_2");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_new_login_does_not_inherit_the_previous_snapshot() {
+        let dir =
+            std::env::temp_dir().join(format!("efxlve-test-gog-adopt-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // Account A is active and its snapshots are the global ones.
+        fs::write(
+            dir.join("auth.json"),
+            r#"{"46899977096215655": {"access_token": "a", "user_id": "user_a"}}"#,
+        )
+        .unwrap();
+        fs::write(dir.join(LIBRARY_SNAPSHOT), "a-library").unwrap();
+        fs::write(dir.join(ACHIEVEMENTS_CACHE), "a-achievements").unwrap();
+        let list = list_saved_gog_accounts(&dir, Some("UserA"));
+        assert_eq!(list.len(), 1);
+
+        // A different account completes OAuth: nothing of A may survive.
+        fs::write(
+            dir.join("auth.json"),
+            r#"{"46899977096215655": {"access_token": "b", "user_id": "user_b"}}"#,
+        )
+        .unwrap();
+        adopt_logged_in_account(&dir, "user_b", "UserB");
+        assert!(!dir.join(LIBRARY_SNAPSHOT).exists());
+        assert!(!dir.join(ACHIEVEMENTS_CACHE).exists());
+        let list = list_saved_gog_accounts(&dir, Some("UserB"));
+        let active = list.iter().find(|a| a.is_active).unwrap();
+        assert_eq!(active.user_id, "user_b");
+
+        // A returning account gets its own snapshots back, not B's empty ones.
+        fs::write(dir.join(LIBRARY_SNAPSHOT), "b-library").unwrap();
+        fs::write(
+            dir.join("auth.json"),
+            r#"{"46899977096215655": {"access_token": "a2", "user_id": "user_a"}}"#,
+        )
+        .unwrap();
+        adopt_logged_in_account(&dir, "user_a", "UserA");
+        assert_eq!(fs::read_to_string(dir.join(LIBRARY_SNAPSHOT)).unwrap(), "a-library");
 
         let _ = fs::remove_dir_all(&dir);
     }

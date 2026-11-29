@@ -83,10 +83,13 @@ pub async fn gog_auth_code(app: AppHandle, code: String) -> Result<GogAuthStatus
                 avatar_url: None,
             });
 
-    save_auth_tokens(&app, &tokens).map_err(cmd_error)?;
-
     let gog_dir = super::paths::gog_config_dir(&app);
-    super::accounts::ensure_current_gog_account_saved(&gog_dir, Some(&profile.username));
+    // Archive the outgoing account before auth.json is replaced; otherwise the
+    // new account would inherit its library and achievement snapshots.
+    super::accounts::ensure_current_gog_account_saved(&gog_dir, None);
+
+    save_auth_tokens(&app, &tokens).map_err(cmd_error)?;
+    super::accounts::adopt_logged_in_account(&gog_dir, &tokens.user_id, &profile.username);
 
     Ok(GogAuthStatus {
         logged_in: true,
@@ -98,7 +101,13 @@ pub async fn gog_auth_code(app: AppHandle, code: String) -> Result<GogAuthStatus
 /// Logs out the user from GOG and clears stored credentials.
 #[command]
 pub async fn gog_logout(app: AppHandle) -> Result<(), String> {
+    let gog_dir = super::paths::gog_config_dir(&app);
+    // Keep the signed-out account's snapshots in its own folder; the shared
+    // copies must not reach the next account that signs in.
+    super::accounts::ensure_current_gog_account_saved(&gog_dir, None);
     clear_auth_tokens(&app);
+    super::accounts::clear_global_sidecars(&gog_dir);
+    clear_achievements_memory();
     let _ = save_cached_library(&app, None, None, &[]);
     Ok(())
 }
@@ -296,6 +305,12 @@ static ACHIEVEMENTS_CACHE: Mutex<Option<HashMap<String, (Instant, GameAchievemen
     Mutex::new(None);
 const ACHIEVEMENTS_TTL: Duration = Duration::from_secs(60);
 
+fn clear_achievements_memory() {
+    if let Ok(mut cache) = ACHIEVEMENTS_CACHE.lock() {
+        *cache = None;
+    }
+}
+
 fn cached_achievements(key: &str) -> Option<GameAchievementsResponse> {
     let cache = ACHIEVEMENTS_CACHE.lock().ok()?;
     let (at, data) = cache.as_ref()?.get(key)?;
@@ -387,11 +402,25 @@ pub async fn gog_sync_achievements(
     }
 
     let mut cache = load_achievements_cache(&app);
+    // Older builds cached a transient HTTP failure as "no achievements". Retry
+    // those rows once a day so a hidden game can recover without a manual open.
+    let retry_unsupported = std::fs::metadata(super::paths::achievements_cache_path(&app))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .map(|age| age >= Duration::from_secs(24 * 60 * 60))
+        .unwrap_or(true);
     let uncached: Vec<String> = cached_lib
         .games
         .iter()
         .map(|g| g.game_id.clone())
-        .filter(|id| !cache.contains_key(&format!("gog::{id}")) && !cache.contains_key(id))
+        .filter(|id| {
+            let key = format!("gog::{id}");
+            match cache.get(&key).or_else(|| cache.get(id.as_str())) {
+                None => true,
+                Some(summary) => retry_unsupported && !summary.supported,
+            }
+        })
         .collect();
 
     if uncached.is_empty() {
@@ -491,14 +520,18 @@ pub async fn gog_switch_account(
     let gog_dir = super::paths::gog_config_dir(&app);
     let cached = load_cached_library(&app);
     let username = cached.account.as_deref();
-    super::accounts::switch_gog_account(&gog_dir, &user_id, username)
+    let switched = super::accounts::switch_gog_account(&gog_dir, &user_id, username)?;
+    clear_achievements_memory();
+    Ok(switched)
 }
 
 /// Removes a saved GOG account.
 #[command]
 pub async fn gog_remove_saved_account(app: AppHandle, user_id: String) -> Result<(), String> {
     let gog_dir = super::paths::gog_config_dir(&app);
-    super::accounts::remove_saved_gog_account(&gog_dir, &user_id)
+    let removed = super::accounts::remove_saved_gog_account(&gog_dir, &user_id);
+    clear_achievements_memory();
+    removed
 }
 
 /// Lists games installed by the official GOG Galaxy client (registry scan).
