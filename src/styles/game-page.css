@@ -2128,6 +2128,9 @@ details[open] > .ach-detail-section-summary .ach-detail-section-chevron {
 
 /* --- Screenshots tab --- */
 .screenshots-loading-box { display: flex; align-items: center; gap: 10px; padding: 40px 0; justify-content: center; color: var(--text-3); }
+.screenshots-store-section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.screenshots-store-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.screenshots-store-section .screenshot-card { padding: 0; border: 0; background: none; text-align: left; }
 .screenshots-gallery-head,
 .notes-gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .screenshots-head-info,

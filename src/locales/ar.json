@@ -786,6 +786,7 @@
   "ss.scanning": "جارٍ فحص لقطات الشاشة…",
   "ss.scanningDesc": "جارٍ قراءة مجلدات الالتقاطات. يقوم الفحص الأول بإنشاء الصور المصغرة، لذا قد يستغرق بعض الوقت.",
   "ss.title": "لقطات شاشة اللعبة",
+  "ss.storeShots": "Official store screenshots",
   "ss.photoCount": "{count} صورة",
   "ss.capNote": "يتم عرض أحدث {count} لقطة كحد أقصى؛ تبقى الأقدم على القرص.",
   "ss.capture": "التقاط لقطة شاشة",

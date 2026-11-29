@@ -24,6 +24,7 @@ import {
   type GameScreenshotItem,
 } from "../../epic";
 import { steamGetGameScreenshots, steamGetScreenshotFullData } from "../../steam";
+import { gogGetGameDetails } from "../../gog";
 import { sideCard } from "../drawer/side-widgets";
 import { ssDensity, ssFavorites, ssSort, ssSortItems, ssWebhooks } from "./ss-settings";
 
@@ -684,9 +685,48 @@ export function closeShareModal(): void {
   if (shareRoot) shareRoot.innerHTML = "";
 }
 
+/** Loads the official GOG product screenshots once per game. */
+function ensureGogStoreShots(appName: string): string[] | null {
+  if (!appName.startsWith("gog::")) return null;
+  const cached = S.gogStoreShots.get(appName);
+  if (cached) return cached;
+  if (!S.gogStoreShotsLoading.has(appName)) {
+    S.gogStoreShotsLoading.add(appName);
+    void gogGetGameDetails(appName.slice(5))
+      .then((details) => S.gogStoreShots.set(appName, details.screenshots ?? []))
+      .catch(() => S.gogStoreShots.set(appName, []))
+      .finally(() => {
+        S.gogStoreShotsLoading.delete(appName);
+        if (S.currentModalAppName === appName && S.activeDrawerTab === "screenshots") {
+          repaintDrawerShots();
+        }
+      });
+  }
+  return null;
+}
+
+function renderStoreShotSection(s: EpicSummary): string {
+  const shots = ensureGogStoreShots(s.appName);
+  if (!shots || shots.length === 0) return "";
+  return `<div class="screenshots-store-section">
+    <div class="screenshots-store-head">${icon("external", 13)} <span>${t("ss.storeShots")}</span></div>
+    <div class="screenshots-grid ss-density-m">
+      ${shots
+        .slice(0, 12)
+        .map(
+          (url) => `<button type="button" class="screenshot-card" data-act="open-store-shot" data-src="${esc(url)}" data-title="${esc(s.title)}" title="${esc(s.title)}">
+            <div class="screenshot-thumb-wrap"><img src="${esc(url)}" alt="" loading="lazy" /></div>
+          </button>`,
+        )
+        .join("")}
+    </div>
+  </div>`;
+}
+
 export function renderDrawerScreenshots(s: EpicSummary): string {
   const screenshots = S.loadedScreenshots.get(s.appName) || [];
   const isLoading = S.loadingScreenshotsFor.has(s.appName);
+  const storeShots = renderStoreShotSection(s);
 
   if (isLoading && screenshots.length === 0) {
     return `
@@ -728,6 +768,13 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
   `;
 
   if (screenshots.length === 0) {
+    if (storeShots) {
+      return `
+        <div class="screenshots-tab-container">
+          ${headerHtml}
+          ${storeShots}
+        </div>`;
+    }
     const emptyDesc =
       owner === "steam"
         ? t("ss.steamEmptyDesc")
@@ -873,6 +920,7 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
           ? `<div class="screenshots-empty-card"><p class="screenshots-empty-desc">${t("ss.filterEmpty")}</p></div>`
           : `<div class="screenshots-grid ss-density-${density}">${cardsHtml}</div>`
       }
+      ${storeShots}
     </div>
   `;
 }

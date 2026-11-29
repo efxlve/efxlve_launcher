@@ -425,6 +425,9 @@ export const S = {
   gogCloudCache: (new Map()) as Map<string, GogCloudSaves>,
   gogCloudLoading: (new Set()) as Set<string>,
   gogCloudRestoring: (null) as string | null,
+  /** Official GOG product screenshots, shown beside local captures. */
+  gogStoreShots: (new Map()) as Map<string, string[]>,
+  gogStoreShotsLoading: (new Set()) as Set<string>,
   /** Amazon Games (Nile) items, keyed `amazon::<product id>`. */
   amazonSummaries: ([]) as LibraryItem[],
   steamSummaries: ([]) as LibraryItem[],

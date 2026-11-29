@@ -786,6 +786,7 @@
   "ss.scanning": "Skanowanie zrzutów ekranu…",
   "ss.scanningDesc": "Odczyt folderów ze zrzutami. Pierwsze skanowanie tworzy miniatury, więc może chwilę potrwać.",
   "ss.title": "Zrzuty ekranu z gry",
+  "ss.storeShots": "Official store screenshots",
   "ss.photoCount": "{count} zdjęć",
   "ss.capNote": "Pokazywanych jest do {count} najnowszych zrzutów; starsze pozostają na dysku.",
   "ss.capture": "Zrób zrzut ekranu",

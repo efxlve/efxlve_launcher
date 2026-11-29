@@ -816,6 +816,7 @@
   "ss.scanning": "Ekran görüntüleri taranıyor…",
   "ss.scanningDesc": "Kayıt klasörlerin okunuyor. İlk tarama küçük resimleri oluşturduğu için biraz sürebilir.",
   "ss.title": "Medya",
+  "ss.storeShots": "Official store screenshots",
   "ss.photoCount": "{count} Fotoğraf",
   "ss.capNote": "En yeni {count} kayda kadar gösterilir; eskileri diskte kalır.",
   "ss.capture": "Ekran Görüntüsü Al",

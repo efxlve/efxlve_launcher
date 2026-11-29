@@ -786,6 +786,7 @@
   "ss.scanning": "Verificando capturas de tela…",
   "ss.scanningDesc": "Lendo suas pastas de capturas. A primeira verificação cria as miniaturas, então pode demorar um pouco.",
   "ss.title": "Capturas de tela do jogo",
+  "ss.storeShots": "Official store screenshots",
   "ss.photoCount": "{count} fotos",
   "ss.capNote": "São mostradas até {count} das capturas mais recentes; as mais antigas ficam no disco.",
   "ss.capture": "Tirar captura",
