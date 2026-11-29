@@ -1328,6 +1328,7 @@ pub async fn gog_move_game(
     }
     let config = super::paths::gog_config_dir(&app);
     let registry_id = clean_id.clone();
+    let handle = app.clone();
     let result = crate::legendary::move_game::move_game_folder_record(
         app,
         &config,
@@ -1337,7 +1338,9 @@ pub async fn gog_move_game(
     )
     .await?;
     if result.success {
-        super::galaxy::sync_galaxy_path(&registry_id, &result.new_path);
+        if let Some(info) = load_installed_games(&handle).get(&registry_id) {
+            super::galaxy::sync_galaxy_install(info);
+        }
     }
     Ok(result)
 }

@@ -210,15 +210,9 @@ pub fn register_local(
             map.insert(id.to_string(), info.clone());
             match crate::gogdl::cache::save_installed_games(app, &map) {
                 Ok(()) => {
-                    // Point an existing Galaxy entry at the restored folder and
-                    // version, so the official client does not offer a reinstall.
-                    let target_text = target.to_string_lossy().to_string();
-                    crate::gogdl::galaxy::sync_galaxy_path(id, &target_text);
-                    crate::gogdl::galaxy::sync_galaxy_version(
-                        id,
-                        &info.version,
-                        &info.build_id,
-                    );
+                    // Register the restored folder and version with Galaxy, so
+                    // the official client does not offer a reinstall.
+                    crate::gogdl::galaxy::sync_galaxy_install(&info);
                     LocalRegistration {
                         registration: RestoreRegistration::registered("@t:archive.gogRegistered"),
                         pending: None,

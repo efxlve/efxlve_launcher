@@ -195,27 +195,45 @@ pub fn remove_galaxy_registry(game_id: &str) {
     }
 }
 
-/// Points Galaxy's registry entry at a moved or restored folder. The key is
-/// updated only when Galaxy already knows the game; creating it under HKLM
-/// would need elevation. Best effort.
-pub fn sync_galaxy_path(game_id: &str, install_path: &str) {
+/// Registers a moved or restored install with Galaxy, or updates the entry it
+/// already has. A missing machine-wide key is created under HKCU, which needs
+/// no elevation; Galaxy reads that root too. Best effort.
+pub fn sync_galaxy_install(info: &GogInstalledInfo) {
+    let values: Vec<(&str, String)> = vec![
+        ("gameId", info.game_id.clone()),
+        ("gameName", info.title.clone()),
+        ("path", info.install_path.clone()),
+        ("version", info.version.clone()),
+        ("buildId", info.build_id.clone()),
+        (
+            "exe",
+            info.executable.clone().unwrap_or_default(),
+        ),
+    ];
     for root in REG_ROOTS {
-        let key = format!("{root}\\{game_id}");
+        let key = format!("{root}\\{}", info.game_id);
         if reg(&["query", &key]).is_none() {
             continue;
         }
-        let _ = reg(&[
-            "add",
-            &key,
-            "/v",
-            "path",
-            "/t",
-            "REG_SZ",
-            "/d",
-            install_path,
-            "/f",
-        ]);
+        for (name, value) in &values {
+            if value.is_empty() {
+                continue;
+            }
+            let _ = reg(&[
+                "add", &key, "/v", name, "/t", "REG_SZ", "/d", value, "/f",
+            ]);
+        }
         return;
+    }
+    // Galaxy has never seen this copy: create a per-user entry so it can.
+    let key = format!(r"HKCU\SOFTWARE\GOG.com\Games\{}", info.game_id);
+    for (name, value) in &values {
+        if value.is_empty() {
+            continue;
+        }
+        let _ = reg(&[
+            "add", &key, "/v", name, "/t", "REG_SZ", "/d", value, "/f",
+        ]);
     }
 }
 
