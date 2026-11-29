@@ -286,17 +286,45 @@ pub(super) fn scan_dir_for_exes(
     }
 }
 
+/// One spelling for a Windows path: forward slashes folded to backslashes,
+/// lower-cased, and without the `\\?\` verbatim prefix `canonicalize` adds.
+///
+/// A Store title installed on another drive registers a `WindowsApps` folder
+/// that is a junction to `<drive>:\XboxGames\...`; the process image is the
+/// target, so the same folder arrives in both spellings.
+fn plain_path(path: &str) -> String {
+    const VERBATIM: &str = "\\\\?\\";
+    const VERBATIM_UNC: &str = "\\\\?\\unc\\";
+    let lower = path.replace('/', "\\").to_lowercase();
+    let plain = match lower.strip_prefix(VERBATIM_UNC) {
+        Some(rest) => format!("\\\\{rest}"),
+        None => lower.strip_prefix(VERBATIM).unwrap_or(&lower).to_string(),
+    };
+    plain.trim_end_matches('\\').to_string()
+}
+
+/// Install roots to match a process image against: the registered folder and,
+/// when it is a junction or symlink, the real target behind it.
+fn install_roots(install_path: Option<&Path>) -> Vec<String> {
+    let Some(path) = install_path else {
+        return Vec::new();
+    };
+    let raw = path.to_string_lossy().to_string();
+    let mut roots = vec![raw.clone()];
+    if let Ok(target) = std::fs::canonicalize(path) {
+        let target = target.to_string_lossy().to_string();
+        if plain_path(&target) != plain_path(&raw) {
+            roots.push(target);
+        }
+    }
+    roots
+}
+
 /// True when `image` is the install directory itself or a file inside it.
 /// A drive root (`C:\`) is rejected so a bad path cannot match every process.
 pub fn image_inside_install(image: &str, install: &str) -> bool {
-    let image = image
-        .replace('/', "\\")
-        .trim_end_matches('\\')
-        .to_lowercase();
-    let install = install
-        .replace('/', "\\")
-        .trim_end_matches('\\')
-        .to_lowercase();
+    let image = plain_path(image);
+    let install = plain_path(install);
     if install.len() < 4 || !install.contains('\\') {
         return false;
     }
@@ -657,12 +685,7 @@ mod win_process {
             }
         }
 
-        let norm_install_path = install_path.map(|p| {
-            p.to_string_lossy()
-                .replace('/', "\\")
-                .trim_end_matches('\\')
-                .to_lowercase()
-        });
+        let install_dirs = super::install_roots(install_path);
 
         let self_pid = std::process::id();
         let self_exe = std::env::current_exe().ok().and_then(|p| {
@@ -677,9 +700,9 @@ mod win_process {
                     .as_ref()
                     .is_some_and(|p| self_exe.as_ref() == Some(p));
             let inside = full_path.as_deref().is_some_and(|p| {
-                norm_install_path
-                    .as_deref()
-                    .is_some_and(|inst| super::image_inside_install(p, inst))
+                install_dirs
+                    .iter()
+                    .any(|inst| super::image_inside_install(p, inst))
             });
             let ignored = full_path.as_deref().is_some_and(|p| {
                 p.contains("crashreportclient")
@@ -700,7 +723,7 @@ mod win_process {
             // Matching on the file name alone used to kill WebView2 (and blank
             // this window) when the game shipped a helper with the same name.
             let matched = !is_self
-                && if norm_install_path.is_some() && full_path.is_some() {
+                && if !install_dirs.is_empty() && full_path.is_some() {
                     inside && !ignored
                 } else {
                     name_hit && !super::shared_host_exe(exe_name)

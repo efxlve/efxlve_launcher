@@ -22,6 +22,37 @@ fn install_path_does_not_match_a_drive_root_or_a_sibling() {
     ));
 }
 
+/// A Store game installed on another drive runs from the junction target while
+/// the package folder is the registered `WindowsApps` path. `canonicalize`
+/// spells the target as a `\\?\` verbatim path; both spellings are the game.
+#[test]
+fn a_verbatim_path_matches_the_same_folder_in_plain_spelling() {
+    assert!(image_inside_install(
+        r"\\?\C:\XboxGames\Minecraft for Windows\Content\Minecraft.Windows.exe",
+        r"C:\XboxGames\Minecraft for Windows\Content"
+    ));
+    assert!(image_inside_install(
+        r"C:\XboxGames\Minecraft for Windows\Content\Minecraft.Windows.exe",
+        r"\\?\C:\XboxGames\Minecraft for Windows\Content"
+    ));
+    assert!(!image_inside_install(
+        r"\\?\C:\XboxGames\Other\game.exe",
+        r"C:\XboxGames\Minecraft for Windows\Content"
+    ));
+}
+
+#[test]
+fn a_verbatim_unc_path_keeps_its_server_and_share() {
+    assert!(image_inside_install(
+        r"\\?\UNC\server\share\Games\Game\game.exe",
+        r"\\server\share\Games\Game"
+    ));
+    assert!(!image_inside_install(
+        r"\\?\UNC\server\share\Games\Other\game.exe",
+        r"\\server\share\Games\Game"
+    ));
+}
+
 #[test]
 fn parses_progress_percent_line() {
     let line =
