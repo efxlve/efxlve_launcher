@@ -740,6 +740,9 @@ export const S = {
   installDialogDiskSize: 0,
   installDialogAutoUpdate: true,
   installDialogShortcut: true,
+  /** GOG download language and the build's shipped codes. */
+  installDialogLanguage: "en-US",
+  installDialogLanguages: [] as string[],
   installDialogHasOptions: false,
   installDialogLoading: false,
   installDialogEaOoa: false,

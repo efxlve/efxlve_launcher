@@ -76,6 +76,7 @@ import { handleGameCompatChange } from "../drawer/game-compat";
 import { handleArchiveChange } from "../archive/archive-actions";
 import { closeSelectiveModal, renderSelectiveModal } from "../dlc/selective-install";
 import { renderInstallDialog, updateInstallFinalPath } from "../install/install-dialog";
+import { gogInstallSize } from "../../gog";
 import { closeMoveGameModal } from "../move-game/move-game-actions";
 import { updateMoveSpaceBadgeInPlace } from "../move-game/move-game-view";
 import { closeManagePopup, manageSearchOpen, setManageSearchOpen } from "../manage/manage-view";
@@ -1321,6 +1322,30 @@ document.addEventListener("change", (e) => {
     S.installDialogAutoUpdate = (t as HTMLInputElement).checked;
   } else if (act === "install-toggle-shortcut") {
     S.installDialogShortcut = (t as HTMLInputElement).checked;
+  } else if (act === "install-select-language") {
+    const language = (t as HTMLSelectElement).value;
+    S.installDialogLanguage = language;
+    const appName = S.installDialogAppName;
+    if (appName) {
+      S.installDialogLoading = true;
+      renderInstallDialog();
+      void gogInstallSize(appName, language)
+        .then((size) => {
+          if (S.installDialogAppName !== appName || S.installDialogLanguage !== language) return;
+          if (size) {
+            S.installDialogDownloadSize = size.downloadBytes;
+            S.installDialogDiskSize = size.diskBytes;
+            S.installDialogLanguages = size.languages ?? [];
+          }
+          S.installDialogLoading = false;
+          renderInstallDialog();
+        })
+        .catch(() => {
+          if (S.installDialogAppName !== appName) return;
+          S.installDialogLoading = false;
+          renderInstallDialog();
+        });
+    }
   } else if (act === "selective-toggle-tag") {
     const tag = t.dataset.tag;
     if (tag) {

@@ -131,18 +131,21 @@ export async function openInstallDialog(appName: string): Promise<void> {
     S.installDialogAutoUpdate = false;
     S.installDialogShortcut = true;
     S.installDialogHasOptions = false;
+    S.installDialogLanguage = "en-US";
+    S.installDialogLanguages = [];
     S.installDialogLoading = true;
     S.installDialogDir = S.gogInstallDir || S.gogDefaultDir || "C:\\Games\\GOG";
     renderInstallDialog();
-    // GOG's own build feed is the only source for an uninstalled title's size;
-    // the cached library row has no install size until the game is installed.
+    // GOG's own build feed is the only source for an uninstalled title's size
+    // and for the languages this build actually ships.
     if (!S.offlineMode) {
       try {
-        const size = await gogInstallSize(appName);
+        const size = await gogInstallSize(appName, S.installDialogLanguage);
         if (S.installDialogAppName !== appName) return;
         if (size) {
           S.installDialogDownloadSize = size.downloadBytes;
           S.installDialogDiskSize = size.diskBytes;
+          S.installDialogLanguages = size.languages ?? [];
         }
       } catch {
         // Best effort: an offline or stale feed keeps the dashes.
@@ -607,7 +610,18 @@ export function renderInstallDialog(): void {
 
           ${options}
 
-          ${isEa || isUbi ? "" : `<div class="install-prefs">
+          ${isGog
+            ? (S.installDialogLanguages.length > 1
+              ? `<div class="install-prefs">
+                  <label class="install-check-row">
+                    <span>${t("settings.language")}</span>
+                    <select class="input" data-act="install-select-language" style="max-width: 220px">
+                      ${S.installDialogLanguages.map((code) => `<option value="${esc(code)}" ${code === S.installDialogLanguage ? "selected" : ""}>${esc(code)}</option>`).join("")}
+                    </select>
+                  </label>
+                </div>`
+              : "")
+            : isEa || isUbi ? "" : `<div class="install-prefs">
             <label class="install-check-row">
               <input type="checkbox" class="selective-checkbox" data-act="install-toggle-autoupdate" ${S.installDialogAutoUpdate ? "checked" : ""} />
               <span>${t("install.autoUpdate")}</span>
@@ -735,10 +749,11 @@ export async function confirmInstall(): Promise<void> {
   }
 
   if (appName.startsWith("gog::")) {
+    const language = S.installDialogLanguage;
     closeInstallDialog();
     // gogdl appends the game's own install folder to this base.
     try {
-      await gogInstallGame(appName, dir ?? undefined);
+      await gogInstallGame(appName, dir ?? undefined, language);
     } catch (e) {
       toast(localizeMessage(String(e)), "err");
     }
@@ -782,6 +797,7 @@ export function closeInstallDialog(): void {
   S.installDialogAppName = null;
   S.installDialogLoading = false;
   S.installDialogHasOptions = false;
+  S.installDialogLanguages = [];
   S.selectiveInstallOptions = null;
   S.selectiveInstallDir = null;
   S.selectedInstallTags.clear();

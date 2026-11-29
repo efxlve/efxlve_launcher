@@ -97,6 +97,7 @@ pub fn scan_gog_info(target_dir: &Path, game_id: &str) -> Option<GogInstalledInf
         install_size: 0,
         executable: exe,
         build_id,
+        language: String::new(),
     })
 }
 
@@ -302,6 +303,7 @@ mod tests {
                 install_size: 0,
                 executable: None,
                 build_id: String::new(),
+                language: String::new(),
             },
         )]);
         assert!(migrate_legacy_paths(&mut map));

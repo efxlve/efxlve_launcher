@@ -175,6 +175,7 @@ pub fn sync_galaxy_installed(app: &AppHandle) -> Result<u32, String> {
                 Some(g.executable.clone())
             },
             build_id: g.build_id.clone(),
+            language: String::new(),
         });
         map.insert(g.game_id.clone(), info);
         imported += 1;

@@ -358,11 +358,22 @@ pub async fn fetch_game_details(game_id: &str) -> Result<GogGameDetails, GogErro
         game_id: game_id.to_string(),
         ..Default::default()
     };
+    // The store page's language names feed the System tab chips.
+    let mut store_languages: Vec<String> = Vec::new();
 
     if res.status().is_success() {
         if let Ok(val) = res.json::<Value>().await {
             details.title = val["title"].as_str().unwrap_or_default().to_string();
             details.slug = val["slug"].as_str().map(String::from);
+            if let Some(languages) = val["languages"].as_object() {
+                for name in languages.values().filter_map(|value| value.as_str()) {
+                    let name = name.trim();
+                    if !name.is_empty() && !store_languages.iter().any(|seen| seen == name) {
+                        store_languages.push(name.to_string());
+                    }
+                }
+                store_languages.sort();
+            }
 
             let desc = val["description"]["full"]
                 .as_str()
@@ -504,7 +515,7 @@ pub async fn fetch_game_details(game_id: &str) -> Result<GogGameDetails, GogErro
                             Some(crate::legendary::models::GameRequirementsResponse {
                                 supported: true,
                                 systems,
-                                languages: Vec::new(),
+                                languages: store_languages.clone(),
                                 app_name: format!("gog::{game_id}"),
                                 description: None,
                                 short_description: None,
@@ -757,6 +768,44 @@ fn sum_depot_sizes(depots: &[Value], game_id: &str, language: &str) -> (u64, u64
     (download, disk)
 }
 
+/// Language codes the product's own depots ship, `en-US` first and deduplicated.
+/// Shared (`*`) depots and DLC products do not name a language.
+fn shipped_languages(depots: &[Value], game_id: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for depot in depots {
+        let product_id = depot
+            .get("productId")
+            .and_then(|value| {
+                value
+                    .as_str()
+                    .map(str::to_string)
+                    .or_else(|| value.as_u64().map(|number| number.to_string()))
+            })
+            .unwrap_or_default();
+        if product_id != game_id {
+            continue;
+        }
+        let Some(languages) = depot.get("languages").and_then(|value| value.as_array()) else {
+            continue;
+        };
+        for entry in languages {
+            let lang = entry.as_str().unwrap_or("").trim();
+            if lang.is_empty() || lang == "*" {
+                continue;
+            }
+            if !out.iter().any(|existing| existing.eq_ignore_ascii_case(lang)) {
+                out.push(lang.to_string());
+            }
+        }
+    }
+    out.sort_by(|a, b| a.to_ascii_lowercase().cmp(&b.to_ascii_lowercase()));
+    if let Some(index) = out.iter().position(|lang| lang.eq_ignore_ascii_case("en-US")) {
+        let english = out.remove(index);
+        out.insert(0, english);
+    }
+    out
+}
+
 /// Download and installed size of the newest public build, from the same
 /// content-system feed the update check uses. No login is required.
 pub async fn fetch_install_size(
@@ -811,6 +860,7 @@ pub async fn fetch_install_size(
     Ok(Some(GogInstallSize {
         download_bytes: sizes.0,
         disk_bytes: sizes.1,
+        languages: shipped_languages(depots, game_id),
     }))
 }
 
@@ -938,6 +988,22 @@ mod tests {
         assert_eq!(sum_depot_sizes(depots, "123", "en"), (840, 1050));
         assert_eq!(sum_depot_sizes(depots, "123", "de"), (850, 1060));
         assert_eq!(sum_depot_sizes(depots, "123", "tr"), (0, 0));
+    }
+
+    #[test]
+    fn shipped_languages_skip_shared_depots_and_keep_english_first() {
+        let depots = serde_json::json!([
+            {"productId": "123", "languages": ["de-DE", "en-US"]},
+            {"productId": "123", "languages": ["fr-FR", "de-DE"]},
+            {"productId": "123", "languages": ["*"]},
+            {"productId": "456", "languages": ["pl-PL"]},
+            {"productId": 123, "languages": ["es-ES"]}
+        ]);
+        let depots = depots.as_array().unwrap();
+        assert_eq!(
+            shipped_languages(depots, "123"),
+            vec!["en-US", "de-DE", "es-ES", "fr-FR"]
+        );
     }
 
     #[test]

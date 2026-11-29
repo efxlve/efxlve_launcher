@@ -59,6 +59,8 @@ export async function gogListGames(): Promise<GogGameSummary[]> {
 export interface GogInstallSize {
   downloadBytes: number;
   diskBytes: number;
+  /** Language codes the build ships, `en-US` first. */
+  languages: string[];
 }
 
 export async function gogInstallSize(gameId: string, language?: string): Promise<GogInstallSize | null> {
@@ -68,10 +70,18 @@ export async function gogInstallSize(gameId: string, language?: string): Promise
   });
 }
 
-export async function gogInstallGame(gameId: string, installPath?: string): Promise<void> {
+export async function gogInstallGame(
+  gameId: string,
+  installPath?: string,
+  language?: string,
+): Promise<void> {
   // Downloads need the network; offline mode says no before any UI spins up.
   if (blockedOffline(t("net.whatDownload"))) return;
-  return invoke<void>("gog_install_game", { gameId, installPath: installPath ?? null });
+  return invoke<void>("gog_install_game", {
+    gameId,
+    installPath: installPath ?? null,
+    language: language ?? null,
+  });
 }
 
 export async function gogCancelDownload(gameId: string): Promise<void> {

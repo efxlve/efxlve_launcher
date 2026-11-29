@@ -332,6 +332,7 @@ pub async fn gog_install_game(
     app: AppHandle,
     game_id: String,
     install_path: Option<String>,
+    language: Option<String>,
 ) -> Result<(), String> {
     let clean_id = game_id.trim().trim_start_matches("gog::").to_string();
     let composite_id = format!("gog::{clean_id}");
@@ -374,6 +375,17 @@ pub async fn gog_install_game(
     // `update` takes the game folder as-is. A fresh install therefore passes
     // the base, while an update uses the recorded folder.
     let installed = load_installed_games(&app);
+    // The picker wins; an update without one keeps the language the game was
+    // installed with. No stored language means gogdl's own default.
+    let language = language
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            installed
+                .get(&clean_id)
+                .map(|info| info.language.trim().to_string())
+                .filter(|value| !value.is_empty())
+        });
     let picked = install_path
         .filter(|path| !path.trim().is_empty())
         .map(PathBuf::from);
@@ -430,6 +442,7 @@ pub async fn gog_install_game(
     let comp_id_clone = composite_id.clone();
     let clean_id_clone = clean_id.clone();
     let target_dir_clone = target_dir.clone();
+    let language_clone = language.clone();
     // Same network profile as Epic: gogdl takes the worker count directly.
     let workers = crate::profile_workers(crate::load_settings(&app).network_profile.as_deref());
 
@@ -444,8 +457,11 @@ pub async fn gog_install_game(
             .arg("--path")
             .arg(&target_dir_clone)
             .arg("--platform")
-            .arg("windows")
-            .env("GOGDL_CONFIG_PATH", &gogdl_config)
+            .arg("windows");
+        if let Some(lang) = &language_clone {
+            cmd.arg("--lang").arg(lang);
+        }
+        cmd.env("GOGDL_CONFIG_PATH", &gogdl_config)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
@@ -715,7 +731,7 @@ pub async fn gog_install_game(
                 let actual_dir = locate_game_folder(&target_dir_clone, &clean_id_clone)
                     .unwrap_or_else(|| target_dir_clone.clone());
                 let mut installed_map = load_installed_games(&app_clone);
-                let info =
+                let mut info =
                     scan_gog_info(&actual_dir, &clean_id_clone).unwrap_or(GogInstalledInfo {
                         game_id: clean_id_clone.clone(),
                         title: clean_id_clone.clone(),
@@ -724,7 +740,11 @@ pub async fn gog_install_game(
                         install_size: 0,
                         executable: None,
                         build_id: String::new(),
+                        language: String::new(),
                     });
+                if let Some(lang) = &language_clone {
+                    info.language = lang.clone();
+                }
                 // Keep GOG Galaxy's registry entry in step so the official client
                 // does not offer the update we just installed. Best effort.
                 super::galaxy::sync_galaxy_version(&clean_id_clone, &info.version, &info.build_id);
@@ -1092,6 +1112,7 @@ pub async fn gog_import_game(
         install_size: 0,
         executable: None,
         build_id: String::new(),
+        language: String::new(),
     });
 
     if info.executable.is_none() {
@@ -1131,6 +1152,8 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
     if !target_dir.is_dir() {
         return Err("@t:settings.importInstalledMissing".to_string());
     }
+    // Repair the depots of the language the game was installed with.
+    let language = info.language.trim().to_string();
 
     let bin_path = ensure_binary(&app).await.map_err(cmd_error)?;
     let auth_path = auth_json_path(&app);
@@ -1153,8 +1176,11 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
             .arg("--path")
             .arg(&target_clone)
             .arg("--platform")
-            .arg("windows")
-            .env("GOGDL_CONFIG_PATH", &gogdl_config)
+            .arg("windows");
+        if !language.is_empty() {
+            cmd.arg("--lang").arg(&language);
+        }
+        cmd.env("GOGDL_CONFIG_PATH", &gogdl_config)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);

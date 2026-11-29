@@ -106,6 +106,9 @@ pub struct GogInstalledInfo {
     /// GOG build id (`goggame-<id>.info` / Galaxy registry); empty when unknown.
     #[serde(default)]
     pub build_id: String,
+    /// Language code passed to gogdl (`de-DE`); empty for imports and legacy records.
+    #[serde(default)]
+    pub language: String,
 }
 
 /// Latest public build of a GOG product (content-system release feed).
@@ -129,6 +132,9 @@ pub struct GogBuildInfo {
 pub struct GogInstallSize {
     pub download_bytes: u64,
     pub disk_bytes: u64,
+    /// Language codes the build ships, `en-US` first. Empty when the feed has none.
+    #[serde(default)]
+    pub languages: Vec<String>,
 }
 
 /// Update state for one installed GOG game (installed build vs. latest build).
