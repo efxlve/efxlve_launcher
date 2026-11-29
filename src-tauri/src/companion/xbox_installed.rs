@@ -80,7 +80,10 @@ pub(crate) fn games_from_rows(rows: &[PackageRow]) -> Vec<FoundGame> {
         let name = scan::xbox_display_name(&row.game_config)
             .or_else(|| non_empty(&row.display))
             .unwrap_or_else(|| row.identity.clone());
-        if name.is_empty() {
+        // A package is not always a game: the Minecraft Launcher registers as a
+        // GDK title with Minecraft.exe, and its background process kept the
+        // launcher reporting it as the running game (Discord included).
+        if name.is_empty() || scan::is_component_row(&name.to_lowercase()) {
             continue;
         }
         games.push(FoundGame {
@@ -310,6 +313,18 @@ mod tests {
         let mut plain = row(r#"<Package><Applications><Application Id="App" /></Applications></Package>"#);
         plain.game_config.clear();
         assert!(games_from_rows(&[plain]).is_empty());
+    }
+
+    #[test]
+    fn a_launcher_package_is_not_a_library_row() {
+        let mut launcher = row("<Package />");
+        launcher.display = "Minecraft Launcher".into();
+        launcher.game_config = r#"<Game>
+          <ExecutableList><Executable Name="Minecraft.exe" /></ExecutableList>
+          <ShellVisuals DefaultDisplayName="Minecraft Launcher" />
+        </Game>"#
+            .into();
+        assert!(games_from_rows(&[launcher]).is_empty());
     }
 
     #[test]
