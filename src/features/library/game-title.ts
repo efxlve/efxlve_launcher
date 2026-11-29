@@ -8,6 +8,7 @@
 
 import { CUSTOM_TITLES_KEY } from "../../core/constants";
 import { icon } from "../../core/icons";
+import { syncRecentGamesCache } from "../../core/recent";
 import { notify, openEpicModal, scheduleRender } from "../../core/render";
 import { customTitleOf, rebuildAllGamesMap, storeKeysForTitle, summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
@@ -53,6 +54,9 @@ export function setCustomGameTitle(appName: string, rawValue: string): void {
   }
 
   persistCustomTitles();
+  // The in-game overlay reads its recent quick list from the localStorage
+  // cache, so it has to pick the new name up with the rest of the window.
+  syncRecentGamesCache();
   // The cross-store title index now needs the alias as well as the real title.
   rebuildAllGamesMap();
   S.libraryDataRev++;

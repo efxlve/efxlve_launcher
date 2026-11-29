@@ -7,7 +7,7 @@
 
 import { RECENT_INSTALLS_KEY, RECENT_KEY } from "./constants";
 import { updateChrome } from "./nav";
-import { summaryOf } from "./selectors";
+import { displayTitleOf, summaryOf } from "./selectors";
 import { S } from "./state";
 
 export function syncRecentGamesCache(): void {
@@ -43,7 +43,7 @@ export function syncRecentGamesCache(): void {
           seen.add(item.appName);
           list.push({
             appName: item.appName,
-            title: item.title || item.appName,
+            title: displayTitleOf(item.appName, item.title) || item.appName,
             coverUrl: item.cover || (item.appName.startsWith("steam::") ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${item.appName.slice(7)}/library_600x900.jpg` : ""),
           });
         }

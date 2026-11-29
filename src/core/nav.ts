@@ -10,7 +10,7 @@ import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
 import { dlBadge, syncSidebarGameActive } from "./dom";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
-import { canonicalGameTitle, compareLibraryRecent, rawOf, totalLibraryGamesCount } from "./selectors";
+import { canonicalGameTitle, compareLibraryRecent, displayTitleOf, rawOf, totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
 import { hasConnection } from "./offline";
 import { HAS_NATIVE_CAPTURE } from "./platform";
@@ -255,7 +255,9 @@ function sidebarGames(): SidebarGame[] {
       const canon = canonicalGameTitle(title);
       if (canon) primaryTitles.add(canon);
     }
-    out.push({ appName, title, cover: S.customCovers[appName] || cover || "" });
+    // A player-chosen rename is what the rest of the launcher shows; the raw
+    // store title only fed the copy dedupe above.
+    out.push({ appName, title: displayTitleOf(appName, title), cover: S.customCovers[appName] || cover || "" });
   };
   for (const s of S.epicSummaries) {
     if (!s.installed && !S.epicCopyOverrides.get(s.appName)?.installed) continue;
@@ -327,8 +329,10 @@ export function updateSidebarGames(): void {
 
   // The cover is part of the signature: a custom cover changes it without
   // touching the ids, and the old signature kept the previous thumbnail.
+  // The title is part of the signature: a rename changes no id and no cover,
+  // and the old signature kept the previous name in the sidebar.
   const sig =
-    shown.map((e) => `${e.appName}:${e.cover}`).join("|") +
+    shown.map((e) => `${e.appName}:${e.title}:${e.cover}`).join("|") +
     `|${S.appLanguage}|${S.currentModalAppName ?? ""}`;
   if (sig === sidebarGamesSig) return;
   sidebarGamesSig = sig;

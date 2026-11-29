@@ -1,5 +1,6 @@
 import { sortedAchievementHistory, type AchievementHistoryEntry } from "../../core/achievement-history";
 import { filledTrophy, icon } from "../../core/icons";
+import { displayTitleOf } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc, fmtAchDate, fmtDecimal1 } from "../../core/utils";
 import { t } from "../../i18n";
@@ -22,6 +23,7 @@ function filterList(query: string): void {
     return (
       entry.title.toLowerCase().includes(q) ||
       entry.game.toLowerCase().includes(q) ||
+      displayTitleOf(entry.appName, entry.game).toLowerCase().includes(q) ||
       (entry.description && entry.description.toLowerCase().includes(q))
     );
   });
@@ -34,6 +36,8 @@ function renderCard(entry: AchievementHistoryEntry): string {
   const isUltraRare = entry.rarity != null && entry.rarity < 5;
   const rarityText = entry.rarity != null ? `%${fmtDecimal1(entry.rarity)}` : "";
   const storeMark = entry.store ? storeLogo(entry.store, 12, "profile-unlock-store-logo") : "";
+  // History keeps the store title from unlock time; a later rename wins.
+  const gameTitle = displayTitleOf(entry.appName, entry.game);
 
   const art = entry.icon
     ? `<img src="${esc(entry.icon)}" alt="" loading="lazy" decoding="async" />`
@@ -65,7 +69,7 @@ function renderCard(entry: AchievementHistoryEntry): string {
         </div>
         <div class="profile-unlocks-card-meta">
           ${storeMark}
-          <span class="profile-unlocks-card-game">${esc(entry.game)}</span>
+          <span class="profile-unlocks-card-game">${esc(gameTitle)}</span>
           ${date ? `<span class="profile-unlocks-card-dot">·</span><span class="profile-unlocks-card-date tabular-nums">${esc(date)}</span>` : ""}
         </div>
         ${entry.description ? `<p class="profile-unlocks-card-desc">${esc(entry.description)}</p>` : ""}

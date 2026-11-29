@@ -16,7 +16,7 @@ import { sortedAchievementHistory } from "../../core/achievement-history";
 import { achievementPins } from "../../core/achievement-pins";
 import { achSummaryOf } from "../../core/game-view";
 import { emptyState, epicPlatinumIcon, icon, type IconName } from "../../core/icons";
-import { epicWideArt, rawOf, sourceOfKey, summaryOf } from "../../core/selectors";
+import { displayTitleOf, epicWideArt, rawOf, sourceOfKey, summaryOf } from "../../core/selectors";
 import { cachedSteamCover, steamCdnPortrait } from "../../core/steam-art-cache";
 import { avatarFor, currentProfileName, globalAvatar, S } from "../../core/state";
 import { esc, fmtAchDate, fmtDecimal1, fmtPlaytime, isOpaqueId } from "../../core/utils";
@@ -562,7 +562,7 @@ function buildGogProfileGames(): ProfileGameRecord[] {
     games.push({
       sandbox_id: item.key,
       app_name: item.key,
-      app_title: item.title,
+      app_title: displayTitleOf(item.key, item.title),
       cover: item.coverUrl,
       total_unlocked: userUnlocked,
       total_achievements: totalAch,
@@ -587,7 +587,7 @@ function buildSteamProfileGames(): ProfileGameRecord[] {
     games.push({
       sandbox_id: item.key,
       app_name: item.key,
-      app_title: item.title,
+      app_title: displayTitleOf(item.key, item.title),
       cover: item.coverUrl,
       total_unlocked: userUnlocked,
       total_achievements: totalAch,
@@ -612,7 +612,7 @@ function buildAmazonProfileGames(): ProfileGameRecord[] {
     games.push({
       sandbox_id: item.key,
       app_name: item.key,
-      app_title: item.title,
+      app_title: displayTitleOf(item.key, item.title),
       cover: item.coverUrl,
       total_unlocked: userUnlocked,
       total_achievements: totalAch,
@@ -633,6 +633,9 @@ function buildEpicProfileGames(): ProfileGameRecord[] {
 
   for (const raw of S.playerProfileData?.games || []) {
     const copy: ProfileGameRecord = { ...raw };
+    // Epic's profile answer carries the store title; the player's rename wins
+    // on the achievement catalog and every other row built from it.
+    copy.app_title = displayTitleOf(copy.app_name, copy.app_title);
     if (!copy.set_label) {
       const key = copy.app_name.toLowerCase();
       const ach = achSummaryOf(copy.app_name);
@@ -672,7 +675,7 @@ function buildEpicProfileGames(): ProfileGameRecord[] {
     out.push({
       sandbox_id: ns || s.appName,
       app_name: s.appName,
-      app_title: s.title,
+      app_title: displayTitleOf(s.appName, s.title),
       cover: s.cover || null,
       total_unlocked: userUnlocked,
       total_achievements: effectiveTotal,
@@ -744,7 +747,7 @@ function buildCompanionProfileGames(targetStore?: StoreKind): ProfileGameRecord[
     games.push({
       sandbox_id: item.key,
       app_name: item.key,
-      app_title: item.title,
+      app_title: displayTitleOf(item.key, item.title),
       cover: item.coverUrl,
       total_unlocked: userUnlocked,
       total_achievements: totalAch,
@@ -769,7 +772,7 @@ function buildCustomProfileGames(): ProfileGameRecord[] {
     games.push({
       sandbox_id: item.key,
       app_name: item.key,
-      app_title: item.title,
+      app_title: displayTitleOf(item.key, item.title),
       cover: item.coverUrl,
       total_unlocked: userUnlocked,
       total_achievements: totalAch,
@@ -1265,6 +1268,8 @@ function renderUnlockRow(scope: "all" | StoreKind): string {
       const art = entry.icon
         ? `<img class="profile-unlock-art" src="${esc(entry.icon)}" alt="" loading="lazy" decoding="async" />`
         : `<span class="profile-unlock-placeholder">${icon("trophy", 18)}</span>`;
+      // History stores the store title from unlock time; a later rename wins.
+      const gameTitle = displayTitleOf(entry.appName, entry.game);
 
       let rarityBadge = "";
       if (entry.rarity != null) {
@@ -1287,14 +1292,14 @@ function renderUnlockRow(scope: "all" | StoreKind): string {
             </div>
             <div class="profile-unlock-sub">
               ${storeMark}
-              <span class="profile-unlock-game">${esc(entry.game)}</span>
+              <span class="profile-unlock-game">${esc(gameTitle)}</span>
               ${date ? `<span class="profile-unlock-dot">·</span><span class="profile-unlock-date tabular-nums">${esc(date)}</span>` : ""}
             </div>
           </div>
           ${rarityBadge}
           ${unlockPopoverHtml({
             title: entry.title,
-            game: entry.game,
+            game: gameTitle,
             date,
             rarity,
             rare: isUltraRare,
