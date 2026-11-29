@@ -7,11 +7,13 @@
  */
 
 import { isTauri } from "../../core/constants";
+import { loadEpicAchSummaries } from "../../core/achievement-summaries";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { localizeMessage, t } from "../../i18n";
 import { steamLoginBegin, steamLoginCode, steamLoginQrBegin, steamLoginStatus, steamLogout, type SteamLoginStatus } from "../../steam";
+import { resetProfileAchievementPrefetch } from "../drawer/game-prefetch";
 import { loadSavedSteamAccounts } from "./steam-account-switcher";
 import { loadSteamLibrary } from "../library/steam-library";
 
@@ -246,7 +248,10 @@ function startSteamPoll(): void {
       applySteamStatus(status);
       if (status.state === "signed_in") {
         toast(t("accounts.connected"), "ok");
-        void loadSteamLibrary(true);
+        // A fresh session can read games whose previous answer had only
+        // definitions; refresh both the library and the trophy summaries.
+        resetProfileAchievementPrefetch();
+        void loadSteamLibrary(true).then(() => loadEpicAchSummaries(true));
         return;
       }
     } catch (e) {
@@ -299,6 +304,7 @@ export async function logoutSteam(): Promise<void> {
   S.steamAuthStep = "idle";
   S.steamAuthUser = "";
   S.steamOwnedCount = 0;
+  resetProfileAchievementPrefetch();
   void loadSavedSteamAccounts();
   void loadSteamLibrary(true);
   render();

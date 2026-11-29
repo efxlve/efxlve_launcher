@@ -3996,7 +3996,7 @@ export async function fetchAndRenderAchievements(
       total_xp: data.total_xp,
       is_platinum: data.is_platinum,
       supported: (data.total_achievements ?? 0) > 0,
-      progress_known: true,
+      progress_known: data.progress_known !== false,
     };
     S.epicAchSummaries[appName] = summary;
     if (isGog) {
@@ -4105,7 +4105,7 @@ export function refreshAchievementSummary(appName: string): void {
     total_xp: data.total_xp,
     is_platinum: data.is_platinum,
     supported: (data.total_achievements ?? 0) > 0,
-    progress_known: true,
+    progress_known: data.progress_known !== false,
   };
   S.epicAchSummaries[appName] = summary;
   if (appName.startsWith("gog::")) {

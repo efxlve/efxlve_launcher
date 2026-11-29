@@ -344,6 +344,8 @@ export interface EpicAchievementsData {
   platinum_rarity?: { percent?: number };
   /** Frontend-only: which source filled this page (store, local set, Steam definitions, RA). */
   data_source?: "store" | "local" | "definitions" | "ra";
+  /** False when only the definitions are known, not the player's unlock state. */
+  progress_known?: boolean;
 }
 
 export interface EpicAchievementSummary {
@@ -1062,6 +1064,8 @@ export interface ProfileGameRecord {
   last_unlocked_date: string | null;
   /** Backend may still send this. The profile list does not show it. */
   set_label?: string;
+  /** False when the row knows the set size but not this player's progress. */
+  progress_known?: boolean;
 }
 
 export interface EpicPlayerProfile {

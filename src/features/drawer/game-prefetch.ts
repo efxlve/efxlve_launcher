@@ -19,7 +19,11 @@ import { perfMark } from "../../core/perf";
 import { S } from "../../core/state";
 import { canonicalGameTitle, summaryOf } from "../../core/selectors";
 import { achSummaryOf } from "../../core/game-view";
-import { fetchAndRenderAchievements, hasLocalAchievementSource, prefetchGamePage } from "./drawer-view";
+import { scheduleRender } from "../../core/render";
+import { applyAchievementEdits } from "../../core/achievement-edits";
+import { currentLanguage } from "../../i18n";
+import { steamGetAchievements } from "../../steam";
+import { fetchAndRenderAchievements, hasLocalAchievementSource, prefetchGamePage, refreshAchievementSummary } from "./drawer-view";
 
 /** Games per pass. Enough to cover the shelf, small enough to stay quiet. */
 const PREFETCH_GAMES = 6;
@@ -275,4 +279,82 @@ export function prefetchVisibleAchievements(delayMs = 4000): void {
     achPassTimer = 0;
     idleRun(() => void runAchievementPass());
   }, delayMs);
+}
+
+/* ---------- Profile page ---------- */
+
+/** Games per profile pass. Enough to fill the first shelf, not a Steam burst. */
+const PROFILE_ACH_GAMES = 8;
+const PROFILE_ACH_GAP_MS = 700;
+const PROFILE_ACH_RETRY_MS = 4000;
+
+/** Games this session already asked for from the profile. */
+const profileAchRequested = new Set<string>();
+let profileAchRunning = false;
+let profileAchRetries = 0;
+
+/** A different Steam account must be asked again; the set is per session. */
+export function resetProfileAchievementPrefetch(): void {
+  profileAchRequested.clear();
+  profileAchRetries = 0;
+}
+
+/**
+ * Warms the Steam rows of the profile. The bulk summary only reads answers that
+ * were fetched before, so an uninstalled game whose stats never reached this PC
+ * has no row at all. Asking per game paints those rows without opening every
+ * page. Bounded like the library pass: a few games, one at a time, nothing
+ * while a drawer is open.
+ */
+export function prefetchProfileAchievements(delayMs = 2500): void {
+  if (!isTauri) return;
+  window.setTimeout(() => {
+    if (S.view === "profile") void runProfileAchievementPass();
+  }, delayMs);
+}
+
+async function runProfileAchievementPass(): Promise<void> {
+  if (profileAchRunning) return;
+  profileAchRunning = true;
+  try {
+    if (S.view !== "profile" || S.offlineMode || S.currentModalAppName) return;
+    const queue: string[] = [];
+    for (const entry of S.steamSummaries) {
+      const key = entry.key;
+      if (!key.startsWith("steam::") || S.hiddenGames.has(key) || profileAchRequested.has(key)) continue;
+      const ach = achSummaryOf(key);
+      // Known progress already paints the card; only a missing or
+      // definitions-only answer needs the network.
+      if (ach?.supported && ach.progress_known !== false) continue;
+      queue.push(key);
+      if (queue.length >= PROFILE_ACH_GAMES) break;
+    }
+    if (queue.length === 0) {
+      // The first profile visit can race the owned-games sync.
+      if ((S.steamLibrarySyncing || S.steamSummaries.length === 0) && profileAchRetries < 3) {
+        profileAchRetries += 1;
+        window.setTimeout(() => void runProfileAchievementPass(), PROFILE_ACH_RETRY_MS);
+      }
+      return;
+    }
+    profileAchRetries = 0;
+    for (const key of queue) {
+      if (S.view !== "profile" || S.offlineMode || S.currentModalAppName) return;
+      profileAchRequested.add(key);
+      try {
+        const data = await steamGetAchievements(key.slice(7), false, currentLanguage());
+        if ((data.total_achievements ?? 0) > 0) {
+          applyAchievementEdits(key, data);
+          S.loadedAchievements.set(key, data);
+          refreshAchievementSummary(key);
+          if (S.view === "profile") scheduleRender();
+        }
+      } catch {
+        // Private profile or a transient failure: the card stays as it was.
+      }
+      await sleep(PROFILE_ACH_GAP_MS);
+    }
+  } finally {
+    profileAchRunning = false;
+  }
 }

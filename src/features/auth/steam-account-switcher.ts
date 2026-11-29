@@ -6,10 +6,12 @@
  */
 
 import { render, scheduleRender } from "../../core/render";
+import { loadEpicAchSummaries } from "../../core/achievement-summaries";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
 import { steamGetSavedAccounts, steamRemoveSavedAccount, steamSwitchAccount, type SteamSavedAccount } from "../../steam";
+import { resetProfileAchievementPrefetch } from "../drawer/game-prefetch";
 import { loadSteamLibrary } from "../library/steam-library";
 
 export async function loadSavedSteamAccounts(): Promise<SteamSavedAccount[]> {
@@ -35,8 +37,10 @@ export async function switchSteamAccount(steamId: string): Promise<void> {
     await loadSavedSteamAccounts();
     render();
     toast(t("settings.accountSwitched", { name: status.accountName }), "ok");
-    // The owned library belongs to the active account; installed manifests stay.
-    void loadSteamLibrary(true);
+    // The owned library and every achievement answer belong to the active
+    // account; the previous player's trophies must not survive the switch.
+    resetProfileAchievementPrefetch();
+    void loadSteamLibrary(true).then(() => loadEpicAchSummaries(true));
   } catch (e) {
     toast(String(e), "err");
   } finally {

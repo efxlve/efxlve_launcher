@@ -118,6 +118,9 @@ pub(super) fn tier_for_percent(percent: f64) -> AchievementTier {
 
 /// How long one game's achievement payload stays fresh.
 pub(super) const ACHIEVEMENTS_TTL_SECS: u64 = 60 * 60;
+/// A definitions-only answer is retried sooner: a transient Steam/auth failure
+/// must not hide the player's progress for a whole hour.
+const ACHIEVEMENTS_DEFINITIONS_TTL_SECS: u64 = 10 * 60;
 
 pub(super) fn achievements_cache_dir(app: &tauri::AppHandle) -> PathBuf {
     use tauri::Manager;
@@ -1906,6 +1909,7 @@ fn write_achievements_cache_with_meta(
 ) -> GameAchievementsResponse {
     let path = achievements_cache_dir(app).join(format!("{app_id}.json"));
     let mut merged = response.clone();
+    let mut cache_has_stats = with_player_stats;
     // A Web API answer carries rarity the local read has no source for. The
     // fresh unlocks always win; only the tier metadata is carried over.
     if let Some(prev_cached) = std::fs::read_to_string(&path)
@@ -1944,14 +1948,22 @@ fn write_achievements_cache_with_meta(
         // wrote it; the cached count must never move backwards for the same account.
         if same_account && previous.user_unlocked > merged.user_unlocked {
             merged = previous;
+            // The previous answer carries real progress, so the rewritten
+            // cache must not claim that progress is unknown.
+            cache_has_stats = true;
         }
+    }
+    if cache_has_stats {
+        merged.progress_known = Some(true);
+    } else if merged.progress_known.is_none() {
+        merged.progress_known = Some(false);
     }
     let cached = CachedAchievements {
         version: ACHIEVEMENTS_CACHE_VERSION,
         fetched_at: now_secs(),
         lang: language.to_string(),
         steam_id: steam_id.to_string(),
-        with_player_stats,
+        with_player_stats: cache_has_stats,
         had_auth,
         had_api_key,
         response: merged.clone(),
@@ -2437,6 +2449,24 @@ async fn fetch_web_player_unlocks(
     out
 }
 
+/// Account whose client stats file should supply local unlocks, or `None` when
+/// the local schema cannot describe the signed-in player.
+fn local_achievement_account(
+    steam: &Path,
+    app_id: &str,
+    auth_account32: Option<u64>,
+    has_emulator: bool,
+) -> Option<u64> {
+    match auth_account32 {
+        Some(acct) => {
+            let same_as_client = steam_account_id(steam) == Some(acct);
+            let has_own_stats = app_stats_file(steam, acct, app_id).is_file();
+            (same_as_client || has_own_stats || has_emulator).then_some(acct)
+        }
+        None => steam_account_id(steam),
+    }
+}
+
 /// Achievements for one Steam game. Reads the local Steam client's cache first
 /// (offline, no key), falls back to emulator files, and resolves uninstalled
 /// games via Steam's Web APIs (using QR login session token and/or Web API key)
@@ -2466,9 +2496,14 @@ pub async fn steam_get_achievements(
             if let Ok(cached) = serde_json::from_str::<CachedAchievements>(&text) {
                 let same_language =
                     cached.lang == language || (cached.lang.is_empty() && language == "english");
+                let cache_ttl = if cached.with_player_stats {
+                    ACHIEVEMENTS_TTL_SECS
+                } else {
+                    ACHIEVEMENTS_DEFINITIONS_TTL_SECS
+                };
                 let within_ttl = cached.version == ACHIEVEMENTS_CACHE_VERSION
                     && same_language
-                    && now_secs().saturating_sub(cached.fetched_at) < ACHIEVEMENTS_TTL_SECS;
+                    && now_secs().saturating_sub(cached.fetched_at) < cache_ttl;
                 let same_account = match resolved_steam_id.as_deref() {
                     Some(id) => cached.steam_id == id,
                     None => cached.steam_id.is_empty(),
@@ -2498,37 +2533,44 @@ pub async fn steam_get_achievements(
         .as_deref()
         .and_then(|s| s.parse::<u64>().ok())
         .map(|id| id.saturating_sub(76_561_197_960_265_728));
-    let local_response = steam_path.as_deref().and_then(|path| {
-        let target_account = match auth_account32 {
-            Some(auth_acct) => {
-                let same_as_client = steam_account_id(path) == Some(auth_acct);
-                let has_own_stats = app_stats_file(path, auth_acct, &app_id).is_file();
-                if same_as_client || has_own_stats || emu_present.is_some() {
-                    Some(auth_acct)
-                } else {
-                    return None;
-                }
-            }
-            None => steam_account_id(path),
-        };
-        read_local_achievements_for_account(Some(&app), path, target_account, &app_id, language)
+    let local_account = steam_path.as_deref().and_then(|path| {
+        local_achievement_account(path, &app_id, auth_account32, emu_present.is_some())
     });
+    let local_has_stats = match (steam_path.as_deref(), local_account) {
+        (Some(path), Some(account)) => app_stats_file(path, account, &app_id).is_file(),
+        _ => false,
+    };
+    let local_response = match (steam_path.as_deref(), local_account) {
+        (Some(path), Some(account)) => {
+            read_local_achievements_for_account(Some(&app), path, Some(account), &app_id, language)
+        }
+        _ => None,
+    };
+    let mut local_fallback: Option<GameAchievementsResponse> = None;
     if let Some(mut response) = local_response {
         // Global unlock rates are public, so even the local path gets rarity.
         let percentages = fetch_global_percentages(&app_id).await;
         if !percentages.is_empty() {
             apply_rarity(&mut response, &percentages);
         }
-        return Ok(write_achievements_cache_with_meta(
-            &app,
-            &app_id,
-            &response,
-            language,
-            resolved_steam_id.as_deref().unwrap_or(""),
-            true,
-            auth_steam_id.is_some(),
-            api_key.is_some(),
-        ));
+        // The schema can exist for another account on this PC. Without this
+        // account's stats file the list is real but the zero unlocks are not;
+        // keep it as an offline fallback and let the Web API answer instead.
+        let trusted = local_has_stats || emu_present.is_some() || response.user_unlocked > 0;
+        response.progress_known = Some(trusted);
+        if trusted {
+            return Ok(write_achievements_cache_with_meta(
+                &app,
+                &app_id,
+                &response,
+                language,
+                resolved_steam_id.as_deref().unwrap_or(""),
+                true,
+                auth_steam_id.is_some(),
+                api_key.is_some(),
+            ));
+        }
+        local_fallback = Some(response);
     }
 
     // 1b) Local emulator unlocks override remote player stats whenever an emulator file exists.
@@ -2537,6 +2579,7 @@ pub async fn steam_get_achievements(
             fetch_community_schema(&app, &app_id, force == Some(true), language).await
         {
             let mut response = build_emulator_achievements(&app_id, &schema, emu);
+            response.progress_known = Some(true);
             if response.total_achievements > 0 {
                 let percentages = fetch_global_percentages(&app_id).await;
                 if !percentages.is_empty() {
@@ -2554,10 +2597,12 @@ pub async fn steam_get_achievements(
                 api_key.is_some(),
             ));
         }
+        let mut response = build_raw_emulator_achievements(emu);
+        response.progress_known = Some(true);
         return Ok(write_achievements_cache_with_meta(
             &app,
             &app_id,
-            &build_raw_emulator_achievements(emu),
+            &response,
             language,
             resolved_steam_id.as_deref().unwrap_or(""),
             true,
@@ -2573,7 +2618,7 @@ pub async fn steam_get_achievements(
         .build()
         .map_err(|e| e.to_string())?;
 
-    let defs = fetch_web_achievement_schema(
+    let defs = match fetch_web_achievement_schema(
         &client,
         &app,
         &app_id,
@@ -2581,11 +2626,42 @@ pub async fn steam_get_achievements(
         language,
         force == Some(true),
     )
-    .await?;
+    .await
+    {
+        Ok(defs) => defs,
+        Err(err) => {
+            if let Some(response) = local_fallback.take() {
+                return Ok(write_achievements_cache_with_meta(
+                    &app,
+                    &app_id,
+                    &response,
+                    language,
+                    resolved_steam_id.as_deref().unwrap_or(""),
+                    false,
+                    auth_steam_id.is_some(),
+                    api_key.is_some(),
+                ));
+            }
+            return Err(err);
+        }
+    };
 
     if defs.is_empty() {
+        if let Some(response) = local_fallback.take() {
+            return Ok(write_achievements_cache_with_meta(
+                &app,
+                &app_id,
+                &response,
+                language,
+                resolved_steam_id.as_deref().unwrap_or(""),
+                false,
+                auth_steam_id.is_some(),
+                api_key.is_some(),
+            ));
+        }
         return Ok(GameAchievementsResponse {
             supported: Some(false),
+            progress_known: Some(false),
             ..Default::default()
         });
     }
@@ -2600,7 +2676,8 @@ pub async fn steam_get_achievements(
     )
     .await;
 
-    let response = build_web_achievements_response(&defs, &unlocks);
+    let mut response = build_web_achievements_response(&defs, &unlocks);
+    response.progress_known = Some(unlocks.stats_available);
     Ok(write_achievements_cache_with_meta(
         &app,
         &app_id,
@@ -2654,15 +2731,17 @@ pub async fn steam_get_emulator_achievements(
     // "Disabled" means emulator files are ignored, not that the game has no
     // achievements at all: the Steam client's own stats still count.
     if config.mode == "disabled" {
-        if let Some(local) = steam_install_path().and_then(|steam| {
+        if let Some(mut local) = steam_install_path().and_then(|steam| {
             read_local_achievements_with_app(Some(&app), &steam, &app_id, language)
         }) {
+            local.progress_known = Some(true);
             return Ok(local);
         }
     }
 
     let community = fetch_community_schema(&app, &app_id, force == Some(true), language).await;
     let emu = read_emulator_achievements(Some(&app), &app_id);
+    let has_emu = emu.is_some();
     let mut response = match (community, emu) {
         (Some(schema), Some(emu)) => build_emulator_achievements(&app_id, &schema, &emu),
         (Some(schema), None) => build_emulator_achievements(&app_id, &schema, &Default::default()),
@@ -2683,6 +2762,7 @@ pub async fn steam_get_emulator_achievements(
         let percentages = fetch_global_percentages(&app_id).await;
         apply_rarity(&mut response, &percentages);
     }
+    response.progress_known = Some(has_emu || response.user_unlocked > 0);
     Ok(response)
 }
 
@@ -4599,6 +4679,20 @@ fn steam_achievements_summary_for(
     let mut out = std::collections::HashMap::new();
     let steam = steam_install_path();
     let account = steam.as_deref().and_then(steam_account_id);
+    let auth_id = crate::steam_auth::current_steam_id(app);
+    let active_id = auth_id
+        .clone()
+        .or_else(|| steam.as_deref().and_then(active_steam_id));
+    let auth_account32 = auth_id
+        .as_deref()
+        .and_then(|id| id.parse::<u64>().ok())
+        .map(|id| id.saturating_sub(76_561_197_960_265_728));
+    // The client stats scan below belongs to the last Steam client account.
+    // With a different in-app QR account, only its own per-game caches count.
+    let local_totals_trusted = match auth_account32 {
+        Some(acct) => account == Some(acct),
+        None => true,
+    };
     if let Ok(entries) = std::fs::read_dir(achievements_cache_dir(&app)) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -4617,6 +4711,15 @@ fn steam_achievements_summary_for(
                 continue;
             };
             if cached.version != ACHIEVEMENTS_CACHE_VERSION {
+                continue;
+            }
+            // A cached answer belongs to the Steam account that produced it;
+            // an account switch must not paint the previous player's unlocks.
+            let same_account = active_id
+                .as_deref()
+                .map(|id| cached.steam_id.is_empty() || cached.steam_id == id)
+                .unwrap_or(true);
+            if !same_account {
                 continue;
             }
             // A cached answer older than the client's stats file is stale: the
@@ -4659,22 +4762,27 @@ fn steam_achievements_summary_for(
                 .map(|steam| !stats_dir_changed_since(steam, cached.fetched_at))
                 .unwrap_or(true)
         });
-    let totals = match cached {
-        Some(cached) => cached.totals,
-        None => match steam.as_deref() {
-            Some(steam) => {
-                let totals = read_local_achievement_totals(steam);
-                let fresh = CachedTotals {
-                    fetched_at: now_secs(),
-                    totals: totals.clone(),
-                };
-                if let Ok(text) = serde_json::to_string(&fresh) {
-                    let _ = std::fs::write(&cache_path, text);
+    let totals = if !local_totals_trusted {
+        // The in-app QR account is not the account the client's stats belong to.
+        Vec::new()
+    } else {
+        match cached {
+            Some(cached) => cached.totals,
+            None => match steam.as_deref() {
+                Some(steam) => {
+                    let totals = read_local_achievement_totals(steam);
+                    let fresh = CachedTotals {
+                        fetched_at: now_secs(),
+                        totals: totals.clone(),
+                    };
+                    if let Ok(text) = serde_json::to_string(&fresh) {
+                        let _ = std::fs::write(&cache_path, text);
+                    }
+                    totals
                 }
-                totals
-            }
-            None => Vec::new(),
-        },
+                None => Vec::new(),
+            },
+        }
     };
     for (app_id, unlocked, total) in totals {
         let key = format!("steam::{app_id}");

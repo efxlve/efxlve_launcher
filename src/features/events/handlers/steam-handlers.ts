@@ -4,6 +4,7 @@
  */
 
 import { closeAllModals, render } from "../../../core/render";
+import { loadEpicAchSummaries } from "../../../core/achievement-summaries";
 import { pushNavHistory } from "../../../core/nav";
 import { setView } from "../../store/store-view";
 import { S } from "../../../core/state";
@@ -110,6 +111,9 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       void steamSetApiKey(key)
         .then(() => {
           S.steamApiKey = key || null;
+          // Definitions-only caches were just dropped; repaint the summaries
+          // so the library and profile pick up the new credentials.
+          void loadEpicAchSummaries(true);
           toast(key ? i18nT("settings.steamKeySaved") : i18nT("settings.steamKeyRemoved"), "ok");
           render();
         })

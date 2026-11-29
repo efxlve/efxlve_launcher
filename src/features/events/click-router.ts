@@ -151,6 +151,7 @@ import { openPalette } from "../palette/palette";
 import { setFullscreenMode, toggleFullscreenMode, updateFullscreenUi } from "../gamepad/fullscreen-mode";
 import { closeCouchControls, closeCouchMenu, openCouchControls, openCouchMenu } from "../gamepad/couch-shell";
 import { closeControllerKeyboard, controllerKeyboardPress } from "../gamepad/on-screen-keyboard";
+import { prefetchProfileAchievements } from "../drawer/game-prefetch";
 import { applyPresenceSettings } from "../presence/presence";
 import { checkForAppUpdate, downloadAppUpdate, installAppUpdate, setAppAutoUpdate } from "../updates/update-manager";
 import { closeStorageMenus } from "../storage/storage-view";
@@ -351,6 +352,9 @@ document.addEventListener("click", (e) => {
     if (S.view === "profile") {
       // A fresh entry always lands on the combined profile, unfiltered.
       enterProfile();
+      // Steam rows that never reached this PC (uninstalled games, private
+      // stats) have no bulk summary; warm them in the background.
+      prefetchProfileAchievements();
       // `loadPlayerProfile` paints the loading state itself, so the router must
       // not paint a second copy of the same page. A click during the boot check
       // can still be signed in; the backend owns the real session check and a

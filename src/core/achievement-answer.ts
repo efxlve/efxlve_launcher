@@ -30,6 +30,11 @@ export function storeAchievementAnswer(
   if (!appName || !Array.isArray(data?.achievements) || data.achievements.length === 0) {
     return;
   }
+  // A definitions-only answer has no player progress; caching it would keep
+  // painting every achievement as locked after the session ends.
+  if (data.progress_known === false) {
+    return;
+  }
   try {
     const entry: StoredAchievementAnswer = { appName, at: Date.now(), data };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(entry));

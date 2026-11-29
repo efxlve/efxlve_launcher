@@ -8,7 +8,8 @@ use std::time::Duration;
 const TITLE_REVISION: u32 = 1;
 
 /// Bumped when cached totals or completion rules change and caches should refresh once.
-const DATA_REVISION: u32 = 2;
+/// Revision 3 rewrites caches written before local summaries were deduplicated.
+const DATA_REVISION: u32 = 3;
 
 const EPIC_OAUTH_URL: &str = "https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/token";
 const EPIC_CLIENT_ID: &str = "34a02cf8f4414e29b15921876da36f9a";
@@ -1051,6 +1052,53 @@ fn build_record_from_summary(
     record
 }
 
+/// Folds one scanned summary into the profile row that already represents the
+/// same game, or appends a new row.
+///
+/// Epic returns one record per achievement sandbox, but the metadata folder has
+/// an entry for every owned add-on. The add-on summary resolves to the base
+/// game's sandbox through `resolve_achievement_identity`; matching on the raw
+/// app name missed that and appended a second copy of the same game.
+fn merge_summary_into_records(
+    game_records: &mut Vec<ProfileGameRecord>,
+    index: &mut HashMap<String, usize>,
+    app_name: &str,
+    sum: &super::models::GameAchievementSummary,
+    catalog: &CatalogIndex,
+) {
+    let record = build_record_from_summary(app_name, sum, catalog);
+    let target = index
+        .get(&record.sandbox_id.to_lowercase())
+        .or_else(|| index.get(&record.app_name.to_lowercase()))
+        .or_else(|| index.get(&app_name.to_lowercase()))
+        .copied();
+    if let Some(idx) = target {
+        let game = &mut game_records[idx];
+        if game.total_achievements == 0 {
+            game.total_achievements = record.total_achievements.max(sum.total_achievements);
+        }
+        if game.total_product_xp == 0 {
+            game.total_product_xp = record.total_product_xp.max(sum.total_xp);
+        }
+        if sum.user_unlocked > game.total_unlocked {
+            game.total_unlocked = sum.user_unlocked;
+        }
+        if sum.user_xp > game.total_xp {
+            game.total_xp = sum.user_xp;
+        }
+        if sum.is_platinum {
+            game.is_platinum = true;
+        }
+        recompute_record_progress(game);
+        return;
+    }
+
+    let idx = game_records.len();
+    index.insert(record.sandbox_id.to_lowercase(), idx);
+    index.insert(record.app_name.to_lowercase(), idx);
+    game_records.push(record);
+}
+
 fn merge_local_summaries(
     config: &Path,
     ach_cache_dir: Option<&Path>,
@@ -1065,12 +1113,19 @@ fn merge_local_summaries(
         return;
     }
 
-    let mut base_index: HashMap<String, usize> = HashMap::new();
-    for (idx, g) in game_records.iter().enumerate() {
-        if g.set_label.is_empty() {
-            base_index
-                .entry(g.app_name.to_lowercase())
-                .or_insert(idx);
+    // Index every row by sandbox and app name. Base rows are inserted first so
+    // a duplicate key resolves to the row without an add-on label.
+    let mut index: HashMap<String, usize> = HashMap::new();
+    for want_base in [true, false] {
+        for (idx, g) in game_records.iter().enumerate() {
+            if g.set_label.is_empty() != want_base {
+                continue;
+            }
+            for key in [g.sandbox_id.to_lowercase(), g.app_name.to_lowercase()] {
+                if !key.is_empty() {
+                    index.entry(key).or_insert(idx);
+                }
+            }
         }
     }
 
@@ -1078,38 +1133,53 @@ fn merge_local_summaries(
         if !sum.supported || (!sum.progress_known && sum.user_unlocked == 0 && !sum.is_platinum) {
             continue;
         }
-        let key = app_name.to_lowercase();
-        if let Some(&idx) = base_index.get(&key) {
-            let game = &mut game_records[idx];
-            if game.total_achievements == 0 && sum.total_achievements > 0 {
-                game.total_achievements = sum.total_achievements;
-            }
-            if game.total_product_xp == 0 && sum.total_xp > 0 {
-                game.total_product_xp = sum.total_xp;
-            }
-            if sum.user_unlocked > game.total_unlocked {
-                game.total_unlocked = sum.user_unlocked;
-            }
-            if sum.user_xp > game.total_xp {
-                game.total_xp = sum.user_xp;
-            }
-            if sum.is_platinum {
-                game.is_platinum = true;
-            }
-            recompute_record_progress(game);
+        merge_summary_into_records(game_records, &mut index, &app_name, &sum, catalog);
+    }
+}
+
+/// Keeps the best numbers from two rows that describe the same sandbox.
+fn merge_duplicate_record(target: &mut ProfileGameRecord, other: ProfileGameRecord) {
+    target.total_unlocked = target.total_unlocked.max(other.total_unlocked);
+    target.total_achievements = target.total_achievements.max(other.total_achievements);
+    target.total_xp = target.total_xp.max(other.total_xp);
+    target.total_product_xp = target.total_product_xp.max(other.total_product_xp);
+    target.is_platinum |= other.is_platinum;
+    if target.cover.is_none() {
+        target.cover = other.cover;
+    }
+    if target.last_unlocked_date.is_none() {
+        target.last_unlocked_date = other.last_unlocked_date;
+    }
+}
+
+/// One profile row per achievement sandbox. Capture strings are stable per
+/// sandbox, so two records with the same sandbox are the same game and must not
+/// paint twice (a stale cache or an old local-summary merge can contain both).
+fn dedupe_profile_records(records: Vec<ProfileGameRecord>) -> Vec<ProfileGameRecord> {
+    let mut out: Vec<ProfileGameRecord> = Vec::with_capacity(records.len());
+    let mut index: HashMap<String, usize> = HashMap::new();
+    for record in records {
+        let key = record.sandbox_id.trim().to_lowercase();
+        if key.is_empty() {
+            out.push(record);
+            continue;
+        }
+        if let Some(&idx) = index.get(&key) {
+            merge_duplicate_record(&mut out[idx], record);
         } else {
-            let record = build_record_from_summary(&app_name, &sum, catalog);
-            base_index.insert(record.app_name.to_lowercase(), game_records.len());
-            game_records.push(record);
+            index.insert(key, out.len());
+            out.push(record);
         }
     }
+    out
 }
 
 fn finalize_profile(
     account_id: String,
     display_name: String,
-    mut game_records: Vec<ProfileGameRecord>,
+    game_records: Vec<ProfileGameRecord>,
 ) -> EpicPlayerProfile {
+    let mut game_records = dedupe_profile_records(game_records);
     let mut total_unlocked = 0u32;
     let mut platinum_count = 0u32;
     let mut base_xp = 0u32;
@@ -1503,6 +1573,73 @@ mod tests {
         assert_eq!(artbook.app_name, "dc");
         assert_ne!(content.app_name, artbook.app_name);
         assert_ne!(content.set_label, artbook.set_label);
+    }
+
+    #[test]
+    fn an_addon_summary_folds_into_the_base_row() {
+        let catalog = index_entries(vec![
+            sample("Ginger", "Cyberpunk 2077", "77f2", &["games"], false),
+            sample(
+                "extras",
+                "Cyberpunk 2077 Bonus Content",
+                "77f2",
+                &["digitalextras", "games"],
+                false,
+            ),
+        ]);
+        let mut records = vec![profile_row(0, 0, false)];
+        records[0].sandbox_id = "77f2".to_string();
+        records[0].app_name = "Ginger".to_string();
+        records[0].app_title = "Cyberpunk 2077".to_string();
+        records[0].set_label = "Content".to_string();
+        let mut index = HashMap::new();
+        index.insert("77f2".to_string(), 0usize);
+        index.insert("ginger".to_string(), 0usize);
+
+        let sum = crate::legendary::models::GameAchievementSummary {
+            app_name: "extras".to_string(),
+            user_unlocked: 57,
+            total_achievements: 63,
+            user_xp: 1500,
+            total_xp: 1000,
+            is_platinum: true,
+            supported: true,
+            progress_known: true,
+            ..Default::default()
+        };
+        merge_summary_into_records(&mut records, &mut index, "extras", &sum, &catalog);
+
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].app_name, "Ginger");
+        assert_eq!(records[0].total_unlocked, 57);
+        assert_eq!(records[0].total_achievements, 63);
+        assert!(records[0].is_platinum);
+    }
+
+    #[test]
+    fn duplicate_sandbox_rows_merge_into_one() {
+        let mut first = profile_row(57, 63, true);
+        first.sandbox_id = "77f2".to_string();
+        first.app_name = "Ginger".to_string();
+        first.set_label = "Content".to_string();
+        first.total_xp = 1500;
+
+        let mut second = profile_row(57, 63, true);
+        second.sandbox_id = "77f2".to_string();
+        second.app_name = "Ginger".to_string();
+        second.set_label = "Content".to_string();
+        second.total_xp = 1500;
+
+        let profile = finalize_profile(
+            "account".to_string(),
+            "player".to_string(),
+            vec![first, second],
+        );
+
+        assert_eq!(profile.games.len(), 1);
+        assert_eq!(profile.platinum_count, 1);
+        assert_eq!(profile.games[0].total_unlocked, 57);
+        assert_eq!(profile.total_xp, 1750);
     }
 
     #[test]

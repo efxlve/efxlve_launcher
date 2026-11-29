@@ -181,6 +181,7 @@ export function achievementSummaryFrom(
     user_xp: number;
     total_xp: number;
     is_platinum: boolean;
+    progress_known?: boolean;
   },
 ): EpicAchievementSummary {
   return {
@@ -191,6 +192,6 @@ export function achievementSummaryFrom(
     total_xp: data.total_xp,
     is_platinum: data.is_platinum,
     supported: (data.total_achievements ?? 0) > 0,
-    progress_known: true,
+    progress_known: data.progress_known !== false,
   };
 }

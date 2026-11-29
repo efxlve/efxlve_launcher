@@ -286,6 +286,11 @@ pub struct GameAchievementsResponse {
     pub is_platinum: bool,
     #[serde(default)]
     pub supported: Option<bool>,
+    /// False when the answer only knows the definitions and not the player's
+    /// unlock state (for example an unreadable Steam profile). The UI must not
+    /// paint that as zero progress.
+    #[serde(default)]
+    pub progress_known: Option<bool>,
     #[serde(default)]
     pub base_achievements: u32,
     #[serde(default)]

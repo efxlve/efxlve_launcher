@@ -105,11 +105,12 @@ const ACHIEVEMENT_STORES: StoreKind[] = ["epic", "gog", "steam", "ubisoft"];
 function renderProfileGameGridCards(cardGames: ProfileGameRecord[], chips: boolean): string {
   return cardGames.map((g) => {
     const isPlat = isCompletedGame(g);
+    const known = g.progress_known !== false;
     const pt = S.playtimeMap.get(g.app_name);
     const cover = coverOf(g.app_name, g.cover || "");
     const pct = g.total_achievements > 0 ? Math.min(100, Math.max(0, g.unlocked_percent)) : 0;
     const remaining = g.total_achievements > 0 ? Math.max(0, g.total_achievements - g.total_unlocked) : 0;
-    const showRemaining = !isPlat && g.total_achievements > 0 && g.total_unlocked > 0
+    const showRemaining = known && !isPlat && g.total_achievements > 0 && g.total_unlocked > 0
       && (S.profileFilter === "almost_done" || remaining <= 3);
     const xpUnit = xpUnitFor(g.app_name);
     const xpShort = g.total_xp > 0 ? `${g.total_xp.toLocaleString()} ${xpUnit}` : "";
@@ -120,11 +121,13 @@ function renderProfileGameGridCards(cardGames: ProfileGameRecord[], chips: boole
       : "";
     const storeChip = chips ? storeChipHtml(g.app_name) : "";
     const setTag = g.set_label ? `<span class="profile-ach-set-tag">${esc(g.set_label)}</span>` : "";
-    const countText = g.total_achievements > 0
-      ? `${g.total_unlocked} / ${g.total_achievements}`
-      : g.total_unlocked > 0
-        ? `${g.total_unlocked}`
-        : "0";
+    const countText = !known && g.total_achievements > 0
+      ? `— / ${g.total_achievements}`
+      : g.total_achievements > 0
+        ? `${g.total_unlocked} / ${g.total_achievements}`
+        : g.total_unlocked > 0
+          ? `${g.total_unlocked}`
+          : "0";
     const rightMeta = showRemaining
       ? t("profile.goalsRemaining", { n: remaining })
       : S.profileSort === "xp" && xpShort
@@ -146,7 +149,7 @@ function renderProfileGameGridCards(cardGames: ProfileGameRecord[], chips: boole
           ${storeChip ? `<span class="profile-ach-badge store">${storeChip}</span>` : ""}
           ${show}
         </div>
-        ${g.total_achievements > 0 ? `<div class="profile-ach-bar"><span style="width:${pct}%"></span></div>` : `<div class="profile-ach-bar is-empty"></div>`}
+        ${g.total_achievements > 0 && known ? `<div class="profile-ach-bar"><span style="width:${pct}%"></span></div>` : `<div class="profile-ach-bar is-empty"></div>`}
         <div class="profile-ach-info">
           <div class="profile-ach-title-line">
             <span class="profile-ach-title">${esc(g.app_title)}</span>
@@ -174,21 +177,24 @@ function renderProfileGameRows(cardGames: ProfileGameRecord[], chips: boolean): 
 
   const rows = cardGames.map((g) => {
     const isPlat = isCompletedGame(g);
+    const known = g.progress_known !== false;
     const pt = S.playtimeMap.get(g.app_name);
     const cover = coverOf(g.app_name, g.cover || "");
     const pct = g.total_achievements > 0 ? Math.min(100, Math.max(0, g.unlocked_percent)) : 0;
     const remaining = g.total_achievements > 0 ? Math.max(0, g.total_achievements - g.total_unlocked) : 0;
-    const showRemaining = !isPlat && isAlmostDoneGame(g) && remaining <= 5;
+    const showRemaining = known && !isPlat && isAlmostDoneGame(g) && remaining <= 5;
     const xpUnit = xpUnitFor(g.app_name);
     const xpText = g.total_xp > 0 ? `${g.total_xp.toLocaleString()} ${xpUnit}` : "—";
     const playtimeText = pt && pt.total_seconds > 0 ? fmtPlaytime(pt.total_seconds) : "—";
     const lastPlayedText = pt && pt.last_played_timestamp ? (lastUsedLabel(pt.last_played_timestamp) || "—") : "—";
 
-    const trophyCount = g.total_achievements > 0
-      ? `${g.total_unlocked} / ${g.total_achievements}`
-      : g.total_unlocked > 0
-        ? String(g.total_unlocked)
-        : "";
+    const trophyCount = !known && g.total_achievements > 0
+      ? `— / ${g.total_achievements}`
+      : g.total_achievements > 0
+        ? `${g.total_unlocked} / ${g.total_achievements}`
+        : g.total_unlocked > 0
+          ? String(g.total_unlocked)
+          : "";
 
     const show = S.profileShowHidden && g.sandbox_id
       ? `<button type="button" class="btn ghost small profile-unhide-btn" data-act="unhide-achievement" data-id="${esc(g.sandbox_id)}">${t("profile.hiddenShow")}</button>`
@@ -221,7 +227,7 @@ function renderProfileGameRows(cardGames: ProfileGameRecord[], chips: boolean): 
             <span class="profile-progress-count">${icon("trophy", 11)}<span>${trophyCount || "—"}</span></span>
             ${showRemaining ? `<span class="profile-progress-rem">${esc(t("profile.goalsRemaining", { n: remaining }))}</span>` : ""}
           </div>
-          ${g.total_achievements > 0
+          ${g.total_achievements > 0 && known
             ? `<div class="progress profile-game-progress"><span style="width:${pct}%"></span></div>`
             : `<div class="progress profile-game-progress is-empty"><span></span></div>`
           }
@@ -494,16 +500,19 @@ export function trackedGame(g: ProfileGameRecord): boolean {
 
 /** A set with every achievement unlocked, or a real platinum award. */
 function isCompletedGame(g: ProfileGameRecord): boolean {
+  if (g.progress_known === false) return false;
   return g.is_platinum || (g.total_achievements > 0 && g.unlocked_percent >= 100);
 }
 
 /** At least one unlocked achievement, even when the catalog total is unknown. */
 function hasGameProgress(g: ProfileGameRecord): boolean {
+  if (g.progress_known === false) return false;
   return g.total_achievements > 0 ? g.unlocked_percent > 0 : g.total_unlocked > 0;
 }
 
 /** A tracked set with known total that is within 5 trophies or >= 65% of completion. */
 function isAlmostDoneGame(g: ProfileGameRecord): boolean {
+  if (g.progress_known === false) return false;
   if (g.total_achievements <= 0 || g.total_unlocked <= 0) return false;
   if (isCompletedGame(g)) return false;
   const remaining = g.total_achievements - g.total_unlocked;
@@ -526,12 +535,15 @@ export function filteredProfileGames(allGames: ProfileGameRecord[]): ProfileGame
       if (S.profileFilter === "platinum" && !isCompletedGame(g)) return false;
       if (S.profileFilter === "almost_done" && !isAlmostDoneGame(g)) return false;
       if (S.profileFilter === "in_progress" && !(hasGameProgress(g) && !isCompletedGame(g))) return false;
-      if (S.profileFilter === "not_started" && !(!isCompletedGame(g) && !hasGameProgress(g))) return false;
+      if (S.profileFilter === "not_started" && !(g.progress_known !== false && !isCompletedGame(g) && !hasGameProgress(g))) return false;
     }
     return !q || g.app_title.toLowerCase().includes(q) || g.app_name.toLowerCase().includes(q);
   });
   return list.sort((a, b) => {
     if (S.profileSort === "progress") {
+      const knownA = a.progress_known !== false;
+      const knownB = b.progress_known !== false;
+      if (knownA !== knownB) return knownA ? -1 : 1;
       if (!S.profileShowHidden && S.profileFilter === "almost_done") {
         const remA = a.total_achievements - a.total_unlocked;
         const remB = b.total_achievements - b.total_unlocked;
@@ -571,6 +583,7 @@ function buildGogProfileGames(): ProfileGameRecord[] {
       is_platinum: (ach?.is_platinum || false) || (totalAch > 0 && pct >= 100),
       unlocked_percent: pct,
       last_unlocked_date: null,
+      progress_known: ach ? ach.progress_known !== false : false,
     });
   }
   return games;
@@ -596,6 +609,7 @@ function buildSteamProfileGames(): ProfileGameRecord[] {
       is_platinum: (ach?.is_platinum || false) || (totalAch > 0 && pct >= 100),
       unlocked_percent: pct,
       last_unlocked_date: null,
+      progress_known: ach ? ach.progress_known !== false : false,
     });
   }
   return games;
@@ -621,15 +635,54 @@ function buildAmazonProfileGames(): ProfileGameRecord[] {
       is_platinum: (ach?.is_platinum || false) || (totalAch > 0 && pct >= 100),
       unlocked_percent: pct,
       last_unlocked_date: null,
+      progress_known: ach ? ach.progress_known !== false : false,
     });
   }
   return games;
 }
 
+/** Keeps the strongest answer when two rows describe the same game. */
+function mergeProfileGame(target: ProfileGameRecord, source: ProfileGameRecord): void {
+  target.total_unlocked = Math.max(target.total_unlocked, source.total_unlocked);
+  target.total_achievements = Math.max(target.total_achievements, source.total_achievements);
+  target.total_xp = Math.max(target.total_xp, source.total_xp);
+  target.total_product_xp = Math.max(target.total_product_xp, source.total_product_xp);
+  target.is_platinum = target.is_platinum || source.is_platinum;
+  if (source.progress_known === true) target.progress_known = true;
+  target.unlocked_percent = target.is_platinum
+    ? 100
+    : target.total_achievements > 0
+      ? Math.min(100, Math.round((target.total_unlocked / target.total_achievements) * 100))
+      : Math.max(target.unlocked_percent, source.unlocked_percent);
+  if (!target.cover && source.cover) target.cover = source.cover;
+  if (!target.last_unlocked_date && source.last_unlocked_date) {
+    target.last_unlocked_date = source.last_unlocked_date;
+  }
+  if (!target.set_label && source.set_label) target.set_label = source.set_label;
+}
+
 /** Epic achievement rows combining the Epic GraphQL profile and local summaries/edits. */
 function buildEpicProfileGames(): ProfileGameRecord[] {
   const out: ProfileGameRecord[] = [];
-  const seenBase = new Map<string, number>();
+  const bySandbox = new Map<string, number>();
+  const seenApp = new Set<string>();
+
+  const add = (row: ProfileGameRecord): void => {
+    const appKey = row.app_name.toLowerCase();
+    const sandbox = (row.sandbox_id || "").trim().toLowerCase();
+    // One row per achievement sandbox. An add-on resolves to the base game's
+    // sandbox, so keying on the sandbox keeps a stale cache from painting the
+    // same game twice (the 0.1.79 profile did exactly that).
+    const key = sandbox || `app:${appKey}`;
+    const existing = bySandbox.get(key);
+    if (existing !== undefined) {
+      mergeProfileGame(out[existing], row);
+      return;
+    }
+    bySandbox.set(key, out.length);
+    seenApp.add(appKey);
+    out.push(row);
+  };
 
   for (const raw of S.playerProfileData?.games || []) {
     const copy: ProfileGameRecord = { ...raw };
@@ -637,7 +690,6 @@ function buildEpicProfileGames(): ProfileGameRecord[] {
     // on the achievement catalog and every other row built from it.
     copy.app_title = displayTitleOf(copy.app_name, copy.app_title);
     if (!copy.set_label) {
-      const key = copy.app_name.toLowerCase();
       const ach = achSummaryOf(copy.app_name);
       if (ach && ach.supported && (ach.progress_known !== false || ach.user_unlocked > 0 || ach.is_platinum)) {
         const totalAch = copy.total_achievements > 0 ? copy.total_achievements : (ach.total_achievements || 0);
@@ -654,14 +706,17 @@ function buildEpicProfileGames(): ProfileGameRecord[] {
         copy.is_platinum = isPlat;
         copy.unlocked_percent = pct;
       }
-      seenBase.set(key, out.length);
     }
-    out.push(copy);
+    add(copy);
   }
 
   for (const s of S.epicSummaries) {
     const key = s.appName.toLowerCase();
-    if (seenBase.has(key)) continue;
+    // A row for this game is already in the profile, whatever its set label.
+    if (seenApp.has(key)) continue;
+    const raw = rawOf(s.appName);
+    const ns = typeof raw?.metadata?.namespace === "string" ? raw.metadata.namespace : "";
+    if (bySandbox.has((ns || s.appName).toLowerCase())) continue;
     const ach = achSummaryOf(s.appName);
     if (!ach || !ach.supported) continue;
     if (ach.progress_known === false && ach.user_unlocked <= 0 && !ach.is_platinum) continue;
@@ -670,9 +725,7 @@ function buildEpicProfileGames(): ProfileGameRecord[] {
     const isPlat = Boolean(ach.is_platinum) || (totalAch > 0 && userUnlocked >= totalAch);
     const effectiveTotal = totalAch > 0 ? totalAch : (isPlat && userUnlocked > 0 ? userUnlocked : 0);
     const pct = effectiveTotal > 0 ? Math.min(100, Math.round((userUnlocked / effectiveTotal) * 100)) : 0;
-    const raw = rawOf(s.appName);
-    const ns = typeof raw?.metadata?.namespace === "string" ? raw.metadata.namespace : "";
-    out.push({
+    add({
       sandbox_id: ns || s.appName,
       app_name: s.appName,
       app_title: displayTitleOf(s.appName, s.title),
@@ -684,6 +737,7 @@ function buildEpicProfileGames(): ProfileGameRecord[] {
       is_platinum: isPlat,
       unlocked_percent: pct,
       last_unlocked_date: null,
+      progress_known: true,
     });
   }
 
@@ -756,6 +810,7 @@ function buildCompanionProfileGames(targetStore?: StoreKind): ProfileGameRecord[
       is_platinum: (ach?.is_platinum || false) || (totalAch > 0 && pct >= 100),
       unlocked_percent: pct,
       last_unlocked_date: null,
+      progress_known: ach ? ach.progress_known !== false : false,
     });
   }
   return games;
@@ -781,6 +836,7 @@ function buildCustomProfileGames(): ProfileGameRecord[] {
       is_platinum: (ach?.is_platinum || false) || (totalAch > 0 && pct >= 100),
       unlocked_percent: pct,
       last_unlocked_date: null,
+      progress_known: ach ? ach.progress_known !== false : false,
     });
   }
   return games;
@@ -791,10 +847,18 @@ function buildCustomProfileGames(): ProfileGameRecord[] {
  * narrowed by the hero store chips.
  */
 export function profileListGames(targetScope?: "all" | StoreKind): ProfileGameRecord[] {
+  return profileListGamesFrom(buildEpicProfileGames(), targetScope);
+}
+
+/** Same list with an already-built Epic set, so one render does not rebuild it. */
+function profileListGamesFrom(
+  epicGames: ProfileGameRecord[],
+  targetScope?: "all" | StoreKind,
+): ProfileGameRecord[] {
   const selection = profileSelection();
   if (selection.mode === "account") {
     if (!selection.account.active) return [];
-    if (selection.account.kind === "epic") return (S.epicAccount || totalEpicGames() > 0) ? buildEpicProfileGames() : [];
+    if (selection.account.kind === "epic") return (S.epicAccount || totalEpicGames() > 0) ? epicGames : [];
     if (selection.account.kind === "gog") return buildGogProfileGames();
     if (selection.account.kind === "steam") return buildSteamProfileGames();
     if (selection.account.kind === "amazon") return buildAmazonProfileGames();
@@ -803,7 +867,7 @@ export function profileListGames(targetScope?: "all" | StoreKind): ProfileGameRe
   }
   const scope = targetScope || storeScope();
   const games: ProfileGameRecord[] = [];
-  if ((scope === "all" || scope === "epic") && (S.epicAccount || totalEpicGames() > 0)) games.push(...buildEpicProfileGames());
+  if ((scope === "all" || scope === "epic") && (S.epicAccount || totalEpicGames() > 0)) games.push(...epicGames);
   if ((scope === "all" || scope === "gog") && (S.gogAccount || S.gogSummaries.length > 0)) games.push(...buildGogProfileGames());
   if ((scope === "all" || scope === "steam") && S.steamSummaries.length > 0) games.push(...buildSteamProfileGames());
   if ((scope === "all" || scope === "amazon") && S.amazonSummaries.length > 0) games.push(...buildAmazonProfileGames());
@@ -872,6 +936,9 @@ function profileStats(games: ProfileGameRecord[]): ProfileTotals {
   let unlocked = 0, completed = 0, xp = 0, trackedSets = 0;
   for (const g of games) {
     if (!trackedGame(g) || isOpaqueId(g.app_title) || S.hiddenGames.has(g.app_name) || userHidAchievement(g)) continue;
+    // Definitions-only rows have a set size but no player progress; counting
+    // them would turn an unknown into a zero.
+    if (g.progress_known === false) continue;
     trackedSets++;
     unlocked += g.total_unlocked;
     xp += g.total_xp;
@@ -1443,7 +1510,8 @@ export function renderProfile(): string {
     return `<div class="page profile-page">${profileTabPanel(renderExophaseTab())}</div>`;
   }
 
-  const epicHasAny = Boolean(S.playerProfileData) || buildEpicProfileGames().some(trackedGame);
+  const epicGames = buildEpicProfileGames();
+  const epicHasAny = Boolean(S.playerProfileData) || epicGames.some(trackedGame);
   const hasAnyData = epicHasAny || S.gogSummaries.length > 0 || steamConnected() || S.amazonSummaries.length > 0 || S.companionSummaries.length > 0;
   if (S.profileLoading && !hasAnyData) {
     const loading = `<div class="empty-state"><span class="spinner"></span><h3>${t("profile.loadingTitle")}</h3><p>${t("profile.loadingDesc")}</p></div>`;
@@ -1472,7 +1540,7 @@ export function renderProfile(): string {
     return renderDormantView(account!, displayName, avatarKey, customAvatar, initial);
   }
 
-  const allGames = showData ? profileListGames(scope) : [];
+  const allGames = showData ? profileListGamesFrom(epicGames, scope) : [];
   const games = allGames.filter(trackedGame);
   const filtered = filteredProfileGames(allGames);
 
