@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "Eklenecek İndirme",
   "selective.addedStorage": "Eklenecek Alan",
   "selective.none": "Bu oyunda isteğe bağlı içerik yok.",
-  "selective.checkFailed": "Kurulum seçenekleri yüklenemedi: {msg}"
+  "selective.checkFailed": "Kurulum seçenekleri yüklenemedi: {msg}",
+  "settings.surfaceChristmas": "Yılbaşı (Christmas)",
+  "settings.themeHolidayBadge": "Özel"
 }

@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "Download aggiuntivo",
   "selective.addedStorage": "Spazio aggiuntivo",
   "selective.none": "Questo gioco non ha contenuti facoltativi.",
-  "selective.checkFailed": "Impossibile caricare le opzioni di installazione: {msg}"
+  "selective.checkFailed": "Impossibile caricare le opzioni di installazione: {msg}",
+  "settings.surfaceChristmas": "Natale",
+  "settings.themeHolidayBadge": "Speciale"
 }

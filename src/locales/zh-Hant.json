@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "新增下載",
   "selective.addedStorage": "新增儲存空間",
   "selective.none": "此遊戲沒有選用內容。",
-  "selective.checkFailed": "無法載入安裝選項：{msg}"
+  "selective.checkFailed": "無法載入安裝選項：{msg}",
+  "settings.surfaceChristmas": "聖誕奇境",
+  "settings.themeHolidayBadge": "節日"
 }

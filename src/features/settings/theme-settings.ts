@@ -527,6 +527,7 @@ function renderThemeCard(theme: ThemeDef): string {
 
   const scene = theme.scene;
   const hasScene = Boolean(scene);
+  const isHoliday = Boolean(theme.tags?.includes("holiday"));
   const sceneBlur = theme.sceneBlur ?? 0;
   const opacity = theme.sceneOpacity ?? (theme.scheme === "light" ? 0.38 : 0.52);
   const scrimColor = hasScene
@@ -577,6 +578,7 @@ function renderThemeCard(theme: ThemeDef): string {
           <span class="theme-card-title" title="${esc(displayName)}">${esc(displayName)}</span>
           <div class="theme-card-tags">
             ${theme.custom ? `<span class="chip micro custom">${icon("sparkles", 9)} ${esc(t("settings.themeCustomBadge"))}</span>` : ""}
+            ${!theme.custom && isHoliday ? `<span class="chip micro holiday">${icon("sparkles", 9)} ${esc(t("settings.themeHolidayBadge"))}</span>` : ""}
             ${hasScene ? `<span class="chip micro glass" title="${esc(t("settings.themeScene"))}">${icon("image", 9)}</span>` : ""}
             ${theme.scheme === "light" ? `<span class="chip micro light">${esc(t("settings.themeFilterLight"))}</span>` : ""}
           </div>

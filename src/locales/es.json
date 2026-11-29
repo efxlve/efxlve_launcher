@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "Descarga adicional",
   "selective.addedStorage": "Espacio adicional",
   "selective.none": "Este juego no tiene contenido opcional.",
-  "selective.checkFailed": "No se pudieron cargar las opciones de instalación: {msg}"
+  "selective.checkFailed": "No se pudieron cargar las opciones de instalación: {msg}",
+  "settings.surfaceChristmas": "Navidad",
+  "settings.themeHolidayBadge": "Especial"
 }

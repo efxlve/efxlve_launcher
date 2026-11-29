@@ -99,6 +99,7 @@ const BOOT_BG: Record<string, string> = {
   white: "#f3f4f6",
   blades: "#06190b",
   gloss: "#8fd6fa",
+  christmas: "#07130e",
 };
 
 /** Theme ids reach CSS selectors, so only the registry's slug shape is allowed. */

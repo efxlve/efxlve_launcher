@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "新增下载",
   "selective.addedStorage": "新增占用空间",
   "selective.none": "此游戏没有可选内容。",
-  "selective.checkFailed": "无法加载安装选项：{msg}"
+  "selective.checkFailed": "无法加载安装选项：{msg}",
+  "settings.surfaceChristmas": "圣诞奇境",
+  "settings.themeHolidayBadge": "节日"
 }

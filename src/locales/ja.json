@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "追加ダウンロード",
   "selective.addedStorage": "追加ストレージ",
   "selective.none": "このゲームにはオプションコンテンツがありません。",
-  "selective.checkFailed": "インストールオプションを読み込めませんでした: {msg}"
+  "selective.checkFailed": "インストールオプションを読み込めませんでした: {msg}",
+  "settings.surfaceChristmas": "クリスマス",
+  "settings.themeHolidayBadge": "特別"
 }

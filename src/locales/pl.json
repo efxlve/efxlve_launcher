@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "Dodatkowe pobieranie",
   "selective.addedStorage": "Dodatkowe miejsce",
   "selective.none": "Ta gra nie ma zawartości opcjonalnej.",
-  "selective.checkFailed": "Nie udało się wczytać opcji instalacji: {msg}"
+  "selective.checkFailed": "Nie udało się wczytać opcji instalacji: {msg}",
+  "settings.surfaceChristmas": "Boże Narodzenie",
+  "settings.themeHolidayBadge": "Świąteczny"
 }

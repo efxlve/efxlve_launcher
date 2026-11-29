@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "अतिरिक्त डाउनलोड",
   "selective.addedStorage": "अतिरिक्त स्टोरेज",
   "selective.none": "इस गेम में कोई वैकल्पिक सामग्री नहीं है।",
-  "selective.checkFailed": "इंस्टॉल विकल्प लोड नहीं हो सके: {msg}"
+  "selective.checkFailed": "इंस्टॉल विकल्प लोड नहीं हो सके: {msg}",
+  "settings.surfaceChristmas": "क्रिसमस (Christmas)",
+  "settings.themeHolidayBadge": "विशेष"
 }

@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "Дополнительная загрузка",
   "selective.addedStorage": "Дополнительное место",
   "selective.none": "У этой игры нет дополнительного контента.",
-  "selective.checkFailed": "Не удалось загрузить параметры установки: {msg}"
+  "selective.checkFailed": "Не удалось загрузить параметры установки: {msg}",
+  "settings.surfaceChristmas": "Рождество",
+  "settings.themeHolidayBadge": "Особая"
 }

@@ -182,12 +182,12 @@ describe("theme registry", () => {
     }
   });
 
-  it("ships 250 built-in themes after the catalog loads", async () => {
+  it("ships 251 built-in themes after the catalog loads", async () => {
     await ensureThemeCatalog();
     const builtins = themes().filter((theme) => !theme.custom);
-    expect(builtins).toHaveLength(250);
-    expect(new Set(builtins.map((theme) => theme.id)).size).toBe(250);
-    expect(new Set(builtins.map((theme) => theme.name ?? theme.labelKey)).size).toBe(250);
+    expect(builtins).toHaveLength(251);
+    expect(new Set(builtins.map((theme) => theme.id)).size).toBe(251);
+    expect(new Set(builtins.map((theme) => theme.name ?? theme.labelKey)).size).toBe(251);
   });
 });
 
@@ -694,5 +694,10 @@ describe("boot snapshot", () => {
     const css = document.getElementById("efxlve-theme-tokens")?.textContent ?? "";
     expect(css).toContain("--scene-bg");
     expect(css).toContain("gloss-scene.svg");
+
+    applySurface("christmas", false);
+    const christmasCss = document.getElementById("efxlve-theme-tokens")?.textContent ?? "";
+    expect(christmasCss).toContain("--scene-bg");
+    expect(christmasCss).toContain("christmas-scene.svg");
   });
 });

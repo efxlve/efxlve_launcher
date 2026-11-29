@@ -1,6 +1,7 @@
 /** Themes that must paint before the lazy catalog loads. */
 import type { ThemeDef } from "./types";
 import bladesScene from "../../assets/blades-scene.svg";
+import christmasScene from "../../assets/christmas-scene.svg";
 import glossScene from "../../assets/gloss-scene.svg";
 
 export const DEFAULT_THEME = "black";
@@ -133,6 +134,41 @@ const TOKENS: Record<string, Record<string, string>> = {
     "--scrollbar-thumb": "rgba(13, 47, 79, 0.38)",
     "--scrollbar-thumb-hover": "rgba(13, 47, 79, 0.65)",
   },
+  "christmas": {
+    "--bg": "#07130e",
+    "--surface-1": "rgba(11, 28, 20, 0.90)",
+    "--surface-2": "rgba(17, 42, 30, 0.86)",
+    "--surface-3": "rgba(25, 58, 42, 0.84)",
+    "--line": "rgba(245, 196, 98, 0.18)",
+    "--line-strong": "rgba(245, 196, 98, 0.36)",
+    "--text": "#fbf7ef",
+    "--text-2": "#c2d6c8",
+    "--text-3": "#7d9f8c",
+    "--accent": "#c92232",
+    "--accent-hover": "#e03142",
+    "--accent-tint": "rgba(201, 34, 50, 0.22)",
+    "--on-accent": "#ffffff",
+    "--ok": "#2fb86f",
+    "--ok-hover": "#43d184",
+    "--ok-tint": "rgba(47, 184, 111, 0.16)",
+    "--warn": "#f5be49",
+    "--warn-tint": "rgba(245, 190, 73, 0.16)",
+    "--err": "#f43f5e",
+    "--err-tint": "rgba(244, 63, 94, 0.16)",
+    "--r-xs": "4px",
+    "--r-sm": "7px",
+    "--r-md": "11px",
+    "--r-lg": "15px",
+    "--shadow-pop": "0 18px 46px rgba(2, 10, 6, 0.78), 0 0 24px rgba(245, 190, 73, 0.08)",
+    "--scene-bg": `#07130e url("${christmasScene}") 0 0 / 100vw 100vh no-repeat fixed`,
+    "--scrollbar-thumb": "rgba(245, 190, 73, 0.42)",
+    "--scrollbar-thumb-hover": "rgba(245, 190, 73, 0.82)",
+    "--xmas-gold": "#f5be49",
+    "--xmas-gold-bright": "#ffe08a",
+    "--xmas-pine": "#154c30",
+    "--xmas-crimson": "#c92232",
+    "--xmas-frost": "rgba(220, 244, 255, 0.82)",
+  },
 };
 
 const TAGS: Record<string, readonly string[]> = {
@@ -141,6 +177,7 @@ const TAGS: Record<string, readonly string[]> = {
   white: ["light", "minimal"],
   blades: ["light", "game", "xbox"],
   gloss: ["light", "glass", "aero"],
+  christmas: ["holiday", "christmas", "winter", "snow", "animated", "noel", "yilbasi", "festive", "red", "green", "gold"],
 };
 
 const CORE_THEME_DEFS: readonly ThemeDef[] = [
@@ -183,6 +220,14 @@ const CORE_THEME_DEFS: readonly ThemeDef[] = [
     surface: "#ffffff",
     accent: "#2b8fef",
     scheme: "light",
+  },
+  {
+    id: "christmas",
+    labelKey: "settings.surfaceChristmas",
+    bg: "linear-gradient(155deg, #06140f 0%, #103223 48%, #7b1521 82%, #c92232 100%)",
+    surface: "#0d2219",
+    accent: "#c92232",
+    scheme: "dark",
   },
 ];
 

@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "ขนาดดาวน์โหลดที่เพิ่ม",
   "selective.addedStorage": "พื้นที่จัดเก็บที่เพิ่ม",
   "selective.none": "เกมนี้ไม่มีเนื้อหาเสริม",
-  "selective.checkFailed": "ไม่สามารถโหลดตัวเลือกการติดตั้ง: {msg}"
+  "selective.checkFailed": "ไม่สามารถโหลดตัวเลือกการติดตั้ง: {msg}",
+  "settings.surfaceChristmas": "คริสต์มาส",
+  "settings.themeHolidayBadge": "พิเศษ"
 }

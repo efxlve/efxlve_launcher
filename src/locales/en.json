@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "Added Download",
   "selective.addedStorage": "Added Storage",
   "selective.none": "This game has no optional content.",
-  "selective.checkFailed": "Could not load install options: {msg}"
+  "selective.checkFailed": "Could not load install options: {msg}",
+  "settings.surfaceChristmas": "Christmas",
+  "settings.themeHolidayBadge": "Holiday"
 }

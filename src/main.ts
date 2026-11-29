@@ -69,6 +69,7 @@ import { applyWinbarAppIcon } from "./core/app-icon";
 import { applyUiScale } from "./core/game-status";
 import { applyCrosshairConfig, loadCrosshair, setCrosshairVisible } from "./core/crosshair";
 import { applyGameScene, initGameSceneHover } from "./core/game-scene";
+import { initChristmasTheme, syncChristmasTheme } from "./features/christmas/christmas-scene";
 import { LIBRARY_RESULTS_EVENT, isSteamDeckDevice } from "./core/constants";
 
 applySurface(S.surface, false);
@@ -90,6 +91,7 @@ void achievementGetNotificationOptions()
   })
   .catch(() => undefined);
 applyReduceEffects(S.reduceEffects);
+initChristmasTheme();
 if (S.uiScale !== 100) void applyUiScale(S.uiScale);
 applyCustomCss(S.customCss);
 // The master switch hides the title-bar Full Screen button before first paint.
@@ -157,6 +159,7 @@ function render(): void {
   document.body.classList.toggle("spotify-page", S.view === "music");
   // The Discord page is an embedded web client: it owns the whole content area.
   document.body.classList.toggle("discord-page", S.view === "discord");
+  syncChristmasTheme();
 
   // When leaving the store, hard-hide the native webview to avoid overlap.
     if (S.view !== "store" && S.storeShown && !embeddedStoreHeld()) hideStore();

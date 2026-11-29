@@ -4654,5 +4654,7 @@
   "selective.addedDownload": "التنزيل المضاف",
   "selective.addedStorage": "المساحة المضافة",
   "selective.none": "لا تحتوي هذه اللعبة على محتوى اختياري.",
-  "selective.checkFailed": "تعذّر تحميل خيارات التثبيت: {msg}"
+  "selective.checkFailed": "تعذّر تحميل خيارات التثبيت: {msg}",
+  "settings.surfaceChristmas": "عيد الميلاد (Christmas)",
+  "settings.themeHolidayBadge": "موسمي"
 }

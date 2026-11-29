@@ -1,0 +1,58 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { S } from "../../core/state";
+import { applySurface, clearThemeCache, duplicateTheme } from "../../core/themes";
+import { initChristmasTheme, syncChristmasTheme } from "./christmas-scene";
+
+describe("christmas theme stage", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    localStorage.clear();
+    clearThemeCache();
+    document.documentElement.removeAttribute("data-surface");
+    document.documentElement.classList.remove("reduce-effects");
+    S.view = "library";
+    initChristmasTheme();
+    syncChristmasTheme();
+  });
+
+  it("mounts snowfall canvas, garland lights, and decorated tree when christmas is active", () => {
+    expect(document.getElementById("xmas-stage")).toBeNull();
+
+    applySurface("christmas", false);
+    const stage = document.getElementById("xmas-stage");
+    expect(stage).not.toBeNull();
+    expect(stage?.querySelector("#xmas-snow-canvas")).not.toBeNull();
+    expect(stage?.querySelectorAll(".xmas-garland .xmas-bulb").length).toBeGreaterThanOrEqual(20);
+    expect(stage?.querySelector(".xmas-tree-corner .xmas-star-group")).not.toBeNull();
+    expect(stage?.querySelectorAll(".xmas-tree-corner .xmas-tree-bauble").length).toBe(18);
+  });
+
+  it("tears down the stage when switching back to another theme", () => {
+    applySurface("christmas", false);
+    expect(document.getElementById("xmas-stage")).not.toBeNull();
+
+    applySurface("black", false);
+    expect(document.getElementById("xmas-stage")).toBeNull();
+  });
+
+  it("keeps the festive stage active on cloned christmas themes", () => {
+    const cloneId = duplicateTheme("christmas");
+    applySurface(cloneId, false);
+    expect(document.documentElement.dataset.surface).toBe("christmas");
+    expect(document.getElementById("xmas-stage")).not.toBeNull();
+  });
+
+  it("hides the stage while a native child webview covers the view", () => {
+    applySurface("christmas", false);
+    const stage = document.getElementById("xmas-stage")!;
+    expect(stage.classList.contains("is-native-webview")).toBe(false);
+
+    S.view = "store";
+    syncChristmasTheme();
+    expect(stage.classList.contains("is-native-webview")).toBe(true);
+
+    S.view = "library";
+    syncChristmasTheme();
+    expect(stage.classList.contains("is-native-webview")).toBe(false);
+  });
+});
