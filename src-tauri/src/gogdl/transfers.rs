@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{command, AppHandle, Emitter};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
@@ -40,6 +40,39 @@ pub struct GogDlState {
 }
 
 pub static GOG_DL_STATE: Mutex<Option<GogDlState>> = Mutex::new(None);
+
+/// One transfer the launcher can offer again after a restart. gogdl resumes
+/// from the files already on disk, so the record only needs the arguments.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GogResumableTransfer {
+    pub game_id: String,
+    pub install_path: String,
+    pub language: Option<String>,
+    pub with_dlcs: bool,
+    pub dlc_ids: Vec<String>,
+    pub started_at: u64,
+}
+
+fn resumable_path(app: &AppHandle) -> PathBuf {
+    super::paths::gog_config_dir(app).join("active_transfer.json")
+}
+
+fn save_resumable(app: &AppHandle, transfer: &GogResumableTransfer) {
+    let Ok(json) = serde_json::to_string_pretty(transfer) else {
+        return;
+    };
+    let _ = std::fs::write(resumable_path(app), json);
+}
+
+fn clear_resumable(app: &AppHandle) {
+    let _ = std::fs::remove_file(resumable_path(app));
+}
+
+fn load_resumable(app: &AppHandle) -> Option<GogResumableTransfer> {
+    let text = std::fs::read_to_string(resumable_path(app)).ok()?;
+    serde_json::from_str(&text).ok()
+}
 
 /// True while the user has this transfer paused; a suspended process emits no
 /// progress and must not be mistaken for a stalled one.
@@ -447,6 +480,22 @@ pub async fn gog_install_game(
     }
     let gogdl_config = gogdl_config_root(&app);
     let _ = tokio::fs::create_dir_all(&target_dir).await;
+    // Keep the arguments on disk until the transfer either lands or is
+    // cancelled; a restart then offers it again and gogdl resumes the files.
+    save_resumable(
+        &app,
+        &GogResumableTransfer {
+            game_id: composite_id.clone(),
+            install_path: target_dir.to_string_lossy().to_string(),
+            language: language.clone(),
+            with_dlcs: with_dlcs.unwrap_or(false),
+            dlc_ids: dlc_ids.clone(),
+            started_at: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|duration| duration.as_secs())
+                .unwrap_or(0),
+        },
+    );
 
     let _ = app.emit(
         "download-progress",
@@ -530,6 +579,8 @@ pub async fn gog_install_game(
                     *state_guard = None;
                 }
                 drop(state_guard);
+                // Nothing was written, so do not offer a stale resume row.
+                clear_resumable(&app_clone);
                 let _ = app_clone.emit(
                     "download-failed",
                     DlFailedPayload {
@@ -566,6 +617,8 @@ pub async fn gog_install_game(
                 }) {
                     *state_guard = None;
                 }
+                drop(state_guard);
+                clear_resumable(&app_clone);
                 return;
             }
         }
@@ -792,6 +845,7 @@ pub async fn gog_install_game(
                 );
                 installed_map.insert(clean_id_clone.clone(), info);
                 let _ = save_installed_games(&app_clone, &installed_map);
+                clear_resumable(&app_clone);
                 // A cancel already removed the row and told the user it stopped;
                 // a late completion must not resurrect it.
                 if was_cancelled {
@@ -899,6 +953,7 @@ pub async fn gog_cancel_download(app: AppHandle, game_id: String) -> Result<(), 
         kill_gogdl(pid).await;
     }
 
+    clear_resumable(&app);
     let _ = app.emit(
         "download-cancelled",
         DlCancelledPayload { id: composite_id },
@@ -1063,6 +1118,45 @@ pub fn find_fallback_exe(dir: &Path) -> Option<String> {
     None
 }
 
+/// An unfinished GOG transfer to offer after a launcher restart.
+#[command]
+pub fn gog_resumable_download(app: AppHandle) -> Option<GogResumableTransfer> {
+    let transfer = load_resumable(&app)?;
+    let clean = transfer
+        .game_id
+        .strip_prefix("gog::")
+        .unwrap_or(&transfer.game_id);
+    if load_installed_games(&app).contains_key(clean) {
+        // A completion that raced the app exit left the record behind.
+        clear_resumable(&app);
+        return None;
+    }
+    Some(transfer)
+}
+
+/// Forgets an interrupted transfer without touching the files on disk.
+#[command]
+pub fn gog_clear_resumable(app: AppHandle) {
+    clear_resumable(&app);
+}
+
+/// Restarts the saved transfer; gogdl verifies and continues existing files.
+#[command]
+pub async fn gog_resume_install(app: AppHandle) -> Result<(), String> {
+    let Some(transfer) = gog_resumable_download(app.clone()) else {
+        return Err("@t:gog.notDownloading".to_string());
+    };
+    gog_install_game(
+        app,
+        transfer.game_id,
+        Some(transfer.install_path),
+        transfer.language,
+        Some(transfer.with_dlcs),
+        Some(transfer.dlc_ids),
+    )
+    .await
+}
+
 /// Uninstalls an installed GOG game. Stops any running instance, removes the
 /// folder, and removes the game entry from `installed.json`.
 ///
@@ -1217,14 +1311,19 @@ pub async fn gog_move_game(
         return Err(format!("@t:move.noInstallRecord\u{1f}{app_name}"));
     }
     let config = super::paths::gog_config_dir(&app);
-    crate::legendary::move_game::move_game_folder_record(
+    let registry_id = clean_id.clone();
+    let result = crate::legendary::move_game::move_game_folder_record(
         app,
         &config,
         app_name,
         target_base_path,
         crate::legendary::move_game::MoveRecord::Gog,
     )
-    .await
+    .await?;
+    if result.success {
+        super::galaxy::sync_galaxy_path(&registry_id, &result.new_path);
+    }
+    Ok(result)
 }
 
 /// Verifies and repairs an installed GOG game through `gogdl repair`.

@@ -279,9 +279,6 @@ pub async fn fetch_user_library(access_token: &str) -> Result<Vec<GogGameSummary
         page += 1;
     }
 
-    // Enrich library with official vertical covers and backdrop art from GamesDB
-    enrich_with_gamesdb(&mut games).await;
-
     Ok(games)
 }
 
@@ -536,6 +533,19 @@ pub async fn fetch_game_details(game_id: &str) -> Result<GogGameDetails, GogErro
         }
     }
 
+    // A product without published hardware requirements still names its
+    // languages; keep them so the System tab can show the chips.
+    if details.requirements.is_none() && !store_languages.is_empty() {
+        details.requirements = Some(crate::legendary::models::GameRequirementsResponse {
+            supported: false,
+            systems: Vec::new(),
+            languages: store_languages,
+            app_name: format!("gog::{game_id}"),
+            description: None,
+            short_description: None,
+            tags: Vec::new(),
+        });
+    }
     Ok(details)
 }
 

@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use tauri::{command, AppHandle, Manager};
 
 use super::api_client::{
-    exchange_auth_code, fetch_game_details, fetch_gog_achievements, fetch_gog_dlcs,
-    fetch_install_size, fetch_user_library, get_user_profile, refresh_tokens,
+    enrich_with_gamesdb, exchange_auth_code, fetch_game_details, fetch_gog_achievements,
+    fetch_gog_dlcs, fetch_install_size, fetch_user_library, get_user_profile, refresh_tokens,
 };
 use super::cache::{
     clear_auth_tokens, load_achievements_cache, load_auth_tokens, load_cached_library,
@@ -170,6 +170,59 @@ pub async fn gog_list_games(app: AppHandle) -> Result<Vec<GogGameSummary>, Strin
     }
 
     let cached = load_cached_library(&app);
+    // GamesDB names and art rarely change. Carry the previous answer into the
+    // new snapshot so a daily library refresh does not repeat one request per
+    // game; a row that never got a studio is retried below.
+    let known: HashMap<
+        String,
+        (
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        ),
+    > = cached
+        .games
+        .iter()
+        .map(|game| {
+            (
+                game.game_id.clone(),
+                (
+                    game.developer.clone(),
+                    game.publisher.clone(),
+                    game.description.clone(),
+                    game.cover_url.clone(),
+                    game.hero_url.clone(),
+                ),
+            )
+        })
+        .collect();
+    for g in &mut enriched {
+        if let Some((developer, publisher, description, cover, hero)) = known.get(&g.game_id) {
+            // A studio means GamesDB already answered for this row; keep its
+            // uncropped art along with the names.
+            let enriched_before = developer.is_some();
+            if g.developer.is_none() {
+                g.developer = developer.clone();
+            }
+            if g.publisher.is_none() {
+                g.publisher = publisher.clone();
+            }
+            if g.description.is_none() {
+                g.description = description.clone();
+            }
+            if enriched_before {
+                if cover.is_some() {
+                    g.cover_url = cover.clone();
+                }
+                if hero.is_some() {
+                    g.hero_url = hero.clone();
+                }
+            }
+        }
+    }
+    enrich_with_gamesdb(&mut enriched).await;
     let mut username = cached.account;
     if username.as_deref() == Some("GOG User") || username.is_none() {
         if let Ok(profile) = get_user_profile(&tokens.access_token).await {
@@ -181,12 +234,17 @@ pub async fn gog_list_games(app: AppHandle) -> Result<Vec<GogGameSummary>, Strin
 
     // Cache to disk
     let _ = save_cached_library(&app, username.as_deref(), Some(&tokens.user_id), &enriched);
+    super::accounts::set_saved_account_game_count(
+        &super::paths::gog_config_dir(&app),
+        &tokens.user_id,
+        enriched.len(),
+    );
 
     Ok(enriched)
 }
 
 /// Bump when `GogGameDetails` gains a field.
-const DETAILS_SCHEMA: u32 = 1;
+const DETAILS_SCHEMA: u32 = 2;
 /// Store text changes rarely; an answer older than a week is refreshed behind
 /// the page instead of being waited for.
 const DETAILS_TTL_SECS: u64 = 7 * 24 * 3600;
@@ -596,6 +654,15 @@ pub async fn gog_get_saved_accounts(
                     );
                 }
             }
+        }
+    }
+    if !cached.games.is_empty() {
+        if let Some(tokens) = load_auth_tokens(&app) {
+            super::accounts::set_saved_account_game_count(
+                &gog_dir,
+                &tokens.user_id,
+                cached.games.len(),
+            );
         }
     }
     Ok(super::accounts::list_saved_gog_accounts(

@@ -195,6 +195,30 @@ pub fn remove_galaxy_registry(game_id: &str) {
     }
 }
 
+/// Points Galaxy's registry entry at a moved or restored folder. The key is
+/// updated only when Galaxy already knows the game; creating it under HKLM
+/// would need elevation. Best effort.
+pub fn sync_galaxy_path(game_id: &str, install_path: &str) {
+    for root in REG_ROOTS {
+        let key = format!("{root}\\{game_id}");
+        if reg(&["query", &key]).is_none() {
+            continue;
+        }
+        let _ = reg(&[
+            "add",
+            &key,
+            "/v",
+            "path",
+            "/t",
+            "REG_SZ",
+            "/d",
+            install_path,
+            "/f",
+        ]);
+        return;
+    }
+}
+
 /// Copies the freshly installed version/build into Galaxy's registry entry so
 /// the official client does not offer the same update again. Best effort.
 pub fn sync_galaxy_version(game_id: &str, version: &str, build_id: &str) {

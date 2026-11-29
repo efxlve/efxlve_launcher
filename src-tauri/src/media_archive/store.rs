@@ -207,12 +207,23 @@ pub fn register_local(
                 };
             };
             let mut map = crate::gogdl::cache::load_installed_games(app);
-            map.insert(id.to_string(), info);
+            map.insert(id.to_string(), info.clone());
             match crate::gogdl::cache::save_installed_games(app, &map) {
-                Ok(()) => LocalRegistration {
-                    registration: RestoreRegistration::registered("@t:archive.gogRegistered"),
-                    pending: None,
-                },
+                Ok(()) => {
+                    // Point an existing Galaxy entry at the restored folder and
+                    // version, so the official client does not offer a reinstall.
+                    let target_text = target.to_string_lossy().to_string();
+                    crate::gogdl::galaxy::sync_galaxy_path(id, &target_text);
+                    crate::gogdl::galaxy::sync_galaxy_version(
+                        id,
+                        &info.version,
+                        &info.build_id,
+                    );
+                    LocalRegistration {
+                        registration: RestoreRegistration::registered("@t:archive.gogRegistered"),
+                        pending: None,
+                    }
+                }
                 Err(error) => LocalRegistration {
                     registration: RestoreRegistration::warning(
                         "@t:archive.notRegistered",

@@ -218,6 +218,19 @@ pub fn adopt_logged_in_account(gog_dir: &Path, user_id: &str, username: &str) {
     write_accounts_meta(gog_dir, &list);
 }
 
+/// Keeps the saved account's owned-game count in step with the library cache.
+pub fn set_saved_account_game_count(gog_dir: &Path, user_id: &str, game_count: usize) {
+    let mut list = read_accounts_meta(gog_dir);
+    let Some(account) = list.iter_mut().find(|account| account.user_id == user_id) else {
+        return;
+    };
+    if account.game_count == Some(game_count) {
+        return;
+    }
+    account.game_count = Some(game_count);
+    write_accounts_meta(gog_dir, &list);
+}
+
 /// Returns all saved GOG accounts, sorted by active first then last_used descending.
 pub fn list_saved_gog_accounts(
     gog_dir: &Path,
@@ -335,6 +348,9 @@ mod tests {
         assert_eq!(list[0].user_id, "gog_user_1");
         assert_eq!(list[0].username, "TestGogUser");
         assert!(list[0].is_active);
+        set_saved_account_game_count(&dir, "gog_user_1", 42);
+        let list = list_saved_gog_accounts(&dir, Some("TestGogUser"));
+        assert_eq!(list[0].game_count, Some(42));
 
         // Add second account
         let acc2_dir = dir.join("accounts").join("gog_user_2");
