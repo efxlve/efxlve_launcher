@@ -361,6 +361,13 @@ fn automatic_screenshot_roots() -> Vec<PathBuf> {
     if uplay.is_dir() {
         roots.push(uplay);
     }
+    // GOG Galaxy writes its F12 captures under Documents/GOG Galaxy/Screenshots.
+    let gog = get_user_documents_dir()
+        .join("GOG Galaxy")
+        .join("Screenshots");
+    if gog.is_dir() {
+        roots.push(gog);
+    }
     if let Some(steam) = crate::steam::steam_install_path() {
         roots.push(steam.join("userdata"));
     }
