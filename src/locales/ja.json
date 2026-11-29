@@ -2122,6 +2122,7 @@
   "gog.managedByDesc": "インストール、検証、アンインストールはこのランチャーで行います。クラウドセーブは GOG Galaxy に残ります。",
   "gog.cloudNoticeTitle": "GOG Cloud の同期",
   "gog.cloudNoticeDesc": "GOG Galaxy owns cloud uploads. This launcher can read and restore the cloud copy here; Personal Cloud Save Backup keeps an independent copy.",
+  "gog.folderNote": "GOG creates the game's own folder inside this location.",
   "gog.cloudSavesTitle": "GOG Cloud saves",
   "gog.cloudNoSaves": "No files in the GOG cloud for this game.",
   "gog.cloudUnavailable": "GOG Cloud saves are not available for this game.",

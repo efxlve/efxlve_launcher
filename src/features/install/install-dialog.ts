@@ -607,7 +607,9 @@ export function renderInstallDialog(): void {
             </div>
             <button type="button" class="install-browse-btn" data-act="install-browse">${t("common.browse")}</button>
           </div>
-          <div class="install-final-path">${t("install.finalPath")}: <span id="install-final-path">${esc(finalPath)}</span></div>
+          ${isGog
+            ? `<div class="install-final-path">${t("gog.folderNote")}</div>`
+            : `<div class="install-final-path">${t("install.finalPath")}: <span id="install-final-path">${esc(finalPath)}</span></div>`}
 
           ${options}
 

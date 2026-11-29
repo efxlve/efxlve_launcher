@@ -2122,6 +2122,7 @@
   "gog.managedByDesc": "Instalacja, weryfikacja i odinstalowanie odbywają się w tym launcherze. Zapisy w chmurze zostają w GOG Galaxy.",
   "gog.cloudNoticeTitle": "Synchronizacja GOG Cloud",
   "gog.cloudNoticeDesc": "GOG Galaxy owns cloud uploads. This launcher can read and restore the cloud copy here; Personal Cloud Save Backup keeps an independent copy.",
+  "gog.folderNote": "GOG creates the game's own folder inside this location.",
   "gog.cloudSavesTitle": "GOG Cloud saves",
   "gog.cloudNoSaves": "No files in the GOG cloud for this game.",
   "gog.cloudUnavailable": "GOG Cloud saves are not available for this game.",

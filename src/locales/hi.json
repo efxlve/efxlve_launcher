@@ -1084,6 +1084,7 @@
   "gog.cloudHint": "GOG क्लाउड उपलब्ध है। गेम के सेव फ़ोल्डर के बिना यहाँ अंतिम सिंक समय नहीं पढ़ा जा सकता।",
   "gog.cloudNoticeTitle": "GOG क्लाउड सिंक्रनाइज़ेशन",
   "gog.cloudNoticeDesc": "GOG Galaxy owns cloud uploads. This launcher can read and restore the cloud copy here; Personal Cloud Save Backup keeps an independent copy.",
+  "gog.folderNote": "GOG creates the game's own folder inside this location.",
   "gog.cloudSavesTitle": "GOG Cloud saves",
   "gog.cloudNoSaves": "No files in the GOG cloud for this game.",
   "gog.cloudUnavailable": "GOG Cloud saves are not available for this game.",
