@@ -333,6 +333,8 @@ pub async fn gog_install_game(
     game_id: String,
     install_path: Option<String>,
     language: Option<String>,
+    with_dlcs: Option<bool>,
+    dlc_ids: Option<Vec<String>>,
 ) -> Result<(), String> {
     let clean_id = game_id.trim().trim_start_matches("gog::").to_string();
     let composite_id = format!("gog::{clean_id}");
@@ -395,6 +397,16 @@ pub async fn gog_install_game(
         .as_ref()
         .is_some_and(|path| path.join(format!("goggame-{clean_id}.info")).is_file());
     let is_update = installed.contains_key(&clean_id) || picked_is_game;
+    // Add-on ids are product ids; anything else never reaches the CLI.
+    let dlc_ids: Vec<String> = dlc_ids
+        .unwrap_or_default()
+        .into_iter()
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()))
+        .collect();
+    if !dlc_ids.is_empty() && !is_update {
+        return Err("@t:dl.notInstalled".to_string());
+    }
     let target_dir = if let Some(existing) = installed.get(&clean_id) {
         let candidate = picked
             .clone()
@@ -443,6 +455,8 @@ pub async fn gog_install_game(
     let clean_id_clone = clean_id.clone();
     let target_dir_clone = target_dir.clone();
     let language_clone = language.clone();
+    let dlc_ids_clone = dlc_ids.clone();
+    let with_dlcs = with_dlcs.unwrap_or(false);
     // Same network profile as Epic: gogdl takes the worker count directly.
     let workers = crate::profile_workers(crate::load_settings(&app).network_profile.as_deref());
 
@@ -460,6 +474,13 @@ pub async fn gog_install_game(
             .arg("windows");
         if let Some(lang) = &language_clone {
             cmd.arg("--lang").arg(lang);
+        }
+        if !dlc_ids_clone.is_empty() {
+            cmd.arg("--dlc-only")
+                .arg("--dlcs")
+                .arg(dlc_ids_clone.join(","));
+        } else if with_dlcs {
+            cmd.arg("--with-dlcs");
         }
         cmd.env("GOGDL_CONFIG_PATH", &gogdl_config)
             .stdout(Stdio::piped())

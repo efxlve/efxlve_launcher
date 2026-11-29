@@ -2115,6 +2115,8 @@
   "steam.cloudNoticeDesc": "Valve ไม่แชร์สถานะซิงก์แบบเรียลไทม์ของ Steam Cloud กับแอปภายนอก ตรวจในไคลเอนต์ Steam หรือใช้การสำรองคลาวด์ส่วนตัวของ Efxlve (Google Drive / WebDAV)",
   "gog.dlcCount": "เนื้อหาเสริมบน GOG {count} รายการ",
   "gog.dlcDesc": "เนื้อหาเสริมเหล่านี้ติดตั้งพร้อมเกม ชื่อและรายละเอียดอยู่ที่ร้าน GOG",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "ไฟล์ GOG",
   "gog.managedByDesc": "ติดตั้ง ตรวจสอบ และถอนการติดตั้งทำผ่านตัวเปิดเกมนี้ เซฟบนคลาวด์ยังอยู่ที่ GOG Galaxy",
   "gog.cloudNoticeTitle": "การซิงก์ GOG Cloud",

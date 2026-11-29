@@ -339,6 +339,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `gog_get_achievements` | `gogGetAchievements({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_get_achievements_summary` | `gogGetAchievementsSummary({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_get_game_details` | `gogGetGameDetails({ ... })` | `src-tauri/src/gogdl/commands.rs` |
+| `gog_get_game_dlcs` | `gogGetGameDlcs({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_get_install_dir` | `gogGetInstallDir({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_get_saved_accounts` | `gogGetSavedAccounts({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_get_system_requirements` | `gogGetSystemRequirements({ ... })` | `src-tauri/src/gogdl/commands.rs` |

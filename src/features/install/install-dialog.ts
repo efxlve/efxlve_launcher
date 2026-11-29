@@ -133,6 +133,7 @@ export async function openInstallDialog(appName: string): Promise<void> {
     S.installDialogHasOptions = false;
     S.installDialogLanguage = "en-US";
     S.installDialogLanguages = [];
+    S.installDialogWithDlcs = true;
     S.installDialogLoading = true;
     S.installDialogDir = S.gogInstallDir || S.gogDefaultDir || "C:\\Games\\GOG";
     renderInstallDialog();
@@ -611,16 +612,22 @@ export function renderInstallDialog(): void {
           ${options}
 
           ${isGog
-            ? (S.installDialogLanguages.length > 1
-              ? `<div class="install-prefs">
-                  <label class="install-check-row">
-                    <span>${t("settings.language")}</span>
-                    <select class="input" data-act="install-select-language" style="max-width: 220px">
-                      ${S.installDialogLanguages.map((code) => `<option value="${esc(code)}" ${code === S.installDialogLanguage ? "selected" : ""}>${esc(code)}</option>`).join("")}
-                    </select>
-                  </label>
-                </div>`
-              : "")
+            ? `<div class="install-prefs">
+                ${S.installDialogLanguages.length > 1
+                  ? `<label class="install-check-row">
+                      <span>${t("settings.language")}</span>
+                      <select class="input" data-act="install-select-language" style="max-width: 220px">
+                        ${S.installDialogLanguages.map((code) => `<option value="${esc(code)}" ${code === S.installDialogLanguage ? "selected" : ""}>${esc(code)}</option>`).join("")}
+                      </select>
+                    </label>`
+                  : ""}
+                ${s.dlcCount
+                  ? `<label class="install-check-row">
+                      <input type="checkbox" class="selective-checkbox" data-act="install-toggle-dlcs" ${S.installDialogWithDlcs ? "checked" : ""} />
+                      <span>${t("drawer.dlcs")}</span>
+                    </label>`
+                  : ""}
+              </div>`
             : isEa || isUbi ? "" : `<div class="install-prefs">
             <label class="install-check-row">
               <input type="checkbox" class="selective-checkbox" data-act="install-toggle-autoupdate" ${S.installDialogAutoUpdate ? "checked" : ""} />
@@ -753,7 +760,9 @@ export async function confirmInstall(): Promise<void> {
     closeInstallDialog();
     // gogdl appends the game's own install folder to this base.
     try {
-      await gogInstallGame(appName, dir ?? undefined, language);
+      await gogInstallGame(appName, dir ?? undefined, language, {
+        withDlcs: S.installDialogWithDlcs,
+      });
     } catch (e) {
       toast(localizeMessage(String(e)), "err");
     }

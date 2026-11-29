@@ -1076,6 +1076,8 @@
   "steam.dlcDesc": "Steam lists these add-ons; names and prices are in the store.",
   "gog.dlcCount": "{count} add-ons on GOG",
   "gog.dlcDesc": "These extras install with the game. Open the GOG store for names and details.",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "GOG files",
   "gog.managedByDesc": "Install, verify and uninstall run through this launcher. Cloud saves stay with GOG Galaxy.",
   "gog.cloudHint": "GOG Cloud is available. Last sync time is not readable here without the game's save folder.",

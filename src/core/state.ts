@@ -24,6 +24,7 @@ import type {
   XtoolProgress,
 } from "../archive";
 import type { ExophaseData } from "../exophase";
+import type { GogDlcInfo } from "../gog";
 import { initialLanguage, t } from "../i18n";
 import type { MtuProbe } from "../net-diag";
 import {
@@ -417,6 +418,9 @@ export const S = {
   libraryVisibleCount: -1,
   gogSummaries: ([]) as LibraryItem[],
   gogSummariesMap: (new Map()) as Map<string, LibraryItem>,
+  /** Add-ons of each GOG game, loaded when its Add-ons tab opens. */
+  gogDlcCache: (new Map()) as Map<string, GogDlcInfo[]>,
+  gogDlcLoading: (new Set()) as Set<string>,
   /** Amazon Games (Nile) items, keyed `amazon::<product id>`. */
   amazonSummaries: ([]) as LibraryItem[],
   steamSummaries: ([]) as LibraryItem[],
@@ -743,6 +747,7 @@ export const S = {
   /** GOG download language and the build's shipped codes. */
   installDialogLanguage: "en-US",
   installDialogLanguages: [] as string[],
+  installDialogWithDlcs: true,
   installDialogHasOptions: false,
   installDialogLoading: false,
   installDialogEaOoa: false,

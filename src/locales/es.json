@@ -2115,6 +2115,8 @@
   "steam.cloudNoticeDesc": "Valve no comparte el estado en tiempo real de Steam Cloud con aplicaciones de terceros. Puedes comprobarlo en el cliente de Steam o usar la copia personal en la nube de Efxlve (Google Drive / WebDAV).",
   "gog.dlcCount": "{count} complementos en GOG",
   "gog.dlcDesc": "Estos extras se instalan con el juego. Los nombres y detalles están en la tienda de GOG.",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "Archivos de GOG",
   "gog.managedByDesc": "Instalar, verificar y desinstalar se hace desde este launcher. Las partidas en la nube siguen en GOG Galaxy.",
   "gog.cloudNoticeTitle": "Sincronización de GOG Cloud",

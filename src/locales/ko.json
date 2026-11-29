@@ -2115,6 +2115,8 @@
   "steam.cloudNoticeDesc": "Valve는 Steam Cloud의 실시간 동기화 상태를 타사 앱과 공유하지 않습니다. Steam 클라이언트에서 확인하거나 Efxlve 개인 클라우드 백업(Google Drive / WebDAV)을 사용하세요.",
   "gog.dlcCount": "GOG 추가 콘텐츠 {count}개",
   "gog.dlcDesc": "이 추가 콘텐츠는 게임과 함께 설치됩니다. 이름과 자세한 내용은 GOG 스토어에 있습니다.",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "GOG 파일",
   "gog.managedByDesc": "설치, 검증, 제거는 이 런처에서 진행됩니다. 클라우드 저장은 GOG Galaxy에 남습니다.",
   "gog.cloudNoticeTitle": "GOG Cloud 동기화",

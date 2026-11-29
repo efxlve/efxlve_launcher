@@ -48,7 +48,7 @@ import type { DrawerTab } from "../../core/types";
 import { toast } from "../../core/toast";
 import { esc, fmtAchDate, fmtBytes, fmtDecimal1, fmtHours, fmtPlaytime } from "../../core/utils";
 import { checkInstallPathState, epicDetectEos, epicEosLogUnlocks, epicGetAchievements, epicGetCritic, epicGetGameDlcs, epicGetGameSettings, epicGetHltb, epicGetSystemRequirements, epicGetWikiAbout, epicPortrait, getAntiCheat, getThirdPartyLauncher, requiresThirdPartyLauncher, type CriticData, type EpicAchievementItem, type EpicAchievementSummary, type EpicAchievementsData, type EpicSummary, type HltbData, type SystemDetailItem, type ThirdPartyLauncherInfo } from "../../epic";
-import { gogGetAchievements, gogGetSystemRequirements } from "../../gog";
+import { gogGetAchievements, gogGetGameDlcs, gogGetSystemRequirements } from "../../gog";
 import { loadGogDetails } from "./game-details-cache";
 import { hydrateGameCompatCard } from "./game-compat";
 import { hydrateProtonDbChip } from "./protondb";
@@ -2333,20 +2333,37 @@ export function renderDrawerDlcs(s: EpicSummary): string {
       </div>`;
   }
   if (s.appName.startsWith("gog::")) {
-    const count = s.dlcCount || S.allGamesMap.get(s.appName)?.dlcCount || 0;
-    if (count === 0) return emptyState("package", t("drawer.noDlc"), t("drawer.noDlcDesc"));
-    return `
-      <div class="dlc-tab-content">
+    const list = S.gogDlcCache.get(s.appName);
+    if (!list) {
+      ensureGogDlcs(s.appName);
+      return loadingState(t("dlc.scanning"));
+    }
+    if (list.length === 0) return emptyState("package", t("drawer.noDlc"), t("drawer.noDlcDesc"));
+    const storeBtn = `<button class="btn ghost small" data-act="epic-store-page" data-id="${esc(s.appName)}">${icon("external", 13)} ${t("drawer.storeTitleGog")}</button>`;
+    const rows = list.map((dlc) => {
+      const size = dlc.diskBytes > 0 ? fmtBytes(dlc.diskBytes) : "";
+      const owned = dlc.owned
+        ? `<span class="chip ok">${icon("check", 12)} ${t("gog.dlcOwned")}</span>`
+        : `<span class="chip">${t("gog.dlcNotOwned")}</span>`;
+      const installable = dlc.owned && dlc.installable && s.installed;
+      const action = installable
+        ? `<button class="btn ghost small" data-act="gog-install-dlc" data-id="${esc(s.appName)}" data-dlc="${esc(dlc.gameId)}">${icon("download", 13)} ${t("common.install")}</button>`
+        : `<button class="btn ghost small" data-act="epic-store-page" data-id="${esc(s.appName)}">${icon("external", 13)} ${t("drawer.storeTitleGog")}</button>`;
+      return `
         <div class="row">
           <div class="row-main">
-            <div class="row-title">${t("gog.dlcCount", { count })}</div>
-            <div class="row-meta">${t("gog.dlcDesc")}</div>
+            <div class="row-title">${esc(dlc.title)}</div>
+            <div class="row-meta">${[size, owned].filter(Boolean).join(" • ")}</div>
           </div>
-          <div class="row-actions">
-            <button class="btn ghost small" data-act="epic-store-page" data-id="${s.appName}">${icon("external", 13)} ${t("drawer.storeTitleGog")}</button>
-          </div>
-        </div>
-      </div>`;
+          <div class="row-actions">${action}</div>
+        </div>`;
+    }).join("");
+    return `
+      <div class="gp-toolbar">
+        <div class="row-title">${t("drawer.addonsCount", { count: list.length })}</div>
+        ${storeBtn}
+      </div>
+      <div class="list">${rows}</div>`;
   }
   const dlcRes = S.dlcCache.get(s.appName);
   if (S.dlcLoading && !dlcRes) return loadingState(t("dlc.scanning"));
@@ -4007,6 +4024,26 @@ export async function fetchAndRenderAchievements(
  * Repaints the DLC tab after a late answer. Same contract as the achievement
  * tab: patch the open tab, never rebuild the whole page.
  */
+/** Loads a GOG game's add-ons once, then repaints the tab that asked for them. */
+function ensureGogDlcs(appName: string): void {
+  if (S.gogDlcCache.has(appName) || S.gogDlcLoading.has(appName)) return;
+  S.gogDlcLoading.add(appName);
+  gogGetGameDlcs(appName)
+    .then((list) => {
+      S.gogDlcCache.set(appName, list);
+      const cur = summaryOf(appName);
+      if (cur) cur.dlcCount = list.length;
+      if (S.currentModalAppName !== appName) return;
+      const tab = document.querySelector<HTMLElement>('.drawer-tab[data-tab="dlcs"]');
+      if (tab) tab.outerHTML = tabButton("dlcs", t("drawer.dlcs"));
+      repaintDlcsTab(appName);
+    })
+    .catch(() => {
+      // A failed lookup keeps the loading row; reopening the tab retries.
+    })
+    .finally(() => S.gogDlcLoading.delete(appName));
+}
+
 export function repaintDlcsTab(appName: string): void {
   if (S.currentModalAppName !== appName || S.activeDrawerTab !== "dlcs") return;
   const s = summaryOf(appName);

@@ -13,7 +13,8 @@ use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, USER_AGENT};
 use serde_json::Value;
 
 use super::models::{
-    GogAuthTokens, GogBuildInfo, GogGameDetails, GogGameSummary, GogInstallSize, GogUserProfile,
+    GogAuthTokens, GogBuildInfo, GogDlcInfo, GogGameDetails, GogGameSummary, GogInstallSize,
+    GogUserProfile,
 };
 use super::GogError;
 
@@ -806,15 +807,22 @@ fn shipped_languages(depots: &[Value], game_id: &str) -> Vec<String> {
     out
 }
 
-/// Download and installed size of the newest public build, from the same
-/// content-system feed the update check uses. No login is required.
-pub async fn fetch_install_size(
-    game_id: &str,
-    language: Option<&str>,
-) -> Result<Option<GogInstallSize>, GogError> {
-    let Some(build) = fetch_latest_build(game_id).await? else {
-        return Ok(None);
-    };
+/// A language GOG does not ship (for example Turkish) still needs a useful
+/// estimate, so fall back to English depots, then to every shared depot.
+fn sizes_for_depots(depots: &[Value], game_id: &str, requested: &str) -> (u64, u64) {
+    let mut sizes = sum_depot_sizes(depots, game_id, requested);
+    if sizes.1 == 0 && !requested.eq_ignore_ascii_case("en") {
+        sizes = sum_depot_sizes(depots, game_id, "en");
+    }
+    if sizes.1 == 0 {
+        sizes = sum_depot_sizes(depots, game_id, "");
+    }
+    sizes
+}
+
+/// Build metadata JSON behind a feed entry. Zlib-compressed, except a few
+/// legacy links that answer plain JSON.
+async fn fetch_build_metadata(build: &GogBuildInfo) -> Result<Option<Value>, GogError> {
     if !build.link.starts_with("https://") {
         return Ok(None);
     }
@@ -835,25 +843,30 @@ pub async fn fetch_install_size(
     let mut decoder = flate2::read::ZlibDecoder::new(&bytes[..]);
     let mut json = String::new();
     if decoder.read_to_string(&mut json).is_err() {
-        // A few legacy metadata links answer plain JSON.
         json = String::from_utf8_lossy(&bytes).to_string();
     }
     let value: Value =
         serde_json::from_str(&json).map_err(|e| GogError::ParseError(e.to_string()))?;
+    Ok(Some(value))
+}
+
+/// Download and installed size of the newest public build, from the same
+/// content-system feed the update check uses. No login is required.
+pub async fn fetch_install_size(
+    game_id: &str,
+    language: Option<&str>,
+) -> Result<Option<GogInstallSize>, GogError> {
+    let Some(build) = fetch_latest_build(game_id).await? else {
+        return Ok(None);
+    };
+    let Some(value) = fetch_build_metadata(&build).await? else {
+        return Ok(None);
+    };
     let Some(depots) = value.get("depots").and_then(|value| value.as_array()) else {
         return Ok(None);
     };
 
-    let requested = language.unwrap_or("en");
-    let mut sizes = sum_depot_sizes(depots, game_id, requested);
-    // A language GOG does not ship (for example Turkish) still needs a useful
-    // estimate, so fall back to English depots, then to every shared depot.
-    if sizes.1 == 0 && !requested.eq_ignore_ascii_case("en") {
-        sizes = sum_depot_sizes(depots, game_id, "en");
-    }
-    if sizes.1 == 0 {
-        sizes = sum_depot_sizes(depots, game_id, "");
-    }
+    let sizes = sizes_for_depots(depots, game_id, language.unwrap_or("en"));
     if sizes.1 == 0 {
         return Ok(None);
     }
@@ -862,6 +875,140 @@ pub async fn fetch_install_size(
         disk_bytes: sizes.1,
         languages: shipped_languages(depots, game_id),
     }))
+}
+
+/// Owned product ids, add-ons included, from the account data endpoint.
+async fn fetch_owned_product_ids(access_token: &str) -> Result<HashSet<String>, GogError> {
+    let client = create_client()?;
+    let res = client
+        .get("https://embed.gog.com/user/data/games")
+        .header(AUTHORIZATION, format!("Bearer {access_token}"))
+        .send()
+        .await
+        .map_err(|e| GogError::Http(e.to_string()))?;
+    if !res.status().is_success() {
+        if res.status().as_u16() == 401 {
+            return Err(GogError::NotAuthenticated);
+        }
+        return Err(GogError::Http(format!("HTTP {}", res.status())));
+    }
+    let val: Value = res
+        .json()
+        .await
+        .map_err(|e| GogError::ParseError(e.to_string()))?;
+    let mut ids = HashSet::new();
+    if let Some(list) = val["owned"].as_array() {
+        for id in list {
+            if let Some(number) = id.as_u64() {
+                ids.insert(number.to_string());
+            } else if let Some(text) = id.as_str() {
+                ids.insert(text.to_string());
+            }
+        }
+    }
+    Ok(ids)
+}
+
+/// Add-ons of one GOG game with ownership, titles and build sizes. The base
+/// build metadata already lists every add-on depot, so one build request gives
+/// all sizes. Requires a signed-in account only for the ownership flags.
+pub async fn fetch_gog_dlcs(
+    access_token: Option<&str>,
+    game_id: &str,
+    language: Option<&str>,
+) -> Result<Vec<GogDlcInfo>, GogError> {
+    let client = create_client()?;
+    let product_url = format!("https://api.gog.com/products/{game_id}?expand=dlcs");
+    let res = client
+        .get(&product_url)
+        .send()
+        .await
+        .map_err(|e| GogError::Http(e.to_string()))?;
+
+    let mut dlc_ids: Vec<String> = Vec::new();
+    if res.status().is_success() {
+        let val: Value = res
+            .json()
+            .await
+            .map_err(|e| GogError::ParseError(e.to_string()))?;
+        let listed = val["dlcs"]["products"]
+            .as_array()
+            .or_else(|| val["dlcs"].as_array());
+        if let Some(listed) = listed {
+            for item in listed {
+                let id = item["id"]
+                    .as_u64()
+                    .map(|number| number.to_string())
+                    .or_else(|| item.as_u64().map(|number| number.to_string()))
+                    .or_else(|| item.as_str().map(str::to_string));
+                if let Some(id) = id.filter(|id| !id.is_empty()) {
+                    if !dlc_ids.contains(&id) {
+                        dlc_ids.push(id);
+                    }
+                }
+            }
+        }
+    }
+    if dlc_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let owned = match access_token {
+        Some(token) => fetch_owned_product_ids(token).await.unwrap_or_default(),
+        None => HashSet::new(),
+    };
+
+    // One batch request names every add-on. Entries the catalogue does not
+    // answer (delisted video extras) are dropped rather than shown unnamed.
+    let batch_url = format!("https://api.gog.com/products?ids={}", dlc_ids.join(","));
+    let mut titles: std::collections::HashMap<String, (String, bool)> =
+        std::collections::HashMap::new();
+    if let Ok(batch) = client.get(&batch_url).send().await {
+        if batch.status().is_success() {
+            if let Ok(Value::Array(items)) = batch.json::<Value>().await {
+                for item in items {
+                    let id = match item["id"].as_u64() {
+                        Some(number) => number.to_string(),
+                        None => item["id"].as_str().unwrap_or_default().to_string(),
+                    };
+                    let title = item["title"].as_str().unwrap_or_default().trim().to_string();
+                    if id.is_empty() || title.is_empty() {
+                        continue;
+                    }
+                    let installable = item["is_installable"].as_bool().unwrap_or(true);
+                    titles.insert(id, (title, installable));
+                }
+            }
+        }
+    }
+
+    // Sizes come from the base build, whose depots carry the add-on product id.
+    let mut depots: Vec<Value> = Vec::new();
+    if let Some(build) = fetch_latest_build(game_id).await? {
+        if let Some(value) = fetch_build_metadata(&build).await? {
+            if let Some(list) = value.get("depots").and_then(|value| value.as_array()) {
+                depots = list.clone();
+            }
+        }
+    }
+    let requested = language.unwrap_or("en");
+
+    let mut out = Vec::new();
+    for id in dlc_ids {
+        let Some((title, installable)) = titles.get(&id).cloned() else {
+            continue;
+        };
+        let sizes = sizes_for_depots(&depots, &id, requested);
+        out.push(GogDlcInfo {
+            game_id: id.clone(),
+            title,
+            owned: owned.contains(&id),
+            installable,
+            download_bytes: sizes.0,
+            disk_bytes: sizes.1,
+        });
+    }
+    Ok(out)
 }
 
 /// Marks the signed-in user online or offline in Galaxy (presence heartbeat).

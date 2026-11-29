@@ -2115,6 +2115,8 @@
   "steam.cloudNoticeDesc": "Valve は Steam Cloud のリアルタイム同期状態を他社アプリに公開していません。Steam クライアントで確認するか、Efxlve の個人クラウドバックアップ（Google Drive / WebDAV）を使ってください。",
   "gog.dlcCount": "GOG の追加コンテンツ {count} 件",
   "gog.dlcDesc": "これらの追加内容はゲームと一緒にインストールされます。名前と詳細は GOG ストアで確認できます。",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "GOG のファイル",
   "gog.managedByDesc": "インストール、検証、アンインストールはこのランチャーで行います。クラウドセーブは GOG Galaxy に残ります。",
   "gog.cloudNoticeTitle": "GOG Cloud の同期",

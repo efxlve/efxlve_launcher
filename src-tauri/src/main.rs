@@ -2801,6 +2801,7 @@ fn main() {
             gogdl::commands::gog_list_games,
             gogdl::commands::gog_get_game_details,
             gogdl::commands::gog_install_size,
+            gogdl::commands::gog_get_game_dlcs,
             gogdl::commands::gog_save_path,
             gogdl::commands::gog_get_achievements,
             gogdl::commands::gog_get_achievements_summary,

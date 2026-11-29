@@ -2115,6 +2115,8 @@
   "steam.cloudNoticeDesc": "Valve 不向第三方应用提供 Steam Cloud 的实时同步状态。可在 Steam 客户端中查看，或使用 Efxlve 的个人云备份（Google Drive / WebDAV）。",
   "gog.dlcCount": "GOG 上有 {count} 个附加内容",
   "gog.dlcDesc": "这些附加内容会随游戏一起安装。名称和详情请到 GOG 商店查看。",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "GOG 文件",
   "gog.managedByDesc": "安装、校验和卸载都通过此启动器进行。云存档仍留在 GOG Galaxy。",
   "gog.cloudNoticeTitle": "GOG Cloud 同步",

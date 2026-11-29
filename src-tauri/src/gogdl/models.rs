@@ -137,6 +137,20 @@ pub struct GogInstallSize {
     pub languages: Vec<String>,
 }
 
+/// One add-on of a GOG product, with ownership and build size.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GogDlcInfo {
+    pub game_id: String,
+    pub title: String,
+    /// Present in the signed-in account's owned product list.
+    pub owned: bool,
+    /// The add-on has its own downloadable build.
+    pub installable: bool,
+    pub download_bytes: u64,
+    pub disk_bytes: u64,
+}
+
 /// Update state for one installed GOG game (installed build vs. latest build).
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]

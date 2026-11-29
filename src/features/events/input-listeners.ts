@@ -1322,6 +1322,8 @@ document.addEventListener("change", (e) => {
     S.installDialogAutoUpdate = (t as HTMLInputElement).checked;
   } else if (act === "install-toggle-shortcut") {
     S.installDialogShortcut = (t as HTMLInputElement).checked;
+  } else if (act === "install-toggle-dlcs") {
+    S.installDialogWithDlcs = (t as HTMLInputElement).checked;
   } else if (act === "install-select-language") {
     const language = (t as HTMLSelectElement).value;
     S.installDialogLanguage = language;

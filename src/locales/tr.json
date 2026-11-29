@@ -1076,6 +1076,8 @@
   "steam.dlcDesc": "Steam bu ek içerikleri listeliyor; adlar ve fiyatlar mağazada.",
   "gog.dlcCount": "GOG'da {count} ek içerik",
   "gog.dlcDesc": "Bu ekler oyunla birlikte kurulur. Adlar ve ayrıntılar GOG mağazasında.",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "GOG dosyaları",
   "gog.managedByDesc": "Kurulum, doğrulama ve kaldırma bu launcher üzerinden yürür. Bulut kayıtları GOG Galaxy'de kalır.",
   "gog.cloudHint": "GOG Cloud var. Oyunun kayıt klasörü olmadan son eşitleme zamanı burada okunamaz.",

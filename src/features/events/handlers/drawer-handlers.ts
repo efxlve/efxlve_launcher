@@ -39,6 +39,7 @@ import { rememberPreferredVersion } from "../../library/store-filter";
 import { openStoreUrl, storeUrlFor } from "../../store/store-view";
 import { applySelectiveInstall, closeSelectiveModal, renderSelectiveModal } from "../../dlc/selective-install";
 import { renderInstallDialog } from "../../install/install-dialog";
+import { gogInstallGame } from "../../../gog";
 import { ensureCopyHealth, epicOpenFolder, fetchAndRenderAchievements, fetchAndRenderRequirements, forgetRaProgress, isCompanionApp, refreshAchievementSummary, renderRequirementsBody, repaintAchievementsTab, repaintDlcsTab, renderDrawerAchievements, steamAchSourceCache, createEmulatorAchievements, useLocalAchievementSource, applyStoreSteamAppId, clearStoreSteamAppIdForGame, useStoreDefinitionSource, achievementSteamAppIdFor } from "../../drawer/drawer-view";
 import { refreshSystemFacts } from "../../drawer/system-tab";
 import { steamSetAchievementSource, steamGetAchievementSource } from "../../../steam";
@@ -135,6 +136,22 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
       else renderSelectiveModal();
       return true;
     }
+
+    case "gog-install-dlc":
+      if (id) {
+        const dlcId = t.dataset.dlc;
+        if (dlcId) {
+          void (async () => {
+            try {
+              await gogInstallGame(id, undefined, undefined, { dlcIds: [dlcId] });
+              toast(i18n("dl.dlcQueued"), "ok");
+            } catch (err) {
+              toast(i18n("dl.dlcInstallFailed", { msg: String(err) }), "err");
+            }
+          })();
+        }
+      }
+      return true;
 
     case "epic-open-folder":
       if (id) void epicOpenFolder(id);

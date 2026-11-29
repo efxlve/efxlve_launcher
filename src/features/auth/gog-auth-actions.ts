@@ -217,6 +217,8 @@ export async function resetGogAccountCaches(): Promise<void> {
     }
   }
   clearAchievementSummaryCacheFor("gog::");
+  S.gogDlcCache.clear();
+  S.gogDlcLoading.clear();
 
   for (const key of [...S.playtimeMap.keys()]) {
     if (key.startsWith("gog::")) S.playtimeMap.delete(key);

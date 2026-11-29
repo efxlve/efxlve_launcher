@@ -56,6 +56,22 @@ export async function gogListGames(): Promise<GogGameSummary[]> {
 }
 
 /** Download and installed size of the newest public build, when GOG has one. */
+/** One add-on of a GOG game, as the drawer's Add-ons tab lists it. */
+export interface GogDlcInfo {
+  gameId: string;
+  title: string;
+  owned: boolean;
+  installable: boolean;
+  downloadBytes: number;
+  diskBytes: number;
+}
+
+export async function gogGetGameDlcs(gameId: string): Promise<GogDlcInfo[]> {
+  return invoke<GogDlcInfo[]>("gog_get_game_dlcs", {
+    gameId: gameId.replace(/^gog::/, ""),
+  });
+}
+
 export interface GogInstallSize {
   downloadBytes: number;
   diskBytes: number;
@@ -74,6 +90,7 @@ export async function gogInstallGame(
   gameId: string,
   installPath?: string,
   language?: string,
+  options?: { withDlcs?: boolean; dlcIds?: string[] },
 ): Promise<void> {
   // Downloads need the network; offline mode says no before any UI spins up.
   if (blockedOffline(t("net.whatDownload"))) return;
@@ -81,6 +98,8 @@ export async function gogInstallGame(
     gameId,
     installPath: installPath ?? null,
     language: language ?? null,
+    withDlcs: options?.withDlcs ?? null,
+    dlcIds: options?.dlcIds ?? null,
   });
 }
 

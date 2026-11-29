@@ -2115,6 +2115,8 @@
   "steam.cloudNoticeDesc": "Valve не передаёт сторонним программам состояние Steam Cloud в реальном времени. Проверьте его в клиенте Steam или используйте личное облачное резервное копирование Efxlve (Google Drive / WebDAV).",
   "gog.dlcCount": "{count} дополнений в GOG",
   "gog.dlcDesc": "Эти дополнения ставятся вместе с игрой. Названия и подробности — в магазине GOG.",
+  "gog.dlcOwned": "Owned",
+  "gog.dlcNotOwned": "Not owned",
   "gog.managedBy": "Файлы GOG",
   "gog.managedByDesc": "Установка, проверка и удаление идут через эту программу. Облачные сохранения остаются в GOG Galaxy.",
   "gog.cloudNoticeTitle": "Синхронизация GOG Cloud",
