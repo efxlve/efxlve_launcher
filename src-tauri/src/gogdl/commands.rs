@@ -7,14 +7,14 @@ use std::time::{Duration, Instant};
 use tauri::{command, AppHandle, Manager};
 
 use super::api_client::{
-    exchange_auth_code, fetch_game_details, fetch_gog_achievements, fetch_user_library,
-    get_user_profile, refresh_tokens,
+    exchange_auth_code, fetch_game_details, fetch_gog_achievements, fetch_install_size,
+    fetch_user_library, get_user_profile, refresh_tokens,
 };
 use super::cache::{
     clear_auth_tokens, load_achievements_cache, load_auth_tokens, load_cached_library,
     load_installed_games, save_achievements_cache, save_auth_tokens, save_cached_library,
 };
-use super::models::{GogAuthStatus, GogCachedLibrary, GogGameDetails, GogGameSummary};
+use super::models::{GogAuthStatus, GogCachedLibrary, GogGameDetails, GogGameSummary, GogInstallSize};
 use super::{cmd_error, GogError};
 use crate::legendary::models::{
     GameAchievementSummary, GameAchievementsResponse, GameRequirementsResponse,
@@ -233,6 +233,20 @@ pub async fn gog_get_game_details(
     game_id: String,
 ) -> Result<GogGameDetails, String> {
     game_details(&app, game_id.trim_start_matches("gog::")).await
+}
+
+/// Download and installed size of one GOG title, from the public build feed.
+/// The install dialog paints it before the folder choice; a title without a
+/// public Windows build answers `null` and the dialog keeps its dashes.
+#[command]
+pub async fn gog_install_size(
+    game_id: String,
+    language: Option<String>,
+) -> Result<Option<GogInstallSize>, String> {
+    let clean_id = game_id.trim_start_matches("gog::");
+    fetch_install_size(clean_id, language.as_deref())
+        .await
+        .map_err(cmd_error)
 }
 
 /// Short-lived answer cache. The drawer and the running-session poll both ask

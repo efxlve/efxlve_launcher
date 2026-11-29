@@ -161,6 +161,7 @@ pub fn cached_build(app: &AppHandle, game_id: &str) -> Option<GogBuildInfo> {
         build_id: c.build_id.clone(),
         version_name: c.version_name.clone(),
         date_published: c.date_published.clone(),
+        link: String::new(),
     })
 }
 

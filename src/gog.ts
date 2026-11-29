@@ -55,6 +55,19 @@ export async function gogListGames(): Promise<GogGameSummary[]> {
   return invoke<GogGameSummary[]>("gog_list_games");
 }
 
+/** Download and installed size of the newest public build, when GOG has one. */
+export interface GogInstallSize {
+  downloadBytes: number;
+  diskBytes: number;
+}
+
+export async function gogInstallSize(gameId: string, language?: string): Promise<GogInstallSize | null> {
+  return invoke<GogInstallSize | null>("gog_install_size", {
+    gameId: gameId.replace(/^gog::/, ""),
+    language: language ?? null,
+  });
+}
+
 export async function gogInstallGame(gameId: string, installPath?: string): Promise<void> {
   // Downloads need the network; offline mode says no before any UI spins up.
   if (blockedOffline(t("net.whatDownload"))) return;

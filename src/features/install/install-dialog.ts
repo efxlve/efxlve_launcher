@@ -19,7 +19,7 @@ import { esc, fmtBytes } from "../../core/utils";
 import { toast } from "../../core/toast";
 import { scheduleRender } from "../../core/render";
 import { currentLanguage, localizeMessage, t } from "../../i18n";
-import { gogInstallGame } from "../../gog";
+import { gogInstallGame, gogInstallSize } from "../../gog";
 import { companionGameAction, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
 import { setView } from "../store/store-view";
 import {
@@ -126,13 +126,30 @@ export async function openInstallDialog(appName: string): Promise<void> {
     }
     S.installDialogAppName = appName;
     S.installDialogFolder = s.title.replace(/[<>:"/\\|?*]+/g, "").trim() || appName.replace("gog::", "");
-    S.installDialogDownloadSize = s.installSize || 0;
-    S.installDialogDiskSize = s.installSize || 0;
+    S.installDialogDownloadSize = 0;
+    S.installDialogDiskSize = 0;
     S.installDialogAutoUpdate = false;
     S.installDialogShortcut = true;
     S.installDialogHasOptions = false;
-    S.installDialogLoading = false;
+    S.installDialogLoading = true;
     S.installDialogDir = S.gogInstallDir || S.gogDefaultDir || "C:\\Games\\GOG";
+    renderInstallDialog();
+    // GOG's own build feed is the only source for an uninstalled title's size;
+    // the cached library row has no install size until the game is installed.
+    if (!S.offlineMode) {
+      try {
+        const size = await gogInstallSize(appName);
+        if (S.installDialogAppName !== appName) return;
+        if (size) {
+          S.installDialogDownloadSize = size.downloadBytes;
+          S.installDialogDiskSize = size.diskBytes;
+        }
+      } catch {
+        // Best effort: an offline or stale feed keeps the dashes.
+      }
+    }
+    if (S.installDialogAppName !== appName) return;
+    S.installDialogLoading = false;
     renderInstallDialog();
     return;
   }

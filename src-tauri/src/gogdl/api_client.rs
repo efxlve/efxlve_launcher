@@ -6,10 +6,15 @@
 //! - `galaxy-library.gog.com` (official release certificate registry)
 //! - `api.gog.com` / `gamesdb.gog.com` (product details and high-resolution vertical artwork)
 
+use std::collections::HashSet;
+use std::io::Read;
+
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, USER_AGENT};
 use serde_json::Value;
 
-use super::models::{GogAuthTokens, GogBuildInfo, GogGameDetails, GogGameSummary, GogUserProfile};
+use super::models::{
+    GogAuthTokens, GogBuildInfo, GogGameDetails, GogGameSummary, GogInstallSize, GogUserProfile,
+};
 use super::GogError;
 
 pub const GOG_CLIENT_ID: &str = "46899977096215655";
@@ -640,6 +645,7 @@ pub async fn fetch_latest_build(game_id: &str) -> Result<Option<GogBuildInfo>, G
         format!("https://content-system.gog.com/products/{game_id}/os/windows/builds?generation=2");
     let resp = client
         .get(&url)
+        .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
         .map_err(|e| GogError::Http(e.to_string()))?;
@@ -675,6 +681,11 @@ pub async fn fetch_latest_build(game_id: &str) -> Result<Option<GogBuildInfo>, G
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string(),
+            link: item
+                .get("link")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
         };
         // Prefer the first generation 2 build (the modern patch chain).
         if item.get("generation").and_then(|v| v.as_u64()) == Some(2) {
@@ -685,6 +696,117 @@ pub async fn fetch_latest_build(game_id: &str) -> Result<Option<GogBuildInfo>, G
         }
     }
     Ok(fallback)
+}
+
+/// Sums one build's depots for the requested language. `*` depots are shared
+/// by every language; duplicate manifests (the same depot listed once per
+/// language) are counted once.
+fn sum_depot_sizes(depots: &[Value], game_id: &str, language: &str) -> (u64, u64) {
+    let wanted = language.to_ascii_lowercase();
+    let mut seen = HashSet::new();
+    let mut download = 0u64;
+    let mut disk = 0u64;
+    for depot in depots {
+        let product_id = depot
+            .get("productId")
+            .and_then(|value| {
+                value
+                    .as_str()
+                    .map(str::to_string)
+                    .or_else(|| value.as_u64().map(|number| number.to_string()))
+            })
+            .unwrap_or_default();
+        if product_id != game_id {
+            continue;
+        }
+        let languages = depot.get("languages").and_then(|value| value.as_array());
+        let matches = wanted.is_empty()
+            || languages.is_none_or(|list| {
+                list.iter().any(|entry| {
+                    let lang = entry.as_str().unwrap_or("").to_ascii_lowercase();
+                    lang == "*"
+                        || lang == wanted
+                        || lang
+                            .strip_prefix(&wanted)
+                            .is_some_and(|rest| rest.starts_with('-') || rest.starts_with('_'))
+                })
+            });
+        if !matches {
+            continue;
+        }
+        let manifest = depot
+            .get("manifest")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        if manifest.is_empty() || !seen.insert(manifest.to_string()) {
+            continue;
+        }
+        let size = depot.get("size").and_then(|value| value.as_u64()).unwrap_or(0);
+        let compressed = depot
+            .get("compressedSize")
+            .and_then(|value| value.as_u64())
+            .unwrap_or(size);
+        disk = disk.saturating_add(size);
+        download = download.saturating_add(compressed);
+    }
+    (download, disk)
+}
+
+/// Download and installed size of the newest public build, from the same
+/// content-system feed the update check uses. No login is required.
+pub async fn fetch_install_size(
+    game_id: &str,
+    language: Option<&str>,
+) -> Result<Option<GogInstallSize>, GogError> {
+    let Some(build) = fetch_latest_build(game_id).await? else {
+        return Ok(None);
+    };
+    if !build.link.starts_with("https://") {
+        return Ok(None);
+    }
+    let client = create_client()?;
+    let response = client
+        .get(&build.link)
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|e| GogError::Http(e.to_string()))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|e| GogError::Http(e.to_string()))?;
+    let mut decoder = flate2::read::ZlibDecoder::new(&bytes[..]);
+    let mut json = String::new();
+    if decoder.read_to_string(&mut json).is_err() {
+        // A few legacy metadata links answer plain JSON.
+        json = String::from_utf8_lossy(&bytes).to_string();
+    }
+    let value: Value =
+        serde_json::from_str(&json).map_err(|e| GogError::ParseError(e.to_string()))?;
+    let Some(depots) = value.get("depots").and_then(|value| value.as_array()) else {
+        return Ok(None);
+    };
+
+    let requested = language.unwrap_or("en");
+    let mut sizes = sum_depot_sizes(depots, game_id, requested);
+    // A language GOG does not ship (for example Turkish) still needs a useful
+    // estimate, so fall back to English depots, then to every shared depot.
+    if sizes.1 == 0 && !requested.eq_ignore_ascii_case("en") {
+        sizes = sum_depot_sizes(depots, game_id, "en");
+    }
+    if sizes.1 == 0 {
+        sizes = sum_depot_sizes(depots, game_id, "");
+    }
+    if sizes.1 == 0 {
+        return Ok(None);
+    }
+    Ok(Some(GogInstallSize {
+        download_bytes: sizes.0,
+        disk_bytes: sizes.1,
+    }))
 }
 
 /// Marks the signed-in user online or offline in Galaxy (presence heartbeat).
@@ -796,6 +918,21 @@ mod tests {
             .unwrap();
         assert_eq!(ops.len(), 1);
         assert_eq!(ops[0]["operatingSystem"]["name"], "windows");
+    }
+
+    #[test]
+    fn install_size_sums_one_language_and_skips_duplicate_manifests() {
+        let depots = serde_json::json!([
+            {"manifest": "base", "size": 1000, "compressedSize": 800, "productId": "123", "languages": ["en-US", "de-DE"]},
+            {"manifest": "base", "size": 1000, "compressedSize": 800, "productId": "123", "languages": ["de-DE"]},
+            {"manifest": "en", "size": 50, "compressedSize": 40, "productId": "123", "languages": ["en-US"]},
+            {"manifest": "de", "size": 60, "compressedSize": 50, "productId": "123", "languages": ["de-DE"]},
+            {"manifest": "dlc", "size": 900, "compressedSize": 700, "productId": "456", "languages": ["*"]}
+        ]);
+        let depots = depots.as_array().unwrap();
+        assert_eq!(sum_depot_sizes(depots, "123", "en"), (840, 1050));
+        assert_eq!(sum_depot_sizes(depots, "123", "de"), (850, 1060));
+        assert_eq!(sum_depot_sizes(depots, "123", "tr"), (0, 0));
     }
 
     #[test]

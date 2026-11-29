@@ -345,6 +345,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `gog_import_galaxy_tags` | `gogImportGalaxyTags({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_import_game` | `gogImportGame({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
 | `gog_install_game` | `gogInstallGame({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
+| `gog_install_size` | `gogInstallSize({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_launch_game` | `gogLaunchGame({ ... })` | `src-tauri/src/gogdl/launcher.rs` |
 | `gog_list_games` | `gogListGames({ ... })` | `src-tauri/src/gogdl/commands.rs` |
 | `gog_logout` | `gogLogout({ ... })` | `src-tauri/src/gogdl/commands.rs` |

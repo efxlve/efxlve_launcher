@@ -117,6 +117,18 @@ pub struct GogBuildInfo {
     pub version_name: String,
     #[serde(default)]
     pub date_published: String,
+    /// Content-system metadata URL for this build.
+    #[serde(default)]
+    pub link: String,
+}
+
+/// Download and installed size of one GOG product build, summed from its
+/// depots for one language.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GogInstallSize {
+    pub download_bytes: u64,
+    pub disk_bytes: u64,
 }
 
 /// Update state for one installed GOG game (installed build vs. latest build).
