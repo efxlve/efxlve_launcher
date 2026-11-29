@@ -419,6 +419,20 @@ pub async fn gog_install_game(
     } else {
         default_install_base(&app)
     };
+    // A download writes a whole game tree: refuse system roots and user folders.
+    if !crate::legendary::transfers::is_safe_game_dir(&target_dir, &default_install_base(&app)) {
+        let mut state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        if state_guard
+            .as_ref()
+            .is_some_and(|state| state.active_game_id.as_deref() == Some(composite_id.as_str()))
+        {
+            *state_guard = None;
+        }
+        return Err(format!(
+            "@t:move.unsafeTarget\u{1f}{}",
+            target_dir.display()
+        ));
+    }
     // gogdl keeps one manifest per game for update diffs. A fresh install
     // starts without one: a stale manifest would make gogdl report "Nothing
     // to do" for files the user already deleted. An update keeps it, copying
@@ -998,6 +1012,27 @@ pub fn calculate_dir_size(root: &Path) -> u64 {
     total
 }
 
+/// True while a GOG transfer owns the single download slot.
+pub fn transfer_active() -> bool {
+    let guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+    guard
+        .as_ref()
+        .is_some_and(|state| state.active_game_id.is_some())
+}
+
+/// True when the folder carries a GOG marker for a different product. Such a
+/// folder is a wrong pick, not an install of the requested id.
+fn folder_has_foreign_gog_marker(target: &Path, game_id: &str) -> bool {
+    let requested = format!("goggame-{game_id}.info");
+    let Ok(entries) = std::fs::read_dir(target) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let name = entry.file_name().to_string_lossy().to_string();
+        name.starts_with("goggame-") && name.ends_with(".info") && name != requested
+    })
+}
+
 /// Helper to scan for the best main executable in a game directory if not in goggame-*.info.
 pub fn find_fallback_exe(dir: &Path) -> Option<String> {
     if let Ok(entries) = std::fs::read_dir(dir) {
@@ -1125,16 +1160,26 @@ pub async fn gog_import_game(
     // A parent that contains the game's folder is a common picker mistake.
     let target = locate_game_folder(&picked, &clean_id).unwrap_or(picked);
 
-    let mut info = scan_gog_info(&target, &clean_id).unwrap_or_else(|| GogInstalledInfo {
-        game_id: clean_id.clone(),
-        title: clean_id.clone(),
-        install_path: target.to_string_lossy().to_string(),
-        version: "1.0.0".to_string(),
-        install_size: 0,
-        executable: None,
-        build_id: String::new(),
-        language: String::new(),
-    });
+    // A marker from another product means the wrong folder was picked; do not
+    // register it under the requested id.
+    if folder_has_foreign_gog_marker(&target, &clean_id) {
+        return Err("@t:dl.notInstalled".to_string());
+    }
+    let marker = target.join(format!("goggame-{clean_id}.info"));
+    let mut info = if marker.is_file() {
+        scan_gog_info(&target, &clean_id).ok_or_else(|| "@t:dl.notInstalled".to_string())?
+    } else {
+        GogInstalledInfo {
+            game_id: clean_id.clone(),
+            title: clean_id.clone(),
+            install_path: target.to_string_lossy().to_string(),
+            version: "1.0.0".to_string(),
+            install_size: 0,
+            executable: None,
+            build_id: String::new(),
+            language: String::new(),
+        }
+    };
 
     if info.executable.is_none() {
         info.executable = find_fallback_exe(&target);
@@ -1440,6 +1485,20 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
 mod tests {
     use super::*;
     use std::fs::{self, File};
+
+    #[test]
+    fn a_folder_with_another_gog_marker_is_rejected() {
+        let dir = std::env::temp_dir().join(format!("efxlve_gog_marker_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("goggame-111.info"), "{}").unwrap();
+        assert!(folder_has_foreign_gog_marker(&dir, "222"));
+        assert!(!folder_has_foreign_gog_marker(&dir, "111"));
+        fs::write(dir.join("goggame-222.info"), "{}").unwrap();
+        // A shared base with two products is not a single game folder.
+        assert!(folder_has_foreign_gog_marker(&dir, "222"));
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn speed_parser_ignores_cumulative_sizes() {

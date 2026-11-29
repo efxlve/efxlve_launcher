@@ -53,6 +53,11 @@ pub fn scan_gog_info(target_dir: &Path, game_id: &str) -> Option<GogInstalledInf
     }
     let text = fs::read_to_string(&info_path).ok()?;
     let val: serde_json::Value = serde_json::from_str(&text).ok()?;
+    // A folder picked by mistake must not be registered under another product.
+    let file_game_id = val.get("gameId").and_then(|v| v.as_str()).unwrap_or("");
+    if !file_game_id.is_empty() && file_game_id != game_id {
+        return None;
+    }
 
     let title = val
         .get("name")
@@ -282,6 +287,23 @@ mod tests {
         assert_eq!(info.build_id, "42");
         assert_eq!(info.executable.as_deref(), Some("bin\\Test Game.exe"));
 
+        let _ = fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn info_from_another_product_is_not_loaded() {
+        let temp = std::env::temp_dir().join("efxlve_test_gog_wrong_info");
+        let _ = fs::remove_dir_all(&temp);
+        fs::create_dir_all(&temp).unwrap();
+        write_info(&temp, "123456", "Test Game", "42");
+        // The marker's own id still loads; a mutated id in its body does not.
+        assert!(scan_gog_info(&temp, "123456").is_some());
+        let path = temp.join("goggame-123456.info");
+        let text = fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"gameId\": \"123456\"", "\"gameId\": \"999999\"");
+        fs::write(&path, text).unwrap();
+        assert!(scan_gog_info(&temp, "123456").is_none());
         let _ = fs::remove_dir_all(&temp);
     }
 
