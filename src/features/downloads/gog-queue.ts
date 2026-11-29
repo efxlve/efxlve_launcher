@@ -20,15 +20,42 @@ export interface GogQueuedInstall {
   dlcIds?: string[];
 }
 
-const queue: GogQueuedInstall[] = [];
+const STORAGE_KEY = "efxlve-gog-install-queue";
+
+function loadQueue(): GogQueuedInstall[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry): entry is GogQueuedInstall => Boolean(entry && typeof entry === "object" && typeof (entry as GogQueuedInstall).appName === "string"))
+      .slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+
+const queue: GogQueuedInstall[] = loadQueue();
 let advancing = false;
+
+function saveQueue(): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
+  } catch {
+    // Storage is optional; the active transfer still has its own record.
+  }
+}
 
 export function gogQueuedInstalls(): readonly GogQueuedInstall[] {
   return queue;
 }
 
 export function removeGogQueuedInstall(index: number): void {
-  if (index >= 0 && index < queue.length) queue.splice(index, 1);
+  if (index >= 0 && index < queue.length) {
+    queue.splice(index, 1);
+    saveQueue();
+  }
 }
 
 function isBusyError(error: unknown): boolean {
@@ -58,6 +85,7 @@ export async function gogInstallOrQueue(
         withDlcs: options?.withDlcs,
         dlcIds: options?.dlcIds,
       });
+      saveQueue();
     }
     toast(t("dl.queuedActive"), "");
     scheduleRender();
@@ -81,6 +109,7 @@ export async function advanceGogQueue(): Promise<void> {
           dlcIds: next.dlcIds,
         });
         queue.shift();
+        saveQueue();
         scheduleRender();
         return;
       } catch (error) {
@@ -91,6 +120,7 @@ export async function advanceGogQueue(): Promise<void> {
         }
         // A broken queued request must not block the rest of the queue.
         queue.shift();
+        saveQueue();
         toast(t("dl.downloadFailed", { msg: String(error) }), "err");
         scheduleRender();
       }

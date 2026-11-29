@@ -30,6 +30,7 @@ import { loadSharedLibrary } from "../library/shared-library";
 import { loadSavedGogAccounts } from "./gog-account-switcher";
 import { epicGetPlaytimes } from "../../epic";
 import { loadEpicResumableDownloads } from "../../core/epic-actions";
+import { advanceGogQueue } from "../downloads/gog-queue";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
 
 /** Clean extraction of code from input, whether pasted as raw code or full redirect URL. */
@@ -279,8 +280,10 @@ export async function initGogSession(): Promise<void> {
       }
       
       await loadSavedGogAccounts();
-      // A GOG transfer interrupted by the last exit is offered on Downloads.
+      // A GOG transfer interrupted by the last exit is offered on Downloads;
+      // a persisted queue starts only once the backend slot is free.
       void loadEpicResumableDownloads();
+      void advanceGogQueue();
 
       // 2. Background silent sync
       void syncGogLibrary();
