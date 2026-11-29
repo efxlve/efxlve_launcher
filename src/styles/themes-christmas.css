@@ -47,13 +47,19 @@
   border: 1px solid rgba(245, 190, 73, 0.48);
 }
 
-/* ---------- Backdrop & Scrollbars ---------- */
+/* ---------- Backdrop, Padding & Scrollbars ---------- */
 :root[data-surface="christmas"] body {
   background: #07130e url("../assets/christmas-scene.svg") 0 0 / 100vw 100vh no-repeat;
 }
 :root[data-surface="christmas"] #main-col,
 :root[data-surface="christmas"] #view {
   background: transparent;
+}
+:root[data-surface="christmas"] #view {
+  padding-bottom: 78px;
+}
+:root[data-surface="christmas"] .game-hub {
+  padding-bottom: 78px;
 }
 :root[data-surface="christmas"] .overlay {
   background: var(--scene-bg);
@@ -556,7 +562,7 @@ body.capturing-profile-screenshot #xmas-stage {
   top: var(--winbar-h, 34px);
   left: 0;
   right: 0;
-  height: 30px;
+  height: 25px;
   pointer-events: none;
   overflow: hidden;
 }
@@ -566,7 +572,7 @@ body.fullscreen-mode .xmas-garland {
 .xmas-garland-svg {
   display: block;
   width: 100%;
-  height: 30px;
+  height: 25px;
 }
 
 /* Fairy light bulb glow & staggered twinkle */
@@ -602,42 +608,128 @@ body.fullscreen-mode .xmas-garland {
   100% { opacity: 0.72; }
 }
 
-/* Bottom frosted snow mist edge */
-.xmas-snow-floor {
+/* Continuous Snowy Ground Terrain across #main-col (back ridge -> tree & critters -> front snow lip) */
+.xmas-ground {
+  position: absolute;
+  left: var(--sidebar-w, 252px);
+  right: 0;
+  bottom: 0;
+  height: 84px;
+  pointer-events: none;
+  transition: left var(--sidebar-drawer-ms, 180ms) var(--sidebar-drawer-ease, ease), opacity 220ms ease;
+}
+html.sb-no-anim .xmas-ground,
+html.sb-resizing .xmas-ground,
+body.sb-resizing .xmas-ground {
+  transition: opacity 220ms ease !important;
+}
+body.fullscreen-mode .xmas-ground {
+  left: 0;
+}
+.xmas-ground.is-ground-peek {
+  opacity: 0.34;
+}
+
+.xmas-snow-back,
+.xmas-snow-front {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 16px;
-  background: linear-gradient(
-    to top,
-    rgba(226, 244, 255, 0.22) 0%,
-    rgba(186, 230, 253, 0.08) 55%,
-    transparent 100%
-  );
+  width: 100%;
+  height: 84px;
   pointer-events: none;
 }
+.xmas-snow-back {
+  z-index: 1;
+}
+.xmas-snow-front {
+  z-index: 4;
+}
 
-/* Christmas Tree & Gift Corner (bottom-right, dims smoothly when pointer approaches) */
+/* Christmas Tree & Gift Corner (nested between back hill and foreground snow lip) */
 .xmas-tree-corner {
   position: absolute;
-  right: 16px;
-  bottom: 0;
+  right: 14px;
+  bottom: 8px;
   width: 184px;
-  height: 238px;
+  height: 222px;
+  z-index: 2;
   pointer-events: none;
-  opacity: 0.94;
+  opacity: 0.96;
   transition: opacity 240ms ease, transform 240ms ease;
   transform-origin: bottom right;
 }
 .xmas-tree-corner.is-peek {
-  opacity: 0.14;
+  opacity: 0.16;
 }
 .xmas-tree-corner-svg {
   display: block;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+}
+
+/* Moving Winter Critters Layer (sits right on the snow path behind the front snow lip) */
+.xmas-critters {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.xmas-critter {
+  position: absolute;
+  left: 0;
+  bottom: 18px;
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: center bottom;
+}
+.xmas-reindeer {
+  width: 68px;
+  height: 60px;
+}
+.xmas-fox {
+  width: 56px;
+  height: 40px;
+}
+.xmas-critter-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 6px rgba(4, 18, 28, 0.55));
+}
+
+/* Rudolph glowing nose + scarf + fox tail animations */
+.xmas-deer-nose-glow {
+  animation: xmas-nose-pulse 1.8s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes xmas-nose-pulse {
+  0% { opacity: 0.55; transform: scale(0.88); }
+  100% { opacity: 1; transform: scale(1.22); }
+}
+
+.xmas-scarf-tail {
+  transform-box: fill-box;
+  transform-origin: left top;
+  animation: xmas-scarf-flutter 1.6s ease-in-out infinite alternate;
+}
+@keyframes xmas-scarf-flutter {
+  0% { transform: rotate(-4deg); }
+  100% { transform: rotate(8deg); }
+}
+
+.xmas-fox-tail {
+  transform-box: fill-box;
+  transform-origin: right bottom;
+  animation: xmas-tail-wag 1.4s ease-in-out infinite alternate;
+}
+@keyframes xmas-tail-wag {
+  0% { transform: rotate(-6deg); }
+  100% { transform: rotate(7deg); }
 }
 
 .xmas-star-group {
@@ -674,20 +766,25 @@ body.fullscreen-mode .xmas-garland {
   50% { opacity: 0.95; transform: translateY(-6px) scale(1.15); }
 }
 
-/* Keep #totop and #toasts clear of the bottom-right Christmas tree corner */
+/* Keep #totop and #toasts clear of the snowy ground and tree corner */
 @media (min-width: 760px) {
   :root[data-surface="christmas"] #totop {
-    right: 206px;
+    right: 208px;
+    bottom: 58px;
     background: linear-gradient(180deg, rgba(19, 47, 34, 0.92), rgba(11, 29, 21, 0.96));
     border-color: rgba(245, 190, 73, 0.42);
     color: #ffe08a;
+  }
+  :root[data-surface="christmas"] body:has(.lib-pager) #totop {
+    bottom: 94px;
   }
   :root[data-surface="christmas"] #totop:hover {
     border-color: #ffe08a;
     box-shadow: 0 0 14px rgba(245, 190, 73, 0.35);
   }
   :root[data-surface="christmas"] #toasts {
-    right: 206px;
+    right: 208px;
+    bottom: 54px;
   }
 }
 
@@ -708,6 +805,9 @@ html.reduce-effects .xmas-bulb-core,
 html.reduce-effects .xmas-star-group,
 html.reduce-effects .xmas-tree-bauble,
 html.reduce-effects .xmas-tree-sparkle,
+html.reduce-effects .xmas-deer-nose-glow,
+html.reduce-effects .xmas-scarf-tail,
+html.reduce-effects .xmas-fox-tail,
 html.reduce-effects .theme-card[data-surface="christmas"] .theme-card-preview::before,
 html.reduce-effects[data-surface="christmas"] :is(
   .progress > span, .gp-progress-fill, .ach-group-bar-fill, .tm-bar-fill
