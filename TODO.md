@@ -65,6 +65,23 @@ Open work only. Delete the item when it lands.
   removed directly. Program Files uninstallers may still need an elevated
   launcher.
 
+## GOG
+
+- GOG Cloud is read and restored in Manage; upload and delete still belong to
+  Galaxy. A write path needs a tested save-sync protocol before it ships.
+- A moved GOG install updates the launcher record. Galaxy's registry `path`
+  keeps pointing at the old folder until its next scan.
+- The transfer slot is single: no queue, and a paused download does not survive
+  an app restart.
+- Stop is a no-op on Linux/macOS and for Galaxy-delegated copies that were not
+  imported.
+- A completed install leaves the library row's path, size and version stale
+  until the next library sync.
+- Folder import trusts the chosen `.info` file; a folder for another product is
+  registered under the requested id.
+- GOG auth tokens are plain JSON; the Steam vault/DPAPI path has no GOG
+  equivalent.
+
 ## Media archive (disc / USB)
 
 - Windows IMAPI2, Linux `xorriso` and macOS `drutil` burn/erase paths are
