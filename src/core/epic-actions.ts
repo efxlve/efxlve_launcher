@@ -480,7 +480,9 @@ export async function epicUninstall(appName: string): Promise<void> {
         g.installPath = null;
         g.installSize = 0;
         g.installedVersion = null;
+        g.updateAvailable = false;
       }
+      S.gogUpdates.delete(appName);
       const item = S.allGamesMap.get(appName);
       if (item) {
         item.installed = false;
