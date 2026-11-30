@@ -930,14 +930,21 @@ export function playerProfileStale(maxAgeMs = PROFILE_FRESH_MS): boolean {
   return !S.playerProfileData || Date.now() - profileFetchedAt > maxAgeMs;
 }
 
-export async function loadPlayerProfile(forceRefresh = false, replace = false): Promise<void> {
+export async function loadPlayerProfile(
+  forceRefresh = false,
+  replace = false,
+  paintLoading = !S.playerProfileData,
+): Promise<void> {
   if (!isTauri) return;
   // `replace` drops an in-flight fetch from the previous account and reads cache.
   if (S.profileLoading && !forceRefresh && !replace) return;
   const gen = ++profileLoadGen;
   S.profileLoading = true;
   S.profileError = "";
-  render();
+  // A visit with an older snapshot already has a full page on screen; painting
+  // the skeleton first was one of the profile's several rebuilds. Only the
+  // first load, an account switch or an explicit refresh needs it.
+  if (paintLoading) scheduleRender();
   try {
     const data = await epicGetPlayerProfile(forceRefresh);
     if (gen !== profileLoadGen) return;
@@ -953,14 +960,13 @@ export async function loadPlayerProfile(forceRefresh = false, replace = false): 
   if (gen !== profileLoadGen) return;
   // Epic's profile payload does not include GOG, Steam or Ubisoft. The shared
   // bulk pass owns the in-flight dedupe and TTL, so a profile opened right
-  // after boot reuses that pass instead of starting four more disk scans. The
-  // final paint below is the only one the page needs.
+  // after boot reuses that pass instead of starting four more disk scans.
   await loadEpicAchSummaries(forceRefresh, false);
   if (gen !== profileLoadGen) return;
-  if (gen === profileLoadGen) {
-    S.profileLoading = false;
-    render();
-  }
+  // One frame-coalesced paint: achievement summaries and this answer can land
+  // together, and a second immediate render rebuilt the same page.
+  S.profileLoading = false;
+  scheduleRender();
 }
 
 /**

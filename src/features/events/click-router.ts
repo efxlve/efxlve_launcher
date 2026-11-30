@@ -604,7 +604,8 @@ document.addEventListener("click", (e) => {
   } else if (act === "avatar-modal-upload" && id) {
     openAvatarFilePicker(id);
   } else if (act === "refresh-profile") {
-    void loadPlayerProfile(true);
+    // The person asked for the refresh: show the button and skeleton state.
+    void loadPlayerProfile(true, false, true);
   } else if (act === "open-hide-achievements") {
     openHideAchievementsModal();
   } else if (act === "profile-toggle-hidden") {

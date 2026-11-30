@@ -338,6 +338,7 @@ async function runProfileAchievementPass(): Promise<void> {
       return;
     }
     profileAchRetries = 0;
+    let changed = false;
     for (const key of queue) {
       if (S.view !== "profile" || S.offlineMode || S.currentModalAppName) return;
       profileAchRequested.add(key);
@@ -347,13 +348,16 @@ async function runProfileAchievementPass(): Promise<void> {
           applyAchievementEdits(key, data);
           S.loadedAchievements.set(key, data);
           refreshAchievementSummary(key);
-          if (S.view === "profile") scheduleRender();
+          changed = true;
         }
       } catch {
         // Private profile or a transient failure: the card stays as it was.
       }
       await sleep(PROFILE_ACH_GAP_MS);
     }
+    // One repaint for the whole pass: a render per game rebuilt every profile
+    // card and re-decoded its cover art while the reader was looking at it.
+    if (changed && S.view === "profile") scheduleRender();
   } finally {
     profileAchRunning = false;
   }
