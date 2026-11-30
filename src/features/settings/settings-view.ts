@@ -2733,9 +2733,19 @@ export function refreshIgdbProxyProbe(): void {
  * Loads the cheap settings data (settings.json, default dir, SteamGrid key).
  * Heavy integration scans are deferred to {@link loadIntegrationsView} so the
  * page paints instantly and the launcher never appears to freeze.
+ *
+ * The batch is cached for the session: re-entering Settings used to repeat the
+ * whole 21-command read (install dirs, screenshot roots, cache size) even when
+ * nothing had changed. Call with `force` after an external change.
  */
-export async function loadSettingsView(): Promise<void> {
-  if (isTauri) {
+const SETTINGS_FRESH_MS = 5 * 60_000;
+let settingsLoadedAt = 0;
+let settingsLoading = false;
+
+export async function loadSettingsView(force = false): Promise<void> {
+  const fresh = settingsLoadedAt > 0 && Date.now() - settingsLoadedAt < SETTINGS_FRESH_MS;
+  if (isTauri && !settingsLoading && (force || !fresh)) {
+    settingsLoading = true;
     try {
       const [st, dir, sgdbKey, , ssDir, steamKey, gogDir, gogDefault, autostart, amazonDir, amazonDefault, eaDir, eaDefault, ubiDir, ubiDefault, igdb, ssRoots, ssScanAll, ssSubfolders, cacheBytes, achOptions] = await Promise.all([
         epicGetSettings(),
@@ -2789,8 +2799,11 @@ export async function loadSettingsView(): Promise<void> {
         // server is not deployed: otherwise the chip claims a working setup.
         refreshIgdbProxyProbe();
       }
+      settingsLoadedAt = Date.now();
     } catch {
       // Silent: keep the last cached values.
+    } finally {
+      settingsLoading = false;
     }
   }
   render();
