@@ -47,6 +47,12 @@ function saveQueue(): void {
   }
 }
 
+/** Drops every waiting install, e.g. when the account changes. */
+export function clearGogQueue(): void {
+  queue.length = 0;
+  saveQueue();
+}
+
 export function gogQueuedInstalls(): readonly GogQueuedInstall[] {
   return queue;
 }

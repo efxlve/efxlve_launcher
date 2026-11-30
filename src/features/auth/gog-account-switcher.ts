@@ -6,6 +6,7 @@ import { gogGetSavedAccounts, gogSwitchAccount as gogSwitchAccountIpc, gogRemove
 import { S } from "../../core/state";
 import { render, scheduleRender } from "../../core/render";
 import { initGogSession, resetGogAccountCaches } from "./gog-auth-actions";
+import { clearGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
@@ -36,6 +37,8 @@ export async function switchGogAccount(userId: string): Promise<void> {
 
     // Clear GOG state for fresh hydration; other stores keep their answers.
     setGogSummaries([]);
+    // Waiting installs belonged to the account that just left.
+    clearGogQueue();
     await resetGogAccountCaches();
 
     await loadSavedGogAccounts();

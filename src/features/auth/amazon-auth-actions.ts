@@ -287,8 +287,16 @@ export async function switchAmazonAccount(userId: string): Promise<void> {
  */
 export async function removeSavedAmazonAccount(userId: string): Promise<void> {
   if (accountChangeBlocked()) return;
+  const activeId =
+    S.amazonSavedAccounts.find((account) => account.is_active)?.user_id ??
+    S.amazonAccountId;
   try {
     await amazonRemoveSavedAccount(userId);
+    if (userId === activeId) {
+      // The queue belonged to the account that just left.
+      clearAmazonQueue();
+      lastAmazonLibrarySync = 0;
+    }
     await loadAmazonSession(false);
     toast(t("settings.accountRemoved"), "ok");
   } catch (err) {
