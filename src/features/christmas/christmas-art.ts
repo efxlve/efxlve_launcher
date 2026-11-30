@@ -784,7 +784,7 @@ export function buildPenguinSvg(): string {
 /* ------------------------------------------------------------------ */
 
 export function buildReindeerSvg(): string {
-  return `<svg class="xmas-critter-svg" viewBox="0 0 68 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+  return `<svg class="xmas-critter-svg" viewBox="0 -8 68 68" fill="none" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <radialGradient id="xmNoseGlow" cx="50%" cy="50%" r="50%">
         <stop offset="0%" stop-color="#ff3b5c" stop-opacity="0.9"/>
@@ -795,6 +795,11 @@ export function buildReindeerSvg(): string {
         <stop offset="0%" stop-color="#b56c42"/>
         <stop offset="55%" stop-color="#94502b"/>
         <stop offset="100%" stop-color="#6e381b"/>
+      </linearGradient>
+      <linearGradient id="xmSantaCoat" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ec3b4b"/>
+        <stop offset="58%" stop-color="#c92232"/>
+        <stop offset="100%" stop-color="#8c111d"/>
       </linearGradient>
     </defs>
 
@@ -815,6 +820,10 @@ export function buildReindeerSvg(): string {
     <path d="M16,33 C16,27 25,26 36,27 C42,27.5 46,31 45,36 C44,41 37,42 29,42 C21,42 16,38 16,33 Z" fill="url(#xmDeerCoat)"/>
     <path d="M21,39 C27,41.5 36,41.5 41,38.5 C36,40 27,40 21,39 Z" fill="#f0dec7" opacity="0.8"/>
 
+    <!-- Festive Saddle Blanket & Loose Golden Rein -->
+    <path d="M20,27 Q28,25.5 36,27 L36.5,33.5 Q28,35 19.5,33.5 Z" fill="#1b7042" stroke="#ffd166" stroke-width="0.8"/>
+    <path d="M22,22.5 Q32,27 42.5,27" stroke="#ffd166" stroke-width="0.9" stroke-linecap="round" opacity="0.9"/>
+
     <!-- Near legs -->
     <g data-leg="bl">
       <path d="M18,37 L16,54 L20,54 L22,38 Z" fill="#8f4d29"/>
@@ -823,6 +832,47 @@ export function buildReindeerSvg(): string {
     <g data-leg="fl">
       <path d="M37,37 L38,54 L42,54 L41,37 Z" fill="#9b5630"/>
       <rect x="37.8" y="52.4" width="4.6" height="3.4" rx="1" fill="#2b160a"/>
+    </g>
+
+    <!-- Backwards-Riding Santa Claus (Nasreddin-style facing the tail) -->
+    <g data-part="santa">
+      <!-- Toy Sack Slung Behind Santa (on head/antler side) -->
+      <path d="M32,14 C36,13 40,16 39.5,22.5 C39,25.5 34.5,26 32,24 Z" fill="#1e7d4a" stroke="#114d2c" stroke-width="0.6"/>
+      <path d="M33,15 Q35.5,14.5 37.5,16" stroke="#ffd166" stroke-width="1" stroke-linecap="round"/>
+
+      <!-- Chubby Red Coat Torso, Fur Trim & Gold-Buckle Belt -->
+      <path d="M22.5,15 C22,12 33,12 34,15 L35,25.5 C34.5,28 23,28 22,25.5 C21.2,22 21.5,18 22.5,15 Z" fill="url(#xmSantaCoat)"/>
+      <path d="M23,14.5 C21.8,19 22,23.5 23,26.5" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M21.2,25.5 Q28,27.5 35.5,25.5" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M21.8,21.5 Q28.5,23 34.8,21.5" stroke="#141921" stroke-width="2.2"/>
+      <rect x="23" y="20.4" width="3.2" height="2.6" rx="0.5" fill="none" stroke="#ffd166" stroke-width="0.9"/>
+
+      <!-- Straddling Bent Knee & Winter Boot (facing left toward tail) -->
+      <path d="M28.5,25.5 L23.5,28.5 L24.5,34.5 L28.2,34.5 L27.8,29.5 L31.2,26.8 Z" fill="#c92232"/>
+      <rect x="23.8" y="33.2" width="4.8" height="2" rx="0.9" fill="#ffffff"/>
+      <path d="M24,35 L28.2,35 L28.2,38.4 L21.8,38.4 C21.2,37.2 22.4,35.8 24,35 Z" fill="#181c24"/>
+      <circle cx="24.8" cy="36.2" r="0.65" fill="#ffd166"/>
+
+      <!-- Head, Rosy Nose, White Beard & Flopped Santa Hat (facing left) -->
+      <circle cx="25.8" cy="8.8" r="4.5" fill="#fbd3b6"/>
+      <circle cx="20.7" cy="9.4" r="1.35" fill="#f87171"/>
+      <circle cx="24.6" cy="9.9" r="1.15" fill="#ff7d8d" opacity="0.55"/>
+      <circle cx="23.2" cy="7.8" r="0.85" fill="#181210"/>
+      <path d="M22,6.5 Q23.4,5.9 24.6,6.6" stroke="#ffffff" stroke-width="0.9" stroke-linecap="round"/>
+      <path d="M21.5,9.8 C18.5,12.2 19,17 22,18.8 C24.6,19.8 28.2,17.8 28.6,13.5 C28.6,11 26,9.8 21.5,9.8 Z" fill="#ffffff" stroke="#dceefb" stroke-width="0.45"/>
+      <path d="M21,10.2 Q22.8,9.5 24.6,10.9" stroke="#f1f5f9" stroke-width="1.2" stroke-linecap="round"/>
+
+      <!-- Classic Red Velvet Hat with Trailing Pom-Pom -->
+      <path d="M21.5,6.4 C22.5,0.2 30,-0.2 34.5,3.8 C36.2,5.3 36.6,8.2 35.2,9.8 L32.2,8.8 C31.8,6.8 29.2,6 27.2,6.4 Z" fill="#d92638" stroke="#96131f" stroke-width="0.5"/>
+      <path d="M20.8,6.4 Q26.2,4.8 31.4,6.6" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="35.3" cy="9.2" r="2.1" fill="#ffffff" stroke="#dbeafe" stroke-width="0.4"/>
+
+      <!-- Near Waving Arm -->
+      <g data-part="santa-arm">
+        <path d="M26,15.5 L18.5,14 L18.5,17.2 L26,18.2 Z" fill="#d92638" stroke="#96131f" stroke-width="0.4"/>
+        <rect x="17.2" y="14" width="2" height="3.2" rx="0.8" fill="#ffffff"/>
+        <circle cx="16.2" cy="15.5" r="2" fill="#1f8e52" stroke="#114d2c" stroke-width="0.45"/>
+      </g>
     </g>
 
     <!-- Fluttering Scarf Tail -->

@@ -129,6 +129,8 @@ interface SnowfightState {
 interface CritterActor {
   el: HTMLElement | null;
   headEl: SVGElement | null;
+  santaEl: SVGElement | null;
+  santaArmEl: SVGElement | null;
   legs: SVGElement[];
   pivots: Array<[number, number]>;
   kind: "reindeer" | "fox";
@@ -481,6 +483,21 @@ function applyActorPose(actor: CritterActor): void {
     }
     actor.headEl.setAttribute("transform", `rotate(${headDeg.toFixed(1)}, ${headPivot})`);
   }
+
+  if (actor.santaEl) {
+    const saddleBounce = actor.mode === "walk" ? Math.sin(actor.stride - 0.6) * 1.4 : 0;
+    const saddleRock =
+      actor.mode === "walk" ? Math.cos(actor.stride) * 3.2 : Math.sin(windClock * 1.6) * 2.2;
+    actor.santaEl.setAttribute(
+      "transform",
+      `translate(0, ${saddleBounce.toFixed(1)}) rotate(${saddleRock.toFixed(1)}, 27, 26)`,
+    );
+    const waveDeg =
+      actor.mode === "walk"
+        ? -14 + Math.sin(windClock * 5.2) * 14
+        : -22 + Math.sin(windClock * 4.2) * 18;
+    actor.santaArmEl?.setAttribute("transform", `rotate(${waveDeg.toFixed(1)}, 26, 16)`);
+  }
 }
 
 function stepCritter(actor: CritterActor, dt: number, minX: number, maxX: number): void {
@@ -526,10 +543,10 @@ function stepCritter(actor: CritterActor, dt: number, minX: number, maxX: number
     actor.breathTimer -= dt;
     if (actor.breathTimer <= 0) {
       actor.breathTimer = 1.3 + Math.random() * 0.9;
-      const muzzleOffset = actor.kind === "reindeer" ? 61 : 49;
+      const muzzleOffset = actor.kind === "reindeer" ? 65 : 49;
       const muzzleX = groundLeft + actor.x + (actor.dir === 1 ? muzzleOffset : actor.width - muzzleOffset);
       const snowY = snowPathBottom(actor.x + actor.width * 0.5, groundWidth);
-      spawnBreathAt(muzzleX, viewHeight - snowY - (actor.kind === "reindeer" ? 34 : 21), actor.dir, actor.kind === "reindeer" ? 2.6 : 2.0, 1.25);
+      spawnBreathAt(muzzleX, viewHeight - snowY - (actor.kind === "reindeer" ? 36 : 21), actor.dir, actor.kind === "reindeer" ? 2.6 : 2.0, 1.25);
     }
     if (actor.timer <= 0) {
       actor.mode = "walk";
@@ -1409,6 +1426,8 @@ function createCritterActor(
   parent.appendChild(el);
 
   const headEl = el.querySelector<SVGElement>(`[data-part="${kind === "reindeer" ? "deer-head" : "fox-head"}"]`);
+  const santaEl = kind === "reindeer" ? el.querySelector<SVGElement>('[data-part="santa"]') : null;
+  const santaArmEl = kind === "reindeer" ? el.querySelector<SVGElement>('[data-part="santa-arm"]') : null;
   const legOrder = ["bl", "br", "fl", "fr"];
   const legs = legOrder
     .map((id) => el.querySelector<SVGElement>(`[data-leg="${id}"]`))
@@ -1432,6 +1451,8 @@ function createCritterActor(
   return {
     el,
     headEl,
+    santaEl,
+    santaArmEl,
     legs,
     pivots,
     kind,
@@ -1444,7 +1465,7 @@ function createCritterActor(
     speed: kind === "reindeer" ? 36 : 44,
     stepTimer: 0.2,
     breathTimer: 0.4,
-    width: kind === "reindeer" ? 68 : 56,
+    width: kind === "reindeer" ? 72 : 56,
   };
 }
 
