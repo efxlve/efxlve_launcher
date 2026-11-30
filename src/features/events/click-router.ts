@@ -548,6 +548,13 @@ document.addEventListener("click", (e) => {
   } else if (act === "start-skip") {
     skipStartPanel();
     render();
+  } else if (act === "tips-clear-search") {
+    const input = document.getElementById("tips-search") as HTMLInputElement | null;
+    if (input) {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+    }
   } else if (act === "changelog-backdrop") {
     if (targetEl === t) closeChangelogModal();
   } else if (act === "toggle-notifications") {

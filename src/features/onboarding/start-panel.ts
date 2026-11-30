@@ -44,6 +44,7 @@ export function startPanelHtml(): string {
         <div class="start-alts">
           <button type="button" class="start-link" data-act="import-custom-games-folder">${esc(t("start.customFolderBtn"))}</button>
           <button type="button" class="start-link" data-act="open-store">${esc(t("start.storeBtn"))}</button>
+          <button type="button" class="start-link" data-view="tips">${esc(t("start.tipsBtn"))}</button>
         </div>
       </div>
       <aside class="start-connect" aria-labelledby="start-connect-title">

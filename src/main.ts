@@ -60,6 +60,7 @@ import { closeProfileBannerModal } from "./features/profile/profile-banner";
 import { closeUnlocksModal } from "./features/profile/profile-unlocks-modal";
 import { closeScreenshotLightbox, closeScreenshotMoveConfirm, closeShareModal } from "./features/screenshots/screenshots-view";
 import { renderSettings } from "./features/settings/settings-view";
+import { renderTipsPage } from "./features/tips/tips-view";
 import { renderNotesPage } from "./features/notes/notes-view";
 import { renderScreenshotsPage } from "./features/screenshots/screenshots-page";
 import { closeManagePopup } from "./features/manage/manage-view";
@@ -234,7 +235,8 @@ function render(): void {
     : S.view === "discord" ? renderDiscordPage()
     : S.view === "notes" ? renderNotesPage()
     : S.view === "screenshots" ? renderScreenshotsPage()
-        : renderSettings();
+    : S.view === "tips" ? renderTipsPage()
+    : renderSettings();
   if (S.view === "library") {
     setupLibScrollObserver();
     window.dispatchEvent(new CustomEvent(LIBRARY_RESULTS_EVENT));

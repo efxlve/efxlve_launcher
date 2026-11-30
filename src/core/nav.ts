@@ -138,6 +138,7 @@ export function updatePageHeader(): void {
       discord: t("discord.title"),
       notes: t("notes.title"),
       screenshots: t("ss.title"),
+      tips: t("tips.title"),
     };
     const next = game ?? titles[S.view] ?? "";
     if (title.textContent !== next) title.textContent = next;

@@ -14,6 +14,7 @@ describe("first-run start panel", () => {
     expect(html).toContain('data-view="accounts"');
     expect(html).toContain('data-act="import-custom-games-folder"');
     expect(html).toContain('data-act="open-store"');
+    expect(html).toContain('data-view="tips"');
     expect(html).toContain('data-act="start-skip"');
   });
 
