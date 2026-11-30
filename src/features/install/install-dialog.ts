@@ -183,6 +183,7 @@ export async function openInstallDialog(appName: string): Promise<void> {
     S.installDialogHasOptions = false;
     S.installDialogLanguages = [];
     S.installDialogWithDlcs = false;
+    S.selectiveInstallOptions = null;
     S.installDialogLoading = true;
     S.installDialogDir =
       S.amazonInstallDir || S.amazonDefaultDir || (await amazonDefaultInstallDir().catch(() => ""));
