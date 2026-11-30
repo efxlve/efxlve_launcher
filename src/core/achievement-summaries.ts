@@ -39,6 +39,16 @@ export function clearEpicAchievementMemory(): void {
   }
 }
 
+/** Drops one prefixed store's in-memory answer, e.g. on an account switch. */
+export function clearStoreAchievementMemory(prefix: string): void {
+  for (const key of Object.keys(S.epicAchSummaries)) {
+    if (key.startsWith(prefix)) delete S.epicAchSummaries[key];
+  }
+  for (const key of [...S.loadedAchievements.keys()]) {
+    if (key.startsWith(prefix)) S.loadedAchievements.delete(key);
+  }
+}
+
 /**
  * One bulk achievement pass at a time, reused for a short window.
  *

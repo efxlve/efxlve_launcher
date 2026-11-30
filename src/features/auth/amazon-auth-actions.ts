@@ -21,6 +21,8 @@ import type { LibraryItem } from "../../core/types";
 import { localizeMessage, t } from "../../i18n";
 import { noteDownloadInterrupted } from "../downloads/finish-action";
 import { clearAchievementAnswer } from "../../core/achievement-answer";
+import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
+import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
 import { clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../downloads/amazon-queue";
 import { stopSpeedChartTimer } from "../downloads/downloads-view";
 import { pushNotification } from "../notifications/notifications";
@@ -273,6 +275,8 @@ export async function switchAmazonAccount(userId: string): Promise<void> {
     clearAmazonQueue();
     // The shared achievement answer may belong to the previous account.
     clearAchievementAnswer();
+    clearStoreAchievementMemory("amazon::");
+    clearAchievementSummaryCacheFor("amazon::");
     // The next load must sync the newly active account's library.
     lastAmazonLibrarySync = 0;
     setAmazonSummaries([]);
@@ -428,6 +432,8 @@ export async function amazonLogoutAction(): Promise<void> {
   S.amazonProgress.clear();
   clearAmazonQueue();
   clearAchievementAnswer();
+  clearStoreAchievementMemory("amazon::");
+  clearAchievementSummaryCacheFor("amazon::");
   lastAmazonLibrarySync = 0;
   await loadAmazonSession(false);
 }

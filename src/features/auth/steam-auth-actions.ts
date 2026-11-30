@@ -7,8 +7,9 @@
  */
 
 import { isTauri } from "../../core/constants";
-import { loadEpicAchSummaries } from "../../core/achievement-summaries";
+import { loadEpicAchSummaries, clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { clearAchievementAnswer } from "../../core/achievement-answer";
+import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -72,7 +73,11 @@ export function applySteamStatus(status: SteamLoginStatus, paint = true): void {
     S.steamAuthStep = "signed_in";
     S.steamAuthBusy = false;
     // A different Steam player's answer must not leak through the overlay.
-    if (!wasSignedIn) clearAchievementAnswer();
+    if (!wasSignedIn) {
+      clearStoreAchievementMemory("steam::");
+      clearAchievementSummaryCacheFor("steam::");
+      clearAchievementAnswer();
+    }
   } else if (status.state === "code") {
     if (S.steamAuthStep !== "qr") S.steamAuthStep = "code";
   } else if (status.state === "confirm") {
@@ -308,6 +313,8 @@ export async function logoutSteam(): Promise<void> {
   S.steamAuthStep = "idle";
   S.steamAuthUser = "";
   S.steamOwnedCount = 0;
+  clearStoreAchievementMemory("steam::");
+  clearAchievementSummaryCacheFor("steam::");
   clearAchievementAnswer();
   resetProfileAchievementPrefetch();
   void loadSavedSteamAccounts();
