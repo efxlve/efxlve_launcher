@@ -191,6 +191,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `eos_overlay_status` | `eosOverlayStatus({ ... })` | `src-tauri/src/eos.rs` |
 | `epic_add_screenshot_root` | `epicAddScreenshotRoot({ ... })` | `src-tauri/src/legendary/screenshots.rs` |
 | `epic_anticheat_status` | `epicAnticheatStatus({ ... })` | `src-tauri/src/steam/awacy.rs` |
+| `epic_auto_update_disabled` | `epicAutoUpdateDisabled({ ... })` | `src-tauri/src/legendary/commands/game_local.rs` |
 | `epic_backup_archive_encrypted` | `epicBackupArchiveEncrypted({ ... })` | `src-tauri/src/legendary/commands/ops.rs` |
 | `epic_backup_excluded` | `epicBackupExcluded({ ... })` | `src-tauri/src/legendary/commands/game_local.rs` |
 | `epic_backup_save` | `epicBackupSave({ ... })` | `src-tauri/src/legendary/commands/ops.rs` |

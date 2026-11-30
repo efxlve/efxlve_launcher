@@ -243,6 +243,17 @@ pub fn epic_backup_excluded() -> Vec<String> {
         .collect()
 }
 
+/// Game keys whose per-game "Automatic Updates" switch is off. The scheduled
+/// pass reads this once instead of asking the settings command per game.
+#[tauri::command]
+pub fn epic_auto_update_disabled() -> Vec<String> {
+    load_all_game_custom_configs()
+        .into_iter()
+        .filter(|(_, cfg)| cfg.auto_update == Some(false))
+        .map(|(key, _)| key)
+        .collect()
+}
+
 /// Progress pushed to the UI while a cloud sync runs.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -886,6 +886,7 @@ function amazonManageBody(s: EpicSummary): string {
       ${group("cover", "image", t("manage.groupCover"), row(t("manage.coverTitle"), t("manage.coverDesc"),
         `<button class="btn ghost small" data-act="open-custom-cover" data-target="cover" data-id="${s.appName}">${icon("image", 13)} ${t("manage.coverChange")}</button>`))}
       ${s.installed ? group("launch", "play", t("manage.groupLaunch"), `
+        ${row(t("manage.autoUpdateTitle"), t("manage.autoUpdateDesc"), toggle("manage-toggle-autoupdate", st.autoUpdate))}
         <div class="row mg-row stack">
           <div class="mg-title">${t("manage.argsTitle")}</div>
           <div class="mg-desc">${t("manage.argsDesc")}</div>
@@ -1070,6 +1071,7 @@ export function renderDrawerManage(s: EpicSummary): string {
           <div id="manage-cloud-container" class="manage-cloud-container">${renderManageCloudBackupRow(s.appName)}</div>
         `)}
         ${s.installed ? group("launch", "play", t("manage.groupLaunch"), `
+          ${row(t("manage.autoUpdateTitle"), t("manage.autoUpdateDesc"), toggle("manage-toggle-autoupdate", gogSettings.autoUpdate))}
           <div class="row mg-row stack">
             <div class="mg-title">${t("manage.argsTitle")}</div>
             <div class="mg-desc">${t("manage.argsDesc")}</div>

@@ -9,6 +9,7 @@
 
 import { epicInstall } from "../../core/epic-actions";
 import { delegateClientAction, delegateEnabled } from "../../core/client-delegation";
+import { epicAutoUpdateDisabled } from "../../epic";
 import { gogInstallOrQueue } from "./gog-queue";
 import { installAmazonGame } from "../auth/amazon-auth-actions";
 import { S } from "../../core/state";
@@ -50,16 +51,19 @@ async function runAutoUpdate(): Promise<void> {
   // An offline pass would only fail every store CLI and toast once per game.
   if (S.offlineMode) return;
   if (S.activeDlMetrics || S.dlQueueStatus.queue.length > 0) return;
+  // Manage > Automatic Updates is per game. The backend keeps the switch for
+  // every store, so one read covers Epic, GOG and Amazon.
+  const disabled = new Set(await epicAutoUpdateDisabled().catch(() => [] as string[]));
   // A cleared update indicator is the user's "not this one": the scheduled
   // pass must respect it, or the bell button does nothing at 03:00.
   const epicUpdates = [...S.availableUpdates.values()].filter(
-    (u) => !S.ignoredUpdates.has(u.appName),
+    (u) => !S.ignoredUpdates.has(u.appName) && !disabled.has(u.appName),
   );
   const gogUpdates = S.gogSummaries.filter(
-    (g) => g.installed && g.updateAvailable && !S.ignoredUpdates.has(g.key),
+    (g) => g.installed && g.updateAvailable && !S.ignoredUpdates.has(g.key) && !disabled.has(g.key),
   );
   const amazonUpdates = S.amazonSummaries.filter(
-    (g) => g.installed && g.updateAvailable && !S.ignoredUpdates.has(g.key),
+    (g) => g.installed && g.updateAvailable && !S.ignoredUpdates.has(g.key) && !disabled.has(g.key),
   );
   const n = epicUpdates.length + gogUpdates.length + amazonUpdates.length;
   if (n === 0) return;

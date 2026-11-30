@@ -819,6 +819,9 @@ export const epicListAllBackups = () =>
 /** Game keys the automatic and bulk save backups skip. */
 export const epicBackupExcluded = () => invoke<string[]>("epic_backup_excluded");
 
+/** Game keys whose Manage > Automatic Updates switch is off. */
+export const epicAutoUpdateDisabled = () => invoke<string[]>("epic_auto_update_disabled");
+
 export const epicPreviewBackup = (appName: string, backupId: string) =>
   invoke<BackupPreview>("epic_preview_backup", { appName, backupId });
 
