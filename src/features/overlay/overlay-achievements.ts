@@ -67,6 +67,10 @@ export interface AchievementsData {
   user_xp?: number;
   total_xp?: number;
   is_platinum?: boolean;
+  /** Xbox Mythic: every original (BaseGame) achievement is unlocked. */
+  is_mythic?: boolean;
+  base_achievements?: number;
+  base_unlocked?: number;
 }
 
 export type AchievementFilter = "all" | "unlocked" | "locked" | "hidden" | "near";
@@ -114,6 +118,16 @@ function achDisplayName(item: AchievementItem): string {
 
 export function achMasked(item: AchievementItem): boolean {
   return Boolean(item.hidden) && !isAchievementUnlocked(item) && !achRevealed.has(item.name);
+}
+
+/** Keeps the base group counts and Mythic state in step with live unlocks/edits. */
+function recomputeBaseState(data: AchievementsData): void {
+  const { store } = D().splitKey(D().context().appName);
+  const base = data.achievements.filter((item) => item.is_base !== false);
+  data.base_achievements = base.length;
+  data.base_unlocked = base.filter(isAchievementUnlocked).length;
+  data.is_mythic =
+    store === "xbox" && base.length > 0 && data.base_unlocked >= data.base_achievements;
 }
 
 function achCommunityKey(name: string): string {
@@ -233,7 +247,7 @@ function renderAchDetail(item: AchievementItem): string {
         rarity != null ? `<span class="ov-ach-tag">${icon("sparkles", 10)} ${esc(t("ach.rarityShort", { n: fmtDecimal1(rarity) }))}</span>` : "",
         multiplier != null ? `<span class="ov-ach-tag">${esc(t("ach.multiplierShort", { n: fmtDecimal1(multiplier) }))}</span>` : "",
         xp > 0 ? `<span class="ov-ach-tag">+${xp} XP</span>` : "",
-        !item.is_base ? `<span class="ov-ach-tag">DLC</span>` : "",
+        item.is_base === false ? `<span class="ov-ach-tag">DLC</span>` : "",
       ]
         .filter(Boolean)
         .join("");
@@ -318,6 +332,16 @@ function renderAchList(data: AchievementsData): string {
   if (achFilter === "near" && nearCount === 0) achFilter = "all";
   if (achFilter === "hidden" && hiddenCount === 0) achFilter = "all";
 
+  const baseAll = data.achievements.filter((item) => item.is_base !== false);
+  const addonAll = data.achievements.filter((item) => item.is_base === false);
+  const baseUnlocked = baseAll.filter(isAchievementUnlocked).length;
+  const addonUnlocked = addonAll.filter(isAchievementUnlocked).length;
+  const basePct = baseAll.length > 0 ? Math.round((baseUnlocked / baseAll.length) * 100) : 0;
+  const addonPct = addonAll.length > 0 ? Math.round((addonUnlocked / addonAll.length) * 100) : 0;
+  const isXbox = D().splitKey(D().context().appName).store === "xbox";
+  const mythic = isXbox && baseAll.length > 0 && baseUnlocked >= baseAll.length;
+  const hasAddons = baseAll.length > 0 && addonAll.length > 0;
+
   let items = [...data.achievements];
   if (achFilter === "unlocked") {
     items = items.filter(isAchievementUnlocked);
@@ -340,26 +364,17 @@ function renderAchList(data: AchievementsData): string {
     return Number(isAchievementUnlocked(b)) - Number(isAchievementUnlocked(a));
   });
 
-  const chip = (
-    value: typeof achFilter,
-    label: string,
-    count: number,
-    glyph: IconName,
-  ): string =>
-    `<button type="button" class="ov-ach-filter ${achFilter === value ? "active" : ""}" data-ov="ach-filter" data-val="${value}" aria-pressed="${achFilter === value}">${icon(glyph, 11)}<span class="ov-ach-filter-label">${esc(label)}</span><span class="ov-ach-filter-count">${count}</span></button>`;
-
-  const rows = items
-    .map((item) => {
-      const unlocked = isAchievementUnlocked(item);
-      const masked = achMasked(item);
-      const rarity = achievementRarity(item);
-      const progress = achievementProgress(item);
-      const tracked = isAchievementTracked(item.name);
-      const trackButton =
-        !unlocked && !masked
-          ? `<button type="button" class="ov-ach-row-track${tracked ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}" title="${esc(tracked ? t("overlay.trackerUntrack") : t("overlay.trackerTrack"))}">${icon("pin", 11)}</button>`
-          : "";
-      return `<div class="ov-ach-row${unlocked ? " unlocked" : ""}" data-ov="ach-open" data-ach="${esc(item.name)}" data-nav-row role="button" tabindex="0">
+  const renderRow = (item: AchievementItem): string => {
+    const unlocked = isAchievementUnlocked(item);
+    const masked = achMasked(item);
+    const rarity = achievementRarity(item);
+    const progress = achievementProgress(item);
+    const tracked = isAchievementTracked(item.name);
+    const trackButton =
+      !unlocked && !masked
+        ? `<button type="button" class="ov-ach-row-track${tracked ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}" title="${esc(tracked ? t("overlay.trackerUntrack") : t("overlay.trackerTrack"))}">${icon("pin", 11)}</button>`
+        : "";
+    return `<div class="ov-ach-row${unlocked ? " unlocked" : ""}" data-ov="ach-open" data-ach="${esc(item.name)}" data-nav-row role="button" tabindex="0">
         ${item.icon_link && !masked ? `<img class="ov-ach-icon" src="${esc(item.icon_link)}" alt="" loading="lazy" />` : masked ? `<span class="ov-ach-icon ov-ach-icon-masked" title="${esc(t("ach.filterHidden"))}">${icon("eye-off", 15)}</span>` : `<span class="ov-ach-icon"></span>`}
         <div class="ov-ach-body">
           <div class="ov-ach-name">${esc(masked ? t("ach.hiddenName") : achDisplayName(item))}</div>
@@ -385,10 +400,49 @@ function renderAchList(data: AchievementsData): string {
           }
         </div>
       </div>`;
-    })
-    .join("");
+  };
 
-  const body = rows;
+  const group = (
+    kind: "base" | "addon",
+    list: AchievementItem[],
+    all: number,
+    done: number,
+    groupPct: number,
+  ): string => {
+    const label = kind === "base" ? t("ach.baseGame") : t("ach.dlcPacks");
+    const glyph: IconName = kind === "base" ? "gamepad-2" : "package";
+    const badge =
+      kind === "base" && mythic
+        ? `<span class="ov-ach-mythic" title="${esc(t("ach.mythicComplete"))}">${icon("shield-check", 10)}${esc(t("ach.mythic"))}</span>`
+        : "";
+    return `<div class="ov-ach-group ${kind}">
+      <div class="ov-ach-group-head">
+        <span class="ov-ach-group-icon">${icon(glyph, 12)}</span>
+        <span class="ov-ach-group-name">${esc(label)}</span>
+        ${badge}
+        <span class="ov-ach-group-count tabular-nums">${done}/${all} · %${groupPct}</span>
+      </div>
+      <div class="ov-ach-group-bar"><span style="width:${groupPct}%"></span></div>
+      ${list.map(renderRow).join("")}
+    </div>`;
+  };
+
+  const baseRows = items.filter((item) => item.is_base !== false);
+  const addonRows = items.filter((item) => item.is_base === false);
+  const sectioned = hasAddons && (baseRows.length > 0 || addonRows.length > 0);
+  const body = sectioned
+    ? `${baseRows.length > 0 ? group("base", baseRows, baseAll.length, baseUnlocked, basePct) : ""}${
+        addonRows.length > 0 ? group("addon", addonRows, addonAll.length, addonUnlocked, addonPct) : ""
+      }`
+    : items.map(renderRow).join("");
+
+  const chip = (
+    value: typeof achFilter,
+    label: string,
+    count: number,
+    glyph: IconName,
+  ): string =>
+    `<button type="button" class="ov-ach-filter ${achFilter === value ? "active" : ""}" data-ov="ach-filter" data-val="${value}" aria-pressed="${achFilter === value}">${icon(glyph, 11)}<span class="ov-ach-filter-label">${esc(label)}</span><span class="ov-ach-filter-count">${count}</span></button>`;
 
   return `
     <div class="ov-page-title">${icon("trophy", 20)} <span>${esc(t("overlay.tabAchievements"))}</span>
@@ -398,6 +452,7 @@ function renderAchList(data: AchievementsData): string {
       <div class="ov-ach-count"><strong>${unlocked}</strong> / ${total}</div>
       <div class="ov-ach-bar"><span style="width:${pct}%"></span></div>
       <div class="ov-ach-pct">%${pct}</div>
+      ${mythic ? `<span class="ov-ach-mythic" title="${esc(t("ach.mythicComplete"))}">${icon("shield-check", 10)}${esc(t("ach.mythic"))}</span>` : ""}
     </div>
     ${trackerSectionHtml(data)}
     <div class="ov-ach-filters">
@@ -692,7 +747,10 @@ export async function loadAchievements(force = false): Promise<void> {
       if (generation !== achLoadGeneration) return;
       // The launcher's own edits are folded in here too: marking an
       // achievement on the game page must not leave the overlay behind.
-      if (next) applyAchievementEdits(appName, next);
+      if (next) {
+        applyAchievementEdits(appName, next);
+        recomputeBaseState(next);
+      }
       cachedAchievements = next;
     } catch {
       if (generation === achLoadGeneration) cachedAchievements = null;
@@ -735,6 +793,7 @@ export function applyLiveAchievementUnlock(name: string): void {
     cachedAchievements.total_achievements,
     (cachedAchievements.user_unlocked || 0) + 1,
   );
+  recomputeBaseState(cachedAchievements);
   renderAchView();
 }
 
