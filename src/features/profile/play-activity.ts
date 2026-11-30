@@ -44,8 +44,10 @@ export interface PlayTopEntry {
   cover: string;
 }
 
-export interface PlayActivityData {
-  /** Last thirty days, oldest first. */
+/** Cached 30-day rollup; one build per library revision and scope. */
+let activityCache: { key: string; data: PlayActivityData } | null = null;
+
+export interface PlayActivityData {  /** Last thirty days, oldest first. */
   days: PlayDay[];
   today: number;
   last7: number;
@@ -139,6 +141,8 @@ export function splitSessionByLocalDay(startedAt: number, seconds: number): Map<
 
 /** Aggregates the session spans for one profile scope. */
 export function playActivityFor(scope: "all" | GameSource): PlayActivityData {
+  const cacheKey = `${scope}\0${S.libraryDataRev}\0${S.playtimeMap.size}\0${S.hiddenGames.size}`;
+  if (activityCache?.key === cacheKey) return activityCache.data;
   const today = startOfLocalDay(new Date());
   const days: PlayDay[] = [];
   const totals = new Map<string, number>();
@@ -206,7 +210,7 @@ export function playActivityFor(scope: "all" | GameSource): PlayActivityData {
   const topMonth = buildTopList(gameMonth);
   const top = topWeek.length > 0 ? topWeek : topMonth;
 
-  return {
+  const data: PlayActivityData = {
     days,
     today: days[days.length - 1]?.seconds ?? 0,
     last7,
@@ -218,6 +222,8 @@ export function playActivityFor(scope: "all" | GameSource): PlayActivityData {
     topWeek,
     topMonth,
   };
+  activityCache = { key: cacheKey, data };
+  return data;
 }
 
 function stat(label: string, seconds: number, highlight = false, delta = ""): string {
