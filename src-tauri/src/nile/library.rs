@@ -310,6 +310,10 @@ pub fn game_title(app: &AppHandle, id: &str) -> Option<String> {
 #[tauri::command]
 pub async fn nile_library(app: AppHandle, sync: bool) -> Result<Vec<NileGame>, String> {
     if sync {
+        // Nile rewrites the same library/config files an install is writing.
+        if super::transfers::install_in_flight() {
+            return Err("@t:dl.anotherActive".to_string());
+        }
         let out = cli::run(&app, &["library", "sync"], 300).await?;
         if !out.status.success() {
             return Err(cli::failure_message(&out));
