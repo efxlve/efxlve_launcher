@@ -18,6 +18,7 @@ import { discordPageVisible, hotkeyLabel, isValidHotkey, DEFAULT_OVERLAY_HOTKEY,
 import { appGetAutostart } from "../../core/window";
 import { render } from "../../core/render";
 import { isOffline } from "../../core/offline";
+import { loadSettingsSnapshot, saveSettingsSnapshot } from "../../core/settings-snapshot";
 import { ensureThemeCatalog, isThemeCatalogLoaded } from "../../core/themes";
 import { collectionGameCount, collectionGames } from "../../core/game-collections";
 import { canonicalGameTitle, rawOf, summaryOf } from "../../core/selectors";
@@ -2737,13 +2738,22 @@ export function refreshIgdbProxyProbe(): void {
  * The batch is cached for the session: re-entering Settings used to repeat the
  * whole 21-command read (install dirs, screenshot roots, cache size) even when
  * nothing had changed. Call with `force` after an external change.
+ *
+ * The last answer also lives in localStorage, so a restart paints the page from
+ * disk and skips the batch entirely while the snapshot is trusted.
  */
 const SETTINGS_FRESH_MS = 5 * 60_000;
-let settingsLoadedAt = 0;
+const SETTINGS_SNAPSHOT_TRUST_MS = 24 * 60 * 60_000;
+let settingsSnapshotAt = loadSettingsSnapshot();
+let settingsLoadedAt = settingsSnapshotAt;
 let settingsLoading = false;
 
 export async function loadSettingsView(force = false): Promise<void> {
-  const fresh = settingsLoadedAt > 0 && Date.now() - settingsLoadedAt < SETTINGS_FRESH_MS;
+  const snapshotFresh =
+    settingsSnapshotAt > 0 && Date.now() - settingsSnapshotAt < SETTINGS_SNAPSHOT_TRUST_MS;
+  const fresh =
+    snapshotFresh ||
+    (settingsLoadedAt > 0 && Date.now() - settingsLoadedAt < SETTINGS_FRESH_MS);
   if (isTauri && !settingsLoading && (force || !fresh)) {
     settingsLoading = true;
     try {
@@ -2814,6 +2824,10 @@ export async function loadSettingsView(force = false): Promise<void> {
   if (S.settingsSection === "controller") void loadControllerView(true);
   if (S.settingsSection === "launchers") void loadLaunchersView(true);
   if (S.settingsSection === "compat") void loadCompatView();
+  // Keep the disk copy in step with values changed elsewhere in the session.
+  const savedAt = Date.now();
+  saveSettingsSnapshot(savedAt);
+  settingsSnapshotAt = savedAt;
 }
 
 /**
