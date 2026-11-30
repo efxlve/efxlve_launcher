@@ -215,11 +215,15 @@ export async function loadAmazonSession(sync = false): Promise<void> {
     }
     setAmazonSummaries(S.amazonGames.map(amazonToLibraryItem));
     if (status.logged_in) {
-      void refreshAmazonUpdates();
-      // The cached list keeps startup fast; the live sync in the background is
-      // what brings in games claimed on Amazon since the last run.
-      if (sync) lastAmazonLibrarySync = Date.now();
-      else void syncAmazonLibraryInBackground();
+      if (sync) {
+        lastAmazonLibrarySync = Date.now();
+        void refreshAmazonUpdates();
+      } else {
+        // The cached list keeps startup fast; the live sync in the background
+        // is what brings in games claimed on Amazon since the last run. Both
+        // commands read Nile's config, so the sync waits for the version check.
+        void refreshAmazonUpdates().finally(() => void syncAmazonLibraryInBackground());
+      }
     }
   } catch {
     // Keep the last state.
