@@ -56,7 +56,14 @@ export function loadShotPreviewCache(now = Date.now()): void {
 }
 
 export function saveShotPreviewCache(now = Date.now()): void {
-  if (S.screenshotPreviewSrc.size === 0) return;
+  if (S.screenshotPreviewSrc.size === 0) {
+    try {
+      localStorage.removeItem(SHOT_PREVIEW_CACHE_KEY);
+    } catch {
+      // Storage is optional.
+    }
+    return;
+  }
   try {
     const previews: Array<[string, string]> = [];
     let bytes = 0;

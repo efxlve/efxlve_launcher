@@ -50,4 +50,14 @@ describe("shot preview cache", () => {
     expect(S.screenshotPreviewSrc.get("ok")).toBe(PREVIEW);
     expect(S.screenshotPreviewSrc.has("bad")).toBe(false);
   });
+
+  it("clears the stored cache when every preview is gone", () => {
+    S.screenshotPreviewSrc.set("C:\\Shots\\a.png", PREVIEW);
+    saveShotPreviewCache();
+    S.screenshotPreviewSrc.clear();
+
+    saveShotPreviewCache();
+
+    expect(localStorage.getItem(SHOT_PREVIEW_CACHE_KEY)).toBeNull();
+  });
 });
