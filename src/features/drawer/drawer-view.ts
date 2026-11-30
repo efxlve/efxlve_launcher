@@ -676,8 +676,10 @@ function moreMenuHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): s
   const open = S.isGameMoreMenuOpen;
   const companion = isCompanionApp(s.appName);
   // A custom entry has no storefront to open; its art comes from the same
-  // cover picker, so only the store row is dropped.
+  // cover picker, so only the store row is dropped. Amazon Games has no public
+  // product page either, so the row would be a dead click.
   const custom = s.appName.startsWith("custom::");
+  const amazon = s.appName.startsWith("amazon::");
   const storeTitle = t(
     s.appName.startsWith("gog::")
       ? "drawer.storeTitleGog"
@@ -690,7 +692,7 @@ function moreMenuHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): s
   const clientItem = companion
     ? `<button type="button" class="ctx-item" role="menuitem" data-act="companion-open" data-id="${esc(sourceOfKey(s.appName))}">${icon("gamepad-2", 15)} <span>${t("accounts.openClient")}</span></button>`
     : "";
-  const storeItem = custom
+  const storeItem = custom || amazon
     ? ""
     : `<button type="button" class="ctx-item" role="menuitem" data-act="epic-store-page" data-id="${esc(s.appName)}">${icon("external", 15)} <span>${storeTitle}</span></button>`;
   return `
