@@ -46,7 +46,8 @@ export function clearEpicAchievementMemory(): void {
  * from the previous one. `force` is for an account switch or a new store link,
  * where the old account's numbers must not be reused.
  */
-export function loadEpicAchSummaries(force = false, repaint = true): Promise<void> {  if (!isTauri) return Promise.resolve();
+export function loadEpicAchSummaries(force = false, repaint = true): Promise<void> {
+  if (!isTauri) return Promise.resolve();
   if (summariesInFlight) {
     if (!force) return summariesInFlight;
     return summariesInFlight.finally(() => loadEpicAchSummaries(true, repaint));
