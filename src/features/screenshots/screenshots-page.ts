@@ -125,16 +125,28 @@ export function visiblePageClips(): ClipItem[] {
   });
 }
 
-export function loadScreenshotsPage(force = false): void {
+/** One shared trailing paint for the scan and clip list, which finish together. */
+let repaintTimer = 0;
+
+function scheduleScreenshotsRepaint(): void {
+  if (S.view !== "screenshots") return;
+  if (repaintTimer) return;
+  repaintTimer = window.setTimeout(() => {
+    repaintTimer = 0;
+    repaintScreenshotsPage();
+  }, 350);
+}
+
+export function loadScreenshotsPage(force = false, paint = true): void {
   if (!isTauri) return;
   if (loading || (loadedOnce && !force)) return;
   loading = true;
   scanProgress = null;
   const id = ++scanId;
   armScanWatchdog(id);
-  // Paint the spinner before the scan starts: the first run decodes one
-  // thumbnail per capture, and an empty grid reads as "no media" until it ends.
-  queueMicrotask(repaintScreenshotsPage);
+  // The caller that is already painting this page has set `loading` before it
+  // builds its markup; a queued repaint would only re-create the same spinner.
+  if (paint) scheduleScreenshotsRepaint();
   void epicGetAllScreenshots(id)
     .then((items) => {
       // A newer scan owns the page now; this answer is stale.
@@ -161,7 +173,7 @@ export function loadScreenshotsPage(force = false): void {
     })
     .finally(() => {
       if (id !== scanId) return;
-      repaintScreenshotsPage();
+      scheduleScreenshotsRepaint();
     });
 }
 
@@ -191,7 +203,7 @@ function armScanWatchdog(id: number): void {
     // every later repaint start the same scan again, which is the endless
     // refresh itself. The refresh button is the retry.
     loadedOnce = true;
-    repaintScreenshotsPage();
+    scheduleScreenshotsRepaint();
   }, SCAN_SILENCE_MS);
 }
 
@@ -240,7 +252,7 @@ export function loadClips(): void {
     .catch(() => undefined)
     .finally(() => {
       clipsLoading = false;
-      repaintScreenshotsPage();
+      scheduleScreenshotsRepaint();
     });
 }
 
@@ -484,7 +496,7 @@ export function renderScreenshotsPage(): string {
   if (!isTauri) {
     return `<div class="page screenshots-page"><div class="info-box">${icon("info", 14)}<span>${t("task.desktopOnly")}</span></div></div>`;
   }
-  if (!loadedOnce) loadScreenshotsPage();
+  if (!loadedOnce) loadScreenshotsPage(false, false);
   if (!clipsLoaded) loadClips();
 
   const visibleShots = visiblePageShots();
