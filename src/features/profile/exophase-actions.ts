@@ -5,7 +5,7 @@
  * decides when a paint should ask for a read, and keeps the tab's state in S.
  */
 
-import { render } from "../../core/render";
+import { render, scheduleRender } from "../../core/render";
 import { S } from "../../core/state";
 import {
   exophaseGet,
@@ -34,7 +34,7 @@ export async function loadExophase(force = false): Promise<void> {
       S.exophaseEnabled = status.enabled;
       S.exophaseUsername = status.username;
       if (!status.configured) {
-        render();
+        scheduleRender();
         return;
       }
     } catch {
@@ -45,9 +45,12 @@ export async function loadExophase(force = false): Promise<void> {
   if (inFlight) return inFlight;
 
   const epoch = loadEpoch;
+  const hadData = Boolean(S.exophaseData);
   S.exophaseLoading = true;
   S.exophaseError = "";
-  render();
+  // The tab switch already painted. With a stale profile on screen, keep it
+  // until the read lands; only the first visit needs the skeleton.
+  if (!hadData) scheduleRender();
 
   inFlight = (async () => {
     try {
@@ -62,7 +65,7 @@ export async function loadExophase(force = false): Promise<void> {
       if (epoch === loadEpoch) {
         S.exophaseLoading = false;
         inFlight = null;
-        render();
+        scheduleRender();
       }
     }
   })();
