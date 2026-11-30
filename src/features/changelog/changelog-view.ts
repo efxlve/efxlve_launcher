@@ -30,6 +30,32 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
+    version: "0.1.82",
+    date: "2026-12-01",
+    added: [
+      {
+        en: "Xbox achievements split into the base game and its add-on packs, and a Mythic badge marks the set once every original achievement is unlocked.",
+        tr: "Xbox başarımları temel oyun ve ek paketleri olarak ayrılıyor; tüm özgün başarımlar açılınca Mythic rozeti seti işaretliyor.",
+      },
+      {
+        en: "The launcher warns when the Windows Xbox service that awards achievements is stopped and opens Services for you.",
+        tr: "Başarımları veren Windows Xbox hizmeti durdurulmuşsa başlatıcı uyarıyor ve Hizmetler'i sizin için açıyor.",
+      },
+    ],
+    improved: [
+      {
+        en: "The in-game overlay groups base game and add-on achievements, each group with its own progress bar and count.",
+        tr: "Oyun içi katman temel oyun ve ek paket başarımlarını grupluyor; her grubun kendi ilerleme çubuğu ve sayısı var.",
+      },
+    ],
+    fixed: [
+      {
+        en: "Games whose achievements come from the EOS log show their real progress on the cover instead of the bare set size.",
+        tr: "Başarımları EOS kaydından gelen oyunlar kapakta çıplak set sayısı yerine gerçek ilerlemeyi gösteriyor.",
+      },
+    ],
+  },
+  {
     version: "0.1.81",
     date: "2026-11-30",
     added: [
