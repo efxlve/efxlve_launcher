@@ -63,6 +63,7 @@ export async function removeSavedGogAccount(userId: string): Promise<void> {
       S.gogAccountId = null;
       S.gogPhase = "login";
       setGogSummaries([]);
+      clearGogQueue();
       await resetGogAccountCaches();
       void loadSharedLibrary();
     }

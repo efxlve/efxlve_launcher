@@ -223,6 +223,12 @@ export async function resetGogAccountCaches(): Promise<void> {
   clearAchievementSummaryCacheFor("gog::");
   S.gogDlcCache.clear();
   S.gogDlcLoading.clear();
+  // Cloud save lists and update flags belong to the account being replaced.
+  S.gogCloudCache.clear();
+  S.gogCloudLoading.clear();
+  S.gogCloudRestoring = null;
+  S.gogCloudUploading = null;
+  S.gogUpdates.clear();
 
   for (const key of [...S.playtimeMap.keys()]) {
     if (key.startsWith("gog::")) S.playtimeMap.delete(key);
