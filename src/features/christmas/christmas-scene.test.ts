@@ -29,7 +29,10 @@ describe("christmas theme stage", () => {
     expect(stage?.querySelector(".xmas-ground .xmas-fox")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-kid-left")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-kid-right")).not.toBeNull();
-    expect(stage?.querySelector(".xmas-tree-corner .xmas-star-group")).not.toBeNull();
+    const star = stage?.querySelector(".xmas-tree-corner .xmas-star-group");
+    expect(star).not.toBeNull();
+    expect(star?.getAttribute("transform")).toBeNull();
+    expect(star?.parentElement?.getAttribute("transform")).toBe("translate(114, 20)");
     expect(stage?.querySelectorAll(".xmas-tree-corner .xmas-tree-sparkle").length).toBe(0);
     expect(stage?.querySelectorAll(".xmas-tree-corner .xmas-tree-bauble").length).toBe(18);
   });

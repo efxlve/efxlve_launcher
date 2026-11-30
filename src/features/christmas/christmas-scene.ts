@@ -550,11 +550,13 @@ function buildTreeCornerSvg(): string {
     ${lightMarkup}
     ${ornamentMarkup}
 
-    <!-- Bethlehem Crown Star -->
-    <g class="xmas-star-group" transform="translate(114, 18)">
-      <circle cx="0" cy="0" r="15" fill="#ffd166" opacity="0.28"/>
-      <path d="M0,-13 L3.2,-4.2 L12.5,-3.8 L5.2,2 L7.8,11.2 L0,5.8 L-7.8,11.2 L-5.2,2 L-12.5,-3.8 L-3.2,-4.2 Z" fill="#ffd166" stroke="#fff4c4" stroke-width="0.9"/>
-      <path d="M0,-8 L1.8,-1.8 L8,0 L1.8,1.8 L0,8 L-1.8,1.8 L-8,0 L-1.8,-1.8 Z" fill="#fffaf0"/>
+    <!-- Bethlehem Crown Star (translate kept on outer wrapper so CSS breath transform never overrides it) -->
+    <g transform="translate(114, 20)">
+      <g class="xmas-star-group">
+        <circle cx="0" cy="0" r="15" fill="#ffd166" opacity="0.28"/>
+        <path d="M0,-13 L3.2,-4.2 L12.5,-3.8 L5.2,2 L7.8,11.2 L0,5.8 L-7.8,11.2 L-5.2,2 L-12.5,-3.8 L-3.2,-4.2 Z" fill="#ffd166" stroke="#fff4c4" stroke-width="0.9"/>
+        <path d="M0,-8 L1.8,-1.8 L8,0 L1.8,1.8 L0,8 L-1.8,1.8 L-8,0 L-1.8,-1.8 Z" fill="#fffaf0"/>
+      </g>
     </g>
 
     <!-- Gift Boxes Planted Inside Snowbank -->
