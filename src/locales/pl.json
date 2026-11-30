@@ -4702,5 +4702,7 @@
   "tips.media.body": "Zrób zrzut, nagraj klip, a potem edytuj i udostępnij go w galerii.",
   "tips.shortcutSearch": "Szukaj gier, stron i poleceń",
   "tips.shortcutBack": "Wstecz / dalej",
-  "tips.shortcutOverlay": "Nakładka w grze"
+  "tips.shortcutOverlay": "Nakładka w grze",
+  "tips.hint.libraryMenu": "Kliknij kartę gry prawym przyciskiem, aby dodać ją do kolekcji, ukryć lub wybrać własną okładkę.",
+  "tips.hint.downloads": "Serwer i limit prędkości pobierania ustawisz w Ustawieniach na górze tej strony."
 }

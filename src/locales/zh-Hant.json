@@ -4702,5 +4702,7 @@
   "tips.media.body": "截取畫面、錄製片段，然後在圖庫中編輯和分享。",
   "tips.shortcutSearch": "搜尋遊戲、頁面和命令",
   "tips.shortcutBack": "上一頁 / 下一頁",
-  "tips.shortcutOverlay": "遊戲內覆蓋層"
+  "tips.shortcutOverlay": "遊戲內覆蓋層",
+  "tips.hint.libraryMenu": "右鍵點擊遊戲卡片，即可加入收藏集、隱藏或選擇自己的封面。",
+  "tips.hint.downloads": "下載伺服器和速度限制可在頁面頂部的設定中變更。"
 }

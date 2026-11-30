@@ -4702,5 +4702,7 @@
   "tips.media.body": "Prends une capture, enregistre un clip, puis modifie-le et partage-le depuis la galerie.",
   "tips.shortcutSearch": "Rechercher jeux, pages et commandes",
   "tips.shortcutBack": "Retour / avancer",
-  "tips.shortcutOverlay": "Overlay en jeu"
+  "tips.shortcutOverlay": "Overlay en jeu",
+  "tips.hint.libraryMenu": "Clic droit sur une carte pour l'ajouter à une collection, la masquer ou choisir sa jaquette.",
+  "tips.hint.downloads": "Choisis le serveur et la limite de vitesse dans Paramètres, en haut de cette page."
 }

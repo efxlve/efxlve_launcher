@@ -4702,5 +4702,7 @@
   "tips.media.body": "Aufnahme machen, Clip aufnehmen, dann in der Galerie bearbeiten und teilen.",
   "tips.shortcutSearch": "Spiele, Seiten und Befehle suchen",
   "tips.shortcutBack": "Zurück / vor",
-  "tips.shortcutOverlay": "In-Game-Overlay"
+  "tips.shortcutOverlay": "In-Game-Overlay",
+  "tips.hint.libraryMenu": "Rechtsklick auf eine Spielkarte: zu einer Sammlung hinzufügen, ausblenden oder eigenes Cover wählen.",
+  "tips.hint.downloads": "Server und Tempolimit für Downloads änderst du über Einstellungen oben auf dieser Seite."
 }

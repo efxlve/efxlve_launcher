@@ -182,6 +182,7 @@ import { closeUnlocksModal, openUnlocksModal } from "../profile/profile-unlocks-
 import { closeChangelogModal, openChangelogModal } from "../changelog/changelog-view";
 import { closeBetaNotice, isBetaNoticeOpen, openBetaNotice } from "../beta-notice/beta-notice-view";
 import { skipStartPanel } from "../onboarding/start-panel";
+import { markTipSeen } from "../tips/contextual-hints";
 import { closeFeedback, createFeedbackReport, openFeedback, openFeedbackFolder, openFeedbackIssue } from "../feedback/feedback-view";
 import { closeAvatarModal, closeChangeNameModal, openAvatarFilePicker, openChangeNameModal, promptAvatarAction, removeCustomAvatar, saveProfileName } from "../profile/profile-avatar";
 
@@ -555,6 +556,15 @@ document.addEventListener("click", (e) => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
     }
+  } else if (act === "tip-hint-dismiss") {
+    markTipSeen(t.dataset.tip || "");
+    t.closest(".tip-hint")?.remove();
+  } else if (act === "tip-hint-open") {
+    markTipSeen(t.dataset.tip || "");
+    t.closest(".tip-hint")?.remove();
+    setView("tips");
+    pushNavHistory({ view: "tips" });
+    render();
   } else if (act === "changelog-backdrop") {
     if (targetEl === t) closeChangelogModal();
   } else if (act === "toggle-notifications") {

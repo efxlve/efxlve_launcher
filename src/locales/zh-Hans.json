@@ -4702,5 +4702,7 @@
   "tips.media.body": "截取画面、录制片段，然后在图库中编辑和分享。",
   "tips.shortcutSearch": "搜索游戏、页面和命令",
   "tips.shortcutBack": "后退 / 前进",
-  "tips.shortcutOverlay": "游戏内覆盖层"
+  "tips.shortcutOverlay": "游戏内覆盖层",
+  "tips.hint.libraryMenu": "右键点击游戏卡片，即可加入收藏集、隐藏或选择自己的封面。",
+  "tips.hint.downloads": "下载服务器和速度限制可在页面顶部的设置中更改。"
 }

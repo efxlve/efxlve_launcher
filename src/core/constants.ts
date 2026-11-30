@@ -198,6 +198,8 @@ export function normalizeCaseColorMode(raw: string | null | undefined): CaseColo
 export const SEPARATE_COPIES_KEY = "efxlve-separate-copies";
 /** First-run welcome panel: the user chose "Skip for now" on an empty library. */
 export const START_PANEL_SKIPPED_KEY = "efxlve-start-skipped";
+/** One-time contextual hint flags. The id follows the prefix. */
+export const TIP_HINT_PREFIX = "efxlve-tip-hint-";
 /** In-game overlay: Shift+Tab hotkey enabled, managed by the overlay settings tab. */
 export const OVERLAY_ENABLED_KEY = "efxlve-overlay-enabled";
 /** In-game overlay: the one-time game-start hint has been shown. */

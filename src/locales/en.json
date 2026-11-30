@@ -4702,5 +4702,7 @@
   "tips.media.body": "Capture a shot, record a clip, then edit and share it from the gallery.",
   "tips.shortcutSearch": "Search games, pages and commands",
   "tips.shortcutBack": "Back / forward",
-  "tips.shortcutOverlay": "In-game overlay"
+  "tips.shortcutOverlay": "In-game overlay",
+  "tips.hint.libraryMenu": "Right-click a game card to add it to a collection, hide it or pick your own cover.",
+  "tips.hint.downloads": "Pick a download server and a speed limit from Settings at the top of this page."
 }

@@ -26,6 +26,7 @@ import { steamDownloadLabel, steamDownloadWaiting } from "../library/steam-libra
 import { gogQueuedInstalls } from "./gog-queue";
 import { ubiClientDownloads } from "../../companion";
 import { scheduleRender } from "../../core/render";
+import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
 
 const ubiClientKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
@@ -771,6 +772,7 @@ export function renderDownloads(): string {
           <button class="btn ghost" data-act="open-storage-manager">${icon("hard-drive", 14)} ${t("storage.open")}</button>
         </div>
       </div>
+      ${tipHintSeen("downloads-queue") ? "" : contextHintHtml("downloads-queue", t("tips.hint.downloads"))}
       ${active ? renderActiveCard(active) : steamCardGame ? renderSteamActiveCard(steamCardGame) : idle}
       ${resumableRows ? section(t("downloads.resumableTitle"), resumable.length, resumableRows) : ""}
       ${allQueueRows ? section(t("dl.queueTitle"), queueCount, allQueueRows) : ""}

@@ -4702,5 +4702,7 @@
   "tips.media.body": "Görüntü al, klip kaydet; galeride düzenle ve paylaş.",
   "tips.shortcutSearch": "Oyun, sayfa ve komut ara",
   "tips.shortcutBack": "Geri / ileri",
-  "tips.shortcutOverlay": "Oyun içi overlay"
+  "tips.shortcutOverlay": "Oyun içi overlay",
+  "tips.hint.libraryMenu": "Karta sağ tıkla: koleksiyona ekle, gizle veya kendi kapağını seç.",
+  "tips.hint.downloads": "İndirme sunucusunu ve hız sınırını sayfa başındaki Ayarlar'dan değiştir."
 }

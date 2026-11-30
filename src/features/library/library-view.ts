@@ -23,6 +23,7 @@ import { IMAGE_COVER_WIDTH, primeCachedImages, warmImages } from "../../core/pic
 import { isSmartCollection, smartCollection } from "./smart-collections";
 import { storeLogo } from "../store/store-logos";
 import { startPanelHtml, startPanelSkipped } from "../onboarding/start-panel";
+import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
 import { STORE_LABELS } from "../store/store-view";
 import { S, applyTabSort } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -1744,6 +1745,7 @@ export function renderEpic(): string {
     <div class="page lib-page">
       ${libraryHeader(tools, filters)}
       ${S.epicSyncNote ? `<p class="page-sub" id="lib-sync-note">${esc(S.epicSyncNote)}</p>` : ""}
+      ${hasGames && !tipHintSeen("library-card-menu") ? contextHintHtml("library-card-menu", t("tips.hint.libraryMenu")) : ""}
       <div id="lib-results">${renderEpicItems()}</div>
     </div>`;
 }

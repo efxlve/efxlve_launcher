@@ -4702,5 +4702,7 @@
   "tips.media.body": "スクリーンショットを撮影し、クリップを録画。ギャラリーで編集して共有できます。",
   "tips.shortcutSearch": "ゲーム、ページ、コマンドを検索",
   "tips.shortcutBack": "戻る / 進む",
-  "tips.shortcutOverlay": "ゲーム内オーバーレイ"
+  "tips.shortcutOverlay": "ゲーム内オーバーレイ",
+  "tips.hint.libraryMenu": "ゲームカードを右クリックすると、コレクションへの追加、非表示、カバーの変更ができます。",
+  "tips.hint.downloads": "ダウンロードのサーバーと速度制限は、このページ上部の設定から変更できます。"
 }
