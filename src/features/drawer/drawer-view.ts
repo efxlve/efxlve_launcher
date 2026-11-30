@@ -2906,6 +2906,9 @@ async function storeDefinitionAchievements(
     applyEosLogUnlocks(definitions, logUnlocks);
     if (log.logPath || Object.keys(logUnlocks).length > 0) {
       eosLogSource.set(appName, title);
+      // The log is this title's only progress source. Without the flag the
+      // cover keeps showing the bare set size while the page shows the count.
+      definitions.progress_known = true;
     }
   }
   return definitions;
@@ -2995,19 +2998,26 @@ async function refreshEosLogUnlocks(appName: string, title: string): Promise<voi
   const log = await epicEosLogUnlocks(appName, title).catch(() => null);
   const data = S.loadedAchievements.get(appName);
   if (!log || !data || data.data_source !== "definitions") return;
+  const known = data.progress_known !== false;
+  const source = Boolean(log.logPath || Object.keys(log.unlocks).length > 0);
+  if (source) data.progress_known = true;
   const added = applyEosLogUnlocks(data, log.unlocks);
-  if (added === 0) return;
+  // A log source that just appeared turns a metadata-only page into a known
+  // count, even before the first unlock; repaint the card for it once.
+  if (added === 0 && (known || !source)) return;
   applyAchievementEdits(appName, data);
   storeAchievementAnswer(appName, data);
-  recordAchievementUnlocks(appName, data, {
-    game: summaryOf(appName)?.title || appName,
-    store: sourceOfKey(appName),
-  });
+  if (added > 0) {
+    recordAchievementUnlocks(appName, data, {
+      game: summaryOf(appName)?.title || appName,
+      store: sourceOfKey(appName),
+    });
+    checkAndEmitNewStoreUnlocks(appName);
+    recordSessionSummary(appName, { unlocked: added, at: Date.now() });
+  }
   const summary = achievementSummaryFrom(appName, data);
   rememberAchievementSummary(appName, stripAchievementEdits(appName, summary));
   refreshAchievementSummary(appName);
-  checkAndEmitNewStoreUnlocks(appName);
-  recordSessionSummary(appName, { unlocked: added, at: Date.now() });
 }
 
 /** Starts the native watcher for a running store game with an emulator file. */
