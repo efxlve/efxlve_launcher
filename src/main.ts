@@ -131,6 +131,8 @@ if (discordPageVisible()) {
 }
 
 let lastRenderedView: View | null = null;
+/** Last profile markup; an identical paint keeps its DOM and image decodes. */
+let lastProfileHtml: string | null = null;
 viewEl.addEventListener("animationend", (e) => {
   if (e.target instanceof HTMLElement && e.target.parentElement === viewEl) viewEl.classList.remove("view-enter");
 });
@@ -185,6 +187,8 @@ function render(): void {
   viewEl.classList.remove("view-enter");
   if (S.view !== lastRenderedView) {
     lastRenderedView = S.view;
+    // A page that is not on screen has no DOM to reuse on return.
+    lastProfileHtml = null;
     viewEl.classList.add("view-enter");
     viewEl.scrollTop = 0;
     // Cards and dropdowns do not survive a page change: on the storefront and
@@ -226,7 +230,7 @@ function render(): void {
   // A full rebuild replaces the tab strip; keep its horizontal position.
   const libStripScroll =
     S.view === "library" ? document.querySelector<HTMLElement>(".lib-filters")?.scrollLeft ?? 0 : 0;
-  viewEl.innerHTML =
+  const pageHtml =
     S.view === "library" ? renderEpic()
     : S.view === "downloads" ? renderDownloads()
     : S.view === "profile" ? renderProfile()
@@ -237,6 +241,15 @@ function render(): void {
     : S.view === "screenshots" ? renderScreenshotsPage()
     : S.view === "tips" ? renderTipsPage()
     : renderSettings();
+  // The profile repaints from data that arrives in waves. When the generated
+  // page is byte-identical, keeping the current DOM avoids re-decoding every
+  // cover and dropping the reader's scroll position for no visible change.
+  if (S.view === "profile" && pageHtml === lastProfileHtml) {
+    // Keep the existing nodes; the chrome below still refreshes.
+  } else {
+    viewEl.innerHTML = pageHtml;
+    if (S.view === "profile") lastProfileHtml = pageHtml;
+  }
   if (S.view === "library") {
     setupLibScrollObserver();
     window.dispatchEvent(new CustomEvent(LIBRARY_RESULTS_EVENT));
