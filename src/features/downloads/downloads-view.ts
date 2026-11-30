@@ -752,7 +752,7 @@ export function renderDownloads(): string {
       return `<div class="row">
         <div class="row-main">
           <div class="row-title">${esc(job.name || job.id)}</div>
-          <div class="row-meta tabular-nums">${meta}</div>
+          <div class="row-meta tabular-nums" data-ea-content-meta="${esc(job.id)}">${meta}</div>
           <div class="progress"><span data-ea-content-page-bar="${esc(job.id)}" style="width:${pct}%"></span></div>
         </div>
         <div class="row-actions">

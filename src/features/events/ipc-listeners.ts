@@ -618,14 +618,31 @@ export async function initApp(hooks: {
         : progress.totalBytes > 0
           ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100))
           : 0;
+      let patched = false;
       for (const selector of [
         `[data-ea-content-bar="${progress.id}"]`,
         `[data-ea-content-page-bar="${progress.id}"]`,
       ]) {
         const bar = document.querySelector<HTMLElement>(selector);
-        if (bar) bar.style.width = `${pct}%`;
+        if (bar) {
+          bar.style.width = `${pct}%`;
+          patched = true;
+        }
       }
-      hooks.scheduleRender();
+      // The row's byte counter changes every tick too; patching it here keeps
+      // the whole page from rebuilding once a second while a transfer runs.
+      const meta = document.querySelector<HTMLElement>(
+        `[data-ea-content-meta="${progress.id}"]`,
+      );
+      if (meta) {
+        meta.textContent =
+          progress.phase === "touchup"
+            ? t("ea.installing")
+            : `${fmtBytes(progress.doneBytes)} / ${fmtBytes(progress.totalBytes)}`;
+        patched = true;
+      }
+      if (row && S.view === "library") patchLibraryCardDom(row.key);
+      if (!patched) hooks.scheduleRender();
     });
 
     listenLater<{ id: string; name: string; touchupError?: string }>("ea-content-done", (event) => {
