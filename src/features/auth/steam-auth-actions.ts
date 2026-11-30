@@ -8,6 +8,7 @@
 
 import { isTauri } from "../../core/constants";
 import { loadEpicAchSummaries } from "../../core/achievement-summaries";
+import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -64,11 +65,14 @@ function paintIfChanged(status: SteamLoginStatus): void {
 
 /** Applies a backend status to the Steam card state machine. */
 export function applySteamStatus(status: SteamLoginStatus, paint = true): void {
+  const wasSignedIn = S.steamAuth?.state === "signed_in";
   S.steamAuth = status;
   if (status.state === "signed_in") {
     stopSteamPoll();
     S.steamAuthStep = "signed_in";
     S.steamAuthBusy = false;
+    // A different Steam player's answer must not leak through the overlay.
+    if (!wasSignedIn) clearAchievementAnswer();
   } else if (status.state === "code") {
     if (S.steamAuthStep !== "qr") S.steamAuthStep = "code";
   } else if (status.state === "confirm") {
@@ -304,6 +308,7 @@ export async function logoutSteam(): Promise<void> {
   S.steamAuthStep = "idle";
   S.steamAuthUser = "";
   S.steamOwnedCount = 0;
+  clearAchievementAnswer();
   resetProfileAchievementPrefetch();
   void loadSavedSteamAccounts();
   void loadSteamLibrary(true);

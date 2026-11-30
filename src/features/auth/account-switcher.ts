@@ -9,6 +9,7 @@ import { toast } from "../../core/toast";
 import { S } from "../../core/state";
 import { render } from "../../core/render";
 import { clearProfileSnapshot } from "../../core/profile-snapshot";
+import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { pruneRecent } from "../../core/recent";
 import { localizeMessage, t } from "../../i18n";
 import {
@@ -86,6 +87,7 @@ export async function switchAccount(accountId: string): Promise<void> {
     clearProfileSnapshot();
     invalidatePlayerProfileLoad();
     clearEpicAchievementMemory();
+    clearAchievementAnswer();
     S.availableUpdates.clear();
     clearEpicAchievementSummaryCache();
     clearEpicPlaytimesInMemory();

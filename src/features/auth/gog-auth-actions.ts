@@ -32,6 +32,7 @@ import { epicGetPlaytimes } from "../../epic";
 import { loadEpicResumableDownloads } from "../../core/epic-actions";
 import { advanceGogQueue, clearGogQueue } from "../downloads/gog-queue";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
+import { clearAchievementAnswer } from "../../core/achievement-answer";
 
 /** Clean extraction of code from input, whether pasted as raw code or full redirect URL. */
 export function extractGogAuthCode(raw: string): string {
@@ -221,6 +222,8 @@ export async function resetGogAccountCaches(): Promise<void> {
     }
   }
   clearAchievementSummaryCacheFor("gog::");
+  // The overlay's one-slot answer may describe the GOG account that just left.
+  clearAchievementAnswer();
   S.gogDlcCache.clear();
   S.gogDlcLoading.clear();
   // Cloud save lists and update flags belong to the account being replaced.

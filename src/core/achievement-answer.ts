@@ -58,3 +58,12 @@ export function loadAchievementAnswer(appName: string): EpicAchievementsData | n
     return null;
   }
 }
+
+/** Drops the shared answer when the account behind it changes. */
+export function clearAchievementAnswer(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage unavailable: there is nothing to clear.
+  }
+}

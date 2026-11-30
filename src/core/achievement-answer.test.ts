@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { EpicAchievementsData } from "../epic-commands";
-import { loadAchievementAnswer, storeAchievementAnswer } from "./achievement-answer";
+import { clearAchievementAnswer, loadAchievementAnswer, storeAchievementAnswer } from "./achievement-answer";
 
 function answer(name: string): EpicAchievementsData {
   return {
@@ -39,6 +39,12 @@ describe("shared achievement answer", () => {
 
   it("keeps an empty answer out of the slot", () => {
     storeAchievementAnswer("epic::One", { ...answer("first"), achievements: [] });
+    expect(loadAchievementAnswer("epic::One")).toBeNull();
+  });
+
+  it("drops the slot when the account changes", () => {
+    storeAchievementAnswer("epic::One", answer("first"));
+    clearAchievementAnswer();
     expect(loadAchievementAnswer("epic::One")).toBeNull();
   });
 });

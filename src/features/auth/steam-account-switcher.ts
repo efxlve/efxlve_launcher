@@ -7,6 +7,7 @@
 
 import { render, scheduleRender } from "../../core/render";
 import { loadEpicAchSummaries } from "../../core/achievement-summaries";
+import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
@@ -40,6 +41,7 @@ export async function switchSteamAccount(steamId: string): Promise<void> {
     // The owned library and every achievement answer belong to the active
     // account; the previous player's trophies must not survive the switch.
     resetProfileAchievementPrefetch();
+    clearAchievementAnswer();
     void loadSteamLibrary(true).then(() => loadEpicAchSummaries(true));
   } catch (e) {
     toast(String(e), "err");

@@ -20,6 +20,7 @@ import { toast } from "../../core/toast";
 import type { LibraryItem } from "../../core/types";
 import { localizeMessage, t } from "../../i18n";
 import { noteDownloadInterrupted } from "../downloads/finish-action";
+import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../downloads/amazon-queue";
 import { stopSpeedChartTimer } from "../downloads/downloads-view";
 import { pushNotification } from "../notifications/notifications";
@@ -270,6 +271,8 @@ export async function switchAmazonAccount(userId: string): Promise<void> {
     S.amazonProgress.clear();
     // Queued installs belong to the account that queued them.
     clearAmazonQueue();
+    // The shared achievement answer may belong to the previous account.
+    clearAchievementAnswer();
     // The next load must sync the newly active account's library.
     lastAmazonLibrarySync = 0;
     setAmazonSummaries([]);
@@ -424,6 +427,7 @@ export async function amazonLogoutAction(): Promise<void> {
   S.amazonAccountsAddMode = false;
   S.amazonProgress.clear();
   clearAmazonQueue();
+  clearAchievementAnswer();
   lastAmazonLibrarySync = 0;
   await loadAmazonSession(false);
 }
