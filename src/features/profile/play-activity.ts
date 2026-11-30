@@ -141,9 +141,9 @@ export function splitSessionByLocalDay(startedAt: number, seconds: number): Map<
 
 /** Aggregates the session spans for one profile scope. */
 export function playActivityFor(scope: "all" | GameSource): PlayActivityData {
-  const cacheKey = `${scope}\0${S.libraryDataRev}\0${S.playtimeMap.size}\0${S.hiddenGames.size}`;
-  if (activityCache?.key === cacheKey) return activityCache.data;
   const today = startOfLocalDay(new Date());
+  const cacheKey = `${scope}\0${S.libraryDataRev}\0${S.playtimeMap.size}\0${S.hiddenGames.size}\0${today.getTime()}`;
+  if (activityCache?.key === cacheKey) return activityCache.data;
   const days: PlayDay[] = [];
   const totals = new Map<string, number>();
   const dayGames = new Map<string, Map<string, number>>();
