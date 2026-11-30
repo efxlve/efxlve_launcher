@@ -65,6 +65,51 @@ interface BreathPuff {
   maxAge: number;
 }
 
+interface FlyingSnowball {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  flightTime: number;
+  targetX: number;
+  targetY: number;
+  outcome: "dodge" | "hit" | "fort";
+  fromSide: 0 | 1;
+}
+
+interface SnowBurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  age: number;
+  maxAge: number;
+}
+
+interface SnowKidActor {
+  el: HTMLElement | null;
+  bodyEl: SVGElement | null;
+  headEl: SVGElement | null;
+  armThrowEl: SVGElement | null;
+  armFrontEl: SVGElement | null;
+  handBallEl: SVGElement | null;
+  side: "left" | "right";
+  x: number;
+}
+
+interface SnowfightState {
+  kids: [SnowKidActor, SnowKidActor] | null;
+  activeThrower: 0 | 1;
+  phase: "scoop" | "windup" | "flight" | "react";
+  timer: number;
+  duration: number;
+  outcome: "dodge" | "hit" | "fort";
+  snowball: FlyingSnowball | null;
+  trailTimer: number;
+}
+
 interface CritterActor {
   el: HTMLElement | null;
   headEl: SVGElement | null;
@@ -124,8 +169,19 @@ let particles: SnowParticle[] = [];
 let sparkles: SparkleGlint[] = [];
 let tracks: SnowTrack[] = [];
 let puffs: BreathPuff[] = [];
+let burstParticles: SnowBurstParticle[] = [];
 let reindeer: CritterActor | null = null;
 let fox: CritterActor | null = null;
+let snowfight: SnowfightState = {
+  kids: null,
+  activeThrower: 0,
+  phase: "scoop",
+  timer: 0,
+  duration: 0.85,
+  outcome: "dodge",
+  snowball: null,
+  trailTimer: 0,
+};
 
 let initialized = false;
 let observer: MutationObserver | null = null;
@@ -501,14 +557,6 @@ function buildTreeCornerSvg(): string {
       <path d="M0,-8 L1.8,-1.8 L8,0 L1.8,1.8 L0,8 L-1.8,1.8 L-8,0 L-1.8,-1.8 Z" fill="#fffaf0"/>
     </g>
 
-    <!-- Rising Golden Starlight Motes -->
-    <g fill="#ffe8ad">
-      <path class="xmas-tree-sparkle" data-phase="0" d="M88,36 L89.5,40 L93.5,41.5 L89.5,43 L88,47 L86.5,43 L82.5,41.5 L86.5,40 Z"/>
-      <path class="xmas-tree-sparkle" data-phase="1" d="M142,40 L143.3,43.5 L146.8,44.8 L143.3,46.1 L142,49.6 L140.7,46.1 L137.2,44.8 L140.7,43.5 Z"/>
-      <path class="xmas-tree-sparkle" data-phase="2" d="M62,96 L63.2,99 L66.2,100.2 L63.2,101.4 L62,104.4 L60.8,101.4 L57.8,100.2 L60.8,99 Z"/>
-      <path class="xmas-tree-sparkle" data-phase="0" d="M168,106 L169.2,109 L172.2,110.2 L169.2,111.4 L168,114.4 L166.8,111.4 L163.8,110.2 L166.8,109 Z"/>
-    </g>
-
     <!-- Gift Boxes Planted Inside Snowbank -->
     <g transform="translate(26, 204)">
       <rect x="2" y="7" width="32" height="26" rx="2.5" fill="#b51a28" stroke="#850e19" stroke-width="1"/>
@@ -671,6 +719,207 @@ function buildFoxSvg(): string {
       <circle cx="41.5" cy="17.2" r="1.15" fill="#18222d"/>
       <circle cx="41.9" cy="16.8" r="0.38" fill="#ffffff"/>
       <circle cx="49.5" cy="18.6" r="1.35" fill="#18222d"/>
+    </g>
+  </svg>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Detailed Snowball-Fight Kids SVG (Left Red Parka & Right Teal Parka)*/
+/* ------------------------------------------------------------------ */
+
+function buildSnowKidSvg(side: "left" | "right"): string {
+  if (side === "left") {
+    return `<svg class="xmas-critter-svg" viewBox="0 0 76 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="xmKidRedCoat" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#eb3b4b"/>
+          <stop offset="55%" stop-color="#c92232"/>
+          <stop offset="100%" stop-color="#8f121e"/>
+        </linearGradient>
+        <radialGradient id="xmSnowballGrad" cx="35%" cy="30%" r="65%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="70%" stop-color="#e3f3fc"/>
+          <stop offset="100%" stop-color="#a8d4ee"/>
+        </radialGradient>
+      </defs>
+
+      <!-- Mini Snow Fort & Stacked Spare Snowballs (in front of Kid A) -->
+      <g>
+        <path d="M47,68 C50,57 59,53 67,56 C72,58 74,64 74,68 Z" fill="#e6f5fd" stroke="#b6d9ee" stroke-width="0.8"/>
+        <path d="M51,58 C57,54.5 64,55.5 69,58" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+        <circle cx="52" cy="64" r="3.4" fill="url(#xmSnowballGrad)"/>
+        <circle cx="58.5" cy="64.5" r="3.3" fill="url(#xmSnowballGrad)"/>
+        <circle cx="55.2" cy="59.4" r="3.2" fill="url(#xmSnowballGrad)"/>
+      </g>
+
+      <!-- Snow Boots & Navy Snow Pants -->
+      <g>
+        <path d="M24,51 L23,62 L29.5,62 L30.5,51 Z" fill="#1e3a5f"/>
+        <path d="M32.5,51 L33.5,62 L40,62 L39,51 Z" fill="#244773"/>
+        <!-- Fleece Boot Cuffs -->
+        <rect x="22" y="59.5" width="8" height="3" rx="1.2" fill="#f5efe6"/>
+        <rect x="33" y="59.5" width="8" height="3" rx="1.2" fill="#f5efe6"/>
+        <!-- Sturdy Winter Boots -->
+        <path d="M21.5,62 L29.5,62 L31.5,66.5 L21.5,66.5 Z" fill="#542e16"/>
+        <path d="M33,62 L41,62 L43,66.5 L33,66.5 Z" fill="#63361a"/>
+        <rect x="21" y="65.5" width="11" height="2.2" rx="1" fill="#261409"/>
+        <rect x="32.5" y="65.5" width="11" height="2.2" rx="1" fill="#261409"/>
+      </g>
+
+      <!-- Articulated Upper Body (Leans for scoop, windup, throw & dodge) -->
+      <g data-part="body">
+        <!-- Far / Front Balance Arm -->
+        <g data-part="arm-front">
+          <path d="M37,36 L44,44 L41.5,46.5 L34.5,39 Z" fill="#a81927"/>
+          <circle cx="43.5" cy="46" r="3.1" fill="#f5be49" stroke="#c28212" stroke-width="0.6"/>
+          <circle cx="45" cy="44.8" r="1.3" fill="#f5be49"/>
+        </g>
+
+        <!-- Quilted Holly Red Parka -->
+        <path d="M22,34 C22,31 41,31 41,34 L43.5,51.5 C43.5,53.5 20.5,53.5 20.5,51.5 Z" fill="url(#xmKidRedCoat)"/>
+        <!-- Puffer Seam Lines & Fur Trim Hem -->
+        <path d="M22.5,40.5 Q32,42 41.5,40.5" stroke="#850e19" stroke-width="0.9" opacity="0.55"/>
+        <path d="M21.5,46 Q32,47.5 42.5,46" stroke="#850e19" stroke-width="0.9" opacity="0.55"/>
+        <path d="M20,51.2 Q32,53.2 44,51.2 L44.4,54 Q32,56 19.6,54 Z" fill="#f5efe6"/>
+        <!-- Wooden Toggle Buttons -->
+        <rect x="34.5" y="38.5" width="3.2" height="1.5" rx="0.7" fill="#d4a238"/>
+        <rect x="34.5" y="44" width="3.2" height="1.5" rx="0.7" fill="#d4a238"/>
+
+        <!-- Striped Winter Scarf & Fluttering Tail -->
+        <path class="xmas-scarf-tail" d="M25,33 L15,39 L17.5,43 L27,36 Z" fill="#1f8e52"/>
+        <path class="xmas-scarf-tail" d="M19,36.5 L21.5,40.5" stroke="#ffd166" stroke-width="1.6"/>
+        <path d="M24,31.5 C29,34.5 36,34.5 40,31.5 L39.5,35.5 C35.5,37.5 28.5,37.5 24.5,35.5 Z" fill="#299c5e" stroke="#135c35" stroke-width="0.6"/>
+        <path d="M28,33 L28.5,36.2 M34.5,33 L34,36.2" stroke="#ffd166" stroke-width="1.4"/>
+
+        <!-- Head, Face & Knit Pom-Pom Beanie -->
+        <g data-part="head">
+          <!-- Hood Fur Collar -->
+          <ellipse cx="32.5" cy="31" rx="8.5" ry="3.2" fill="#f5efe6"/>
+          <!-- Face -->
+          <circle cx="33" cy="24.5" r="8.2" fill="#f9d4b8"/>
+          <!-- Ear -->
+          <circle cx="25.4" cy="25" r="2" fill="#f2c19f"/>
+          <!-- Rosy Cheek, Bright Eye & Smile -->
+          <ellipse cx="36.2" cy="26.8" rx="2.1" ry="1.3" fill="#ff7d8d" opacity="0.62"/>
+          <circle cx="36.8" cy="23.8" r="1.25" fill="#1b1411"/>
+          <circle cx="37.2" cy="23.4" r="0.42" fill="#ffffff"/>
+          <path d="M35.5,28.4 Q37.8,29.8 39.5,28.1" stroke="#7c382c" stroke-width="1.1" stroke-linecap="round"/>
+
+          <!-- Red Knit Beanie + Gold Ribbed Cuff + Fluffy White Pom-Pom -->
+          <path d="M23.5,21.5 C24,14 28.5,11 33,11 C38,11 41.5,14.5 42,21.5 Z" fill="#c92232"/>
+          <path d="M23,20 C28,18.2 37.5,18.2 42.5,20 L42.2,23.2 C37.5,21.5 28,21.5 23.3,23.2 Z" fill="#f5be49" stroke="#b97c10" stroke-width="0.6"/>
+          <path d="M27,19.4 L27,22.4 M31,19.1 L31,22.1 M35,19.1 L35,22.1 M39,19.4 L39,22.4" stroke="#d49419" stroke-width="0.9"/>
+          <!-- Pom-Pom -->
+          <circle cx="31.5" cy="10.2" r="3.6" fill="#ffffff"/>
+          <circle cx="30.5" cy="9.4" r="2.2" fill="#f0f8ff"/>
+        </g>
+
+        <!-- Throwing Arm (points straight down from shoulder (27,36) -> rotated in JS) -->
+        <g data-part="arm-throw">
+          <path d="M24.2,35.5 L29.8,35.5 L29.5,47.5 L24.5,47.5 Z" fill="#d92638"/>
+          <rect x="24" y="45.8" width="6" height="2.4" rx="1" fill="#f5efe6"/>
+          <!-- Knit Mitten -->
+          <circle cx="27" cy="49.8" r="3.3" fill="#f5be49" stroke="#b97c10" stroke-width="0.6"/>
+          <circle cx="29.4" cy="48.8" r="1.35" fill="#f5be49"/>
+          <!-- Snowball Held in Hand -->
+          <circle data-part="hand-ball" cx="27.8" cy="52" r="4.1" fill="url(#xmSnowballGrad)" stroke="#bfe2f6" stroke-width="0.5"/>
+        </g>
+      </g>
+    </svg>`;
+  }
+
+  return `<svg class="xmas-critter-svg" viewBox="0 0 76 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="xmKidTealCoat" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#22a699"/>
+        <stop offset="55%" stop-color="#157f74"/>
+        <stop offset="100%" stop-color="#0d524b"/>
+      </linearGradient>
+      <radialGradient id="xmSnowballGradR" cx="35%" cy="30%" r="65%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="70%" stop-color="#e3f3fc"/>
+        <stop offset="100%" stop-color="#a8d4ee"/>
+      </radialGradient>
+    </defs>
+
+    <!-- Mini Snow Fort & Stacked Spare Snowballs (in front of Kid B) -->
+    <g>
+      <path d="M2,68 C2,62 5,57 10,55.5 C18,53 26,57 29,68 Z" fill="#e6f5fd" stroke="#b6d9ee" stroke-width="0.8"/>
+      <path d="M7,58 C12,55.5 19,54.5 25,58" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+      <circle cx="17.5" cy="64.5" r="3.3" fill="url(#xmSnowballGradR)"/>
+      <circle cx="24" cy="64" r="3.4" fill="url(#xmSnowballGradR)"/>
+      <circle cx="20.8" cy="59.4" r="3.2" fill="url(#xmSnowballGradR)"/>
+    </g>
+
+    <!-- Snow Boots & Charcoal Snow Pants -->
+    <g>
+      <path d="M37,51 L36,62 L42.5,62 L43.5,51 Z" fill="#2c3d4f"/>
+      <path d="M45.5,51 L46.5,62 L53,62 L52,51 Z" fill="#233140"/>
+      <!-- Fleece Boot Cuffs -->
+      <rect x="35" y="59.5" width="8" height="3" rx="1.2" fill="#f5efe6"/>
+      <rect x="46" y="59.5" width="8" height="3" rx="1.2" fill="#f5efe6"/>
+      <!-- Crimson-Trimmed Winter Boots -->
+      <path d="M35,62 L43,62 L43,66.5 L33,66.5 Z" fill="#7c222b"/>
+      <path d="M46.5,62 L54.5,62 L54.5,66.5 L44.5,66.5 Z" fill="#631b22"/>
+      <rect x="32.5" y="65.5" width="11" height="2.2" rx="1" fill="#261409"/>
+      <rect x="44" y="65.5" width="11" height="2.2" rx="1" fill="#261409"/>
+    </g>
+
+    <!-- Articulated Upper Body -->
+    <g data-part="body">
+      <!-- Far / Front Balance Arm -->
+      <g data-part="arm-front">
+        <path d="M39,36 L32,44 L34.5,46.5 L41.5,39 Z" fill="#106158"/>
+        <circle cx="32.5" cy="46" r="3.1" fill="#d92638" stroke="#96131f" stroke-width="0.6"/>
+        <circle cx="31" cy="44.8" r="1.3" fill="#d92638"/>
+      </g>
+
+      <!-- Quilted Nordic Emerald-Teal Parka -->
+      <path d="M35,34 C35,31 54,31 54,34 L55.5,51.5 C55.5,53.5 32.5,53.5 32.5,51.5 Z" fill="url(#xmKidTealCoat)"/>
+      <path d="M34.5,40.5 Q44,42 53.5,40.5" stroke="#093b36" stroke-width="0.9" opacity="0.55"/>
+      <path d="M33.5,46 Q44,47.5 54.5,46" stroke="#093b36" stroke-width="0.9" opacity="0.55"/>
+      <path d="M32,51.2 Q44,53.2 56,51.2 L56.4,54 Q44,56 31.6,54 Z" fill="#f5efe6"/>
+      <!-- Gold Zipper Pull -->
+      <line x1="39.5" y1="35" x2="39.5" y2="51" stroke="#f5be49" stroke-width="1.1"/>
+
+      <!-- Warm Mustard-Gold Scarf & Fluttering Tail -->
+      <path class="xmas-scarf-tail" d="M51,33 L61,39 L58.5,43 L49,36 Z" fill="#f5be49"/>
+      <path class="xmas-scarf-tail" d="M55,36 L53,40" stroke="#c92232" stroke-width="1.6"/>
+      <path d="M36,31.5 C40,34.5 47,34.5 52,31.5 L51.5,35.5 C47.5,37.5 40.5,37.5 36.5,35.5 Z" fill="#f5be49" stroke="#b97c10" stroke-width="0.6"/>
+      <path d="M41.5,33 L42,36.2 M47.5,33 L47,36.2" stroke="#c92232" stroke-width="1.4"/>
+
+      <!-- Head, Face & Earflap Knit Hat -->
+      <g data-part="head">
+        <ellipse cx="43.5" cy="31" rx="8.5" ry="3.2" fill="#f5efe6"/>
+        <circle cx="43" cy="24.5" r="8.2" fill="#f6cca9"/>
+        <circle cx="50.6" cy="25" r="2" fill="#eab78e"/>
+        <!-- Rosy Cheek, Eye & Cheerful Smile -->
+        <ellipse cx="39.8" cy="26.8" rx="2.1" ry="1.3" fill="#ff7d8d" opacity="0.62"/>
+        <circle cx="39.2" cy="23.8" r="1.25" fill="#1b1411"/>
+        <circle cx="38.8" cy="23.4" r="0.42" fill="#ffffff"/>
+        <path d="M36.5,28.1 Q38.2,29.8 40.5,28.4" stroke="#7c382c" stroke-width="1.1" stroke-linecap="round"/>
+
+        <!-- Crimson & Cream Striped Knit Hat with Cozy Earflap -->
+        <path d="M34,21.5 C34.5,14.5 38,11 43,11 C47.5,11 52,14 52.5,21.5 Z" fill="#c92232"/>
+        <path d="M34.8,17.8 Q43,16 51.4,17.8" stroke="#fff7eb" stroke-width="2.2"/>
+        <path d="M33.5,20 C38.5,18.2 48,18.2 53,20 L52.7,23.2 C48,21.5 38.5,21.5 33.8,23.2 Z" fill="#f5efe6" stroke="#c9d6df" stroke-width="0.6"/>
+        <!-- Earflap -->
+        <path d="M48.5,21.5 C51.5,21.5 53,24 52,27.5 C50.5,28.5 48.5,27 48.5,24 Z" fill="#c92232"/>
+        <!-- Pom-Pom -->
+        <circle cx="44.5" cy="10.2" r="3.6" fill="#ffffff"/>
+        <circle cx="45.5" cy="9.4" r="2.2" fill="#f0f8ff"/>
+      </g>
+
+      <!-- Throwing Arm (points straight down from shoulder (49,36) -> rotated in JS) -->
+      <g data-part="arm-throw">
+        <path d="M46.2,35.5 L51.8,35.5 L51.5,47.5 L46.5,47.5 Z" fill="#1b9487"/>
+        <rect x="46" y="45.8" width="6" height="2.4" rx="1" fill="#f5efe6"/>
+        <!-- Crimson Knit Mitten -->
+        <circle cx="49" cy="49.8" r="3.3" fill="#d92638" stroke="#96131f" stroke-width="0.6"/>
+        <circle cx="46.6" cy="48.8" r="1.35" fill="#d92638"/>
+        <!-- Snowball Held in Hand -->
+        <circle data-part="hand-ball" cx="48.2" cy="52" r="4.1" fill="url(#xmSnowballGradR)" stroke="#bfe2f6" stroke-width="0.5"/>
+      </g>
     </g>
   </svg>`;
 }
@@ -905,7 +1154,295 @@ function stepCritter(actor: CritterActor, dt: number, minX: number, maxX: number
   applyActorPose(actor);
 }
 
+/* ------------------------------------------------------------------ */
+/* Snowball Fight Choreography & Physics                               */
+/* ------------------------------------------------------------------ */
+
+function kidBaseY(kid: SnowKidActor): number {
+  return snowPathBottom(kid.x + 38, groundWidth) - 5;
+}
+
+function setKidPose(
+  kid: SnowKidActor,
+  opts: {
+    bodyDeg?: number;
+    bodyDuckY?: number;
+    headDeg?: number;
+    armThrowDeg?: number;
+    armFrontDeg?: number;
+    showBall?: boolean;
+    hopY?: number;
+  },
+): void {
+  if (!kid.el) return;
+  const yBottom = kidBaseY(kid);
+  const hop = opts.hopY ?? 0;
+  kid.el.style.transform = `translate3d(${kid.x.toFixed(1)}px, ${(-yBottom - hop + 18).toFixed(1)}px, 0)`;
+
+  const dir = kid.side === "left" ? 1 : -1;
+  if (kid.bodyEl) {
+    const bodyDeg = (opts.bodyDeg ?? 0) * dir;
+    const duckY = opts.bodyDuckY ?? 0;
+    const pivotX = kid.side === "left" ? 32 : 44;
+    kid.bodyEl.setAttribute(
+      "transform",
+      `translate(0, ${duckY.toFixed(1)}) rotate(${bodyDeg.toFixed(1)}, ${pivotX}, 54)`,
+    );
+  }
+  if (kid.headEl) {
+    const headDeg = (opts.headDeg ?? 0) * dir;
+    const pivotX = kid.side === "left" ? 33 : 43;
+    kid.headEl.setAttribute("transform", `rotate(${headDeg.toFixed(1)}, ${pivotX}, 32)`);
+  }
+  if (kid.armThrowEl) {
+    // Unrotated arm points straight down; negative deg swings forward for Left kid.
+    const armDeg = (opts.armThrowDeg ?? 0) * dir;
+    const pivotX = kid.side === "left" ? 27 : 49;
+    kid.armThrowEl.setAttribute("transform", `rotate(${armDeg.toFixed(1)}, ${pivotX}, 36)`);
+  }
+  if (kid.armFrontEl) {
+    const frontDeg = (opts.armFrontDeg ?? 0) * dir;
+    const pivotX = kid.side === "left" ? 38 : 38;
+    kid.armFrontEl.setAttribute("transform", `rotate(${frontDeg.toFixed(1)}, ${pivotX}, 37)`);
+  }
+  if (kid.handBallEl) {
+    kid.handBallEl.style.opacity = opts.showBall ? "1" : "0";
+  }
+}
+
+function spawnSnowBurst(x: number, y: number, count = 14): void {
+  for (let i = 0; i < count; i += 1) {
+    if (burstParticles.length >= 64) burstParticles.shift();
+    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+    const speed = 42 + Math.random() * 88;
+    burstParticles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 35,
+      r: 1.4 + Math.random() * 2.1,
+      age: 0,
+      maxAge: 0.48 + Math.random() * 0.24,
+    });
+  }
+  if (puffs.length < 16) {
+    puffs.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -16,
+      r: 5.5,
+      age: 0,
+      maxAge: 0.55,
+    });
+  }
+}
+
+function spawnKidBreath(kid: SnowKidActor): void {
+  if (puffs.length >= 16) puffs.shift();
+  const yBottom = kidBaseY(kid);
+  const mouthX = groundLeft + kid.x + (kid.side === "left" ? 41 : 35);
+  const mouthY = viewHeight - yBottom - 72 + 28;
+  puffs.push({
+    x: mouthX,
+    y: mouthY,
+    vx: (kid.side === "left" ? 1 : -1) * (9 + Math.random() * 5),
+    vy: -10 - Math.random() * 4,
+    r: 2.1,
+    age: 0,
+    maxAge: 1.1,
+  });
+}
+
+function launchSnowball(thrower: SnowKidActor, target: SnowKidActor, outcome: "dodge" | "hit" | "fort"): void {
+  const syBottom = kidBaseY(thrower);
+  const tyBottom = kidBaseY(target);
+  const sx = groundLeft + thrower.x + (thrower.side === "left" ? 40 : 36);
+  const sy = viewHeight - syBottom - 72 + 32;
+
+  let tx = groundLeft + target.x + (target.side === "left" ? 34 : 42);
+  let ty = viewHeight - tyBottom - 72 + (outcome === "hit" ? 34 : 23);
+
+  if (outcome === "fort") {
+    tx = groundLeft + target.x + (target.side === "left" ? 56 : 20);
+    ty = viewHeight - tyBottom - 72 + 56;
+  } else if (outcome === "dodge") {
+    // Whistles just past head height as the target kid ducks underneath
+    tx += target.side === "left" ? -10 : 10;
+  }
+
+  const flightTime = 0.62;
+  const gravity = 360;
+  const vx = (tx - sx) / flightTime;
+  const vy = (ty - sy - 0.5 * gravity * flightTime * flightTime) / flightTime;
+
+  snowfight.snowball = {
+    x: sx,
+    y: sy,
+    vx,
+    vy,
+    age: 0,
+    flightTime,
+    targetX: tx,
+    targetY: ty,
+    outcome,
+    fromSide: thrower.side === "left" ? 0 : 1,
+  };
+}
+
+function stepSnowfight(dt: number): void {
+  const kids = snowfight.kids;
+  if (!kids) return;
+
+  if (groundWidth < 520) {
+    kids[0].el?.style.setProperty("display", "none");
+    kids[1].el?.style.setProperty("display", "none");
+    snowfight.snowball = null;
+    return;
+  }
+  kids[0].el?.style.removeProperty("display");
+  kids[1].el?.style.removeProperty("display");
+
+  const thrower = kids[snowfight.activeThrower];
+  const defender = kids[snowfight.activeThrower === 0 ? 1 : 0];
+
+  snowfight.timer += dt;
+  const p = Math.min(1, snowfight.timer / Math.max(0.05, snowfight.duration));
+  const idleBob = Math.sin(windClock * 4.2) * 1.4;
+
+  if (snowfight.phase === "scoop") {
+    const scoopCurve = Math.sin(p * Math.PI);
+    setKidPose(thrower, {
+      bodyDeg: 18 * scoopCurve,
+      bodyDuckY: 4 * scoopCurve,
+      headDeg: 10 * scoopCurve,
+      armThrowDeg: -54 * scoopCurve,
+      armFrontDeg: 12 * scoopCurve,
+      showBall: p > 0.45,
+    });
+    setKidPose(defender, {
+      hopY: Math.max(0, idleBob),
+      armThrowDeg: 10,
+      armFrontDeg: -10,
+      showBall: false,
+    });
+
+    if (snowfight.timer >= snowfight.duration) {
+      snowfight.phase = "windup";
+      snowfight.timer = 0;
+      snowfight.duration = 0.42;
+      const roll = Math.random();
+      snowfight.outcome = roll < 0.44 ? "dodge" : roll < 0.84 ? "hit" : "fort";
+    }
+  } else if (snowfight.phase === "windup") {
+    setKidPose(thrower, {
+      bodyDeg: -12 * p,
+      headDeg: -5 * p,
+      armThrowDeg: 105 * p,
+      armFrontDeg: -35 * p,
+      showBall: true,
+    });
+    setKidPose(defender, {
+      bodyDeg: -4 * p,
+      armFrontDeg: -28 * p,
+      showBall: false,
+    });
+
+    if (snowfight.timer >= snowfight.duration) {
+      snowfight.phase = "flight";
+      snowfight.timer = 0;
+      snowfight.duration = 0.62;
+      launchSnowball(thrower, defender, snowfight.outcome);
+    }
+  } else if (snowfight.phase === "flight") {
+    const snap = Math.min(1, snowfight.timer / 0.16);
+    setKidPose(thrower, {
+      bodyDeg: -12 + 28 * snap,
+      headDeg: 4 * snap,
+      armThrowDeg: 105 - 210 * snap,
+      armFrontDeg: -35 + 48 * snap,
+      showBall: false,
+    });
+
+    // Defender ducks cleanly during the last 65% of flight on a dodge
+    const duckT = snowfight.outcome === "dodge" ? Math.max(0, Math.min(1, (p - 0.35) / 0.45)) : 0;
+    const duckEase = Math.sin(duckT * Math.PI * 0.5);
+    setKidPose(defender, {
+      bodyDeg: 24 * duckEase,
+      bodyDuckY: 11 * duckEase,
+      headDeg: -14 * duckEase,
+      armThrowDeg: 25 * duckEase,
+      armFrontDeg: -45 * duckEase,
+      showBall: false,
+    });
+
+    const sb = snowfight.snowball;
+    if (sb) {
+      const gravity = 360;
+      sb.age += dt;
+      sb.x += sb.vx * dt;
+      sb.y += sb.vy * dt + 0.5 * gravity * dt * dt;
+      sb.vy += gravity * dt;
+
+      snowfight.trailTimer -= dt;
+      if (snowfight.trailTimer <= 0) {
+        snowfight.trailTimer = 0.045;
+        if (burstParticles.length < 64) {
+          burstParticles.push({
+            x: sb.x,
+            y: sb.y,
+            vx: -sb.vx * 0.08 + (Math.random() - 0.5) * 14,
+            vy: -10 + Math.random() * 14,
+            r: 1.5,
+            age: 0,
+            maxAge: 0.34,
+          });
+        }
+      }
+
+      if (sb.age >= sb.flightTime) {
+        spawnSnowBurst(sb.targetX, sb.targetY, sb.outcome === "hit" ? 16 : 12);
+        snowfight.snowball = null;
+        snowfight.phase = "react";
+        snowfight.timer = 0;
+        snowfight.duration = 1.25 + Math.random() * 0.7;
+        spawnKidBreath(thrower);
+        spawnKidBreath(defender);
+      }
+    }
+  } else {
+    // React / recover
+    const cheerHop = snowfight.outcome === "hit" ? Math.abs(Math.sin(p * Math.PI * 2)) * 5 : 0;
+    const wobble = snowfight.outcome === "hit" ? Math.sin(p * Math.PI * 2) * (1 - p) * 14 : 0;
+    const duckRecover = snowfight.outcome === "dodge" ? Math.max(0, 1 - p * 2.2) : 0;
+
+    setKidPose(thrower, {
+      hopY: cheerHop,
+      armThrowDeg: snowfight.outcome === "hit" ? -125 : -15 * (1 - p),
+      armFrontDeg: snowfight.outcome === "hit" ? -95 : 0,
+      headDeg: snowfight.outcome === "hit" ? -8 : 0,
+      showBall: false,
+    });
+    setKidPose(defender, {
+      bodyDeg: snowfight.outcome === "dodge" ? 24 * duckRecover : -wobble,
+      bodyDuckY: snowfight.outcome === "dodge" ? 11 * duckRecover : 0,
+      headDeg: snowfight.outcome === "dodge" ? -14 * duckRecover : -wobble * 0.6,
+      armThrowDeg: snowfight.outcome === "hit" ? 30 * (1 - p) : 0,
+      showBall: false,
+    });
+
+    if (snowfight.timer >= snowfight.duration) {
+      snowfight.activeThrower = snowfight.activeThrower === 0 ? 1 : 0;
+      snowfight.phase = "scoop";
+      snowfight.timer = 0;
+      snowfight.duration = 0.72 + Math.random() * 0.25;
+    }
+  }
+}
+
 function updateCritters(dt: number): void {
+  stepSnowfight(dt);
+
   if (groundWidth < 340) {
     if (reindeer?.el) reindeer.el.style.display = "none";
     if (fox?.el) fox.el.style.display = "none";
@@ -913,13 +1450,19 @@ function updateCritters(dt: number): void {
   }
 
   const treeClearRight = Math.max(220, groundWidth - 224);
+  const leftZoneMin = groundWidth >= 520 ? Math.min(treeClearRight - 90, Math.round(groundWidth * 0.34)) : 20;
+
   if (reindeer) {
-    const rMin = Math.min(110, Math.max(20, treeClearRight * 0.28));
+    const rMin = Math.max(leftZoneMin, Math.min(treeClearRight - 70, leftZoneMin + 50));
     stepCritter(reindeer, dt, rMin, treeClearRight);
   }
   if (fox) {
-    const fMax = Math.max(90, treeClearRight - 96);
-    stepCritter(fox, dt, 18, fMax);
+    if (groundWidth < 680) {
+      fox.el?.style.setProperty("display", "none");
+    } else {
+      const fMax = Math.max(leftZoneMin + 40, treeClearRight - 88);
+      stepCritter(fox, dt, leftZoneMin, fMax);
+    }
   }
 }
 
@@ -1008,6 +1551,37 @@ function paintSnowFrame(dt: number): void {
       context.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
       context.fill();
     }
+
+    // Flying snowball in snowball fight
+    const sb = snowfight.snowball;
+    if (sb) {
+      const grad = context.createRadialGradient(sb.x - 1.5, sb.y - 1.5, 0.8, sb.x, sb.y, 4.6);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.65, "#e6f5fd");
+      grad.addColorStop(1, "#9ccbe6");
+      context.fillStyle = grad;
+      context.beginPath();
+      context.arc(sb.x, sb.y, 4.4, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    // Impact snowburst droplets & powder trail
+    for (let i = burstParticles.length - 1; i >= 0; i -= 1) {
+      const bp = burstParticles[i];
+      bp.age += dt;
+      if (bp.age >= bp.maxAge) {
+        burstParticles.splice(i, 1);
+        continue;
+      }
+      bp.x += bp.vx * dt;
+      bp.y += bp.vy * dt;
+      bp.vy += 260 * dt;
+      const alpha = (1 - bp.age / bp.maxAge) * 0.92;
+      context.fillStyle = `rgba(235, 248, 255, ${alpha.toFixed(3)})`;
+      context.beginPath();
+      context.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2);
+      context.fill();
+    }
   }
 }
 
@@ -1047,6 +1621,21 @@ function refreshGroundMetrics(): void {
 
   if (snowBackEl) snowBackEl.innerHTML = buildSnowBackSvg(groundWidth);
   if (snowFrontEl) snowFrontEl.innerHTML = buildSnowFrontSvg(groundWidth);
+
+  if (snowfight.kids) {
+    const [leftKid, rightKid] = snowfight.kids;
+    leftKid.x = Math.max(20, Math.min(74, Math.round(groundWidth * 0.05)));
+    rightKid.x = Math.min(Math.round(groundWidth * 0.28), Math.max(leftKid.x + 158, 232));
+    if (groundWidth < 520) {
+      leftKid.el?.style.setProperty("display", "none");
+      rightKid.el?.style.setProperty("display", "none");
+    } else {
+      leftKid.el?.style.removeProperty("display");
+      rightKid.el?.style.removeProperty("display");
+      setKidPose(leftKid, { showBall: snowfight.activeThrower === 0 && snowfight.phase !== "flight" && snowfight.phase !== "react" });
+      setKidPose(rightKid, { showBall: snowfight.activeThrower === 1 && snowfight.phase !== "flight" && snowfight.phase !== "react" });
+    }
+  }
 
   if (reindeer) {
     const maxR = Math.max(120, groundWidth - 224);
@@ -1148,6 +1737,28 @@ function createCritterActor(
   };
 }
 
+function createSnowKidActor(
+  parent: HTMLElement,
+  side: "left" | "right",
+  initialX: number,
+): SnowKidActor {
+  const el = document.createElement("div");
+  el.className = `xmas-kid xmas-kid-${side}`;
+  el.innerHTML = buildSnowKidSvg(side);
+  parent.appendChild(el);
+
+  return {
+    el,
+    bodyEl: el.querySelector<SVGElement>('[data-part="body"]'),
+    headEl: el.querySelector<SVGElement>('[data-part="head"]'),
+    armThrowEl: el.querySelector<SVGElement>('[data-part="arm-throw"]'),
+    armFrontEl: el.querySelector<SVGElement>('[data-part="arm-front"]'),
+    handBallEl: el.querySelector<SVGElement>('[data-part="hand-ball"]'),
+    side,
+    x: initialX,
+  };
+}
+
 function mountStage(): void {
   if (stageEl || !document.body) return;
 
@@ -1190,8 +1801,21 @@ function mountStage(): void {
   canvasEl = canvas;
 
   const initW = Math.max(480, (window.innerWidth || 1280) - 252);
-  reindeer = createCritterActor(critters, "reindeer", Math.max(120, Math.round(initW * 0.56)), 1);
-  fox = createCritterActor(critters, "fox", Math.max(40, Math.round(initW * 0.22)), 1);
+  snowfight = {
+    kids: [
+      createSnowKidActor(critters, "left", Math.max(20, Math.min(74, Math.round(initW * 0.05)))),
+      createSnowKidActor(critters, "right", Math.min(Math.round(initW * 0.28), 232)),
+    ],
+    activeThrower: 0,
+    phase: "scoop",
+    timer: 0,
+    duration: 0.78,
+    outcome: "dodge",
+    snowball: null,
+    trailTimer: 0,
+  };
+  reindeer = createCritterActor(critters, "reindeer", Math.max(360, Math.round(initW * 0.58)), 1);
+  fox = createCritterActor(critters, "fox", Math.max(320, Math.round(initW * 0.42)), 1);
 
   try {
     ctx = canvas.getContext("2d");
@@ -1229,10 +1853,13 @@ function unmountStage(): void {
   ctx = null;
   reindeer = null;
   fox = null;
+  snowfight.kids = null;
+  snowfight.snowball = null;
   particles = [];
   sparkles = [];
   tracks = [];
   puffs = [];
+  burstParticles = [];
 }
 
 /** Syncs the Christmas stage with the active `data-surface`, view, and motion settings. */
@@ -1252,6 +1879,11 @@ export function syncChristmasTheme(): void {
   } else {
     stopSnowLoop();
     if (!isNativeWebviewCovering()) {
+      if (snowfight.kids) {
+        snowfight.snowball = null;
+        setKidPose(snowfight.kids[0], { armThrowDeg: -65, showBall: true });
+        setKidPose(snowfight.kids[1], { armFrontDeg: -35, showBall: false });
+      }
       if (reindeer) {
         reindeer.mode = "pause";
         reindeer.pauseStyle = "admire";

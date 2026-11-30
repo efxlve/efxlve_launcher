@@ -553,6 +553,7 @@ body.capturing-profile-screenshot #xmas-stage {
   inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 5;
   pointer-events: none;
 }
 
@@ -563,6 +564,7 @@ body.capturing-profile-screenshot #xmas-stage {
   left: 0;
   right: 0;
   height: 25px;
+  z-index: 6;
   pointer-events: none;
   overflow: hidden;
 }
@@ -615,6 +617,7 @@ body.fullscreen-mode .xmas-garland {
   right: 0;
   bottom: 0;
   height: 84px;
+  z-index: 2;
   pointer-events: none;
   transition: left var(--sidebar-drawer-ms, 180ms) var(--sidebar-drawer-ease, ease), opacity 220ms ease;
 }
@@ -667,17 +670,19 @@ body.fullscreen-mode .xmas-ground {
   display: block;
   width: 100%;
   height: 100%;
+  overflow: visible;
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
 }
 
-/* Moving Winter Critters Layer (sits right on the snow path behind the front snow lip) */
+/* Moving Winter Critters & Snowball-Fight Kids (behind the front snow lip) */
 .xmas-critters {
   position: absolute;
   inset: 0;
   z-index: 3;
   pointer-events: none;
 }
-.xmas-critter {
+.xmas-critter,
+.xmas-kid {
   position: absolute;
   left: 0;
   bottom: 18px;
@@ -692,6 +697,10 @@ body.fullscreen-mode .xmas-ground {
 .xmas-fox {
   width: 56px;
   height: 40px;
+}
+.xmas-kid {
+  width: 76px;
+  height: 72px;
 }
 .xmas-critter-svg {
   display: block;
@@ -754,18 +763,6 @@ body.fullscreen-mode .xmas-ground {
   100% { filter: brightness(1.28); }
 }
 
-.xmas-tree-sparkle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: xmas-mote-float 4.2s ease-in-out infinite;
-}
-.xmas-tree-sparkle[data-phase="1"] { animation-delay: -1.4s; animation-duration: 3.6s; }
-.xmas-tree-sparkle[data-phase="2"] { animation-delay: -2.6s; animation-duration: 4.8s; }
-@keyframes xmas-mote-float {
-  0%, 100% { opacity: 0.25; transform: translateY(2px) scale(0.8); }
-  50% { opacity: 0.95; transform: translateY(-6px) scale(1.15); }
-}
-
 /* Keep #totop and #toasts clear of the snowy ground and tree corner */
 @media (min-width: 760px) {
   :root[data-surface="christmas"] #totop {
@@ -804,7 +801,6 @@ html.reduce-effects .xmas-bulb-glow,
 html.reduce-effects .xmas-bulb-core,
 html.reduce-effects .xmas-star-group,
 html.reduce-effects .xmas-tree-bauble,
-html.reduce-effects .xmas-tree-sparkle,
 html.reduce-effects .xmas-deer-nose-glow,
 html.reduce-effects .xmas-scarf-tail,
 html.reduce-effects .xmas-fox-tail,
