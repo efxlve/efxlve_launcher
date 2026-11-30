@@ -66,10 +66,10 @@ export function closeModal(): void {
   S.isAdjustingLogo = false;
   document.body.classList.remove("game-hub-open");
   // Screenshot data URLs are tens of megabytes for a full gallery; they are
-  // only meaningful while the drawer is open, so free them with it.
+  // only meaningful while the drawer is open, so free them with it. Grid
+  // previews stay: the Media Studio restores them from its own cache.
   S.loadedScreenshots.clear();
   S.screenshotFullSrc.clear();
-  S.screenshotPreviewSrc.clear();
   updateSidebarActive();
   updatePageHeader();
   // Drop per-game manage state along with the drawer that owns the manage tab.

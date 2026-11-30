@@ -17,6 +17,7 @@ import {
   saveMediaCache,
 } from "../../core/media-cache";
 import { rememberViewHtml, rememberedViewHtml } from "../../core/render";
+import { forgetShotPreview, scheduleShotPreviewCacheSave } from "../../core/shot-preview-cache";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc, fmtBytes } from "../../core/utils";
@@ -188,6 +189,19 @@ export function loadScreenshotsPage(force = false, paint = true): void {
       loadedOnce = true;
       mediaSavedAt = Date.now();
       saveMediaCache(shots, clips, mediaSavedAt);
+      // Reuse the previews the scan already built and drop entries for files
+      // that no longer exist.
+      const alive = new Set(shots.map((item) => item.file_path));
+      for (const filePath of [...S.screenshotPreviewSrc.keys()]) {
+        if (!alive.has(filePath)) S.screenshotPreviewSrc.delete(filePath);
+      }
+      let previewsLanded = false;
+      for (const item of shots) {
+        if (!item.data_url) continue;
+        S.screenshotPreviewSrc.set(item.file_path, item.data_url);
+        previewsLanded = true;
+      }
+      if (previewsLanded) scheduleShotPreviewCacheSave();
       S.libraryDataRev++;
     })
     .catch((error) => {
@@ -1252,6 +1266,7 @@ export function dropPageShot(filePath: string): void {
   shots = shots.filter((item) => item.file_path !== filePath);
   selection.delete(filePath);
   forgetFullShot(filePath);
+  forgetShotPreview(filePath);
   closePageLightbox();
   mediaSavedAt = Date.now();
   saveMediaCache(shots, clips, mediaSavedAt);
