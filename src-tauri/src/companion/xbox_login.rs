@@ -5,7 +5,7 @@
 //! title-history, user-stats and achievements services. The flow and endpoints
 //! follow Playnite's Xbox library and the open `xbox-webapi-python` client.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -927,20 +927,43 @@ pub(crate) async fn achievements(title_id: &str) -> GameAchievementsResponse {
     let Ok(client) = http_client() else {
         return GameAchievementsResponse::default();
     };
-    let Ok(response) = client
+    // Contract 6 adds the achievement groups and the BaseGame ids; contract 2
+    // is the fallback for a backend that rejects the newer shape.
+    let value = match fetch_achievements_page(&client, &xsts, &url, "6").await {
+        Some(value) if has_achievement_list(&value) => value,
+        _ => match fetch_achievements_page(&client, &xsts, &url, "2").await {
+            Some(value) => value,
+            None => return GameAchievementsResponse::default(),
+        },
+    };
+    achievements_from_json(&value)
+}
+
+fn has_achievement_list(value: &serde_json::Value) -> bool {
+    value
+        .get("achievements")
+        .map(|list| list.is_array())
+        .unwrap_or(false)
+}
+
+async fn fetch_achievements_page(
+    client: &reqwest::Client,
+    xsts: &Xsts,
+    url: &str,
+    contract: &str,
+) -> Option<serde_json::Value> {
+    let response = client
         .get(url)
-        .header("Authorization", xbl_header(&xsts))
-        .header("x-xbl-contract-version", "2")
+        .header("Authorization", xbl_header(xsts))
+        .header("x-xbl-contract-version", contract)
         .header("Accept-Language", "en-US")
         .send()
         .await
-    else {
-        return GameAchievementsResponse::default();
-    };
-    let Ok(value) = response.json::<serde_json::Value>().await else {
-        return GameAchievementsResponse::default();
-    };
-    achievements_from_json(&value)
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    response.json::<serde_json::Value>().await.ok()
 }
 
 /// One numeric requirement value; the service sends numbers and numeric
@@ -988,20 +1011,72 @@ fn xbox_achievement_progress(achievement: &serde_json::Value, unlocked: bool) ->
     }
 }
 
+/// Achievement ids in the title's BaseGame group. `None` means the answer has
+/// no group metadata (an older service or a title outside the Mythic program),
+/// so every achievement stays base.
+fn xbox_base_group(value: &serde_json::Value) -> Option<HashSet<String>> {
+    let entries = value
+        .get("completion")
+        .and_then(|completion| completion.as_array())?;
+    for entry in entries {
+        let Some(groups) = entry.get("groups").and_then(|groups| groups.as_object()) else {
+            continue;
+        };
+        for group in groups.values() {
+            if group.get("groupType").and_then(|kind| kind.as_str()) != Some("BaseGame") {
+                continue;
+            }
+            let Some(ids) = group.get("achievementIds").and_then(|ids| ids.as_array()) else {
+                continue;
+            };
+            let base: HashSet<String> = ids
+                .iter()
+                .filter_map(|id| {
+                    id.as_str()
+                        .map(str::to_string)
+                        .or_else(|| id.as_u64().map(|number| number.to_string()))
+                })
+                .collect();
+            if !base.is_empty() {
+                return Some(base);
+            }
+        }
+    }
+    None
+}
+
 /// Maps the achievements endpoint answer to the shared model: names,
 /// descriptions, unlock times, gamerscore and the icon media asset.
-pub(crate) fn achievements_from_json(value: &serde_json::Value) -> GameAchievementsResponse {    let Some(list) = value.get("achievements").and_then(|v| v.as_array()) else {
+pub(crate) fn achievements_from_json(value: &serde_json::Value) -> GameAchievementsResponse {
+    let Some(list) = value.get("achievements").and_then(|v| v.as_array()) else {
         return GameAchievementsResponse::default();
     };
+    let base_group = xbox_base_group(value);
     let mut total_xp = 0u32;
     let mut user_xp = 0u32;
     let mut unlocked_count = 0u32;
+    let mut base_achievements = 0u32;
+    let mut base_unlocked = 0u32;
+    let mut base_xp = 0u32;
+    let mut base_user_xp = 0u32;
     let mut achievements = Vec::new();
     for achievement in list {
         let name = achievement.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
         if name.is_empty() {
             continue;
         }
+        let id = achievement
+            .get("id")
+            .and_then(|value| {
+                value
+                    .as_str()
+                    .map(str::to_string)
+                    .or_else(|| value.as_u64().map(|number| number.to_string()))
+            })
+            .unwrap_or_default();
+        let is_base = base_group
+            .as_ref()
+            .map_or(true, |base| id.is_empty() || base.contains(&id));
         let unlocked = achievement.get("progressState").and_then(|v| v.as_str()) == Some("Achieved");
         let description = achievement
             .get("description")
@@ -1049,6 +1124,14 @@ pub(crate) fn achievements_from_json(value: &serde_json::Value) -> GameAchieveme
             user_xp = user_xp.saturating_add(gamerscore);
             unlocked_count += 1;
         }
+        if is_base {
+            base_achievements += 1;
+            base_xp = base_xp.saturating_add(gamerscore);
+            if unlocked {
+                base_unlocked += 1;
+                base_user_xp = base_user_xp.saturating_add(gamerscore);
+            }
+        }
         achievements.push(crate::legendary::models::AchievementItem {
             name: name.clone(),
             display_name: name,
@@ -1074,7 +1157,7 @@ pub(crate) fn achievements_from_json(value: &serde_json::Value) -> GameAchieveme
                     percent: Some(percent),
                 }),
             hidden: achievement.get("isSecret").and_then(|v| v.as_bool()).unwrap_or(false),
-            is_base: true,
+            is_base,
             set_name: String::new(),
             dlc_app_id: None,
             hardcore: false,
@@ -1087,6 +1170,10 @@ pub(crate) fn achievements_from_json(value: &serde_json::Value) -> GameAchieveme
         user_xp,
         total_achievements: total,
         total_xp,
+        base_achievements,
+        base_unlocked,
+        base_xp,
+        base_user_xp,
         supported: Some(total > 0),
         ..Default::default()
     }
@@ -1350,6 +1437,65 @@ mod tests {
                 .and_then(|rarity| rarity.percent),
             Some(4.2)
         );
+    }
+
+    #[test]
+    fn achievement_groups_separate_base_game_from_add_ons() {
+        let value = json!({
+            "achievements": [
+                {
+                    "id": "1",
+                    "name": "Base",
+                    "progressState": "Achieved",
+                    "rewards": [{"type": "Gamerscore", "value": "10"}],
+                    "groupIds": ["0"]
+                },
+                {
+                    "id": "62",
+                    "name": "Add-on",
+                    "progressState": "NotStarted",
+                    "rewards": [{"type": "Gamerscore", "value": "5"}],
+                    "groupIds": []
+                }
+            ],
+            "completion": [{
+                "groups": {
+                    "0": {
+                        "groupType": "BaseGame",
+                        "groupName": "Sample",
+                        "achievementIds": ["1"],
+                        "unlockedAchievementIds": ["1"]
+                    }
+                }
+            }]
+        });
+        let response = achievements_from_json(&value);
+        assert_eq!(response.total_achievements, 2);
+        assert_eq!(response.total_xp, 15);
+        assert_eq!(response.base_achievements, 1);
+        assert_eq!(response.base_unlocked, 1);
+        assert_eq!(response.base_xp, 10);
+        assert_eq!(response.base_user_xp, 10);
+        assert!(response.achievements[0].is_base);
+        assert!(!response.achievements[1].is_base);
+    }
+
+    #[test]
+    fn an_answer_without_groups_keeps_every_achievement_base() {
+        let value = json!({
+            "achievements": [
+                {
+                    "id": "1",
+                    "name": "Base",
+                    "progressState": "NotStarted",
+                    "rewards": [{"type": "Gamerscore", "value": "10"}]
+                }
+            ]
+        });
+        let response = achievements_from_json(&value);
+        assert!(response.achievements[0].is_base);
+        assert_eq!(response.base_achievements, 1);
+        assert_eq!(response.base_xp, 10);
     }
 
     #[test]
