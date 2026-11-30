@@ -4115,6 +4115,10 @@ export function refreshAchievementSummary(appName: string): void {
     S.epicAchSummaries[rawId] = summary;
     S.epicAchSummaries[`gog::${rawId}`] = summary;
   }
+  // Every refreshed answer belongs in the card cache too; the profile prefetch
+  // and a session-end refresh otherwise refetched the same Steam rows on every
+  // launch because only an opened game page wrote the cache.
+  rememberAchievementSummary(appName, stripAchievementEdits(appName, summary));
   patchLibraryCardDom(appName);
   invalidateLibraryVisibleCache();
   refreshCachedAchievementSummaries();
