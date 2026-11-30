@@ -581,6 +581,8 @@ export async function cancelAmazonDownload(id: string): Promise<void> {
 export async function importAmazonGame(id: string, installPath: string): Promise<void> {
   try {
     await nileImport(id, installPath);
+    // The folder is already there; a waiting install would download it again.
+    removeAmazonQueuedId(id);
     toast(t("amazon.imported"), "ok");
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);
@@ -627,6 +629,8 @@ export async function uninstallAmazonGame(id: string): Promise<void> {
       await nileStop(id).catch(() => undefined);
     }
     await nileUninstall(id);
+    // A waiting install for the game the user just removed must not resurrect it.
+    removeAmazonQueuedId(id);
     toast(t("amazon.uninstalled"), "ok");
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);
