@@ -456,7 +456,9 @@ export function ensureGameRatingsLoaded(): void {
     }
     if (changed) {
       S.libraryDataRev++;
-      scheduleRender();
+      // Ratings are a library sort/filter/facet; the profile and the other
+      // pages do not paint them, so a background load must not repaint them.
+      if (S.view === "library") scheduleRender();
     }
     void syncUncachedLibraryIgdb();
   });

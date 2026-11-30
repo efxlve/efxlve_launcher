@@ -90,14 +90,16 @@ async function run(initialDelayMs: number): Promise<void> {
         recordLiveHltb(item.appName, item.title, data);
         S.loadedHltb.set(item.appName, data);
         fetched++;
-        if (fetched % 8 === 0) scheduleRender();
+        // The profile and the other pages do not show story lengths; repainting
+        // them for a background library scan was a visible profile re-render.
+        if (fetched % 8 === 0 && S.view === "library") scheduleRender();
       } catch {
         // A request that never reached the site is retried on the next visit.
       }
       await sleep(STORY_GAP_MS);
     }
   } finally {
-    if (fetched > 0) scheduleRender();
+    if (fetched > 0 && S.view === "library") scheduleRender();
     running = false;
   }
 }
