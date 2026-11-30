@@ -58,6 +58,11 @@
 :root[data-surface="christmas"] #view {
   padding-bottom: 78px;
 }
+/* The Spotify and Discord pages are native child webviews measured from #view;
+   the snowy-ground clearance would leave a themed strip under the child. */
+:root[data-surface="christmas"] body:is(.spotify-page, .discord-page) #view {
+  padding: 0;
+}
 :root[data-surface="christmas"] .game-hub {
   padding-bottom: 78px;
 }
