@@ -390,8 +390,9 @@ function clearAmazonDownload(key: string): void {
   updateBadge();
 }
 
-/** Installs or updates one Amazon game; progress streams in as events. */
-export async function installAmazonGame(id: string): Promise<void> {
+/** Installs or updates one Amazon game; progress streams in as events.
+ *  `basePath` is the install dialog's choice; omitted means the saved default. */
+export async function installAmazonGame(id: string, basePathOverride?: string): Promise<void> {
   // Downloads need the network; offline mode says no before any UI spins up.
   if (blockedOffline(t("net.whatDownload"))) return;
   const key = amazonKey(id);
@@ -449,7 +450,7 @@ export async function installAmazonGame(id: string): Promise<void> {
   // Nile takes the worker count directly; keep the shared Download speed
   // profile meaningful for Amazon too.
   const workers = S.networkProfile === "max" ? 32 : S.networkProfile === "low" ? 2 : 8;
-  const basePath = S.amazonInstallDir || S.amazonDefaultDir || null;
+  const basePath = basePathOverride ?? (S.amazonInstallDir || S.amazonDefaultDir || null);
   let waitingInQueue = false;
   try {
     const outcome = await startAmazonOrQueue(id, basePath, workers);
@@ -513,7 +514,7 @@ async function drainAmazonQueue(): Promise<void> {
       if (!next) return;
       // installAmazonGame owns the UI and the completion refs. If the slot is
       // still busy, it parks the row again and the next finish event retries.
-      await installAmazonGame(next.id);
+      await installAmazonGame(next.id, next.basePath ?? undefined);
       if (hasAmazonQueued(next.id)) return;
     }
   } finally {

@@ -23,6 +23,7 @@ import {
   switchAccount,
 } from "../../auth/account-switcher";
 import { prefetchVisibleAchievements } from "../../drawer/game-prefetch";
+import { openInstallDialog } from "../../install/install-dialog";
 import {
   extractGogAuthCode,
   gogLoginWithCode,
@@ -208,7 +209,13 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
       return true;
 
     case "amazon-install":
-      if (id) void installAmazonGame(id);
+      if (id) {
+        // A new install opens the shared dialog (folder and download size);
+        // an update keeps the recorded folder and starts immediately.
+        const key = `amazon::${id}`;
+        if (summaryOf(key)?.installed) void installAmazonGame(id);
+        else void openInstallDialog(key);
+      }
       return true;
 
     case "amazon-import":

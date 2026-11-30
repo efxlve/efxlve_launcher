@@ -20,6 +20,8 @@ import { toast } from "../../core/toast";
 import { scheduleRender } from "../../core/render";
 import { currentLanguage, localizeMessage, t } from "../../i18n";
 import { gogInstallSize } from "../../gog";
+import { amazonDefaultInstallDir, nileInstallInfo } from "../../nile";
+import { installAmazonGame } from "../auth/amazon-auth-actions";
 import { gogInstallOrQueue } from "../downloads/gog-queue";
 import { companionGameAction, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
 import { setView } from "../store/store-view";
@@ -67,6 +69,7 @@ async function resolveDefaultDir(): Promise<string> {
 /** Opens the dialog and hydrates sizes, folder name and per-game preferences. */
 export async function openInstallDialog(appName: string): Promise<void> {
   const isGog = appName.startsWith("gog::");
+  const isAmazon = appName.startsWith("amazon::");
   const s = summaryOf(appName);
   if (!s || epicDlProgress(appName) !== null) return;
 
@@ -151,6 +154,48 @@ export async function openInstallDialog(appName: string): Promise<void> {
         }
       } catch {
         // Best effort: an offline or stale feed keeps the dashes.
+      }
+    }
+    if (S.installDialogAppName !== appName) return;
+    S.installDialogLoading = false;
+    renderInstallDialog();
+    return;
+  }
+
+  if (isAmazon) {
+    // The official client owns new installs while the switch is on; the shared
+    // action performs that hand-off before any dialog can open.
+    if (delegateEnabled("amazon")) {
+      void installAmazonGame(appName.slice(8));
+      return;
+    }
+    // Updates reuse the recorded folder; Nile resolves it from its own record.
+    if (s.installed && s.installPath) {
+      void installAmazonGame(appName.slice(8));
+      return;
+    }
+    S.installDialogAppName = appName;
+    S.installDialogFolder = s.title.replace(/[<>:"/\\|?*]+/g, "").trim() || appName.replace("amazon::", "");
+    S.installDialogDownloadSize = 0;
+    S.installDialogDiskSize = 0;
+    S.installDialogAutoUpdate = false;
+    S.installDialogShortcut = false;
+    S.installDialogHasOptions = false;
+    S.installDialogLanguages = [];
+    S.installDialogWithDlcs = false;
+    S.installDialogLoading = true;
+    S.installDialogDir =
+      S.amazonInstallDir || S.amazonDefaultDir || (await amazonDefaultInstallDir().catch(() => ""));
+    renderInstallDialog();
+    // Nile's `install --info --json` is the only source for the download size.
+    if (!S.offlineMode) {
+      try {
+        const bytes = await nileInstallInfo(appName.slice(8));
+        if (S.installDialogAppName !== appName) return;
+        S.installDialogDownloadSize = bytes;
+        S.installDialogDiskSize = bytes;
+      } catch {
+        // Best effort: an offline or rate-limited account keeps the dashes.
       }
     }
     if (S.installDialogAppName !== appName) return;
@@ -543,6 +588,7 @@ export function renderInstallDialog(): void {
   const appName = S.installDialogAppName;
   if (!installRoot || !appName) return;
   const isGog = appName.startsWith("gog::");
+  const isAmazon = appName.startsWith("amazon::");
   const isEa = appName.startsWith("ea::");
   const isUbi = appName.startsWith("ubisoft::");
   // The direct dialog is the default, but a first-time user may want the
@@ -631,7 +677,7 @@ export function renderInstallDialog(): void {
                     </label>`
                   : ""}
               </div>`
-            : isEa || isUbi ? "" : `<div class="install-prefs">
+            : isEa || isUbi || isAmazon ? "" : `<div class="install-prefs">
             <label class="install-check-row">
               <input type="checkbox" class="selective-checkbox" data-act="install-toggle-autoupdate" ${S.installDialogAutoUpdate ? "checked" : ""} />
               <span>${t("install.autoUpdate")}</span>
@@ -769,6 +815,14 @@ export async function confirmInstall(): Promise<void> {
     } catch (e) {
       toast(localizeMessage(String(e)), "err");
     }
+    return;
+  }
+
+  if (appName.startsWith("amazon::")) {
+    closeInstallDialog();
+    // The dialog's base is this install's folder; the Settings value stays as
+    // the default for every other Amazon game.
+    await installAmazonGame(appName.slice(8), dir ?? undefined);
     return;
   }
 
