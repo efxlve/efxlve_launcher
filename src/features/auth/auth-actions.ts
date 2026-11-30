@@ -445,9 +445,11 @@ export async function epicDoLogout(): Promise<void> {
   clearProfileSnapshot();
   clearEpicAchievementMemory();
   S.availableUpdates.clear();
-  pruneRecent();
   setEpicSummaries([]);
   setEpicGamesRaw([]);
+  // The recent shelf is filtered by installed state, so it must be pruned
+  // after the Epic summaries are gone, not before.
+  pruneRecent();
   clearEpicPlaytimesInMemory();
   S.epicSkippedCount = 0;
   S.epicLibraryRead = false;
