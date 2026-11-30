@@ -440,6 +440,8 @@ export async function epicDoLogout(): Promise<void> {
   S.profileError = "";
   clearProfileSnapshot();
   clearEpicAchievementMemory();
+  S.availableUpdates.clear();
+  pruneRecent();
   setEpicSummaries([]);
   setEpicGamesRaw([]);
   clearEpicPlaytimesInMemory();
