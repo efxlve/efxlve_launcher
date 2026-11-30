@@ -15,7 +15,7 @@ describe("christmas theme stage", () => {
     syncChristmasTheme();
   });
 
-  it("mounts snowfall, garland, snow ground, tree, critters, and snowball kids when active", () => {
+  it("mounts snowfall, garland, snow ground, tree, props, critters, and snowball kids when active", () => {
     expect(document.getElementById("xmas-stage")).toBeNull();
 
     applySurface("christmas", false);
@@ -25,6 +25,11 @@ describe("christmas theme stage", () => {
     expect(stage?.querySelectorAll(".xmas-garland .xmas-bulb").length).toBeGreaterThanOrEqual(20);
     expect(stage?.querySelector(".xmas-ground .xmas-snow-back svg")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-snow-front svg")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-lamppost")).not.toBeNull();
+    expect(stage?.querySelector('.xmas-ground .xmas-lamppost [data-part="robin"]')).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-snowman")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-bunny")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-penguin")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-reindeer")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-fox")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-kid-left")).not.toBeNull();

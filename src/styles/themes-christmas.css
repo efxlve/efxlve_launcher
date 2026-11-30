@@ -674,7 +674,7 @@ body.fullscreen-mode .xmas-ground {
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
 }
 
-/* Moving Winter Critters & Snowball-Fight Kids (behind the front snow lip) */
+/* Moving Winter Critters, Scenic Props & Kids (behind the front snow lip) */
 .xmas-critters {
   position: absolute;
   inset: 0;
@@ -682,7 +682,8 @@ body.fullscreen-mode .xmas-ground {
   pointer-events: none;
 }
 .xmas-critter,
-.xmas-kid {
+.xmas-kid,
+.xmas-prop {
   position: absolute;
   left: 0;
   bottom: 18px;
@@ -697,6 +698,22 @@ body.fullscreen-mode .xmas-ground {
 .xmas-fox {
   width: 56px;
   height: 40px;
+}
+.xmas-bunny {
+  width: 40px;
+  height: 38px;
+}
+.xmas-penguin {
+  width: 44px;
+  height: 46px;
+}
+.xmas-lamppost {
+  width: 56px;
+  height: 96px;
+}
+.xmas-snowman {
+  width: 68px;
+  height: 74px;
 }
 .xmas-kid {
   width: 76px;
@@ -719,6 +736,27 @@ body.fullscreen-mode .xmas-ground {
 @keyframes xmas-nose-pulse {
   0% { opacity: 0.55; transform: scale(0.88); }
   100% { opacity: 1; transform: scale(1.22); }
+}
+
+.xmas-lamp-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: xmas-lamp-pulse 2.6s ease-in-out infinite alternate;
+}
+@keyframes xmas-lamp-pulse {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.08); }
+}
+
+.xmas-lamp-flame {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: xmas-flame-flicker 0.9s ease-in-out infinite alternate;
+}
+@keyframes xmas-flame-flicker {
+  0% { transform: scaleY(0.92) skewX(-2deg); opacity: 0.9; }
+  50% { transform: scaleY(1.06) skewX(2deg); opacity: 1; }
+  100% { transform: scaleY(0.96) skewX(-1deg); opacity: 0.94; }
 }
 
 .xmas-scarf-tail {
@@ -802,6 +840,8 @@ html.reduce-effects .xmas-bulb-core,
 html.reduce-effects .xmas-star-group,
 html.reduce-effects .xmas-tree-bauble,
 html.reduce-effects .xmas-deer-nose-glow,
+html.reduce-effects .xmas-lamp-halo,
+html.reduce-effects .xmas-lamp-flame,
 html.reduce-effects .xmas-scarf-tail,
 html.reduce-effects .xmas-fox-tail,
 html.reduce-effects .theme-card[data-surface="christmas"] .theme-card-preview::before,
