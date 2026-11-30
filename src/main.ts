@@ -131,8 +131,8 @@ if (discordPageVisible()) {
 }
 
 let lastRenderedView: View | null = null;
-/** Last profile markup; an identical paint keeps its DOM and image decodes. */
-let lastProfileHtml: string | null = null;
+/** Last page markup; an identical paint keeps its DOM, images and listeners. */
+let lastPageHtml: string | null = null;
 viewEl.addEventListener("animationend", (e) => {
   if (e.target instanceof HTMLElement && e.target.parentElement === viewEl) viewEl.classList.remove("view-enter");
 });
@@ -188,7 +188,7 @@ function render(): void {
   if (S.view !== lastRenderedView) {
     lastRenderedView = S.view;
     // A page that is not on screen has no DOM to reuse on return.
-    lastProfileHtml = null;
+    lastPageHtml = null;
     viewEl.classList.add("view-enter");
     viewEl.scrollTop = 0;
     // Cards and dropdowns do not survive a page change: on the storefront and
@@ -241,14 +241,14 @@ function render(): void {
     : S.view === "screenshots" ? renderScreenshotsPage()
     : S.view === "tips" ? renderTipsPage()
     : renderSettings();
-  // The profile repaints from data that arrives in waves. When the generated
-  // page is byte-identical, keeping the current DOM avoids re-decoding every
-  // cover and dropping the reader's scroll position for no visible change.
-  if (S.view === "profile" && pageHtml === lastProfileHtml) {
-    // Keep the existing nodes; the chrome below still refreshes.
-  } else {
+  // Data arrivals repaint from state. When the generated page is byte-identical,
+  // keeping the current DOM avoids re-decoding every cover, dropping the
+  // reader's scroll position and rebuilding page-local listeners for no visible
+  // change. The profile used to rebuild itself several times per visit this way.
+  const pageReplaced = pageHtml !== lastPageHtml;
+  if (pageReplaced) {
     viewEl.innerHTML = pageHtml;
-    if (S.view === "profile") lastProfileHtml = pageHtml;
+    lastPageHtml = pageHtml;
   }
   if (S.view === "library") {
     setupLibScrollObserver();
@@ -259,10 +259,10 @@ function render(): void {
       if (strip) strip.scrollLeft = libStripScroll;
     }
   }
-    if (S.view === "music") {
+  if (S.view === "music" && pageReplaced) {
     hydrateMusic();
   }
-  if (S.view === "discord") {
+  if (S.view === "discord" && pageReplaced) {
     hydrateDiscordPage();
   }
   if (S.view === "downloads") {
