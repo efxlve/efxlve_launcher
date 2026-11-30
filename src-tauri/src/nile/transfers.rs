@@ -625,6 +625,12 @@ pub async fn nile_launch(app: AppHandle, id: String) -> Result<String, String> {
         crate::companion::close_client_if_enabled("amazon");
         let _ = crate::legendary::playtime::record_session(&comp_id, elapsed);
         crate::legendary::playtime_session::finish();
+        // Same opt-in exit backup Epic and GOG use; Amazon saves are backed up
+        // from the Manage panel with the shared manager.
+        crate::cloud_backup::manager::trigger_auto_sync_on_exit(
+            app_clone.clone(),
+            comp_id.clone(),
+        );
         with_pids(|pids| pids.remove(&comp_id));
         let _ = app_clone.emit("game-status", json!({ "id": comp_id, "running": false }));
     });
