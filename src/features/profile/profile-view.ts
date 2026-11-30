@@ -1617,6 +1617,7 @@ export function enterProfile(): void {
   S.profileTab = "launcher";
   S.profileAccount = null;
   S.profileFilter = "all";
+  S.profileSearchQuery = "";
   S.profileShowHidden = false;
   S.profileActivityRange = "7d";
   S.profileCardCount = profileGridCapacity(5);
