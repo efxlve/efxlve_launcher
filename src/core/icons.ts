@@ -387,21 +387,14 @@ export function loadingState(label: string): string {
  * The gradient runs vertically on purpose — a diagonal one dimmed the right
  * half and made the cup read as crooked at 18 px.
  *
- * Every instance gets its own gradient id: the cup now renders once per
- * completed library row, and duplicate ids break when the first SVG unmounts.
+ * One gradient definition is mounted in the document shell (and the overlay
+ * shell); a fresh id per icon made every re-render produce different markup.
  */
-let platCupSeq = 0;
+export const PLATINUM_GRADIENT_ID = "epPlatCupGradient";
 
 export function epicPlatinumIcon(size = 18): string {
-  const gradient = `epPlatCup${++platCupSeq}`;
+  const gradient = PLATINUM_GRADIENT_ID;
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="epic-plat-cup-svg">
-    <defs>
-      <linearGradient id="${gradient}" x1="12" y1="2.5" x2="12" y2="22" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#ffffff"/>
-        <stop offset="55%" stop-color="#e8edf4"/>
-        <stop offset="100%" stop-color="#b9c2cf"/>
-      </linearGradient>
-    </defs>
     <!-- Handles: C curves attached to both sides of the cup -->
     <path d="M6.8 6.4C4.7 6.4 3.3 7.6 3.3 9.1s1.4 2.7 3.5 2.7" stroke="url(#${gradient})" stroke-width="1.5" stroke-linecap="round"/>
     <path d="M17.2 6.4c2.1 0 3.5 1.2 3.5 2.7s-1.4 2.7-3.5 2.7" stroke="url(#${gradient})" stroke-width="1.5" stroke-linecap="round"/>
