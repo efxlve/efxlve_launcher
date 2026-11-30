@@ -8,13 +8,14 @@
  * so those callers share a single disk pass instead of racing four each.
  */
 
-import { applyAchievementEditsToSummaries } from "./achievement-edits";
-import { refreshCachedAchievementSummaries } from "./achievement-cache";
+import { applyAchievementEditsToSummaries, stripAchievementEdits } from "./achievement-edits";
+import { refreshCachedAchievementSummaries, rememberAchievementSummary } from "./achievement-cache";
 import { isTauri } from "./constants";
 import { scheduleRender } from "./render";
 import { S } from "./state";
 import { currentLanguage } from "../i18n";
 import { epicGetAchievementsSummary } from "../epic";
+import type { EpicAchievementSummary } from "../epic";
 import { gogGetAchievementsSummary } from "../gog";
 import { steamGetAchievementsSummary } from "../steam";
 import { companionAchievementsSummary } from "../companion";
@@ -65,6 +66,18 @@ export function loadEpicAchSummaries(force = false, repaint = true): Promise<voi
         companionAchievementsSummary("ubisoft", currentLanguage()).catch(() => ({})),
       ]);
       S.epicAchSummaries = { ...epicSummaries, ...gogSummaries, ...steamSummaries, ...ubiSummaries };
+      // Persist the bulk answers: only a game page used to write the card cache,
+      // so a fresh launch repainted library trophies and the profile from empty
+      // until this pass finished. Store the raw answer so a local edit is applied
+      // exactly once when the cache is read back.
+      const sources = [epicSummaries, gogSummaries, steamSummaries, ubiSummaries] as Array<
+        Record<string, EpicAchievementSummary>
+      >;
+      for (const source of sources) {
+        for (const [key, summary] of Object.entries(source)) {
+          rememberAchievementSummary(key, stripAchievementEdits(key, summary));
+        }
+      }
       // Local edits survive a restart as a count delta, so covers and the
       // profile agree with the game page before it is opened again.
       applyAchievementEditsToSummaries(S.epicAchSummaries);
