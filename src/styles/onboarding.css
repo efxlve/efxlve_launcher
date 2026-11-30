@@ -1,123 +1,80 @@
-/* First-run welcome panel on an empty library. Flat surfaces and shared
-   tokens only; the card is content, not a floating layer. */
+/* First-run welcome block on an empty library. It is a page state, not a
+   floating card: no outer surface, no icon tiles, one primary action. */
 
 .start-panel {
-  max-width: 840px;
-  margin: 12px auto 0;
-  padding: 26px 28px 20px;
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  max-width: 680px;
+  margin: 44px 0 0;
 }
 
-.start-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.start-mark {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  color: var(--text-2);
-}
-
-.start-head-text { min-width: 0; }
-
-.start-head-text h2 {
+.start-title {
   margin: 0;
-  font-size: 21px;
+  font-size: 26px;
   font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
   color: var(--text);
-}
-
-.start-head-text p {
-  margin: 4px 0 0;
-  max-width: 62ch;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text-2);
   text-wrap: balance;
 }
 
-.start-list {
-  margin-top: 20px;
-  border-top: 1px solid var(--line);
+.start-sub {
+  margin: 10px 0 0;
+  max-width: 58ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-2);
+  text-wrap: pretty;
 }
 
-.start-row {
+.start-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.start-row-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  color: var(--text-2);
-}
-
-.start-row-main { flex: 1; min-width: 0; }
-
-.start-row-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.start-row-desc {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-2);
-}
-
-.start-row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
   flex-wrap: wrap;
-  flex-shrink: 0;
+  gap: 10px 20px;
+  margin-top: 24px;
+}
+
+.start-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  transition: color var(--ease), text-decoration-color var(--ease);
+}
+
+.start-link:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.start-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 
 .start-foot {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 14px;
+  gap: 18px;
+  margin-top: 32px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 .start-hint {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
   flex: 1;
   min-width: 0;
   margin: 0;
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-3);
-}
-
-.start-hint svg {
-  flex: 0 0 auto;
-  margin-top: 1px;
+  text-wrap: pretty;
 }
 
 .start-skip {
@@ -144,19 +101,15 @@
   border-radius: 3px;
 }
 
-@media (max-width: 760px) {
-  .start-panel { padding: 20px; }
-  .start-row { flex-wrap: wrap; align-items: flex-start; }
-  .start-row-actions {
-    width: 100%;
-    padding-inline-start: 44px;
-    justify-content: flex-start;
+@media (max-width: 640px) {
+  .start-panel {
+    margin-top: 30px;
   }
-  .start-foot { flex-wrap: wrap; }
-}
-
-@media (max-width: 560px) {
-  .start-head-text h2 { font-size: 19px; }
-  .start-mark { width: 38px; height: 38px; }
-  .start-row-actions { padding-inline-start: 0; }
+  .start-title {
+    font-size: 23px;
+  }
+  .start-foot {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
 }

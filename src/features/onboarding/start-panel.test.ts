@@ -7,11 +7,10 @@ describe("first-run start panel", () => {
     localStorage.clear();
   });
 
-  it("offers the account, custom-game and store paths", () => {
+  it("offers the account, folder and store paths", () => {
     const html = startPanelHtml();
     expect(html).toContain('data-view="accounts"');
     expect(html).toContain('data-act="import-custom-games-folder"');
-    expect(html).toContain('data-act="open-add-custom-game-modal"');
     expect(html).toContain('data-act="open-store"');
     expect(html).toContain('data-act="start-skip"');
   });
