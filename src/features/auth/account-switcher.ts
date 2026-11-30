@@ -9,6 +9,7 @@ import { toast } from "../../core/toast";
 import { S } from "../../core/state";
 import { render } from "../../core/render";
 import { clearProfileSnapshot } from "../../core/profile-snapshot";
+import { pruneRecent } from "../../core/recent";
 import { localizeMessage, t } from "../../i18n";
 import {
   epicGetSavedAccounts,
@@ -92,6 +93,8 @@ export async function switchAccount(accountId: string): Promise<void> {
     S.epicSummaries = [];
     S.epicGamesRawMap.clear();
     S.epicSummariesMap.clear();
+    // Old-account recent rows no longer resolve to an installed Epic copy.
+    pruneRecent();
     S.epicLibraryRead = false;
     S.epicPhase = "library";
     S.epicSyncing = true;
