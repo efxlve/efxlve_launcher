@@ -17,6 +17,7 @@ import { emptyState, icon, type IconName } from "../../core/icons";
 import { discordPageVisible, hotkeyLabel, isValidHotkey, DEFAULT_OVERLAY_HOTKEY, miniPlayerVisible, notesSidebarVisible, overlayBlockedGames, overlayEnabled, overlayHotkey, screenshotsSidebarVisible, spotifyPageVisible } from "../../core/page-visibility";
 import { appGetAutostart } from "../../core/window";
 import { render } from "../../core/render";
+import { isOffline } from "../../core/offline";
 import { ensureThemeCatalog, isThemeCatalogLoaded } from "../../core/themes";
 import { collectionGameCount, collectionGames } from "../../core/game-collections";
 import { canonicalGameTitle, rawOf, summaryOf } from "../../core/selectors";
@@ -2714,7 +2715,9 @@ function wireSettingsSearch(): void {
  * setup — nothing else in the launcher waits for this.
  */
 export function refreshIgdbProxyProbe(): void {
-  if (S.igdbMode !== "proxy") {
+  if (S.igdbMode !== "proxy" || isOffline()) {
+    // Offline mode must not probe the network from a settings row; leave the
+    // state unknown instead of claiming the server is down.
     S.igdbProxyReachable = null;
     return;
   }
@@ -2965,6 +2968,8 @@ export async function loadIntegrationsView(force = false): Promise<void> {
  */
 export function refreshUbiDirectProbe(reportError = false): void {
   if (!isTauri || S.ubiDirectLoading) return;
+  // The probe is a network round-trip; offline mode keeps the last answer.
+  if (isOffline()) return;
   S.ubiDirectLoading = true;
   if (S.view === "settings") render();
   void ubiDirectProbe()

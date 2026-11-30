@@ -16,6 +16,7 @@ import { saveProfileSnapshot } from "../../core/profile-snapshot";
 import { storeLogo } from "./store-logos";
 import { closeAllModals, render, scheduleRender } from "../../core/render";
 import { S } from "../../core/state";
+import { isOffline } from "../../core/offline";
 import { toast } from "../../core/toast";
 import { EPIC_STORE_URL, epicGetPlayerProfile, launchersStatus } from "../../epic";
 import { t } from "../../i18n";
@@ -959,7 +960,7 @@ export async function loadPlayerProfile(
   // first load, an account switch or an explicit refresh needs it.
   if (paintLoading) scheduleRender();
   try {
-    const data = await epicGetPlayerProfile(forceRefresh);
+    const data = await epicGetPlayerProfile(forceRefresh && !isOffline());
     if (gen !== profileLoadGen) return;
     S.playerProfileData = data;
     S.profileFetchedAt = Date.now();

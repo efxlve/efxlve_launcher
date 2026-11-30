@@ -58,6 +58,7 @@ import {
   AUTOSTART_INIT_KEY,
   isTauri,
 } from "../../core/constants";
+import { isOffline } from "../../core/offline";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { applyWinbarAppIcon } from "../../core/app-icon";
 import { closeModal, viewEl } from "../../core/dom";
@@ -167,7 +168,7 @@ import {
   renderNotificationPanel,
   selectNotifTab,
 } from "../notifications/notifications";
-import { loadIntegrationsView, loadControllerView, loadLaunchersView, loadSettingsView, refreshUbiDirectProbe, handleSettingsAction, resetSettingsSearch, scheduleControllerBridgeRefresh, openSettingsDetail } from "../settings/settings-view";
+import { loadIntegrationsView, loadControllerView, loadLaunchersView, loadSettingsView, refreshIgdbProxyProbe, refreshUbiDirectProbe, handleSettingsAction, resetSettingsSearch, scheduleControllerBridgeRefresh, openSettingsDetail } from "../settings/settings-view";
 import { loadCompatView } from "../settings/compat-view";
 import { probeUbisoftClientDownloads } from "../downloads/downloads-view";
 import { openInstallDialog } from "../install/install-dialog";
@@ -365,7 +366,9 @@ document.addEventListener("click", (e) => {
       // (bypassing the backend's disk cache) so Epic rows, trophies and XP do
       // not stay frozen for the whole session.
       if ((S.epicAccount || S.epicPhase === "checking") && playerProfileStale() && !S.profileLoading) {
-        void loadPlayerProfile(Boolean(S.playerProfileData));
+        // Offline mode may still read the backend's disk cache, but it must not
+        // ask for a forced network refresh of an old snapshot.
+        void loadPlayerProfile(Boolean(S.playerProfileData) && !isOffline());
       } else {
         render();
       }
@@ -1570,6 +1573,9 @@ document.addEventListener("click", (e) => {
     S.offlineMode = !S.offlineMode;
     updateOfflineModeUi();
     void epicSetOfflineMode(S.offlineMode);
+    // Turning the gate off makes the proxy row probe again; turning it on
+    // clears the stale "unreachable" answer without touching the network.
+    refreshIgdbProxyProbe();
     toast(i18nT(S.offlineMode ? "net.offlineOn" : "net.offlineOff"), "ok");
     render();
   } else if (act === "coming-soon") {
