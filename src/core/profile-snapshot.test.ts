@@ -32,6 +32,7 @@ const PROFILE: EpicPlayerProfile = {
 beforeEach(() => {
   localStorage.clear();
   S.playerProfileData = null;
+  S.profileFetchedAt = 0;
   S.epicAccount = "Player";
   S.epicAccountId = null;
   S.epicPhase = "library";
@@ -47,6 +48,7 @@ describe("profile snapshot", () => {
     const restored = S.playerProfileData as EpicPlayerProfile | null;
     expect(restored?.account_id).toBe("account-1");
     expect(restored?.games[0]?.app_title).toBe("Epic Game");
+    expect(S.profileFetchedAt).toBeGreaterThan(0);
   });
 
   it("ignores an old snapshot and removes it", () => {

@@ -56,6 +56,7 @@ export function loadProfileSnapshot(): void {
       return;
     }
     S.playerProfileData = profile;
+    S.profileFetchedAt = parsed.savedAt;
   } catch {
     forget();
   }

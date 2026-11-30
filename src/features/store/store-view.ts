@@ -917,8 +917,6 @@ export async function openStoreUrl(url: string, mode: "store" | "profile", store
 }
 
 let profileLoadGen = 0;
-/** When the last successful Epic profile payload arrived. */
-let profileFetchedAt = 0;
 /** A profile entry older than this is refreshed on the next visit. */
 const PROFILE_FRESH_MS = 60_000;
 
@@ -928,7 +926,7 @@ const PROFILE_FRESH_MS = 60_000;
  * one-shot latch left them frozen for the rest of the session.
  */
 export function playerProfileStale(maxAgeMs = PROFILE_FRESH_MS): boolean {
-  return !S.playerProfileData || Date.now() - profileFetchedAt > maxAgeMs;
+  return !S.playerProfileData || Date.now() - S.profileFetchedAt > maxAgeMs;
 }
 
 /**
@@ -964,7 +962,7 @@ export async function loadPlayerProfile(
     const data = await epicGetPlayerProfile(forceRefresh);
     if (gen !== profileLoadGen) return;
     S.playerProfileData = data;
-    profileFetchedAt = Date.now();
+    S.profileFetchedAt = Date.now();
     saveProfileSnapshot(data);
   } catch (e) {
     if (gen !== profileLoadGen) return;

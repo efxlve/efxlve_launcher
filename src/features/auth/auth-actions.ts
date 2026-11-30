@@ -315,6 +315,7 @@ export async function runProgressiveAuth(
     // the first list before it calls the account empty.
     S.epicLibraryRead = false;
     S.playerProfileData = null;
+    S.profileFetchedAt = 0;
     S.profileError = "";
     clearProfileSnapshot();
     invalidatePlayerProfileLoad();
@@ -452,6 +453,7 @@ export async function epicDoLogout(): Promise<void> {
   S.profileAccount = null;
   invalidatePlayerProfileLoad();
   S.playerProfileData = null;
+  S.profileFetchedAt = 0;
   S.profileError = "";
   clearProfileSnapshot();
   clearEpicAchievementMemory();

@@ -631,6 +631,8 @@ export const S = {
   playtimeMap: (new Map()) as Map<string, PlaytimeRecord>,
   runningGames: (new Set()) as Set<string>,
   playerProfileData: (null) as EpicPlayerProfile | null,
+  /** Unix ms of the answer in `playerProfileData`; a snapshot sets its save time. */
+  profileFetchedAt: 0,
   profileLoading: false,
   profileError: "",
   /**

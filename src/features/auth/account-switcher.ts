@@ -93,6 +93,7 @@ export async function switchAccount(accountId: string): Promise<void> {
     // Profile follows the newly active account.
     S.profileAccount = null;
     S.playerProfileData = null;
+    S.profileFetchedAt = 0;
     S.profileError = "";
     clearProfileSnapshot();
     invalidatePlayerProfileLoad();
