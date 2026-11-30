@@ -27,7 +27,11 @@ describe("christmas theme stage", () => {
     expect(stage?.querySelector(".xmas-ground .xmas-snow-front svg")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-lamppost")).not.toBeNull();
     expect(stage?.querySelector('.xmas-ground .xmas-lamppost [data-part="robin"]')).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-bench")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-snowman")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-decor-duo")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-fire-duo")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-shoveler")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-bunny")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-penguin")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-reindeer")).not.toBeNull();

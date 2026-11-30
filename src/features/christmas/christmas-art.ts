@@ -1119,3 +1119,399 @@ export function buildSnowKidSvg(side: "left" | "right"): string {
     </g>
   </svg>`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Cozy Winter Park Bench Duo, Craft Duo, Brazier Duo & Snow Shoveler */
+/* ------------------------------------------------------------------ */
+
+export function buildBenchDuoSvg(): string {
+  return `<svg class="xmas-critter-svg" viewBox="0 0 84 62" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="xmBenchCamel" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#d49e62"/>
+        <stop offset="60%" stop-color="#b07a42"/>
+        <stop offset="100%" stop-color="#805327"/>
+      </linearGradient>
+      <linearGradient id="xmBenchNavy" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#355273"/>
+        <stop offset="60%" stop-color="#223852"/>
+        <stop offset="100%" stop-color="#142233"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Frosted Cast-Iron & Cedar Park Bench -->
+    <g>
+      <!-- Iron Frame & Legs -->
+      <path d="M12,39 L12,58 M72,39 L72,58 M16,25 L16,44 M68,25 L68,44" stroke="#18242c" stroke-width="2.6" stroke-linecap="round"/>
+      <!-- Cedar Backrest Planks -->
+      <rect x="8" y="24.5" width="68" height="4.2" rx="1.2" fill="#7c4a28" stroke="#452712" stroke-width="0.6"/>
+      <rect x="8" y="30.2" width="68" height="4.2" rx="1.2" fill="#8b552f" stroke="#452712" stroke-width="0.6"/>
+      <rect x="8" y="36" width="68" height="3.6" rx="1.1" fill="#6e4122" stroke="#452712" stroke-width="0.6"/>
+      <!-- Snow Drift Along Bench Top Rail -->
+      <path d="M8,25.2 Q20,22.2 34,25.2 Q48,22.8 62,25.2 Q69,23.5 76,25.2 Q72,26.6 62,26.2 Q42,26.8 8,26.2 Z" fill="#eff9ff"/>
+      <!-- Seat Plank -->
+      <rect x="6" y="42" width="72" height="4.8" rx="1.4" fill="#945c34" stroke="#452712" stroke-width="0.7"/>
+      <!-- Scroll Armrests -->
+      <path d="M8,36 C5,36 4.5,42 9,42.5 M76,36 C79,36 79.5,42 75,42.5" stroke="#1b2b34" stroke-width="2.1" stroke-linecap="round"/>
+    </g>
+
+    <!-- Left Companion (Camel Overcoat, Short Hair, Emerald Scarf, Cocoa Mug) -->
+    <g>
+      <!-- Seated Legs & Winter Boots -->
+      <path d="M23,44 L23,55.5 L27.8,55.5 L28.2,44 Z" fill="#1e324a"/>
+      <path d="M30,44 L30.2,55.5 L35,55.5 L35.2,44 Z" fill="#26405e"/>
+      <rect x="22" y="54.5" width="6.5" height="3.4" rx="1.2" fill="#3a2112"/>
+      <rect x="29.5" y="54.5" width="6.5" height="3.4" rx="1.2" fill="#472916"/>
+
+      <!-- Coat Torso & Shearling Collar -->
+      <path d="M20,29.5 C20.5,26.5 36.5,26.5 37,29.5 L38,44.5 C38,46 19.5,46 19.5,44.5 Z" fill="url(#xmBenchCamel)"/>
+      <path d="M22.5,27.5 L27,32 L33.5,27.5" fill="#f5efe6" opacity="0.85"/>
+      <!-- Cozy Emerald Scarf -->
+      <g transform="translate(23, 28)">
+        <path class="xmas-scarf-tail" d="M0,0 L-5,6 L-2.5,7.8 L2.5,2 Z" fill="#1b7846"/>
+      </g>
+      <path d="M23,26.8 C26.5,29.2 31.5,29.2 34.5,26.8 L34,29.8 C31,31.2 26.5,31.2 23.5,29.8 Z" fill="#238f54" stroke="#124f2d" stroke-width="0.5"/>
+
+      <!-- Steaming Porcelain Cocoa Mug -->
+      <g data-part="mug-l">
+        <path d="M22,32 L26,38.5 L32,38.5" stroke="#a6723c" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="32.5" cy="38.2" r="2.2" fill="#f5be49"/>
+        <rect x="33.2" y="34" width="5.2" height="5.4" rx="1.1" fill="#fffaf2" stroke="#cbd5e1" stroke-width="0.6"/>
+        <path d="M38.4,35.2 C40,35.2 40,38.2 38.4,38.2" stroke="#e2e8f0" stroke-width="0.9"/>
+      </g>
+
+      <!-- Head Tilted Warmly Right -->
+      <g data-part="head-l">
+        <circle cx="29" cy="21" r="6" fill="#f5cba9"/>
+        <path d="M23,20 C23,14.5 28,13 33.5,14.8 C35,16 35.2,18.2 34.5,19.5 C32.5,17.2 27.5,16.8 23,20 Z" fill="#462b1c"/>
+        <!-- Subtle beard trim & warm smile -->
+        <path d="M26,25 Q29.8,27.2 33.8,24.5" stroke="#462b1c" stroke-width="1.3" stroke-linecap="round" opacity="0.65"/>
+        <circle cx="31.8" cy="20.4" r="0.9" fill="#181210"/>
+        <ellipse cx="32.8" cy="22.4" rx="1.4" ry="0.85" fill="#ff7d8d" opacity="0.55"/>
+        <path d="M29.8,24 Q31.4,25 32.8,23.8" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Right Companion (Navy Peacoat, Cuffed Beanie, Arm Resting Behind Companion + Cocoa Mug) -->
+    <g>
+      <path d="M46,44 L46.2,55.5 L51,55.5 L51.4,44 Z" fill="#1e293b"/>
+      <path d="M53.2,44 L53.6,55.5 L58.4,55.5 L58.2,44 Z" fill="#273649"/>
+      <rect x="45.5" y="54.5" width="6.5" height="3.4" rx="1.2" fill="#221712"/>
+      <rect x="52.8" y="54.5" width="6.5" height="3.4" rx="1.2" fill="#2b1d17"/>
+
+      <!-- Companion Arm Gently Along Bench Top Rail -->
+      <path d="M44,30 C39.5,28.5 36.5,28.5 34.5,29.8" stroke="#223852" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="34" cy="29.8" r="2.1" fill="#c92232"/>
+
+      <!-- Navy Coat Torso & Mustard Scarf -->
+      <path d="M43.5,29.5 C44,26.5 60,26.5 60.5,29.5 L61.5,44.5 C61.5,46 43,46 43,44.5 Z" fill="url(#xmBenchNavy)"/>
+      <path d="M46.5,26.8 C50,29.2 55,29.2 58,26.8 L57.5,29.8 C54.5,31.2 50,31.2 47,29.8 Z" fill="#e9b44c" stroke="#a87619" stroke-width="0.5"/>
+
+      <!-- Held Red Cocoa Mug -->
+      <g data-part="mug-r">
+        <path d="M59.5,32.5 L56,38.5 L50.5,38.5" stroke="#294361" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="50" cy="38.2" r="2.1" fill="#c92232"/>
+        <rect x="44.8" y="34" width="5.2" height="5.4" rx="1.1" fill="#d92638" stroke="#850e19" stroke-width="0.6"/>
+        <path d="M44.8,35.2 C43.2,35.2 43.2,38.2 44.8,38.2" stroke="#f5be49" stroke-width="0.9"/>
+      </g>
+
+      <!-- Head with Burgundy Beanie Looking Left Toward Companion -->
+      <g data-part="head-r">
+        <circle cx="51.5" cy="21.2" r="6" fill="#efc19c"/>
+        <circle cx="48.6" cy="20.6" r="0.9" fill="#181210"/>
+        <ellipse cx="47.8" cy="22.6" rx="1.4" ry="0.85" fill="#ff7d8d" opacity="0.55"/>
+        <path d="M47.6,24 Q49.2,25.2 50.8,24" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
+        <!-- Cuffed Crimson Knit Beanie -->
+        <path d="M45,19 C45.2,13.5 48.5,11.5 51.8,11.5 C55,11.5 58,13.8 58.2,19 Z" fill="#a81422"/>
+        <path d="M44.6,18.2 Q51.5,16.8 58.5,18.2 L58.2,20.8 Q51.5,19.5 44.8,20.8 Z" fill="#c92232" stroke="#780d17" stroke-width="0.5"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+export function buildDecorDuoSvg(): string {
+  return `<svg class="xmas-critter-svg" viewBox="0 0 86 66" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      ${bulbGlowDefs("xmDecorGlow")}
+      <linearGradient id="xmDecorGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#227553"/>
+        <stop offset="60%" stop-color="#155239"/>
+        <stop offset="100%" stop-color="#0b3322"/>
+      </linearGradient>
+      <linearGradient id="xmDecorPlum" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#a83265"/>
+        <stop offset="60%" stop-color="#7d1f47"/>
+        <stop offset="100%" stop-color="#54112e"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Frosted Potted Baby Spruce Tree (right side of vignette) -->
+    <g transform="translate(65, 58)">
+      <!-- Cedar Planter Tub -->
+      <path d="M-7,-7 L7,-7 L5.5,4 L-5.5,4 Z" fill="#704022" stroke="#42220f" stroke-width="0.7"/>
+      <line x1="-6.6" y1="-3" x2="6.6" y2="-3" stroke="#d4a238" stroke-width="1"/>
+      <!-- Mini Pine Tiers -->
+      <path d="M0,-22 L-13,-7 Q0,-5 13,-7 Z" fill="#135230"/>
+      <path d="M0,-33 L-10.5,-17 Q0,-15 10.5,-17 Z" fill="#1b6b3e"/>
+      <path d="M0,-43 L-7.5,-27 Q0,-25 7.5,-27 Z" fill="#23824d"/>
+      <!-- Snow Caps -->
+      <path d="M-9,-9 Q0,-12 9,-9 M-7,-19 Q0,-21 7,-19 M-5,-29 Q0,-31 5,-29" stroke="#eef9ff" stroke-width="1.4" stroke-linecap="round"/>
+      <!-- Twinkling Mini Lights & Ornaments -->
+      <g class="xmas-bulb" data-phase="1" transform="translate(-4, -14)">
+        <circle class="xmas-bulb-glow" cx="0" cy="0" r="5" fill="url(#xmDecorGlow0)"/>
+        <circle class="xmas-bulb-core" cx="0" cy="0" r="1.7" fill="#ffd166"/>
+      </g>
+      <g class="xmas-bulb" data-phase="3" transform="translate(5, -20)">
+        <circle class="xmas-bulb-glow" cx="0" cy="0" r="5" fill="url(#xmDecorGlow1)"/>
+        <circle class="xmas-bulb-core" cx="0" cy="0" r="1.7" fill="#ff4764"/>
+      </g>
+      <g class="xmas-bulb" data-phase="0" transform="translate(-1, -30)">
+        <circle class="xmas-bulb-glow" cx="0" cy="0" r="5" fill="url(#xmDecorGlow3)"/>
+        <circle class="xmas-bulb-core" cx="0" cy="0" r="1.7" fill="#72efdd"/>
+      </g>
+      <!-- Tiny Gold Star Tip -->
+      <path d="M0,-47 L1.3,-43.8 L4.5,-43.6 L2,-41.5 L2.8,-38.5 L0,-40.3 L-2.8,-38.5 L-2,-41.5 L-4.5,-43.6 L-1.3,-43.8 Z" fill="#ffd166"/>
+    </g>
+
+    <!-- Woven Basket of Mini Baubles -->
+    <g transform="translate(47, 56)">
+      <path d="M-4,0 L4,0 L3.2,6 L-3.2,6 Z" fill="#9e6632" stroke="#5e3a19" stroke-width="0.6"/>
+      <circle cx="-1.5" cy="-0.8" r="1.8" fill="#ef4454"/>
+      <circle cx="1.6" cy="-0.6" r="1.8" fill="#ffd166"/>
+    </g>
+
+    <!-- Woman A (Left-Back: Emerald Wool Coat, Dark Wavy Bob, Mustard Headband, Holding Bauble Tray Close) -->
+    <g>
+      <!-- Boots & Trousers -->
+      <path d="M12,46 L11.5,58 L16.2,58 L16.8,46 Z" fill="#1f2937"/>
+      <path d="M18.2,46 L18.5,58 L23,58 L22.6,46 Z" fill="#111827"/>
+      <path d="M10.5,57 L16.8,57 L17.5,61 L10.5,61 Z" fill="#4f2c17"/>
+      <path d="M17.8,57 L24,57 L24.5,61 L17.8,61 Z" fill="#3d2110"/>
+
+      <!-- Coat & Gentle Near Arm Beside Companion -->
+      <path d="M10.5,30 C11.5,27 23.5,27 24.5,30 L26,47.5 C26,49 9.5,49 9.5,47.5 Z" fill="url(#xmDecorGreen)"/>
+      <path d="M10.2,46.8 Q17.5,48.6 25.5,46.8" stroke="#f5efe6" stroke-width="1.8" stroke-linecap="round"/>
+
+      <!-- Holding Wooden Ornament Box Toward Friend -->
+      <g data-part="arm-hold">
+        <path d="M18.5,31 L27,36.5 L31,36" stroke="#186043" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="31.5" cy="36" r="2.2" fill="#f5be49"/>
+        <rect x="29.5" y="33" width="6.5" height="4.2" rx="0.8" fill="#8b552f" stroke="#4d2c15" stroke-width="0.6"/>
+        <circle cx="31.8" cy="32.5" r="1.6" fill="#ff4764"/>
+        <circle cx="34.2" cy="32.7" r="1.6" fill="#ffd166"/>
+      </g>
+
+      <!-- Head Looking Fondly Right -->
+      <g data-part="head-l">
+        <!-- Dark Shoulder-Length Wavy Hair -->
+        <path d="M10.5,22 C9.5,16 14,13 18,13.5 C21.5,14 23,17 22.5,22 C22.5,25.5 21,28 19,28.5 L12,28 Z" fill="#231915"/>
+        <circle cx="17.8" cy="21" r="5.6" fill="#f7cfb0"/>
+        <path d="M12.2,19.5 C12.5,15.5 16.5,14.5 20.5,16 C18,16.5 14.5,17 12.2,19.5 Z" fill="#231915"/>
+        <!-- Mustard Knit Earwarmer Headband -->
+        <path d="M13,16.5 Q17.5,14.5 22,17.2" stroke="#f5be49" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="20.4" cy="20.5" r="0.9" fill="#181210"/>
+        <ellipse cx="19.6" cy="22.4" rx="1.3" ry="0.8" fill="#ff7d8d" opacity="0.58"/>
+        <path d="M19,23.8 Q20.4,24.8 21.8,23.6" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Woman B (Front-Right: Plum Parka, Auburn Braid, Ivory Beret, Hanging Gold Ornament) -->
+    <g>
+      <path d="M29,46 L28.5,58 L33.2,58 L33.8,46 Z" fill="#1e3a5f"/>
+      <path d="M35.5,46 L36,58 L40.5,58 L40,46 Z" fill="#254875"/>
+      <path d="M27.8,57 L34.2,57 L35,61 L27.8,61 Z" fill="#7c4a28"/>
+      <path d="M35.2,57 L41.5,57 L42.2,61 L35.2,61 Z" fill="#633a1e"/>
+
+      <!-- Warm Plum Quilted Coat & Scarf -->
+      <path d="M27.5,30 C28.5,27 41.5,27 42.5,30 L44,47.5 C44,49 26.5,49 26.5,47.5 Z" fill="url(#xmDecorPlum)"/>
+      <path d="M27.5,37 Q35,38.5 42.5,37 M27,42 Q35,43.5 43,42" stroke="#470e26" stroke-width="0.8" opacity="0.55"/>
+      <g transform="translate(29, 29.5)">
+        <path class="xmas-scarf-tail" d="M0,0 L-5.5,5.5 L-3,7.5 L2,2 Z" fill="#f5be49"/>
+      </g>
+      <path d="M30,27.5 C33.5,30 38.5,30 41.5,27.5 L41,30.5 C38,32 33,32 30.5,30.5 Z" fill="#ffd166" stroke="#b97c10" stroke-width="0.5"/>
+
+      <!-- Extended Arm Hanging Ornament Onto Baby Pine -->
+      <g data-part="arm-hang">
+        <path d="M38.5,31 L48.5,28 L53.5,26.5" stroke="#8f2956" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="54.2" cy="26.2" r="2.2" fill="#fff5e6"/>
+        <line x1="54.5" y1="27.5" x2="54.5" y2="30" stroke="#ffd166" stroke-width="0.8"/>
+        <circle cx="54.5" cy="31.8" r="2.4" fill="#ffd166" stroke="#b97c10" stroke-width="0.5"/>
+      </g>
+
+      <!-- Head with Ivory Knit Beret & Long Auburn Braid -->
+      <g data-part="head-r">
+        <!-- Long Auburn Braid Down Back -->
+        <path d="M30,23 C28,27 28,31 29.5,35" stroke="#8c3b20" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="29.6" cy="35.6" r="1.1" fill="#e03142"/>
+        <circle cx="35.5" cy="21" r="5.6" fill="#fbe0ca"/>
+        <path d="M30,19.5 C30,15 34.5,14 39.5,15.8 C36.5,16.5 33,17.2 30,19.5 Z" fill="#9c4225"/>
+        <!-- Ivory Knit Beret -->
+        <path d="M29,17.2 C28.8,13 33.5,11.2 38.5,12.5 C41.5,13.5 41.2,16.5 38.5,17 Z" fill="#f5efe6" stroke="#cbd5e1" stroke-width="0.6"/>
+        <circle cx="34.5" cy="11.8" r="1.2" fill="#ffffff"/>
+        <circle cx="38" cy="20.5" r="0.9" fill="#181210"/>
+        <ellipse cx="37.4" cy="22.4" rx="1.3" ry="0.8" fill="#ff7d8d" opacity="0.58"/>
+        <path d="M37,23.8 Q38.4,24.8 39.6,23.6" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+export function buildFireDuoSvg(): string {
+  return `<svg class="xmas-critter-svg" viewBox="0 0 88 66" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="xmFirePool" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffb703" stop-opacity="0.48"/>
+        <stop offset="55%" stop-color="#fb8500" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#fb8500" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="xmFireRed" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#dc2638"/>
+        <stop offset="65%" stop-color="#a81422"/>
+        <stop offset="100%" stop-color="#780c17"/>
+      </linearGradient>
+      <linearGradient id="xmFireCharcoal" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#475569"/>
+        <stop offset="65%" stop-color="#334155"/>
+        <stop offset="100%" stop-color="#1e293b"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Warm Crackling Firelight Reflection on Snow -->
+    <ellipse cx="44" cy="60" rx="28" ry="6" fill="url(#xmFirePool)"/>
+
+    <!-- Stacked Firewood Logs Left of Brazier -->
+    <g transform="translate(27, 56)">
+      <ellipse cx="4" cy="3" rx="3.8" ry="2.2" fill="#5e3a1f"/>
+      <ellipse cx="8" cy="3" rx="3.8" ry="2.2" fill="#754928"/>
+      <ellipse cx="6" cy="0.5" rx="3.6" ry="2.1" fill="#8c5933"/>
+      <circle cx="8" cy="3" r="1.4" fill="#d4a373"/>
+      <circle cx="6" cy="0.5" r="1.3" fill="#deb68c"/>
+    </g>
+
+    <!-- Cast-Iron Brazier Fire Barrel -->
+    <g>
+      <g transform="translate(44, 38)">
+        <circle class="xmas-lamp-halo" cx="0" cy="-2" r="16" fill="url(#xmFirePool)"/>
+        <!-- Dancing Multi-Tone Flames -->
+        <path class="xmas-lamp-flame" d="M-5,2 C-6,-4 -2,-10 0,-12 C2,-9 6,-4 5,2 Z" fill="#fb8500"/>
+        <path class="xmas-lamp-flame" d="M-3,2 C-3,-3 0,-7.5 1,-8.5 C2.5,-6 4,-2 3,2 Z" fill="#ffd166"/>
+      </g>
+      <path d="M36.5,41 L51.5,41 L50,60 L38,60 Z" fill="#23303a" stroke="#111820" stroke-width="0.9"/>
+      <line x1="36.2" y1="45" x2="51.8" y2="45" stroke="#475569" stroke-width="1.3"/>
+      <line x1="37" y1="53" x2="51" y2="53" stroke="#475569" stroke-width="1.3"/>
+      <!-- Glowing Embers Rim -->
+      <ellipse cx="44" cy="41" rx="7.5" ry="2" fill="#ea580c"/>
+    </g>
+
+    <!-- Left Person Warming Hands (Crimson Fur-Hood Parka) -->
+    <g>
+      <path d="M16,46 L16.5,58 L21,58 L21.5,46 Z" fill="#1e3a5f"/>
+      <path d="M23,46 L23.5,58 L28,58 L27.5,46 Z" fill="#254875"/>
+      <path d="M15.5,57 L22,57 L22.5,61 L15.5,61 Z" fill="#4a2b17"/>
+      <path d="M22.5,57 L29,57 L29.5,61 L22.5,61 Z" fill="#3a2112"/>
+
+      <path d="M14,29.5 C15,27 28,27 29,29.5 L30,47.5 C30,49 13,49 13,47.5 Z" fill="url(#xmFireRed)"/>
+      <path d="M13,46.8 Q21.5,48.6 30,46.8" stroke="#f5efe6" stroke-width="2" stroke-linecap="round"/>
+
+      <g data-part="warm-l">
+        <path d="M25.5,32.5 L34,37.5" stroke="#c92232" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="35" cy="38" r="2.2" fill="#f5efe6"/>
+      </g>
+
+      <g data-part="head-fl">
+        <!-- Fluffy Hood Collar -->
+        <ellipse cx="21.5" cy="27.5" rx="6.5" ry="3" fill="#f5efe6"/>
+        <circle cx="22.2" cy="21" r="5.6" fill="#fbe0ca"/>
+        <path d="M16,22 C16,15.5 21.5,14 26.5,16 C23,16.5 19,18 16,22 Z" fill="#3b2318"/>
+        <path d="M15,20 C15.5,13 21,12 25.5,14.2 L23.5,17 C19.5,16 17,17.5 16.5,22 Z" fill="#a81422"/>
+        <circle cx="24.5" cy="20.6" r="0.9" fill="#181210"/>
+        <ellipse cx="24" cy="22.4" rx="1.3" ry="0.8" fill="#ff7d8d" opacity="0.6"/>
+        <path d="M23.5,24 Q24.8,24.9 26.2,23.7" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Right Person Warming Hands (Charcoal Shearling Jacket + Mustard Beanie) -->
+    <g>
+      <path d="M60,46 L60.5,58 L65,58 L64.5,46 Z" fill="#1e293b"/>
+      <path d="M66.5,46 L67,58 L71.5,58 L71,46 Z" fill="#0f172a"/>
+      <path d="M59.5,57 L66,57 L66.5,61 L59.5,61 Z" fill="#2b1b12"/>
+      <path d="M66,57 L72.5,57 L73,61 L66,61 Z" fill="#22140d"/>
+
+      <path d="M58,29.5 C59,27 72,27 73,29.5 L74,47.5 C74,49 57,49 57,47.5 Z" fill="url(#xmFireCharcoal)"/>
+      <path d="M60.5,27.5 C63.5,30 68.5,30 71,27.5 L70.5,30.5 C67.5,32 63.5,32 61,30.5 Z" fill="#f5be49"/>
+
+      <g data-part="warm-r">
+        <path d="M62,32.5 L53.5,37.5" stroke="#475569" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="52.5" cy="38" r="2.2" fill="#d92638"/>
+      </g>
+
+      <g data-part="head-fr">
+        <circle cx="65.5" cy="21" r="5.6" fill="#f0c09b"/>
+        <circle cx="62.8" cy="20.6" r="0.9" fill="#181210"/>
+        <ellipse cx="62" cy="22.4" rx="1.3" ry="0.8" fill="#ff7d8d" opacity="0.55"/>
+        <path d="M61.5,24 Q63,24.9 64.5,23.7" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
+        <!-- Mustard Knit Bobble Beanie -->
+        <path d="M59.5,18.5 C60,13 63,11 65.8,11 C69,11 71.8,13.5 72,18.5 Z" fill="#d97706"/>
+        <path d="M59.2,17.8 Q65.6,16.4 72.2,17.8 L72,20.4 Q65.6,19 59.4,20.4 Z" fill="#f5be49"/>
+        <circle cx="65.8" cy="10.2" r="2.1" fill="#ffffff"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+export function buildShovelerSvg(): string {
+  return `<svg class="xmas-critter-svg" viewBox="0 0 68 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="xmShovelCoat" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#22684c"/>
+        <stop offset="60%" stop-color="#154733"/>
+        <stop offset="100%" stop-color="#0d2e20"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Fresh Snow Drift Mound Being Shoveled -->
+    <g>
+      <path d="M40,60 C43,49 52,46 60,49 C64,51 66,56 66,60 Z" fill="#e6f5fd" stroke="#b6d9ee" stroke-width="0.8"/>
+      <path d="M44,51 C50,47.5 57,48 62,51" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+    </g>
+
+    <!-- Sturdy Winter Overalls & Boots -->
+    <g>
+      <path d="M16,44 L14,56 L20.5,56 L22.5,44 Z" fill="#1e293b"/>
+      <path d="M25.5,44 L27.5,56 L34,56 L32,44 Z" fill="#273649"/>
+      <path d="M13,55.5 L21,55.5 L22.5,59.5 L13,59.5 Z" fill="#52301a"/>
+      <path d="M27,55.5 L35,55.5 L36.5,59.5 L27,59.5 Z" fill="#422614"/>
+    </g>
+
+    <!-- Articulated Upper Body Bending & Lifting -->
+    <g data-part="shoveler-body">
+      <!-- Flannel Jacket -->
+      <path d="M15,28.5 C16,25.5 31,25.5 32,28.5 L33.5,45.5 C33.5,47.5 14,47.5 14,45.5 Z" fill="url(#xmShovelCoat)"/>
+      <path d="M15.5,28.5 Q23.5,31.5 31.5,28.5 L32,33 Q23.5,35.5 15,33 Z" fill="#b52332" opacity="0.85"/>
+
+      <!-- Head & Cozy Earflap Ushanka Hat -->
+      <g>
+        <circle cx="24" cy="20.5" r="6" fill="#f3c6a5"/>
+        <ellipse cx="27.2" cy="22" rx="1.6" ry="1" fill="#ff7d8d" opacity="0.62"/>
+        <circle cx="27.6" cy="19.6" r="0.95" fill="#181210"/>
+        <path d="M27,23.4 Q28.8,24.4 30.2,23" stroke="#7c382c" stroke-width="1" stroke-linecap="round"/>
+        <!-- Trapper Ushanka Hat -->
+        <path d="M17.2,19 C17.5,12.5 21.5,11 24.5,11 C28,11 30.5,13 30.8,19 Z" fill="#5e3a22"/>
+        <path d="M17.2,17.2 C16,20.5 16.5,25.5 18.8,26.2 C20.5,26.5 21,23.5 20.5,19.5 Z" fill="#e8ddd2" stroke="#b6a89b" stroke-width="0.5"/>
+        <path d="M22.5,15.5 Q27,13.8 31,16.5 L30.2,19 Q26.5,17.2 22.8,18.2 Z" fill="#efe6dd"/>
+      </g>
+
+      <!-- Snow Shovel & Worker Arms -->
+      <g data-part="shovel">
+        <path d="M19,31.5 L26,38.5 L33,40.5" stroke="#18543c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Cedar Shovel Handle & Steel Blade -->
+        <line x1="20" y1="33" x2="42.5" y2="49" stroke="#a66b38" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="20" cy="33" r="2.2" fill="#d97706"/>
+        <circle cx="32.5" cy="41.5" r="2.2" fill="#d97706"/>
+        <path d="M40.5,46 L49.5,51.5 C51,52.5 49.5,56.5 46.5,55.5 L38,50.5 Z" fill="#2c4e70" stroke="#182c40" stroke-width="0.7"/>
+        <!-- Fresh Scoop of Snow on Blade (toggled on lift/toss) -->
+        <path data-part="shovel-snow" d="M40.5,47.5 Q45.5,44 49.5,50 Q45.5,51.5 40.5,47.5 Z" fill="#ffffff"/>
+      </g>
+    </g>
+  </svg>`;
+}

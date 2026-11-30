@@ -716,6 +716,22 @@ body.fullscreen-mode .xmas-ground {
   width: 56px;
   height: 96px;
 }
+.xmas-bench {
+  width: 84px;
+  height: 62px;
+}
+.xmas-decor-duo {
+  width: 86px;
+  height: 66px;
+}
+.xmas-fire-duo {
+  width: 88px;
+  height: 66px;
+}
+.xmas-shoveler {
+  width: 68px;
+  height: 64px;
+}
 .xmas-snowman {
   width: 68px;
   height: 74px;

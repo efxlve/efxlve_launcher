@@ -20,12 +20,16 @@
 import { S } from "../../core/state";
 import { SURFACE_APPLIED_EVENT } from "../../core/themes";
 import {
+  buildBenchDuoSvg,
   buildBunnySvg,
+  buildDecorDuoSvg,
+  buildFireDuoSvg,
   buildFoxSvg,
   buildGarlandSvg,
   buildLamppostSvg,
   buildPenguinSvg,
   buildReindeerSvg,
+  buildShovelerSvg,
   buildSnowBackSvg,
   buildSnowFrontSvg,
   buildSnowKidSvg,
@@ -102,6 +106,7 @@ interface SnowBurstParticle {
   r: number;
   age: number;
   maxAge: number;
+  amber?: boolean;
 }
 
 interface SnowKidActor {
@@ -203,6 +208,49 @@ interface PenguinActor {
   width: number;
 }
 
+interface BenchDuoActor {
+  el: HTMLElement | null;
+  headLeftEl: SVGElement | null;
+  headRightEl: SVGElement | null;
+  mugLeftEl: SVGElement | null;
+  mugRightEl: SVGElement | null;
+  x: number;
+  steamTimer: number;
+}
+
+interface DecorDuoActor {
+  el: HTMLElement | null;
+  headLeftEl: SVGElement | null;
+  headRightEl: SVGElement | null;
+  armHangEl: SVGElement | null;
+  armHoldEl: SVGElement | null;
+  x: number;
+  breathTimer: number;
+}
+
+interface FireDuoActor {
+  el: HTMLElement | null;
+  headLeftEl: SVGElement | null;
+  headRightEl: SVGElement | null;
+  warmLeftEl: SVGElement | null;
+  warmRightEl: SVGElement | null;
+  x: number;
+  sparkTimer: number;
+  breathTimer: number;
+}
+
+interface ShovelerActor {
+  el: HTMLElement | null;
+  bodyEl: SVGElement | null;
+  shovelEl: SVGElement | null;
+  shovelSnowEl: SVGElement | null;
+  x: number;
+  phase: "scoop" | "lift" | "toss" | "rest";
+  timer: number;
+  duration: number;
+  tossed: boolean;
+}
+
 let stageEl: HTMLElement | null = null;
 let garlandEl: HTMLElement | null = null;
 let groundEl: HTMLElement | null = null;
@@ -229,7 +277,11 @@ let burstParticles: SnowBurstParticle[] = [];
 let reindeer: CritterActor | null = null;
 let fox: CritterActor | null = null;
 let lamppost: LamppostActor | null = null;
+let benchDuo: BenchDuoActor | null = null;
 let snowman: SnowmanActor | null = null;
+let decorDuo: DecorDuoActor | null = null;
+let fireDuo: FireDuoActor | null = null;
+let shoveler: ShovelerActor | null = null;
 let bunny: BunnyActor | null = null;
 let penguin: PenguinActor | null = null;
 let snowfight: SnowfightState = {
@@ -344,6 +396,20 @@ function spawnSnowSpray(x: number, y: number, dir: 1 | -1, count = 3): void {
       maxAge: 0.32 + Math.random() * 0.18,
     });
   }
+}
+
+function spawnFireSpark(x: number, y: number): void {
+  if (burstParticles.length >= 72) burstParticles.shift();
+  burstParticles.push({
+    x: x + (Math.random() - 0.5) * 8,
+    y,
+    vx: (Math.random() - 0.5) * 16,
+    vy: -(24 + Math.random() * 18),
+    r: 1.0 + Math.random() * 0.9,
+    age: 0,
+    maxAge: 0.55 + Math.random() * 0.35,
+    amber: true,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -561,13 +627,13 @@ function stepCritter(actor: CritterActor, dt: number, minX: number, maxX: number
 }
 
 /* ------------------------------------------------------------------ */
-/* Scenic Props: Frosted Lamppost + Robin & Waving Snowman            */
+/* Scenic Props & Winter Park Vignettes (shared ground positioning)    */
 /* ------------------------------------------------------------------ */
 
-function applyLamppostPose(lamp: LamppostActor): void {
-  if (!lamp.el) return;
-  const yBottom = snowPathBottom(lamp.x + 28, groundWidth) - 4;
-  lamp.el.style.transform = `translate3d(${lamp.x.toFixed(1)}px, ${(-yBottom + 18).toFixed(1)}px, 0)`;
+function applyPropGroundTransform(el: HTMLElement | null, x: number, width: number): void {
+  if (!el) return;
+  const yBottom = snowPathBottom(x + width * 0.5, groundWidth) - 4;
+  el.style.transform = `translate3d(${x.toFixed(1)}px, ${(-yBottom + 18).toFixed(1)}px, 0)`;
 }
 
 function stepLamppost(lamp: LamppostActor, dt: number): void {
@@ -601,12 +667,6 @@ function stepLamppost(lamp: LamppostActor, dt: number): void {
   );
   const wingDeg = flapping ? -28 * Math.abs(Math.sin(windClock * 36)) : Math.sin(windClock * 2.4) * 2;
   lamp.robinWingEl?.setAttribute("transform", `rotate(${wingDeg.toFixed(1)}, 1, -4)`);
-}
-
-function applySnowmanPose(man: SnowmanActor): void {
-  if (!man.el) return;
-  const yBottom = snowPathBottom(man.x + 34, groundWidth) - 4;
-  man.el.style.transform = `translate3d(${man.x.toFixed(1)}px, ${(-yBottom + 18).toFixed(1)}px, 0)`;
 }
 
 function stepSnowman(man: SnowmanActor, dt: number): void {
@@ -647,6 +707,143 @@ function stepSnowman(man: SnowmanActor, dt: number): void {
     "transform",
     `translate(0, ${hatLift.toFixed(1)}) rotate(${hatTilt.toFixed(1)}, 34, 15)`,
   );
+}
+
+function stepBenchDuo(bench: BenchDuoActor, dt: number): void {
+  if (!bench.el || bench.el.style.display === "none") return;
+
+  const nodLeft = 3 + Math.sin(windClock * 1.4) * 3.5;
+  const nodRight = -3 + Math.sin(windClock * 1.4 + 1.1) * 3.5;
+  bench.headLeftEl?.setAttribute("transform", `rotate(${nodLeft.toFixed(1)}, 29, 25)`);
+  bench.headRightEl?.setAttribute("transform", `rotate(${nodRight.toFixed(1)}, 51, 25)`);
+
+  const sipWave = Math.sin(windClock * 1.2);
+  const mugLiftL = sipWave > 0.55 ? (sipWave - 0.55) * 5.5 : 0;
+  const mugLiftR = sipWave < -0.55 ? (-sipWave - 0.55) * 5.5 : 0;
+  bench.mugLeftEl?.setAttribute("transform", `translate(0, ${(-mugLiftL).toFixed(1)})`);
+  bench.mugRightEl?.setAttribute("transform", `translate(0, ${(-mugLiftR).toFixed(1)})`);
+
+  bench.steamTimer -= dt;
+  if (bench.steamTimer <= 0) {
+    bench.steamTimer = 1.1 + Math.random() * 0.9;
+    const snowY = snowPathBottom(bench.x + 42, groundWidth) - 4;
+    const pickLeft = Math.random() > 0.5;
+    const mugX = groundLeft + bench.x + (pickLeft ? 36 : 47);
+    const mugY = viewHeight - snowY - 62 + 33;
+    spawnBreathAt(mugX, mugY, pickLeft ? 1 : -1, 1.5, 1.05);
+  }
+}
+
+function stepDecorDuo(decor: DecorDuoActor, dt: number): void {
+  if (!decor.el || decor.el.style.display === "none") return;
+
+  const reachDeg = Math.sin(windClock * 2.1) * 9 - 4;
+  decor.armHangEl?.setAttribute("transform", `rotate(${reachDeg.toFixed(1)}, 38, 31)`);
+
+  const trayBob = Math.sin(windClock * 1.7 + 0.8) * 1.1;
+  decor.armHoldEl?.setAttribute("transform", `translate(0, ${trayBob.toFixed(1)})`);
+
+  const glance = Math.sin(windClock * 1.3);
+  const headL = 4 + (glance > 0.5 ? 5 : 0);
+  const headR = glance > 0.5 ? -8 : 3;
+  decor.headLeftEl?.setAttribute("transform", `rotate(${headL.toFixed(1)}, 18, 25)`);
+  decor.headRightEl?.setAttribute("transform", `rotate(${headR.toFixed(1)}, 35, 25)`);
+
+  decor.breathTimer -= dt;
+  if (decor.breathTimer <= 0) {
+    decor.breathTimer = 2.0 + Math.random() * 1.6;
+    const snowY = snowPathBottom(decor.x + 43, groundWidth) - 4;
+    const mx = groundLeft + decor.x + (Math.random() > 0.5 ? 21 : 39);
+    const my = viewHeight - snowY - 66 + 24;
+    spawnBreathAt(mx, my, 1, 1.45, 0.95);
+  }
+}
+
+function stepFireDuo(fire: FireDuoActor, dt: number): void {
+  if (!fire.el || fire.el.style.display === "none") return;
+
+  const rubL = Math.sin(windClock * 3.8) * 1.2;
+  const rubR = Math.sin(windClock * 3.8 + 1.5) * 1.2;
+  fire.warmLeftEl?.setAttribute("transform", `translate(0, ${rubL.toFixed(1)})`);
+  fire.warmRightEl?.setAttribute("transform", `translate(0, ${rubR.toFixed(1)})`);
+
+  const chat = Math.sin(windClock * 1.5) * 4;
+  fire.headLeftEl?.setAttribute("transform", `rotate(${(chat + 2).toFixed(1)}, 22, 25)`);
+  fire.headRightEl?.setAttribute("transform", `rotate(${(-chat - 2).toFixed(1)}, 65, 25)`);
+
+  fire.sparkTimer -= dt;
+  if (fire.sparkTimer <= 0) {
+    fire.sparkTimer = 0.28 + Math.random() * 0.25;
+    const snowY = snowPathBottom(fire.x + 44, groundWidth) - 4;
+    spawnFireSpark(groundLeft + fire.x + 44, viewHeight - snowY - 33);
+  }
+
+  fire.breathTimer -= dt;
+  if (fire.breathTimer <= 0) {
+    fire.breathTimer = 2.2 + Math.random() * 1.6;
+    const snowY = snowPathBottom(fire.x + 44, groundWidth) - 4;
+    const fromLeft = Math.random() > 0.5;
+    const bx = groundLeft + fire.x + (fromLeft ? 25 : 62);
+    spawnBreathAt(bx, viewHeight - snowY - 66 + 24, fromLeft ? 1 : -1, 1.4, 0.9);
+  }
+}
+
+function stepShoveler(shov: ShovelerActor, dt: number): void {
+  if (!shov.el || shov.el.style.display === "none") return;
+
+  shov.timer += dt;
+  const p = Math.min(1, shov.timer / Math.max(0.05, shov.duration));
+
+  if (shov.phase === "scoop") {
+    const bend = Math.sin(p * Math.PI * 0.5);
+    shov.bodyEl?.setAttribute("transform", `rotate(${(15 * bend).toFixed(1)}, 24, 46)`);
+    shov.shovelEl?.setAttribute("transform", `rotate(${(12 * bend).toFixed(1)}, 20, 33)`);
+    if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = p > 0.65 ? "1" : "0";
+    if (shov.timer >= shov.duration) {
+      shov.phase = "lift";
+      shov.timer = 0;
+      shov.duration = 0.42;
+      shov.tossed = false;
+    }
+  } else if (shov.phase === "lift") {
+    shov.bodyEl?.setAttribute("transform", `rotate(${(15 * (1 - p)).toFixed(1)}, 24, 46)`);
+    shov.shovelEl?.setAttribute("transform", `rotate(${(12 - 22 * p).toFixed(1)}, 20, 33)`);
+    if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = "1";
+    if (shov.timer >= shov.duration) {
+      shov.phase = "toss";
+      shov.timer = 0;
+      shov.duration = 0.45;
+    }
+  } else if (shov.phase === "toss") {
+    const swing = Math.sin(p * Math.PI);
+    shov.bodyEl?.setAttribute("transform", `rotate(${(-10 * swing).toFixed(1)}, 24, 46)`);
+    shov.shovelEl?.setAttribute("transform", `rotate(${(-10 - 24 * swing).toFixed(1)}, 20, 33)`);
+    if (p > 0.36) {
+      if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = "0";
+      if (!shov.tossed) {
+        shov.tossed = true;
+        const snowY = snowPathBottom(shov.x + 34, groundWidth) - 4;
+        spawnSnowSpray(groundLeft + shov.x + 48, viewHeight - snowY - 26, -1, 7);
+      }
+    }
+    if (shov.timer >= shov.duration) {
+      shov.phase = "rest";
+      shov.timer = 0;
+      shov.duration = 0.85 + Math.random() * 0.7;
+      const snowY = snowPathBottom(shov.x + 34, groundWidth) - 4;
+      spawnBreathAt(groundLeft + shov.x + 29, viewHeight - snowY - 64 + 24, 1, 1.7, 1.05);
+    }
+  } else {
+    const idleTilt = Math.sin(windClock * 2.2) * 2;
+    shov.bodyEl?.setAttribute("transform", `rotate(${idleTilt.toFixed(1)}, 24, 46)`);
+    shov.shovelEl?.setAttribute("transform", "rotate(0, 20, 33)");
+    if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = "0";
+    if (shov.timer >= shov.duration) {
+      shov.phase = "scoop";
+      shov.timer = 0;
+      shov.duration = 0.56;
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1113,7 +1310,11 @@ function stepSnowfight(dt: number): void {
 function updateCritters(dt: number): void {
   stepSnowfight(dt);
   if (lamppost) stepLamppost(lamppost, dt);
+  if (benchDuo) stepBenchDuo(benchDuo, dt);
   if (snowman) stepSnowman(snowman, dt);
+  if (decorDuo) stepDecorDuo(decorDuo, dt);
+  if (fireDuo) stepFireDuo(fireDuo, dt);
+  if (shoveler) stepShoveler(shoveler, dt);
 
   if (groundWidth < 340) {
     if (reindeer?.el) reindeer.el.style.display = "none";
@@ -1263,9 +1464,11 @@ function paintSnowFrame(dt: number): void {
       }
       bp.x += bp.vx * dt;
       bp.y += bp.vy * dt;
-      bp.vy += 260 * dt;
-      const alpha = (1 - bp.age / bp.maxAge) * 0.92;
-      context.fillStyle = `rgba(235, 248, 255, ${alpha.toFixed(3)})`;
+      bp.vy += (bp.amber ? -24 : 260) * dt;
+      const alpha = (1 - bp.age / bp.maxAge) * (bp.amber ? 0.85 : 0.92);
+      context.fillStyle = bp.amber
+        ? `rgba(255, 198, 92, ${alpha.toFixed(3)})`
+        : `rgba(235, 248, 255, ${alpha.toFixed(3)})`;
       context.beginPath();
       context.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2);
       context.fill();
@@ -1327,25 +1530,77 @@ function refreshGroundMetrics(): void {
     }
   }
 
-  let lampX = Math.round(groundWidth * 0.34);
+  const rightSafeLimit = Math.max(420, groundWidth - 224);
+  let cursorX = rightKidEnd + 14;
+
   if (lamppost) {
     if (groundWidth < 600) {
       lamppost.el?.style.setProperty("display", "none");
     } else {
-      lampX = Math.max(rightKidEnd + 16, Math.min(groundWidth - 340, Math.round(groundWidth * 0.34)));
+      const lampX = Math.max(cursorX, Math.min(rightSafeLimit - 140, Math.round(groundWidth * 0.24)));
       lamppost.x = lampX;
       lamppost.el?.style.removeProperty("display");
-      applyLamppostPose(lamppost);
+      applyPropGroundTransform(lamppost.el, lampX, 56);
+      cursorX = lampX + 46;
+    }
+  }
+
+  if (benchDuo) {
+    if (groundWidth < 660) {
+      benchDuo.el?.style.setProperty("display", "none");
+    } else {
+      const bx = cursorX;
+      benchDuo.x = bx;
+      benchDuo.el?.style.removeProperty("display");
+      applyPropGroundTransform(benchDuo.el, bx, 84);
+      cursorX = bx + 84 + 18;
     }
   }
 
   if (snowman) {
-    if (groundWidth < 720) {
+    if (groundWidth < 740) {
       snowman.el?.style.setProperty("display", "none");
     } else {
-      snowman.x = Math.max(lampX + 96, Math.min(groundWidth - 285, Math.round(groundWidth * 0.5)));
+      const sx = Math.max(cursorX, Math.min(rightSafeLimit - 170, Math.round(groundWidth * 0.38)));
+      snowman.x = sx;
       snowman.el?.style.removeProperty("display");
-      applySnowmanPose(snowman);
+      applyPropGroundTransform(snowman.el, sx, 68);
+      cursorX = sx + 68 + 18;
+    }
+  }
+
+  if (decorDuo) {
+    if (groundWidth < 860) {
+      decorDuo.el?.style.setProperty("display", "none");
+    } else {
+      const dx = Math.max(cursorX, Math.min(rightSafeLimit - 96, Math.round(groundWidth * 0.5)));
+      decorDuo.x = dx;
+      decorDuo.el?.style.removeProperty("display");
+      applyPropGroundTransform(decorDuo.el, dx, 86);
+      cursorX = dx + 86 + 22;
+    }
+  }
+
+  if (fireDuo) {
+    if (groundWidth < 1220) {
+      fireDuo.el?.style.setProperty("display", "none");
+    } else {
+      const fx = Math.max(cursorX, Math.min(rightSafeLimit - 175, Math.round(groundWidth * 0.62)));
+      fireDuo.x = fx;
+      fireDuo.el?.style.removeProperty("display");
+      applyPropGroundTransform(fireDuo.el, fx, 88);
+      cursorX = fx + 88 + 24;
+    }
+  }
+
+  if (shoveler) {
+    if (groundWidth < 960) {
+      shoveler.el?.style.setProperty("display", "none");
+    } else {
+      const shX = Math.max(cursorX, Math.min(rightSafeLimit - 70, Math.round(groundWidth * 0.74)));
+      shoveler.x = shX;
+      shoveler.el?.style.removeProperty("display");
+      applyPropGroundTransform(shoveler.el, shX, 68);
     }
   }
 
@@ -1576,6 +1831,77 @@ function createSnowKidActor(
   };
 }
 
+function createBenchDuoActor(parent: HTMLElement, initialX: number): BenchDuoActor {
+  const el = document.createElement("div");
+  el.className = "xmas-prop xmas-bench";
+  el.innerHTML = buildBenchDuoSvg();
+  parent.appendChild(el);
+
+  return {
+    el,
+    headLeftEl: el.querySelector<SVGElement>('[data-part="head-l"]'),
+    headRightEl: el.querySelector<SVGElement>('[data-part="head-r"]'),
+    mugLeftEl: el.querySelector<SVGElement>('[data-part="mug-l"]'),
+    mugRightEl: el.querySelector<SVGElement>('[data-part="mug-r"]'),
+    x: initialX,
+    steamTimer: 0.9,
+  };
+}
+
+function createDecorDuoActor(parent: HTMLElement, initialX: number): DecorDuoActor {
+  const el = document.createElement("div");
+  el.className = "xmas-prop xmas-decor-duo";
+  el.innerHTML = buildDecorDuoSvg();
+  parent.appendChild(el);
+
+  return {
+    el,
+    headLeftEl: el.querySelector<SVGElement>('[data-part="head-l"]'),
+    headRightEl: el.querySelector<SVGElement>('[data-part="head-r"]'),
+    armHangEl: el.querySelector<SVGElement>('[data-part="arm-hang"]'),
+    armHoldEl: el.querySelector<SVGElement>('[data-part="arm-hold"]'),
+    x: initialX,
+    breathTimer: 1.4,
+  };
+}
+
+function createFireDuoActor(parent: HTMLElement, initialX: number): FireDuoActor {
+  const el = document.createElement("div");
+  el.className = "xmas-prop xmas-fire-duo";
+  el.innerHTML = buildFireDuoSvg();
+  parent.appendChild(el);
+
+  return {
+    el,
+    headLeftEl: el.querySelector<SVGElement>('[data-part="head-fl"]'),
+    headRightEl: el.querySelector<SVGElement>('[data-part="head-fr"]'),
+    warmLeftEl: el.querySelector<SVGElement>('[data-part="warm-l"]'),
+    warmRightEl: el.querySelector<SVGElement>('[data-part="warm-r"]'),
+    x: initialX,
+    sparkTimer: 0.3,
+    breathTimer: 1.8,
+  };
+}
+
+function createShovelerActor(parent: HTMLElement, initialX: number): ShovelerActor {
+  const el = document.createElement("div");
+  el.className = "xmas-prop xmas-shoveler";
+  el.innerHTML = buildShovelerSvg();
+  parent.appendChild(el);
+
+  return {
+    el,
+    bodyEl: el.querySelector<SVGElement>('[data-part="shoveler-body"]'),
+    shovelEl: el.querySelector<SVGElement>('[data-part="shovel"]'),
+    shovelSnowEl: el.querySelector<SVGElement>('[data-part="shovel-snow"]'),
+    x: initialX,
+    phase: "scoop",
+    timer: 0,
+    duration: 0.56,
+    tossed: false,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Mount / Unmount & Theme Watcher Lifecycle                           */
 /* ------------------------------------------------------------------ */
@@ -1622,8 +1948,12 @@ function mountStage(): void {
   canvasEl = canvas;
 
   const initW = Math.max(480, (window.innerWidth || 1280) - 252);
-  lamppost = createLamppostActor(critters, Math.max(310, Math.round(initW * 0.34)));
-  snowman = createSnowmanActor(critters, Math.max(420, Math.round(initW * 0.5)));
+  lamppost = createLamppostActor(critters, Math.max(330, Math.round(initW * 0.24)));
+  benchDuo = createBenchDuoActor(critters, Math.max(376, Math.round(initW * 0.28)));
+  snowman = createSnowmanActor(critters, Math.max(480, Math.round(initW * 0.38)));
+  decorDuo = createDecorDuoActor(critters, Math.max(570, Math.round(initW * 0.5)));
+  fireDuo = createFireDuoActor(critters, Math.max(690, Math.round(initW * 0.62)));
+  shoveler = createShovelerActor(critters, Math.max(730, Math.round(initW * 0.74)));
   snowfight = {
     kids: [
       createSnowKidActor(critters, "left", Math.max(20, Math.min(72, Math.round(initW * 0.045)))),
@@ -1679,7 +2009,11 @@ function unmountStage(): void {
   reindeer = null;
   fox = null;
   lamppost = null;
+  benchDuo = null;
   snowman = null;
+  decorDuo = null;
+  fireDuo = null;
+  shoveler = null;
   bunny = null;
   penguin = null;
   snowfight.kids = null;
@@ -1713,8 +2047,16 @@ export function syncChristmasTheme(): void {
         setKidPose(snowfight.kids[0], { armThrowDeg: -65, showBall: true });
         setKidPose(snowfight.kids[1], { armFrontDeg: -35, showBall: false });
       }
-      if (lamppost) applyLamppostPose(lamppost);
-      if (snowman) applySnowmanPose(snowman);
+      if (lamppost) applyPropGroundTransform(lamppost.el, lamppost.x, 56);
+      if (benchDuo) applyPropGroundTransform(benchDuo.el, benchDuo.x, 84);
+      if (snowman) applyPropGroundTransform(snowman.el, snowman.x, 68);
+      if (decorDuo) applyPropGroundTransform(decorDuo.el, decorDuo.x, 86);
+      if (fireDuo) applyPropGroundTransform(fireDuo.el, fireDuo.x, 88);
+      if (shoveler) {
+        shoveler.phase = "rest";
+        if (shoveler.shovelSnowEl) shoveler.shovelSnowEl.style.opacity = "0";
+        applyPropGroundTransform(shoveler.el, shoveler.x, 68);
+      }
       if (bunny) {
         bunny.mode = "pause";
         applyBunnyPose(bunny);
