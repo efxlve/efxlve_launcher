@@ -8,6 +8,7 @@
 import { toast } from "../../core/toast";
 import { S } from "../../core/state";
 import { render } from "../../core/render";
+import { clearProfileSnapshot } from "../../core/profile-snapshot";
 import { localizeMessage, t } from "../../i18n";
 import {
   epicGetSavedAccounts,
@@ -80,6 +81,7 @@ export async function switchAccount(accountId: string): Promise<void> {
     S.profileAccount = null;
     S.playerProfileData = null;
     S.profileError = "";
+    clearProfileSnapshot();
     S.epicAchSummaries = {};
     clearAchievementSummaryCache();
     clearEpicPlaytimesInMemory();

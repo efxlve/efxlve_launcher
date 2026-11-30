@@ -338,6 +338,8 @@ export const CUSTOM_AVATARS_KEY = "efxlve-custom-avatars";
 export const CUSTOM_PROFILE_NAME_KEY = "efxlve-custom-profile-name";
 /** Custom profile background banner games keyed by scope or account ID. */
 export const CUSTOM_PROFILE_BANNERS_KEY = "efxlve-custom-profile-banners";
+/** Last Epic player-profile answer, so the profile paints before the IPC. */
+export const PROFILE_SNAPSHOT_KEY = "efxlve-profile-snapshot-v1";
 /** Profile achievements view mode (grid or list). */
 export const PROFILE_VIEW_MODE_KEY = "efxlve-profile-view-mode";
 /** Favorited game ids. */

@@ -12,6 +12,7 @@ import { childBounds } from "../../core/child-bounds";
 import { isTauri, CUSTOM_STORES_KEY, HIDDEN_STORES_KEY, STORE_IDLE_TIMEOUT_KEY, STORE_ORDER_KEY, STORE_PREWARM_KEY, STORE_WARM_LIMIT_KEY, STORE_EPIC_ASSISTANT_KEY, STORE_STEAM_CURRENCY_KEY, STEAM_TRY_RATE_KEY, STEAM_TRY_RATE_TIME_KEY } from "../../core/constants";
 import { esc } from "../../core/utils";
 import { loadEpicAchSummaries } from "../../core/achievement-summaries";
+import { saveProfileSnapshot } from "../../core/profile-snapshot";
 import { storeLogo } from "./store-logos";
 import { closeAllModals, render, scheduleRender } from "../../core/render";
 import { S } from "../../core/state";
@@ -950,6 +951,7 @@ export async function loadPlayerProfile(
     if (gen !== profileLoadGen) return;
     S.playerProfileData = data;
     profileFetchedAt = Date.now();
+    saveProfileSnapshot(data);
   } catch (e) {
     if (gen !== profileLoadGen) return;
     // "Not signed in" is a normal state for the combined profile, not an error

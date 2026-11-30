@@ -25,14 +25,27 @@ let summariesAt = 0;
 const SUMMARIES_TTL_MS = 30_000;
 
 /**
+ * Drops the Epic account's in-memory achievement answers without touching other
+ * stores. Epic keys have no `store::` prefix; a signed-out launcher must not keep
+ * the previous player's unlocks on library cards or in the game page.
+ */
+export function clearEpicAchievementMemory(): void {
+  for (const key of Object.keys(S.epicAchSummaries)) {
+    if (!key.includes("::")) delete S.epicAchSummaries[key];
+  }
+  for (const key of [...S.loadedAchievements.keys()]) {
+    if (!key.includes("::")) S.loadedAchievements.delete(key);
+  }
+}
+
+/**
  * One bulk achievement pass at a time, reused for a short window.
  *
  * Concurrent callers share the pass; a caller inside the TTL gets the answer
  * from the previous one. `force` is for an account switch or a new store link,
  * where the old account's numbers must not be reused.
  */
-export function loadEpicAchSummaries(force = false, repaint = true): Promise<void> {
-  if (!isTauri) return Promise.resolve();
+export function loadEpicAchSummaries(force = false, repaint = true): Promise<void> {  if (!isTauri) return Promise.resolve();
   if (summariesInFlight) {
     if (!force) return summariesInFlight;
     return summariesInFlight.finally(() => loadEpicAchSummaries(true, repaint));

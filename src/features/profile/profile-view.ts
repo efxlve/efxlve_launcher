@@ -15,6 +15,7 @@
 import { sortedAchievementHistory } from "../../core/achievement-history";
 import { achievementPins } from "../../core/achievement-pins";
 import { achSummaryOf } from "../../core/game-view";
+import { loadProfileSnapshot } from "../../core/profile-snapshot";
 import { emptyState, epicPlatinumIcon, icon, type IconName } from "../../core/icons";
 import { displayTitleOf, epicWideArt, rawOf, sourceOfKey, summaryOf } from "../../core/selectors";
 import { cachedSteamCover, steamCdnPortrait } from "../../core/steam-art-cache";
@@ -1506,6 +1507,9 @@ function renderDormantView(account: ProfileAccount, displayName: string, avatarK
 
 /** Main Profile Page Entry Point */
 export function renderProfile(): string {
+  // First profile paint of a launch: paint the last known numbers instead of a
+  // skeleton. The backend refresh still runs and replaces them.
+  if (!S.playerProfileData) loadProfileSnapshot();
   if (S.profileTab === "exophase" && S.exophaseEnabled) {
     return `<div class="page profile-page">${profileTabPanel(renderExophaseTab())}</div>`;
   }
@@ -1607,6 +1611,8 @@ export function renderProfile(): string {
  * dormant page or a hidden-only filter.
  */
 export function enterProfile(): void {
+  // Paint the last known numbers on entry; the background refresh replaces them.
+  loadProfileSnapshot();
   S.profileStore = "all";
   S.profileTab = "launcher";
   S.profileAccount = null;
