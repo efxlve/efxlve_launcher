@@ -2872,6 +2872,8 @@ fn main() {
             nile::library::nile_library,
             nile::transfers::nile_install,
             nile::transfers::nile_cancel_download,
+            nile::transfers::nile_resumable_download,
+            nile::transfers::nile_clear_resumable,
             nile::transfers::nile_install_info,
             nile::transfers::nile_uninstall,
             nile::transfers::nile_launch,

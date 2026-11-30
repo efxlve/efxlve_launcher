@@ -38,7 +38,7 @@ import { gogLaunchGame, gogResumableDownload, gogStopGame, gogUninstallGame } fr
 import { steamGameAction } from "../steam";
 import { watchSteamAchievements } from "./steam-watch";
 import { companionLaunch } from "../companion";
-import { nileLaunch, nileStop } from "../nile";
+import { nileLaunch, nileResumableDownload, nileStop } from "../nile";
 import { epicDlProgress, patchLibraryCardDom, refreshGameActionUi } from "./game-view";
 import { updateBadge } from "./nav";
 import { pruneRecent, pushRecent } from "./recent";
@@ -532,9 +532,10 @@ export async function epicUninstall(appName: string): Promise<void> {
 export async function loadEpicResumableDownloads(): Promise<void> {
   if (!isTauri) return;
   try {
-    const [rows, gog] = await Promise.all([
+    const [rows, gog, nile] = await Promise.all([
       epicResumableDownloads(),
       gogResumableDownload().catch(() => null),
+      nileResumableDownload().catch(() => null),
     ]);
     const running = new Set<string>(
       [...S.downloads.entries()].filter(([, d]) => !d.done).map(([id]) => id),
@@ -547,6 +548,19 @@ export async function loadEpicResumableDownloads(): Promise<void> {
       rows.push({
         appName: gog.gameId,
         installDir: gog.installPath,
+        installTags: [],
+        repair: false,
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+      });
+    }
+    // Same for Amazon: Nile re-hashes the folder it already wrote and skips
+    // every intact file, so the install command resumes where it stopped.
+    if (nile) {
+      rows.push({
+        appName: nile.id,
+        installDir: nile.basePath ?? "",
         installTags: [],
         repair: false,
         progress: 0,

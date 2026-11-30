@@ -33,7 +33,7 @@ import {
 } from "../../../gog";
 import { removeGogQueuedInstall } from "../../downloads/gog-queue";
 import { removeAmazonQueuedInstall } from "../../downloads/amazon-queue";
-import { amazonSetInstallDir } from "../../../nile";
+import { amazonSetInstallDir, nileClearResumable } from "../../../nile";
 import {
   browseInstallDir,
   closeInstallDialog,
@@ -69,7 +69,7 @@ import {
   requiresThirdPartyLauncher,
   type EpicSettings,
 } from "../../../epic";
-import { cancelAmazonDownload, uninstallAmazonGame } from "../../auth/amazon-auth-actions";
+import { cancelAmazonDownload, installAmazonGame, uninstallAmazonGame } from "../../auth/amazon-auth-actions";
 import { companionBrand, companionGameAction, eaSetInstallDir, ubiSetInstallDir, xboxUninstall, type CompanionStore } from "../../../companion";
 import { loadCompanionLibrary } from "../../library/companion-library";
 import { steamGameAction } from "../../../steam";
@@ -190,6 +190,18 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       }
       return true;
 
+    case "amazon-clear-resumable":
+      if (id) {
+        void nileClearResumable()
+          .then(() => {
+            S.epicResumable.delete(id);
+            if (S.view === "downloads") render();
+            else if (S.view === "library") patchLibraryCardDom(id);
+          })
+          .catch((err) => toast(String(err), "err"));
+      }
+      return true;
+
     case "epic-cancel":
       if (id) {
         noteDownloadInterrupted();
@@ -243,6 +255,13 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       return true;
 
     case "dl-resume":
+      if (id?.startsWith("amazon::") && S.epicResumable.has(id)) {
+        // The saved record is the only row; a fresh install overwrites it.
+        S.epicResumable.delete(id);
+        if (S.view === "downloads") render();
+        void installAmazonGame(id.slice(8));
+        return true;
+      }
       if (id?.startsWith("gog::") && S.epicResumable.has(id)) {
         // A row left by a restart has no live process to unpause.
         const row = S.epicResumable.get(id)!;

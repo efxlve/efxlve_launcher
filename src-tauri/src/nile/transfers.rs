@@ -230,6 +230,49 @@ fn progress_emitter(app: AppHandle, event_id: String) -> impl FnMut(&str) + Send
     }
 }
 
+/// One Amazon transfer the launcher can offer again after a restart. Nile
+/// re-hashes the files already on disk and skips the intact ones, so the same
+/// install command resumes the download.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NileResumableInstall {
+    pub id: String,
+    pub base_path: Option<String>,
+    pub started_at: u64,
+}
+
+fn resumable_path(app: &AppHandle) -> PathBuf {
+    super::cli::config_dir(app).join("active_transfer.json")
+}
+
+fn save_resumable(app: &AppHandle, record: &NileResumableInstall) {
+    let Ok(json) = serde_json::to_string_pretty(record) else {
+        return;
+    };
+    let _ = std::fs::write(resumable_path(app), json);
+}
+
+fn clear_resumable(app: &AppHandle) {
+    let _ = std::fs::remove_file(resumable_path(app));
+}
+
+fn load_resumable(app: &AppHandle) -> Option<NileResumableInstall> {
+    let text = std::fs::read_to_string(resumable_path(app)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// The last unfinished Amazon install, if the app closed mid-download.
+#[tauri::command]
+pub fn nile_resumable_download(app: AppHandle) -> Option<NileResumableInstall> {
+    load_resumable(&app)
+}
+
+/// Forgets the saved Amazon transfer without touching the files on disk.
+#[tauri::command]
+pub fn nile_clear_resumable(app: AppHandle) {
+    clear_resumable(&app);
+}
+
 /// Installs (or updates) one Amazon game. Progress arrives as `nile-progress`
 /// events with the composite id the library uses.
 #[tauri::command]
@@ -253,18 +296,36 @@ pub async fn nile_install(
     let _awake = crate::keep_awake::keep_awake();
 
     let mut args: Vec<String> = vec!["install".into(), id.clone()];
-    if let Some(base) = base_path.filter(|p| !p.trim().is_empty()) {
+    let base = base_path.filter(|p| !p.trim().is_empty());
+    if let Some(base) = base.as_ref() {
         // `--base-path` appends the sanitized game title, so the setting reads
         // as "the folder Amazon games go into". Create it first: Nile's space
         // check runs before the first download and a missing base is a hard
         // failure on some systems.
-        let _ = std::fs::create_dir_all(&base);
+        let _ = std::fs::create_dir_all(base);
         args.push("--base-path".into());
-        args.push(base);
+        args.push(base.clone());
     }
     if let Some(workers) = max_workers.filter(|w| *w > 0) {
         args.push("--max-workers".into());
         args.push(workers.to_string());
+    }
+    // Saved before the first byte: a crash or a window close leaves this record
+    // so the next launch can offer the transfer again. Nile skips the files it
+    // finds intact, which makes the same install command a real resume. An
+    // update of an installed game is not offered: its card already exists.
+    if super::library::installed_game(&app, &id).is_none() {
+        save_resumable(
+            &app,
+            &NileResumableInstall {
+                id: format!("amazon::{id}"),
+                base_path: base,
+                started_at: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0),
+            },
+        );
     }
 
     let event_id = format!("amazon::{id}");
@@ -340,6 +401,7 @@ pub async fn nile_install(
         }
     }
     crate::download_log::append(&app, &event_id, &Ok(()), &out_lines);
+    clear_resumable(&app);
     Ok(())
 }
 
@@ -428,6 +490,7 @@ pub async fn nile_cancel_download(app: AppHandle, id: String) -> Result<String, 
         "download-cancelled",
         json!({ "id": format!("amazon::{clean_id}") }),
     );
+    clear_resumable(&app);
     Ok("@t:dl.cancelled".to_string())
 }
 

@@ -76,6 +76,21 @@ export const nileInstall = (id: string, basePath?: string | null, maxWorkers?: n
 export const nileCancelDownload = (id: string) =>
   invoke<string>("nile_cancel_download", { id });
 
+/** The last unfinished Amazon install, saved for the next launch. */
+export interface NileResumableDownload {
+  /** Composite id (`amazon::<product id>`). */
+  id: string;
+  basePath: string | null;
+  startedAt: number;
+}
+
+/** An install the app closed mid-transfer; Nile resumes the intact files. */
+export const nileResumableDownload = () =>
+  invoke<NileResumableDownload | null>("nile_resumable_download");
+
+/** Forgets the saved Amazon transfer without touching the files on disk. */
+export const nileClearResumable = () => invoke<void>("nile_clear_resumable");
+
 /** Download size for the install dialog, without downloading anything. */
 export const nileInstallInfo = (id: string) =>
   invoke<number>("nile_install_info", { id });

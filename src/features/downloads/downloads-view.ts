@@ -529,8 +529,12 @@ export function renderDownloads(): string {
       const meta = [t("dl.statusPaused"), row.progress > 0 ? `%${row.progress}` : "", size]
         .filter(Boolean)
         .join(" · ");
-      // A GOG row has no live process to cancel; forget the saved arguments.
-      const cancelAct = row.appName.startsWith("gog::") ? "gog-clear-resumable" : "epic-cancel";
+      // A saved row has no live process to cancel; forget the saved arguments.
+      const cancelAct = row.appName.startsWith("gog::")
+        ? "gog-clear-resumable"
+        : row.appName.startsWith("amazon::")
+          ? "amazon-clear-resumable"
+          : "epic-cancel";
       return gameRow(
         summaryOf(row.appName),
         row.appName,

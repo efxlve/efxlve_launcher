@@ -397,6 +397,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `nile_auth_status` | `nileAuthStatus({ ... })` | `src-tauri/src/nile/auth.rs` |
 | `nile_cancel_download` | `nileCancelDownload({ ... })` | `src-tauri/src/nile/transfers.rs` |
 | `nile_check_updates` | `nileCheckUpdates({ ... })` | `src-tauri/src/nile/transfers.rs` |
+| `nile_clear_resumable` | `nileClearResumable({ ... })` | `src-tauri/src/nile/transfers.rs` |
 | `nile_create_desktop_shortcut` | `nileCreateDesktopShortcut({ ... })` | `src-tauri/src/nile/manage.rs` |
 | `nile_game_settings` | `nileGameSettings({ ... })` | `src-tauri/src/nile/manage.rs` |
 | `nile_import` | `nileImport({ ... })` | `src-tauri/src/nile/manage.rs` |
@@ -408,6 +409,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `nile_login_finish` | `nileLoginFinish({ ... })` | `src-tauri/src/nile/auth.rs` |
 | `nile_logout` | `nileLogout({ ... })` | `src-tauri/src/nile/auth.rs` |
 | `nile_move_game` | `nileMoveGame({ ... })` | `src-tauri/src/nile/manage.rs` |
+| `nile_resumable_download` | `nileResumableDownload({ ... })` | `src-tauri/src/nile/transfers.rs` |
 | `nile_stop` | `nileStop({ ... })` | `src-tauri/src/nile/transfers.rs` |
 | `nile_uninstall` | `nileUninstall({ ... })` | `src-tauri/src/nile/transfers.rs` |
 | `nile_verify` | `nileVerify({ ... })` | `src-tauri/src/nile/manage.rs` |
