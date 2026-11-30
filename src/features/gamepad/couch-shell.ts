@@ -72,6 +72,7 @@ function pageTitle(): string {
     downloads: "nav.downloads",
     profile: "palette.cmdProfile",
     settings: "nav.settings",
+    tips: "tips.title",
   };
   return t(key[S.view] ?? "nav.library");
 }
@@ -336,6 +337,7 @@ function menuPages(): string {
     menuItem({ label: t("palette.cmdProfile"), iconName: "user", view: "profile", gpKey: "profile", active: S.view === "profile" }),
     menuItem({ label: t("nav.settings"), iconName: "settings", view: "settings", gpKey: "settings", active: S.view === "settings" }),
     menuItem({ label: t("accounts.title"), iconName: "users", view: "accounts", gpKey: "accounts", active: S.view === "accounts" }),
+    menuItem({ label: t("tips.title"), iconName: "info", view: "tips", gpKey: "tips", active: S.view === "tips" }),
     menuItem({ label: t("calendar.title"), iconName: "calendar", act: "open-release-calendar", gpKey: "calendar" }),
   ];
   if (notesSidebarVisible()) {
