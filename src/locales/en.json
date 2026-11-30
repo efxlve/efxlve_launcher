@@ -4656,5 +4656,19 @@
   "selective.none": "This game has no optional content.",
   "selective.checkFailed": "Could not load install options: {msg}",
   "settings.surfaceChristmas": "Christmas",
-  "settings.themeHolidayBadge": "Holiday"
+  "settings.themeHolidayBadge": "Holiday",
+  "start.title": "Welcome to Efxlve Launcher",
+  "start.sub": "Every game in one library, whichever store it came from.",
+  "start.accountTitle": "Connect an account",
+  "start.accountDesc": "Add an Epic, GOG or Amazon account and your library fills in automatically.",
+  "start.accountBtn": "Connect account",
+  "start.customTitle": "Add your own games",
+  "start.customDesc": "Import a folder or define a game one by one.",
+  "start.customFolderBtn": "Choose folder",
+  "start.customOneBtn": "Add one game",
+  "start.storeTitle": "Install something new",
+  "start.storeDesc": "Browse the stores and keep every download in one place.",
+  "start.storeBtn": "Open stores",
+  "start.gamePageHint": "Open a game to see cloud saves, achievements, mods and DLC.",
+  "start.skip": "Skip for now"
 }

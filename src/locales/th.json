@@ -4656,5 +4656,19 @@
   "selective.none": "เกมนี้ไม่มีเนื้อหาเสริม",
   "selective.checkFailed": "ไม่สามารถโหลดตัวเลือกการติดตั้ง: {msg}",
   "settings.surfaceChristmas": "คริสต์มาส",
-  "settings.themeHolidayBadge": "พิเศษ"
+  "settings.themeHolidayBadge": "พิเศษ",
+  "start.title": "ยินดีต้อนรับสู่ Efxlve Launcher",
+  "start.sub": "ทุกเกมอยู่ในคลังเดียว ไม่ว่าจะมาจากสโตร์ไหน",
+  "start.accountTitle": "เชื่อมต่อบัญชี",
+  "start.accountDesc": "เพิ่มบัญชี Epic, GOG หรือ Amazon แล้วคลังเกมจะเติมให้อัตโนมัติ",
+  "start.accountBtn": "เชื่อมต่อบัญชี",
+  "start.customTitle": "เพิ่มเกมของคุณเอง",
+  "start.customDesc": "นำเข้าโฟลเดอร์หรือเพิ่มเกมทีละเกม",
+  "start.customFolderBtn": "เลือกโฟลเดอร์",
+  "start.customOneBtn": "เพิ่มเกม",
+  "start.storeTitle": "ติดตั้งเกมใหม่",
+  "start.storeDesc": "เลือกดูสโตร์และจัดการดาวน์โหลดทั้งหมดในที่เดียว",
+  "start.storeBtn": "เปิดสโตร์",
+  "start.gamePageHint": "เปิดเกมเพื่อดูเซฟคลาวด์ ความสำเร็จ ม็อด และ DLC",
+  "start.skip": "ข้ามไปก่อน"
 }

@@ -4656,5 +4656,19 @@
   "selective.none": "Este jogo não possui conteúdo opcional.",
   "selective.checkFailed": "Não foi possível carregar as opções de instalação: {msg}",
   "settings.surfaceChristmas": "Natal",
-  "settings.themeHolidayBadge": "Especial"
+  "settings.themeHolidayBadge": "Especial",
+  "start.title": "Bem-vindo ao Efxlve Launcher",
+  "start.sub": "Todos os seus jogos em uma só biblioteca, venham de onde vierem.",
+  "start.accountTitle": "Conecte uma conta",
+  "start.accountDesc": "Adicione uma conta Epic, GOG ou Amazon e sua biblioteca se preenche sozinha.",
+  "start.accountBtn": "Conectar conta",
+  "start.customTitle": "Adicione seus próprios jogos",
+  "start.customDesc": "Importe uma pasta ou cadastre um jogo de cada vez.",
+  "start.customFolderBtn": "Escolher pasta",
+  "start.customOneBtn": "Adicionar jogo",
+  "start.storeTitle": "Instale algo novo",
+  "start.storeDesc": "Navegue pelas lojas e mantenha todos os downloads em um só lugar.",
+  "start.storeBtn": "Abrir lojas",
+  "start.gamePageHint": "Abra um jogo para ver saves na nuvem, conquistas, mods e DLC.",
+  "start.skip": "Agora não"
 }

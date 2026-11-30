@@ -4656,5 +4656,19 @@
   "selective.none": "Bu oyunda isteğe bağlı içerik yok.",
   "selective.checkFailed": "Kurulum seçenekleri yüklenemedi: {msg}",
   "settings.surfaceChristmas": "Yılbaşı (Christmas)",
-  "settings.themeHolidayBadge": "Özel"
+  "settings.themeHolidayBadge": "Özel",
+  "start.title": "Efxlve Launcher'a hoş geldin",
+  "start.sub": "Mağaza fark etmeden, oyunların tek kütüphanede.",
+  "start.accountTitle": "Hesap bağla",
+  "start.accountDesc": "Epic, GOG veya Amazon hesabını ekle; kütüphanen otomatik dolsun.",
+  "start.accountBtn": "Hesap bağla",
+  "start.customTitle": "Kendi oyunlarını ekle",
+  "start.customDesc": "Klasörden içe aktar veya tek tek tanımla.",
+  "start.customFolderBtn": "Klasör seç",
+  "start.customOneBtn": "Tek tek ekle",
+  "start.storeTitle": "Yeni oyun kur",
+  "start.storeDesc": "Mağazalardan kur, indirmeleri tek yerden izle.",
+  "start.storeBtn": "Mağazalar",
+  "start.gamePageHint": "Bir oyuna tıkla: bulut kaydı, başarımlar, modlar, DLC.",
+  "start.skip": "Şimdilik atla"
 }

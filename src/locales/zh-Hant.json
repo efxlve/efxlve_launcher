@@ -4656,5 +4656,19 @@
   "selective.none": "此遊戲沒有選用內容。",
   "selective.checkFailed": "無法載入安裝選項：{msg}",
   "settings.surfaceChristmas": "聖誕奇境",
-  "settings.themeHolidayBadge": "節日"
+  "settings.themeHolidayBadge": "節日",
+  "start.title": "歡迎使用 Efxlve Launcher",
+  "start.sub": "無論來自哪個商店，所有遊戲都在同一個媒體庫中。",
+  "start.accountTitle": "連接帳戶",
+  "start.accountDesc": "新增 Epic、GOG 或 Amazon 帳戶，媒體庫會自動填入。",
+  "start.accountBtn": "連接帳戶",
+  "start.customTitle": "新增自己的遊戲",
+  "start.customDesc": "匯入資料夾，或逐一新增遊戲。",
+  "start.customFolderBtn": "選擇資料夾",
+  "start.customOneBtn": "新增遊戲",
+  "start.storeTitle": "安裝新遊戲",
+  "start.storeDesc": "瀏覽商店，並在同一個地方管理所有下載。",
+  "start.storeBtn": "開啟商店",
+  "start.gamePageHint": "開啟遊戲即可查看雲端存檔、成就、模組和 DLC。",
+  "start.skip": "暫時略過"
 }

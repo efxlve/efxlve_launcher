@@ -4656,5 +4656,19 @@
   "selective.none": "इस गेम में कोई वैकल्पिक सामग्री नहीं है।",
   "selective.checkFailed": "इंस्टॉल विकल्प लोड नहीं हो सके: {msg}",
   "settings.surfaceChristmas": "क्रिसमस (Christmas)",
-  "settings.themeHolidayBadge": "विशेष"
+  "settings.themeHolidayBadge": "विशेष",
+  "start.title": "Efxlve Launcher में आपका स्वागत है",
+  "start.sub": "हर स्टोर के गेम, एक ही लाइब्रेरी में।",
+  "start.accountTitle": "अकाउंट जोड़ें",
+  "start.accountDesc": "Epic, GOG या Amazon अकाउंट जोड़ें और आपकी लाइब्रेरी अपने आप भर जाएगी।",
+  "start.accountBtn": "अकाउंट जोड़ें",
+  "start.customTitle": "अपने गेम जोड़ें",
+  "start.customDesc": "फ़ोल्डर इम्पोर्ट करें या एक-एक करके गेम जोड़ें।",
+  "start.customFolderBtn": "फ़ोल्डर चुनें",
+  "start.customOneBtn": "गेम जोड़ें",
+  "start.storeTitle": "कुछ नया इंस्टॉल करें",
+  "start.storeDesc": "स्टोर ब्राउज़ करें और सभी डाउनलोड एक जगह रखें।",
+  "start.storeBtn": "स्टोर खोलें",
+  "start.gamePageHint": "गेम खोलकर क्लाउड सेव, अचीवमेंट, मॉड और DLC देखें।",
+  "start.skip": "अभी छोड़ें"
 }

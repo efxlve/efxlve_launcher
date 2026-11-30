@@ -22,6 +22,7 @@ import { primeGameScene } from "../../core/game-scene";
 import { IMAGE_COVER_WIDTH, primeCachedImages, warmImages } from "../../core/picture-cache";
 import { isSmartCollection, smartCollection } from "./smart-collections";
 import { storeLogo } from "../store/store-logos";
+import { startPanelHtml, startPanelSkipped } from "../onboarding/start-panel";
 import { STORE_LABELS } from "../store/store-view";
 import { S, applyTabSort } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -1613,12 +1614,18 @@ export function renderEpic(): string {
     S.steamSummaries.length > 0 ||
     S.companionSummaries.length > 0 ||
     S.customSummaries.length > 0;
-  const isAnyConnected = (S.epicPhase === "library" && Boolean(S.epicAccount)) || (S.gogPhase === "library" && Boolean(S.gogAccount));
+  const isAnyConnected =
+    (S.epicPhase === "library" && Boolean(S.epicAccount)) ||
+    (S.gogPhase === "library" && Boolean(S.gogAccount)) ||
+    Boolean(S.amazonAccountId);
 
   if (S.epicPhase === "checking" && S.gogPhase === "checking") {
     return renderSkeletonLibrary();
   }
   if (!isAnyConnected && (S.epicPhase === "setup" || S.epicPhase === "login") && !hasGames) {
+    // A brand-new install gets the welcome panel; skipping it restores the
+    // plain empty state with the same account and custom-game actions.
+    if (!startPanelSkipped()) return startPanelHtml();
     return emptyState(
       "layers",
       t("lib.connectTitle"),

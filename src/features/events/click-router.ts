@@ -181,6 +181,7 @@ import { closeProfileBannerModal, openProfileBannerModal, resetProfileBanner, sa
 import { closeUnlocksModal, openUnlocksModal } from "../profile/profile-unlocks-modal";
 import { closeChangelogModal, openChangelogModal } from "../changelog/changelog-view";
 import { closeBetaNotice, isBetaNoticeOpen, openBetaNotice } from "../beta-notice/beta-notice-view";
+import { skipStartPanel } from "../onboarding/start-panel";
 import { closeFeedback, createFeedbackReport, openFeedback, openFeedbackFolder, openFeedbackIssue } from "../feedback/feedback-view";
 import { closeAvatarModal, closeChangeNameModal, openAvatarFilePicker, openChangeNameModal, promptAvatarAction, removeCustomAvatar, saveProfileName } from "../profile/profile-avatar";
 
@@ -544,6 +545,9 @@ document.addEventListener("click", (e) => {
     void openFeedbackFolder();
   } else if (act === "close-changelog-modal") {
     closeChangelogModal();
+  } else if (act === "start-skip") {
+    skipStartPanel();
+    render();
   } else if (act === "changelog-backdrop") {
     if (targetEl === t) closeChangelogModal();
   } else if (act === "toggle-notifications") {

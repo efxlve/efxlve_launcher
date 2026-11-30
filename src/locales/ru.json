@@ -4656,5 +4656,19 @@
   "selective.none": "У этой игры нет дополнительного контента.",
   "selective.checkFailed": "Не удалось загрузить параметры установки: {msg}",
   "settings.surfaceChristmas": "Рождество",
-  "settings.themeHolidayBadge": "Особая"
+  "settings.themeHolidayBadge": "Особая",
+  "start.title": "Добро пожаловать в Efxlve Launcher",
+  "start.sub": "Все игры в одной библиотеке, из любого магазина.",
+  "start.accountTitle": "Подключите аккаунт",
+  "start.accountDesc": "Добавьте аккаунт Epic, GOG или Amazon, и библиотека заполнится автоматически.",
+  "start.accountBtn": "Подключить аккаунт",
+  "start.customTitle": "Добавьте свои игры",
+  "start.customDesc": "Импортируйте папку или добавьте игру по одной.",
+  "start.customFolderBtn": "Выбрать папку",
+  "start.customOneBtn": "Добавить игру",
+  "start.storeTitle": "Установите что-нибудь новое",
+  "start.storeDesc": "Просматривайте магазины и держите все загрузки в одном месте.",
+  "start.storeBtn": "Открыть магазины",
+  "start.gamePageHint": "Откройте игру, чтобы увидеть облачные сохранения, достижения, моды и DLC.",
+  "start.skip": "Позже"
 }

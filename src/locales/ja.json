@@ -4656,5 +4656,19 @@
   "selective.none": "このゲームにはオプションコンテンツがありません。",
   "selective.checkFailed": "インストールオプションを読み込めませんでした: {msg}",
   "settings.surfaceChristmas": "クリスマス",
-  "settings.themeHolidayBadge": "特別"
+  "settings.themeHolidayBadge": "特別",
+  "start.title": "Efxlve Launcher へようこそ",
+  "start.sub": "どのストアのゲームも、ひとつのライブラリに。",
+  "start.accountTitle": "アカウントを接続",
+  "start.accountDesc": "Epic、GOG、Amazon のアカウントを追加すると、ライブラリが自動で埋まります。",
+  "start.accountBtn": "アカウントを接続",
+  "start.customTitle": "自分のゲームを追加",
+  "start.customDesc": "フォルダーをインポートするか、1 本ずつ登録できます。",
+  "start.customFolderBtn": "フォルダーを選択",
+  "start.customOneBtn": "ゲームを追加",
+  "start.storeTitle": "新しいゲームをインストール",
+  "start.storeDesc": "ストアを見て回り、ダウンロードを一か所で管理できます。",
+  "start.storeBtn": "ストアを開く",
+  "start.gamePageHint": "ゲームを開くと、クラウドセーブ、実績、MOD、DLC を確認できます。",
+  "start.skip": "後で"
 }

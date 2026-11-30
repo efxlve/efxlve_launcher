@@ -4656,5 +4656,19 @@
   "selective.none": "لا تحتوي هذه اللعبة على محتوى اختياري.",
   "selective.checkFailed": "تعذّر تحميل خيارات التثبيت: {msg}",
   "settings.surfaceChristmas": "عيد الميلاد (Christmas)",
-  "settings.themeHolidayBadge": "موسمي"
+  "settings.themeHolidayBadge": "موسمي",
+  "start.title": "مرحباً بك في Efxlve Launcher",
+  "start.sub": "كل ألعابك في مكتبة واحدة، أياً كان المتجر الذي جاءت منه.",
+  "start.accountTitle": "اربط حساباً",
+  "start.accountDesc": "أضف حساب Epic أو GOG أو Amazon وستمتلئ مكتبتك تلقائياً.",
+  "start.accountBtn": "ربط الحساب",
+  "start.customTitle": "أضف ألعابك الخاصة",
+  "start.customDesc": "استورد مجلداً أو أضف لعبة واحدة تلو الأخرى.",
+  "start.customFolderBtn": "اختيار مجلد",
+  "start.customOneBtn": "إضافة لعبة",
+  "start.storeTitle": "ثبّت شيئاً جديداً",
+  "start.storeDesc": "تصفح المتاجر واحتفظ بكل التنزيلات في مكان واحد.",
+  "start.storeBtn": "فتح المتاجر",
+  "start.gamePageHint": "افتح لعبة لعرض الحفظ السحابي والإنجازات والتعديلات وإضافات DLC.",
+  "start.skip": "تخطٍ الآن"
 }
