@@ -360,6 +360,8 @@ function syncAmazonLibraryInBackground(): Promise<void> {
 }
 
 async function refreshAmazonUpdates(): Promise<void> {
+  // Offline mode is a promise: no store traffic, including the version list.
+  if (S.offlineMode || !S.amazonAccountId) return;
   if (amazonUpdateCheck) return amazonUpdateCheck;
   if (Date.now() - lastAmazonUpdateCheck < AMAZON_UPDATE_INTERVAL_MS) return;
   lastAmazonUpdateCheck = Date.now();
