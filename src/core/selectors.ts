@@ -239,35 +239,44 @@ export function rebuildAllGamesMap(): void {
   const map = new Map<string, LibraryItem>();
   const storeSets = new Map<string, Set<string>>();
   const keySets = new Map<string, string[]>();
+  // Active keys for the shared-library pass. Calling `activeOwnsKey` there did
+  // a linear scan of the Amazon/companion arrays for every shared game.
+  const activeKeys = new Set<string>();
 
   for (const s of S.epicSummaries) {
     const item = epicToLibraryItem(s);
     map.set(item.key, item);
     // Index by plain appName as well for seamless backward compatibility
     map.set(s.appName, item);
+    activeKeys.add(s.appName);
     rememberCanon(storeSets, keySets, s.title, "Epic", s.appName);
   }
   for (const g of S.gogSummaries) {
     map.set(g.key, g);
     map.set(g.id, g);
+    activeKeys.add(g.key);
     rememberCanon(storeSets, keySets, g.title, "GOG", g.key);
   }
   // Steam games installed on this PC join the unified map under `steam::<id>`.
   for (const g of S.steamSummaries) {
     map.set(g.key, g);
+    activeKeys.add(g.key);
     rememberCanon(storeSets, keySets, g.title, "Steam", g.key);
   }
   // Amazon Games items live under `amazon::<product id>`.
   for (const g of S.amazonSummaries) {
     map.set(g.key, g);
+    activeKeys.add(g.key);
     rememberCanon(storeSets, keySets, g.title, "Amazon Games", g.key);
   }
   for (const g of S.companionSummaries) {
     map.set(g.key, g);
+    activeKeys.add(g.key);
     rememberCanon(storeSets, keySets, g.title, companionStoreLabel(g.source), g.key);
   }
   for (const c of S.customSummaries) {
     map.set(c.key, c);
+    activeKeys.add(c.key);
     rememberCanon(storeSets, keySets, c.title, "Custom", c.key);
   }
 
@@ -276,7 +285,7 @@ export function rebuildAllGamesMap(): void {
   // not own, or the shared copy would replace the real, installed one.
   if (S.showSharedLibrary) {
     for (const g of S.sharedOwners.values()) {
-      if (activeOwnsKey(g.key)) continue;
+      if (activeKeys.has(g.key)) continue;
       const item: LibraryItem = {
         key: g.key,
         source: g.store === "gog" ? "gog" : "epic",
