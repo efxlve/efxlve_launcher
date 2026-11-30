@@ -541,6 +541,10 @@ pub async fn nile_uninstall(app: AppHandle, id: String) -> Result<(), String> {
     // The folder is gone (or was already); the record and the manifest can
     // follow.
     super::library::forget_installed(&app, &id);
+    // A stale interrupted-install row for this game must not outlive it.
+    if load_resumable(&app).is_some_and(|record| record.id == format!("amazon::{id}")) {
+        clear_resumable(&app);
+    }
     super::manage::remove_shortcut_for_title(&title);
     Ok(())
 }
