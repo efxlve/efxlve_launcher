@@ -30,6 +30,36 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
+    version: "0.1.81",
+    date: "2026-11-30",
+    added: [
+      {
+        en: "Amazon games install from the launcher: they wait behind the active download, confirm before starting, resume after a restart, and back up saves when the game exits.",
+        tr: "Amazon oyunları başlatıcıdan kuruluyor: etkin indirmenin arkasında bekliyor, başlamadan önce onay istiyor, yeniden başlatmadan sonra devam ediyor ve oyun kapanınca kayıtları yedekliyor.",
+      },
+      {
+        en: "A searchable tips page and first-run cards walk new players through the card menu, download settings and Full Screen Mode.",
+        tr: "Aranabilir ipuçları sayfası ve ilk açılış kartları yeni oyunculara kart menüsünü, indirme ayarlarını ve Tam Ekran Modunu gösteriyor.",
+      },
+      {
+        en: "A Christmas theme brings animated snowfall, a decorated tree, reindeer with Santa, and a snowy scene with a snowman and animals.",
+        tr: "Noel teması hareketli kar yağışı, süslenmiş bir ağaç, Noel Baba'lı ren geyikleri ve kardan adam ile hayvanların bulunduğu karlı bir sahne getiriyor.",
+      },
+    ],
+    improved: [
+      {
+        en: "Pages, the profile, settings and screenshot previews return from a cache, so switching screens and scrolling stay smooth on low-end PCs, and the profile remembers its sort and activity range.",
+        tr: "Sayfalar, profil, ayarlar ve ekran görüntüsü önizlemeleri önbellekten geri geliyor; düşük donanımlı bilgisayarlarda ekran değiştirmek ve kaydırmak akıcı kalıyor, profil sıralamayı ve etkinlik aralığını hatırlıyor.",
+      },
+    ],
+    fixed: [
+      {
+        en: "The Minecraft Launcher no longer counts as a running game, a per-game automatic update switch is honored, and switching accounts leaves no other account's cached data behind.",
+        tr: "Minecraft Başlatıcı artık açık oyun sayılmıyor, oyun başına otomatik güncelleme anahtarı dikkate alınıyor ve hesap değiştirirken başka hesabın önbellek verisi kalmıyor.",
+      },
+    ],
+  },
+  {
     version: "0.1.80",
     date: "2026-11-29",
     added: [
