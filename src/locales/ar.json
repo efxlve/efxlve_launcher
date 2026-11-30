@@ -614,6 +614,8 @@
   "ach.emptyDesc": "غيّر عوامل التصفية أو عبارة البحث وحاول مرة أخرى.",
   "ach.baseGame": "اللعبة الأساسية",
   "ach.dlcPacks": "حزم الإضافات وDLC",
+  "ach.mythic": "Mythic",
+  "ach.mythicComplete": "تم فتح Mythic — أكملت جميع الإنجازات الأصلية",
   "ach.hiddenName": "إنجاز مخفي",
   "ach.hiddenDesc": "هذا الإنجاز مخفي. انقر لرؤية الحرق.",
   "ach.noDesc": "لا يوجد وصف.",

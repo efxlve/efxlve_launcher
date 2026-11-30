@@ -284,6 +284,10 @@ pub struct GameAchievementsResponse {
     pub total_xp: u32,
     #[serde(default)]
     pub is_platinum: bool,
+    /// Xbox Mythic: every original (BaseGame) achievement is unlocked. DLC and
+    /// title-update achievements do not count toward it.
+    #[serde(default)]
+    pub is_mythic: bool,
     #[serde(default)]
     pub supported: Option<bool>,
     /// False when the answer only knows the definitions and not the player's
@@ -367,6 +371,9 @@ pub struct GameAchievementSummary {
     pub total_xp: u32,
     #[serde(default)]
     pub is_platinum: bool,
+    /// Xbox Mythic state (BaseGame set complete). Other stores never set it.
+    #[serde(default)]
+    pub is_mythic: bool,
     #[serde(default)]
     pub supported: bool,
     #[serde(default)]

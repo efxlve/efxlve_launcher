@@ -672,6 +672,8 @@
 .cover-stat svg { width: 12px; height: 12px; flex-shrink: 0; }
 .cover-stat span { overflow: hidden; text-overflow: ellipsis; }
 .cover-stat.done { background: #fff; color: #000; }
+.cover-stat.mythic { background: var(--accent); color: var(--on-accent); }
+.cover-stat.mythic svg { color: var(--on-accent); }
 /* Optional storefront mark on covers (bottom-right, clear of the chips). */
 .cover-store {
   position: absolute; right: 8px; bottom: 10px; z-index: 3; width: 22px; height: 22px;
@@ -792,6 +794,8 @@ html.win-compact .lrow-store-name { display: none; }
    be overlapped. */
 .lrow-plat-cup { position: relative; display: inline-flex; width: 15px; height: 15px; flex: none; margin-right: 2px; }
 .lrow-plat-cup svg { display: block; width: 15px; height: 15px; }
+.lrow-mythic { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; flex: none; margin-right: 2px; color: var(--accent); }
+.lrow-mythic svg { display: block; width: 15px; height: 15px; }
 .lrow-plat-cup::before {
   content: "";
   position: absolute;

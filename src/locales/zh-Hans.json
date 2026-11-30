@@ -614,6 +614,8 @@
   "ach.emptyDesc": "更改筛选条件或搜索词后再试。",
   "ach.baseGame": "本体",
   "ach.dlcPacks": "附加包与 DLC",
+  "ach.mythic": "Mythic",
+  "ach.mythicComplete": "已解锁 Mythic — 所有原始成就已完成",
   "ach.hiddenName": "隐藏成就",
   "ach.hiddenDesc": "此成就已隐藏。点击查看剧透。",
   "ach.noDesc": "没有说明。",

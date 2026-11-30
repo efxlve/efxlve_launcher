@@ -83,7 +83,10 @@ const listPlatShineDone = new Set<string>();
  * so the not-installed dimming (text tint only) cannot mute it — it keeps
  * shining on uninstalled rows. The bloom plays once per session per game.
  */
-function achievementGlyph(appName: string, done: boolean): string {
+function achievementGlyph(appName: string, done: boolean, mythic = false): string {
+  if (mythic) {
+    return `<span class="lrow-mythic" title="${esc(t("ach.mythic"))}" aria-hidden="true">${icon("shield-check", 15)}</span>`;
+  }
   if (!done) return icon("trophy", 13);
   const shine = listPlatShineDone.has(appName) ? "" : " shine";
   listPlatShineDone.add(appName);
@@ -94,7 +97,9 @@ function achievementGlyph(appName: string, done: boolean): string {
 export function listAchievementCell(appName: string): string {
   const ach = achSummaryOf(appName);
   const known = ach?.progress_known !== false;
-  const done = known && (isAppPlatinum(appName) || (Boolean(ach?.total_achievements) && ach!.user_unlocked >= ach!.total_achievements));
+  const mythic = Boolean(ach?.is_mythic);
+  const done = !appName.startsWith("xbox::") && known && (isAppPlatinum(appName) || (Boolean(ach?.total_achievements) && ach!.user_unlocked >= ach!.total_achievements));
+  const complete = done || mythic;
   if (ach?.supported && ach.total_achievements > 0) {
     const total = ach.total_achievements;
     // A metadata-only row knows the list but not the player's progress. Show
@@ -106,8 +111,8 @@ export function listAchievementCell(appName: string): string {
     // Count, percentage and a thin track in one cell. Compact windows hide the
     // track through CSS and fall back to the plain count.
     const pct = Math.round((unlocked / total) * 100);
-    return `<span class="lrow-ach lrow-ach-progress${done ? " done" : ""}">
-        <span class="lrow-ach-line">${achievementGlyph(appName, done)}<span class="tabular-nums">${unlocked} / ${total}</span><span class="lrow-ach-pct tabular-nums">${pct}%</span></span>
+    return `<span class="lrow-ach lrow-ach-progress${complete ? " done" : ""}">
+        <span class="lrow-ach-line">${achievementGlyph(appName, done, mythic)}<span class="tabular-nums">${unlocked} / ${total}</span><span class="lrow-ach-pct tabular-nums">${pct}%</span></span>
         <span class="lrow-ach-track"><span class="lrow-ach-fill" style="width:${pct}%"></span></span>
       </span>`;
   }
@@ -124,11 +129,13 @@ export function libraryCoverStats(appName: string): string {
   }
   const ach = achSummaryOf(appName);
   const known = ach?.progress_known !== false;
-  const done = known && (isAppPlatinum(appName) || (Boolean(ach?.total_achievements) && ach!.user_unlocked >= ach!.total_achievements));
+  const mythic = Boolean(ach?.is_mythic);
+  const done = !appName.startsWith("xbox::") && known && (isAppPlatinum(appName) || (Boolean(ach?.total_achievements) && ach!.user_unlocked >= ach!.total_achievements));
+  const complete = done || mythic;
   if (ach?.supported && ach.total_achievements > 0) {
     const label = known ? `${ach.user_unlocked}/${ach.total_achievements}` : String(ach.total_achievements);
     chips.push(
-      `<span class="cover-stat${done ? " done" : ""}" data-cover-stat="ach">${icon("trophy", 12)}<span>${label}</span></span>`,
+      `<span class="cover-stat${complete ? " done" : ""}${mythic ? " mythic" : ""}" data-cover-stat="ach"${mythic ? ` title="${esc(t("ach.mythic"))}"` : ""}>${icon(mythic ? "shield-check" : "trophy", 12)}<span>${label}</span></span>`,
     );
   } else if (done) {
     chips.push(`<span class="cover-stat done" data-cover-stat="ach">${icon("trophy", 12)}</span>`);

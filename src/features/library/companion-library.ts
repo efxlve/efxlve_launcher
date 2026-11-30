@@ -170,7 +170,8 @@ async function loadCompanionLibraryOnce(): Promise<void> {
           total_achievements: g.achievementsTotal,
           user_xp: g.achievementsXp,
           total_xp: g.achievementsTotalXp,
-          is_platinum: g.achievementsUnlocked >= g.achievementsTotal,
+          is_platinum: g.store !== "xbox" && g.achievementsUnlocked >= g.achievementsTotal,
+          is_mythic: g.isMythic,
           supported: true,
           // The title history zeroes the unlocked count once a title has
           // progress. A zero is not trustworthy until the paged pass answers.

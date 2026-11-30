@@ -199,6 +199,9 @@ export function achievementSummaryFrom(
     user_xp: number;
     total_xp: number;
     is_platinum: boolean;
+    is_mythic?: boolean;
+    base_achievements?: number;
+    base_unlocked?: number;
     progress_known?: boolean;
   },
 ): EpicAchievementSummary {
@@ -209,6 +212,9 @@ export function achievementSummaryFrom(
     user_xp: data.user_xp,
     total_xp: data.total_xp,
     is_platinum: data.is_platinum,
+    is_mythic: data.is_mythic,
+    base_achievements: data.base_achievements,
+    base_unlocked: data.base_unlocked,
     supported: (data.total_achievements ?? 0) > 0,
     progress_known: data.progress_known !== false,
   };

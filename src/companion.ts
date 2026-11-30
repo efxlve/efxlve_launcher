@@ -43,6 +43,8 @@ export interface CompanionGame {
   achievementsTotal: number;
   achievementsXp: number;
   achievementsTotalXp: number;
+  /** True when Xbox reports the account's Mythic state for this title. */
+  isMythic: boolean;
   /** Store page id of an Xbox title, empty when the store answers none. */
   productId: string;
   /** True while the public Game Pass catalog lists this Xbox title. */

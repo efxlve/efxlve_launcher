@@ -78,6 +78,11 @@ pub(crate) struct OwnedGame {
     /// cache is keyed on it, so it is how ownership is checked.
     #[serde(default)]
     pub product_id: String,
+    /// The account's Mythic state from the title history. The history's
+    /// baseGameCount/baseGameCompleted fields count BaseGame groups, not
+    /// achievements, so only the boolean is carried here.
+    #[serde(default)]
+    pub is_mythic: bool,
 }
 
 /// Per-title progress aggregated from the account-wide achievements service.
@@ -87,6 +92,11 @@ pub(crate) struct XboxAchievementTotals {
     pub total: u32,
     pub xp: u32,
     pub total_xp: u32,
+    /// Total and unlocked counts of the title's BaseGame group. Zero when the
+    /// account-wide feed carried no group data for this title.
+    pub base_total: u32,
+    pub base_unlocked: u32,
+    pub is_mythic: bool,
 }
 
 fn owned_cache_path() -> PathBuf {
@@ -654,6 +664,10 @@ pub(crate) fn parse_titles(value: &serde_json::Value) -> Vec<OwnedGame> {
                 .unwrap_or(0) as u32,
             aumid: String::new(),
             product_id: product_id_of(title),
+            is_mythic: achievement
+                .get("isMythic")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
         });
     }
     games
@@ -1174,6 +1188,9 @@ pub(crate) fn achievements_from_json(value: &serde_json::Value) -> GameAchieveme
         base_unlocked,
         base_xp,
         base_user_xp,
+        is_mythic: base_group.is_some()
+            && base_achievements > 0
+            && base_unlocked >= base_achievements,
         supported: Some(total > 0),
         ..Default::default()
     }
@@ -1204,18 +1221,12 @@ pub(crate) async fn achievement_totals() -> Result<HashMap<String, XboxAchieveme
             url.push_str("&continuationToken=");
             url.push_str(&url::form_urlencoded::byte_serialize(token.as_bytes()).collect::<String>());
         }
-        let response = client
-            .get(url)
-            .header("Authorization", xbl_header(&xsts))
-            .header("x-xbl-contract-version", "2")
-            .header("Accept-Language", "en-US")
-            .send()
-            .await
-            .map_err(|_| "@t:accounts.xboxSessionExpired".to_string())?;
-        if !response.status().is_success() {
-            return Err("@t:accounts.xboxSessionExpired".into());
-        }
-        let value: serde_json::Value = response.json().await.map_err(|e| e.to_string())?;
+        let value = match fetch_achievements_page(&client, &xsts, &url, "6").await {
+            Some(value) => value,
+            None => fetch_achievements_page(&client, &xsts, &url, "2")
+                .await
+                .ok_or_else(|| "@t:accounts.xboxSessionExpired".to_string())?,
+        };
         add_achievement_totals(&mut rows, &value);
         continuation = value
             .pointer("/pagingInfo/continuationToken")
@@ -1230,51 +1241,98 @@ pub(crate) async fn achievement_totals() -> Result<HashMap<String, XboxAchieveme
     Ok(rows)
 }
 
+/// Title id from the live feed (number) or an older string answer.
+fn xbox_title_id(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::Number(number) => Some(number.to_string()),
+        serde_json::Value::String(text) if !text.is_empty() => Some(text.clone()),
+        _ => None,
+    }
+}
+
 /// Folds one achievements page into the per-title totals. The title id is a
-/// number in the live answers but a string in older ones.
-fn add_achievement_totals(rows: &mut HashMap<String, XboxAchievementTotals>, value: &serde_json::Value) {
-    let Some(items) = value.get("achievements").and_then(|v| v.as_array()) else {
-        return;
-    };
-    for item in items {
-        let achieved = item.get("progressState").and_then(|v| v.as_str()) == Some("Achieved");
-        let score = item
-            .get("rewards")
-            .and_then(|v| v.as_array())
-            .map(|rewards| {
-                rewards
-                    .iter()
-                    .filter(|reward| reward.get("type").and_then(|v| v.as_str()) == Some("Gamerscore"))
-                    .map(|reward| {
-                        reward
-                            .get("value")
-                            .and_then(|v| {
-                                v.as_u64()
-                                    .map(|n| n as u32)
-                                    .or_else(|| v.as_str().and_then(|text| text.parse::<u32>().ok()))
-                            })
-                            .unwrap_or(0)
-                    })
-                    .sum::<u32>()
-            })
-            .unwrap_or(0);
-        let Some(associations) = item.get("titleAssociations").and_then(|v| v.as_array()) else {
-            continue;
-        };
-        for association in associations {
-            let id = match association.get("id") {
-                Some(serde_json::Value::Number(number)) => number.to_string(),
-                Some(serde_json::Value::String(text)) if !text.is_empty() => text.clone(),
-                _ => continue,
+/// number in the live answers but a string in older ones. Contract 6 also
+/// carries a `completion` block with each title's BaseGame group, which gives
+/// the Mythic state without a per-title request.
+fn add_achievement_totals(
+    rows: &mut HashMap<String, XboxAchievementTotals>,
+    value: &serde_json::Value,
+) {
+    if let Some(items) = value.get("achievements").and_then(|v| v.as_array()) {
+        for item in items {
+            let achieved = item.get("progressState").and_then(|v| v.as_str()) == Some("Achieved");
+            let score = item
+                .get("rewards")
+                .and_then(|v| v.as_array())
+                .map(|rewards| {
+                    rewards
+                        .iter()
+                        .filter(|reward| reward.get("type").and_then(|v| v.as_str()) == Some("Gamerscore"))
+                        .map(|reward| {
+                            reward
+                                .get("value")
+                                .and_then(|v| {
+                                    v.as_u64()
+                                        .map(|n| n as u32)
+                                        .or_else(|| v.as_str().and_then(|text| text.parse::<u32>().ok()))
+                                })
+                                .unwrap_or(0)
+                        })
+                        .sum::<u32>()
+                })
+                .unwrap_or(0);
+            let Some(associations) = item.get("titleAssociations").and_then(|v| v.as_array()) else {
+                continue;
             };
-            let row = rows.entry(id).or_default();
-            row.total = row.total.saturating_add(1);
-            row.total_xp = row.total_xp.saturating_add(score);
-            if achieved {
-                row.unlocked = row.unlocked.saturating_add(1);
-                row.xp = row.xp.saturating_add(score);
+            for association in associations {
+                let Some(id) = association.get("id").and_then(xbox_title_id) else {
+                    continue;
+                };
+                let row = rows.entry(id).or_default();
+                row.total = row.total.saturating_add(1);
+                row.total_xp = row.total_xp.saturating_add(score);
+                if achieved {
+                    row.unlocked = row.unlocked.saturating_add(1);
+                    row.xp = row.xp.saturating_add(score);
+                }
             }
         }
+    }
+
+    let Some(entries) = value.get("completion").and_then(|v| v.as_array()) else {
+        return;
+    };
+    for entry in entries {
+        let Some(title_id) = entry.get("titleId").and_then(xbox_title_id) else {
+            continue;
+        };
+        let Some(groups) = entry.get("groups").and_then(|v| v.as_object()) else {
+            continue;
+        };
+        let Some(group) = groups
+            .values()
+            .find(|group| group.get("groupType").and_then(|v| v.as_str()) == Some("BaseGame"))
+        else {
+            continue;
+        };
+        let total = group
+            .get("achievementIds")
+            .and_then(|v| v.as_array())
+            .map(|ids| ids.len())
+            .unwrap_or(0) as u32;
+        let unlocked = group
+            .get("unlockedAchievementIds")
+            .and_then(|v| v.as_array())
+            .map(|ids| ids.len())
+            .unwrap_or(0) as u32;
+        let complete = group
+            .get("isComplete")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let row = rows.entry(title_id).or_default();
+        row.base_total = total;
+        row.base_unlocked = unlocked.min(total);
+        row.is_mythic = total > 0 && (complete || row.base_unlocked >= total);
     }
 }
 
@@ -1476,6 +1534,7 @@ mod tests {
         assert_eq!(response.base_unlocked, 1);
         assert_eq!(response.base_xp, 10);
         assert_eq!(response.base_user_xp, 10);
+        assert!(response.is_mythic);
         assert!(response.achievements[0].is_base);
         assert!(!response.achievements[1].is_base);
     }
@@ -1496,6 +1555,7 @@ mod tests {
         assert!(response.achievements[0].is_base);
         assert_eq!(response.base_achievements, 1);
         assert_eq!(response.base_xp, 10);
+        assert!(!response.is_mythic);
     }
 
     #[test]
@@ -1518,14 +1578,46 @@ mod tests {
                     "rewards": [{"type": "Gamerscore", "value": 10}]
                 }
             ],
+            "completion": [
+                {
+                    "titleId": "267695549",
+                    "groups": {
+                        "0": {
+                            "groupType": "BaseGame",
+                            "achievementIds": ["1", "2"],
+                            "unlockedAchievementIds": ["1"],
+                            "isComplete": false
+                        }
+                    }
+                },
+                {
+                    "titleId": "42",
+                    "groups": {
+                        "0": {
+                            "groupType": "BaseGame",
+                            "achievementIds": ["1"],
+                            "unlockedAchievementIds": ["1"],
+                            "isComplete": true
+                        }
+                    }
+                }
+            ],
             "pagingInfo": {"continuationToken": "next"}
         });
         let mut rows = HashMap::new();
         add_achievement_totals(&mut rows, &page);
-        assert_eq!(
-            rows["267695549"],
-            XboxAchievementTotals { unlocked: 1, total: 2, xp: 50, total_xp: 75 }
-        );
-        assert_eq!(rows["42"], XboxAchievementTotals { unlocked: 1, total: 1, xp: 10, total_xp: 10 });
+        let fortnite = &rows["267695549"];
+        assert_eq!(fortnite.unlocked, 1);
+        assert_eq!(fortnite.total, 2);
+        assert_eq!(fortnite.xp, 50);
+        assert_eq!(fortnite.total_xp, 75);
+        assert_eq!(fortnite.base_total, 2);
+        assert_eq!(fortnite.base_unlocked, 1);
+        assert!(!fortnite.is_mythic);
+        let string_key = &rows["42"];
+        assert_eq!(string_key.unlocked, 1);
+        assert_eq!(string_key.total, 1);
+        assert_eq!(string_key.base_total, 1);
+        assert!(string_key.is_mythic);
     }
 }

@@ -330,6 +330,8 @@ export interface EpicAchievementsData {
   total_achievements: number;
   total_xp: number;
   is_platinum: boolean;
+  /** Xbox Mythic state (BaseGame set complete). Other stores leave it false. */
+  is_mythic?: boolean;
   base_achievements?: number;
   base_unlocked?: number;
   base_xp?: number;
@@ -355,6 +357,8 @@ export interface EpicAchievementSummary {
   user_xp: number;
   total_xp: number;
   is_platinum: boolean;
+  /** Xbox Mythic state; absent on stores that do not have one. */
+  is_mythic?: boolean;
   supported: boolean;
   base_achievements?: number;
   base_unlocked?: number;

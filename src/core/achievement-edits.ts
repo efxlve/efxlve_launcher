@@ -39,6 +39,8 @@ export interface AchievementStateItem {
   progress?: number;
   unlock_date?: string | null;
   xp?: number;
+  /** True for original/BaseGame achievements, false for add-ons. */
+  is_base?: boolean;
   user_state?: AchievementUserState;
   store_unlocked?: boolean;
   store_progress?: number;
@@ -52,6 +54,8 @@ export interface AchievementStateSet {
   user_xp?: number;
   total_achievements: number;
   is_platinum?: boolean;
+  /** Xbox Mythic state; recomputed from the BaseGame rows after an edit. */
+  is_mythic?: boolean;
   user_marked?: number;
   user_cleared?: number;
 }
@@ -356,7 +360,11 @@ export function applyAchievementEdits(appName: string, data: AchievementStateSet
   data.user_xp = xp;
   data.user_marked = marked;
   data.user_cleared = cleared;
-  data.is_platinum = items.length > 0 && unlocked === items.length;
+  data.is_platinum = !appName.startsWith("xbox::") && items.length > 0 && unlocked === items.length;
+  if (appName.startsWith("xbox::")) {
+    const base = [...items, ...hidden].filter((item) => item.is_base);
+    data.is_mythic = base.length > 0 && base.every(isAchievementUnlocked);
+  }
 
   if (!record) return;
   const delta = { unlocked: unlocked - storeUnlocked, xp: xp - storeXp };

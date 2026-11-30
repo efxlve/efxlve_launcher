@@ -3376,9 +3376,15 @@ export function renderDrawerAchievements(s: EpicSummary): string {
         : "";
 
   // Platinum celebration: glow, ring, sparkles, particle burst and a one-shot
-  // shine sweep (the sweep only runs on the first paint of the page).
+  // shine sweep (the sweep only runs on the first paint of the page). Xbox has
+  // no platinum: its BaseGame completion is the Mythic state instead.
+  const isXbox = s.appName.startsWith("xbox::");
+  const xboxBase = isXbox ? data.achievements.filter((item) => item.is_base) : [];
+  const isMythic =
+    xboxBase.length > 0 && xboxBase.every((item) => isAchievementUnlocked(item));
+  const platOverview = isPlat && !isXbox;
   const platCup = platinumCup(28, !platShineDone);
-  if (isPlat) platShineDone = true;
+  if (platOverview) platShineDone = true;
 
   if (targetSteamAppId) {
     if (!steamAchSourceCache.has(s.appName)) {
@@ -3458,13 +3464,14 @@ export function renderDrawerAchievements(s: EpicSummary): string {
       ? "ra"
       : "state";
   const overview = `
-    <section class="ach-overview${isPlat ? " platinum" : ""}">
+    <section class="ach-overview${platOverview ? " platinum" : ""}">
       <div class="ach-overview-head">
-        <div class="ach-summary-percent${isPlat ? " plat" : ""}">${isPlat ? platCup : `${pct}%`}</div>
+        <div class="ach-summary-percent${platOverview ? " plat" : ""}">${platOverview ? platCup : `${pct}%`}</div>
         <div class="ach-summary-info">
           <div class="ach-summary-count">${effectiveUnlocked} <span>/ ${data.total_achievements}</span></div>
-          <div class="ach-summary-label">${isPlat ? t("ach.platinumComplete") : t("drawer.achievements")}</div>
-          ${data.total_xp > 0 && !isPlat ? `<div class="ach-summary-xp tabular-nums">${effectiveXp.toLocaleString()} / ${data.total_xp.toLocaleString()} XP</div>` : ""}
+          <div class="ach-summary-label">${platOverview ? t("ach.platinumComplete") : t("drawer.achievements")}</div>
+          ${isMythic ? `<div class="ach-summary-award mythic">${icon("shield-check", 11)}<span>${esc(t("ach.mythicComplete"))}</span></div>` : ""}
+          ${data.total_xp > 0 && !platOverview ? `<div class="ach-summary-xp tabular-nums">${effectiveXp.toLocaleString()} / ${data.total_xp.toLocaleString()} XP</div>` : ""}
           ${platinumAwardDate ? `<div class="ach-summary-award">${icon("crown", 11)}<span>${esc(t("ach.platinumAwarded", { date: platinumAwardDate }))}</span></div>` : ""}
           ${platinumRarity != null ? `<div class="ach-summary-award" title="${esc(t("ach.platRarityHint"))}">${icon("users", 11)}<span>${esc(t("ach.platRarity", { n: fmtDecimal1(platinumRarity) }))}</span></div>` : ""}
         </div>
@@ -4012,6 +4019,9 @@ export async function fetchAndRenderAchievements(
       user_xp: data.user_xp,
       total_xp: data.total_xp,
       is_platinum: data.is_platinum,
+      is_mythic: data.is_mythic,
+      base_achievements: data.base_achievements,
+      base_unlocked: data.base_unlocked,
       supported: (data.total_achievements ?? 0) > 0,
       progress_known: data.progress_known !== false,
     };
@@ -4121,6 +4131,9 @@ export function refreshAchievementSummary(appName: string): void {
     user_xp: data.user_xp,
     total_xp: data.total_xp,
     is_platinum: data.is_platinum,
+    is_mythic: data.is_mythic,
+    base_achievements: data.base_achievements,
+    base_unlocked: data.base_unlocked,
     supported: (data.total_achievements ?? 0) > 0,
     progress_known: data.progress_known !== false,
   };

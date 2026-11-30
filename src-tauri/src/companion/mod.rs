@@ -134,6 +134,9 @@ pub struct CompanionGame {
     pub achievements_total: u32,
     pub achievements_xp: u32,
     pub achievements_total_xp: u32,
+    /// The account's Mythic state from the Xbox title history. The detailed
+    /// base/add-on counts come from the achievement feed in the summary pass.
+    pub is_mythic: bool,
     /// Store page id of an Xbox title, empty when the store answers none.
     pub product_id: String,
     /// True while the public Game Pass catalog lists this Xbox title.
@@ -244,6 +247,7 @@ fn to_public(game: &FoundGame, cover: &str, hero: &str, developer: &str) -> Comp
         achievements_total: 0,
         achievements_xp: 0,
         achievements_total_xp: 0,
+        is_mythic: false,
         product_id: String::new(),
         game_pass: false,
         game_pass_checked: false,
@@ -363,6 +367,7 @@ fn with_cached_art(games: &[FoundGame]) -> Vec<CompanionGame> {
                 public.achievements_total = row.achievement_total;
                 public.achievements_xp = row.gamerscore;
                 public.achievements_total_xp = row.total_gamerscore;
+                public.is_mythic = row.is_mythic;
                 public.product_id = row.product_id.clone();
                 public.game_pass = game_pass.contains(&row.pfn, &row.name);
                 public.game_pass_checked = game_pass.fresh;
@@ -2039,7 +2044,13 @@ async fn xbox_achievements_summary() -> std::collections::HashMap<String, GameAc
                 total_achievements: achievement.total,
                 user_xp: achievement.xp,
                 total_xp: achievement.total_xp,
-                is_platinum: achievement.unlocked >= achievement.total,
+                // Xbox has no platinum trophy; its completion state is the
+                // separate Mythic flag, so the profile's platinum count and the
+                // Epic XP bonus never include an Xbox game.
+                is_platinum: false,
+                base_achievements: achievement.base_total,
+                base_unlocked: achievement.base_unlocked,
+                is_mythic: achievement.is_mythic,
                 supported: true,
                 progress_known: true,
                 ..Default::default()

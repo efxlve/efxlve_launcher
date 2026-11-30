@@ -614,6 +614,8 @@
   "ach.emptyDesc": "필터나 검색어를 바꾼 뒤 다시 시도하세요.",
   "ach.baseGame": "본편",
   "ach.dlcPacks": "애드온 팩 및 DLC",
+  "ach.mythic": "Mythic",
+  "ach.mythicComplete": "Mythic 잠금 해제 — 모든 원본 업적 달성",
   "ach.hiddenName": "숨겨진 업적",
   "ach.hiddenDesc": "이 업적은 숨겨져 있습니다. 클릭하면 스포일러를 봅니다.",
   "ach.noDesc": "설명 없음.",

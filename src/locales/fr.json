@@ -614,6 +614,8 @@
   "ach.emptyDesc": "Change les filtres ou le terme de recherche et réessaie.",
   "ach.baseGame": "Jeu de base",
   "ach.dlcPacks": "Packs additionnels et DLC",
+  "ach.mythic": "Mythic",
+  "ach.mythicComplete": "Mythic débloqué — tous les succès d'origine terminés",
   "ach.hiddenName": "Succès masqué",
   "ach.hiddenDesc": "Ce succès est masqué. Clique pour voir le spoiler.",
   "ach.noDesc": "Aucune description.",
