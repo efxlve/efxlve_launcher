@@ -33,6 +33,7 @@ beforeEach(() => {
   localStorage.clear();
   S.playerProfileData = null;
   S.epicAccount = "Player";
+  S.epicAccountId = null;
   S.epicPhase = "library";
 });
 
@@ -70,6 +71,18 @@ describe("profile snapshot", () => {
 
     expect(S.playerProfileData).toBeNull();
     expect(localStorage.getItem(PROFILE_SNAPSHOT_KEY)).toBeNull();
+  });
+
+  it("does not reuse a snapshot saved for another account", () => {
+    saveProfileSnapshot(PROFILE);
+    S.playerProfileData = null;
+    S.epicAccountId = "another-account";
+
+    loadProfileSnapshot();
+
+    expect(S.playerProfileData).toBeNull();
+    expect(localStorage.getItem(PROFILE_SNAPSHOT_KEY)).toBeNull();
+    S.epicAccountId = null;
   });
 
   it("drops a malformed snapshot instead of painting it", () => {
