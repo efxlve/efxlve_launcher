@@ -9,6 +9,8 @@ describe("first-run start panel", () => {
 
   it("offers the account, folder and store paths", () => {
     const html = startPanelHtml();
+    expect(html).toContain('class="start-connect"');
+    expect(html).toContain('class="start-store-logo"');
     expect(html).toContain('data-view="accounts"');
     expect(html).toContain('data-act="import-custom-games-folder"');
     expect(html).toContain('data-act="open-store"');
