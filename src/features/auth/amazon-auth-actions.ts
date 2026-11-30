@@ -20,7 +20,7 @@ import { toast } from "../../core/toast";
 import type { LibraryItem } from "../../core/types";
 import { localizeMessage, t } from "../../i18n";
 import { noteDownloadInterrupted } from "../downloads/finish-action";
-import { clearAmazonQueue, hasAmazonQueued, shiftAmazonQueued, startAmazonOrQueue } from "../downloads/amazon-queue";
+import { clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../downloads/amazon-queue";
 import { stopSpeedChartTimer } from "../downloads/downloads-view";
 import { pushNotification } from "../notifications/notifications";
 import {
@@ -518,6 +518,9 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
     // The cancel command already reported the stop and cleared the row; an
     // error toast on top of that would call a requested cancel a failure.
     const cancelled = String(err).includes("@t:dl.cancelled");
+    // A failed or cancelled install must not stay in the queue and retry
+    // forever; only the "still busy" path keeps a waiting row.
+    removeAmazonQueuedId(id);
     clearAmazonDownload(key);
     if (!cancelled) {
       // A failed transfer is not the end of a queue; it must not trigger the
