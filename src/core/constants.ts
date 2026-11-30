@@ -342,6 +342,9 @@ export const CUSTOM_PROFILE_BANNERS_KEY = "efxlve-custom-profile-banners";
 export const PROFILE_SNAPSHOT_KEY = "efxlve-profile-snapshot-v1";
 /** Profile achievements view mode (grid or list). */
 export const PROFILE_VIEW_MODE_KEY = "efxlve-profile-view-mode";
+/** Profile achievement sort and play-activity range. */
+export const PROFILE_SORT_KEY = "efxlve-profile-sort";
+export const PROFILE_ACTIVITY_RANGE_KEY = "efxlve-profile-activity-range";
 /** Favorited game ids. */
 export const FAV_KEY = "efxlve-favorites";
 /** Collection ids pinned as their own tabs in the library filter strip. */

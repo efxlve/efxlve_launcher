@@ -8,7 +8,7 @@ import { clearOverlayBlock, overlayBlockedGames, setOverlayAntiCheatOverride } f
  */
 
 import { applyWinbarAppIcon } from "../../core/app-icon";
-import { APP_ICON_KEY, CUSTOM_APP_ICON_KEY, AUTO_UPDATE_TIME_KEY, CASE_STORE_COLORS_KEY, CLIP_HOTKEY_KEY, CLIP_HOTKEY_NAME_KEY, CLIP_MAX_MIN_KEY, LIB_PAGE_SIZE_KEY, STARTUP_TAB_KEY, SS_HOTKEY_KEY, SS_HOTKEY_NAME_KEY, SS_QUALITY_KEY, isTauri, normalizeDownloadFinishAction, normalizeLibraryPageSize, ACH_COLLAPSED_SETS_KEY, saveStrSet } from "../../core/constants";
+import { APP_ICON_KEY, CUSTOM_APP_ICON_KEY, AUTO_UPDATE_TIME_KEY, CASE_STORE_COLORS_KEY, CLIP_HOTKEY_KEY, CLIP_HOTKEY_NAME_KEY, CLIP_MAX_MIN_KEY, LIB_PAGE_SIZE_KEY, STARTUP_TAB_KEY, SS_HOTKEY_KEY, SS_HOTKEY_NAME_KEY, SS_QUALITY_KEY, isTauri, normalizeDownloadFinishAction, normalizeLibraryPageSize, ACH_COLLAPSED_SETS_KEY, PROFILE_SORT_KEY, saveStrSet } from "../../core/constants";
 import { setCoverSize, setListDensity } from "../library/library-options";
 import { syncCaseCustomStoreColors } from "../library/case-colors";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
@@ -1103,6 +1103,7 @@ document.addEventListener("change", (e) => {
   const t = e.target as HTMLElement;
   if (t.id === "profile-sort-select") {
     S.profileSort = (t as HTMLSelectElement).value as typeof S.profileSort;
+    localStorage.setItem(PROFILE_SORT_KEY, S.profileSort);
     resetProfileCards();
     render();
     return;

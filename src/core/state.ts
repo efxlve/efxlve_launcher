@@ -67,6 +67,8 @@ import {
   DELEGATE_GOG_KEY,
   DELEGATE_AMAZON_KEY,
   PROFILE_CARD_CHUNK,
+  PROFILE_SORT_KEY,
+  PROFILE_ACTIVITY_RANGE_KEY,
   PROFILE_VIEW_MODE_KEY,
   RECENT_KEY,
   REVEALED_ACH_KEY,
@@ -637,11 +639,15 @@ export const S = {
    */
   companionAchSummaries: ({}) as Record<string, EpicAchievementSummary>,
   profileFilter: ("all") as "all" | "platinum" | "almost_done" | "in_progress" | "not_started",
-  profileSort: ("progress") as "progress" | "recent" | "xp" | "playtime" | "alpha",
+  profileSort: (
+    ["recent", "xp", "playtime", "alpha"].includes(localStorage.getItem(PROFILE_SORT_KEY) ?? "")
+      ? localStorage.getItem(PROFILE_SORT_KEY)
+      : "progress"
+  ) as "progress" | "recent" | "xp" | "playtime" | "alpha",
   /** Hero chips: which store's achievements and totals the page is showing. */
   profileStore: ("all") as "all" | "epic" | "gog" | "steam" | "amazon" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "custom",
   /** Play activity chart & top games window on the profile page. */
-  profileActivityRange: ("7d") as "7d" | "30d",
+  profileActivityRange: (localStorage.getItem(PROFILE_ACTIVITY_RANGE_KEY) === "30d" ? "30d" : "7d") as "7d" | "30d",
   profileSearchQuery: "",
   profileViewMode: (localStorage.getItem(PROFILE_VIEW_MODE_KEY) === "list" ? "list" : "grid") as "grid" | "list",
   /** Active page tab: the local profile or the read-only Exophase mirror. */

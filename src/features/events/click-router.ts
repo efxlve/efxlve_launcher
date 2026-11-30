@@ -27,6 +27,7 @@ import {
   DELEGATE_GOG_KEY,
   DELEGATE_AMAZON_KEY,
   PROFILE_VIEW_MODE_KEY,
+  PROFILE_ACTIVITY_RANGE_KEY,
   SPEED_BITS_KEY,
   SS_COMPRESS_KEY,
   SS_FORMAT_KEY,
@@ -655,6 +656,7 @@ document.addEventListener("click", (e) => {
     }
   } else if (act === "profile-activity-range" && (t.dataset.val === "7d" || t.dataset.val === "30d")) {
     S.profileActivityRange = t.dataset.val;
+    localStorage.setItem(PROFILE_ACTIVITY_RANGE_KEY, S.profileActivityRange);
     render();
   } else if (act === "profile-account" && t.dataset.key) {
     // Profile header account selector: switch which account's stats are shown.
