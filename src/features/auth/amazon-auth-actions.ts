@@ -11,7 +11,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { clientName, delegateClientAction, delegateEnabled, installHandoffAction } from "../../core/client-delegation";
 import { isTauri } from "../../core/constants";
 import { updateBadge } from "../../core/nav";
-import { blockedOffline } from "../../core/offline";
+import { blockedOffline, hasConnection } from "../../core/offline";
 import { pushRecentInstall } from "../../core/recent";
 import { scheduleRender } from "../../core/render";
 import { setAmazonSummaries } from "../../core/selectors";
@@ -214,7 +214,13 @@ export async function loadAmazonSession(sync = false): Promise<void> {
       S.amazonAccountId = null;
     }
     setAmazonSummaries(S.amazonGames.map(amazonToLibraryItem));
-    if (status.logged_in) void refreshAmazonUpdates();
+    if (status.logged_in) {
+      void refreshAmazonUpdates();
+      // The cached list keeps startup fast; the live sync in the background is
+      // what brings in games claimed on Amazon since the last run.
+      if (sync) lastAmazonLibrarySync = Date.now();
+      else void syncAmazonLibraryInBackground();
+    }
   } catch {
     // Keep the last state.
   }
@@ -260,6 +266,8 @@ export async function switchAmazonAccount(userId: string): Promise<void> {
     S.amazonProgress.clear();
     // Queued installs belong to the account that queued them.
     clearAmazonQueue();
+    // The next load must sync the newly active account's library.
+    lastAmazonLibrarySync = 0;
     setAmazonSummaries([]);
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);
@@ -319,6 +327,38 @@ export function invalidateAmazonUpdateCheck(): void {
   lastAmazonUpdateCheck = 0;
 }
 
+/**
+ * Nile's library sync is a network round trip; keep it to one run per interval.
+ * The cached `library.json` is shown immediately, and a claim made on Amazon
+ * after that run only appears through this sync.
+ */
+const AMAZON_LIBRARY_SYNC_MS = 10 * 60 * 1000;
+let lastAmazonLibrarySync = 0;
+let amazonLibrarySync: Promise<void> | null = null;
+
+function syncAmazonLibraryInBackground(): Promise<void> {
+  if (amazonLibrarySync) return amazonLibrarySync;
+  if (S.offlineMode || !hasConnection()) return Promise.resolve();
+  if (Date.now() - lastAmazonLibrarySync < AMAZON_LIBRARY_SYNC_MS) return Promise.resolve();
+  lastAmazonLibrarySync = Date.now();
+  amazonLibrarySync = (async () => {
+    try {
+      const games = await nileLibrary(true);
+      if (!games) return;
+      S.amazonGames = games;
+      setAmazonSummaries(games.map(amazonToLibraryItem));
+      scheduleRender();
+      void refreshAmazonUpdates();
+    } catch {
+      // Keep the cached library and retry on a later session load.
+      lastAmazonLibrarySync = 0;
+    }
+  })().finally(() => {
+    amazonLibrarySync = null;
+  });
+  return amazonLibrarySync;
+}
+
 async function refreshAmazonUpdates(): Promise<void> {
   if (amazonUpdateCheck) return amazonUpdateCheck;
   if (Date.now() - lastAmazonUpdateCheck < AMAZON_UPDATE_INTERVAL_MS) return;
@@ -370,6 +410,7 @@ export async function amazonLogoutAction(): Promise<void> {
   S.amazonAccountsAddMode = false;
   S.amazonProgress.clear();
   clearAmazonQueue();
+  lastAmazonLibrarySync = 0;
   await loadAmazonSession(false);
 }
 
