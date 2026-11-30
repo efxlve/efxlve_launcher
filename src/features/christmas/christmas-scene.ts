@@ -51,7 +51,7 @@ interface SnowParticle {
   phase: number;
   freq: number;
   amp: number;
-  alpha: number;
+  color: string;
   tier: 0 | 1 | 2;
   rot: number;
   vRot: number;
@@ -428,6 +428,12 @@ function seedParticles(width: number, height: number): void {
 
   const pushTier = (count: number, tier: 0 | 1 | 2) => {
     for (let i = 0; i < count; i += 1) {
+      const alpha =
+        tier === 0
+          ? 0.22 + Math.random() * 0.24
+          : tier === 1
+            ? 0.42 + Math.random() * 0.34
+            : 0.56 + Math.random() * 0.32;
       next.push({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -447,12 +453,9 @@ function seedParticles(width: number, height: number): void {
         phase: Math.random() * Math.PI * 2,
         freq: 0.6 + Math.random() * 0.9,
         amp: tier === 0 ? 6 + Math.random() * 8 : 12 + Math.random() * 16,
-        alpha:
-          tier === 0
-            ? 0.22 + Math.random() * 0.24
-            : tier === 1
-              ? 0.42 + Math.random() * 0.34
-              : 0.56 + Math.random() * 0.32,
+        // Alpha never changes; building the colour string here keeps the
+        // per-frame loop free of ~100 template strings and colour parses.
+        color: `rgba(${tier < 2 ? "240, 249, 255" : "228, 246, 255"}, ${alpha.toFixed(3)})`,
         tier,
         rot: Math.random() * Math.PI * 2,
         vRot: (-0.4 + Math.random() * 0.8) * 0.7,
@@ -1398,7 +1401,7 @@ function paintSnowFrame(dt: number): void {
     }
 
     if (p.tier < 2) {
-      context.fillStyle = `rgba(240, 249, 255, ${p.alpha.toFixed(3)})`;
+      context.fillStyle = p.color;
       context.beginPath();
       context.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       context.fill();
@@ -1406,7 +1409,7 @@ function paintSnowFrame(dt: number): void {
       context.save();
       context.translate(p.x, p.y);
       context.rotate(p.rot);
-      context.strokeStyle = `rgba(228, 246, 255, ${p.alpha.toFixed(3)})`;
+      context.strokeStyle = p.color;
       context.lineWidth = 1.05;
       context.lineCap = "round";
       drawCrystal(context, p.r);

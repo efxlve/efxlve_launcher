@@ -152,10 +152,11 @@
 }
 
 /* ---------- Sidebar & Page Header ---------- */
+/* These surfaces are 84–96% opaque, so the 8px backdrop blur was nearly
+   invisible but kept a full-height filter alive behind every scroll. */
 :root[data-surface="christmas"] #sidebar {
   background: linear-gradient(180deg, rgba(8, 25, 18, 0.94) 0%, rgba(5, 16, 11, 0.96) 100%);
   border-right: 1px solid rgba(245, 190, 73, 0.22);
-  backdrop-filter: blur(8px);
 }
 :root[data-surface="christmas"] :is(.sb-profile, .sb-divider, .sb-games) {
   border-color: rgba(245, 190, 73, 0.16);
@@ -238,7 +239,6 @@
 :root[data-surface="christmas"] #page-header {
   background: linear-gradient(180deg, rgba(8, 23, 16, 0.9) 0%, rgba(6, 18, 13, 0.84) 100%);
   border-bottom: 1px solid rgba(245, 190, 73, 0.22);
-  backdrop-filter: blur(8px);
 }
 :root[data-surface="christmas"] .page-header-title {
   color: #fbf7ef;
@@ -550,6 +550,9 @@
   z-index: 54;
   overflow: hidden;
   contain: strict;
+  /* Keep the whole scene on one compositor layer so a fast scroll does not
+     re-composite it frame by frame with the page underneath. */
+  will-change: transform;
 }
 #xmas-stage.is-native-webview {
   display: none;
@@ -559,7 +562,7 @@ body.capturing-profile-screenshot #xmas-stage {
 }
 /* A fast scroll burst must spend its raster time on the new scroll tiles.
    christmas-scene.ts holds the canvas and critters for the same short window;
-   this stops the remaining CSS twinkle, scarf and tree-filter repaints too. */
+   this stops the remaining CSS twinkle, scarf and lamp repaints too. */
 #xmas-stage.is-scrolling * {
   animation-play-state: paused !important;
 }
@@ -682,12 +685,14 @@ body.fullscreen-mode .xmas-ground {
 .xmas-tree-corner.is-peek {
   opacity: 0.16;
 }
+/* No drop-shadow filters on the scene SVGs: the critters repaint their
+   transforms every frame and the tree animates its bulbs, so a filter forced
+   WebView2 to re-blur the whole subtree on the same frames. */
 .xmas-tree-corner-svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
 }
 
 /* Moving Winter Critters, Scenic Props & Kids (behind the front snow lip) */
@@ -756,7 +761,6 @@ body.fullscreen-mode .xmas-ground {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 3px 6px rgba(4, 18, 28, 0.55));
 }
 
 /* Rudolph glowing nose + scarf + fox tail animations */
@@ -824,13 +828,6 @@ body.fullscreen-mode .xmas-ground {
 .xmas-tree-bauble {
   transform-box: fill-box;
   transform-origin: center;
-  animation: xmas-bauble-pulse 2.8s ease-in-out infinite alternate;
-}
-.xmas-tree-bauble[data-phase="1"] { animation-delay: -0.9s; animation-duration: 2.3s; }
-.xmas-tree-bauble[data-phase="2"] { animation-delay: -1.7s; animation-duration: 3.1s; }
-@keyframes xmas-bauble-pulse {
-  0% { filter: brightness(0.92); }
-  100% { filter: brightness(1.28); }
 }
 
 /* Keep #totop and #toasts clear of the snowy ground and tree corner */
