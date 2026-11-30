@@ -32,6 +32,7 @@ import {
   gogSetInstallDir,
 } from "../../../gog";
 import { removeGogQueuedInstall } from "../../downloads/gog-queue";
+import { removeAmazonQueuedInstall } from "../../downloads/amazon-queue";
 import { amazonSetInstallDir } from "../../../nile";
 import {
   browseInstallDir,
@@ -163,6 +164,15 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       const index = Number(t.dataset.idx);
       if (Number.isInteger(index)) {
         removeGogQueuedInstall(index);
+        if (S.view === "downloads") render();
+      }
+      return true;
+    }
+
+    case "amazon-queue-remove": {
+      const index = Number(t.dataset.idx);
+      if (Number.isInteger(index)) {
+        removeAmazonQueuedInstall(index);
         if (S.view === "downloads") render();
       }
       return true;

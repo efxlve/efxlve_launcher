@@ -20,6 +20,7 @@ import { toast } from "../../core/toast";
 import type { LibraryItem } from "../../core/types";
 import { localizeMessage, t } from "../../i18n";
 import { noteDownloadInterrupted } from "../downloads/finish-action";
+import { clearAmazonQueue, hasAmazonQueued, shiftAmazonQueued, startAmazonOrQueue } from "../downloads/amazon-queue";
 import { stopSpeedChartTimer } from "../downloads/downloads-view";
 import { pushNotification } from "../notifications/notifications";
 import {
@@ -32,7 +33,6 @@ import {
   nileAuthStatus,
   nileCancelDownload,
   nileCheckUpdates,
-  nileInstall,
   nileLaunch,
   nileLibrary,
   nileLoginBegin,
@@ -258,6 +258,8 @@ export async function switchAmazonAccount(userId: string): Promise<void> {
     S.amazonAccountId = result.user_id;
     S.amazonAccountsAddMode = false;
     S.amazonProgress.clear();
+    // Queued installs belong to the account that queued them.
+    clearAmazonQueue();
     setAmazonSummaries([]);
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);
@@ -367,6 +369,7 @@ export async function amazonLogoutAction(): Promise<void> {
   S.amazonLogin = null;
   S.amazonAccountsAddMode = false;
   S.amazonProgress.clear();
+  clearAmazonQueue();
   await loadAmazonSession(false);
 }
 
@@ -446,8 +449,18 @@ export async function installAmazonGame(id: string): Promise<void> {
   // Nile takes the worker count directly; keep the shared Download speed
   // profile meaningful for Amazon too.
   const workers = S.networkProfile === "max" ? 32 : S.networkProfile === "low" ? 2 : 8;
+  const basePath = S.amazonInstallDir || S.amazonDefaultDir || null;
+  let waitingInQueue = false;
   try {
-    await nileInstall(id, S.amazonInstallDir || S.amazonDefaultDir || null, workers);
+    const outcome = await startAmazonOrQueue(id, basePath, workers);
+    if (outcome === "queued") {
+      waitingInQueue = true;
+      // Nothing is downloading for this game: the queue owns it now.
+      clearAmazonDownload(key);
+      toast(t("dl.queuedActive"), "");
+      scheduleRender();
+      return;
+    }
     const finished = S.activeDlMetrics?.id === key ? S.activeDlMetrics : null;
     // Nile streams progress on its own event; without this record a finished
     // Amazon install vanished instead of moving into the Completed list.
@@ -479,6 +492,32 @@ export async function installAmazonGame(id: string): Promise<void> {
       });
     }
     scheduleRender();
+  } finally {
+    // A finished (or failed) Amazon transfer frees Nile's slot for the next
+    // queued game. A run that only queued itself must not re-enter the queue.
+    if (!waitingInQueue) void drainAmazonQueue();
+  }
+}
+
+/* ---------- Amazon install queue ---------- */
+
+let amazonQueueDraining = false;
+
+/** Starts the next waiting install once Nile's slot is free. */
+async function drainAmazonQueue(): Promise<void> {
+  if (amazonQueueDraining) return;
+  amazonQueueDraining = true;
+  try {
+    for (;;) {
+      const next = shiftAmazonQueued();
+      if (!next) return;
+      // installAmazonGame owns the UI and the completion refs. If the slot is
+      // still busy, it parks the row again and the next finish event retries.
+      await installAmazonGame(next.id);
+      if (hasAmazonQueued(next.id)) return;
+    }
+  } finally {
+    amazonQueueDraining = false;
   }
 }
 

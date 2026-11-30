@@ -24,6 +24,7 @@ import type { EpicSummary } from "../../epic";
 import type { SteamGame } from "../../steam";
 import { steamDownloadLabel, steamDownloadWaiting } from "../library/steam-library";
 import { gogQueuedInstalls } from "./gog-queue";
+import { amazonQueuedInstalls } from "./amazon-queue";
 import { ubiClientDownloads } from "../../companion";
 import { scheduleRender } from "../../core/render";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
@@ -587,8 +588,22 @@ export function renderDownloads(): string {
       ),
     )
     .join("");
-  const allQueueRows = queueRows + gogQueueRows;
-  const queueCount = queueApps.length + gogQueue.length;
+  // Amazon owns one Nile slot too; a second install waits in its own queue.
+  const amazonQueue = amazonQueuedInstalls();
+  const amazonQueueRows = amazonQueue
+    .map((row, idx) => {
+      const key = `amazon::${row.id}`;
+      return gameRow(
+        summaryOf(key),
+        key,
+        t("dl.queued"),
+        `<button class="icon-btn danger" data-act="amazon-queue-remove" data-idx="${idx}" title="${t("dl.removeFromQueue")}">${icon("x", 16)}</button>`,
+        `<span class="dl-order">${queueApps.length + gogQueue.length + idx + 1}</span>`,
+      );
+    })
+    .join("");
+  const allQueueRows = queueRows + gogQueueRows + amazonQueueRows;
+  const queueCount = queueApps.length + gogQueue.length + amazonQueue.length;
 
   const updateRows = updates.map((s) => {
     const isIgnored = S.ignoredUpdates.has(s.appName);
