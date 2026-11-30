@@ -42,7 +42,7 @@ import {
 } from "../../epic";
 import { loadEpicCollections } from "../collections/collections-view";
 import { updateAuthProgressUi } from "../accounts/accounts-view";
-import { loadPlayerProfile } from "../store/store-view";
+import { invalidatePlayerProfileLoad, loadPlayerProfile } from "../store/store-view";
 import { loadSharedLibrary } from "../library/shared-library";
 import { perfMark } from "../../core/perf";
 import { blockedOffline, offlineReady } from "../../core/offline";
@@ -316,6 +316,7 @@ export async function runProgressiveAuth(
     S.playerProfileData = null;
     S.profileError = "";
     clearProfileSnapshot();
+    invalidatePlayerProfileLoad();
     S.epicAchSummaries = {};
     clearAchievementSummaryCache();
     clearEpicPlaytimesInMemory();
@@ -436,6 +437,8 @@ export async function epicDoLogout(): Promise<void> {
     toast(String(e), "err");
   }
   S.epicAccount = "";
+  S.epicAccountId = null;
+  invalidatePlayerProfileLoad();
   S.playerProfileData = null;
   S.profileError = "";
   clearProfileSnapshot();

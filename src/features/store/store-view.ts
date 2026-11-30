@@ -931,6 +931,15 @@ export function playerProfileStale(maxAgeMs = PROFILE_FRESH_MS): boolean {
   return !S.playerProfileData || Date.now() - profileFetchedAt > maxAgeMs;
 }
 
+/**
+ * Drops an in-flight profile read, e.g. when the signed-in account is replaced
+ * or signed out before the GraphQL answer lands.
+ */
+export function invalidatePlayerProfileLoad(): void {
+  profileLoadGen += 1;
+  S.profileLoading = false;
+}
+
 export async function loadPlayerProfile(
   forceRefresh = false,
   replace = false,
