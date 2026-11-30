@@ -515,20 +515,24 @@ function applyNavHistory(item: NavHistoryItem): void {
           S.settingsSection = item.settingsSection;
         }
         setView(item.view);
-        render();
-        if (item.view === "settings") {
-          void loadSettingsView();
-        } else if (item.view === "notes") {
+        if (item.view === "notes") {
+          // The notes loader paints the finished page; an immediate render
+          // would only show its loading state for one frame.
           void loadNotesView();
-        } else if (item.view === "screenshots") {
-          // The render above already painted this page; the loader only has
-          // to start the scan when no cached listing was restored.
-          loadScreenshotsPage(false, false);
-        } else if (item.view === "downloads") {
-          void epicGetQueue().then((q) => {
-            S.dlQueueStatus = q;
-            render();
-          }).catch(() => {});
+        } else {
+          render();
+          if (item.view === "settings") {
+            void loadSettingsView();
+          } else if (item.view === "screenshots") {
+            // The render above already painted this page; the loader only has
+            // to start the scan when no cached listing was restored.
+            loadScreenshotsPage(false, false);
+          } else if (item.view === "downloads") {
+            void epicGetQueue().then((q) => {
+              S.dlQueueStatus = q;
+              render();
+            }).catch(() => {});
+          }
         }
       }
     }

@@ -386,7 +386,9 @@ document.addEventListener("click", (e) => {
       return;
     }
     if (S.view === "notes") {
-      render();
+      // `loadNotesView` paints after the list lands. Painting the spinner here
+      // first added a full-page render that the real content replaced moments
+      // later.
       void loadNotesView();
       return;
     }
