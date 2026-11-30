@@ -122,3 +122,19 @@ export function render(): void {
 export function scheduleRender(): void {
   scheduleImpl();
 }
+
+let lastViewHtml: string | null = null;
+
+/** The markup the active `#view` was last built from. */
+export function rememberedViewHtml(): string | null {
+  return lastViewHtml;
+}
+
+/**
+ * Records page markup written outside the main render loop (the Media Studio
+ * repaints its multi-megabyte gallery in place). Without this, the next main
+ * render cannot tell that the page already matches the current state.
+ */
+export function rememberViewHtml(html: string | null): void {
+  lastViewHtml = html;
+}

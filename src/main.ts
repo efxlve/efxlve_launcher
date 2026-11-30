@@ -53,7 +53,7 @@ import { renderAccounts } from "./features/accounts/accounts-view";
 import { hideSpotifyPlayer, hydrateMusic, renderMusic } from "./features/music/music-view";
 import { initMiniPlayer } from "./features/music/mini-player";
 import { closeNotifPanel, renderNotificationPanel } from "./features/notifications/notifications";
-import { presenceSync } from "./core/render";
+import { presenceSync, rememberViewHtml, rememberedViewHtml } from "./core/render";
 import { renderProfile } from "./features/profile/profile-view";
 import { closeAvatarModal, closeChangeNameModal } from "./features/profile/profile-avatar";
 import { closeProfileBannerModal } from "./features/profile/profile-banner";
@@ -131,8 +131,6 @@ if (discordPageVisible()) {
 }
 
 let lastRenderedView: View | null = null;
-/** Last page markup; an identical paint keeps its DOM, images and listeners. */
-let lastPageHtml: string | null = null;
 viewEl.addEventListener("animationend", (e) => {
   if (e.target instanceof HTMLElement && e.target.parentElement === viewEl) viewEl.classList.remove("view-enter");
 });
@@ -188,7 +186,7 @@ function render(): void {
   if (S.view !== lastRenderedView) {
     lastRenderedView = S.view;
     // A page that is not on screen has no DOM to reuse on return.
-    lastPageHtml = null;
+    rememberViewHtml(null);
     viewEl.classList.add("view-enter");
     viewEl.scrollTop = 0;
     // Cards and dropdowns do not survive a page change: on the storefront and
@@ -245,10 +243,10 @@ function render(): void {
   // keeping the current DOM avoids re-decoding every cover, dropping the
   // reader's scroll position and rebuilding page-local listeners for no visible
   // change. The profile used to rebuild itself several times per visit this way.
-  const pageReplaced = pageHtml !== lastPageHtml;
+  const pageReplaced = pageHtml !== rememberedViewHtml();
   if (pageReplaced) {
     viewEl.innerHTML = pageHtml;
-    lastPageHtml = pageHtml;
+    rememberViewHtml(pageHtml);
   }
   if (S.view === "library") {
     setupLibScrollObserver();
