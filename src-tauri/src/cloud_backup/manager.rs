@@ -1108,9 +1108,10 @@ pub fn trigger_auto_sync_on_exit(app: AppHandle, app_name: String) {
             let name = app_name.clone();
             let handle = app.clone();
             move || {
-                // A GOG record carries no title for the detector; resolve the
-                // save folder from the GOG catalog first.
-                let save_path = crate::gogdl::commands::save_path_for_game(&handle, &name);
+                // A GOG or Amazon record carries no title for the detector;
+                // resolve the save folder from the store cache first.
+                let save_path = crate::gogdl::commands::save_path_for_game(&handle, &name)
+                    .or_else(|| crate::nile::manage::save_path_for_game(&handle, &name));
                 create_backup_if_changed(&name, save_path.as_deref())
             }
         })

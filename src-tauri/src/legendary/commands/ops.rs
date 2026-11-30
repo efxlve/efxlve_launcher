@@ -203,10 +203,11 @@ pub async fn epic_backup_save(
     app_name: String,
     save_path_override: Option<String>,
 ) -> Result<crate::legendary::backup::SaveBackupInfo, String> {
-    // GOG's installed data does not carry a title for the save-path detector;
-    // resolve it from the cached GOG catalog first.
+    // GOG's and Amazon's installed data does not carry a title for the save-path
+    // detector; resolve it from the store cache first.
     let resolved_override = save_path_override
-        .or_else(|| crate::gogdl::commands::save_path_for_game(&app, &app_name));
+        .or_else(|| crate::gogdl::commands::save_path_for_game(&app, &app_name))
+        .or_else(|| crate::nile::manage::save_path_for_game(&app, &app_name));
     tauri::async_runtime::spawn_blocking(move || {
         crate::legendary::backup::create_backup(&app_name, resolved_override.as_deref())
     })
@@ -275,7 +276,8 @@ pub async fn epic_backup_save_if_changed(
     app: AppHandle,
     app_name: String,
 ) -> Result<Option<crate::legendary::backup::SaveBackupInfo>, String> {
-    let save_path = crate::gogdl::commands::save_path_for_game(&app, &app_name);
+    let save_path = crate::gogdl::commands::save_path_for_game(&app, &app_name)
+        .or_else(|| crate::nile::manage::save_path_for_game(&app, &app_name));
     tauri::async_runtime::spawn_blocking(move || {
         crate::legendary::backup::create_backup_if_changed(&app_name, save_path.as_deref())
     })

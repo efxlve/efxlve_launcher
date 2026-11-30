@@ -234,6 +234,28 @@ pub async fn nile_create_desktop_shortcut(app: AppHandle, id: String) -> Result<
     }
 }
 
+/// Save folder an Amazon title writes to, resolved from its cached title and
+/// install path. The backup detector has no Legendary record for these keys,
+/// so it would otherwise resolve no save folder for a manual or exit backup.
+pub fn save_path_for_game(app: &AppHandle, app_name: &str) -> Option<String> {
+    if !app_name.starts_with("amazon::") {
+        return None;
+    }
+    // A path the player chose in Manage always wins over detection.
+    if let Some(custom) = load_all_game_custom_configs()
+        .get(app_name)
+        .and_then(|config| config.custom_save_path.as_deref())
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+    {
+        return Some(custom.to_string());
+    }
+    let id = app_name.strip_prefix("amazon::")?;
+    let title = library::game_title(app, id);
+    let install_path = library::installed_path(app, id);
+    crate::legendary::backup::detect_save_path(app_name, title.as_deref(), install_path.as_deref())
+}
+
 /// Per-game manage settings for one Amazon title, in the shared shape so the
 /// manage screen, save backups and the cloud upload all keep working.
 #[tauri::command]
@@ -244,15 +266,7 @@ pub fn nile_game_settings(app: AppHandle, id: String) -> Result<GameLocalSetting
     let cfgs = load_all_game_custom_configs();
     let cfg = cfgs.get(&key);
     let install_path = state.as_ref().map(|s| s.path.clone()).unwrap_or_default();
-    let detected_save_path = crate::legendary::backup::detect_save_path(
-        &key,
-        Some(&title),
-        if install_path.is_empty() {
-            None
-        } else {
-            Some(&install_path)
-        },
-    );
+    let detected_save_path = save_path_for_game(&app, &key);
     Ok(GameLocalSettings {
         app_name: key,
         title: title.clone(),
