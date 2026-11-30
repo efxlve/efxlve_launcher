@@ -71,6 +71,16 @@ function hideAccountSwitch(): void {
 /** Switch the active Epic Games session to the specified accountId. */
 export async function switchAccount(accountId: string): Promise<void> {
   if (switching || !accountId || accountId === S.epicAccountId) return;
+  // An Epic transfer uses the active account's token. Switching mid-queue would
+  // either fail every job or install it under the wrong account.
+  const epicDownloadActive =
+    Boolean(S.dlQueueStatus.active) ||
+    S.dlQueueStatus.queue.length > 0 ||
+    [...S.downloads.entries()].some(([id, dl]) => !dl.done && !id.includes("::"));
+  if (epicDownloadActive) {
+    toast(t("dl.anotherActive"), "err");
+    return;
+  }
   switching = true;
   const shownAt = performance.now();
   showAccountSwitch("");
@@ -95,6 +105,8 @@ export async function switchAccount(accountId: string): Promise<void> {
     S.epicSummaries = [];
     S.epicGamesRawMap.clear();
     S.epicSummariesMap.clear();
+    // A paused row left by the previous account cannot resume under this one.
+    S.epicResumable.clear();
     // Old-account recent rows no longer resolve to an installed Epic copy.
     pruneRecent();
     S.epicLibraryRead = false;

@@ -432,6 +432,15 @@ export async function epicDoImport(): Promise<void> {
 }
 
 export async function epicDoLogout(): Promise<void> {
+  // Signing out invalidates the token a running transfer is using.
+  const epicDownloadActive =
+    Boolean(S.dlQueueStatus.active) ||
+    S.dlQueueStatus.queue.length > 0 ||
+    [...S.downloads.entries()].some(([id, dl]) => !dl.done && !id.includes("::"));
+  if (epicDownloadActive) {
+    toast(t("dl.anotherActive"), "err");
+    return;
+  }
   try {
     const msg = await epicLogout();
     toast(msg, "ok");
