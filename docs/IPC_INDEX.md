@@ -610,5 +610,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `xbox_login_hide` | `xboxLoginHide({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_login_open` | `xboxLoginOpen({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_open_game_pass` | `xboxOpenGamePass({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_open_services` | `xboxOpenServices({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_open_store` | `xboxOpenStore({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_service_status` | `xboxServiceStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_uninstall` | `xboxUninstall({ ... })` | `src-tauri/src/companion/mod.rs` |

@@ -6,7 +6,7 @@
  */
 
 import { listen } from "@tauri-apps/api/event";
-import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaDirectStatus, xboxGamePassCatalog, type CompanionGame, type CompanionStore } from "../../companion";
+import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore } from "../../companion";
 import { clearWideArtCache, rebuildAllGamesMap } from "../../core/selectors";
 import { scheduleRender, render, openEpicModal } from "../../core/render";
 import { setView, hideStore } from "../store/store-view";
@@ -14,12 +14,31 @@ import { loadEpicAchSummaries } from "../../core/achievement-summaries";
 import { clearAchievementSummaryCache, rememberAchievementSummary } from "../../core/achievement-cache";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
-import { currentLanguage } from "../../i18n";
+import { currentLanguage, t } from "../../i18n";
+import { pushNotification } from "../notifications/notifications";
 import type { EpicAchievementSummary } from "../../epic";
 
 const storeIds = new Map<string, string>();
 let loginBound = false;
 let xboxCatalogRequested = false;
+let xboxServiceNotified = false;
+
+/**
+ * One System-tab row when the Xbox achievement service is off. The bell keeps
+ * it until the player reads or dismisses it; a session only adds it once so a
+ * rescan cannot resurrect a dismissed warning.
+ */
+function notifyXboxService(status: import("../../companion").XboxServiceStatus): void {
+  if (xboxServiceNotified || !status.supported || !status.needsAttention) return;
+  xboxServiceNotified = true;
+  pushNotification({
+    kind: "info",
+    title: t("xbox.serviceTitle"),
+    body: t("xbox.serviceBody", { service: status.displayName }),
+    action: "xbox-open-services",
+    actionLabel: t("xbox.serviceOpen"),
+  });
+}
 
 /**
  * Fetches the public Game Pass list once per session when an uninstalled Xbox
@@ -106,16 +125,29 @@ export async function syncCompanionAccounts(): Promise<void> {
 async function loadCompanionLibraryOnce(): Promise<void> {
   bindCompanionLogin();
   try {
-    const [games, status, eaDirect] = await Promise.all([
+    const [games, status, eaDirect, xboxService] = await Promise.all([
       companionLibrary(),
       companionStoreStatus().catch(() => []),
       // The install button decides between our dialog and the EA App; load the
       // opt-in at boot instead of waiting for the Settings page to be opened.
       eaDirectStatus().catch(() => null),
+      // One registry read; the Xbox card warns only when the service is off.
+      xboxServiceStatus().catch(() => null),
     ]);
     if (eaDirect) {
       S.eaDirectEnabled = eaDirect.enabled;
       S.eaDirectLastError = eaDirect.lastError;
+    }
+    if (xboxService) {
+      // The service only matters to someone with Store titles or a linked
+      // Xbox account; keep the notice away from everyone else.
+      const hasXbox =
+        games.some((game) => game.store === "xbox") ||
+        status.some((row) => row.store === "xbox" && (row.linked || row.gameCount > 0));
+      if (hasXbox) {
+        S.xboxService = xboxService;
+        notifyXboxService(xboxService);
+      }
     }
     // Xbox reports per-game achievements and gamerscore with the title
     // history; keep that bulk progress in the shared achievement map so the

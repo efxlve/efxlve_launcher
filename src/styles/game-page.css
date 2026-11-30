@@ -3760,6 +3760,7 @@ details[open] > .ach-detail-section-summary .ach-detail-section-chevron {
   align-items: start;
 }
 .ach-list-pane { min-width: 0; }
+.ach-list-pane > .xbox-service-note { margin-bottom: 12px; }
 .ach-detail-pane {
   position: sticky;
   top: 16px;

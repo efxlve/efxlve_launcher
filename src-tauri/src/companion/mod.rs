@@ -38,6 +38,7 @@ mod xbox_deploy;
 mod xbox_entitlements;
 mod xbox_installed;
 mod xbox_login;
+mod xbox_services;
 mod xbox_subscription;
 mod xbox_vault;
 pub(crate) use ubisoft_login::{accept_session as accept_ubi_session, watch_script as ubi_watch_script};
@@ -2132,6 +2133,19 @@ pub fn xbox_open_game_pass() -> Result<(), String> {
         &format!("ms-windows-store://pdp/?ProductId={PC_GAME_PASS}"),
         "",
     )
+}
+
+/// Reads the Windows service in-game Xbox achievements depend on. No writes:
+/// a privacy service is never started or reconfigured here.
+#[tauri::command]
+pub fn xbox_service_status() -> xbox_services::XboxServiceStatus {
+    xbox_services::diagtrack_status()
+}
+
+/// Opens the Services console so the player can fix the service themselves.
+#[tauri::command]
+pub fn xbox_open_services() -> Result<(), String> {
+    xbox_services::open_services()
 }
 
 /// Starts the Store install for one Xbox package and reports when it lands.

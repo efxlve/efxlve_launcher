@@ -75,6 +75,7 @@ import {
 
 export const steamAchSourceCache = new Map<string, AchievementSourceConfig>();
 import { companionAchievements, eaDirectProbe, ubiDirectLaunchMode, type EaDirectProbe } from "../../companion";
+import { xboxServiceNotice } from "../accounts/xbox-service-notice";
 import { buildSteamRequirements, steamLanguage } from "./steam-details";
 
 import { invalidateLibraryVisibleCache } from "../library/library-view";
@@ -3088,6 +3089,9 @@ export function renderDrawerAchievements(s: EpicSummary): string {
   const raEnabled = s.appName.startsWith("custom::");
   const raMapping = raEnabled ? raGameFor(s.appName) : undefined;
   const raPanel = raEnabled && S.raPanelOpen === s.appName ? renderRaPanel(s) : "";
+  // In-game unlocks fail silently while the Windows service is off; say so
+  // right above the Xbox set instead of only on the Accounts page.
+  const xboxService = s.appName.startsWith("xbox::") ? xboxServiceNotice() : "";
 
   if (S.loadingAchFor.has(s.appName)) return loadingState(t("ach.loadingStore"));
   const data = S.loadedAchievements.get(s.appName);
@@ -3487,6 +3491,7 @@ export function renderDrawerAchievements(s: EpicSummary): string {
   return `
     <div class="ach-workspace${detailItem ? " has-detail" : ""}">
       <div class="ach-list-pane">
+    ${xboxService}
     ${overview}
     ${S.achStoreAppIdEditor === s.appName ? renderStoreAppIdEditor(s) : ""}
     ${managePanel}

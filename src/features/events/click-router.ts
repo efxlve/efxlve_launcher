@@ -142,7 +142,7 @@ import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadCompanionLibrary } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
-import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectImportSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
+import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectImportSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
 import { collectionGames } from "../../core/game-collections";
 import { allStoreSummaries, rebuildAllGamesMap, summaryOf } from "../../core/selectors";
@@ -1143,8 +1143,13 @@ document.addEventListener("click", (e) => {
   } else if (act === "companion-rescan") {
     // Re-reads the client's own files (installed set) and the imported catalog.
     void loadCompanionLibrary().then(() => {
-      if (S.view === "settings") render();
+      if (S.view === "settings" || S.view === "accounts") render();
     });
+  } else if (act === "xbox-open-services") {
+    // The player makes the change; the launcher never edits a privacy service.
+    if (t.dataset.nid) dismissNotification(t.dataset.nid);
+    closeNotifPanel();
+    void xboxOpenServices().catch((e: unknown) => toast(String(e), "err"));
   } else if (act === "companion-install" && id) {
     const store = (t.dataset.store as CompanionStore) || "ubisoft";
     // Cards carry the composite key; the backend keys on the bare game id.

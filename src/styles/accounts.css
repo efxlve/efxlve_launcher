@@ -29,6 +29,24 @@
 .acc-signin { display: flex; flex-direction: column; gap: 12px; }
 .acc-accounts .row { padding: 10px 12px; }
 
+/* A Windows service Xbox in-game achievements need; warn, never auto-fix. */
+.xbox-service-note {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: start; gap: 8px 10px;
+  padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warn) 34%, var(--line));
+  border-radius: var(--r-sm); background: var(--warn-tint);
+  color: var(--text-2); font-size: 12px; line-height: 1.5;
+}
+.xbox-service-note-icon { display: grid; place-items: center; height: 18px; color: var(--warn); }
+.xbox-service-note-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.xbox-service-note-copy strong { color: var(--text); font-weight: 600; }
+.xbox-service-note-copy p { margin: 0; }
+.xbox-service-note > .btn { align-self: start; }
+@media (max-width: 560px) {
+  .xbox-service-note { grid-template-columns: 18px minmax(0, 1fr); }
+  .xbox-service-note > .btn { grid-column: 2; justify-self: start; }
+}
+
 /* Support matrix: collapsed by default so the page reads as short cards. */
 .acc-details { border-top: 1px solid var(--line); padding-top: 10px; }
 .acc-details > summary {

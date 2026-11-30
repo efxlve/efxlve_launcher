@@ -1097,6 +1097,8 @@ export const S = {
   /** Primary-store keys that also have an installed EA App copy, for the notice. */
   epicEaSource: new Map<string, string>(),
   companionStatus: [] as import("../companion").CompanionStoreStatus[],
+  /** Windows service state for in-game Xbox achievements (null until read). */
+  xboxService: null as import("../companion").XboxServiceStatus | null,
   companionBusy: "",
   /** Per-store "close the client after playing" toggles (Integrations page). */
   companionCloseAfterPlay: {} as Record<string, boolean>,

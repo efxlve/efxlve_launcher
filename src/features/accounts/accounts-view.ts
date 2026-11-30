@@ -18,6 +18,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
 import { amazonDownloadActive } from "../auth/amazon-auth-actions";
 import { storeLogo } from "../store/store-logos";
+import { xboxServiceNotice } from "./xbox-service-notice";
 
 /** Progress thresholds for the four post-login steps. */
 const STEP_DONE_AT = [40, 72, 90, 100];
@@ -803,6 +804,10 @@ function companionCard(store: "ea" | "ubisoft" | "xbox" | "battlenet" | "riot", 
     ? `<span class="chip ok">${t("accounts.connected")}</span>`
     : `<span class="chip">${t("accounts.notConnected")}</span>`;
   const lead = webLogin ? loginHint : t("accounts.linkHint");
+  // Only Xbox users who own or run Store titles are warned; the service is a
+  // Microsoft requirement for in-game achievements, not for the launcher.
+  const serviceWarning =
+    store === "xbox" && (linked || count > 0) ? xboxServiceNotice() : "";
   const accountRow = linked
     ? `<div class="list acc-accounts">
         <div class="row">
@@ -828,6 +833,7 @@ function companionCard(store: "ea" | "ubisoft" | "xbox" | "battlenet" | "riot", 
         ${chip}
       </div>
       <div class="acc-card-body">
+        ${serviceWarning}
         ${accountRow}
         <div class="acc-actions">
           ${canSignIn ? `<button class="btn primary small" data-act="companion-signin" data-id="${store}">${icon("user", 13)} ${t("accounts.signIn")}</button>` : ""}

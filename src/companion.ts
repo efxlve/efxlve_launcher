@@ -445,6 +445,24 @@ export const xboxOpenStore = (productId: string) => invoke<void>("xbox_open_stor
 /** Opens the PC Game Pass plan for a title whose subscription has ended. */
 export const xboxOpenGamePass = () => invoke<void>("xbox_open_game_pass");
 
+/**
+ * Windows service state behind in-game Xbox achievements. The service is only
+ * read; the launcher never starts or reconfigures it.
+ */
+export interface XboxServiceStatus {
+  supported: boolean;
+  present: boolean;
+  /** Disabled or not running: Xbox games cannot award achievements. */
+  needsAttention: boolean;
+  /** The name Services shows, already localized by Windows. */
+  displayName: string;
+}
+
+export const xboxServiceStatus = () => invoke<XboxServiceStatus>("xbox_service_status");
+
+/** Opens the Services console at the player's request. */
+export const xboxOpenServices = () => invoke<void>("xbox_open_services");
+
 /** Per-client behavior toggles (Integrations → After playing). */
 export interface CompanionClientSettings {
   closeAfterPlay: Record<string, boolean>;
