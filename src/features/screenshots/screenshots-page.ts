@@ -10,6 +10,13 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { isTauri } from "../../core/constants";
 import { icon } from "../../core/icons";
+import {
+  MEDIA_CACHE_FRESH_MS,
+  clearMediaCache,
+  loadMediaCache,
+  saveMediaCache,
+} from "../../core/media-cache";
+import { rememberViewHtml, rememberedViewHtml } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc, fmtBytes } from "../../core/utils";
@@ -50,6 +57,19 @@ let loading = false;
 let loadedOnce = false;
 let clipsLoaded = false;
 let clipsLoading = false;
+/** When the current listing was read, so a restart can skip the disk walk. */
+let mediaSavedAt = 0;
+
+const restoredMedia = loadMediaCache();
+if (restoredMedia) {
+  shots = restoredMedia.shots;
+  clips = restoredMedia.clips;
+  mediaSavedAt = restoredMedia.savedAt;
+  loadedOnce = true;
+  // An empty cached clip list still has to be checked once; only a non-empty
+  // one is authoritative enough to skip the first `clip_list` read.
+  clipsLoaded = clips.length > 0;
+}
 
 /** The scan the page is waiting for; its id comes back with every event. */
 let scanId = 0;
@@ -139,14 +159,24 @@ function scheduleScreenshotsRepaint(): void {
 
 export function loadScreenshotsPage(force = false, paint = true): void {
   if (!isTauri) return;
-  if (loading || (loadedOnce && !force)) return;
+  if (loading) return;
+  if (loadedOnce && !force && Date.now() - mediaSavedAt < MEDIA_CACHE_FRESH_MS) {
+    // The page was just painted from the restored listing; only the preview
+    // hydration and search wiring are still missing.
+    scheduleScreenshotsRepaint();
+    return;
+  }
+  // A stale listing stays on screen while the scan walks the folders again; an
+  // explicit refresh may show the compact scan strip right away.
+  const hadListing = loadedOnce;
   loading = true;
   scanProgress = null;
   const id = ++scanId;
   armScanWatchdog(id);
   // The caller that is already painting this page has set `loading` before it
   // builds its markup; a queued repaint would only re-create the same spinner.
-  if (paint) scheduleScreenshotsRepaint();
+  if (paint && (!hadListing || force)) scheduleScreenshotsRepaint();
+  if (hadListing) reloadClips();
   void epicGetAllScreenshots(id)
     .then((items) => {
       // A newer scan owns the page now; this answer is stale.
@@ -156,6 +186,8 @@ export function loadScreenshotsPage(force = false, paint = true): void {
       scanProgress = null;
       shots = items ?? [];
       loadedOnce = true;
+      mediaSavedAt = Date.now();
+      saveMediaCache(shots, clips, mediaSavedAt);
       S.libraryDataRev++;
     })
     .catch((error) => {
@@ -170,6 +202,9 @@ export function loadScreenshotsPage(force = false, paint = true): void {
         toast(localizeMessage(String(error)), "err");
       }
       loadedOnce = true;
+      // Do not re-walk the folders on every entry after a failure; the refresh
+      // button is the retry.
+      mediaSavedAt = Date.now();
     })
     .finally(() => {
       if (id !== scanId) return;
@@ -211,6 +246,8 @@ function armScanWatchdog(id: number): void {
 export function reloadScreenshotsPage(): void {
   loadedOnce = false;
   shots = [];
+  mediaSavedAt = 0;
+  clearMediaCache();
   // A scan already running is reading the old roots: let the new one start and
   // its id invalidates the old answer, instead of the refresh being swallowed.
   loading = false;
@@ -248,11 +285,16 @@ export function loadClips(): void {
   void clipList()
     .then((items) => {
       clips = items ?? [];
+      // The scan owns the media cache until it has a shot listing; a clip-only
+      // save would make the next start believe the photos were already read.
+      if (loadedOnce) saveMediaCache(shots, clips, mediaSavedAt);
     })
     .catch(() => undefined)
     .finally(() => {
       clipsLoading = false;
-      scheduleScreenshotsRepaint();
+      // A scan already owns the next paint; repainting now would show the
+      // compact scan strip twice for the same listing.
+      if (!loading) scheduleScreenshotsRepaint();
     });
 }
 
@@ -270,7 +312,20 @@ window.addEventListener("screenshots-changed", () => {
 export function repaintScreenshotsPage(): void {
   if (S.view !== "screenshots") return;
   const host = document.getElementById("view");
-  if (host) host.innerHTML = renderScreenshotsPage();
+  if (!host) return;
+  const html = renderScreenshotsPage();
+  // The gallery is multi-megabyte markup. A repaint that found the same files
+  // must not rebuild it; the existing nodes still need their thumbnails and
+  // search field wired after a cache restore. Compare the generated markup,
+  // not `host.innerHTML`: the DOM serializes attributes in a different order.
+  if (rememberedViewHtml() === html) {
+    hydrateClipThumbs();
+    hydrateShotPreviews("", shots);
+    wireSearchInput();
+    return;
+  }
+  host.innerHTML = html;
+  rememberViewHtml(html);
   hydrateClipThumbs();
   hydrateShotPreviews("", shots);
   wireSearchInput();
@@ -585,7 +640,8 @@ export function renderScreenshotsPage(): string {
 
 function wireSearchInput(): void {
   const input = document.getElementById("ss-studio-search") as HTMLInputElement | null;
-  if (!input) return;
+  if (!input || input.dataset.wired === "1") return;
+  input.dataset.wired = "1";
   let timer: number | null = null;
   input.addEventListener("input", () => {
     if (timer) window.clearTimeout(timer);
@@ -1061,6 +1117,7 @@ function hydrateClipThumbs(): void {
 
 export function dropClip(path: string): void {
   clips = clips.filter((clip) => clip.path !== path);
+  if (loadedOnce) saveMediaCache(shots, clips, mediaSavedAt);
   repaintScreenshotsPage();
 }
 
@@ -1196,6 +1253,8 @@ export function dropPageShot(filePath: string): void {
   selection.delete(filePath);
   forgetFullShot(filePath);
   closePageLightbox();
+  mediaSavedAt = Date.now();
+  saveMediaCache(shots, clips, mediaSavedAt);
   repaintScreenshotsPage();
 }
 

@@ -521,7 +521,9 @@ function applyNavHistory(item: NavHistoryItem): void {
         } else if (item.view === "notes") {
           void loadNotesView();
         } else if (item.view === "screenshots") {
-          loadScreenshotsPage();
+          // The render above already painted this page; the loader only has
+          // to start the scan when no cached listing was restored.
+          loadScreenshotsPage(false, false);
         } else if (item.view === "downloads") {
           void epicGetQueue().then((q) => {
             S.dlQueueStatus = q;
