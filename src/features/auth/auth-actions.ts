@@ -8,7 +8,7 @@
 import { isTauri } from "../../core/constants";
 import { loadEpicResumableDownloads, refreshUpdates } from "../../core/epic-actions";
 import { loadEpicAchSummaries, clearEpicAchievementMemory } from "../../core/achievement-summaries";
-import { clearAchievementSummaryCache } from "../../core/achievement-cache";
+import { clearEpicAchievementSummaryCache } from "../../core/achievement-cache";
 import { clearProfileSnapshot } from "../../core/profile-snapshot";
 import {
   clearEpicPlaytimesInMemory,
@@ -317,8 +317,8 @@ export async function runProgressiveAuth(
     S.profileError = "";
     clearProfileSnapshot();
     invalidatePlayerProfileLoad();
-    S.epicAchSummaries = {};
-    clearAchievementSummaryCache();
+    clearEpicAchievementMemory();
+    clearEpicAchievementSummaryCache();
     clearEpicPlaytimesInMemory();
     S.authProgress = 42;
     updateAuthProgressUi();
@@ -452,7 +452,7 @@ export async function epicDoLogout(): Promise<void> {
   S.epicSkippedCount = 0;
   S.epicLibraryRead = false;
   S.epicResumable.clear();
-  clearAchievementSummaryCache();
+  clearEpicAchievementSummaryCache();
   S.view = "library";
   S.epicPhase = "login";
   closeAllModals();

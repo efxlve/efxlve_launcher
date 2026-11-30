@@ -133,6 +133,24 @@ export function clearAchievementSummaryCache(): void {
   }
 }
 
+/**
+ * Drops the Epic account's rows but keeps GOG, Steam and companion answers.
+ * An Epic sign-out or switch must not empty every other store's card cache.
+ */
+export function clearEpicAchievementSummaryCache(): void {
+  const store = ensureRows();
+  let changed = false;
+  for (const key of Object.keys(store)) {
+    // Epic app names carry no `store::` prefix; GOG may also keep a bare id
+    // beside its prefixed row, so dropping the bare copy is harmless.
+    if (key.includes("::")) continue;
+    delete store[key];
+    delete S.cachedAchSummaries[key];
+    changed = true;
+  }
+  if (changed) scheduleSave();
+}
+
 export function flushAchievementSummaryCache(): void {
   if (!rows) return;
   try {

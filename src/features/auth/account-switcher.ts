@@ -20,7 +20,7 @@ import { refreshEpic } from "./auth-actions";
 import { clearEpicAchievementMemory } from "../../core/achievement-summaries";
 import { invalidatePlayerProfileLoad, loadPlayerProfile, setView } from "../store/store-view";
 import { loadSharedLibrary } from "../library/shared-library";
-import { clearAchievementSummaryCache } from "../../core/achievement-cache";
+import { clearEpicAchievementSummaryCache } from "../../core/achievement-cache";
 import { clearEpicPlaytimesInMemory } from "../../core/epic-playtime";
 
 /** Load all archived accounts and update state. */
@@ -86,8 +86,7 @@ export async function switchAccount(accountId: string): Promise<void> {
     invalidatePlayerProfileLoad();
     clearEpicAchievementMemory();
     S.availableUpdates.clear();
-    S.epicAchSummaries = {};
-    clearAchievementSummaryCache();
+    clearEpicAchievementSummaryCache();
     clearEpicPlaytimesInMemory();
     S.epicGamesRaw = [];
     S.epicSummaries = [];

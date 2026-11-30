@@ -78,4 +78,17 @@ describe("achievement summary cache", () => {
     expect(localStorage.getItem("ach-summary-cache-v2") ?? "").not.toContain("ea::42");
     expect(localStorage.getItem("ach-summary-cache-v2") ?? "").not.toContain("ea::43");
   });
+
+  it("drops Epic rows without touching the other stores", async () => {
+    const cache = await import("./achievement-cache");
+    const { S } = await import("./state");
+    cache.loadCachedAchievementSummaries();
+    cache.rememberAchievementSummary("epic-app", { ...RAW, app_name: "epic-app" });
+    cache.rememberAchievementSummary("gog::7", { ...RAW, app_name: "gog::7" });
+
+    cache.clearEpicAchievementSummaryCache();
+
+    expect(S.cachedAchSummaries["epic-app"]).toBeUndefined();
+    expect(S.cachedAchSummaries["gog::7"]?.user_unlocked).toBe(40);
+  });
 });
