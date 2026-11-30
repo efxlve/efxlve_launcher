@@ -252,14 +252,16 @@ document.addEventListener("click", (event) => {
 // The client never painted after the one automatic rebuild. Keep the page
 // parked and tell the person, instead of showing an empty dark rectangle where
 // the Discord UI should be.
-void listen("discord-view-stalled", () => {
-  if (onDiscordView()) paintLoadingNote(true);
-});
+if (isTauri) {
+  void listen("discord-view-stalled", () => {
+    if (onDiscordView()) paintLoadingNote(true);
+  });
 
-// The overlay can ask for one conversation (a friend's DM or a voice channel);
-// the child already navigated there, this only brings its page forward.
-void listen("overlay-focus-discord", () => {
-  setView("discord");
-  pushNavHistory({ view: "discord" });
-  render();
-});
+  // The overlay can ask for one conversation (a friend's DM or a voice channel);
+  // the child already navigated there, this only brings its page forward.
+  void listen("overlay-focus-discord", () => {
+    setView("discord");
+    pushNavHistory({ view: "discord" });
+    render();
+  });
+}
