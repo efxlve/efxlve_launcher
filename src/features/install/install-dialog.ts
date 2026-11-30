@@ -822,7 +822,7 @@ export async function confirmInstall(): Promise<void> {
     closeInstallDialog();
     // The dialog's base is this install's folder; the Settings value stays as
     // the default for every other Amazon game.
-    await installAmazonGame(appName.slice(8), dir ?? undefined);
+    await installAmazonGame(appName.slice(8), dir || undefined);
     return;
   }
 

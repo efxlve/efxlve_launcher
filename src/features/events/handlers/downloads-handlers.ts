@@ -256,10 +256,12 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
 
     case "dl-resume":
       if (id?.startsWith("amazon::") && S.epicResumable.has(id)) {
-        // The saved record is the only row; a fresh install overwrites it.
+        // The saved record is the only row; a fresh install overwrites it. Its
+        // folder is the one the interrupted run was writing to.
+        const row = S.epicResumable.get(id)!;
         S.epicResumable.delete(id);
         if (S.view === "downloads") render();
-        void installAmazonGame(id.slice(8));
+        void installAmazonGame(id.slice(8), row.installDir || undefined);
         return true;
       }
       if (id?.startsWith("gog::") && S.epicResumable.has(id)) {
