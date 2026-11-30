@@ -268,6 +268,9 @@ let viewHeight = 0;
 let groundLeft = 252;
 let groundWidth = 1028;
 let resizeTimer = 0;
+/** A fast wheel burst needs the raster budget for new scroll tiles. */
+let scrollUntil = 0;
+let scrollIdleTimer = 0;
 
 let particles: SnowParticle[] = [];
 let sparkles: SparkleGlint[] = [];
@@ -1479,6 +1482,15 @@ function paintSnowFrame(dt: number): void {
 function tickSnow(now: number): void {
   rafId = 0;
   if (!shouldAnimate()) return;
+  // A sudden scroll queues a viewport of tiles. Painting the full-window
+  // canvas and moving the critters in the same frames starves that raster
+  // queue, so the launcher freezes until the scroll catches up. Hold the
+  // scene while the content is moving and resume once it settles.
+  if (now < scrollUntil) {
+    lastTs = 0;
+    rafId = window.requestAnimationFrame(tickSnow);
+    return;
+  }
   const dt = lastTs > 0 ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 0.016;
   lastTs = now;
   updateCritters(dt);
@@ -1663,6 +1675,19 @@ function handlePointerMove(event: MouseEvent): void {
 function handleVisibilityChange(): void {
   if (shouldAnimate()) startSnowLoop();
   else stopSnowLoop();
+}
+
+/** Wheel fires before the scroll commits, so the scene is already holding on
+ *  the first frame of a sudden flick; scroll also covers keyboard and touch. */
+function markScrollActivity(): void {
+  if (!stageEl) return;
+  scrollUntil = performance.now() + 180;
+  stageEl.classList.add("is-scrolling");
+  window.clearTimeout(scrollIdleTimer);
+  scrollIdleTimer = window.setTimeout(() => {
+    scrollUntil = 0;
+    stageEl?.classList.remove("is-scrolling");
+  }, 200);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1986,16 +2011,22 @@ function mountStage(): void {
   }
   window.addEventListener("resize", handleResize, { passive: true });
   window.addEventListener("mousemove", handlePointerMove, { passive: true });
+  window.addEventListener("wheel", markScrollActivity, { passive: true, capture: true });
+  document.addEventListener("scroll", markScrollActivity, { passive: true, capture: true });
   document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
 function unmountStage(): void {
   stopSnowLoop();
   window.clearTimeout(resizeTimer);
+  window.clearTimeout(scrollIdleTimer);
+  scrollUntil = 0;
   groundObserver?.disconnect();
   groundObserver = null;
   window.removeEventListener("resize", handleResize);
   window.removeEventListener("mousemove", handlePointerMove);
+  window.removeEventListener("wheel", markScrollActivity, { capture: true });
+  document.removeEventListener("scroll", markScrollActivity, { capture: true });
   document.removeEventListener("visibilitychange", handleVisibilityChange);
   stageEl?.remove();
   stageEl = null;

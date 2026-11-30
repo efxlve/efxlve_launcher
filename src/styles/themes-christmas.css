@@ -557,6 +557,12 @@
 body.capturing-profile-screenshot #xmas-stage {
   display: none !important;
 }
+/* A fast scroll burst must spend its raster time on the new scroll tiles.
+   christmas-scene.ts holds the canvas and critters for the same short window;
+   this stops the remaining CSS twinkle, scarf and tree-filter repaints too. */
+#xmas-stage.is-scrolling * {
+  animation-play-state: paused !important;
+}
 
 #xmas-snow-canvas {
   position: absolute;
