@@ -50,6 +50,11 @@ export function loadProfileSnapshot(): void {
       forget();
       return;
     }
+    // A saved session that points at another account must not reuse this one.
+    if (S.epicAccountId && profile.account_id !== S.epicAccountId) {
+      forget();
+      return;
+    }
     S.playerProfileData = profile;
   } catch {
     forget();

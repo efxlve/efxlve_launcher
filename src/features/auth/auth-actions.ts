@@ -438,6 +438,7 @@ export async function epicDoLogout(): Promise<void> {
   }
   S.epicAccount = "";
   S.epicAccountId = null;
+  S.profileAccount = null;
   invalidatePlayerProfileLoad();
   S.playerProfileData = null;
   S.profileError = "";

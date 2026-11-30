@@ -945,7 +945,12 @@ export async function loadPlayerProfile(
   replace = false,
   paintLoading = !S.playerProfileData,
 ): Promise<void> {
-  if (!isTauri) return;
+  if (!isTauri) {
+    // The browser preview has no IPC answer to await, but the click still asked
+    // for the profile page: paint it instead of leaving the previous view up.
+    scheduleRender();
+    return;
+  }
   // `replace` drops an in-flight fetch from the previous account and reads cache.
   if (S.profileLoading && !forceRefresh && !replace) return;
   const gen = ++profileLoadGen;
