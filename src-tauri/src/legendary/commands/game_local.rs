@@ -139,7 +139,15 @@ pub fn epic_get_game_settings(app_name: String) -> Result<GameLocalSettings, Str
             .unwrap_or_else(|| app_name.clone()),
         launch_parameters: entry
             .as_ref()
-            .map(|e| e.launch_parameters.clone())
+            .map(|e| e.launch_parameters.trim().to_string())
+            .filter(|value| !value.is_empty())
+            // Non-Epic stores keep their arguments only in the settings file;
+            // `installed.json` has no row for them.
+            .or_else(|| {
+                cfg.and_then(|c| c.launch_parameters.clone())
+                    .map(|value| value.trim().to_string())
+                    .filter(|value| !value.is_empty())
+            })
             .unwrap_or_default(),
         auto_update: cfg.and_then(|c| c.auto_update).unwrap_or(true),
         high_priority: cfg.and_then(|c| c.high_priority).unwrap_or(false),

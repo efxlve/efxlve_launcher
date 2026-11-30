@@ -73,21 +73,49 @@ pub async fn gog_launch_game(app: AppHandle, game_id: String) -> Result<String, 
     // stands in for it while the official client is closed.
     crate::comet::start_for_session(&app).await;
 
+    // Per-game Manage settings: a user wrapper replaces the compatibility
+    // wrapper (same rule as Epic), extra arguments follow the executable and
+    // environment variables travel to the game process.
+    let cfgs = crate::legendary::commands::load_all_game_custom_configs();
+    let cfg = cfgs.get(&composite_id);
+    let extra_args: Vec<String> = cfg
+        .and_then(|c| c.launch_parameters.as_deref())
+        .map(crate::launch_args::split_launch_args)
+        .unwrap_or_default();
+    let user_wrapper = cfg
+        .and_then(|c| c.wrapper.as_deref())
+        .filter(|wrapper| !wrapper.trim().is_empty())
+        .map(crate::launch_args::split_launch_args)
+        .unwrap_or_default();
+
     // Linux/macOS: hand the PE to the selected Wine/Proton wrapper. Windows
     // gets an empty spec, and the executable starts directly as before.
     crate::compat::prepare_prefix_for_launch(&app, &composite_id).await;
     let compat = crate::compat::launch_spec(&app, &composite_id);
-    let mut cmd = match compat.program.as_ref() {
-        Some(program) => {
-            let mut cmd = tokio::process::Command::new(program);
-            cmd.args(&compat.args);
-            cmd.arg(&target_exe);
-            cmd
+    let mut cmd = if let Some(program) = user_wrapper.first() {
+        let mut cmd = tokio::process::Command::new(program);
+        cmd.args(&user_wrapper[1..]);
+        cmd.arg(&target_exe);
+        cmd
+    } else {
+        match compat.program.as_ref() {
+            Some(program) => {
+                let mut cmd = tokio::process::Command::new(program);
+                cmd.args(&compat.args);
+                cmd.arg(&target_exe);
+                cmd
+            }
+            None => tokio::process::Command::new(&target_exe),
         }
-        None => tokio::process::Command::new(&target_exe),
     };
+    cmd.args(&extra_args);
     for (name, value) in &compat.env {
         cmd.env(name, value);
+    }
+    if let Some(env) = cfg.and_then(|c| c.env_vars.as_ref()) {
+        for (name, value) in env {
+            cmd.env(name, value);
+        }
     }
     cmd.current_dir(&install_dir);
 

@@ -511,14 +511,22 @@ pub async fn nile_launch(app: AppHandle, id: String) -> Result<String, String> {
     let cfg = cfgs.get(&composite);
     let extra_args: Vec<String> = cfg
         .and_then(|c| c.launch_parameters.as_deref())
-        .map(|lp| lp.split_whitespace().map(|a| a.to_string()).collect())
+        .map(crate::launch_args::split_launch_args)
         .unwrap_or_default();
     cmd.args(["launch", &id]);
     // Linux/macOS: Nile can hand the PE to the same Wine/Proton wrapper the
     // other stores use. Windows gets an empty spec, so this is a no-op there.
     crate::compat::prepare_prefix_for_launch(&app, &composite).await;
     let compat = crate::compat::launch_spec(&app, &composite);
-    if let Some(wrapper) = compat.wrapper_command() {
+    // A per-game wrapper wins over the compatibility one, as it does for Epic
+    // and GOG. Nile runs `shlex.split` on the value itself.
+    let wrapper = cfg
+        .and_then(|c| c.wrapper.as_deref())
+        .map(str::trim)
+        .filter(|wrapper| !wrapper.is_empty())
+        .map(str::to_string)
+        .or_else(|| compat.wrapper_command());
+    if let Some(wrapper) = wrapper {
         cmd.args(["--no-wine", "--wrapper", &wrapper]);
     }
     cmd.args(&extra_args);

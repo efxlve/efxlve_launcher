@@ -26,6 +26,7 @@ mod gogdl;
 mod guides;
 mod heartbeat;
 mod launchers;
+mod launch_args;
 mod legendary;
 mod lookup_cache;
 mod ludusavi;

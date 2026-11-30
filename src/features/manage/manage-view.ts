@@ -895,7 +895,10 @@ function amazonManageBody(s: EpicSummary): string {
           </div>
         </div>
         <div class="row mg-row stack">
-          <div class="mg-title">${t("manage.envTitle")}</div>
+          <div class="mg-title">${t("manage.wrapperTitle")}</div>
+          <div class="mg-desc">${t("manage.wrapperDesc")}</div>
+          <input id="manage-wrapper-input" class="input" placeholder="mangohud" value="${esc(st.wrapper || "")}" spellcheck="false" autocomplete="off" />
+          <div class="mg-title mg-gap">${t("manage.envTitle")}</div>
           <div class="mg-desc">${t("manage.envDesc")}</div>
           <textarea id="manage-env-input" class="input mg-env" spellcheck="false" placeholder="DXVK_HUD=1&#10;WINEDLLOVERRIDES=d3d11=n,b">${esc(envToText(st.envVars))}</textarea>
           <div class="mg-inline end"><button class="btn primary small" data-act="manage-save-launch-extras" data-id="${s.appName}">${t("common.save")}</button></div>
@@ -1066,6 +1069,25 @@ export function renderDrawerManage(s: EpicSummary): string {
              <button class="btn ghost small" data-act="manage-save-retention" data-id="${s.appName}">${t("common.save")}</button>`)}
           <div id="manage-cloud-container" class="manage-cloud-container">${renderManageCloudBackupRow(s.appName)}</div>
         `)}
+        ${s.installed ? group("launch", "play", t("manage.groupLaunch"), `
+          <div class="row mg-row stack">
+            <div class="mg-title">${t("manage.argsTitle")}</div>
+            <div class="mg-desc">${t("manage.argsDesc")}</div>
+            <div class="mg-inline">
+              <input id="manage-args-input" class="input" placeholder="-dx11 -novid" value="${esc(gogSettings.launchParameters || "")}" />
+              <button class="btn primary small" data-act="manage-save-args" data-id="${s.appName}">${t("common.save")}</button>
+            </div>
+          </div>
+          <div class="row mg-row stack">
+            <div class="mg-title">${t("manage.wrapperTitle")}</div>
+            <div class="mg-desc">${t("manage.wrapperDesc")}</div>
+            <input id="manage-wrapper-input" class="input" placeholder="mangohud" value="${esc(gogSettings.wrapper || "")}" spellcheck="false" autocomplete="off" />
+            <div class="mg-title mg-gap">${t("manage.envTitle")}</div>
+            <div class="mg-desc">${t("manage.envDesc")}</div>
+            <textarea id="manage-env-input" class="input mg-env" spellcheck="false" placeholder="DXVK_HUD=1&#10;WINEDLLOVERRIDES=d3d11=n,b">${esc(envToText(gogSettings.envVars))}</textarea>
+            <div class="mg-inline end"><button class="btn primary small" data-act="manage-save-launch-extras" data-id="${s.appName}">${t("common.save")}</button></div>
+          </div>
+        `) : ""}
         ${group("cover", "image", t("manage.groupCover"), row(t("manage.coverTitle"), t("manage.coverDesc"),
           `<button class="btn ghost small" data-act="open-custom-cover" data-target="cover" data-id="${s.appName}">${icon("image", 13)} ${t("manage.coverChange")}</button>`))}
         ${group("playtime", "clock", t("manage.groupPlaytime"), row(`${t("manage.totalPlaytime")}: <span class="tabular-nums">${esc(playtimeGog)}</span>`, "", "", playtimeBreakdownHtml(s.appName, s.title)), t("manage.totalPlaytime"))}
