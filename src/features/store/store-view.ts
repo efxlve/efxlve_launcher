@@ -918,7 +918,7 @@ export async function openStoreUrl(url: string, mode: "store" | "profile", store
 
 let profileLoadGen = 0;
 /** A profile entry older than this is refreshed on the next visit. */
-const PROFILE_FRESH_MS = 60_000;
+const PROFILE_FRESH_MS = 5 * 60_000;
 
 /**
  * True when the profile has no Epic payload yet or the last one aged out. The
