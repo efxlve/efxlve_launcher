@@ -15,7 +15,7 @@ describe("christmas theme stage", () => {
     syncChristmasTheme();
   });
 
-  it("mounts snowfall, garland, snow ground, tree, props, critters, and snowball kids when active", () => {
+  it("mounts snowfall, garland, snow ground, tree, props, hugging sleeping dog & bunny, and snowball kids when active", () => {
     expect(document.getElementById("xmas-stage")).toBeNull();
 
     applySurface("christmas", false);
@@ -29,14 +29,15 @@ describe("christmas theme stage", () => {
     expect(stage?.querySelector('.xmas-ground .xmas-lamppost [data-part="robin"]')).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-bench")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-snowman")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-nap-duo")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-decor-duo")).not.toBeNull();
-    expect(stage?.querySelector(".xmas-ground .xmas-fire-duo")).not.toBeNull();
-    expect(stage?.querySelector(".xmas-ground .xmas-shoveler")).not.toBeNull();
-    expect(stage?.querySelector(".xmas-ground .xmas-bunny")).not.toBeNull();
-    expect(stage?.querySelector(".xmas-ground .xmas-penguin")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-reindeer")).not.toBeNull();
     expect(stage?.querySelector('.xmas-ground .xmas-reindeer [data-part="santa"]')).not.toBeNull();
-    expect(stage?.querySelector(".xmas-ground .xmas-fox")).not.toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-fox")).toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-bunny")).toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-penguin")).toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-fire-duo")).toBeNull();
+    expect(stage?.querySelector(".xmas-ground .xmas-shoveler")).toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-kid-left")).not.toBeNull();
     expect(stage?.querySelector(".xmas-ground .xmas-kid-right")).not.toBeNull();
     const star = stage?.querySelector(".xmas-tree-corner .xmas-star-group");

@@ -12,24 +12,20 @@
  *     window header seam.
  *  3. Continuous multi-layer snowy ground terrain across the content pane,
  *     anchoring the Christmas tree & gift corner inside real snow drifts along
- *     with the snowball-fight kids, frosted lamppost + winter robin, waving
- *     snowman, hopping snow bunny, belly-sliding penguin, Arctic fox, and
- *     Rudolph the reindeer.
+ *     with the snowball-fight kids, frosted lamppost + winter robin, cozy
+ *     park bench duo, waving snowman, hugging sleeping pup & snow bunny,
+ *     pine-decorating duo, and Rudolph with backwards-riding Santa.
  */
 
 import { S } from "../../core/state";
 import { SURFACE_APPLIED_EVENT } from "../../core/themes";
 import {
   buildBenchDuoSvg,
-  buildBunnySvg,
   buildDecorDuoSvg,
-  buildFireDuoSvg,
-  buildFoxSvg,
   buildGarlandSvg,
   buildLamppostSvg,
-  buildPenguinSvg,
+  buildNapDuoSvg,
   buildReindeerSvg,
-  buildShovelerSvg,
   buildSnowBackSvg,
   buildSnowFrontSvg,
   buildSnowKidSvg,
@@ -83,6 +79,7 @@ interface BreathPuff {
   r: number;
   age: number;
   maxAge: number;
+  sleepZ?: boolean;
 }
 
 interface FlyingSnowball {
@@ -106,7 +103,6 @@ interface SnowBurstParticle {
   r: number;
   age: number;
   maxAge: number;
-  amber?: boolean;
 }
 
 interface SnowKidActor {
@@ -172,42 +168,6 @@ interface SnowmanActor {
   waveTimer: number;
 }
 
-interface BunnyActor {
-  el: HTMLElement | null;
-  rigEl: SVGElement | null;
-  headEl: SVGElement | null;
-  earBackEl: SVGElement | null;
-  earFrontEl: SVGElement | null;
-  legHindEl: SVGElement | null;
-  legFrontEl: SVGElement | null;
-  x: number;
-  dir: 1 | -1;
-  mode: "hop" | "pause";
-  hopPhase: number;
-  hopsLeft: number;
-  timer: number;
-  breathTimer: number;
-  width: number;
-}
-
-interface PenguinActor {
-  el: HTMLElement | null;
-  rigEl: SVGElement | null;
-  wingLeftEl: SVGElement | null;
-  wingRightEl: SVGElement | null;
-  footLeftEl: SVGElement | null;
-  footRightEl: SVGElement | null;
-  x: number;
-  dir: 1 | -1;
-  mode: "waddle" | "slide" | "pause";
-  stride: number;
-  timer: number;
-  stepTimer: number;
-  sprayTimer: number;
-  breathTimer: number;
-  width: number;
-}
-
 interface BenchDuoActor {
   el: HTMLElement | null;
   headLeftEl: SVGElement | null;
@@ -218,6 +178,14 @@ interface BenchDuoActor {
   steamTimer: number;
 }
 
+interface NapDuoActor {
+  el: HTMLElement | null;
+  breatheEl: SVGElement | null;
+  tailEl: SVGElement | null;
+  x: number;
+  zzzTimer: number;
+}
+
 interface DecorDuoActor {
   el: HTMLElement | null;
   headLeftEl: SVGElement | null;
@@ -226,29 +194,6 @@ interface DecorDuoActor {
   armHoldEl: SVGElement | null;
   x: number;
   breathTimer: number;
-}
-
-interface FireDuoActor {
-  el: HTMLElement | null;
-  headLeftEl: SVGElement | null;
-  headRightEl: SVGElement | null;
-  warmLeftEl: SVGElement | null;
-  warmRightEl: SVGElement | null;
-  x: number;
-  sparkTimer: number;
-  breathTimer: number;
-}
-
-interface ShovelerActor {
-  el: HTMLElement | null;
-  bodyEl: SVGElement | null;
-  shovelEl: SVGElement | null;
-  shovelSnowEl: SVGElement | null;
-  x: number;
-  phase: "scoop" | "lift" | "toss" | "rest";
-  timer: number;
-  duration: number;
-  tossed: boolean;
 }
 
 let stageEl: HTMLElement | null = null;
@@ -267,6 +212,7 @@ let viewWidth = 0;
 let viewHeight = 0;
 let groundLeft = 252;
 let groundWidth = 1028;
+let meadowMinX = 480;
 let resizeTimer = 0;
 /** A fast wheel burst needs the raster budget for new scroll tiles. */
 let scrollUntil = 0;
@@ -278,15 +224,11 @@ let tracks: SnowTrack[] = [];
 let puffs: BreathPuff[] = [];
 let burstParticles: SnowBurstParticle[] = [];
 let reindeer: CritterActor | null = null;
-let fox: CritterActor | null = null;
 let lamppost: LamppostActor | null = null;
 let benchDuo: BenchDuoActor | null = null;
 let snowman: SnowmanActor | null = null;
+let napDuo: NapDuoActor | null = null;
 let decorDuo: DecorDuoActor | null = null;
-let fireDuo: FireDuoActor | null = null;
-let shoveler: ShovelerActor | null = null;
-let bunny: BunnyActor | null = null;
-let penguin: PenguinActor | null = null;
 let snowfight: SnowfightState = {
   kids: null,
   activeThrower: 0,
@@ -345,16 +287,17 @@ function spawnTrackAt(centerX: number, radiusX: number, radiusY: number, maxAge 
   });
 }
 
-function spawnBreathAt(x: number, y: number, dir: 1 | -1, radius: number, maxAge = 1.2): void {
+function spawnBreathAt(x: number, y: number, dir: 1 | -1, radius: number, maxAge = 1.2, sleepZ = false): void {
   if (puffs.length >= 20) puffs.shift();
   puffs.push({
     x,
     y,
-    vx: dir * (7 + Math.random() * 6),
-    vy: -9 - Math.random() * 6,
+    vx: sleepZ ? (Math.random() - 0.5) * 4 : dir * (7 + Math.random() * 6),
+    vy: sleepZ ? -9 - Math.random() * 4 : -9 - Math.random() * 6,
     r: radius,
     age: 0,
     maxAge,
+    sleepZ,
   });
 }
 
@@ -384,35 +327,6 @@ function spawnSnowBurst(x: number, y: number, count = 14): void {
       maxAge: 0.55,
     });
   }
-}
-
-function spawnSnowSpray(x: number, y: number, dir: 1 | -1, count = 3): void {
-  for (let i = 0; i < count; i += 1) {
-    if (burstParticles.length >= 72) burstParticles.shift();
-    burstParticles.push({
-      x,
-      y,
-      vx: -dir * (18 + Math.random() * 32),
-      vy: -(22 + Math.random() * 28),
-      r: 1.1 + Math.random() * 1.4,
-      age: 0,
-      maxAge: 0.32 + Math.random() * 0.18,
-    });
-  }
-}
-
-function spawnFireSpark(x: number, y: number): void {
-  if (burstParticles.length >= 72) burstParticles.shift();
-  burstParticles.push({
-    x: x + (Math.random() - 0.5) * 8,
-    y,
-    vx: (Math.random() - 0.5) * 16,
-    vy: -(24 + Math.random() * 18),
-    r: 1.0 + Math.random() * 0.9,
-    age: 0,
-    maxAge: 0.55 + Math.random() * 0.35,
-    amber: true,
-  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -765,304 +679,29 @@ function stepDecorDuo(decor: DecorDuoActor, dt: number): void {
   }
 }
 
-function stepFireDuo(fire: FireDuoActor, dt: number): void {
-  if (!fire.el || fire.el.style.display === "none") return;
+function stepNapDuo(nap: NapDuoActor, dt: number): void {
+  if (!nap.el || nap.el.style.display === "none") return;
 
-  const rubL = Math.sin(windClock * 3.8) * 1.2;
-  const rubR = Math.sin(windClock * 3.8 + 1.5) * 1.2;
-  fire.warmLeftEl?.setAttribute("transform", `translate(0, ${rubL.toFixed(1)})`);
-  fire.warmRightEl?.setAttribute("transform", `translate(0, ${rubR.toFixed(1)})`);
+  // Soft sleeping chest rise & fall
+  const breatheScale = 1 + (0.5 + 0.5 * Math.sin(windClock * 1.9)) * 0.045;
+  nap.breatheEl?.setAttribute(
+    "transform",
+    `translate(0, ${((1 - breatheScale) * 38).toFixed(2)}) scale(1, ${breatheScale.toFixed(3)})`,
+  );
 
-  const chat = Math.sin(windClock * 1.5) * 4;
-  fire.headLeftEl?.setAttribute("transform", `rotate(${(chat + 2).toFixed(1)}, 22, 25)`);
-  fire.headRightEl?.setAttribute("transform", `rotate(${(-chat - 2).toFixed(1)}, 65, 25)`);
+  // Occasional sleepy dreamy wag on the pup's curled tail
+  const wagPulse = Math.sin(windClock * 0.9);
+  const tailDeg = wagPulse > 0.72 ? Math.sin(windClock * 14) * 5.5 : 0;
+  nap.tailEl?.setAttribute("transform", `rotate(${tailDeg.toFixed(1)}, 13, 33)`);
 
-  fire.sparkTimer -= dt;
-  if (fire.sparkTimer <= 0) {
-    fire.sparkTimer = 0.28 + Math.random() * 0.25;
-    const snowY = snowPathBottom(fire.x + 44, groundWidth) - 4;
-    spawnFireSpark(groundLeft + fire.x + 44, viewHeight - snowY - 33);
+  nap.zzzTimer -= dt;
+  if (nap.zzzTimer <= 0) {
+    nap.zzzTimer = 1.9 + Math.random() * 1.3;
+    const snowY = snowPathBottom(nap.x + 34, groundWidth) - 4;
+    const zX = groundLeft + nap.x + 31;
+    const zY = viewHeight - snowY - 48 + 16;
+    spawnBreathAt(zX, zY, 1, 2.2, 1.75, true);
   }
-
-  fire.breathTimer -= dt;
-  if (fire.breathTimer <= 0) {
-    fire.breathTimer = 2.2 + Math.random() * 1.6;
-    const snowY = snowPathBottom(fire.x + 44, groundWidth) - 4;
-    const fromLeft = Math.random() > 0.5;
-    const bx = groundLeft + fire.x + (fromLeft ? 25 : 62);
-    spawnBreathAt(bx, viewHeight - snowY - 66 + 24, fromLeft ? 1 : -1, 1.4, 0.9);
-  }
-}
-
-function stepShoveler(shov: ShovelerActor, dt: number): void {
-  if (!shov.el || shov.el.style.display === "none") return;
-
-  shov.timer += dt;
-  const p = Math.min(1, shov.timer / Math.max(0.05, shov.duration));
-
-  if (shov.phase === "scoop") {
-    const bend = Math.sin(p * Math.PI * 0.5);
-    shov.bodyEl?.setAttribute("transform", `rotate(${(15 * bend).toFixed(1)}, 24, 46)`);
-    shov.shovelEl?.setAttribute("transform", `rotate(${(12 * bend).toFixed(1)}, 20, 33)`);
-    if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = p > 0.65 ? "1" : "0";
-    if (shov.timer >= shov.duration) {
-      shov.phase = "lift";
-      shov.timer = 0;
-      shov.duration = 0.42;
-      shov.tossed = false;
-    }
-  } else if (shov.phase === "lift") {
-    shov.bodyEl?.setAttribute("transform", `rotate(${(15 * (1 - p)).toFixed(1)}, 24, 46)`);
-    shov.shovelEl?.setAttribute("transform", `rotate(${(12 - 22 * p).toFixed(1)}, 20, 33)`);
-    if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = "1";
-    if (shov.timer >= shov.duration) {
-      shov.phase = "toss";
-      shov.timer = 0;
-      shov.duration = 0.45;
-    }
-  } else if (shov.phase === "toss") {
-    const swing = Math.sin(p * Math.PI);
-    shov.bodyEl?.setAttribute("transform", `rotate(${(-10 * swing).toFixed(1)}, 24, 46)`);
-    shov.shovelEl?.setAttribute("transform", `rotate(${(-10 - 24 * swing).toFixed(1)}, 20, 33)`);
-    if (p > 0.36) {
-      if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = "0";
-      if (!shov.tossed) {
-        shov.tossed = true;
-        const snowY = snowPathBottom(shov.x + 34, groundWidth) - 4;
-        spawnSnowSpray(groundLeft + shov.x + 48, viewHeight - snowY - 26, -1, 7);
-      }
-    }
-    if (shov.timer >= shov.duration) {
-      shov.phase = "rest";
-      shov.timer = 0;
-      shov.duration = 0.85 + Math.random() * 0.7;
-      const snowY = snowPathBottom(shov.x + 34, groundWidth) - 4;
-      spawnBreathAt(groundLeft + shov.x + 29, viewHeight - snowY - 64 + 24, 1, 1.7, 1.05);
-    }
-  } else {
-    const idleTilt = Math.sin(windClock * 2.2) * 2;
-    shov.bodyEl?.setAttribute("transform", `rotate(${idleTilt.toFixed(1)}, 24, 46)`);
-    shov.shovelEl?.setAttribute("transform", "rotate(0, 20, 33)");
-    if (shov.shovelSnowEl) shov.shovelSnowEl.style.opacity = "0";
-    if (shov.timer >= shov.duration) {
-      shov.phase = "scoop";
-      shov.timer = 0;
-      shov.duration = 0.56;
-    }
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Hopping Snow Bunny & Belly-Sliding Penguin Kinematics               */
-/* ------------------------------------------------------------------ */
-
-function applyBunnyPose(b: BunnyActor): void {
-  if (!b.el) return;
-  const centerX = b.x + b.width * 0.5;
-  const yBottom = snowPathBottom(centerX, groundWidth) - 4;
-  const hopLift = b.mode === "hop" ? Math.max(0, Math.sin(b.hopPhase)) * 9.5 : 0;
-
-  b.el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${(-yBottom - hopLift + 18).toFixed(1)}px, 0) scaleX(${b.dir})`;
-
-  if (b.mode === "hop") {
-    const pitch = Math.cos(b.hopPhase) * -14;
-    b.rigEl?.setAttribute("transform", `rotate(${pitch.toFixed(1)}, 19, 30)`);
-    const spread = Math.sin(b.hopPhase);
-    b.legHindEl?.setAttribute("transform", `rotate(${(spread * 30).toFixed(1)}, 14, 27)`);
-    b.legFrontEl?.setAttribute("transform", `rotate(${(-spread * 24).toFixed(1)}, 25, 28)`);
-    const earSweep = -18 * spread;
-    b.earBackEl?.setAttribute("transform", `rotate(${earSweep.toFixed(1)}, 25, 14)`);
-    b.earFrontEl?.setAttribute("transform", `rotate(${(earSweep * 0.85).toFixed(1)}, 26, 14)`);
-    b.headEl?.setAttribute("transform", "rotate(0, 24, 21)");
-  } else {
-    b.rigEl?.setAttribute("transform", "rotate(0, 19, 30)");
-    b.legHindEl?.setAttribute("transform", "rotate(0, 14, 27)");
-    b.legFrontEl?.setAttribute("transform", "rotate(0, 25, 28)");
-    const headBob = 8 + Math.sin(windClock * 4.2) * 3.5;
-    b.headEl?.setAttribute("transform", `rotate(${headBob.toFixed(1)}, 24, 21)`);
-    const twitchA = Math.sin(windClock * 9.5) * 9;
-    const twitchB = Math.sin(windClock * 9.5 + 1.4) * 8;
-    b.earBackEl?.setAttribute("transform", `rotate(${twitchA.toFixed(1)}, 25, 14)`);
-    b.earFrontEl?.setAttribute("transform", `rotate(${twitchB.toFixed(1)}, 26, 14)`);
-  }
-}
-
-function stepBunny(b: BunnyActor, dt: number, minX: number, maxX: number): void {
-  if (!b.el) return;
-  if (maxX <= minX + 20) {
-    b.el.style.display = "none";
-    return;
-  }
-  b.el.style.display = "";
-
-  if (b.mode === "hop") {
-    b.hopPhase += dt * 7.2;
-    if (Math.sin(b.hopPhase) > 0.1) {
-      b.x += b.dir * 52 * dt;
-    }
-
-    if (b.hopPhase >= Math.PI) {
-      b.hopPhase = 0;
-      b.hopsLeft -= 1;
-
-      const landX = b.x + b.width * 0.5;
-      spawnTrackAt(landX, 2.0, 1.0, 2.4);
-      const snowY = snowPathBottom(landX, groundWidth);
-      spawnSnowSpray(groundLeft + landX, viewHeight - snowY + 1, b.dir, 2);
-
-      if (b.x <= minX) {
-        b.x = minX;
-        b.dir = 1;
-        b.hopsLeft = 0;
-      } else if (b.x >= maxX) {
-        b.x = maxX;
-        b.dir = -1;
-        b.hopsLeft = 0;
-      }
-
-      if (b.hopsLeft <= 0) {
-        b.mode = "pause";
-        b.timer = 1.6 + Math.random() * 2.1;
-        b.breathTimer = 0.25;
-      }
-    }
-  } else {
-    b.timer -= dt;
-    b.breathTimer -= dt;
-    if (b.breathTimer <= 0) {
-      b.breathTimer = 1.2 + Math.random() * 0.9;
-      const snowY = snowPathBottom(b.x + b.width * 0.5, groundWidth);
-      const noseX = groundLeft + b.x + (b.dir === 1 ? 34 : b.width - 34);
-      spawnBreathAt(noseX, viewHeight - snowY - 17, b.dir, 1.55, 0.95);
-    }
-    if (b.timer <= 0) {
-      b.mode = "hop";
-      b.hopPhase = 0;
-      b.hopsLeft = 2 + Math.floor(Math.random() * 4);
-      if (b.x < minX + 35) b.dir = 1;
-      else if (b.x > maxX - 35) b.dir = -1;
-      else if (Math.random() < 0.32) b.dir = b.dir === 1 ? -1 : 1;
-    }
-  }
-
-  applyBunnyPose(b);
-}
-
-function applyPenguinPose(pg: PenguinActor): void {
-  if (!pg.el) return;
-  const centerX = pg.x + pg.width * 0.5;
-  const yBottom = snowPathBottom(centerX, groundWidth) - 4;
-  const waddleHop = pg.mode === "waddle" ? Math.abs(Math.sin(pg.stride)) * 1.8 : 0;
-
-  pg.el.style.transform = `translate3d(${pg.x.toFixed(1)}px, ${(-yBottom - waddleHop + 18).toFixed(1)}px, 0) scaleX(${pg.dir})`;
-
-  if (pg.mode === "slide") {
-    pg.rigEl?.setAttribute("transform", "rotate(76, 22, 40)");
-    pg.wingLeftEl?.setAttribute("transform", "rotate(-32, 26, 24)");
-    pg.wingRightEl?.setAttribute("transform", "rotate(26, 16, 24)");
-    pg.footLeftEl?.setAttribute("transform", "rotate(28, 17, 39)");
-    pg.footRightEl?.setAttribute("transform", "rotate(28, 25, 39)");
-  } else if (pg.mode === "waddle") {
-    const rock = Math.sin(pg.stride) * 8.5;
-    pg.rigEl?.setAttribute("transform", `rotate(${rock.toFixed(1)}, 22, 40)`);
-    const flap = Math.sin(pg.stride * 2) * 14;
-    pg.wingLeftEl?.setAttribute("transform", `rotate(${(-flap).toFixed(1)}, 26, 24)`);
-    pg.wingRightEl?.setAttribute("transform", `rotate(${flap.toFixed(1)}, 16, 24)`);
-    const step = Math.sin(pg.stride) * 20;
-    pg.footLeftEl?.setAttribute("transform", `rotate(${step.toFixed(1)}, 17, 39)`);
-    pg.footRightEl?.setAttribute("transform", `rotate(${(-step).toFixed(1)}, 25, 39)`);
-  } else {
-    const happyFlap = Math.abs(Math.sin(windClock * 11)) * 18;
-    pg.rigEl?.setAttribute("transform", "rotate(0, 22, 40)");
-    pg.wingLeftEl?.setAttribute("transform", `rotate(${(-happyFlap).toFixed(1)}, 26, 24)`);
-    pg.wingRightEl?.setAttribute("transform", `rotate(${happyFlap.toFixed(1)}, 16, 24)`);
-    pg.footLeftEl?.setAttribute("transform", "rotate(0, 17, 39)");
-    pg.footRightEl?.setAttribute("transform", "rotate(0, 25, 39)");
-  }
-}
-
-function stepPenguin(pg: PenguinActor, dt: number, minX: number, maxX: number): void {
-  if (!pg.el) return;
-  if (maxX <= minX + 20) {
-    pg.el.style.display = "none";
-    return;
-  }
-  pg.el.style.display = "";
-  pg.timer -= dt;
-
-  if (pg.mode === "waddle") {
-    pg.x += pg.dir * 34 * dt;
-    pg.stride += dt * 11;
-    pg.stepTimer -= dt;
-    if (pg.stepTimer <= 0) {
-      pg.stepTimer = 0.3;
-      spawnTrackAt(pg.x + pg.width * 0.5, 2.4, 1.1, 2.5);
-    }
-
-    if (pg.x <= minX) {
-      pg.x = minX;
-      pg.dir = 1;
-      pg.mode = "pause";
-      pg.timer = 1.4 + Math.random() * 1.4;
-      pg.breathTimer = 0.25;
-    } else if (pg.x >= maxX) {
-      pg.x = maxX;
-      pg.dir = -1;
-      pg.mode = "pause";
-      pg.timer = 1.4 + Math.random() * 1.4;
-      pg.breathTimer = 0.25;
-    } else if (pg.timer <= 0) {
-      const roomAhead = pg.dir === 1 ? maxX - pg.x : pg.x - minX;
-      if (roomAhead > 95 && Math.random() < 0.45) {
-        pg.mode = "slide";
-        pg.timer = 0.95 + Math.random() * 0.45;
-        pg.sprayTimer = 0;
-      } else {
-        pg.mode = "pause";
-        pg.timer = 1.4 + Math.random() * 1.8;
-        pg.breathTimer = 0.25;
-      }
-    }
-  } else if (pg.mode === "slide") {
-    pg.x += pg.dir * 76 * dt;
-    pg.sprayTimer -= dt;
-    if (pg.sprayTimer <= 0) {
-      pg.sprayTimer = 0.075;
-      const tailCenter = pg.x + pg.width * 0.5 - pg.dir * 12;
-      const snowY = snowPathBottom(tailCenter, groundWidth);
-      spawnSnowSpray(groundLeft + tailCenter, viewHeight - snowY + 1, pg.dir, 2);
-    }
-
-    if (pg.x <= minX || pg.x >= maxX || pg.timer <= 0) {
-      if (pg.x <= minX) {
-        pg.x = minX;
-        pg.dir = 1;
-      } else if (pg.x >= maxX) {
-        pg.x = maxX;
-        pg.dir = -1;
-      }
-      pg.mode = "pause";
-      pg.timer = 1.3 + Math.random() * 1.5;
-      pg.breathTimer = 0.2;
-    }
-  } else {
-    pg.breathTimer -= dt;
-    if (pg.breathTimer <= 0) {
-      pg.breathTimer = 1.4 + Math.random() * 0.8;
-      const snowY = snowPathBottom(pg.x + pg.width * 0.5, groundWidth);
-      const beakX = groundLeft + pg.x + (pg.dir === 1 ? 35 : pg.width - 35);
-      spawnBreathAt(beakX, viewHeight - snowY - 26, pg.dir, 1.75, 1.0);
-    }
-    if (pg.timer <= 0) {
-      pg.mode = "waddle";
-      if (pg.x < minX + 35) pg.dir = 1;
-      else if (pg.x > maxX - 35) pg.dir = -1;
-      else if (Math.random() < 0.3) pg.dir = pg.dir === 1 ? -1 : 1;
-      pg.timer = 2.8 + Math.random() * 3.6;
-    }
-  }
-
-  applyPenguinPose(pg);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1318,52 +957,18 @@ function updateCritters(dt: number): void {
   if (lamppost) stepLamppost(lamppost, dt);
   if (benchDuo) stepBenchDuo(benchDuo, dt);
   if (snowman) stepSnowman(snowman, dt);
+  if (napDuo) stepNapDuo(napDuo, dt);
   if (decorDuo) stepDecorDuo(decorDuo, dt);
-  if (fireDuo) stepFireDuo(fireDuo, dt);
-  if (shoveler) stepShoveler(shoveler, dt);
 
   if (groundWidth < 340) {
     if (reindeer?.el) reindeer.el.style.display = "none";
-    if (fox?.el) fox.el.style.display = "none";
-    if (bunny?.el) bunny.el.style.display = "none";
-    if (penguin?.el) penguin.el.style.display = "none";
     return;
   }
 
   const treeClearRight = Math.max(220, groundWidth - 224);
-  const leftZoneMin = groundWidth >= 520 ? Math.min(treeClearRight - 90, Math.round(groundWidth * 0.34)) : 20;
-
-  if (bunny) {
-    if (groundWidth < 620) {
-      bunny.el?.style.setProperty("display", "none");
-    } else {
-      const bMin = Math.max(306, Math.round(groundWidth * 0.25));
-      const bMax = Math.max(bMin + 40, Math.min(treeClearRight - 88, Math.round(groundWidth * 0.65)));
-      stepBunny(bunny, dt, bMin, bMax);
-    }
-  }
-
-  if (penguin) {
-    if (groundWidth < 680) {
-      penguin.el?.style.setProperty("display", "none");
-    } else {
-      const pMin = Math.max(390, Math.round(groundWidth * 0.43));
-      const pMax = Math.max(pMin + 40, treeClearRight - 52);
-      stepPenguin(penguin, dt, pMin, pMax);
-    }
-  }
-
   if (reindeer) {
-    const rMin = Math.max(leftZoneMin, Math.min(treeClearRight - 70, leftZoneMin + 50));
+    const rMin = Math.max(20, Math.min(treeClearRight - 40, meadowMinX));
     stepCritter(reindeer, dt, rMin, treeClearRight);
-  }
-  if (fox) {
-    if (groundWidth < 680) {
-      fox.el?.style.setProperty("display", "none");
-    } else {
-      const fMax = Math.max(leftZoneMin + 40, treeClearRight - 88);
-      stepCritter(fox, dt, leftZoneMin, fMax);
-    }
   }
 }
 
@@ -1441,12 +1046,26 @@ function paintSnowFrame(dt: number): void {
       }
       pf.x += pf.vx * dt;
       pf.y += pf.vy * dt;
-      pf.r += 2.6 * dt;
-      const alpha = (1 - pf.age / pf.maxAge) * 0.42;
-      context.fillStyle = `rgba(240, 250, 255, ${alpha.toFixed(3)})`;
-      context.beginPath();
-      context.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
-      context.fill();
+      pf.r += (pf.sleepZ ? 0.9 : 2.6) * dt;
+      const alpha = (1 - pf.age / pf.maxAge) * (pf.sleepZ ? 0.62 : 0.42);
+      if (pf.sleepZ) {
+        const s = pf.r;
+        context.strokeStyle = `rgba(224, 244, 255, ${alpha.toFixed(3)})`;
+        context.lineWidth = 1.1;
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        context.beginPath();
+        context.moveTo(pf.x - s, pf.y - s);
+        context.lineTo(pf.x + s, pf.y - s);
+        context.lineTo(pf.x - s, pf.y + s);
+        context.lineTo(pf.x + s, pf.y + s);
+        context.stroke();
+      } else {
+        context.fillStyle = `rgba(240, 250, 255, ${alpha.toFixed(3)})`;
+        context.beginPath();
+        context.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
+        context.fill();
+      }
     }
 
     const sb = snowfight.snowball;
@@ -1470,11 +1089,9 @@ function paintSnowFrame(dt: number): void {
       }
       bp.x += bp.vx * dt;
       bp.y += bp.vy * dt;
-      bp.vy += (bp.amber ? -24 : 260) * dt;
-      const alpha = (1 - bp.age / bp.maxAge) * (bp.amber ? 0.85 : 0.92);
-      context.fillStyle = bp.amber
-        ? `rgba(255, 198, 92, ${alpha.toFixed(3)})`
-        : `rgba(235, 248, 255, ${alpha.toFixed(3)})`;
+      bp.vy += 260 * dt;
+      const alpha = (1 - bp.age / bp.maxAge) * 0.92;
+      context.fillStyle = `rgba(235, 248, 255, ${alpha.toFixed(3)})`;
       context.beginPath();
       context.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2);
       context.fill();
@@ -1546,13 +1163,13 @@ function refreshGroundMetrics(): void {
   }
 
   const rightSafeLimit = Math.max(420, groundWidth - 224);
-  let cursorX = rightKidEnd + 14;
+  let cursorX = groundWidth >= 520 ? rightKidEnd + 28 : 20;
 
   if (lamppost) {
     if (groundWidth < 600) {
       lamppost.el?.style.setProperty("display", "none");
     } else {
-      const lampX = Math.max(cursorX, Math.min(rightSafeLimit - 140, Math.round(groundWidth * 0.24)));
+      const lampX = Math.max(cursorX, Math.min(rightSafeLimit - 180, Math.round(groundWidth * 0.24)));
       lamppost.x = lampX;
       lamppost.el?.style.removeProperty("display");
       applyPropGroundTransform(lamppost.el, lampX, 56);
@@ -1568,78 +1185,51 @@ function refreshGroundMetrics(): void {
       benchDuo.x = bx;
       benchDuo.el?.style.removeProperty("display");
       applyPropGroundTransform(benchDuo.el, bx, 84);
-      cursorX = bx + 84 + 18;
+      cursorX = bx + 84 + 34;
     }
   }
 
   if (snowman) {
-    if (groundWidth < 740) {
+    if (groundWidth < 1240) {
       snowman.el?.style.setProperty("display", "none");
     } else {
-      const sx = Math.max(cursorX, Math.min(rightSafeLimit - 170, Math.round(groundWidth * 0.38)));
+      const sx = Math.max(cursorX, Math.min(rightSafeLimit - 340, Math.round(groundWidth * 0.38)));
       snowman.x = sx;
       snowman.el?.style.removeProperty("display");
       applyPropGroundTransform(snowman.el, sx, 68);
-      cursorX = sx + 68 + 18;
+      cursorX = sx + 68 + 38;
+    }
+  }
+
+  if (napDuo) {
+    if (groundWidth < 560) {
+      napDuo.el?.style.setProperty("display", "none");
+    } else {
+      const nx = Math.max(cursorX, Math.min(rightSafeLimit - 175, Math.round(groundWidth * 0.49)));
+      napDuo.x = nx;
+      napDuo.el?.style.removeProperty("display");
+      applyPropGroundTransform(napDuo.el, nx, 68);
+      cursorX = nx + 68 + 34;
     }
   }
 
   if (decorDuo) {
-    if (groundWidth < 860) {
+    if (groundWidth < 840) {
       decorDuo.el?.style.setProperty("display", "none");
     } else {
-      const dx = Math.max(cursorX, Math.min(rightSafeLimit - 96, Math.round(groundWidth * 0.5)));
+      const dx = Math.max(cursorX, Math.min(rightSafeLimit - 110, Math.round(groundWidth * 0.6)));
       decorDuo.x = dx;
       decorDuo.el?.style.removeProperty("display");
       applyPropGroundTransform(decorDuo.el, dx, 86);
-      cursorX = dx + 86 + 22;
+      cursorX = dx + 86 + 24;
     }
   }
 
-  if (fireDuo) {
-    if (groundWidth < 1220) {
-      fireDuo.el?.style.setProperty("display", "none");
-    } else {
-      const fx = Math.max(cursorX, Math.min(rightSafeLimit - 175, Math.round(groundWidth * 0.62)));
-      fireDuo.x = fx;
-      fireDuo.el?.style.removeProperty("display");
-      applyPropGroundTransform(fireDuo.el, fx, 88);
-      cursorX = fx + 88 + 24;
-    }
-  }
-
-  if (shoveler) {
-    if (groundWidth < 960) {
-      shoveler.el?.style.setProperty("display", "none");
-    } else {
-      const shX = Math.max(cursorX, Math.min(rightSafeLimit - 70, Math.round(groundWidth * 0.74)));
-      shoveler.x = shX;
-      shoveler.el?.style.removeProperty("display");
-      applyPropGroundTransform(shoveler.el, shX, 68);
-    }
-  }
-
-  if (bunny) {
-    const bMin = Math.max(306, Math.round(groundWidth * 0.25));
-    const bMax = Math.max(bMin + 40, Math.min(groundWidth - 312, Math.round(groundWidth * 0.65)));
-    bunny.x = Math.max(bMin, Math.min(bMax, bunny.x));
-    applyBunnyPose(bunny);
-  }
-  if (penguin) {
-    const pMin = Math.max(390, Math.round(groundWidth * 0.43));
-    const pMax = Math.max(pMin + 40, groundWidth - 276);
-    penguin.x = Math.max(pMin, Math.min(pMax, penguin.x));
-    applyPenguinPose(penguin);
-  }
+  meadowMinX = Math.max(20, Math.min(rightSafeLimit - 90, cursorX));
   if (reindeer) {
-    const maxR = Math.max(120, groundWidth - 224);
-    reindeer.x = Math.max(20, Math.min(maxR, reindeer.x));
+    const maxR = Math.max(meadowMinX + 40, rightSafeLimit);
+    reindeer.x = Math.max(meadowMinX, Math.min(maxR, reindeer.x));
     applyActorPose(reindeer);
-  }
-  if (fox) {
-    const maxF = Math.max(80, groundWidth - 310);
-    fox.x = Math.max(16, Math.min(maxF, fox.x));
-    applyActorPose(fox);
   }
 }
 
@@ -1697,39 +1287,30 @@ function markScrollActivity(): void {
 /* Actor Factories                                                     */
 /* ------------------------------------------------------------------ */
 
-function createCritterActor(
+function createReindeerActor(
   parent: HTMLElement,
-  kind: "reindeer" | "fox",
   initialX: number,
   initialDir: 1 | -1,
 ): CritterActor {
   const el = document.createElement("div");
-  el.className = `xmas-critter ${kind === "reindeer" ? "xmas-reindeer" : "xmas-fox"}`;
-  el.innerHTML = kind === "reindeer" ? buildReindeerSvg() : buildFoxSvg();
+  el.className = "xmas-critter xmas-reindeer";
+  el.innerHTML = buildReindeerSvg();
   parent.appendChild(el);
 
-  const headEl = el.querySelector<SVGElement>(`[data-part="${kind === "reindeer" ? "deer-head" : "fox-head"}"]`);
-  const santaEl = kind === "reindeer" ? el.querySelector<SVGElement>('[data-part="santa"]') : null;
-  const santaArmEl = kind === "reindeer" ? el.querySelector<SVGElement>('[data-part="santa-arm"]') : null;
+  const headEl = el.querySelector<SVGElement>('[data-part="deer-head"]');
+  const santaEl = el.querySelector<SVGElement>('[data-part="santa"]');
+  const santaArmEl = el.querySelector<SVGElement>('[data-part="santa-arm"]');
   const legOrder = ["bl", "br", "fl", "fr"];
   const legs = legOrder
     .map((id) => el.querySelector<SVGElement>(`[data-leg="${id}"]`))
     .filter((node): node is SVGElement => node !== null);
 
-  const pivots: Array<[number, number]> =
-    kind === "reindeer"
-      ? [
-          [19, 37],
-          [22, 39],
-          [39, 37],
-          [41, 39],
-        ]
-      : [
-          [17, 26],
-          [19, 26],
-          [32, 26],
-          [34, 26],
-        ];
+  const pivots: Array<[number, number]> = [
+    [19, 37],
+    [22, 39],
+    [39, 37],
+    [41, 39],
+  ];
 
   return {
     el,
@@ -1738,17 +1319,17 @@ function createCritterActor(
     santaArmEl,
     legs,
     pivots,
-    kind,
+    kind: "reindeer",
     x: initialX,
     dir: initialDir,
     mode: "walk",
     pauseStyle: "admire",
     timer: 3.5,
     stride: Math.random() * Math.PI * 2,
-    speed: kind === "reindeer" ? 36 : 44,
+    speed: 36,
     stepTimer: 0.2,
     breathTimer: 0.4,
-    width: kind === "reindeer" ? 72 : 56,
+    width: 72,
   };
 }
 
@@ -1784,56 +1365,6 @@ function createSnowmanActor(parent: HTMLElement, initialX: number): SnowmanActor
     x: initialX,
     waveCooldown: 1.4,
     waveTimer: 2.0,
-  };
-}
-
-function createBunnyActor(parent: HTMLElement, initialX: number): BunnyActor {
-  const el = document.createElement("div");
-  el.className = "xmas-critter xmas-bunny";
-  el.innerHTML = buildBunnySvg();
-  parent.appendChild(el);
-
-  return {
-    el,
-    rigEl: el.querySelector<SVGElement>('[data-part="bunny-rig"]'),
-    headEl: el.querySelector<SVGElement>('[data-part="bunny-head"]'),
-    earBackEl: el.querySelector<SVGElement>('[data-part="bunny-ear-back"]'),
-    earFrontEl: el.querySelector<SVGElement>('[data-part="bunny-ear-front"]'),
-    legHindEl: el.querySelector<SVGElement>('[data-leg="hind"]'),
-    legFrontEl: el.querySelector<SVGElement>('[data-leg="front"]'),
-    x: initialX,
-    dir: 1,
-    mode: "hop",
-    hopPhase: 0,
-    hopsLeft: 3,
-    timer: 1.5,
-    breathTimer: 0.6,
-    width: 40,
-  };
-}
-
-function createPenguinActor(parent: HTMLElement, initialX: number): PenguinActor {
-  const el = document.createElement("div");
-  el.className = "xmas-critter xmas-penguin";
-  el.innerHTML = buildPenguinSvg();
-  parent.appendChild(el);
-
-  return {
-    el,
-    rigEl: el.querySelector<SVGElement>('[data-part="penguin-rig"]'),
-    wingLeftEl: el.querySelector<SVGElement>('[data-part="wing-l"]'),
-    wingRightEl: el.querySelector<SVGElement>('[data-part="wing-r"]'),
-    footLeftEl: el.querySelector<SVGElement>('[data-leg="pl"]'),
-    footRightEl: el.querySelector<SVGElement>('[data-leg="pr"]'),
-    x: initialX,
-    dir: -1,
-    mode: "waddle",
-    stride: Math.random() * Math.PI * 2,
-    timer: 2.6,
-    stepTimer: 0.25,
-    sprayTimer: 0.1,
-    breathTimer: 0.8,
-    width: 44,
   };
 }
 
@@ -1876,6 +1407,21 @@ function createBenchDuoActor(parent: HTMLElement, initialX: number): BenchDuoAct
   };
 }
 
+function createNapDuoActor(parent: HTMLElement, initialX: number): NapDuoActor {
+  const el = document.createElement("div");
+  el.className = "xmas-prop xmas-nap-duo";
+  el.innerHTML = buildNapDuoSvg();
+  parent.appendChild(el);
+
+  return {
+    el,
+    breatheEl: el.querySelector<SVGElement>('[data-part="nap-breathe"]'),
+    tailEl: el.querySelector<SVGElement>('[data-part="nap-tail"]'),
+    x: initialX,
+    zzzTimer: 1.2,
+  };
+}
+
 function createDecorDuoActor(parent: HTMLElement, initialX: number): DecorDuoActor {
   const el = document.createElement("div");
   el.className = "xmas-prop xmas-decor-duo";
@@ -1890,43 +1436,6 @@ function createDecorDuoActor(parent: HTMLElement, initialX: number): DecorDuoAct
     armHoldEl: el.querySelector<SVGElement>('[data-part="arm-hold"]'),
     x: initialX,
     breathTimer: 1.4,
-  };
-}
-
-function createFireDuoActor(parent: HTMLElement, initialX: number): FireDuoActor {
-  const el = document.createElement("div");
-  el.className = "xmas-prop xmas-fire-duo";
-  el.innerHTML = buildFireDuoSvg();
-  parent.appendChild(el);
-
-  return {
-    el,
-    headLeftEl: el.querySelector<SVGElement>('[data-part="head-fl"]'),
-    headRightEl: el.querySelector<SVGElement>('[data-part="head-fr"]'),
-    warmLeftEl: el.querySelector<SVGElement>('[data-part="warm-l"]'),
-    warmRightEl: el.querySelector<SVGElement>('[data-part="warm-r"]'),
-    x: initialX,
-    sparkTimer: 0.3,
-    breathTimer: 1.8,
-  };
-}
-
-function createShovelerActor(parent: HTMLElement, initialX: number): ShovelerActor {
-  const el = document.createElement("div");
-  el.className = "xmas-prop xmas-shoveler";
-  el.innerHTML = buildShovelerSvg();
-  parent.appendChild(el);
-
-  return {
-    el,
-    bodyEl: el.querySelector<SVGElement>('[data-part="shoveler-body"]'),
-    shovelEl: el.querySelector<SVGElement>('[data-part="shovel"]'),
-    shovelSnowEl: el.querySelector<SVGElement>('[data-part="shovel-snow"]'),
-    x: initialX,
-    phase: "scoop",
-    timer: 0,
-    duration: 0.56,
-    tossed: false,
   };
 }
 
@@ -1979,9 +1488,8 @@ function mountStage(): void {
   lamppost = createLamppostActor(critters, Math.max(330, Math.round(initW * 0.24)));
   benchDuo = createBenchDuoActor(critters, Math.max(376, Math.round(initW * 0.28)));
   snowman = createSnowmanActor(critters, Math.max(480, Math.round(initW * 0.38)));
-  decorDuo = createDecorDuoActor(critters, Math.max(570, Math.round(initW * 0.5)));
-  fireDuo = createFireDuoActor(critters, Math.max(690, Math.round(initW * 0.62)));
-  shoveler = createShovelerActor(critters, Math.max(730, Math.round(initW * 0.74)));
+  napDuo = createNapDuoActor(critters, Math.max(520, Math.round(initW * 0.49)));
+  decorDuo = createDecorDuoActor(critters, Math.max(610, Math.round(initW * 0.6)));
   snowfight = {
     kids: [
       createSnowKidActor(critters, "left", Math.max(20, Math.min(72, Math.round(initW * 0.045)))),
@@ -1995,10 +1503,7 @@ function mountStage(): void {
     snowball: null,
     trailTimer: 0,
   };
-  bunny = createBunnyActor(critters, Math.max(320, Math.round(initW * 0.28)));
-  penguin = createPenguinActor(critters, Math.max(450, Math.round(initW * 0.56)));
-  fox = createCritterActor(critters, "fox", Math.max(350, Math.round(initW * 0.42)), 1);
-  reindeer = createCritterActor(critters, "reindeer", Math.max(520, Math.round(initW * 0.66)), 1);
+  reindeer = createReindeerActor(critters, Math.max(640, Math.round(initW * 0.68)), 1);
 
   try {
     ctx = canvas.getContext("2d");
@@ -2041,15 +1546,11 @@ function unmountStage(): void {
   canvasEl = null;
   ctx = null;
   reindeer = null;
-  fox = null;
   lamppost = null;
   benchDuo = null;
   snowman = null;
+  napDuo = null;
   decorDuo = null;
-  fireDuo = null;
-  shoveler = null;
-  bunny = null;
-  penguin = null;
   snowfight.kids = null;
   snowfight.snowball = null;
   particles = [];
@@ -2084,30 +1585,12 @@ export function syncChristmasTheme(): void {
       if (lamppost) applyPropGroundTransform(lamppost.el, lamppost.x, 56);
       if (benchDuo) applyPropGroundTransform(benchDuo.el, benchDuo.x, 84);
       if (snowman) applyPropGroundTransform(snowman.el, snowman.x, 68);
+      if (napDuo) applyPropGroundTransform(napDuo.el, napDuo.x, 68);
       if (decorDuo) applyPropGroundTransform(decorDuo.el, decorDuo.x, 86);
-      if (fireDuo) applyPropGroundTransform(fireDuo.el, fireDuo.x, 88);
-      if (shoveler) {
-        shoveler.phase = "rest";
-        if (shoveler.shovelSnowEl) shoveler.shovelSnowEl.style.opacity = "0";
-        applyPropGroundTransform(shoveler.el, shoveler.x, 68);
-      }
-      if (bunny) {
-        bunny.mode = "pause";
-        applyBunnyPose(bunny);
-      }
-      if (penguin) {
-        penguin.mode = "pause";
-        applyPenguinPose(penguin);
-      }
       if (reindeer) {
         reindeer.mode = "pause";
         reindeer.pauseStyle = "admire";
         applyActorPose(reindeer);
-      }
-      if (fox) {
-        fox.mode = "pause";
-        fox.pauseStyle = "rest";
-        applyActorPose(fox);
       }
       paintSnowFrame(0);
     }

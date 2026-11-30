@@ -652,135 +652,88 @@ export function buildSnowmanSvg(): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Hopping Arctic Snow Bunny SVG                                       */
+/* Hugging & Sleeping Winter Pup + Snow Bunny SVG                     */
 /* ------------------------------------------------------------------ */
 
-export function buildBunnySvg(): string {
-  return `<svg class="xmas-critter-svg" viewBox="0 0 40 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+export function buildNapDuoSvg(): string {
+  return `<svg class="xmas-critter-svg" viewBox="0 0 68 48" fill="none" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <radialGradient id="xmBunnyCoat" cx="42%" cy="35%" r="65%">
+      <linearGradient id="xmNapDogCoat" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#f8d8a8"/>
+        <stop offset="55%" stop-color="#e3ad6d"/>
+        <stop offset="100%" stop-color="#bd7f42"/>
+      </linearGradient>
+      <radialGradient id="xmNapBunnyCoat" cx="45%" cy="35%" r="65%">
         <stop offset="0%" stop-color="#ffffff"/>
-        <stop offset="70%" stop-color="#e8f4fc"/>
-        <stop offset="100%" stop-color="#bdd9ec"/>
+        <stop offset="70%" stop-color="#eaf5fc"/>
+        <stop offset="100%" stop-color="#c3def0"/>
       </radialGradient>
     </defs>
 
-    <!-- Articulated Rigged Bunny (squash/tilt on leap) -->
-    <g data-part="bunny-rig">
-      <!-- Fluffy Cotton Tail -->
-      <circle cx="9.2" cy="24.5" r="3.4" fill="#ffffff" stroke="#c3def0" stroke-width="0.6"/>
+    <!-- Cozy Crimson Blanket Folded in the Snow -->
+    <path d="M8,39 Q34,34 60,39 L58,44 Q34,46.5 10,44 Z" fill="#a81422" stroke="#780d17" stroke-width="0.7"/>
+    <path d="M10,39.8 Q34,35.5 58,39.8" stroke="#ffd166" stroke-width="1" stroke-dasharray="2.5 2" opacity="0.85"/>
 
-      <!-- Hind Leg & Haunch -->
-      <g data-leg="hind">
-        <ellipse cx="14.5" cy="27.5" rx="4.4" ry="3.2" fill="url(#xmBunnyCoat)"/>
-        <path d="M12.5,30.5 L19.5,31.5 C20.5,31.8 20.5,33.5 19,33.6 L11.5,33.2 C10.4,33 10.6,30.8 12.5,30.5 Z" fill="#f5fbff" stroke="#bfd9ea" stroke-width="0.5"/>
+    <!-- Articulated Sleeping Cuddle Group (gentle chest rise in JS) -->
+    <g data-part="nap-breathe">
+      <!-- Dreaming Pup Tail (occasional lazy wag in JS) -->
+      <g data-part="nap-tail">
+        <path d="M13,34 C6.5,31.5 7,24.5 13,24.5 C16,24.5 16.5,28.5 14,33.5 Z" fill="url(#xmNapDogCoat)" stroke="#a86d36" stroke-width="0.6"/>
+        <path d="M7.5,27 C7.5,25 10,24 12,25 C11.5,27 9.5,28 7.5,27 Z" fill="#fff7ea"/>
       </g>
 
-      <!-- Plump Rounded Body -->
-      <ellipse cx="18.5" cy="25" rx="8.2" ry="6.2" fill="url(#xmBunnyCoat)"/>
+      <!-- Warm Golden Winter Pup Curled Sleepily -->
+      <path d="M12,33 C12,24 20,20 30,21 C38,22 41,28 40,36 C39,40 31,41 21,40.5 C14,40 12,37 12,33 Z" fill="url(#xmNapDogCoat)"/>
+      <path d="M22,25 Q26.5,28.5 31.5,25.5" stroke="#1f8e52" stroke-width="2.4" stroke-linecap="round"/>
 
-      <!-- Front Paws -->
-      <g data-leg="front">
-        <path d="M23.5,27.5 L24.5,33 L27.6,33.2 L26.5,27.5 Z" fill="#ffffff" stroke="#bfd9ea" stroke-width="0.5"/>
+      <!-- Snuggled White Snow Bunny Cuddled Inside Pup's Chest -->
+      <g>
+        <!-- Fluffy Cotton Tail -->
+        <circle cx="53.8" cy="35" r="3.2" fill="#ffffff" stroke="#c3def0" stroke-width="0.6"/>
+        <!-- Curled Plump Bunny Body -->
+        <ellipse cx="43.5" cy="34.5" rx="9.5" ry="6.4" fill="url(#xmNapBunnyCoat)" stroke="#c3def0" stroke-width="0.5"/>
+        <!-- Festive Tiny Crimson Collar Bow -->
+        <circle cx="38.5" cy="29.5" r="1.4" fill="#e03142"/>
+        <!-- Tiny Bunny Paws Reaching Fondly Back Against Pup's Chest -->
+        <ellipse cx="32.5" cy="30.5" rx="3" ry="1.8" fill="#ffffff" stroke="#c3def0" stroke-width="0.5"/>
+
+        <!-- Bunny Head Resting Lovingly Against Pup's Shoulder -->
+        <g>
+          <!-- Relaxed Long Ears Draped Softly Back -->
+          <path d="M41.5,21.5 C46.5,18.5 52,20.5 51.2,23.2 C50.5,25.2 45.5,24.8 41.5,23.2 Z" fill="#e3f2fc" stroke="#b8d5e8" stroke-width="0.5"/>
+          <path d="M40.5,22.8 C46,21.5 52.5,24.5 51.2,27 C49.5,28.5 44.5,27 40.2,24.5 Z" fill="#ffffff" stroke="#c3def0" stroke-width="0.5"/>
+          <path d="M43,23.8 C46.5,23.2 49.5,24.8 49,26 C47.5,26.8 44.8,25.8 43,24.5 Z" fill="#f6b8c6"/>
+          <!-- Rounded Sleeping Bunny Head -->
+          <ellipse cx="39.2" cy="25" rx="6.2" ry="5.1" fill="url(#xmNapBunnyCoat)"/>
+          <circle cx="33.8" cy="25.6" r="1.15" fill="#ff8fa3"/>
+          <ellipse cx="38.2" cy="26.8" rx="1.4" ry="0.85" fill="#ffa3b5" opacity="0.52"/>
+          <!-- Peaceful Closed Eye -->
+          <path d="M35.8,24.2 Q37.6,25.9 39.4,24.2" stroke="#18222d" stroke-width="1.1" stroke-linecap="round"/>
+        </g>
       </g>
 
-      <!-- Festive Red Neck Ribbon & Tiny Gold Bell -->
-      <path d="M20.5,21.5 Q24.5,23.5 27.5,20.5" stroke="#d92638" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="26.5" cy="22.8" r="1.45" fill="#ffd166" stroke="#b97c10" stroke-width="0.5"/>
+      <!-- Pup's Warm Front Paw Wrapping Over & Hugging the Bunny -->
+      <path d="M27,31.5 C33,29.5 41.5,30.5 44.5,33.5 C45.2,35.4 42.5,36.8 38.5,35.6 C34,34.4 29.5,34 26.8,33.8 Z" fill="#efc289" stroke="#bd7f42" stroke-width="0.55"/>
+      <ellipse cx="43" cy="34.2" rx="2.6" ry="1.8" fill="#fff7ea"/>
 
-      <!-- Articulated Head & Long Twitching Ears -->
-      <g data-part="bunny-head">
-        <!-- Far Ear -->
-        <g data-part="bunny-ear-back">
-          <path d="M23.5,14.5 C21,8 22.5,3 24.8,3.2 C26.8,3.4 26.8,9.5 25.5,14.5 Z" fill="#dceefa" stroke="#b8d5e8" stroke-width="0.5"/>
-        </g>
-        <!-- Front Ear -->
-        <g data-part="bunny-ear-front">
-          <path d="M25.5,14.8 C25,8.2 27.5,3.2 29.8,3.8 C31.8,4.4 30.2,10.5 28.2,15 Z" fill="#ffffff" stroke="#c3def0" stroke-width="0.6"/>
-          <path d="M26.8,13 C26.8,9 28,5.8 29.2,6.2 C29.8,6.6 29.2,10 28,13.2 Z" fill="#f6b8c6"/>
-        </g>
-
-        <!-- Cheeky Rounded Head -->
-        <ellipse cx="27.5" cy="18.5" rx="5.8" ry="4.8" fill="url(#xmBunnyCoat)"/>
-        <!-- Glossy Eye, Rosy Cheek & Pink Nose -->
-        <circle cx="29.4" cy="17.6" r="1.2" fill="#18222d"/>
-        <circle cx="29.7" cy="17.2" r="0.38" fill="#ffffff"/>
-        <ellipse cx="27" cy="19.6" rx="1.3" ry="0.8" fill="#ffa3b5" opacity="0.5"/>
-        <circle cx="33.1" cy="18.8" r="1.1" fill="#ff8fa3"/>
-        <path d="M33.2,19.4 L35.5,19 M33.2,20.2 L35.2,20.8" stroke="#9ec4dc" stroke-width="0.6" stroke-linecap="round"/>
+      <!-- Pup's Peaceful Sleeping Head Leaning Gently Above Bunny -->
+      <g>
+        <ellipse cx="23.8" cy="20.5" rx="7.8" ry="6.8" fill="url(#xmNapDogCoat)"/>
+        <!-- Cream Muzzle & Dark Nose Resting Gently -->
+        <ellipse cx="29.5" cy="22" rx="4.2" ry="2.8" fill="#fff6e8"/>
+        <circle cx="32.4" cy="21.4" r="1.45" fill="#23160f"/>
+        <!-- Peaceful Closed Crescent Sleeping Eye & Rosy Blush -->
+        <path d="M23.5,19.4 Q25.6,21.2 27.6,19.4" stroke="#362013" stroke-width="1.15" stroke-linecap="round"/>
+        <ellipse cx="25.8" cy="21.8" rx="1.4" ry="0.85" fill="#ff7d8d" opacity="0.45"/>
+        <!-- Floppy Cozy Caramel Ear -->
+        <path d="M18.2,16.5 C14.5,18 14,25.5 17.5,26.8 C20,27 21.5,22 20,17.8 Z" fill="#9c5f2c" stroke="#75431b" stroke-width="0.55"/>
       </g>
     </g>
   </svg>`;
 }
 
 /* ------------------------------------------------------------------ */
-/* Waddling & Belly-Sliding Tuxedo Penguin SVG                         */
-/* ------------------------------------------------------------------ */
-
-export function buildPenguinSvg(): string {
-  return `<svg class="xmas-critter-svg" viewBox="0 0 44 46" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="xmPenguinBack" x1="20%" y1="0%" x2="80%" y2="100%">
-        <stop offset="0%" stop-color="#2c3e55"/>
-        <stop offset="60%" stop-color="#1a2738"/>
-        <stop offset="100%" stop-color="#0f1722"/>
-      </linearGradient>
-      <linearGradient id="xmPenguinBelly" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#ffffff"/>
-        <stop offset="100%" stop-color="#d7ecfa"/>
-      </linearGradient>
-    </defs>
-
-    <!-- Articulated Penguin Rig (rocks in waddle, tilts 72deg in belly-slide) -->
-    <g data-part="penguin-rig">
-      <!-- Webbed Feet -->
-      <g data-leg="pl">
-        <path d="M16,38.5 L15.5,42.5 L20.5,43.2 C21.5,43.2 21.5,41.6 19.5,41 L18.5,38.5 Z" fill="#f59e0b" stroke="#b45309" stroke-width="0.5"/>
-      </g>
-      <g data-leg="pr">
-        <path d="M23.5,38.5 L23,42.5 L28.8,43.2 C29.8,43.2 29.8,41.6 27.6,41 L26.2,38.5 Z" fill="#fbbf24" stroke="#b45309" stroke-width="0.5"/>
-      </g>
-
-      <!-- Far Flipper -->
-      <g data-part="wing-l">
-        <path d="M26.5,24 C31.5,25.5 33.5,31.5 31.2,34 C29.2,34.5 27,31 26,26 Z" fill="#182433"/>
-      </g>
-
-      <!-- Tail Tuft -->
-      <path d="M12,35.5 L6.5,33.5 L8.5,37.8 Z" fill="#182433"/>
-
-      <!-- Sleek Plumage Body & Snow-White Belly -->
-      <path d="M12,31 C11,22 15,11 22,11 C28.5,11 31,21 30.5,31 C30,38.5 25.5,40.5 21,40.5 C16,40.5 12.5,37.5 12,31 Z" fill="url(#xmPenguinBack)"/>
-      <path d="M18,22.5 C19.5,19.5 25,19.5 27.5,23 C29.5,27 29.2,36 24.5,38.5 C20.5,39.5 17,37 16.5,31 C16.2,27 17,24.5 18,22.5 Z" fill="url(#xmPenguinBelly)"/>
-
-      <!-- Cozy Emerald & Gold Striped Winter Scarf -->
-      <g transform="translate(15, 22)">
-        <path class="xmas-scarf-tail" d="M0,0 L-7,4.5 L-5,8 L2,2.5 Z" fill="#1f8e52"/>
-      </g>
-      <path d="M14.5,20.2 C18.5,22.8 25.5,22.8 29,20.2 L28.5,23.2 C25,25 18.5,25 14.8,23.2 Z" fill="#299c5e" stroke="#114d2c" stroke-width="0.5"/>
-      <line x1="19" y1="21.4" x2="19.3" y2="24" stroke="#ffd166" stroke-width="1.3"/>
-      <line x1="24.8" y1="21.4" x2="24.5" y2="24" stroke="#ffd166" stroke-width="1.3"/>
-
-      <!-- Expressive Head, Earmuffs & Orange Beak -->
-      <circle cx="25.5" cy="15.2" r="1.25" fill="#0f1722"/>
-      <circle cx="25.9" cy="14.8" r="0.4" fill="#ffffff"/>
-      <ellipse cx="23.5" cy="17.8" rx="1.7" ry="1.05" fill="#ff7d8d" opacity="0.62"/>
-      <path d="M29,15.2 L35.2,16.8 L28.8,18.6 Z" fill="#f59e0b" stroke="#b45309" stroke-width="0.5"/>
-      <!-- Festive Red Headband & Fluffy Ear-Muff -->
-      <path d="M17.5,15 C18.5,9.8 24,9.5 26,12.8" stroke="#e03142" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="18.2" cy="15.5" r="3.4" fill="#e03142" stroke="#ffd166" stroke-width="0.8"/>
-      <circle cx="18.2" cy="15.5" r="1.5" fill="#fff5f5" opacity="0.4"/>
-
-      <!-- Front Flipper Wing -->
-      <g data-part="wing-r">
-        <path d="M16.5,24 C12,26.5 11.5,33.5 14.5,35 C16.5,35.2 18.2,30.5 18,25.5 Z" fill="#233447" stroke="#0f1722" stroke-width="0.6"/>
-      </g>
-    </g>
-  </svg>`;
-}
-
-/* ------------------------------------------------------------------ */
-/* Articulated Winter Animals (Reindeer + Arctic Fox)                  */
+/* Articulated Reindeer & Backwards-Riding Santa                       */
 /* ------------------------------------------------------------------ */
 
 export function buildReindeerSvg(): string {
@@ -898,54 +851,6 @@ export function buildReindeerSvg(): string {
       <circle class="xmas-deer-nose-glow" cx="62.2" cy="20.4" r="6.5" fill="url(#xmNoseGlow)"/>
       <circle cx="62.2" cy="20.4" r="2.2" fill="#ff2e4c"/>
       <circle cx="61.6" cy="19.7" r="0.75" fill="#ffd6dc"/>
-    </g>
-  </svg>`;
-}
-
-export function buildFoxSvg(): string {
-  return `<svg class="xmas-critter-svg" viewBox="0 0 56 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="xmFoxCoat" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#ffffff"/>
-        <stop offset="65%" stop-color="#e3f1fc"/>
-        <stop offset="100%" stop-color="#bdd8ec"/>
-      </linearGradient>
-    </defs>
-
-    <g class="xmas-fox-tail">
-      <path d="M16,25 C8,22 3,16 5,12 C8,10 14,13 18,21 Z" fill="url(#xmFoxCoat)" stroke="#b6d2e6" stroke-width="0.6"/>
-      <path d="M5.5,12.2 C7.5,11 10,12 11.5,14.5 C8.5,15.2 6.5,14.5 5.5,12.2 Z" fill="#ffffff"/>
-    </g>
-
-    <g data-leg="br">
-      <path d="M18,26 L17,36 L20,36 L21,26 Z" fill="#bdd8ec"/>
-    </g>
-    <g data-leg="fr">
-      <path d="M32,26 L33,36 L36,36 L35,26 Z" fill="#bdd8ec"/>
-    </g>
-
-    <path d="M14,24 C14,19 22,18 31,19 C36,19.5 39,22.5 38,26.5 C36,29.5 29,30 22,29.5 C16,29 14,27 14,24 Z" fill="url(#xmFoxCoat)"/>
-
-    <g data-leg="bl">
-      <path d="M16,26 L14.5,36.5 L17.8,36.5 L19.2,26.5 Z" fill="#f3f9ff"/>
-    </g>
-    <g data-leg="fl">
-      <path d="M30,26 L30.5,36.5 L33.8,36.5 L33.5,26 Z" fill="#f3f9ff"/>
-    </g>
-
-    <path class="xmas-scarf-tail" d="M33,21 L26,24.5 L27.5,27.5 L34.5,23.5 Z" fill="#1f8e52"/>
-
-    <g data-part="fox-head">
-      <path d="M31,20 C33,17 37,16.5 40,18 L39,23 C36,25 32,24.5 31,20 Z" fill="url(#xmFoxCoat)"/>
-      <path d="M31.5,20 C34,21.5 37,21.5 39.5,20 L39,23 C36.5,24.2 33.5,23.8 31.5,22 Z" fill="#1f8e52" stroke="#f5be49" stroke-width="0.6"/>
-      <path d="M34,16 L35.5,9.5 L39,14.5 Z" fill="#e6f3fc"/>
-      <path d="M35.5,14.8 L36,11.2 L38,14 Z" fill="#f4b6c2"/>
-      <path d="M38.5,16 L41,9.5 L43,15.5 Z" fill="#ffffff"/>
-      <path d="M39.5,15 L41,11.3 L42.2,14.8 Z" fill="#f4b6c2"/>
-      <path d="M34,17 C35,13.8 40,13.2 44,15.2 L49.5,17.8 C50.8,18.5 50.6,20.4 48.8,21 L42,21.8 C38,22.2 34.5,20.5 34,17 Z" fill="#ffffff"/>
-      <circle cx="41.5" cy="17.2" r="1.15" fill="#18222d"/>
-      <circle cx="41.9" cy="16.8" r="0.38" fill="#ffffff"/>
-      <circle cx="49.5" cy="18.6" r="1.35" fill="#18222d"/>
     </g>
   </svg>`;
 }
@@ -1351,166 +1256,6 @@ export function buildDecorDuoSvg(): string {
         <circle cx="38" cy="20.5" r="0.9" fill="#181210"/>
         <ellipse cx="37.4" cy="22.4" rx="1.3" ry="0.8" fill="#ff7d8d" opacity="0.58"/>
         <path d="M37,23.8 Q38.4,24.8 39.6,23.6" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
-      </g>
-    </g>
-  </svg>`;
-}
-
-export function buildFireDuoSvg(): string {
-  return `<svg class="xmas-critter-svg" viewBox="0 0 88 66" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <radialGradient id="xmFirePool" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#ffb703" stop-opacity="0.48"/>
-        <stop offset="55%" stop-color="#fb8500" stop-opacity="0.18"/>
-        <stop offset="100%" stop-color="#fb8500" stop-opacity="0"/>
-      </radialGradient>
-      <linearGradient id="xmFireRed" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#dc2638"/>
-        <stop offset="65%" stop-color="#a81422"/>
-        <stop offset="100%" stop-color="#780c17"/>
-      </linearGradient>
-      <linearGradient id="xmFireCharcoal" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#475569"/>
-        <stop offset="65%" stop-color="#334155"/>
-        <stop offset="100%" stop-color="#1e293b"/>
-      </linearGradient>
-    </defs>
-
-    <!-- Warm Crackling Firelight Reflection on Snow -->
-    <ellipse cx="44" cy="60" rx="28" ry="6" fill="url(#xmFirePool)"/>
-
-    <!-- Stacked Firewood Logs Left of Brazier -->
-    <g transform="translate(27, 56)">
-      <ellipse cx="4" cy="3" rx="3.8" ry="2.2" fill="#5e3a1f"/>
-      <ellipse cx="8" cy="3" rx="3.8" ry="2.2" fill="#754928"/>
-      <ellipse cx="6" cy="0.5" rx="3.6" ry="2.1" fill="#8c5933"/>
-      <circle cx="8" cy="3" r="1.4" fill="#d4a373"/>
-      <circle cx="6" cy="0.5" r="1.3" fill="#deb68c"/>
-    </g>
-
-    <!-- Cast-Iron Brazier Fire Barrel -->
-    <g>
-      <g transform="translate(44, 38)">
-        <circle class="xmas-lamp-halo" cx="0" cy="-2" r="16" fill="url(#xmFirePool)"/>
-        <!-- Dancing Multi-Tone Flames -->
-        <path class="xmas-lamp-flame" d="M-5,2 C-6,-4 -2,-10 0,-12 C2,-9 6,-4 5,2 Z" fill="#fb8500"/>
-        <path class="xmas-lamp-flame" d="M-3,2 C-3,-3 0,-7.5 1,-8.5 C2.5,-6 4,-2 3,2 Z" fill="#ffd166"/>
-      </g>
-      <path d="M36.5,41 L51.5,41 L50,60 L38,60 Z" fill="#23303a" stroke="#111820" stroke-width="0.9"/>
-      <line x1="36.2" y1="45" x2="51.8" y2="45" stroke="#475569" stroke-width="1.3"/>
-      <line x1="37" y1="53" x2="51" y2="53" stroke="#475569" stroke-width="1.3"/>
-      <!-- Glowing Embers Rim -->
-      <ellipse cx="44" cy="41" rx="7.5" ry="2" fill="#ea580c"/>
-    </g>
-
-    <!-- Left Person Warming Hands (Crimson Fur-Hood Parka) -->
-    <g>
-      <path d="M16,46 L16.5,58 L21,58 L21.5,46 Z" fill="#1e3a5f"/>
-      <path d="M23,46 L23.5,58 L28,58 L27.5,46 Z" fill="#254875"/>
-      <path d="M15.5,57 L22,57 L22.5,61 L15.5,61 Z" fill="#4a2b17"/>
-      <path d="M22.5,57 L29,57 L29.5,61 L22.5,61 Z" fill="#3a2112"/>
-
-      <path d="M14,29.5 C15,27 28,27 29,29.5 L30,47.5 C30,49 13,49 13,47.5 Z" fill="url(#xmFireRed)"/>
-      <path d="M13,46.8 Q21.5,48.6 30,46.8" stroke="#f5efe6" stroke-width="2" stroke-linecap="round"/>
-
-      <g data-part="warm-l">
-        <path d="M25.5,32.5 L34,37.5" stroke="#c92232" stroke-width="3.2" stroke-linecap="round"/>
-        <circle cx="35" cy="38" r="2.2" fill="#f5efe6"/>
-      </g>
-
-      <g data-part="head-fl">
-        <!-- Fluffy Hood Collar -->
-        <ellipse cx="21.5" cy="27.5" rx="6.5" ry="3" fill="#f5efe6"/>
-        <circle cx="22.2" cy="21" r="5.6" fill="#fbe0ca"/>
-        <path d="M16,22 C16,15.5 21.5,14 26.5,16 C23,16.5 19,18 16,22 Z" fill="#3b2318"/>
-        <path d="M15,20 C15.5,13 21,12 25.5,14.2 L23.5,17 C19.5,16 17,17.5 16.5,22 Z" fill="#a81422"/>
-        <circle cx="24.5" cy="20.6" r="0.9" fill="#181210"/>
-        <ellipse cx="24" cy="22.4" rx="1.3" ry="0.8" fill="#ff7d8d" opacity="0.6"/>
-        <path d="M23.5,24 Q24.8,24.9 26.2,23.7" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
-      </g>
-    </g>
-
-    <!-- Right Person Warming Hands (Charcoal Shearling Jacket + Mustard Beanie) -->
-    <g>
-      <path d="M60,46 L60.5,58 L65,58 L64.5,46 Z" fill="#1e293b"/>
-      <path d="M66.5,46 L67,58 L71.5,58 L71,46 Z" fill="#0f172a"/>
-      <path d="M59.5,57 L66,57 L66.5,61 L59.5,61 Z" fill="#2b1b12"/>
-      <path d="M66,57 L72.5,57 L73,61 L66,61 Z" fill="#22140d"/>
-
-      <path d="M58,29.5 C59,27 72,27 73,29.5 L74,47.5 C74,49 57,49 57,47.5 Z" fill="url(#xmFireCharcoal)"/>
-      <path d="M60.5,27.5 C63.5,30 68.5,30 71,27.5 L70.5,30.5 C67.5,32 63.5,32 61,30.5 Z" fill="#f5be49"/>
-
-      <g data-part="warm-r">
-        <path d="M62,32.5 L53.5,37.5" stroke="#475569" stroke-width="3.2" stroke-linecap="round"/>
-        <circle cx="52.5" cy="38" r="2.2" fill="#d92638"/>
-      </g>
-
-      <g data-part="head-fr">
-        <circle cx="65.5" cy="21" r="5.6" fill="#f0c09b"/>
-        <circle cx="62.8" cy="20.6" r="0.9" fill="#181210"/>
-        <ellipse cx="62" cy="22.4" rx="1.3" ry="0.8" fill="#ff7d8d" opacity="0.55"/>
-        <path d="M61.5,24 Q63,24.9 64.5,23.7" stroke="#7c382c" stroke-width="0.9" stroke-linecap="round"/>
-        <!-- Mustard Knit Bobble Beanie -->
-        <path d="M59.5,18.5 C60,13 63,11 65.8,11 C69,11 71.8,13.5 72,18.5 Z" fill="#d97706"/>
-        <path d="M59.2,17.8 Q65.6,16.4 72.2,17.8 L72,20.4 Q65.6,19 59.4,20.4 Z" fill="#f5be49"/>
-        <circle cx="65.8" cy="10.2" r="2.1" fill="#ffffff"/>
-      </g>
-    </g>
-  </svg>`;
-}
-
-export function buildShovelerSvg(): string {
-  return `<svg class="xmas-critter-svg" viewBox="0 0 68 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="xmShovelCoat" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#22684c"/>
-        <stop offset="60%" stop-color="#154733"/>
-        <stop offset="100%" stop-color="#0d2e20"/>
-      </linearGradient>
-    </defs>
-
-    <!-- Fresh Snow Drift Mound Being Shoveled -->
-    <g>
-      <path d="M40,60 C43,49 52,46 60,49 C64,51 66,56 66,60 Z" fill="#e6f5fd" stroke="#b6d9ee" stroke-width="0.8"/>
-      <path d="M44,51 C50,47.5 57,48 62,51" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
-    </g>
-
-    <!-- Sturdy Winter Overalls & Boots -->
-    <g>
-      <path d="M16,44 L14,56 L20.5,56 L22.5,44 Z" fill="#1e293b"/>
-      <path d="M25.5,44 L27.5,56 L34,56 L32,44 Z" fill="#273649"/>
-      <path d="M13,55.5 L21,55.5 L22.5,59.5 L13,59.5 Z" fill="#52301a"/>
-      <path d="M27,55.5 L35,55.5 L36.5,59.5 L27,59.5 Z" fill="#422614"/>
-    </g>
-
-    <!-- Articulated Upper Body Bending & Lifting -->
-    <g data-part="shoveler-body">
-      <!-- Flannel Jacket -->
-      <path d="M15,28.5 C16,25.5 31,25.5 32,28.5 L33.5,45.5 C33.5,47.5 14,47.5 14,45.5 Z" fill="url(#xmShovelCoat)"/>
-      <path d="M15.5,28.5 Q23.5,31.5 31.5,28.5 L32,33 Q23.5,35.5 15,33 Z" fill="#b52332" opacity="0.85"/>
-
-      <!-- Head & Cozy Earflap Ushanka Hat -->
-      <g>
-        <circle cx="24" cy="20.5" r="6" fill="#f3c6a5"/>
-        <ellipse cx="27.2" cy="22" rx="1.6" ry="1" fill="#ff7d8d" opacity="0.62"/>
-        <circle cx="27.6" cy="19.6" r="0.95" fill="#181210"/>
-        <path d="M27,23.4 Q28.8,24.4 30.2,23" stroke="#7c382c" stroke-width="1" stroke-linecap="round"/>
-        <!-- Trapper Ushanka Hat -->
-        <path d="M17.2,19 C17.5,12.5 21.5,11 24.5,11 C28,11 30.5,13 30.8,19 Z" fill="#5e3a22"/>
-        <path d="M17.2,17.2 C16,20.5 16.5,25.5 18.8,26.2 C20.5,26.5 21,23.5 20.5,19.5 Z" fill="#e8ddd2" stroke="#b6a89b" stroke-width="0.5"/>
-        <path d="M22.5,15.5 Q27,13.8 31,16.5 L30.2,19 Q26.5,17.2 22.8,18.2 Z" fill="#efe6dd"/>
-      </g>
-
-      <!-- Snow Shovel & Worker Arms -->
-      <g data-part="shovel">
-        <path d="M19,31.5 L26,38.5 L33,40.5" stroke="#18543c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <!-- Cedar Shovel Handle & Steel Blade -->
-        <line x1="20" y1="33" x2="42.5" y2="49" stroke="#a66b38" stroke-width="2.4" stroke-linecap="round"/>
-        <circle cx="20" cy="33" r="2.2" fill="#d97706"/>
-        <circle cx="32.5" cy="41.5" r="2.2" fill="#d97706"/>
-        <path d="M40.5,46 L49.5,51.5 C51,52.5 49.5,56.5 46.5,55.5 L38,50.5 Z" fill="#2c4e70" stroke="#182c40" stroke-width="0.7"/>
-        <!-- Fresh Scoop of Snow on Blade (toggled on lift/toss) -->
-        <path data-part="shovel-snow" d="M40.5,47.5 Q45.5,44 49.5,50 Q45.5,51.5 40.5,47.5 Z" fill="#ffffff"/>
       </g>
     </g>
   </svg>`;

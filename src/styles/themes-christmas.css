@@ -716,17 +716,9 @@ body.fullscreen-mode .xmas-ground {
   width: 72px;
   height: 72px;
 }
-.xmas-fox {
-  width: 56px;
-  height: 40px;
-}
-.xmas-bunny {
-  width: 40px;
-  height: 38px;
-}
-.xmas-penguin {
-  width: 44px;
-  height: 46px;
+.xmas-nap-duo {
+  width: 68px;
+  height: 48px;
 }
 .xmas-lamppost {
   width: 56px;
@@ -739,14 +731,6 @@ body.fullscreen-mode .xmas-ground {
 .xmas-decor-duo {
   width: 86px;
   height: 66px;
-}
-.xmas-fire-duo {
-  width: 88px;
-  height: 66px;
-}
-.xmas-shoveler {
-  width: 68px;
-  height: 64px;
 }
 .xmas-snowman {
   width: 68px;
@@ -803,16 +787,6 @@ body.fullscreen-mode .xmas-ground {
 @keyframes xmas-scarf-flutter {
   0% { transform: rotate(-4deg); }
   100% { transform: rotate(8deg); }
-}
-
-.xmas-fox-tail {
-  transform-box: fill-box;
-  transform-origin: right bottom;
-  animation: xmas-tail-wag 1.4s ease-in-out infinite alternate;
-}
-@keyframes xmas-tail-wag {
-  0% { transform: rotate(-6deg); }
-  100% { transform: rotate(7deg); }
 }
 
 .xmas-star-group {
@@ -872,7 +846,6 @@ html.reduce-effects .xmas-deer-nose-glow,
 html.reduce-effects .xmas-lamp-halo,
 html.reduce-effects .xmas-lamp-flame,
 html.reduce-effects .xmas-scarf-tail,
-html.reduce-effects .xmas-fox-tail,
 html.reduce-effects .theme-card[data-surface="christmas"] .theme-card-preview::before,
 html.reduce-effects[data-surface="christmas"] :is(
   .progress > span, .gp-progress-fill, .ach-group-bar-fill, .tm-bar-fill
