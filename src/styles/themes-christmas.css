@@ -66,8 +66,13 @@
 :root[data-surface="christmas"] .game-hub {
   padding-bottom: 78px;
 }
+/* The game page scrolls inside this fixed sheet. A viewport-fixed background
+   on the scroller makes WebView2 repaint the full-size scene on every scroll
+   frame, so let the body scene show through the transparent sheet instead.
+   The library is already hidden while the page is open, so nothing bleeds
+   through. */
 :root[data-surface="christmas"] .overlay {
-  background: var(--scene-bg);
+  background: transparent;
 }
 
 :root[data-surface="christmas"] ::-webkit-scrollbar-thumb {
