@@ -32,7 +32,7 @@ import {
   gogSetInstallDir,
 } from "../../../gog";
 import { removeGogQueuedInstall } from "../../downloads/gog-queue";
-import { removeAmazonQueuedInstall } from "../../downloads/amazon-queue";
+import { removeAmazonQueuedInstall, amazonQueuedInstalls } from "../../downloads/amazon-queue";
 import { amazonSetInstallDir, nileClearResumable } from "../../../nile";
 import {
   browseInstallDir,
@@ -174,6 +174,18 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       if (Number.isInteger(index)) {
         removeAmazonQueuedInstall(index);
         if (S.view === "downloads") render();
+      }
+      return true;
+    }
+
+    case "amazon-queue-start": {
+      const index = Number(t.dataset.idx);
+      const row = Number.isInteger(index) ? amazonQueuedInstalls()[index] : undefined;
+      if (row) {
+        // Remove it first: the start path re-queues the row when the slot is
+        // still busy, so it must not appear twice.
+        removeAmazonQueuedInstall(index);
+        void installAmazonGame(row.id, row.basePath ?? undefined);
       }
       return true;
     }

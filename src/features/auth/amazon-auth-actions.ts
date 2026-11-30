@@ -547,7 +547,7 @@ let amazonQueueDraining = false;
 
 /** Starts the next waiting install once Nile's slot is free. */
 async function drainAmazonQueue(): Promise<void> {
-  if (amazonQueueDraining) return;
+  if (amazonQueueDraining || S.offlineMode) return;
   amazonQueueDraining = true;
   try {
     for (;;) {

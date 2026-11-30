@@ -601,7 +601,8 @@ export function renderDownloads(): string {
         summaryOf(key),
         key,
         t("dl.queued"),
-        `<button class="icon-btn danger" data-act="amazon-queue-remove" data-idx="${idx}" title="${t("dl.removeFromQueue")}">${icon("x", 16)}</button>`,
+        `<button class="btn small" data-act="amazon-queue-start" data-idx="${idx}">${t("dl.downloadNow")}</button>
+         <button class="icon-btn danger" data-act="amazon-queue-remove" data-idx="${idx}" title="${t("dl.removeFromQueue")}">${icon("x", 16)}</button>`,
         `<span class="dl-order">${queueApps.length + gogQueue.length + idx + 1}</span>`,
       );
     })
