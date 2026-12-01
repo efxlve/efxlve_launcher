@@ -148,6 +148,64 @@ fn parse_entitlements(text: &str) -> Option<HashSet<String>> {
     Some(owned)
 }
 
+/// Product ids of owned games, newest acquisition first. Apps, add-ons and
+/// subscription durables are not library rows; the display catalog adds the
+/// title and the art later.
+pub(crate) fn owned_game_ids() -> Vec<String> {
+    let Some(dir) = cache_dir() else {
+        return Vec::new();
+    };
+    let Some(path) = newest(&dir, "_PersistentEntitlementsCache.json") else {
+        return Vec::new();
+    };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    parse_owned_games(&text).unwrap_or_default()
+}
+
+fn parse_owned_games(text: &str) -> Option<Vec<String>> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        #[serde(rename = "Entitlements", default)]
+        entitlements: Vec<Row>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Row {
+        #[serde(rename = "ProductId", default)]
+        product_id: String,
+        #[serde(rename = "ProductFamily", default)]
+        family: String,
+        #[serde(rename = "ProductKind", default)]
+        kind: String,
+        #[serde(rename = "Status", default)]
+        status: String,
+        #[serde(rename = "EndDateUtc", default)]
+        end_date: String,
+        #[serde(rename = "AcquiredDateUtc", default)]
+        acquired: String,
+    }
+    let file: File = serde_json::from_str(text).ok()?;
+    let mut rows: Vec<(String, String)> = file
+        .entitlements
+        .into_iter()
+        .filter(|row| row.family.trim().eq_ignore_ascii_case("games"))
+        .filter(|row| row.kind.trim().eq_ignore_ascii_case("game"))
+        .filter(|row| row.status.trim().eq_ignore_ascii_case("active"))
+        .filter(|row| still_valid(&row.end_date))
+        .map(|row| (row.product_id.trim().to_string(), row.acquired.trim().to_string()))
+        .filter(|(id, _)| !id.is_empty())
+        .collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1));
+    let mut seen = HashSet::new();
+    Some(
+        rows.into_iter()
+            .filter(|(id, _)| seen.insert(id.clone()))
+            .map(|(id, _)| id)
+            .collect(),
+    )
+}
+
 fn parse_library(text: &str) -> Option<HashSet<String>> {
     #[derive(serde::Deserialize)]
     struct File {
@@ -246,6 +304,21 @@ mod tests {
     fn a_broken_cache_is_unknown_not_empty_ownership() {
         assert!(parse_entitlements("").is_none());
         assert!(parse_library("{").is_none());
+    }
+
+    #[test]
+    fn only_owned_games_are_listed_newest_first() {
+        let ids = parse_owned_games(
+            r#"{"Entitlements":[
+                {"ProductId":"9N4HXL0QZ5TZ","ProductFamily":"Games","ProductKind":"Game","Status":"Active","EndDateUtc":"9999-12-31","AcquiredDateUtc":"2026-01-01T00:00:00Z"},
+                {"ProductId":"9P8RMKXRML7D","ProductFamily":"Games","ProductKind":"Game","Status":"Active","EndDateUtc":"9999-12-31","AcquiredDateUtc":"2026-12-01T00:00:00Z"},
+                {"ProductId":"9P8RMKXRML7D","ProductFamily":"Games","ProductKind":"Game","Status":"Active","EndDateUtc":"9999-12-31","AcquiredDateUtc":"2026-12-01T00:00:00Z"},
+                {"ProductId":"9WZDNCRFJ140","ProductFamily":"Apps","ProductKind":"Application","Status":"Active","EndDateUtc":"9999-12-31","AcquiredDateUtc":"2026-12-01T00:00:00Z"},
+                {"ProductId":"9N5R2GJLT5TW","ProductFamily":"Games","ProductKind":"Durable","Status":"Active","EndDateUtc":"9999-12-31","AcquiredDateUtc":"2026-12-01T00:00:00Z"}
+            ]}"#,
+        )
+        .expect("the cache should parse");
+        assert_eq!(ids, vec!["9P8RMKXRML7D".to_string(), "9N4HXL0QZ5TZ".to_string()]);
     }
 
     #[test]

@@ -39,6 +39,7 @@ mod xbox_entitlements;
 mod xbox_installed;
 mod xbox_login;
 mod xbox_services;
+mod xbox_store;
 mod xbox_subscription;
 mod xbox_vault;
 pub(crate) use ubisoft_login::{accept_session as accept_ubi_session, watch_script as ubi_watch_script};

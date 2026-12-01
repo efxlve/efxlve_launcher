@@ -87,6 +87,20 @@ function bindCompanionLogin(): void {
 }
 
 /**
+ * Re-reads the Xbox titles and the Store's owned products, so a purchase made
+ * in the Microsoft Store reaches the library without a restart.
+ */
+export async function syncXboxOwned(): Promise<void> {
+  if (S.offlineMode) return;
+  try {
+    const report = await companionSync("xbox");
+    if (report.updated) await loadCompanionLibrary();
+  } catch {
+    // Signed out or offline: the cached list stays.
+  }
+}
+
+/**
  * One background refresh of the accounts that support it. Ubisoft and EA keep
  * a sealed session, so buying a game elsewhere shows up without signing in
  * again.

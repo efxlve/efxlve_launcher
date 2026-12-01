@@ -140,7 +140,7 @@ import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../librar
 import { clearReleaseCalendarSearch, closeReleaseCalendar, closeReleaseStores, isReleaseStoresOpen, openReleaseCalendar, openReleaseCalendarSearch, openReleaseCalendarWatchlist, openReleaseStores, refreshReleaseCalendar, setReleaseCalendarDay, setReleaseCalendarMonth, stepReleaseCalendarMonth, toggleReleaseFollow, toggleReleaseWatchlist } from "../library/release-calendar";
 import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "../library/library-options";
 import { loadSharedLibrary } from "../library/shared-library";
-import { loadCompanionLibrary } from "../library/companion-library";
+import { loadCompanionLibrary, syncXboxOwned } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
 import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectImportSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
@@ -1158,6 +1158,10 @@ document.addEventListener("click", (e) => {
       // A local scan cannot read Battle.net ownership: its account page is the
       // only source, and it imports itself once that page is open.
       openBattleNetAccountPage();
+    }
+    if (t.dataset.id === "xbox") {
+      // The Store's owned list is read with a catalog call, not the disk scan.
+      void syncXboxOwned();
     }
   } else if (act === "xbox-open-services") {
     // The player makes the change; the launcher never edits a privacy service.

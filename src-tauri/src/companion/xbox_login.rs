@@ -509,6 +509,10 @@ async fn import(code: &str) -> Result<usize, String> {
 
 /// Refreshes the title history and the local install map.
 pub(crate) async fn sync_owned() -> Result<usize, String> {
+    // The Store's owned list is local and the catalog is public, so this runs
+    // even when the Xbox token has expired: a purchase reaches the library
+    // without the account session.
+    let _ = super::xbox_store::refresh().await;
     let xsts = match ensure_xsts().await {
         Ok(xsts) => xsts,
         Err(message) => {
@@ -798,6 +802,39 @@ fn owned_row(games: &[FoundGame], owned: &OwnedGame) -> Option<usize> {
         .position(|game| ea::normalize_title(&game.name) == title)
 }
 
+/// True when an installed or played copy of this Store product is already in
+/// the list. The three sources key the same game differently (package family
+/// name, Store product id, display name), so all three are compared.
+fn store_row_present(games: &[FoundGame], store_game: &super::xbox_store::StoreGame) -> bool {
+    let title = ea::normalize_title(&store_game.name);
+    games.iter().any(|game| {
+        (!store_game.pfn.is_empty() && game.id.eq_ignore_ascii_case(&store_game.pfn))
+            || game.store_id.eq_ignore_ascii_case(&store_game.id)
+            || (!title.is_empty() && ea::normalize_title(&game.name) == title)
+    })
+}
+
+/// A Store purchase that is not installed here: the card offers the Store's
+/// own install page, and the installed scan takes the row over once the
+/// package lands.
+fn store_row(store_game: &super::xbox_store::StoreGame) -> FoundGame {
+    FoundGame {
+        store: "xbox".into(),
+        id: store_game.id.clone(),
+        name: store_game.name.clone(),
+        install_path: String::new(),
+        installed: false,
+        store_id: store_game.id.clone(),
+        launch_exe: String::new(),
+        launch_uri: String::new(),
+        install_uri: format!("ms-windows-store://pdp/?ProductId={}", store_game.id),
+        uninstall_uri: String::new(),
+        cover_url: store_game.cover.clone(),
+        hero_url: store_game.hero.clone(),
+        description: String::new(),
+    }
+}
+
 /// Installed titles from the package registration plus the account's PC titles.
 pub(crate) fn merged_games(installed: &[FoundGame]) -> Vec<FoundGame> {
     let mut games: Vec<FoundGame> = installed
@@ -841,6 +878,17 @@ pub(crate) fn merged_games(installed: &[FoundGame]) -> Vec<FoundGame> {
             hero_url: owned.hero.clone(),
             description: String::new(),
         });
+    }
+    for store_game in super::xbox_store::cached() {
+        if store_game.id.is_empty()
+            // The Store library also lists launchers and helper packages; the
+            // installed scan already keeps those out of the library.
+            || super::scan::is_component_row(&store_game.name.to_lowercase())
+            || store_row_present(&games, &store_game)
+        {
+            continue;
+        }
+        games.push(store_row(&store_game));
     }
     games.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     games
