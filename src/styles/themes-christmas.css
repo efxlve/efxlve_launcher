@@ -94,21 +94,8 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 :root[data-surface="christmas"] .winbar-title {
-  display: inline-flex;
-  align-items: center;
   color: #fbf7ef;
   text-shadow: 0 1px 6px rgba(245, 190, 73, 0.25);
-}
-/* Crisp inline SVG holly & gold star ornament beside the launcher title (zero OS emoji). */
-:root[data-surface="christmas"] .winbar-title::after {
-  content: "";
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-left: 7px;
-  flex-shrink: 0;
-  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 13C9 9 4 9.5 3 12c2.5 1 4 3 4 5 2.2-1.4 4-1.5 5-4Z' fill='%232fb86f'/%3E%3Cpath d='M12 13c3-4 8-3.5 9-1-2.5 1-4 3-4 5-2.2-1.4-4-1.5-5-4Z' fill='%231d8a50'/%3E%3Ccircle cx='12' cy='14.5' r='2.1' fill='%23e03142'/%3E%3Ccircle cx='10.2' cy='16.5' r='1.7' fill='%23c92232'/%3E%3Ccircle cx='13.8' cy='16.5' r='1.7' fill='%23ff4d5e'/%3E%3Cpath d='M12 2l1.2 3.1 3.3.2-2.6 2.1.8 3.2-2.7-1.8-2.7 1.8.8-3.2L7.5 5.3l3.3-.2Z' fill='%23ffd166'/%3E%3C/svg%3E");
-  filter: drop-shadow(0 0 5px rgba(245, 190, 73, 0.45));
 }
 :root[data-surface="christmas"] .winbar-beta-chip {
   background: linear-gradient(135deg, #ffe394 0%, #e6a926 100%);
