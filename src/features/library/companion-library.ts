@@ -264,6 +264,7 @@ async function fillXboxAchievements(): Promise<void> {
         current.total_achievements === row.total_achievements &&
         current.user_xp === row.user_xp &&
         current.total_xp === row.total_xp &&
+        current.is_mythic === row.is_mythic &&
         current.progress_known === row.progress_known
       ) {
         continue;
