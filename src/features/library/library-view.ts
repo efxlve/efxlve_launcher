@@ -934,10 +934,13 @@ export function renderEpicItems(): string {
     // that shows Epic waits on that read.
     const onlyStore = singleStoreFilter();
     if (S.epicSyncing && (onlyStore === null || onlyStore === "epic")) {
+      // The Epic read is a long first pass. Name Epic only when it is the one
+      // store on screen; a mixed view gets the neutral library message.
+      const epicOnly = onlyStore === "epic";
       return `${activeChipsHtml}<div class="empty-state">
         <span class="spinner"></span>
-        <h3>${esc(t("lib.epicReading"))}</h3>
-        <p>${esc(S.epicBusyMsg || t("lib.epicReadingHint"))}</p>
+        <h3>${esc(epicOnly ? t("lib.epicReading") : t("lib.syncing"))}</h3>
+        ${epicOnly ? `<p>${esc(S.epicBusyMsg || t("lib.epicReadingHint"))}</p>` : ""}
       </div>`;
     }
     // Connected, read finished, and the account still reports nothing owned.
