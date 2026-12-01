@@ -258,6 +258,36 @@ fn title_game(title_id: u64) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// A Battle.net purchase the local map does not know (third-party titles such
+/// as The Outer Worlds 2 or Avowed). The account page still names it, so the
+/// library keeps it instead of dropping the row.
+fn unknown_title(title_id: u64, label: &str) -> Option<(String, String)> {
+    let name = clean_name(label);
+    if name.chars().count() < 2 {
+        return None;
+    }
+    let lower = name.to_lowercase();
+    if lower.starts_with("battle.net") || lower == "blizzard" || lower == "blizzard app" {
+        return None;
+    }
+    let id = slug(&name);
+    let id = if id.is_empty() { format!("bnet-{title_id}") } else { id };
+    Some((id, name))
+}
+
+/// `localizedGameName` carries trademark symbols and non-breaking spaces.
+fn clean_name(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '\u{a0}' => out.push(' '),
+            '®' | '™' | '©' => {}
+            other => out.push(other),
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn classic_game(name: &str) -> Option<(&'static str, &'static str)> {
     let folded = name.replace('\u{a0}', " ").to_lowercase();
     if folded.contains("lord of destruction") {
@@ -318,18 +348,23 @@ fn walk_account(value: &serde_json::Value, games: &mut Vec<(String, String)>, se
             }
         }
         serde_json::Value::Object(map) => {
+            let label = map.get("localizedGameName").and_then(|v| v.as_str()).unwrap_or("");
             if let Some(title_id) = json_u64(map.get("titleId")) {
-                if let Some((uid, name)) = title_game(title_id) {
-                    if seen.insert(uid.to_string()) {
-                        games.push((uid.to_string(), name.to_string()));
+                // A known title keeps its stable uid; anything else is still a
+                // purchase, so the page's own label names it.
+                let row = match title_game(title_id) {
+                    Some((uid, name)) => Some((uid.to_string(), name.to_string())),
+                    None => unknown_title(title_id, label),
+                };
+                if let Some((id, name)) = row {
+                    if seen.insert(id.clone()) {
+                        games.push((id, name));
                     }
                 }
-            }
-            if let Some(label) = map.get("localizedGameName").and_then(|v| v.as_str()) {
-                if let Some((uid, name)) = classic_game(label) {
-                    if seen.insert(uid.to_string()) {
-                        games.push((uid.to_string(), name.to_string()));
-                    }
+            } else if let Some((uid, name)) = classic_game(label) {
+                // Classic entries carry no titleId; their label is the only key.
+                if seen.insert(uid.to_string()) {
+                    games.push((uid.to_string(), name.to_string()));
                 }
             }
             for child in map.values() {
@@ -379,7 +414,10 @@ pub(crate) fn merged_games(installed: &[FoundGame]) -> Vec<FoundGame> {
         None => installed.iter().filter(|g| g.store == "battlenet").cloned().collect(),
     };
     for (id, name) in load_owned() {
-        if games.iter().any(|g| g.id == id) {
+        // An installed row from product.db may carry the same title under the
+        // client's uid, so the display name is a second key.
+        let key = slug(&name);
+        if games.iter().any(|g| g.id == id || slug(&g.name) == key) {
             continue;
         }
         games.push(FoundGame {
@@ -465,5 +503,34 @@ mod tests {
         assert!(games.iter().all(|(id, _)| id != "1"));
         let as_text = r#"{"gameAccounts":[{"titleId":"5730135"}]}"#;
         assert!(account_library(as_text).0.iter().any(|(id, _)| id == "wow"));
+    }
+
+    #[test]
+    fn a_purchase_the_map_does_not_know_is_kept_by_its_label() {
+        let text = r#"{"games":{"gameAccounts":[{"titleId":2082484075,"localizedGameName":"The Outer Worlds 2","gameAccountStatus":"Good"},{"titleId":2082484076,"localizedGameName":"The Outer Worlds 2"}]}}"#;
+        let (games, _) = account_library(text);
+        assert_eq!(games, vec![("the-outer-worlds-2".to_string(), "The Outer Worlds 2".to_string())]);
+    }
+
+    #[test]
+    fn an_unnamed_title_and_a_client_row_are_not_games() {
+        assert!(unknown_title(1, "").is_none());
+        assert!(unknown_title(1, "Battle.net").is_none());
+        assert!(unknown_title(1, "Blizzard").is_none());
+        assert_eq!(unknown_title(1, "Avowed").map(|row| row.0), Some("avowed".to_string()));
+    }
+
+    #[test]
+    fn localized_names_lose_trademark_symbols_and_non_breaking_spaces() {
+        assert_eq!(clean_name("Diablo®\u{a0}III"), "Diablo III");
+        assert_eq!(clean_name("  StarCraft®  II "), "StarCraft II");
+    }
+
+    #[test]
+    fn a_known_title_id_does_not_also_import_its_classic_label() {
+        let text = r#"{"games":{"gameAccounts":[{"titleId":5198665,"localizedGameName":"Diablo® II: Resurrected®"}]}}"#;
+        let (games, _) = account_library(text);
+        assert!(games.iter().any(|(id, _)| id == "osi"));
+        assert!(!games.iter().any(|(id, _)| id == "d2"));
     }
 }
