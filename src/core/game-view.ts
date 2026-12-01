@@ -111,10 +111,10 @@ export function listAchievementCell(appName: string): string {
   const done = achievementSetComplete(ach);
   if (ach?.supported && ach.total_achievements > 0) {
     const total = ach.total_achievements;
-    // A metadata-only row knows the list but not the player's progress. Show
-    // the set size instead of a false "0 / N".
+    // A metadata-only row knows the list but not the player's progress. Mark
+    // the missing half instead of showing the bare total as if it were progress.
     if (!known) {
-      return `<span class="lrow-ach">${achievementGlyph(appName, false)}<span class="tabular-nums">${total}</span></span>`;
+      return `<span class="lrow-ach">${achievementGlyph(appName, false)}<span class="tabular-nums">— / ${total}</span></span>`;
     }
     const unlocked = ach.user_unlocked;
     // Count, percentage and a thin track in one cell. Compact windows hide the
@@ -140,7 +140,9 @@ export function libraryCoverStats(appName: string): string {
   const known = ach?.progress_known !== false;
   const done = achievementSetComplete(ach);
   if (ach?.supported && ach.total_achievements > 0) {
-    const label = known ? `${ach.user_unlocked}/${ach.total_achievements}` : String(ach.total_achievements);
+    // Until the player's progress is known, keep the set size but show the
+    // missing half as a dash; a bare total read like a broken unlock count.
+    const label = known ? `${ach.user_unlocked}/${ach.total_achievements}` : `—/${ach.total_achievements}`;
     chips.push(
       `<span class="cover-stat${done ? " done" : ""}" data-cover-stat="ach">${icon("trophy", 12)}<span>${label}</span></span>`,
     );
