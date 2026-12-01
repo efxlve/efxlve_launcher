@@ -413,7 +413,7 @@ function renderAchList(data: AchievementsData): string {
     const glyph: IconName = kind === "base" ? "gamepad-2" : "package";
     const badge =
       kind === "base" && mythic
-        ? `<span class="ov-ach-mythic" title="${esc(t("ach.mythicComplete"))}">${icon("shield-check", 10)}${esc(t("ach.mythic"))}</span>`
+        ? `<span class="ov-ach-mythic" title="${esc(t("ach.mythicComplete"))}">${icon("trophy", 10)}${esc(t("ach.mythic"))}</span>`
         : "";
     return `<div class="ov-ach-group ${kind}">
       <div class="ov-ach-group-head">
@@ -452,7 +452,7 @@ function renderAchList(data: AchievementsData): string {
       <div class="ov-ach-count"><strong>${unlocked}</strong> / ${total}</div>
       <div class="ov-ach-bar"><span style="width:${pct}%"></span></div>
       <div class="ov-ach-pct">%${pct}</div>
-      ${mythic ? `<span class="ov-ach-mythic" title="${esc(t("ach.mythicComplete"))}">${icon("shield-check", 10)}${esc(t("ach.mythic"))}</span>` : ""}
+      ${mythic ? `<span class="ov-ach-mythic" title="${esc(t("ach.mythicComplete"))}">${icon("trophy", 10)}${esc(t("ach.mythic"))}</span>` : ""}
     </div>
     ${trackerSectionHtml(data)}
     <div class="ov-ach-filters">

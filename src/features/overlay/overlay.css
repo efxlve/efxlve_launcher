@@ -1435,22 +1435,25 @@ body.ov-ghost .ov-widget.is-pinned :is(button, input, select, textarea, a, label
   color: var(--text-2);
 }
 
-/* Xbox Mythic: the BaseGame set is complete; DLC does not count. */
+/* Xbox Mythic: the BaseGame set is complete; DLC does not count. It uses the
+   same white completed badge as a finished library set, so Xbox keeps no
+   special accent or shield here. */
 .ov-ach-mythic {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   padding: 1px 6px;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--accent-tint);
-  color: var(--accent);
+  background: #fff;
+  color: #000;
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: none;
   white-space: nowrap;
 }
+.ov-ach-mythic svg { color: #000; }
 
 .ov-ach-mini-list {
   display: flex;
