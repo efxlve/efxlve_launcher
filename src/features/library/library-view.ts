@@ -917,6 +917,17 @@ export function renderEpicItems(): string {
         `<button class="btn primary" data-act="quick-tab" data-tab="all">${t("lib.favEmptyCta")}</button>`,
       );
     }
+    // The Installed tab is a filter on the library, not an empty store: name
+    // the view and offer the way back to the whole library. It also wins over
+    // the Epic read message, which says nothing about installed games.
+    if (S.epicFilter === "installed") {
+      return `${activeChipsHtml}${emptyState(
+        "hard-drive",
+        t("lib.noInstalledTitle"),
+        t("lib.noInstalledHint"),
+        `<button class="btn primary" data-act="quick-tab" data-tab="all">${esc(t("lib.favEmptyCta"))}</button>`,
+      )}`;
+    }
     // The first read after connecting Epic fetches the owned list and a metadata
     // record for every game, which can take minutes on a large account. A plain
     // "No games found" during that pass reads as an empty library. Only a filter
@@ -928,16 +939,6 @@ export function renderEpicItems(): string {
         <h3>${esc(t("lib.epicReading"))}</h3>
         <p>${esc(S.epicBusyMsg || t("lib.epicReadingHint"))}</p>
       </div>`;
-    }
-    // The Installed tab is a filter on the library, not an empty store: name
-    // the view and offer the way back to the whole library.
-    if (S.epicFilter === "installed") {
-      return `${activeChipsHtml}${emptyState(
-        "hard-drive",
-        t("lib.noInstalledTitle"),
-        t("lib.noInstalledHint"),
-        `<button class="btn primary" data-act="quick-tab" data-tab="all">${esc(t("lib.favEmptyCta"))}</button>`,
-      )}`;
     }
     // Connected, read finished, and the account still reports nothing owned.
     // Naming the account makes a wrong or second Epic account easy to spot.
