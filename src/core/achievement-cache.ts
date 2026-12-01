@@ -18,11 +18,14 @@ import { ACH_SUMMARY_CACHE_KEY } from "./constants";
 import { S } from "./state";
 
 /**
- * Keep a full large library. Xbox answers totals without progress until the
- * paged pass, so a trimmed row means the cover starts at 0/N on every launch;
- * the rows are tiny and only written after a real answer.
+ * localStorage is a hard, per-origin quota (commonly about 5 MB, counted in
+ * UTF-16) and a failed write stores nothing at all. Keep the payload under a
+ * character budget instead of an arbitrary row count: a 10k-game library still
+ * fits, and the budget leaves room for the launcher's other keys. Xbox answers
+ * totals without progress until the paged pass, so a trimmed row makes the
+ * cover start at 0/N on every launch.
  */
-const CACHE_LIMIT = 3000;
+const CACHE_MAX_CHARS = 2_500_000;
 const SAVE_DELAY_MS = 1_200;
 
 /** Raw rows: the store answer before any local achievement edit. */
@@ -92,7 +95,6 @@ export function rememberAchievementSummary(
     progress_known: true,
   };
   S.cachedAchSummaries[appName] = applyAchievementEditsToSummary(appName, store[appName]);
-  trimRows(store);
   scheduleSave();
 }
 
@@ -155,15 +157,52 @@ export function clearEpicAchievementSummaryCache(): void {
   if (changed) scheduleSave();
 }
 
+/** Serialized size of one snapshot, in characters. */
+function snapshotSize(store: Record<string, EpicAchievementSummary>): number {
+  return JSON.stringify({ savedAt: 0, rows: store }).length;
+}
+
+/**
+ * Keeps the newest rows under the character budget. Object insertion order is
+ * the age order here; older rows are dropped first when the library is larger
+ * than localStorage can hold.
+ */
+function trimToBudget(
+  store: Record<string, EpicAchievementSummary>,
+  budget: number,
+): Record<string, EpicAchievementSummary> {
+  if (snapshotSize(store) <= budget) return store;
+  const kept = { ...store };
+  let keys = Object.keys(kept);
+  while (keys.length > 0 && snapshotSize(kept) > budget) {
+    // A tenth at a time keeps the repeated stringify count low.
+    const drop = Math.max(1, Math.ceil(keys.length / 10));
+    for (const key of keys.slice(0, drop)) delete kept[key];
+    keys = Object.keys(kept);
+  }
+  return kept;
+}
+
 export function flushAchievementSummaryCache(): void {
   if (!rows) return;
-  try {
-    localStorage.setItem(
-      ACH_SUMMARY_CACHE_KEY,
-      JSON.stringify({ savedAt: Date.now(), rows }),
-    );
-  } catch {
-    // Quota or private mode: the next session simply refetches.
+  // The budget is a best guess; the browser's real quota can be lower (private
+  // mode, other keys). On a rejected write, halve the snapshot and retry until
+  // it fits instead of leaving the previous snapshot stale forever.
+  let snapshot = trimToBudget(rows, CACHE_MAX_CHARS);
+  for (;;) {
+    try {
+      localStorage.setItem(
+        ACH_SUMMARY_CACHE_KEY,
+        JSON.stringify({ savedAt: Date.now(), rows: snapshot }),
+      );
+      return;
+    } catch {
+      const keys = Object.keys(snapshot);
+      if (keys.length === 0) return;
+      const drop = Math.max(1, Math.ceil(keys.length / 2));
+      snapshot = { ...snapshot };
+      for (const key of keys.slice(0, drop)) delete snapshot[key];
+    }
   }
 }
 
@@ -171,15 +210,6 @@ function ensureRows(): Record<string, EpicAchievementSummary> {
   if (!loadDone) loadCachedAchievementSummaries();
   if (!rows) rows = {};
   return rows;
-}
-
-function trimRows(store: Record<string, EpicAchievementSummary>): void {
-  const keys = Object.keys(store);
-  if (keys.length <= CACHE_LIMIT) return;
-  for (const key of keys.slice(0, keys.length - CACHE_LIMIT)) {
-    delete store[key];
-    delete S.cachedAchSummaries[key];
-  }
 }
 
 function scheduleSave(): void {

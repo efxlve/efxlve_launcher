@@ -95,6 +95,29 @@ describe("achievement summary cache", () => {
     expect(stored.rows["ea::599"]).toBeDefined();
   });
 
+  it("retries with fewer rows when the browser rejects the write", async () => {
+    const cache = await import("./achievement-cache");
+    cache.loadCachedAchievementSummaries();
+    for (let i = 0; i < 10; i++) {
+      cache.rememberAchievementSummary(`ea::${i}`, {
+        ...RAW,
+        app_name: `ea::${i}`,
+      });
+    }
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    setItem.mockImplementationOnce(() => {
+      throw new DOMException("quota", "QuotaExceededError");
+    });
+    try {
+      cache.flushAchievementSummaryCache();
+      const stored = JSON.parse(localStorage.getItem("ach-summary-cache-v2") ?? "{}");
+      expect(stored.rows["ea::9"]).toBeDefined();
+      expect(stored.rows["ea::0"]).toBeUndefined();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   it("drops Epic rows without touching the other stores", async () => {
     const cache = await import("./achievement-cache");
     const { S } = await import("./state");
