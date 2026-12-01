@@ -929,6 +929,16 @@ export function renderEpicItems(): string {
         <p>${esc(S.epicBusyMsg || t("lib.epicReadingHint"))}</p>
       </div>`;
     }
+    // The Installed tab is a filter on the library, not an empty store: name
+    // the view and offer the way back to the whole library.
+    if (S.epicFilter === "installed") {
+      return `${activeChipsHtml}${emptyState(
+        "hard-drive",
+        t("lib.noInstalledTitle"),
+        t("lib.noInstalledHint"),
+        `<button class="btn primary" data-act="quick-tab" data-tab="all">${esc(t("lib.favEmptyCta"))}</button>`,
+      )}`;
+    }
     // Connected, read finished, and the account still reports nothing owned.
     // Naming the account makes a wrong or second Epic account easy to spot.
     // Only an Epic-only filter is described by the Epic account.
