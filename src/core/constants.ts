@@ -224,6 +224,8 @@ export const STORE_STEAM_APP_IDS_KEY = "efxlve-store-steam-appids";
 export const STORE_DEFINITION_SOURCES_KEY = "efxlve-store-definition-sources";
 /** Library storefronts that stay visible. Missing means every store. */
 export const SOURCE_FILTER_KEY = "efxlve-source-filter-v2";
+/** Stores the filter already turned on once for a saved selection that predates them. */
+export const SOURCE_FILTER_INTRODUCED_KEY = "efxlve-source-filter-introduced";
 /** Canonical game title → library key of the store version the player picked. */
 export const PREFERRED_VERSION_KEY = "efxlve-preferred-version";
 /** Enter Full Screen Mode automatically when a controller connects. */

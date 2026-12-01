@@ -126,9 +126,11 @@ import {
   PINNED_COLLECTIONS_KEY,
   PREFERRED_VERSION_KEY,
   SOURCE_FILTER_KEY,
+  SOURCE_FILTER_INTRODUCED_KEY,
   LIB_PAGINATION_KEY,
   normalizeLibraryPageSize,
   loadStrSet,
+  saveStrSet,
   loadFolderSizes,
   loadTabSorts,
   saveTabSort,
@@ -144,26 +146,45 @@ import type { CriticData, ConnectedController, ControllerSupportStatus, DlQueueS
 
 const ALL_STORES: readonly GameSource[] = ["epic", "gog", "amazon", "steam", "ea", "ubisoft", "xbox", "battlenet", "riot", "custom"];
 
+/**
+ * Storefronts that joined the filter after it shipped. A saved selection
+ * predates them, so each is turned on once instead of hiding its library; from
+ * the next launch on, the player's own selection wins. A new store appends here.
+ */
+const INTRODUCED_STORES: readonly GameSource[] = ["amazon", "custom"];
+
+/** Every store is visible, so none needs the one-time introduction later. */
+function allStoresOn(): Set<GameSource> {
+  saveStrSet(SOURCE_FILTER_INTRODUCED_KEY, INTRODUCED_STORES);
+  return new Set(ALL_STORES);
+}
+
 /** Stores left on in the library filter. An empty or broken save means all of them. */
 function loadEnabledStores(): Set<GameSource> {
   try {
     const raw = localStorage.getItem(SOURCE_FILTER_KEY);
-    if (!raw) return new Set(ALL_STORES);
+    if (!raw) return allStoresOn();
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return new Set(ALL_STORES);
+    if (!Array.isArray(parsed)) return allStoresOn();
     const next = new Set<GameSource>();
     for (const item of parsed) {
       if (typeof item === "string" && (ALL_STORES as readonly string[]).includes(item)) {
         next.add(item as GameSource);
       }
     }
-    // Amazon Games joined the filter after it shipped: existing saves predate
-    // the store, so enable it once instead of hiding the new library.
-    next.add("amazon");
-    next.add("custom");
-    return next.size > 0 ? next : new Set(ALL_STORES);
+    if (next.size === 0) return allStoresOn();
+    const introduced = loadStrSet(SOURCE_FILTER_INTRODUCED_KEY);
+    const fresh = INTRODUCED_STORES.filter((id) => !introduced.has(id));
+    if (fresh.length > 0) {
+      for (const id of fresh) {
+        next.add(id);
+        introduced.add(id);
+      }
+      saveStrSet(SOURCE_FILTER_INTRODUCED_KEY, introduced);
+    }
+    return next;
   } catch {
-    return new Set(ALL_STORES);
+    return allStoresOn();
   }
 }
 
