@@ -79,6 +79,22 @@ describe("achievement summary cache", () => {
     expect(localStorage.getItem("ach-summary-cache-v2") ?? "").not.toContain("ea::43");
   });
 
+  it("keeps a full large library instead of trimming it to a few hundred rows", async () => {
+    const cache = await import("./achievement-cache");
+    cache.loadCachedAchievementSummaries();
+    for (let i = 0; i < 600; i++) {
+      cache.rememberAchievementSummary(`ea::${i}`, {
+        ...RAW,
+        app_name: `ea::${i}`,
+        user_unlocked: 0,
+      });
+    }
+    cache.flushAchievementSummaryCache();
+    const stored = JSON.parse(localStorage.getItem("ach-summary-cache-v2") ?? "{}");
+    expect(stored.rows["ea::0"]).toBeDefined();
+    expect(stored.rows["ea::599"]).toBeDefined();
+  });
+
   it("drops Epic rows without touching the other stores", async () => {
     const cache = await import("./achievement-cache");
     const { S } = await import("./state");

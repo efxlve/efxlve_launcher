@@ -17,8 +17,12 @@ import { applyAchievementEditsToSummary } from "./achievement-edits";
 import { ACH_SUMMARY_CACHE_KEY } from "./constants";
 import { S } from "./state";
 
-/** Enough for a large linked library; a cache miss only costs one idle pass. */
-const CACHE_LIMIT = 500;
+/**
+ * Keep a full large library. Xbox answers totals without progress until the
+ * paged pass, so a trimmed row means the cover starts at 0/N on every launch;
+ * the rows are tiny and only written after a real answer.
+ */
+const CACHE_LIMIT = 3000;
 const SAVE_DELAY_MS = 1_200;
 
 /** Raw rows: the store answer before any local achievement edit. */
