@@ -482,6 +482,15 @@ pub struct CompanionSyncReport {
     pub needs_login: bool,
 }
 
+/// True when the Battle.net owned list needs one account-page visit: the
+/// library refresh cannot read it without that page's web session, so the
+/// store tab opens it before the shop instead of showing stale games.
+#[tauri::command]
+pub fn companion_bnet_needs_import() -> bool {
+    accounts::is_linked("battlenet")
+        && battlenet::needs_import(std::time::Duration::from_secs(7 * 24 * 60 * 60))
+}
+
 /// Refreshes a linked account from its own service. Ubisoft and EA keep a
 /// refreshable session; the other stores are local-only and report what the
 /// disk scan found.

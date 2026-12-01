@@ -408,6 +408,20 @@ pub(crate) fn load_owned() -> Vec<(String, String)> {
         .collect()
 }
 
+/// True while the imported list is missing or older than `max_age`. The list
+/// comes from the account page, which needs a live web session, so the store
+/// tab visits that page once instead of keeping a list it cannot refresh.
+pub(crate) fn needs_import(max_age: std::time::Duration) -> bool {
+    cache_is_stale(&owned_cache_path(), max_age)
+}
+
+fn cache_is_stale(path: &Path, max_age: std::time::Duration) -> bool {
+    match std::fs::metadata(path).and_then(|meta| meta.modified()) {
+        Ok(modified) => modified.elapsed().map(|age| age > max_age).unwrap_or(true),
+        Err(_) => true,
+    }
+}
+
 pub(crate) fn merged_games(installed: &[FoundGame]) -> Vec<FoundGame> {
     let mut games = match db_path().and_then(|path| std::fs::read(path).ok()) {
         Some(bytes) => games_from_db(&bytes, installed),
@@ -532,5 +546,27 @@ mod tests {
         let (games, _) = account_library(text);
         assert!(games.iter().any(|(id, _)| id == "osi"));
         assert!(!games.iter().any(|(id, _)| id == "d2"));
+    }
+
+    #[test]
+    fn a_bought_third_party_title_arrives_with_the_known_ones() {
+        let text = r#"{"gameAccounts":[{"titleId":5272175,"localizedGameName":"Overwatch®","gameAccountStatus":"Good"},{"titleId":4280907,"localizedGameName":"The Outer Worlds 2","gameAccountStatus":null}]}"#;
+        let (games, _) = account_library(text);
+        assert_eq!(games.len(), 2);
+        assert!(games.iter().any(|(id, name)| id == "prometheus" && name == "Overwatch"));
+        assert!(games.iter().any(|(id, name)| id == "the-outer-worlds-2" && name == "The Outer Worlds 2"));
+    }
+
+    #[test]
+    fn a_missing_or_old_import_asks_for_the_account_page() {
+        let dir = std::env::temp_dir().join(format!("efxlve-bnet-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("owned.json");
+        assert!(cache_is_stale(&path, std::time::Duration::from_secs(60)), "no import yet");
+        std::fs::write(&path, b"[]").unwrap();
+        assert!(!cache_is_stale(&path, std::time::Duration::from_secs(3600)), "a fresh import is enough");
+        assert!(cache_is_stale(&path, std::time::Duration::from_secs(0)), "an old import is not");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

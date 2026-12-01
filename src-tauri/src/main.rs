@@ -2545,6 +2545,7 @@ fn main() {
             companion::companion_store_status,
             companion::companion_link,
             companion::companion_sync,
+            companion::companion_bnet_needs_import,
             companion::companion_unlink,
             companion::companion_resolve_covers,
             companion::companion_show_login,

@@ -91,6 +91,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `comet_prepare` | `cometPrepare({ ... })` | `src-tauri/src/comet/mod.rs` |
 | `companion_achievements` | `companionAchievements({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_achievements_summary` | `companionAchievementsSummary({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `companion_bnet_needs_import` | `companionBnetNeedsImport({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_game_action` | `companionGameAction({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_get_client_settings` | `companionGetClientSettings({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_hide_login` | `companionHideLogin({ ... })` | `src-tauri/src/companion/mod.rs` |

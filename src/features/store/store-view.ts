@@ -19,6 +19,7 @@ import { S } from "../../core/state";
 import { isOffline } from "../../core/offline";
 import { toast } from "../../core/toast";
 import { EPIC_STORE_URL, epicGetPlayerProfile, launchersStatus } from "../../epic";
+import { companionBnetNeedsImport } from "../../companion";
 import { t } from "../../i18n";
 import type { View } from "../../core/types";
 export interface StoreRect {
@@ -655,7 +656,12 @@ function armStoreLoadingGuard(store: string): void {
 
 export async function openStore(store: string = "epic"): Promise<void> {
   S.activeStore = store;
-  await openStoreUrl(storeUrlFor(store), "store", store);
+  // Battle.net owns its list on the account page, and that page is the only
+  // place it can be read from. A stale import opens it once; the page hands
+  // the list back and the tab returns to the shop.
+  const importBattleNet =
+    store === "battlenet" && !S.offlineMode && (await companionBnetNeedsImport().catch(() => false));
+  await openStoreUrl(importBattleNet ? BATTLENET_ACCOUNT_URL : storeUrlFor(store), "store", store);
 }
 
 /**

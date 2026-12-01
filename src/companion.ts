@@ -103,6 +103,12 @@ export const companionStoreStatus = () => invoke<CompanionStoreStatus[]>("compan
 export const companionSync = (store: CompanionStore) =>
   invoke<CompanionSyncReport>("companion_sync", { store });
 
+/**
+ * True when Battle.net has to revisit its account page before the shop is
+ * useful: that page is the only place its owned list can be read from.
+ */
+export const companionBnetNeedsImport = () => invoke<boolean>("companion_bnet_needs_import");
+
 /** One owned base game read straight from Ubisoft's Demux service. */
 export interface UbiDirectGame {
   productId: number;
