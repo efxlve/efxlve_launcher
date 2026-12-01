@@ -223,6 +223,20 @@ function toggleStoreExtension(id: "steamdb" | "augmented_steam"): void {
     .catch((e: unknown) => toast(String(e), "err"));
 }
 
+/**
+ * Battle.net owns its list on the account page, and that page is the only
+ * place it can be read from. Opening it imports the list; when the app has no
+ * web session left, the page asks for a sign-in first.
+ */
+function openBattleNetAccountPage(): void {
+  void invoke("companion_hide_login").catch(() => {});
+  S.activeStore = "battlenet";
+  pushNavHistory({ view: "store" });
+  void invoke("destroy_store_view")
+    .catch(() => {})
+    .then(() => openStoreUrl(BATTLENET_ACCOUNT_URL, "store"));
+}
+
 document.addEventListener("click", (e) => {
   const targetEl = e.target as HTMLElement;
 
@@ -1111,12 +1125,7 @@ document.addEventListener("click", (e) => {
         });
     } else {
       // The login page is used once; the tab itself stays a store page.
-      void invoke("companion_hide_login").catch(() => {});
-      S.activeStore = "battlenet";
-      pushNavHistory({ view: "store" });
-      void invoke("destroy_store_view")
-        .catch(() => {})
-        .then(() => openStoreUrl(BATTLENET_ACCOUNT_URL, "store"));
+      openBattleNetAccountPage();
     }
   } else if (act === "companion-link" && id) {
     const store = id as CompanionStore;
@@ -1145,6 +1154,11 @@ document.addEventListener("click", (e) => {
     void loadCompanionLibrary().then(() => {
       if (S.view === "settings" || S.view === "accounts") render();
     });
+    if (t.dataset.id === "battlenet") {
+      // A local scan cannot read Battle.net ownership: its account page is the
+      // only source, and it imports itself once that page is open.
+      openBattleNetAccountPage();
+    }
   } else if (act === "xbox-open-services") {
     // The player makes the change; the launcher never edits a privacy service.
     if (t.dataset.nid) dismissNotification(t.dataset.nid);
