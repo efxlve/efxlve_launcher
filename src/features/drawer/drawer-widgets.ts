@@ -1435,10 +1435,6 @@ export function renderAchievementSections(
 
   const allBase = allSource.filter((a) => a.is_base);
   const allDlc = allSource.filter((a) => !a.is_base);
-  const mythic =
-    s.appName.startsWith("xbox::") &&
-    allBase.length > 0 &&
-    allBase.every((item) => isAchievementUnlocked(item));
 
   const baseTotal = allBase.length;
   const baseUnlocked = allBase.filter((a) => isAchievementUnlocked(a)).length;
@@ -1459,7 +1455,6 @@ export function renderAchievementSections(
           <div class="ach-group-title">
             <span class="ach-group-icon">${icon("gamepad-2", 14)}</span>
             <span class="ach-group-heading">${i18nT("ach.baseGame")}</span>
-            ${mythic ? `<span class="ach-mythic-badge">${icon("shield-check", 10)}${i18nT("ach.mythic")}</span>` : ""}
             <span class="ach-group-badge ${baseUnlocked === baseTotal ? "complete" : ""}">${baseUnlocked}/${baseTotal} (%${basePct})</span>
           </div>
           ${baseXp > 0 ? `<div class="ach-group-xp">${baseXp} XP</div>` : ""}

@@ -392,9 +392,14 @@ export function refreshGameActionUi(appName: string): void {
   if (S.currentModalAppName === appName) openEpicModal(appName, false);
 }
 
-/** True when the game has the platinum trophy (100% achievements). */
+/**
+ * True when the game has the platinum trophy. Xbox has no platinum tier; a
+ * finished BaseGame set is its equivalent, so the same cup and completed state
+ * are used everywhere the app shows a completed set.
+ */
 export function isAppPlatinum(appName: string): boolean {
-  return Boolean(achSummaryOf(appName)?.is_platinum);
+  const summary = achSummaryOf(appName);
+  return Boolean(summary?.is_platinum || summary?.is_mythic);
 }
 
 /** Active download progress for a game, or null when not downloading. */
