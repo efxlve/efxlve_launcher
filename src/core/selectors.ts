@@ -711,6 +711,37 @@ function pickStoreMatch<T>(
   return best;
 }
 
+/** The fields a store-version row needs; `LibraryItem` satisfies it. */
+export type StoreCopy = Pick<LibraryItem, "key" | "source" | "title" | "installed" | "version" | "installPath">;
+
+/**
+ * Every linked-client copy of one title, the open copy first. One title can be
+ * owned twice (Battle.net and Xbox cross-buy), and the game page has to offer
+ * both instead of collapsing them into the best match.
+ */
+export function companionCopiesOf(copies: StoreCopy[], currentTitle: string, currentKey: string): StoreCopy[] {
+  const canon = canonicalGameTitle(currentTitle);
+  if (!canon) return [];
+  const family = productFamily(currentTitle);
+  const sameFamily = copies.filter(
+    (copy) => canonicalGameTitle(copy.title) === canon && productFamily(copy.title) === family,
+  );
+  const pool = sameFamily.length > 0 ? sameFamily : copies.filter((copy) => canonicalGameTitle(copy.title) === canon);
+  const seen = new Set<string>();
+  const rows: StoreCopy[] = [];
+  const ordered = [...pool].sort(
+    (a, b) => Number(b.key === currentKey) - Number(a.key === currentKey),
+  );
+  for (const copy of ordered) {
+    // One row per store: a second copy from the same client is the same
+    // purchase (or an edition label the launcher should not repeat).
+    if (seen.has(copy.source)) continue;
+    seen.add(copy.source);
+    rows.push(copy);
+  }
+  return rows;
+}
+
 /** Finds all available store versions (e.g. Epic and GOG) of a given game. */
 export function gameVersionsOf(appNameOrTitle: string): GameVersion[] {
   const current = summaryOf(appNameOrTitle);
@@ -763,19 +794,17 @@ export function gameVersionsOf(appNameOrTitle: string): GameVersion[] {
   // installed backend for that purchase, not a second purchase. Ubisoft, Xbox,
   // Battle.net and Riot copies stay selectable because the player can own and
   // install the same title there independently.
-  const companionMatch = pickStoreMatch(S.companionSummaries, (g) => g.title, (g) => g.installed, title);
-  const delegatedEa =
-    companionMatch?.source === "ea" &&
-    versions.length > 0 &&
-    !isCompanionKey(appNameOrTitle);
-  if (companionMatch && !delegatedEa) {
+  const primaryOwned = versions.length > 0;
+  for (const copy of companionCopiesOf(S.companionSummaries, title, appNameOrTitle)) {
+    const delegatedEa = copy.source === "ea" && primaryOwned && !isCompanionKey(appNameOrTitle);
+    if (delegatedEa) continue;
     versions.push({
-      source: companionMatch.source,
-      appName: companionMatch.key,
-      title: companionMatch.title,
-      installed: companionMatch.installed,
-      version: companionMatch.version,
-      installPath: companionMatch.installPath || null,
+      source: copy.source,
+      appName: copy.key,
+      title: copy.title,
+      installed: copy.installed,
+      version: copy.version,
+      installPath: copy.installPath || null,
     });
   }
 
