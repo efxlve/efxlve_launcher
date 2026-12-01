@@ -55,4 +55,36 @@ describe("christmas theme stage", () => {
     syncChristmasTheme();
     expect(stage.classList.contains("is-native-webview")).toBe(false);
   });
+
+  it("ignores taskbar minimize sizes and restores canvas resolution immediately without stretch", () => {
+    const origW = window.innerWidth;
+    const origH = window.innerHeight;
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true });
+      Object.defineProperty(window, "innerHeight", { value: 720, configurable: true });
+      applySurface("christmas", false);
+      const stage = document.getElementById("xmas-stage")!;
+      const canvas = stage.querySelector<HTMLCanvasElement>("#xmas-snow-canvas")!;
+      const beforeW = canvas.width;
+      const beforeH = canvas.height;
+      expect(stage.classList.contains("is-minimized")).toBe(false);
+
+      Object.defineProperty(window, "innerWidth", { value: 160, configurable: true });
+      Object.defineProperty(window, "innerHeight", { value: 28, configurable: true });
+      window.dispatchEvent(new Event("resize"));
+      expect(stage.classList.contains("is-minimized")).toBe(true);
+      expect(canvas.width).toBe(beforeW);
+      expect(canvas.height).toBe(beforeH);
+
+      Object.defineProperty(window, "innerWidth", { value: 1920, configurable: true });
+      Object.defineProperty(window, "innerHeight", { value: 1080, configurable: true });
+      window.dispatchEvent(new Event("resize"));
+      expect(stage.classList.contains("is-minimized")).toBe(false);
+      expect(canvas.width).toBeGreaterThanOrEqual(1920);
+      expect(canvas.height).toBeGreaterThanOrEqual(1080);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: origW, configurable: true });
+      Object.defineProperty(window, "innerHeight", { value: origH, configurable: true });
+    }
+  });
 });

@@ -17,6 +17,8 @@ import { SURFACE_APPLIED_EVENT } from "../../core/themes";
 const STAGE_ID = "xmas-stage";
 const CANVAS_ID = "xmas-snow-canvas";
 const CHRISTMAS_SURFACE = "christmas";
+const MIN_VIEWPORT_WIDTH = 200;
+const MIN_VIEWPORT_HEIGHT = 120;
 
 const BULB_PALETTE = [
   { core: "#ffd166", halo: "#ffd166" }, // Warm candle gold
@@ -60,6 +62,7 @@ let lastTs = 0;
 let windClock = 0;
 let viewWidth = 0;
 let viewHeight = 0;
+let garlandWidth = 0;
 let resizeTimer = 0;
 /** A fast wheel burst needs the raster budget for new scroll tiles. */
 let scrollUntil = 0;
@@ -87,12 +90,17 @@ function isNativeWebviewCovering(): boolean {
   return S.view === "store" || S.view === "music" || S.view === "discord";
 }
 
+function isViewportMinimized(): boolean {
+  return window.innerWidth < MIN_VIEWPORT_WIDTH || window.innerHeight < MIN_VIEWPORT_HEIGHT;
+}
+
 function shouldAnimate(): boolean {
   return (
     stageEl !== null &&
     isChristmasActive() &&
     !isReducedEffects() &&
     !isNativeWebviewCovering() &&
+    !isViewportMinimized() &&
     document.visibilityState === "visible"
   );
 }
@@ -294,7 +302,52 @@ function drawSparkle(context: CanvasRenderingContext2D, s: SparkleGlint, alpha: 
   context.fill();
 }
 
+/**
+ * Keeps the canvas backing buffer 1:1 with the current viewport so restoring
+ * from the Windows taskbar or snapping windows never stretches a tiny stale
+ * buffer across `width: 100%; height: 100%` into vertical blur streaks.
+ */
+function syncCanvasResolution(forceReseed = false): boolean {
+  if (!stageEl || !canvasEl || !garlandEl) return false;
+  if (isViewportMinimized()) {
+    stageEl.classList.add("is-minimized");
+    stopSnowLoop();
+    return false;
+  }
+
+  stageEl.classList.remove("is-minimized");
+
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const backingW = Math.round(width * dpr);
+  const backingH = Math.round(height * dpr);
+  const sizeJump = Math.abs(width - viewWidth) > 40 || Math.abs(height - viewHeight) > 40;
+  const bitmapChanged = canvasEl.width !== backingW || canvasEl.height !== backingH;
+
+  if (bitmapChanged || viewWidth !== width || viewHeight !== height) {
+    viewWidth = width;
+    viewHeight = height;
+    canvasEl.width = backingW;
+    canvasEl.height = backingH;
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  const garlandStale = garlandWidth === 0 || Math.abs(width - garlandWidth) > 32;
+  if (forceReseed || garlandStale) {
+    garlandWidth = width;
+    garlandEl.innerHTML = buildGarlandSvg(width);
+  }
+
+  if (forceReseed || sizeJump || particles.length === 0) {
+    seedParticles(width, height);
+  }
+
+  return true;
+}
+
 function paintSnowFrame(dt: number): void {
+  if (!syncCanvasResolution()) return;
   if (!ctx || !canvasEl) return;
   const context = ctx;
   const width = viewWidth;
@@ -377,35 +430,38 @@ function stopSnowLoop(): void {
 }
 
 /* ------------------------------------------------------------------ */
-/* Resize, Scroll Budget & Lifecycle                                   */
+/* Resize, Restore, Scroll Budget & Lifecycle                          */
 /* ------------------------------------------------------------------ */
 
-function resizeStage(): void {
-  if (!canvasEl || !garlandEl) return;
-  const width = window.innerWidth || 1280;
-  const height = window.innerHeight || 720;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-
-  viewWidth = width;
-  viewHeight = height;
-
-  canvasEl.width = Math.round(width * dpr);
-  canvasEl.height = Math.round(height * dpr);
-  if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  garlandEl.innerHTML = buildGarlandSvg(width);
-  seedParticles(width, height);
+function refreshStageSurface(forceReseed = false): void {
+  if (!syncCanvasResolution(forceReseed)) return;
   paintSnowFrame(0);
+  if (shouldAnimate()) startSnowLoop();
 }
 
 function handleResize(): void {
   window.clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(resizeStage, 110);
+  if (isViewportMinimized()) {
+    stageEl?.classList.add("is-minimized");
+    stopSnowLoop();
+    return;
+  }
+  const wasMinimized = stageEl?.classList.contains("is-minimized") ?? false;
+  const largeDelta =
+    Math.abs(window.innerWidth - viewWidth) > 40 || Math.abs(window.innerHeight - viewHeight) > 40;
+  refreshStageSurface(wasMinimized);
+  if (!wasMinimized && !largeDelta) {
+    resizeTimer = window.setTimeout(() => refreshStageSurface(true), 120);
+  }
 }
 
-function handleVisibilityChange(): void {
-  if (shouldAnimate()) startSnowLoop();
-  else stopSnowLoop();
+function handleWindowStateChange(): void {
+  if (isViewportMinimized() || document.visibilityState !== "visible") {
+    if (isViewportMinimized()) stageEl?.classList.add("is-minimized");
+    stopSnowLoop();
+    return;
+  }
+  refreshStageSurface(stageEl?.classList.contains("is-minimized") ?? false);
 }
 
 /** Wheel fires before the scroll commits, so the stage is already holding on
@@ -447,12 +503,13 @@ function mountStage(): void {
     ctx = null;
   }
 
-  resizeStage();
+  refreshStageSurface(true);
 
   window.addEventListener("resize", handleResize, { passive: true });
+  window.addEventListener("focus", handleWindowStateChange, { passive: true });
   window.addEventListener("wheel", markScrollActivity, { passive: true, capture: true });
   document.addEventListener("scroll", markScrollActivity, { passive: true, capture: true });
-  document.addEventListener("visibilitychange", handleVisibilityChange);
+  document.addEventListener("visibilitychange", handleWindowStateChange);
 }
 
 function unmountStage(): void {
@@ -460,10 +517,14 @@ function unmountStage(): void {
   window.clearTimeout(resizeTimer);
   window.clearTimeout(scrollIdleTimer);
   scrollUntil = 0;
+  viewWidth = 0;
+  viewHeight = 0;
+  garlandWidth = 0;
   window.removeEventListener("resize", handleResize);
+  window.removeEventListener("focus", handleWindowStateChange);
   window.removeEventListener("wheel", markScrollActivity, { capture: true });
   document.removeEventListener("scroll", markScrollActivity, { capture: true });
-  document.removeEventListener("visibilitychange", handleVisibilityChange);
+  document.removeEventListener("visibilitychange", handleWindowStateChange);
   stageEl?.remove();
   stageEl = null;
   garlandEl = null;
@@ -486,10 +547,10 @@ export function syncChristmasTheme(): void {
   stageEl.classList.toggle("is-native-webview", isNativeWebviewCovering());
 
   if (shouldAnimate()) {
-    startSnowLoop();
+    refreshStageSurface(false);
   } else {
     stopSnowLoop();
-    if (!isNativeWebviewCovering()) paintSnowFrame(0);
+    if (!isNativeWebviewCovering() && !isViewportMinimized()) paintSnowFrame(0);
   }
 }
 

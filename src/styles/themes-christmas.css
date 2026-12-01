@@ -543,7 +543,8 @@
      re-composite it frame by frame with the page underneath. */
   will-change: transform;
 }
-#xmas-stage.is-native-webview {
+#xmas-stage.is-native-webview,
+#xmas-stage.is-minimized {
   display: none;
 }
 body.capturing-profile-screenshot #xmas-stage {
