@@ -30,6 +30,36 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
+    version: "0.1.83",
+    date: "2026-12-01",
+    added: [
+      {
+        en: "Xbox Store games you own show up in the library before you install them, with cover art and their store page, and the Xbox rescan finds a new purchase without a restart.",
+        tr: "Sahip olduğunuz Xbox Store oyunları kurulmadan önce kapak görseli ve mağaza sayfasıyla kütüphanede görünüyor; Xbox yeniden taraması yeni satın alımı yeniden başlatmadan buluyor.",
+      },
+    ],
+    improved: [
+      {
+        en: "The launcher wears the stack mark as its app and window icon, and the Christmas theme keeps its snowfall and top lights with a cleaner screen.",
+        tr: "Başlatıcı uygulama ve pencere simgesi olarak yığın işaretini kullanıyor; Noel teması daha temiz bir ekranla kar yağışını ve üst ışıkları koruyor.",
+      },
+    ],
+    fixed: [
+      {
+        en: "Battle.net games sold under a title the launcher did not know now import, and the rescan button refreshes the list.",
+        tr: "Başlatıcının tanımadığı bir adla satılan Battle.net oyunları artık içe aktarılıyor ve yeniden tarama düğmesi listeyi yeniliyor.",
+      },
+      {
+        en: "An empty library names the store you filtered, an empty installed view explains itself, and the store filter survives a restart.",
+        tr: "Boş kütüphane filtrelediğiniz mağazanın adını söylüyor, boş kurulu görünümü kendini açıklıyor ve mağaza filtresi yeniden başlatmadan sonra korunuyor.",
+      },
+      {
+        en: "A game owned in more than one linked client offers every copy in the version selector.",
+        tr: "Birden fazla bağlı istemcide sahip olunan oyun sürüm seçicide her kopyayı sunuyor.",
+      },
+    ],
+  },
+  {
     version: "0.1.82",
     date: "2026-12-01",
     added: [
