@@ -1741,6 +1741,8 @@
   "lib.epicReadingHint": "Se están obteniendo la lista de juegos propios y una portada para cada juego. Una cuenta grande puede tardar unos minutos; los juegos aparecerán aquí al terminar.",
   "lib.epicEmptyTitle": "No hay juegos en esta cuenta de Epic",
   "lib.epicEmptyHint": "La cuenta conectada ({name}) no informa de juegos propios. Si tus juegos están en otra cuenta de Epic, abre Cuentas y cambia; si no, actualiza la biblioteca.",
+  "lib.storeEmptyTitle": "No hay juegos de {store} en tu biblioteca",
+  "lib.storeEmptyHint": "Todavía no hay nada de {store} en la biblioteca. Conéctalo desde Cuentas o actualiza la biblioteca si ya está conectado.",
   "col.editTitle": "Editar colección",
   "col.newTitle": "Crear colección nueva",
   "col.selectedCount": "{count} seleccionados",

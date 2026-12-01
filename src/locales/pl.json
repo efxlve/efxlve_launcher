@@ -1741,6 +1741,8 @@
   "lib.epicReadingHint": "Pobierana jest lista posiadanych gier i okładka każdej gry. Duże konto może zająć kilka minut; gry pojawią się tutaj po zakończeniu.",
   "lib.epicEmptyTitle": "Brak gier na tym koncie Epic",
   "lib.epicEmptyHint": "Połączone konto ({name}) nie zgłasza posiadanych gier. Jeśli gry są na innym koncie Epic, otwórz Konta i przełącz; w przeciwnym razie odśwież bibliotekę.",
+  "lib.storeEmptyTitle": "Brak gier {store} w bibliotece",
+  "lib.storeEmptyHint": "Niczego od {store} nie ma jeszcze w bibliotece. Połącz go w Kontach lub odśwież bibliotekę, jeśli jest już połączony.",
   "col.editTitle": "Edytuj kolekcję",
   "col.newTitle": "Utwórz nową kolekcję",
   "col.selectedCount": "Wybrano {count}",

@@ -1741,6 +1741,8 @@
   "lib.epicReadingHint": "보유 게임 목록과 각 게임의 커버를 가져오고 있습니다. 계정이 크면 몇 분 걸릴 수 있으며, 끝나면 여기에 게임이 나타납니다.",
   "lib.epicEmptyTitle": "이 Epic 계정에 게임이 없습니다",
   "lib.epicEmptyHint": "연결된 계정({name})이 보유 게임을 보고하지 않습니다. 게임이 다른 Epic 계정에 있다면 계정을 열어 전환하고, 아니면 라이브러리를 새로 고치세요.",
+  "lib.storeEmptyTitle": "라이브러리에 {store} 게임이 없습니다",
+  "lib.storeEmptyHint": "아직 라이브러리에 {store} 게임이 없습니다. 계정에서 연결하거나, 이미 연결되어 있다면 라이브러리를 새로 고치세요.",
   "col.editTitle": "컬렉션 편집",
   "col.newTitle": "새 컬렉션 만들기",
   "col.selectedCount": "{count}개 선택됨",

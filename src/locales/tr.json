@@ -1879,6 +1879,8 @@
   "lib.epicReadingHint": "Sahip olduğun oyunların listesi ve her oyunun kapağı getiriliyor. Büyük bir hesapta bu birkaç dakika sürebilir; oyunlar bitince burada görünür.",
   "lib.epicEmptyTitle": "Bu Epic hesabında oyun yok",
   "lib.epicEmptyHint": "Bağlı hesap ({name}) sahip olunan oyun bildirmiyor. Oyunların başka bir Epic hesabındaysa Hesaplar'ı açıp geçiş yap; değilse kütüphaneyi yenile.",
+  "lib.storeEmptyTitle": "{store} oyunu kütüphanede yok",
+  "lib.storeEmptyHint": "{store} kütüphaneye henüz aktarılmadı. Hesaplar'dan bağla; zaten bağlıysa kütüphaneyi yenile.",
   "col.editTitle": "Koleksiyonu Düzenle",
   "col.newTitle": "Yeni Koleksiyon Oluştur",
   "col.selectedCount": "{count} Seçildi",

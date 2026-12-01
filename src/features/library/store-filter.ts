@@ -75,6 +75,35 @@ function storeName(id: GameSource, short: boolean): string {
   }
 }
 
+/**
+ * Product name for a sentence that already says "games" ("No {store} games").
+ * The menu names would read "No Amazon Games games".
+ */
+export function storeShortName(id: GameSource): string {
+  switch (id) {
+    case "epic": return "Epic";
+    case "gog": return t("source.gog");
+    case "amazon": return "Amazon";
+    case "steam": return t("source.steam");
+    case "ea": return "EA";
+    case "ubisoft": return "Ubisoft";
+    case "xbox": return "Xbox";
+    case "battlenet": return "Battle.net";
+    case "riot": return "Riot";
+    case "custom": return t("customGames.storeLabel");
+  }
+}
+
+/**
+ * The one storefront the visible library covers, or null when it mixes several
+ * stores. Empty-state copy uses it so a Battle.net filter never explains an
+ * Epic account. A single available store counts as on even in "All Stores".
+ */
+export function singleStoreFilter(): GameSource | null {
+  const on = availableStores().filter((id) => S.enabledStores.has(id));
+  return on.length === 1 ? on[0] : null;
+}
+
 /** Tooltip describing the current storefront filter state. */
 export function storeFilterTooltip(): string {
   const available = availableStores();

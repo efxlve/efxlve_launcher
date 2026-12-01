@@ -1741,6 +1741,8 @@
   "lib.epicReadingHint": "Sono in arrivo l'elenco dei giochi posseduti e una copertina per ogni gioco. Un account grande può richiedere qualche minuto; i giochi compariranno qui al termine.",
   "lib.epicEmptyTitle": "Nessun gioco in questo account Epic",
   "lib.epicEmptyHint": "L'account connesso ({name}) non segnala giochi posseduti. Se i tuoi giochi sono su un altro account Epic, apri Account e cambia; altrimenti aggiorna la libreria.",
+  "lib.storeEmptyTitle": "Nessun gioco {store} nella tua libreria",
+  "lib.storeEmptyHint": "Non c'è ancora nulla di {store} nella libreria. Collegalo da Account o aggiorna la libreria se è già collegato.",
   "col.editTitle": "Modifica collezione",
   "col.newTitle": "Crea una nuova collezione",
   "col.selectedCount": "{count} selezionati",

@@ -34,7 +34,7 @@ import type { GameSource } from "../../core/types";
 import { t } from "../../i18n";
 import { sharedSummaries } from "./shared-library";
 import { steamAppOsList } from "./steam-library";
-import { allStoresMenuCount, enabledStoreKey, pickShownCopy, storeFilterLabel, storeFilterMenuHtml, storeFilterRowOn, storeFilterButtonContent, storeFilterTooltip } from "./store-filter";
+import { allStoresMenuCount, enabledStoreKey, pickShownCopy, singleStoreFilter, storeFilterLabel, storeFilterMenuHtml, storeFilterRowOn, storeFilterButtonContent, storeFilterTooltip, storeShortName } from "./store-filter";
 import { coverSizeMenuHtml, listDensityMenuHtml, syncDensityMenu } from "./library-options";
 import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, renderActiveFilterChips, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
@@ -919,8 +919,10 @@ export function renderEpicItems(): string {
     }
     // The first read after connecting Epic fetches the owned list and a metadata
     // record for every game, which can take minutes on a large account. A plain
-    // "No games found" during that pass reads as an empty library.
-    if (S.epicSyncing) {
+    // "No games found" during that pass reads as an empty library. Only a filter
+    // that shows Epic waits on that read.
+    const onlyStore = singleStoreFilter();
+    if (S.epicSyncing && (onlyStore === null || onlyStore === "epic")) {
       return `${activeChipsHtml}<div class="empty-state">
         <span class="spinner"></span>
         <h3>${esc(t("lib.epicReading"))}</h3>
@@ -929,11 +931,25 @@ export function renderEpicItems(): string {
     }
     // Connected, read finished, and the account still reports nothing owned.
     // Naming the account makes a wrong or second Epic account easy to spot.
-    if (S.epicAccount && S.epicLibraryRead && !S.epicSyncNote) {
+    // Only an Epic-only filter is described by the Epic account.
+    if (onlyStore === "epic" && S.epicAccount && S.epicLibraryRead && !S.epicSyncNote) {
       return `${activeChipsHtml}${emptyState(
         "user",
         esc(t("lib.epicEmptyTitle")),
         t("lib.epicEmptyHint", { name: esc(S.epicAccount) }),
+        `<button class="btn primary" data-act="epic-refresh">${icon("refresh", 14)} ${esc(t("lib.refreshTip"))}</button>
+         <button class="btn ghost" data-view="accounts">${esc(t("accounts.title"))}</button>`,
+      )}`;
+    }
+    // A single-store filter names that store. Someone looking at Battle.net
+    // must not be told that their Epic account has no games. Custom games keep
+    // their own add/import actions below.
+    if (onlyStore && onlyStore !== "custom") {
+      const store = esc(storeShortName(onlyStore));
+      return `${activeChipsHtml}${emptyState(
+        "store",
+        t("lib.storeEmptyTitle", { store }),
+        t("lib.storeEmptyHint", { store }),
         `<button class="btn primary" data-act="epic-refresh">${icon("refresh", 14)} ${esc(t("lib.refreshTip"))}</button>
          <button class="btn ghost" data-view="accounts">${esc(t("accounts.title"))}</button>`,
       )}`;

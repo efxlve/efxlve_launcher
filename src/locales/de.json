@@ -1741,6 +1741,8 @@
   "lib.epicReadingHint": "Die Liste der eigenen Spiele und ein Cover für jedes Spiel werden geladen. Bei einem großen Konto kann das einige Minuten dauern; danach erscheinen die Spiele hier.",
   "lib.epicEmptyTitle": "Keine Spiele in diesem Epic-Konto",
   "lib.epicEmptyHint": "Das verbundene Konto ({name}) meldet keine eigenen Spiele. Liegen deine Spiele auf einem anderen Epic-Konto, öffne Konten und wechsle; andernfalls aktualisiere die Bibliothek.",
+  "lib.storeEmptyTitle": "Keine {store}-Spiele in deiner Bibliothek",
+  "lib.storeEmptyHint": "Von {store} ist noch nichts in der Bibliothek. Verbinde den Store unter Konten oder aktualisiere die Bibliothek, wenn er bereits verbunden ist.",
   "col.editTitle": "Sammlung bearbeiten",
   "col.newTitle": "Neue Sammlung erstellen",
   "col.selectedCount": "{count} ausgewählt",
