@@ -18,11 +18,17 @@ if (!version || !out) {
 const src = readFileSync("src/features/changelog/changelog-view.ts", "utf8");
 const start = src.indexOf(`version: "${version}"`);
 if (start < 0) throw new Error(`version ${version} not found in the changelog`);
-const next = src.indexOf('version: "', start + 1);
-const block = src.slice(start, next < 0 ? undefined : next);
+// The last release has no next `version:` line; stop at the array close instead
+// of sweeping the render code below it into the section scan.
+const nextVersion = src.indexOf('version: "', start + 1);
+const dataEnd = src.indexOf("\n];", start);
+const end = nextVersion >= 0 && (dataEnd < 0 || nextVersion < dataEnd) ? nextVersion : dataEnd;
+const block = src.slice(start, end < 0 ? undefined : end);
 
+// Changelog entries store locale keys; the release body is the English text.
+const en = JSON.parse(readFileSync("src/locales/en.json", "utf8"));
 const enStrings = (part) =>
-  [...part.matchAll(/\ben:\s*("(?:[^"\\]|\\.)*")/g)].map((match) => JSON.parse(match[1]));
+  [...part.matchAll(/"([^"]+)"/g)].map((match) => en[match[1]]).filter(Boolean);
 
 const keys = ["items", "added", "improved", "fixed"];
 const section = (key) => {

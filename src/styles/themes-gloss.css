@@ -48,11 +48,6 @@
   background: var(--aero-gloss-hover);
   border-color: #4aa6e6;
 }
-:root[data-surface="gloss"] .winbar-beta-chip {
-  background: var(--aero-gloss-blue);
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(0, 45, 95, 0.4);
-}
 
 /* Sidebar and header: clear glass, so the sky reads through the chrome. */
 :root[data-surface="gloss"] #sidebar {

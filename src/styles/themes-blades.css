@@ -19,17 +19,11 @@
   border-left: 1px solid rgba(155, 212, 74, 0.16);
 }
 
-/* Window bar: 360 header blade with specular highlight and glossy beta pill */
+/* Window bar: 360 header blade with specular highlight */
 :root[data-surface="blades"] #winbar {
   background: linear-gradient(180deg, rgba(22, 54, 30, 0.95) 0%, rgba(12, 32, 16, 0.92) 50%, rgba(8, 20, 10, 0.95) 100%);
   border-bottom: 1px solid rgba(155, 212, 74, 0.22);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
-}
-:root[data-surface="blades"] .winbar-beta-chip {
-  background: var(--x360-gloss);
-  color: var(--on-accent);
-  font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 8px rgba(155, 212, 74, 0.35);
 }
 :root[data-surface="blades"] .winbar-btn:hover {
   background: rgba(155, 212, 74, 0.15);

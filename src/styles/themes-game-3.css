@@ -42,14 +42,6 @@
   background: linear-gradient(180deg, #152419 0%, #0d1a11 100%);
   border-bottom: 1px solid rgba(234, 179, 8, 0.24);
 }
-:root[data-surface="homestead"] .winbar-beta-chip {
-  background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
-  color: #1a0f02;
-  font-weight: 800;
-  border: 1px solid #facc15;
-  box-shadow: 0 0 8px rgba(234, 179, 8, 0.4);
-  border-radius: 4px;
-}
 :root[data-surface="homestead"] .winbar-btn:hover {
   background: rgba(234, 179, 8, 0.14);
   color: #facc15;

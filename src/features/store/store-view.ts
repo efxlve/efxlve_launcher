@@ -96,7 +96,6 @@ export const COVERING_ROOT_IDS = [
   "share-modal-root",
   "changelog-root",
   "feedback-root",
-  "beta-notice-root",
 ] as const;
 
 /**

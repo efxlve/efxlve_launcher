@@ -46,14 +46,6 @@
   background: #07080a;
   border-bottom: 1px solid rgba(252, 238, 10, 0.22);
 }
-:root[data-surface="neongrid"] .winbar-beta-chip {
-  background: #fcee0a;
-  color: #000000;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  border-radius: 2px;
-  box-shadow: 0 0 10px rgba(252, 238, 10, 0.4);
-}
 :root[data-surface="neongrid"] .winbar-btn:hover {
   background: rgba(252, 238, 10, 0.12);
   color: #fcee0a;
@@ -634,14 +626,6 @@ html[data-game-scene="on"][data-surface] .col-gallery {
 :root[data-surface="quarantine"] #winbar {
   background: #07090e;
   border-bottom: 1px solid rgba(220, 38, 38, 0.25);
-}
-:root[data-surface="quarantine"] .winbar-beta-chip {
-  background: #dc2626;
-  color: #ffffff;
-  font-weight: 800;
-  border-radius: 2px;
-  box-shadow: 0 0 10px rgba(220, 38, 38, 0.5);
-  letter-spacing: 0.5px;
 }
 :root[data-surface="quarantine"] .winbar-btn:hover {
   background: rgba(220, 38, 38, 0.14);

@@ -97,21 +97,12 @@
   color: #fbf7ef;
   text-shadow: 0 1px 6px rgba(245, 190, 73, 0.25);
 }
-:root[data-surface="christmas"] .winbar-beta-chip {
-  background: linear-gradient(135deg, #ffe394 0%, #e6a926 100%);
-  color: #1b1002;
-  font-weight: 800;
-  border: 1px solid rgba(255, 240, 190, 0.7);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 10px rgba(245, 190, 73, 0.4);
-}
-:root[data-surface="christmas"] .winbar-version-pill,
-:root[data-surface="christmas"] .winbar-info-btn {
+:root[data-surface="christmas"] .winbar-version-pill {
   background: rgba(16, 40, 29, 0.88);
   border-color: rgba(245, 190, 73, 0.28);
   color: #e4efe8;
 }
-:root[data-surface="christmas"] .winbar-version-pill:hover,
-:root[data-surface="christmas"] .winbar-info-btn:hover {
+:root[data-surface="christmas"] .winbar-version-pill:hover {
   background: rgba(26, 58, 42, 0.94);
   border-color: rgba(245, 190, 73, 0.62);
   color: #ffe394;

@@ -69,5 +69,17 @@ if (missingFromCode.length) {
   }
 }
 
+// Changelog entries name their locale keys dynamically, so the literal t("key")
+// scan above cannot see them. Check every changelog.* key in the view here.
+const changelogView = readFileSync(join("src", "features", "changelog", "changelog-view.ts"), "utf8");
+const changelogKeys = new Set(
+  [...changelogView.matchAll(/"(changelog\.[^"]+)"/g)].map((match) => match[1]),
+);
+for (const key of changelogKeys) {
+  if (enSet.has(key)) continue;
+  failed = true;
+  console.error(`Missing changelog key in en.json: ${key}`);
+}
+
 if (failed) process.exit(1);
 console.log(`${files.length} locale files, ${enKeys.length} keys, all matched`);

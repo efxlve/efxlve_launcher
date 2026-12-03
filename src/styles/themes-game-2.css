@@ -41,14 +41,6 @@
   background: #070b13;
   border-bottom: 1px solid rgba(0, 162, 255, 0.22);
 }
-:root[data-surface="sentience"] .winbar-beta-chip {
-  background: #00a2ff;
-  color: #03101d;
-  font-weight: 800;
-  border-radius: 2px;
-  box-shadow: 0 0 10px rgba(0, 162, 255, 0.5);
-  letter-spacing: 0.5px;
-}
 :root[data-surface="sentience"] .winbar-btn:hover {
   background: rgba(0, 162, 255, 0.12);
   color: #38bdf8;
@@ -298,14 +290,6 @@
 :root[data-surface="sanctum"] #winbar {
   background: #0d0b09;
   border-bottom: 1px solid rgba(229, 169, 60, 0.25);
-}
-:root[data-surface="sanctum"] .winbar-beta-chip {
-  background: #e5a93c;
-  color: #120d04;
-  font-weight: 800;
-  border-radius: 3px;
-  box-shadow: 0 0 10px rgba(229, 169, 60, 0.5);
-  letter-spacing: 0.5px;
 }
 :root[data-surface="sanctum"] .winbar-btn:hover {
   background: rgba(229, 169, 60, 0.14);
@@ -578,14 +562,6 @@
 :root[data-surface="resonance"] #winbar {
   background: #0b0e13;
   border-bottom: 1px solid rgba(249, 115, 22, 0.25);
-}
-:root[data-surface="resonance"] .winbar-beta-chip {
-  background: #f97316;
-  color: #080a0d;
-  font-weight: 800;
-  border-radius: 3px;
-  box-shadow: 0 0 10px rgba(249, 115, 22, 0.5);
-  letter-spacing: 0.5px;
 }
 :root[data-surface="resonance"] .winbar-btn:hover {
   background: rgba(249, 115, 22, 0.14);
