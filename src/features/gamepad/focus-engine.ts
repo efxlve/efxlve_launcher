@@ -21,7 +21,15 @@ let lastScopeKey = "";
 function focusScopeKey(): string {
   const overlay = topOverlay();
   if (overlay) {
-    const id = overlay.id || overlay.className.split(/\s+/)[0] || "overlay";
+    // The game page is one overlay root for every game; keep its per-game
+    // memory instead of sharing one scope across all of them.
+    if (S.currentModalAppName && overlay.matches("#modal-root > .overlay")) {
+      return `game:${S.currentModalAppName}`;
+    }
+    // Cascaded dialogs can share a class (cover editor vs. match dialog).
+    // The owning root id is the stable part.
+    const rootId = overlay.closest<HTMLElement>("[id]")?.id ?? "";
+    const id = overlay.id || rootId || overlay.className.split(/\s+/)[0] || "overlay";
     return `o:${id}`;
   }
   if (S.currentModalAppName) return `game:${S.currentModalAppName}`;
@@ -65,6 +73,13 @@ function focusKeyOf(el: HTMLElement): string {
       el.dataset.filter,
       el.dataset.sort,
       el.dataset.key,
+      el.dataset.colId,
+      el.dataset.app,
+      el.dataset.idx,
+      el.dataset.hitIdx,
+      el.dataset.index,
+      el.dataset.store,
+      el.dataset.source,
     ].filter(Boolean).join(":");
     return `act:${el.dataset.act}:${variant}`;
   }
@@ -84,6 +99,17 @@ export function visibleIn(root: ParentNode, selector: string): HTMLElement[] {
 }
 
 /**
+ * A dialog sheet can carry `data-act` only to swallow backdrop clicks. It is
+ * not a control: focusing it would draw the ring around the whole sheet.
+ */
+function isDialogChrome(el: HTMLElement): boolean {
+  return (
+    el.matches("[role='dialog'], [role='alertdialog'], [aria-modal='true']") ||
+    el.dataset.act === "prevent-modal-close"
+  );
+}
+
+/**
  * The topmost popup, in stacking order. A single `querySelector` on a comma
  * list would return document order instead, so the game page behind a confirm
  * could win the focus scope.
@@ -95,6 +121,10 @@ export function topOverlay(): HTMLElement | null {
     "#couch-root .couch-keyboard-layer",
     "#couch-root .couch-controls-layer",
     "#couch-root .couch-menu-layer",
+    // A card context menu floats above every sheet.
+    "#ctx-root .ctx-menu",
+    // The palette is a global search surface; it owns the pad while open.
+    "#palette-root .palette",
     "#confirm-root > *",
     "#install-root > *",
     "#selective-root > *",
@@ -114,7 +144,20 @@ export function topOverlay(): HTMLElement | null {
     "#feedback-root > *",
     "#collection-root > *",
     "#storage-root > *",
-    "#palette-root .palette",
+    // Overlays that create their root on demand.
+    "#match-modal-root > *",
+    "#ss-editor-root > *",
+    "#ss-clip-root > *",
+    "#ssp-lightbox-root > *",
+    "#lightbox-root > *",
+    "#ss-delete-root > *",
+    "#ss-move-root > *",
+    "#store-shot-root > *",
+    "#tm-detail-root > *",
+    "#egl-removal-root > *",
+    "#store-icon-modal",
+    "#gdrive-guide-backdrop",
+    "#cloud-guide-backdrop",
     ".lib-filter-panel",
     "#notif-root .notif-panel",
     "#modal-root > *",
@@ -170,7 +213,7 @@ export function getNavigableElements(): HTMLElement[] {
     const controls = visibleIn(
       overlay,
       "button:not([disabled]), [role='button'], input:not([disabled]), select:not([disabled]), a[href], .switch, [data-act]",
-    );
+    ).filter((el) => !isDialogChrome(el));
     // The game page opens on its main action, not on the Back button. A Stop
     // button is deliberately left out: a running session should not sit under
     // the first A press.

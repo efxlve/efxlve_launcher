@@ -333,6 +333,7 @@ function menuPages(): string {
   const items = [
     menuItem({ label: t("nav.store"), iconName: "store", act: "open-store", gpKey: "store", active: S.view === "store" }),
     menuItem({ label: t("nav.library"), iconName: "layout-grid", view: "library", gpKey: "library", active: S.view === "library" }),
+    menuItem({ label: t("lib.collections"), iconName: "layers", act: "open-collections", gpKey: "collections" }),
     menuItem({ label: t("nav.downloads"), iconName: "download", view: "downloads", gpKey: "downloads", active: S.view === "downloads" }),
     menuItem({ label: t("palette.cmdProfile"), iconName: "user", view: "profile", gpKey: "profile", active: S.view === "profile" }),
     menuItem({ label: t("nav.settings"), iconName: "settings", view: "settings", gpKey: "settings", active: S.view === "settings" }),

@@ -962,9 +962,15 @@ button.gp-focused,
 
 /* Full-width list rows live inside a rounded, overflow-hidden list. Scaling
    one makes it spill into the details pane at a large UI scale; draw the ring
-   inside the row instead. */
+   inside the row instead. The same inset treatment keeps the collection
+   picker, match results and context menu items from clipping their ring. */
 .ach-row.gp-focused,
-.lrow.gp-focused {
+.lrow.gp-focused,
+.col-game-item.gp-focused,
+.match-row.gp-focused,
+.ctx-item.gp-focused,
+.palette-item.gp-focused,
+.search-result-item.gp-focused {
   transform: none !important;
   outline: 2px solid var(--accent) !important;
   outline-offset: -2px !important;

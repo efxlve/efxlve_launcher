@@ -13,6 +13,7 @@ import { toggleCollectionPin, forgetCollectionPin, movePinnedCollection, MAX_PIN
 import { allStoreSummaries } from "../../../core/selectors";
 import { resetCardChunk, syncPinnedCollectionTabs } from "../../library/library-view";
 import { loadSettingsView } from "../../settings/settings-view";
+import { setView } from "../../store/store-view";
 import { epicDeleteCollection, epicImportEglCollections, epicSaveCollection } from "../../../epic";
 import { gogImportGalaxyTags } from "../../../gog";
 import { steamImportCollections } from "../../../steam";
@@ -60,6 +61,15 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
     }
 
     case "open-col-gallery":
+      openCollectionGallery();
+      return true;
+
+    case "open-collections":
+      // The gallery filters the library, so open the page that owns it first.
+      if (S.view !== "library") {
+        setView("library");
+        render();
+      }
       openCollectionGallery();
       return true;
 

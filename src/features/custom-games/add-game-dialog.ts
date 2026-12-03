@@ -53,7 +53,7 @@ function searchResultRows(hits: SearchHit[]): string {
     .slice(0, 12)
     .map(
       (hit, idx) => `
-            <div class="search-result-item" data-hit-idx="${idx}">
+            <div class="search-result-item" role="button" tabindex="0" data-act="pick-custom-search-hit" data-hit-idx="${idx}">
               <img src="${esc(hit.coverUrl)}" class="result-thumb" onerror="this.style.display='none'" />
               <div class="result-info">
                 <span class="result-name">${esc(hit.name)}</span>

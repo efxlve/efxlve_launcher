@@ -576,10 +576,10 @@ export function openGameCollectionsModal(appName: string): void {
         </div>
         <div class="col-modal-body">
           <div class="col-game-checkboxes">
-            ${S.epicCollections.length > 0 ? S.epicCollections.map((c) => {
+            ${S.epicCollections.length > 0 ? S.epicCollections.map((c, idx) => {
               const checked = S.gameColModalSelectedCols.has(c.id);
               return `
-                <div class="col-game-item ${checked ? "selected" : ""}" data-col-id="${esc(c.id)}">
+                <div class="col-game-item ${checked ? "selected" : ""}" role="button" tabindex="0" data-act="toggle-game-collection" data-col-id="${esc(c.id)}" aria-pressed="${checked}"${idx === 0 ? " data-gp-default" : ""}>
                   <div class="col-custom-cb ${checked ? "checked" : ""}">
                     ${icon("check", 12)}
                   </div>
@@ -720,11 +720,11 @@ export function openCollectionGallery(): void {
   const total = S.epicCollections.length;
   const warmUrls: string[] = [];
 
-  const smartCards = smart.map(({ item, count }) => {
+  const smartCards = smart.map(({ item, count }, idx) => {
     const iconName = smartIcon(item.id);
     const pct = summaries.length > 0 ? Math.round((count / summaries.length) * 100) : 0;
     return `
-      <button type="button" class="col-smart-card${S.activeCollectionId === item.id ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(item.id)}" title="${esc(item.label())}">
+      <button type="button" class="col-smart-card${S.activeCollectionId === item.id ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(item.id)}" title="${esc(item.label())}"${idx === 0 ? " data-gp-default" : ""}>
         <span class="col-smart-card-icon">${icon(iconName, 15)}</span>
         <div class="col-smart-card-info">
           <span class="col-smart-card-name">${esc(item.label())}</span>
@@ -734,7 +734,7 @@ export function openCollectionGallery(): void {
       </button>`;
   }).join("");
 
-  const manualCards = S.epicCollections.map((col) => {
+  const manualCards = S.epicCollections.map((col, idx) => {
     const appNames = collectionGames(col);
     const totalGames = appNames.length;
     let installed = 0;
@@ -797,7 +797,7 @@ export function openCollectionGallery(): void {
     const pinned = isCollectionPinned(col.id);
 
     return `
-      <div class="col-gallery-card${S.activeCollectionId === col.id ? " active" : ""}" role="button" tabindex="0" data-act="select-col-filter" data-col-id="${esc(col.id)}" data-col-name="${esc(col.name)}">
+      <div class="col-gallery-card${S.activeCollectionId === col.id ? " active" : ""}" role="button" tabindex="0" data-act="select-col-filter" data-col-id="${esc(col.id)}" data-col-name="${esc(col.name)}"${smart.length === 0 && idx === 0 ? " data-gp-default" : ""}>
         ${artHtml}
         <div class="col-card-body">
           <div class="col-card-header">
@@ -864,7 +864,7 @@ export function openCollectionGallery(): void {
           </div>
           <div class="col-gallery-grid">
             ${manualCards}
-            <button type="button" class="col-gallery-add-card" data-act="open-new-collection-modal" title="${esc(t("col.newTitle"))}">
+            <button type="button" class="col-gallery-add-card" data-act="open-new-collection-modal" title="${esc(t("col.newTitle"))}"${smart.length === 0 && total === 0 ? " data-gp-default" : ""}>
               <span class="col-add-card-icon">${icon("plus", 20)}</span>
               <span class="col-add-card-label">${esc(t("col.newTitle"))}</span>
             </button>

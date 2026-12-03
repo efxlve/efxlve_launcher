@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { S } from "../../core/state";
-import { currentFocusedEl, moveGamepadFocus, setFocus } from "./focus-engine";
+import { currentFocusedEl, getNavigableElements, moveGamepadFocus, setFocus } from "./focus-engine";
 
 interface Box {
   left: number;
@@ -127,7 +127,7 @@ function buildLibraryDom(opts: {
 
   const tabCols = setBox(document.createElement("button"), { left: 320, top: 100, width: 96, height: 48 });
   tabCols.className = "tab lib-filter lib-col-dropdown-btn";
-  tabCols.dataset.act = "toggle-col-dropdown";
+  tabCols.dataset.act = "open-col-gallery";
 
   libFilters.append(tabAll, tabInstalled, tabFav, tabCols);
 
@@ -372,5 +372,143 @@ describe("gamepad focus engine library navigation", () => {
     expect(currentFocusedEl).toBe(ui.storeOptAll);
     moveGamepadFocus("up");
     expect(currentFocusedEl).toBe(ui.storeBtn);
+  });
+});
+
+describe("gamepad focus engine dialogs", () => {
+  afterEach(() => {
+    setFocus(null);
+    document.body.innerHTML = "";
+  });
+
+  it("never focuses the dialog sheet itself", () => {
+    document.body.innerHTML = "";
+    S.view = "library";
+    S.currentModalAppName = null;
+
+    const root = document.createElement("div");
+    root.id = "collection-root";
+    const backdrop = setBox(document.createElement("div"), {
+      left: 0,
+      top: 0,
+      width: 1280,
+      height: 800,
+    });
+    backdrop.className = "col-gallery-backdrop";
+    backdrop.dataset.act = "close-col-gallery";
+
+    const sheet = setBox(document.createElement("section"), {
+      left: 80,
+      top: 60,
+      width: 1120,
+      height: 680,
+    });
+    sheet.className = "col-gallery";
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    sheet.dataset.act = "col-gallery-panel";
+
+    const close = setBox(document.createElement("button"), {
+      left: 1100,
+      top: 80,
+      width: 32,
+      height: 32,
+    });
+    close.dataset.act = "close-col-gallery";
+
+    const card = setBox(document.createElement("div"), {
+      left: 120,
+      top: 220,
+      width: 260,
+      height: 150,
+    });
+    card.className = "col-gallery-card";
+    card.setAttribute("role", "button");
+    card.dataset.act = "select-col-filter";
+    card.dataset.colId = "col-1";
+
+    sheet.append(close, card);
+    backdrop.appendChild(sheet);
+    root.appendChild(backdrop);
+    document.body.appendChild(root);
+
+    const candidates = getNavigableElements();
+    expect(candidates).not.toContain(sheet);
+    expect(candidates).toContain(close);
+    expect(candidates).toContain(card);
+
+    setFocus(close);
+    moveGamepadFocus("down");
+    expect(currentFocusedEl).toBe(card);
+  });
+
+  it("lets an open context menu own the pad", () => {
+    document.body.innerHTML = "";
+    S.view = "library";
+    S.currentModalAppName = null;
+
+    const ctxRoot = document.createElement("div");
+    ctxRoot.id = "ctx-root";
+    const menu = setBox(document.createElement("div"), { left: 600, top: 300, width: 240, height: 110 });
+    menu.className = "ctx-menu";
+    const edit = setBox(document.createElement("button"), { left: 604, top: 304, width: 232, height: 32 });
+    edit.className = "ctx-item";
+    edit.dataset.act = "edit-collection";
+    edit.dataset.colId = "col-1";
+    menu.appendChild(edit);
+    ctxRoot.appendChild(menu);
+    document.body.appendChild(ctxRoot);
+
+    expect(getNavigableElements()).toContain(edit);
+  });
+
+  it("keeps collection-picker rows as focus stops", () => {
+    document.body.innerHTML = "";
+    S.view = "library";
+    S.currentModalAppName = null;
+
+    const root = document.createElement("div");
+    root.id = "collection-root";
+    const backdrop = setBox(document.createElement("div"), {
+      left: 0,
+      top: 0,
+      width: 900,
+      height: 700,
+    });
+    backdrop.className = "col-modal-backdrop";
+
+    const card = setBox(document.createElement("div"), {
+      left: 150,
+      top: 80,
+      width: 600,
+      height: 540,
+    });
+    card.className = "col-modal-card";
+    card.setAttribute("role", "dialog");
+
+    const makeRow = (id: string, top: number): HTMLElement => {
+      const row = setBox(document.createElement("div"), { left: 170, top, width: 560, height: 44 });
+      row.className = "col-game-item";
+      row.setAttribute("role", "button");
+      row.dataset.act = "toggle-game-collection";
+      row.dataset.colId = id;
+      return row;
+    };
+    const first = makeRow("col-a", 120);
+    const second = makeRow("col-b", 176);
+
+    card.append(first, second);
+    backdrop.appendChild(card);
+    root.appendChild(backdrop);
+    document.body.appendChild(root);
+
+    const candidates = getNavigableElements();
+    expect(candidates).not.toContain(card);
+    expect(candidates).toContain(first);
+    expect(candidates).toContain(second);
+
+    setFocus(first);
+    moveGamepadFocus("down");
+    expect(currentFocusedEl).toBe(second);
   });
 });

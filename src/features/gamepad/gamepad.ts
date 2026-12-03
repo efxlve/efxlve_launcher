@@ -14,6 +14,7 @@ import { t } from "../../i18n";
 import type { ControllerKind } from "../../core/types";
 import { controllerConnectedPads, controllerSupportStatus, type ConnectedController } from "../../epic";
 import { closeNotifPanel, pushNotification } from "../notifications/notifications";
+import { hideContextMenu } from "../context-menu/context-menu";
 import { setFullscreenMode, toggleFullscreenMode } from "./fullscreen-mode";
 import { closeAllModals } from "../../core/render";
 import { toggleFav } from "../../core/game-view";
@@ -191,8 +192,20 @@ function backAction(): void {
   // 2. Close any other popup or the game page.
   const overlay = topOverlay();
   if (overlay) {
+    if (overlay.matches(".ctx-menu")) {
+      hideContextMenu();
+      return;
+    }
     if (overlay.matches(".notif-panel")) {
       closeNotifPanel();
+      return;
+    }
+    // Backdrops and sheets that own their dismiss action can close themselves.
+    // This covers the collection gallery, screenshot dialogs, the match dialog
+    // and the task drawer, none of which live in a root `closeAllModals` clears.
+    const ownAct = overlay.dataset.act ?? "";
+    if (ownAct && ownAct !== "prevent-modal-close" && /close|backdrop|cancel|overlay/.test(ownAct)) {
+      overlay.click();
       return;
     }
     // A confirm/choice over the game page must answer No, not close the page
@@ -260,9 +273,11 @@ function switchFilterTab(forward: boolean): void {
   if (overlay) {
     tabs = visibleIn(overlay, "[role='tab'], .tab, .drawer-tab");
   } else if (S.view === "library") {
-    // The library's tabs are `.lib-filter` buttons (data-act="quick-tab").
+    // The library's tabs are `.lib-filter` buttons. The Collections dropdown
+    // and pinned collection tabs belong to the same strip; skipping them left
+    // the gallery unreachable from the bumper cycle the HUD advertises.
     tabs = Array.from(
-      document.querySelectorAll<HTMLElement>(".lib-filters .lib-filter[data-act='quick-tab']"),
+      document.querySelectorAll<HTMLElement>(".lib-filters .lib-filter"),
     ).filter(isVisibleEl);
   } else {
     // Profile, changelog and the other pages keep their strip for the pad.
@@ -280,9 +295,11 @@ function switchFilterTab(forward: boolean): void {
   const next = tabs[nextIdx];
   next.click();
   // Keep the ring on the tab that was chosen instead of throwing it at the
-  // first card: the next Down press should enter the refreshed content.
+  // first card: the next Down press should enter the refreshed content. A tab
+  // that opened a dialog (Collections) is no longer a candidate; the dialog
+  // owns the ring instead.
   window.setTimeout(() => {
-    if (next.isConnected) setFocus(next);
+    if (next.isConnected && getNavigableElements().includes(next)) setFocus(next);
     else refreshGamepadFocus();
   }, 80);
 }
@@ -819,6 +836,10 @@ export function initGamepadSupport(): void {
   if (sidebarRoot) {
     new MutationObserver(onSidebarChange).observe(sidebarRoot, { childList: true, subtree: true });
   }
+  // Roots created on demand (screenshot studio, match dialog, task drawer,
+  // store icon picker, context menu) are not in the boot list. A direct child
+  // of <body> appearing or disappearing is exactly a scope change.
+  new MutationObserver(onScopeChange).observe(document.body, { childList: true });
   for (const id of [
     "modal-root",
     "palette-root",
@@ -843,6 +864,7 @@ export function initGamepadSupport(): void {
     "rename-game-root",
     "changelog-root",
     "feedback-root",
+    "ctx-root",
     "couch-root",
   ]) {
     const root = document.getElementById(id);
