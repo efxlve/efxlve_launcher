@@ -20,12 +20,16 @@
 .changelog-head-text { display: flex; align-items: center; gap: 10px; }
 .changelog-head-text h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text, #ffffff); }
 
-.changelog-head-badge {
-  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
-  background: var(--accent-tint, rgba(255, 255, 255, 0.08));
-  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.14));
-  color: var(--text-2, #9a9a9a); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+.changelog-head-links { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
+
+.changelog-head-link {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: none; border-radius: var(--r-sm, 6px); background: transparent;
+  color: var(--text-2, #9a9a9a); cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
+
+.changelog-head-link:hover { background: var(--surface-2, #141414); color: var(--text, #ffffff); }
 
 /* The child host does not load the rest of the modal stylesheet: carry the
    close button here too, scoped to the changelog head. */

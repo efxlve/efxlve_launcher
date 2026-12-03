@@ -8,7 +8,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { isTauri } from "../../core/constants";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { DISCORD_INVITE_URL, isTauri } from "../../core/constants";
 import { changelogRoot } from "../../core/dom";
 import { icon } from "../../core/icons";
 import { overlayThemeStyle } from "../../core/overlay-theme";
@@ -26,6 +27,9 @@ export interface ChangelogRelease {
   improved?: string[];
   fixed?: string[];
 }
+
+const GITHUB_ISSUES_URL = "https://github.com/efxlve/efxlve_launcher/issues";
+const CONTACT_EMAIL_URL = "mailto:hi@efxlve.com";
 
 export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
@@ -119,8 +123,16 @@ async function presentChangelogOverlay(): Promise<void> {
 
 /** Clicking the page behind the card closes it, like any modal. */
 if (isTauri) {
-  void listen<{ act?: string }>("notif-overlay-act", (event) => {
-    if (event.payload?.act === "overlay-close" && changelogOverlayOn) closeChangelogModal();
+  void listen<{ act?: string; id?: string }>("notif-overlay-act", (event) => {
+    const act = event.payload?.act;
+    const id = event.payload?.id;
+    if (act === "overlay-close" && changelogOverlayOn) {
+      closeChangelogModal();
+    } else if (act === "open-external-url" && changelogOverlayOn && id) {
+      // The child host carries the URL in `data-id`; data attributes are not
+      // sent across the overlay event.
+      void openUrl(id).catch(() => undefined);
+    }
   });
 }
 
@@ -155,7 +167,17 @@ function changelogModalHtml(): string {
         <div class="changelog-head">
           <div class="changelog-head-text">
             <h2>${esc(t("changelog.title"))}</h2>
-            <span class="changelog-head-badge">v${esc(currentVersion)}</span>
+            <div class="changelog-head-links">
+              <button type="button" class="changelog-head-link" data-act="open-external-url" data-url="${GITHUB_ISSUES_URL}" data-id="${GITHUB_ISSUES_URL}" title="${esc(t("settings.feedbackOpen"))}" aria-label="${esc(t("settings.feedbackOpen"))}">
+                ${icon("github", 15)}
+              </button>
+              <button type="button" class="changelog-head-link" data-act="open-external-url" data-url="${DISCORD_INVITE_URL}" data-id="${DISCORD_INVITE_URL}" title="${esc(t("settings.aboutDiscord"))}" aria-label="${esc(t("settings.aboutDiscord"))}">
+                ${icon("discord", 15)}
+              </button>
+              <button type="button" class="changelog-head-link" data-act="open-external-url" data-url="${CONTACT_EMAIL_URL}" data-id="${CONTACT_EMAIL_URL}" title="${esc(t("settings.aboutEmail"))}" aria-label="${esc(t("settings.aboutEmail"))}">
+                ${icon("mail", 15)}
+              </button>
+            </div>
           </div>
           <button type="button" class="col-modal-close" data-act="close-changelog-modal" title="${esc(t("common.close"))}">
             ${icon("x", 16)}
