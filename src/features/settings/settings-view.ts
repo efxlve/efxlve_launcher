@@ -2282,7 +2282,7 @@ function renderAbout(): string {
     <div class="settings-about-legal" data-search="about legal disclaimer privacy drm licenses exophase steam epic gog amazon igdb">
       <h3 class="section-title">${icon("shield-check", 14)} ${t("settings.aboutDisclaimerTitle")}</h3>
       <div class="about-legal-grid">
-        <div class="card about-legal-card about-legal-card-full">
+        <div class="card about-legal-card">
           <div class="about-legal-card-head">
             <span class="about-legal-card-icon">${icon("shield", 14)}</span>
             <h4 class="about-legal-card-title">${t("settings.aboutTrademarksTitle")}</h4>
