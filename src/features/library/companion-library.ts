@@ -34,7 +34,7 @@ function notifyXboxService(status: import("../../companion").XboxServiceStatus):
   pushNotification({
     kind: "info",
     title: t("xbox.serviceTitle"),
-    body: t("xbox.serviceBody", { service: status.displayName }),
+    body: t("xbox.serviceShort", { service: status.displayName }),
     action: "xbox-open-services",
     actionLabel: t("xbox.serviceOpen"),
   });

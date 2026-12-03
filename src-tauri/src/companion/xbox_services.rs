@@ -11,9 +11,12 @@ use serde::Serialize;
 
 #[cfg(windows)]
 const SERVICE_KEY: &str = r"HKLM\SYSTEM\CurrentControlSet\Services\DiagTrack";
+/// The same key without the hive, for `RegGetValueW`.
+#[cfg(windows)]
+const SERVICE_SUBKEY: &str = r"SYSTEM\CurrentControlSet\Services\DiagTrack";
 #[cfg(windows)]
 const SERVICE_NAME: &str = "DiagTrack";
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 const FALLBACK_NAME: &str = "Connected User Experiences and Telemetry";
 
 /// What the Accounts page needs to know about the service. Everything is a
@@ -46,10 +49,7 @@ pub(crate) fn diagtrack_status() -> XboxServiceStatus {
         let configured = crate::winreg::query(SERVICE_KEY, Some("Start"));
         let present = configured.is_some();
         let start_type = configured.as_deref().and_then(parse_start_type);
-        let display_name = crate::winreg::query(SERVICE_KEY, Some("DisplayName"))
-            .map(|text| crate::winreg::parse_reg_sz(&text))
-            .filter(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| FALLBACK_NAME.to_string());
+        let display_name = display_name_from_raw(service_value("DisplayName").as_deref());
         XboxServiceStatus {
             supported: true,
             present,
@@ -57,6 +57,88 @@ pub(crate) fn diagtrack_status() -> XboxServiceStatus {
             display_name,
         }
     }
+}
+
+/// Reads `DisplayName` through the wide registry API. `reg query` writes to a
+/// pipe in the console code page, so a localized name ("Bağlı Kullanıcı
+/// Deneyimleri ve Telemetrisi") arrives as replacement characters.
+#[cfg(windows)]
+fn service_value(value: &str) -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{
+        RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
+    };
+
+    let subkey: Vec<u16> = SERVICE_SUBKEY
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let name: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ;
+    let mut size = 0u32;
+    let measured = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            PCWSTR(subkey.as_ptr()),
+            PCWSTR(name.as_ptr()),
+            flags,
+            None,
+            None,
+            Some(&mut size),
+        )
+    };
+    if measured != ERROR_SUCCESS || size < 2 {
+        return None;
+    }
+    let mut buffer = vec![0u16; size as usize / 2];
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            PCWSTR(subkey.as_ptr()),
+            PCWSTR(name.as_ptr()),
+            flags,
+            None,
+            Some(buffer.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if read != ERROR_SUCCESS {
+        return None;
+    }
+    let len = buffer.iter().position(|&unit| unit == 0).unwrap_or(buffer.len());
+    Some(String::from_utf16_lossy(&buffer[..len]))
+}
+
+/// Windows may store the display name as an indirect resource string
+/// (`@%SystemRoot%\system32\diagtrack.dll,-3001`) instead of text. Services
+/// resolves it, and so must we: the raw path means nothing in the Services list.
+#[cfg(any(windows, test))]
+fn display_name_from_raw(raw: Option<&str>) -> String {
+    let raw = raw.map(str::trim).filter(|name| !name.is_empty());
+    match raw {
+        Some(name) if !name.starts_with('@') => name.to_string(),
+        Some(name) => resolve_indirect(name).unwrap_or_else(|| FALLBACK_NAME.to_string()),
+        None => FALLBACK_NAME.to_string(),
+    }
+}
+
+#[cfg(windows)]
+fn resolve_indirect(raw: &str) -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::SHLoadIndirectString;
+
+    let source: Vec<u16> = raw.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut buffer = [0u16; 512];
+    unsafe { SHLoadIndirectString(PCWSTR(source.as_ptr()), &mut buffer, None).ok()? };
+    let len = buffer.iter().position(|&unit| unit == 0).unwrap_or(buffer.len());
+    let name = String::from_utf16_lossy(&buffer[..len]);
+    (!name.trim().is_empty()).then_some(name)
+}
+
+#[cfg(all(test, not(windows)))]
+fn resolve_indirect(_raw: &str) -> Option<String> {
+    None
 }
 
 #[cfg(any(windows, test))]
@@ -177,5 +259,36 @@ mod tests {
         // A failed state read is not proof that the service is down.
         assert!(!needs_attention(Some(2), None));
         assert!(!needs_attention(None, None));
+    }
+
+    #[test]
+    fn a_plain_display_name_is_kept() {
+        assert_eq!(display_name_from_raw(Some("DiagTrack")), "DiagTrack");
+        assert_eq!(
+            display_name_from_raw(Some("  Connected User Experiences and Telemetry  ")),
+            "Connected User Experiences and Telemetry"
+        );
+    }
+
+    #[test]
+    fn a_missing_display_name_uses_the_english_name() {
+        assert_eq!(display_name_from_raw(None), FALLBACK_NAME);
+        assert_eq!(display_name_from_raw(Some("   ")), FALLBACK_NAME);
+    }
+
+    /// The raw registry value is a resource path. Showing it verbatim sent a
+    /// player looking for "diagtrack.dll" in a list of service titles.
+    #[test]
+    fn an_unresolvable_indirect_name_falls_back_to_text() {
+        let raw = Some(r"@Z:\missing\missing.dll,-1");
+        assert_eq!(display_name_from_raw(raw), FALLBACK_NAME);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_indirect_display_name_becomes_the_services_console_text() {
+        let name = display_name_from_raw(Some(r"@%SystemRoot%\system32\diagtrack.dll,-3001"));
+        assert!(!name.starts_with('@'), "still indirect: {name}");
+        assert!(!name.contains(".dll"), "still indirect: {name}");
     }
 }
