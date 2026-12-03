@@ -3494,7 +3494,6 @@
   "settings.appIconTitle": "启动器图标",
   "settings.appIconDesc": "选择窗口标题中显示的图标或上传自定义图片。",
   "settings.appIconClassic": "经典",
-  "settings.appIconGloss": "光泽质感",
   "settings.appIconCustom": "自定义",
   "settings.appIconUploadBtn": "上传...",
   "settings.surfaceNeonGrid": "霓虹网格",

@@ -3494,7 +3494,6 @@
   "settings.appIconTitle": "ランチャーアイコン",
   "settings.appIconDesc": "ウィンドウヘッダーに表示するアイコンを選択するか、画像をアップロードします。",
   "settings.appIconClassic": "クラシック",
-  "settings.appIconGloss": "グロス",
   "settings.appIconCustom": "カスタム",
   "settings.appIconUploadBtn": "アップロード...",
   "settings.surfaceNeonGrid": "ネオングリッド",

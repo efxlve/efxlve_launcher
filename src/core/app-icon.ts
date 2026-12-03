@@ -3,17 +3,13 @@
  */
 
 import classicIcon from "../assets/icons/classic.png";
-import aeroIcon from "../assets/icons/aero.png";
 import { S } from "./state";
 
-export { classicIcon, aeroIcon };
+export { classicIcon };
 
 export function getActiveAppIconUrl(): string {
   if (S.appIcon === "custom" && S.customAppIcon) {
     return S.customAppIcon;
-  }
-  if (S.appIcon === "aero") {
-    return aeroIcon;
   }
   return classicIcon;
 }

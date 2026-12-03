@@ -1045,14 +1045,13 @@ export const S = {
   appIcon: (() => {
     try {
       const v = localStorage.getItem(APP_ICON_KEY);
-      if (v === "classic" || v === "aero" || v === "custom") return v;
-      const surface = localStorage.getItem(SURFACE_KEY);
-      if (surface === "gloss") return "aero";
+      if (v === "classic" || v === "custom") return v;
+      // Stored "aero" (retired gloss icon) falls through to the classic mark.
       return "classic";
     } catch {
       return "classic";
     }
-  })() as "classic" | "aero" | "custom",
+  })() as "classic" | "custom",
   customAppIcon: (() => {
     try {
       return localStorage.getItem(CUSTOM_APP_ICON_KEY) || "";

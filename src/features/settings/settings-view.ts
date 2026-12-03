@@ -24,7 +24,7 @@ import { collectionGameCount, collectionGames } from "../../core/game-collection
 import { canonicalGameTitle, rawOf, summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
 import { HAS_NATIVE_CAPTURE, IS_WINDOWS } from "../../core/platform";
-import { classicIcon, aeroIcon } from "../../core/app-icon";
+import { classicIcon } from "../../core/app-icon";
 import { cachedImage } from "../../core/picture-cache";
 import { collectionMarker } from "../../core/collection-icons";
 import type { GameSource, SettingsSection } from "../../core/types";
@@ -1451,10 +1451,6 @@ function renderAppIconPicker(): string {
     <button type="button" class="${S.appIcon === "classic" ? "active" : ""}" data-act="set-app-icon" data-icon="classic">
       <img src="${classicIcon}" class="app-icon-thumb" alt="" />
       <span>${esc(t("settings.appIconClassic"))}</span>
-    </button>
-    <button type="button" class="${S.appIcon === "aero" ? "active" : ""}" data-act="set-app-icon" data-icon="aero">
-      <img src="${aeroIcon}" class="app-icon-thumb" alt="" />
-      <span>${esc(t("settings.appIconGloss"))}</span>
     </button>
     <button type="button" class="${isCustomActive ? "active" : ""}" data-act="set-app-icon" data-icon="custom">
       ${customImg}

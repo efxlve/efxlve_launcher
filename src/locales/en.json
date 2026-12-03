@@ -3494,7 +3494,6 @@
   "settings.appIconTitle": "Launcher Icon",
   "settings.appIconDesc": "Choose the icon displayed in the window header or upload a custom image.",
   "settings.appIconClassic": "Classic",
-  "settings.appIconGloss": "Gloss",
   "settings.appIconCustom": "Custom",
   "settings.appIconUploadBtn": "Upload...",
   "settings.surfaceNeonGrid": "Neon Grid",

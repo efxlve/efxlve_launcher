@@ -1728,7 +1728,7 @@ document.addEventListener("click", (e) => {
       if (input) input.click();
       return;
     }
-    const iconType = wanted === "aero" ? "aero" : wanted === "custom" ? "custom" : "classic";
+    const iconType = wanted === "custom" ? "custom" : "classic";
     S.appIcon = iconType;
     try {
       localStorage.setItem(APP_ICON_KEY, iconType);

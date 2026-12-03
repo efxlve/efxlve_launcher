@@ -3494,7 +3494,6 @@
   "settings.appIconTitle": "런처 아이콘",
   "settings.appIconDesc": "창 헤더에 표시할 아이콘을 선택하거나 사용자 지정 이미지를 업로드하세요.",
   "settings.appIconClassic": "클래식",
-  "settings.appIconGloss": "글로스",
   "settings.appIconCustom": "사용자 지정",
   "settings.appIconUploadBtn": "업로드...",
   "settings.surfaceNeonGrid": "네온 그리드",
