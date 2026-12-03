@@ -1,11 +1,8 @@
 /* Tips page: an intent-grouped reference, read like a settings list rather
    than a wall of cards. The search filters rows in place. */
 
-.tips-page {
-  max-width: 900px;
-  margin: 0;
-}
-
+/* The page fills the view like Settings; long copy is capped on .tips-lead and
+   .tip-body instead of shrinking the whole column. */
 .tips-intro {
   display: flex;
   align-items: flex-start;
