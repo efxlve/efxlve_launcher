@@ -232,6 +232,11 @@ pub struct SpotifyPageNow {
     album: String,
     art: String,
     playing: bool,
+    /// The renderer itself is producing sound. Spotify's web player keeps its
+    /// Media Session paused while protected playback runs in WebView2, so the
+    /// `playing` flag alone hides the sidebar player during real playback.
+    #[serde(default)]
+    audio: bool,
     position_ms: u32,
     duration_ms: u32,
     /// A button press waiting for the launcher (its `id` runs each press once).
@@ -258,7 +263,12 @@ pub fn spotify_page_now(app: AppHandle) -> Option<SpotifyPageNow> {
     let raw = url::form_urlencoded::parse(fragment.as_bytes())
         .find(|(key, _)| key == "efxlve")
         .map(|(_, value)| value.into_owned())?;
-    serde_json::from_str(&raw).ok()
+    let mut now: SpotifyPageNow = serde_json::from_str(&raw).ok()?;
+    // The fragment's `playing` comes from Media Session and can lag or stay
+    // paused while the renderer is actually making sound; the WebView2 state is
+    // the authoritative answer for the sidebar player and its equalizer.
+    now.audio = webview_power::is_playing_audio(&view);
+    Some(now)
 }
 
 /// Goes back one step in the player's own history (album -> artist -> search).

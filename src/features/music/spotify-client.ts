@@ -41,6 +41,8 @@ export interface SpotifyPageNow {
   album: string;
   art: string;
   playing: boolean;
+  /** The renderer itself is making sound (Media Session can report paused). */
+  audio: boolean;
   positionMs: number;
   durationMs: number;
   /** A button press from the page bar, waiting for the launcher. */

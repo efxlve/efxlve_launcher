@@ -43,7 +43,9 @@ let pageNow: SpotifyPageNow | null = null;
 
 /** True while the page, not the Connect receiver, is the one making sound. */
 function pageIsPlaying(): boolean {
-  return Boolean(pageNow?.playing);
+  // Spotify's web player can keep Media Session paused while its protected
+  // playback runs; `audio` is the renderer's own state from WebView2.
+  return Boolean(pageNow?.playing || pageNow?.audio);
 }
 
 /** Runs a press from the page bar once; the id makes repeats idempotent. */
