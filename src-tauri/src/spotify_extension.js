@@ -190,19 +190,21 @@
 
   const postPageState = (force) => {
     const session = navigator.mediaSession;
-    const meta = session && session.metadata;
-    if (!meta) return;
-    const state = session.playbackState || "none";
+    const meta = (session && session.metadata) || null;
+    // No metadata yet (the first paint or a signed-out page) must not drop the
+    // launcher commands carried in the same payload: Back and Reload are needed
+    // before the first track ever plays.
+    const state = (session && session.playbackState) || "none";
     const art =
-      meta.artwork && meta.artwork.length
+      meta && meta.artwork && meta.artwork.length
         ? meta.artwork[meta.artwork.length - 1].src || ""
         : "";
     const position = document.querySelector('[data-testid="playback-position"]');
     const duration = document.querySelector('[data-testid="playback-duration"]');
     const payload = JSON.stringify({
-      title: meta.title || "",
-      artist: meta.artist || "",
-      album: meta.album || "",
+      title: (meta && meta.title) || "",
+      artist: (meta && meta.artist) || "",
+      album: (meta && meta.album) || "",
       art,
       playing: state === "playing",
       positionMs: clockMs(position && position.textContent),

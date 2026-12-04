@@ -8,7 +8,9 @@
 //! working audio at the same time.
 //!
 //! The child webview is positioned by the frontend (slot rectangle) and hidden
-//! whenever the user leaves the page or a modal covers it.
+//! whenever the user leaves the page or a modal covers it. A page that is
+//! playing its own audio is parked off-screen instead of suspended: WebView2
+//! suspension stops the renderer, and with it the sound.
 //!
 //! `spotify_open_in_launcher` lets the in-game overlay open a link here instead
 //! of in the browser; it only claims the link when the embedded page already
@@ -40,6 +42,24 @@ static PENDING_URL: Mutex<Option<String>> = Mutex::new(None);
 /// The page is hidden and suspended by WebView2; `Resume` brings the same DOM
 /// and playback UI back without loading the web client again.
 static SUSPENDED: AtomicBool = AtomicBool::new(false);
+
+/// The last rectangle the frontend placed the page at. A parked page that is
+/// playing sound keeps that size off-screen so the player UI does not reflow.
+static LAST_RECT: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
+
+fn remember_rect(x: f64, y: f64, width: f64, height: f64) {
+    if let Ok(mut slot) = LAST_RECT.lock() {
+        *slot = Some((x, y, width, height));
+    }
+}
+
+fn last_rect() -> (f64, f64, f64, f64) {
+    LAST_RECT
+        .lock()
+        .ok()
+        .and_then(|guard| *guard)
+        .unwrap_or((0.0, 0.0, 1024.0, 640.0))
+}
 
 fn player(app: &AppHandle) -> Option<tauri::Webview> {
     app.get_window("main")?
@@ -110,6 +130,7 @@ pub async fn spotify_player_show(
     width: f64,
     height: f64,
 ) -> Result<(), String> {
+    remember_rect(x, y, width, height);
     if let Some(view) = player(&app) {
         if SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
@@ -128,18 +149,31 @@ pub async fn spotify_player_show(
     create_player(&app, url, x, y, width, height).await
 }
 
-/// Hides and suspends the player; the page stays in memory for the next visit
-/// without running its timers or DOM work in the background.
+/// Hides the player. A page that is making sound is parked off-screen and left
+/// awake, because WebView2 suspends a hidden renderer and a suspended renderer
+/// stops its own audio; every other page is suspended for the next visit.
 #[tauri::command]
 pub fn spotify_player_hide(app: AppHandle) {
-    if let Some(view) = player(&app) {
-        let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
-        let _ = view.show();
-        if webview_power::suspend(&view) {
-            SUSPENDED.store(true, Ordering::SeqCst);
-        } else {
-            let _ = view.hide();
+    let Some(view) = player(&app) else {
+        return;
+    };
+    if webview_power::is_playing_audio(&view) {
+        if SUSPENDED.swap(false, Ordering::SeqCst) {
+            let _ = webview_power::resume(&view);
         }
+        let (_, _, width, height) = last_rect();
+        // Fully outside the window, at the size it was shown: shrinking the
+        // page would reflow the player bar and lose its position readout.
+        let _ = view.set_bounds(rect_of(-width - 32.0, -height - 32.0, width, height));
+        let _ = view.show();
+        return;
+    }
+    let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
+    let _ = view.show();
+    if webview_power::suspend(&view) {
+        SUSPENDED.store(true, Ordering::SeqCst);
+    } else {
+        let _ = view.hide();
     }
 }
 

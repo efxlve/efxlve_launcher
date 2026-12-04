@@ -7,12 +7,41 @@
 
 #[cfg(windows)]
 mod imp {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        ICoreWebView2_19, ICoreWebView2_3, ICoreWebView2_8,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     };
     use webview2_com::TrySuspendCompletedHandler;
     use windows::core::Interface;
+
+    /// True while the page is producing sound from its own media elements.
+    ///
+    /// WebView2 suspends a hidden renderer, and a suspended renderer stops its
+    /// own audio. Callers park a playing page off-screen without suspending it.
+    pub fn is_playing_audio(view: &tauri::Webview) -> bool {
+        let playing = std::sync::Arc::new(AtomicBool::new(false));
+        let flag = playing.clone();
+        let result = view.with_webview(move |platform| {
+            let controller = platform.controller();
+            let core = match unsafe { controller.CoreWebView2() } {
+                Ok(core) => core,
+                Err(_) => return,
+            };
+            let Ok(core8) = core.cast::<ICoreWebView2_8>() else {
+                return;
+            };
+            let mut value = windows::core::BOOL(0);
+            if unsafe { core8.IsDocumentPlayingAudio(&mut value) }.is_ok() {
+                flag.store(value.as_bool(), Ordering::Relaxed);
+            }
+        });
+        if let Err(error) = &result {
+            eprintln!("[webview-power] audio probe bridge failed: {error}");
+        }
+        playing.load(Ordering::Relaxed)
+    }
 
     /// Hides the controller and asks WebView2 to suspend the renderer. The
     /// dispatch is queued on the webview's thread; a `true` result means the
@@ -143,6 +172,10 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    pub fn is_playing_audio(_view: &tauri::Webview) -> bool {
+        false
+    }
+
     pub fn suspend(_view: &tauri::Webview) -> bool {
         false
     }
@@ -160,4 +193,4 @@ mod imp {
     }
 }
 
-pub use imp::{lower_memory, normal_memory, resume, suspend};
+pub use imp::{is_playing_audio, lower_memory, normal_memory, resume, suspend};
