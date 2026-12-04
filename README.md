@@ -58,7 +58,7 @@ The library paints from local disk first, so it is there before the network wake
 
 | The library | A game page |
 |:--:|:--:|
-| ![Library grid](./docs/screenshots/web/library.jpg) | ![ELDEN RING game page](./docs/screenshots/web/game-elden-ring.jpg) |
+| ![Library grid](./docs/screenshots/web/library.jpg) | ![Persona 5 Royal game page](./docs/screenshots/web/game-persona-5-royal.jpg) |
 
 A game page is the place you actually live. Cover art, description, screenshots, genres, review scores, completion estimates, news, system requirements, notes, mod links, DLC and your own achievements sit on one page — with a Play, Install or Manage button that knows which store owns the game.
 
