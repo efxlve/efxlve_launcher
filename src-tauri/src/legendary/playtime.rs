@@ -483,6 +483,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    // Portable mode is a Windows distribution; `portable` only exists there.
+    #[cfg(windows)]
     #[test]
     fn portable_migration_and_profile_archive_preserve_scoped_playtimes() {
         let root = std::env::temp_dir().join(format!(
