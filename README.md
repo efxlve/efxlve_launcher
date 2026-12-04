@@ -156,10 +156,10 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 
 ## Store support at a glance
 
-| Store | Library | Install / update / uninstall | Launch | Store page | Achievements | Playtime | Store cloud |
+| Store | Library | Install / update / uninstall | Launch | Store page | Achievements | Playtime | Cloud saves |
 |---|---|---|---|---|---|---|---|
-| Epic Games | Yes | Yes | Yes | Yes | Yes | Yes | Through Epic |
-| GOG | Yes | Yes | Yes | Yes | Yes | Yes | Through GOG |
+| Epic Games | Yes | Yes | Yes | Yes | Yes | Yes | Yes (launcher) |
+| GOG | Yes | Yes | Yes | Yes | Yes | Yes | Yes (launcher) |
 | Amazon Games | Yes | Yes | Yes | Yes | No feed | Local | No store cloud |
 | Steam | Yes | Through Steam | Through Steam | Yes | Yes | Yes | Through Steam |
 | Xbox | Yes | Through Xbox | Through Xbox | Yes | Yes | Yes | Through Xbox |
@@ -170,7 +170,9 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 
 Store features change. The Accounts page shows the exact support matrix for your installed clients, and it links back to each store's own client when the store keeps a feature there.
 
-`Store page` is the storefront tab inside the launcher. `Local` playtime is recorded by the launcher when the store exposes no playtime API. `No feed` means the store exposes no achievement API. `Store cloud` is the store's own service; Efxlve's Folder, Google Drive, WebDAV and rclone backups work with every store from **Cloud Saves & Backup**.
+`Store page` is the storefront tab inside the launcher. `Local` playtime is recorded by the launcher when the store exposes no playtime API. `No feed` means the store exposes no achievement API.
+
+Epic and GOG cloud saves are managed directly in the launcher; no store client is required. `Through …` means the store's own client/service owns the cloud copy. Amazon has no store cloud; Efxlve's Folder, Google Drive, WebDAV and rclone backups work for every store from **Cloud Saves & Backup**.
 
 `Launch` says `Through …` when the launcher hands the game to that store's client; `Yes` means the launcher starts the game itself.
 
