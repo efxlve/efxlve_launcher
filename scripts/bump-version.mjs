@@ -13,18 +13,8 @@ const targets = [
   ["package.json", /"version": "[^"]+"/, `"version": "${version}"`],
   ["src-tauri/tauri.conf.json", /"version": "[^"]+"/, `"version": "${version}"`],
   ["src-tauri/Cargo.toml", /^version = "[^"]+"/m, `version = "${version}"`],
-  ["README.md", /version-\d+\.\d+\.\d+-222/, `version-${version}-222`],
-  ["README.md", /alt="Version \d+\.\d+\.\d+"/, `alt="Version ${version}"`],
-  ["README.md", /\*\*v\d+\.\d+\.\d+\*\*/, `**v${version}**`],
-  // The link text and the href both carry the tag.
-  ["README.md", /releases\/tag\/v\d+\.\d+\.\d+/g, `releases/tag/v${version}`],
-  // The download table names the actual bundle files; keep every row on the release.
-  ["README.md", /Efxlve\.Launcher_\d+\.\d+\.\d+_x64-setup\.exe/, `Efxlve.Launcher_${version}_x64-setup.exe`],
-  ["README.md", /Efxlve\.Launcher_\d+\.\d+\.\d+_x64_en-US\.msi/, `Efxlve.Launcher_${version}_x64_en-US.msi`],
-  ["README.md", /Efxlve\.Launcher_\d+\.\d+\.\d+_amd64\.AppImage/, `Efxlve.Launcher_${version}_amd64.AppImage`],
-  ["README.md", /Efxlve\.Launcher_\d+\.\d+\.\d+_amd64\.deb/, `Efxlve.Launcher_${version}_amd64.deb`],
-  ["README.md", /Efxlve\.Launcher-\d+\.\d+\.\d+-1\.x86_64\.rpm/, `Efxlve.Launcher-${version}-1.x86_64.rpm`],
-  ["README.md", /Efxlve\.Launcher_\d+\.\d+\.\d+_aarch64\.dmg/, `Efxlve.Launcher_${version}_aarch64.dmg`],
+  // README links to the release page and name the bundles generically, so it
+  // carries no version literal to rewrite.
   // The winbar shows this until `getVersion()` answers, and the browser preview
   // never gets an answer, so both literals follow the release.
   ["src/core/state.ts", /appVersion: "\d+\.\d+\.\d+"/, `appVersion: "${version}"`],
