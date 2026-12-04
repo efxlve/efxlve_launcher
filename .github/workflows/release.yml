@@ -12,8 +12,10 @@
 # - TAURI_SIGNING_PRIVATE_KEY          (content of ~/.tauri/efxlve.key)
 # - TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty string when the key has no password)
 #
-# Windows is signed with the updater key. Linux and macOS artifacts are built
-# unsigned for the preview; Apple notarization and Flatpak are still open.
+# The updater key only signs the updater artifacts (`.sig`). Windows
+# Authenticode and macOS Developer ID signing are not configured yet, so both
+# ship unsigned; README.md records the current state under "Code signing
+# policy". Flatpak is still open.
 # The manual `package.yml` workflow remains useful for a quick local installer
 # check without publishing a release.
 
@@ -243,6 +245,22 @@ jobs:
           gh release download "v$version" --pattern latest.json --dir updater --clobber
           node scripts/rewrite-updater-json.mjs "$version" updater/latest.json
           gh release upload "v$version" updater/latest.json --clobber
+
+      - name: Write SHA-256 checksums for the release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          # Hash the exact assets that will be published. Start from an empty
+          # directory and drop a manifest from an earlier run, so the file
+          # never hashes itself or a stale asset.
+          rm -rf checksums
+          mkdir -p checksums
+          gh release download "v$version" --dir checksums --clobber
+          rm -f checksums/SHA256SUMS.txt
+          (cd checksums && sha256sum * > SHA256SUMS.txt)
+          gh release upload "v$version" checksums/SHA256SUMS.txt --clobber
 
       - name: Publish the draft release
         shell: bash

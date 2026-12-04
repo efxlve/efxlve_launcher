@@ -36,13 +36,44 @@ No account is required to open it. No store is forced on you. The launcher is fr
 | **Windows 10/11 (64-bit)** | Windows installer (`.exe`) | Recommended. Normal installer with Start-menu and uninstall entries. The release page uses the current version in the file name. |
 | Windows, no installer | `efxlve-launcher-portable.zip` | Extract anywhere and run `efxlve-launcher.exe`. Launcher data stays beside it. |
 | **Linux (x86_64)** | AppImage (`..._amd64.AppImage`) | Portable single file: `chmod +x` and run. `.deb` and `.rpm` packages are on the release page too. |
-| **macOS (Apple Silicon)** | `.dmg` for Apple Silicon | Open the DMG and drag the app to Applications. Unsigned preview: right-click → Open the first time. |
+| **macOS (Apple Silicon)** | `.dmg` for Apple Silicon | Open the DMG and drag the app to Applications. The preview is unsigned and not notarized; see **First launch** below. |
 
 The `.sig` files and `latest.json` are **updater metadata**, not installers. The app downloads them itself; you never need to open them.
 
-**Requirements:** Windows needs Microsoft Edge WebView2 (pre-installed on Windows 11). Linux needs a desktop with GTK3 and WebKitGTK 4.1. The macOS build is an Apple Silicon preview and is not notarized yet.
+**First launch on Windows.** The current build is not Authenticode-signed. If SmartScreen says "Windows protected your PC", choose **More info → Run anyway**. On Windows 11 with Smart App Control turned on, unsigned apps are blocked with no per-app override; see [Code signing policy](#code-signing-policy).
+
+**First launch on macOS.** The preview is not signed or notarized. If Gatekeeper says the app cannot be checked for malware, click **Done**, then open **System Settings → Privacy & Security** and click **Open Anyway**. macOS Sequoia and later removed the old right-click → Open shortcut. If macOS says the app is damaged, remove the quarantine flag once:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Efxlve Launcher.app"
+```
+
+**Requirements:** Windows needs Microsoft Edge WebView2 (pre-installed on Windows 11). Linux needs a desktop with GTK3 and WebKitGTK 4.1. The macOS build is an Apple Silicon preview and is not signed or notarized yet.
 
 Windows is the primary target. Linux and macOS builds ship with every release; native Windows extras such as screen capture and clips are disabled there instead of failing silently.
+
+---
+
+## Code signing policy
+
+Windows and macOS builds are unsigned for now. This section records the current state and what changes when signing is active.
+
+| Platform | Current state | When signing is active |
+|---|---|---|
+| Windows | Unsigned. SmartScreen warns on the downloaded installer; Windows 11 Smart App Control blocks unsigned apps. | `efxlve-launcher.exe`, `efxlve-restore.exe`, the NSIS installer and the MSI are signed with a certificate from a CA in the Microsoft Trusted Root Program. |
+| macOS | Unsigned and not notarized. Gatekeeper needs a manual **Open Anyway** on first launch. | The `.app` and `.dmg` are signed with a Developer ID Application certificate and notarized by Apple. |
+| Linux | No OS-level signing. The AppImage is not GPG-signed. | Unchanged; the updater signature is the integrity check. |
+
+The `.sig` files are **not** the Windows or macOS signature. They are Tauri's minisign updater signatures: the app checks them when it downloads an update. Code signing is the publisher identity Windows and macOS show at install time. Both matter, and they are independent.
+
+Until a signed release ships:
+
+- Verify the download against `SHA256SUMS.txt` on the release page.
+- Windows: choose **More info → Run anyway** at the SmartScreen prompt. If Smart App Control is on, it has no per-app override; turn it off in **Windows Security → App & browser control** or wait for a signed build.
+- macOS: use **System Settings → Privacy & Security → Open Anyway**; the `xattr` command above clears a false "damaged" message.
+- Release assets are never replaced after publication. A signed build starts with a new version, so `latest.json` and the updater signatures stay consistent.
+
+The planned Windows route is [SignPath Foundation](https://signpath.org/), which signs open-source projects for free; when the first signed release ships, the publisher will be SignPath Foundation. macOS signing needs an Apple Developer Program membership (currently $99/year); it does not need a local Mac, because the release workflow already runs on GitHub's macOS runner, where a Developer ID certificate and an App Store Connect API key are enough to sign and notarize. This section will name the active certificate and publisher at that point.
 
 ---
 

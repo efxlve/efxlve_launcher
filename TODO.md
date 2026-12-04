@@ -100,6 +100,15 @@ Open work only. Delete the item when it lands.
 - Screen capture, clips, HUD/FPS and taskbar badges remain Windows-only and are
   hidden on Unix.
 
+## Release signing
+
+- Windows Authenticode and macOS Developer ID/notarization are not configured.
+  Until they are, Windows SmartScreen warns on downloads and Windows 11 Smart
+  App Control blocks unsigned builds; macOS needs System Settings → Privacy &
+  Security → Open Anyway on first launch. The planned Windows route is
+  SignPath Foundation (free OSS signing); macOS needs an Apple Developer Program
+  membership. README.md holds the user-facing policy.
+
 ## GPU recorder field pass
 
 Rates above 30 fps now record through DXGI Desktop Duplication and Media
