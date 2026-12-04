@@ -4,6 +4,7 @@
 //! `{ state: "downloading" | "ready" | "error", progress, message }`.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -138,24 +139,266 @@ mod tests {
         // A missing binary still yields a stamp (the version probe fails on its own).
         assert!(binary_stamp(&path).ends_with("|0|0"));
     }
+
+    #[test]
+    fn a_fresh_download_sends_no_range_and_a_part_resumes() {
+        assert_eq!(range_header(0), None);
+        assert_eq!(range_header(4096).as_deref(), Some("bytes=4096-"));
+    }
+
+    #[test]
+    fn a_partial_response_adds_the_part_to_the_total() {
+        use reqwest::StatusCode;
+        assert_eq!(expected_total(StatusCode::OK, Some(100), 0), Some(100));
+        assert_eq!(
+            expected_total(StatusCode::PARTIAL_CONTENT, Some(60), 40),
+            Some(100)
+        );
+        assert_eq!(expected_total(StatusCode::OK, None, 0), None);
+    }
 }
 
 /// Follows the `/releases/latest` redirect and returns the tag name.
-async fn latest_tag() -> Result<String, LegendaryError> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| LegendaryError::DownloadFailed(e.to_string()))?;
+async fn fetch_latest_tag() -> Result<String, LegendaryError> {
+    let client = http_client()?;
     let resp = client
         .get(paths::RELEASES_LATEST_URL)
         .send()
         .await
         .map_err(|e| LegendaryError::DownloadFailed(e.to_string()))?;
+    if !resp.status().is_success() {
+        return Err(LegendaryError::DownloadFailed(format!(
+            "HTTP {}",
+            resp.status()
+        )));
+    }
     let url = resp.url().clone();
     url.path_segments()
         .and_then(|mut s| s.next_back())
         .map(|s| s.to_string())
         .ok_or_else(|| LegendaryError::DownloadFailed("@t:dl.versionNotFound".into()))
+}
+
+/// Tag lookup with the same retry budget as the asset download.
+async fn latest_tag() -> Result<String, LegendaryError> {
+    let mut last = LegendaryError::Timeout;
+    for attempt in 0..ATTEMPTS {
+        match fetch_latest_tag().await {
+            Ok(tag) => return Ok(tag),
+            Err(error) => {
+                last = error;
+                if attempt + 1 < ATTEMPTS {
+                    retry_pause(attempt).await;
+                }
+            }
+        }
+    }
+    Err(last)
+}
+
+/// A release download may run for minutes on a slow line; reqwest's `timeout`
+/// is a whole-request budget and the old 60 s cap cut a large binary off
+/// halfway. Only a stalled connection fails here, and the part file stays for
+/// the next attempt.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// Release downloads are idempotent, so a failed attempt is safe to repeat.
+const ATTEMPTS: u32 = 3;
+
+fn http_client() -> Result<reqwest::Client, LegendaryError> {
+    reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .build()
+        .map_err(|e| LegendaryError::DownloadFailed(e.to_string()))
+}
+
+async fn retry_pause(attempt: u32) {
+    tokio::time::sleep(Duration::from_millis(600 * (u64::from(attempt) + 1))).await;
+}
+
+/// `Range` header for resuming a part file. A fresh download sends none.
+fn range_header(offset: u64) -> Option<String> {
+    (offset > 0).then(|| format!("bytes={offset}-"))
+}
+
+/// Final file size implied by a response. A 206 carries only the remaining
+/// bytes, so the part already on disk counts towards the total.
+fn expected_total(
+    status: reqwest::StatusCode,
+    content_length: Option<u64>,
+    offset: u64,
+) -> Option<u64> {
+    content_length.map(|len| {
+        if status == reqwest::StatusCode::PARTIAL_CONTENT {
+            offset + len
+        } else {
+            len
+        }
+    })
+}
+
+/// A failed transfer. `retryable` keeps the part file and tries again; a fatal
+/// answer (404, 403) cannot change on its own.
+struct TransferFailure {
+    error: LegendaryError,
+    retryable: bool,
+}
+
+impl TransferFailure {
+    fn retry(error: LegendaryError) -> Self {
+        Self {
+            error,
+            retryable: true,
+        }
+    }
+
+    fn fatal(error: LegendaryError) -> Self {
+        Self {
+            error,
+            retryable: false,
+        }
+    }
+}
+
+/// One GET into `part`, resuming whatever the previous attempt left behind.
+async fn transfer_once(
+    client: &reqwest::Client,
+    app: &AppHandle,
+    url: &str,
+    part: &Path,
+    tag: &str,
+) -> Result<(), TransferFailure> {
+    let resume_from = tokio::fs::metadata(part)
+        .await
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+    let mut request = client.get(url);
+    if let Some(range) = range_header(resume_from) {
+        request = request.header(reqwest::header::RANGE, range);
+    }
+    let mut resp = request
+        .send()
+        .await
+        .map_err(|e| TransferFailure::retry(LegendaryError::DownloadFailed(e.to_string())))?;
+
+    let status = resp.status();
+    if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+        // A leftover part that is already as long as the asset; drop it so the
+        // next round asks for the whole file.
+        let _ = tokio::fs::remove_file(part).await;
+        return Err(TransferFailure::retry(LegendaryError::DownloadFailed(
+            format!("HTTP {status}"),
+        )));
+    }
+    if !status.is_success() {
+        let failure = LegendaryError::DownloadFailed(format!("HTTP {status}"));
+        return Err(
+            if status.is_server_error() || status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+                TransferFailure::retry(failure)
+            } else {
+                TransferFailure::fatal(failure)
+            },
+        );
+    }
+
+    let resuming = status == reqwest::StatusCode::PARTIAL_CONTENT && resume_from > 0;
+    let (mut file, mut done) = if resuming {
+        let file = tokio::fs::OpenOptions::new()
+            .append(true)
+            .open(part)
+            .await
+            .map_err(|e| TransferFailure::fatal(LegendaryError::Io(e.to_string())))?;
+        (file, resume_from)
+    } else {
+        // A 200 means the server ignored the range (or none was sent): start
+        // over instead of appending to a part from another build.
+        let file = tokio::fs::File::create(part)
+            .await
+            .map_err(|e| TransferFailure::fatal(LegendaryError::Io(e.to_string())))?;
+        (file, 0)
+    };
+    let total = expected_total(status, resp.content_length(), done);
+
+    {
+        use tokio::io::AsyncWriteExt;
+        let mut last_pct = -1i16;
+        loop {
+            let bytes = match tokio::time::timeout(IDLE_TIMEOUT, resp.chunk()).await {
+                Err(_) => return Err(TransferFailure::retry(LegendaryError::Timeout)),
+                Ok(Err(e)) => {
+                    return Err(TransferFailure::retry(LegendaryError::DownloadFailed(
+                        e.to_string(),
+                    )))
+                }
+                Ok(Ok(None)) => break,
+                Ok(Ok(Some(bytes))) => bytes,
+            };
+            file.write_all(&bytes)
+                .await
+                .map_err(|e| TransferFailure::fatal(LegendaryError::Io(e.to_string())))?;
+            done += bytes.len() as u64;
+            if let Some(total) = total.filter(|total| *total > 0) {
+                let pct = (done.saturating_mul(100) / total).min(100) as u8;
+                if i16::from(pct) != last_pct {
+                    last_pct = i16::from(pct);
+                    emit(
+                        app,
+                        "downloading",
+                        Some(pct),
+                        format!("@t:dl.binaryDownloadPct\u{1f}{tag}\u{1f}{pct}"),
+                    );
+                }
+            }
+        }
+        file.flush()
+            .await
+            .map_err(|e| TransferFailure::fatal(LegendaryError::Io(e.to_string())))?;
+    }
+    drop(file);
+
+    // A connection that ends early looks like a clean EOF; the length is the
+    // only signal that the asset is incomplete.
+    if let Some(total) = total {
+        if done != total {
+            return Err(TransferFailure::retry(LegendaryError::DownloadFailed(
+                format!("short read: {done} of {total} bytes"),
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Downloads `url` into `target`, retrying over a flaky connection and
+/// resuming from the part file between attempts.
+async fn download_asset(
+    app: &AppHandle,
+    url: &str,
+    target: &Path,
+    part: &Path,
+    tag: &str,
+) -> Result<(), LegendaryError> {
+    let client = http_client()?;
+    let mut last = LegendaryError::Timeout;
+    for attempt in 0..ATTEMPTS {
+        match transfer_once(&client, app, url, part, tag).await {
+            Ok(()) => {
+                tokio::fs::rename(part, target)
+                    .await
+                    .map_err(|e| LegendaryError::Io(e.to_string()))?;
+                return Ok(());
+            }
+            Err(failure) => {
+                last = failure.error;
+                if !failure.retryable {
+                    break;
+                }
+                if attempt + 1 < ATTEMPTS {
+                    retry_pause(attempt).await;
+                }
+            }
+        }
+    }
+    Err(last)
 }
 
 /// Returns the binary path if ready, otherwise downloads it. Can take a while.
@@ -169,9 +412,8 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
         let _ = tokio::fs::remove_file(&target).await;
     }
 
-    // A system-installed legendary (distro package, pip, Homebrew) avoids the
+    // A system-installed legendary (pip, distro package, Homebrew) avoids the
     // download entirely. Heroic accepts it for the same reason.
-    #[cfg(unix)]
     if let Some(system) = paths::system_binary() {
         if binary_version(&system).await.is_ok() {
             emit(app, "ready", Some(100), "@t:auth.legendaryReady".into());
@@ -188,59 +430,19 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
     tokio::fs::create_dir_all(&dir).await?;
     let part = dir.join(format!("{}.part", paths::binary_name()));
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(60))
-        .build()
-        .map_err(|e| LegendaryError::DownloadFailed(e.to_string()))?;
-    let mut resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| LegendaryError::DownloadFailed(e.to_string()))?;
-    if !resp.status().is_success() {
-        return Err(LegendaryError::DownloadFailed(format!(
-            "HTTP {}",
-            resp.status()
-        )));
-    }
-    let total = resp.content_length();
-    let mut file = tokio::fs::File::create(&part).await?;
-    {
-        use tokio::io::AsyncWriteExt;
-        let mut done: u64 = 0;
-        let mut last = 0u8;
-        loop {
-            match resp.chunk().await {
-                Err(e) => return Err(LegendaryError::DownloadFailed(e.to_string())),
-                Ok(None) => break,
-                Ok(Some(bytes)) => {
-                    file.write_all(&bytes).await?;
-                    done += bytes.len() as u64;
-                    if let Some(t) = total.filter(|t| *t > 0) {
-                        let pct = (done.saturating_mul(100) / t).min(100) as u8;
-                        if pct != last {
-                            last = pct;
-                            emit(
-                                app,
-                                "downloading",
-                                Some(pct),
-                                format!("@t:dl.binaryDownloadPct\u{1f}{tag}\u{1f}{pct}"),
-                            );
-                        }
-                    }
-                }
-            }
-        }
-        file.flush().await?;
-    }
-    drop(file);
-    tokio::fs::rename(&part, &target).await?;
+    download_asset(app, &url, &target, &part, &tag).await?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ = tokio::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755)).await;
     }
-    binary_version(&target).await?;
+    // A file that does not answer `-V` must not stay: resolve_binary accepts
+    // any existing file, so a broken download would surface as random command
+    // failures instead of a retryable setup error.
+    if let Err(error) = binary_version(&target).await {
+        let _ = tokio::fs::remove_file(&target).await;
+        return Err(error);
+    }
 
     emit(app, "ready", Some(100), "@t:auth.legendaryReady".into());
     Ok(target)

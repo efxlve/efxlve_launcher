@@ -1,7 +1,10 @@
 //! legendary binary resolution and download URLs.
 //!
-//! Resolution order: binary downloaded into app_data -> system binary on Unix
-//! -> not-found error (then auto-download kicks in).
+//! Resolution order: binary downloaded into app_data -> system binary ->
+//! not-found error (then auto-download kicks in).
+//!
+//! A legendary the user installed themselves is accepted before the download on
+//! every platform: on Windows it is the only way in when GitHub is unreachable.
 //!
 //! Legendary publishes one self-contained build per OS and architecture. The
 //! launcher used to pin the Windows x64 file on every platform; the table below
@@ -57,23 +60,26 @@ pub fn downloaded_binary(app: &AppHandle) -> PathBuf {
 }
 
 /// A legendary the user installed themselves. Heroic offers the same choice,
-/// and on Linux it keeps the launcher working when GitHub is blocked or the
-/// package manager already ships legendary.
-#[cfg(unix)]
+/// and it keeps the launcher working when GitHub is blocked or the package
+/// manager already ships legendary.
 pub fn system_binary() -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|paths| std::env::split_paths(&paths).collect())
         .unwrap_or_default();
-    // A GUI session on macOS does not inherit the shell PATH; package managers
-    // install here. Duplicates are harmless for a lookup.
-    dirs.push(PathBuf::from("/usr/local/bin"));
-    dirs.push(PathBuf::from("/opt/homebrew/bin"));
-    dirs.push(PathBuf::from("/opt/local/bin"));
-    dirs.push(PathBuf::from("/snap/bin"));
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-        dirs.push(home.join(".local").join("bin"));
-        dirs.push(home.join("bin"));
+    #[cfg(unix)]
+    {
+        // A GUI session on macOS does not inherit the shell PATH; package
+        // managers install here. Duplicates are harmless for a lookup.
+        dirs.push(PathBuf::from("/usr/local/bin"));
+        dirs.push(PathBuf::from("/opt/homebrew/bin"));
+        dirs.push(PathBuf::from("/opt/local/bin"));
+        dirs.push(PathBuf::from("/snap/bin"));
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+            dirs.push(home.join(".local").join("bin"));
+            dirs.push(home.join("bin"));
+        }
     }
+    dirs.retain(|dir| !dir.as_os_str().is_empty());
     find_executable_in(&dirs, binary_name())
 }
 
@@ -94,12 +100,19 @@ fn find_executable_in(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Windows has no executable bit; a regular file in a PATH entry is runnable.
+#[cfg(not(unix))]
+fn find_executable_in(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
+    dirs.iter()
+        .map(|dir| dir.join(name))
+        .find(|candidate| candidate.is_file())
+}
+
 pub fn resolve_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
     let dl = downloaded_binary(app);
     if dl.is_file() {
         return Ok(dl);
     }
-    #[cfg(unix)]
     if let Some(system) = system_binary() {
         return Ok(system);
     }
