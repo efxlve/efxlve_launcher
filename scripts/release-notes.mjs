@@ -61,7 +61,7 @@ const download = [
   "",
   "`.sig` files and `latest.json` are updater metadata; normal users do not need them.",
   "",
-  "**Windows first launch:** if SmartScreen says \"Windows protected your PC\", choose **More info → Run anyway**. On Windows 11 with Smart App Control on, unsigned apps are blocked; see the [code signing policy](https://github.com/efxlve/efxlve_launcher/blob/main/README.md#code-signing-policy).",
+  "**Windows first launch:** if SmartScreen says \"Windows protected your PC\", choose **More info → Run anyway**. On Windows 11 with Smart App Control on, unsigned apps are blocked; see the [first-launch notes](https://github.com/efxlve/efxlve_launcher/blob/main/README.md#download).",
   "",
   "**macOS first launch:** click **Done** on the Gatekeeper warning, then open **System Settings → Privacy & Security** and click **Open Anyway**. The old right-click → Open shortcut is gone in macOS Sequoia and later.",
   "",

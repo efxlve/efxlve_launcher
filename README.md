@@ -54,9 +54,7 @@ Windows is the primary target. Linux and macOS builds ship with every release; n
 
 ---
 
-## Code signing policy
-
-Windows and macOS builds are unsigned for now. The first-launch steps above cover the SmartScreen and Gatekeeper warnings; no signed build is available yet.
+## Verify your download
 
 Every release includes `SHA256SUMS.txt`. Compare the SHA-256 hash of the file you downloaded with its line in that file. On Windows:
 

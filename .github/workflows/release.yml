@@ -14,8 +14,8 @@
 #
 # The updater key only signs the updater artifacts (`.sig`). Windows
 # Authenticode and macOS Developer ID signing are not configured yet, so both
-# ship unsigned; README.md records the current state under "Code signing
-# policy". Flatpak is still open.
+# ship unsigned; README.md documents the first-launch warnings. Flatpak is
+# still open.
 # The manual `package.yml` workflow remains useful for a quick local installer
 # check without publishing a release.
 
