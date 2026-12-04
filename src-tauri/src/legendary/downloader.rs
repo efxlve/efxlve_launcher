@@ -160,6 +160,114 @@ mod tests {
         );
         assert_eq!(expected_total(StatusCode::OK, None, 0), None);
     }
+
+    /// A server that promises 256 bytes, sends 100, drops the socket, then
+    /// answers the resumed request with the remaining 156 bytes.
+    async fn spawn_flaky_server(
+        payload: Vec<u8>,
+    ) -> (String, tokio::task::JoinHandle<()>) {
+        use tokio::io::AsyncWriteExt;
+
+        async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
+            use tokio::io::AsyncReadExt;
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 1024];
+            loop {
+                let read = socket.read(&mut chunk).await.unwrap();
+                if read == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..read]);
+                if buf.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            String::from_utf8_lossy(&buf).to_string()
+        }
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn({
+            let payload = payload.clone();
+            async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let request = read_request(&mut socket).await;
+                assert!(request.starts_with("GET /legendary "), "{request}");
+                socket
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 256\r\n\r\n")
+                    .await
+                    .unwrap();
+                socket.write_all(&payload[..100]).await.unwrap();
+                socket.shutdown().await.unwrap();
+
+                // The retry must resume at byte 100 instead of starting over.
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let request = read_request(&mut socket).await;
+                assert!(
+                    request.to_ascii_lowercase().contains("range: bytes=100-"),
+                    "{request}"
+                );
+                socket
+                    .write_all(
+                        b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 100-255/256\r\nContent-Length: 156\r\n\r\n",
+                    )
+                    .await
+                    .unwrap();
+                socket.write_all(&payload[100..]).await.unwrap();
+                socket.shutdown().await.unwrap();
+            }
+        });
+        (format!("http://{addr}/legendary"), server)
+    }
+
+    /// End to end against a local server: a body that stops after 100 of 256
+    /// bytes must keep those bytes, and the next request must ask for the rest.
+    /// This is the path a dropped connection takes on a real download.
+    #[tokio::test]
+    async fn a_dropped_transfer_resumes_from_the_part_file() {
+        let payload: Vec<u8> = (0..256u32).map(|value| (value % 251) as u8).collect();
+        let (url, server) = spawn_flaky_server(payload.clone()).await;
+        let part = std::env::temp_dir().join(format!("efxlve_resume_{}.part", std::process::id()));
+        let _ = std::fs::remove_file(&part);
+        let client = http_client().unwrap();
+
+        let first = transfer_once(&client, &url, &part, &mut |_| {}).await;
+        assert!(
+            matches!(&first, Err(TransferFailure { retryable: true, .. })),
+            "a short body must be retryable: {first:?}"
+        );
+        assert_eq!(tokio::fs::read(&part).await.unwrap().len(), 100);
+
+        transfer_once(&client, &url, &part, &mut |_| {})
+            .await
+            .expect("the resumed request finishes the file");
+        assert_eq!(tokio::fs::read(&part).await.unwrap(), payload);
+
+        server.await.unwrap();
+        let _ = tokio::fs::remove_file(&part);
+    }
+
+    /// The retry loop is what a player actually depends on: the first drop must
+    /// not abort the download, and a finished file must replace the part file.
+    #[tokio::test]
+    async fn the_retry_loop_finishes_after_a_dropped_connection() {
+        let payload: Vec<u8> = (0..256u32).map(|value| (value % 251) as u8).collect();
+        let (url, server) = spawn_flaky_server(payload.clone()).await;
+        let dir = std::env::temp_dir().join(format!("efxlve_retry_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("legendary.exe");
+        let part = dir.join("legendary.exe.part");
+
+        download_asset(&url, &target, &part, &mut |_| {})
+            .await
+            .expect("the retry completes the download");
+        assert_eq!(tokio::fs::read(&target).await.unwrap(), payload);
+        assert!(!part.exists(), "the part file must be renamed, not left behind");
+
+        server.await.unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// Follows the `/releases/latest` redirect and returns the tag name.
@@ -243,6 +351,7 @@ fn expected_total(
 
 /// A failed transfer. `retryable` keeps the part file and tries again; a fatal
 /// answer (404, 403) cannot change on its own.
+#[derive(Debug)]
 struct TransferFailure {
     error: LegendaryError,
     retryable: bool,
@@ -265,12 +374,11 @@ impl TransferFailure {
 }
 
 /// One GET into `part`, resuming whatever the previous attempt left behind.
-async fn transfer_once(
+async fn transfer_once<F: FnMut(u8)>(
     client: &reqwest::Client,
-    app: &AppHandle,
     url: &str,
     part: &Path,
-    tag: &str,
+    on_progress: &mut F,
 ) -> Result<(), TransferFailure> {
     let resume_from = tokio::fs::metadata(part)
         .await
@@ -345,12 +453,7 @@ async fn transfer_once(
                 let pct = (done.saturating_mul(100) / total).min(100) as u8;
                 if i16::from(pct) != last_pct {
                     last_pct = i16::from(pct);
-                    emit(
-                        app,
-                        "downloading",
-                        Some(pct),
-                        format!("@t:dl.binaryDownloadPct\u{1f}{tag}\u{1f}{pct}"),
-                    );
+                    on_progress(pct);
                 }
             }
         }
@@ -374,17 +477,16 @@ async fn transfer_once(
 
 /// Downloads `url` into `target`, retrying over a flaky connection and
 /// resuming from the part file between attempts.
-async fn download_asset(
-    app: &AppHandle,
+async fn download_asset<F: FnMut(u8)>(
     url: &str,
     target: &Path,
     part: &Path,
-    tag: &str,
+    on_progress: &mut F,
 ) -> Result<(), LegendaryError> {
     let client = http_client()?;
     let mut last = LegendaryError::Timeout;
     for attempt in 0..ATTEMPTS {
-        match transfer_once(&client, app, url, part, tag).await {
+        match transfer_once(&client, url, part, on_progress).await {
             Ok(()) => {
                 tokio::fs::rename(part, target)
                     .await
@@ -445,7 +547,15 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
     tokio::fs::create_dir_all(&dir).await?;
     let part = dir.join(format!("{}.part", paths::binary_name()));
 
-    download_asset(app, &url, &target, &part, &tag).await?;
+    download_asset(&url, &target, &part, &mut |pct| {
+        emit(
+            app,
+            "downloading",
+            Some(pct),
+            format!("@t:dl.binaryDownloadPct\u{1f}{tag}\u{1f}{pct}"),
+        );
+    })
+    .await?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
