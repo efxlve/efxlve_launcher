@@ -26,6 +26,7 @@ import { primeVisibleCovers } from "../library/library-view";
 import {
   epicCachedLibrary,
   epicEnsureBinary,
+  epicGetSavedAccounts,
   epicGetSteamGridKey,
   epicImportEgl,
   epicImportEglCollections,
@@ -283,6 +284,19 @@ export function extractAuthCode(raw: string): string {
 }
 
 /**
+ * True while an Epic transfer is running. A transfer uses the active account's
+ * token, so changing or removing the session mid-queue would either fail every
+ * job or install it under the wrong account.
+ */
+export function epicTransferActive(): boolean {
+  return (
+    Boolean(S.dlQueueStatus.active) ||
+    S.dlQueueStatus.queue.length > 0 ||
+    [...S.downloads.entries()].some(([id, dl]) => !dl.done && !id.includes("::"))
+  );
+}
+
+/**
  * Execute a cinematic, progressive login sequence.
  * Runs through 4 discrete stages: Auth -> Sync Catalog -> Trophies/Assets -> Console Ready.
  */
@@ -291,6 +305,10 @@ export async function runProgressiveAuth(
   authCall: () => Promise<string>,
 ): Promise<void> {
   if (S.authLoading || S.epicBusy) return;
+  if (epicTransferActive()) {
+    toast(t("dl.anotherActive"), "err");
+    return;
+  }
   S.authLoading = true;
   S.epicBusy = actionName;
   S.authStage = "authenticating";
@@ -337,6 +355,8 @@ export async function runProgressiveAuth(
 
     const cached: CachedLibrary = await epicCachedLibrary();
     if (cached.accountId) S.epicAccountId = cached.accountId;
+    // The switcher list was read at boot; the new account must show up in it.
+    S.savedAccounts = await epicGetSavedAccounts().catch(() => S.savedAccounts);
     S.epicSkippedCount = cached.skipped.length;
     setEpicSummaries(summarize(cached.games, cached.installed, cached.skipped));
     pruneRecent();
@@ -386,8 +406,16 @@ export async function runProgressiveAuth(
     S.authLoading = false;
     S.epicBusy = "";
     S.authProgress = 0;
-    S.epicPhase = "login";
-    render();
+    // A failed add/import leaves the previous session untouched. Only go back
+    // to the sign-in screen when there is no session to return to.
+    if (S.epicAccount) {
+      S.epicPhase = "library";
+      render();
+      void refreshEpic();
+    } else {
+      S.epicPhase = "login";
+      render();
+    }
     toast(
       t(actionName === "login" ? "auth.signInFailed" : "auth.importFailed", {
         msg: cleanAuthError(e),
@@ -434,11 +462,7 @@ export async function epicDoImport(): Promise<void> {
 
 export async function epicDoLogout(): Promise<void> {
   // Signing out invalidates the token a running transfer is using.
-  const epicDownloadActive =
-    Boolean(S.dlQueueStatus.active) ||
-    S.dlQueueStatus.queue.length > 0 ||
-    [...S.downloads.entries()].some(([id, dl]) => !dl.done && !id.includes("::"));
-  if (epicDownloadActive) {
+  if (epicTransferActive()) {
     toast(t("dl.anotherActive"), "err");
     return;
   }

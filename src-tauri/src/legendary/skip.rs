@@ -249,6 +249,14 @@ pub fn default_config_dir() -> PathBuf {
             }
         }
     }
+    // legendary checks XDG_CONFIG_HOME before its home fallback (on every
+    // platform). Reading a different folder here would make the launcher give
+    // auth an empty config while legendary keeps using the old session.
+    if let Ok(path) = std::env::var("XDG_CONFIG_HOME") {
+        if !path.trim().is_empty() {
+            return PathBuf::from(path).join("legendary");
+        }
+    }
     #[cfg(windows)]
     {
         std::env::var("USERPROFILE")

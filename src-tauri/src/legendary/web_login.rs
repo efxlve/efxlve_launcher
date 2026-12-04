@@ -131,6 +131,9 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
     let app_nav = app.clone();
     let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
         .background_color(tauri::webview::Color(0, 0, 0, 255))
+        // A shared cookie jar lets Epic silently re-issue a code for the last
+        // signed-in account, so "Add account" could never reach a new one.
+        .incognito(true)
         .initialization_script(WATCH_SCRIPT)
         .on_navigation(move |target| {
             if target.scheme() == "https" && target.host_str() == Some("efxlve.local") {

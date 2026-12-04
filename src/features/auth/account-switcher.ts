@@ -18,7 +18,7 @@ import {
   epicRemoveSavedAccount,
   type SavedAccount,
 } from "../../epic";
-import { refreshEpic } from "./auth-actions";
+import { epicTransferActive, refreshEpic } from "./auth-actions";
 import { clearEpicAchievementMemory } from "../../core/achievement-summaries";
 import { invalidatePlayerProfileLoad, loadPlayerProfile, setView } from "../store/store-view";
 import { loadSharedLibrary } from "../library/shared-library";
@@ -73,11 +73,7 @@ export async function switchAccount(accountId: string): Promise<void> {
   if (switching || !accountId || accountId === S.epicAccountId) return;
   // An Epic transfer uses the active account's token. Switching mid-queue would
   // either fail every job or install it under the wrong account.
-  const epicDownloadActive =
-    Boolean(S.dlQueueStatus.active) ||
-    S.dlQueueStatus.queue.length > 0 ||
-    [...S.downloads.entries()].some(([id, dl]) => !dl.done && !id.includes("::"));
-  if (epicDownloadActive) {
+  if (epicTransferActive()) {
     toast(t("dl.anotherActive"), "err");
     return;
   }
@@ -153,6 +149,10 @@ export async function removeSavedAccount(accountId: string): Promise<void> {
 
 /** Show the sign-in form on the Accounts page to link another Epic account (the current one stays archived). */
 export function promptAddAccount(): void {
+  if (epicTransferActive()) {
+    toast(t("dl.anotherActive"), "err");
+    return;
+  }
   S.accountsAddMode = true;
   if (S.view !== "settings") setView("accounts");
   render();

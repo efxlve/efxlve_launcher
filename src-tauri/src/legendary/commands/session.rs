@@ -182,20 +182,23 @@ pub async fn epic_login_with_code(app: AppHandle, code: String) -> Result<String
     let bin = resolve_or_err(&app)?;
     let code = extract_auth_code(&code).map_err(|e| fail(&app, e))?;
     let config_dir = skip::default_config_dir();
-    // Archive the open session before auth replaces user.json.
-    crate::legendary::accounts::ensure_current_account_saved(&config_dir);
+    let auth_config = prepare_auth_config(&config_dir)?;
     // -y first: an existing session would otherwise wait for a yes/no that never arrives.
-    client::run_unit(&bin, &["-y", "auth", "--code", &code])
-        .await
-        .map_err(|e| fail(&app, e))?;
-    let st: LegendaryStatus = client::run_json(&bin, &["status", "--offline", "--json"])
-        .await
-        .map_err(|e| fail(&app, e))?;
-    crate::legendary::accounts::discard_shared_session_cache(&config_dir);
-    crate::legendary::accounts::ensure_current_account_saved(&config_dir);
+    let auth = client::run_unit_in_config(
+        &bin,
+        &auth_config,
+        &["-y", "auth", "--code", &code],
+    )
+    .await;
+    let account = match auth {
+        Ok(()) => crate::legendary::accounts::install_active_user(&config_dir, &auth_config),
+        Err(e) => Err(fail(&app, e)),
+    };
+    cleanup_auth_config(&auth_config);
+    let account = account?;
     // The achievement unlock lists belong to the account, not the launcher.
     super::achievements::clear_achievement_caches(&app);
-    Ok(st.account)
+    Ok(account)
 }
 
 #[tauri::command]
@@ -225,63 +228,80 @@ pub async fn epic_import_egl(app: AppHandle) -> Result<String, String> {
         }
     }
     let config_dir = skip::default_config_dir();
-    crate::legendary::accounts::ensure_current_account_saved(&config_dir);
-    // Remember the session that was open: `auth --import` can drop it before it
-    // fails, and a failed import must not leave the user signed out.
-    let previous = crate::legendary::accounts::read_active_user(&config_dir).map(|(id, _)| id);
-    if let Err(e) = client::run_unit(&bin, &["-y", "auth", "--import"]).await {
-        restore_previous_session(&config_dir, previous.as_deref());
-        return Err(fail(&app, e));
-    }
-    let st: LegendaryStatus = client::run_json(&bin, &["status", "--offline", "--json"])
-        .await
-        .map_err(|e| fail(&app, e))?;
-    crate::legendary::accounts::discard_shared_session_cache(&config_dir);
-    crate::legendary::accounts::ensure_current_account_saved(&config_dir);
+    let auth_config = prepare_auth_config(&config_dir)?;
+    let auth = client::run_unit_in_config(&bin, &auth_config, &["-y", "auth", "--import"]).await;
+    let account = match auth {
+        Ok(()) => crate::legendary::accounts::install_active_user(&config_dir, &auth_config),
+        Err(e) => Err(fail(&app, e)),
+    };
+    cleanup_auth_config(&auth_config);
+    let account = account?;
     // The import can land on a different account; its unlocks are not ours.
     super::achievements::clear_achievement_caches(&app);
-    Ok(st.account)
+    Ok(account)
 }
 
-/// Puts the archived session back when a failed EGL import left no active
-/// `user.json`. The account itself was archived before the import started.
-fn restore_previous_session(config_dir: &std::path::Path, account_id: Option<&str>) {
-    let Some(id) = account_id else {
-        return;
-    };
-    if config_dir.join("user.json").is_file() {
-        return;
+/// Throwaway legendary config used only for `auth`.
+///
+/// legendary's `auth` keeps a still-valid session and silently ignores the new
+/// code. Running it against a config with no `user.json` is what forces the
+/// exchange, and it means a failed attempt cannot touch the signed-in account.
+fn auth_config_dir(config_dir: &Path) -> PathBuf {
+    config_dir.join(".efxlve-auth")
+}
+
+fn prepare_auth_config(config_dir: &Path) -> Result<PathBuf, String> {
+    let temp = auth_config_dir(config_dir);
+    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::create_dir_all(&temp).map_err(|e| format!("@t:err.io\u{1f}{e}"))?;
+    // A stale session left by a crashed attempt would let legendary keep it
+    // instead of exchanging the new code.
+    let stale = temp.join("user.json");
+    if stale.is_file() {
+        std::fs::remove_file(&stale).map_err(|e| format!("@t:err.io\u{1f}{e}"))?;
     }
-    let _ = crate::legendary::accounts::switch_account(config_dir, id);
+    // Keep the player's legendary settings (update checks, CDN, language).
+    let ini = config_dir.join("config.ini");
+    if ini.is_file() {
+        let _ = std::fs::copy(&ini, temp.join("config.ini"));
+    }
+    Ok(temp)
+}
+
+fn cleanup_auth_config(temp: &Path) {
+    let _ = std::fs::remove_dir_all(temp);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::restore_previous_session;
+    use super::{cleanup_auth_config, prepare_auth_config};
 
     #[test]
-    fn a_failed_import_restores_the_archived_session() {
-        let dir = std::env::temp_dir().join(format!("efxlve-import-restore-{}", std::process::id()));
+    fn auth_runs_in_a_throwaway_config() {
+        let dir = std::env::temp_dir().join(format!("efxlve-auth-config-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        // An open session that is also archived, as the import flow leaves it.
-        let user = r#"{"account_id":"4cff91c2292944e9a8548f46a1c95ef0","displayName":"Efe"}"#;
-        std::fs::write(dir.join("user.json"), user).unwrap();
-        crate::legendary::accounts::ensure_current_account_saved(&dir);
-        std::fs::remove_file(dir.join("user.json")).unwrap();
-        assert!(crate::legendary::accounts::read_active_user(&dir).is_none());
+        std::fs::write(
+            dir.join("config.ini"),
+            "[Legendary]\ndisable_update_check = true\n",
+        )
+        .unwrap();
+        // A crashed previous attempt must not leave a session for legendary to
+        // find, or `auth` would keep it instead of exchanging the new code.
+        std::fs::create_dir_all(dir.join(".efxlve-auth")).unwrap();
+        std::fs::write(dir.join(".efxlve-auth/user.json"), "stale").unwrap();
 
-        restore_previous_session(&dir, Some("4cff91c2292944e9a8548f46a1c95ef0"));
-        let back = crate::legendary::accounts::read_active_user(&dir);
-        assert_eq!(
-            back.as_ref().map(|(id, _)| id.as_str()),
-            Some("4cff91c2292944e9a8548f46a1c95ef0")
-        );
+        let temp = prepare_auth_config(&dir).unwrap();
+        assert!(temp.is_dir());
+        assert!(temp.starts_with(&dir));
+        assert!(!temp.join("user.json").exists());
+        let ini = std::fs::read_to_string(temp.join("config.ini")).unwrap();
+        assert!(ini.contains("disable_update_check"));
 
-        // No remembered id, or a session already in place: both are no-ops.
-        restore_previous_session(&dir, None);
-        restore_previous_session(&dir, Some("4cff91c2292944e9a8548f46a1c95ef0"));
-        assert!(crate::legendary::accounts::read_active_user(&dir).is_some());
+        cleanup_auth_config(&temp);
+        assert!(!temp.exists());
+        // The real config is untouched.
+        assert!(dir.join("config.ini").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

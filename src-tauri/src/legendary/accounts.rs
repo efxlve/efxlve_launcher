@@ -249,6 +249,26 @@ pub fn list_saved_accounts(config_dir: &Path) -> Vec<SavedAccount> {
     list
 }
 
+/// Restores this account's library and profile into the shared slots, or
+/// clears them so the previous account's files are not shown under the new one.
+fn restore_account_sidecars(config_dir: &Path, acc_dir: &Path) {
+    if acc_dir.join(LIBRARY_SNAPSHOT).is_file() {
+        restore_library_snapshot(
+            &acc_dir.join(LIBRARY_SNAPSHOT),
+            &config_dir.join(LIBRARY_SNAPSHOT),
+        );
+        restore_or_remove(
+            &acc_dir.join(PROFILE_CACHE),
+            &config_dir.join(PROFILE_CACHE),
+        );
+        super::skip::remove_stub_metadata(config_dir);
+    } else {
+        // A new or never-synced account has no snapshot of its own; the shared
+        // one still belongs to the previous session.
+        discard_shared_session_cache(config_dir);
+    }
+}
+
 /// Switches the active account to target_account_id.
 pub fn switch_account(config_dir: &Path, target_account_id: &str) -> Result<SavedAccount, String> {
     // 1. First save currently active user
@@ -271,15 +291,7 @@ pub fn switch_account(config_dir: &Path, target_account_id: &str) -> Result<Save
 
     // 4. Restore this account's library and profile, or clear the shared copies
     // so the previous account's files are not shown under the new session.
-    restore_library_snapshot(
-        &target_dir.join(LIBRARY_SNAPSHOT),
-        &config_dir.join(LIBRARY_SNAPSHOT),
-    );
-    restore_or_remove(
-        &target_dir.join(PROFILE_CACHE),
-        &config_dir.join(PROFILE_CACHE),
-    );
-    super::skip::remove_stub_metadata(config_dir);
+    restore_account_sidecars(config_dir, &target_dir);
 
     // 5. Update last_used in metadata
     let mut list = read_accounts_meta(config_dir);
@@ -299,6 +311,62 @@ pub fn switch_account(config_dir: &Path, target_account_id: &str) -> Result<Save
     write_accounts_meta(config_dir, &list);
 
     switched_acc.ok_or_else(|| "Account not found in registry".to_string())
+}
+
+/// Installs the `user.json` written by a throwaway legendary config as the
+/// active session. The previous session is archived first, so a failed install
+/// leaves the player signed in. Returns the new display name.
+pub fn install_active_user(config_dir: &Path, source_config: &Path) -> Result<String, String> {
+    let Some((new_id, new_name)) = read_active_user(source_config) else {
+        // `legendary auth` exits 0 even when it failed to write a session.
+        return Err("@t:err.loginFailed".into());
+    };
+    let new_dir = account_folder(config_dir, &new_id)?;
+    let previous = read_active_user(config_dir).map(|(id, _)| id);
+    ensure_current_account_saved(config_dir);
+
+    // The old session must really be in the vault before its live copy is
+    // replaced; otherwise a failed swap would sign the player out.
+    if let Some(id) = previous.as_deref() {
+        let archived = account_folder(config_dir, id)
+            .ok()
+            .map(|dir| dir.join("user.json"));
+        if archived.as_deref().is_none_or(|path| !path.is_file()) {
+            return Err("@t:err.loginFailed".into());
+        }
+    }
+
+    let source = source_config.join("user.json");
+    let active = config_dir.join("user.json");
+    let staged = config_dir.join("user.json.efxlve-new");
+    if let Err(e) = fs::copy(&source, &staged) {
+        let _ = fs::remove_file(&staged);
+        return Err(format!("@t:err.io\u{1f}{e}"));
+    }
+    let swapped = (|| -> std::io::Result<()> {
+        // std::fs::rename does not replace an existing file on Windows.
+        if active.is_file() {
+            fs::remove_file(&active)?;
+        }
+        fs::rename(&staged, &active)
+    })();
+    if let Err(e) = swapped {
+        let _ = fs::remove_file(&staged);
+        if !active.is_file() {
+            if let Some(id) = previous.as_deref() {
+                let _ = switch_account(config_dir, id);
+            }
+        }
+        return Err(format!("@t:err.io\u{1f}{e}"));
+    }
+
+    // A different account must not inherit the previous library snapshot or
+    // profile cache; a re-login of the same account keeps them.
+    if previous.as_deref() != Some(new_id.as_str()) {
+        restore_account_sidecars(config_dir, &new_dir);
+    }
+    ensure_current_account_saved(config_dir);
+    Ok(new_name)
 }
 
 /// Removes a saved account from the switcher list.
@@ -412,6 +480,93 @@ mod tests {
     }
 
     #[test]
+    fn installing_a_new_account_keeps_the_old_one() {
+        let dir = std::env::temp_dir().join(format!("efxlve-install-acc-{}", std::process::id()));
+        let source = dir.join(".efxlve-auth");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&source).unwrap();
+
+        fs::write(
+            dir.join("user.json"),
+            r#"{"account_id":"old_account","displayName":"Old"}"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join(LIBRARY_SNAPSHOT),
+            r#"[{"app_name":"old_game"}]"#,
+        )
+        .unwrap();
+        fs::write(
+            source.join("user.json"),
+            r#"{"account_id":"new_account","displayName":"New"}"#,
+        )
+        .unwrap();
+
+        let name = install_active_user(&dir, &source).unwrap();
+        assert_eq!(name, "New");
+        assert_eq!(read_active_user(&dir).unwrap().0, "new_account");
+        // The previous session is still switchable.
+        assert!(dir.join("accounts/old_account/user.json").is_file());
+        assert!(fs::read_to_string(dir.join("accounts/old_account").join(LIBRARY_SNAPSHOT))
+            .unwrap()
+            .contains("old_game"));
+        // The new account starts empty, not with the old account's library.
+        assert_eq!(fs::read_to_string(dir.join(LIBRARY_SNAPSHOT)).unwrap(), "[]");
+
+        let list = list_saved_accounts(&dir);
+        assert_eq!(list.len(), 2);
+        assert!(list
+            .iter()
+            .any(|a| a.account_id == "new_account" && a.is_active));
+        assert!(list
+            .iter()
+            .any(|a| a.account_id == "old_account" && !a.is_active));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_source_without_a_session_keeps_the_open_session() {
+        let dir = std::env::temp_dir().join(format!("efxlve-install-fail-{}", std::process::id()));
+        let source = dir.join(".efxlve-auth");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&source).unwrap();
+        fs::write(
+            dir.join("user.json"),
+            r#"{"account_id":"old_account","displayName":"Old"}"#,
+        )
+        .unwrap();
+
+        assert!(install_active_user(&dir, &source).is_err());
+        assert_eq!(read_active_user(&dir).unwrap().0, "old_account");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn re_signing_in_keeps_the_accounts_library() {
+        let dir = std::env::temp_dir().join(format!("efxlve-install-same-{}", std::process::id()));
+        let source = dir.join(".efxlve-auth");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&source).unwrap();
+        let user = r#"{"account_id":"same_account","displayName":"Same"}"#;
+        fs::write(dir.join("user.json"), user).unwrap();
+        fs::write(
+            dir.join(LIBRARY_SNAPSHOT),
+            r#"[{"app_name":"kept"}]"#,
+        )
+        .unwrap();
+        fs::write(source.join("user.json"), user).unwrap();
+
+        install_active_user(&dir, &source).unwrap();
+        assert!(fs::read_to_string(dir.join(LIBRARY_SNAPSHOT))
+            .unwrap()
+            .contains("kept"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn remove_rejects_path_escape() {
         let dir =
             std::env::temp_dir().join(format!("efxlve-test-acc-escape-{}", std::process::id()));
@@ -424,6 +579,14 @@ mod tests {
         assert!(remove_saved_account(&dir, "../secret.txt").is_err());
         assert!(remove_saved_account(&dir, r"C:\Windows").is_err());
         assert!(switch_account(&dir, "..").is_err());
+        let source = dir.join(".efxlve-auth");
+        fs::create_dir_all(&source).unwrap();
+        fs::write(
+            source.join("user.json"),
+            r#"{"account_id":"..","displayName":"Escape"}"#,
+        )
+        .unwrap();
+        assert!(install_active_user(&dir, &source).is_err());
         assert_eq!(fs::read_to_string(&secret).unwrap(), "keep");
 
         let _ = fs::remove_dir_all(&dir);

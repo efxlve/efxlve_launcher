@@ -73,10 +73,34 @@ pub async fn run_unit(bin: &Path, args: &[&str]) -> Result<(), LegendaryError> {
         .map(|_| ())
 }
 
+/// Runs a non-JSON command against a throwaway legendary config directory.
+///
+/// `auth` keeps a still-valid `user.json` and silently ignores the new code.
+/// Pointing the child at an empty config is what forces the exchange, and it
+/// means a failed attempt cannot touch the signed-in session in the real one.
+pub async fn run_unit_in_config(
+    bin: &Path,
+    config_dir: &Path,
+    args: &[&str],
+) -> Result<(), LegendaryError> {
+    run_with_timeout_in(bin, args, CMD_TIMEOUT_SECS, Some(config_dir))
+        .await
+        .map(|_| ())
+}
+
 async fn run_with_timeout(
     bin: &Path,
     args: &[&str],
     timeout_secs: u64,
+) -> Result<std::process::Output, LegendaryError> {
+    run_with_timeout_in(bin, args, timeout_secs, None).await
+}
+
+async fn run_with_timeout_in(
+    bin: &Path,
+    args: &[&str],
+    timeout_secs: u64,
+    config_dir: Option<&Path>,
 ) -> Result<std::process::Output, LegendaryError> {
     let mut cmd = tokio::process::Command::new(bin);
     cmd.args(args)
@@ -84,6 +108,11 @@ async fn run_with_timeout(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    // `LEGENDARY_CONFIG_PATH` is `LGDLFS`'s highest-precedence override, so this
+    // replaces the real config for this child only.
+    if let Some(config_dir) = config_dir {
+        cmd.env("LEGENDARY_CONFIG_PATH", config_dir);
+    }
     #[cfg(windows)]
     cmd.creation_flags(0x08000000);
     let fut = cmd.output();
