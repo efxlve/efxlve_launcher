@@ -161,29 +161,27 @@ mod tests {
         assert_eq!(expected_total(StatusCode::OK, None, 0), None);
     }
 
+    async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
+        use tokio::io::AsyncReadExt;
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 1024];
+        loop {
+            let read = socket.read(&mut chunk).await.unwrap();
+            if read == 0 {
+                break;
+            }
+            buf.extend_from_slice(&chunk[..read]);
+            if buf.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+        }
+        String::from_utf8_lossy(&buf).to_string()
+    }
+
     /// A server that promises 256 bytes, sends 100, drops the socket, then
     /// answers the resumed request with the remaining 156 bytes.
-    async fn spawn_flaky_server(
-        payload: Vec<u8>,
-    ) -> (String, tokio::task::JoinHandle<()>) {
+    async fn spawn_flaky_server(payload: Vec<u8>) -> (String, tokio::task::JoinHandle<()>) {
         use tokio::io::AsyncWriteExt;
-
-        async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
-            use tokio::io::AsyncReadExt;
-            let mut buf = Vec::new();
-            let mut chunk = [0u8; 1024];
-            loop {
-                let read = socket.read(&mut chunk).await.unwrap();
-                if read == 0 {
-                    break;
-                }
-                buf.extend_from_slice(&chunk[..read]);
-                if buf.windows(4).any(|window| window == b"\r\n\r\n") {
-                    break;
-                }
-            }
-            String::from_utf8_lossy(&buf).to_string()
-        }
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -214,6 +212,34 @@ mod tests {
                     .await
                     .unwrap();
                 socket.write_all(&payload[100..]).await.unwrap();
+                socket.shutdown().await.unwrap();
+            }
+        });
+        (format!("http://{addr}/legendary"), server)
+    }
+
+    /// A server that serves the whole body in one reply and rejects a range
+    /// request, so a resume attempt fails loudly.
+    async fn spawn_full_server(payload: Vec<u8>) -> (String, tokio::task::JoinHandle<()>) {
+        use tokio::io::AsyncWriteExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn({
+            let payload = payload.clone();
+            async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let request = read_request(&mut socket).await;
+                assert!(
+                    !request.to_ascii_lowercase().contains("range:"),
+                    "a stale part must not be resumed: {request}"
+                );
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
+                    payload.len()
+                );
+                socket.write_all(head.as_bytes()).await.unwrap();
+                socket.write_all(&payload).await.unwrap();
                 socket.shutdown().await.unwrap();
             }
         });
@@ -259,11 +285,35 @@ mod tests {
         let target = dir.join("legendary.exe");
         let part = dir.join("legendary.exe.part");
 
-        download_asset(&url, &target, &part, &mut |_| {})
+        download_asset(&url, &target, &part, "0.21.1", &mut |_| {})
             .await
             .expect("the retry completes the download");
         assert_eq!(tokio::fs::read(&target).await.unwrap(), payload);
         assert!(!part.exists(), "the part file must be renamed, not left behind");
+
+        server.await.unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A half-downloaded part from another release must never be appended to
+    /// the new asset: its bytes belong to a different build.
+    #[tokio::test]
+    async fn a_part_from_another_release_starts_over() {
+        let payload: Vec<u8> = (0..256u32).map(|value| (value % 251) as u8).collect();
+        let (url, server) = spawn_full_server(payload.clone()).await;
+        let dir = std::env::temp_dir().join(format!("efxlve_stale_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("legendary.exe");
+        let part = dir.join("legendary.exe.part");
+        std::fs::write(&part, &payload[..100]).unwrap();
+        std::fs::write(part.with_extension("tag"), "0.20.0").unwrap();
+
+        download_asset(&url, &target, &part, "0.21.1", &mut |_| {})
+            .await
+            .expect("a stale part is dropped, then the full file lands");
+        assert_eq!(tokio::fs::read(&target).await.unwrap(), payload);
+        assert!(!part.with_extension("tag").exists());
 
         server.await.unwrap();
         let _ = std::fs::remove_dir_all(&dir);
@@ -481,8 +531,19 @@ async fn download_asset<F: FnMut(u8)>(
     url: &str,
     target: &Path,
     part: &Path,
+    tag: &str,
     on_progress: &mut F,
 ) -> Result<(), LegendaryError> {
+    // A part file left by another release cannot be resumed: its bytes belong
+    // to a different build. Without a marker there is no proof it matches, so
+    // an unknown part is dropped rather than spliced into the new asset.
+    let marker = part.with_extension("tag");
+    let previous = tokio::fs::read_to_string(&marker).await.ok();
+    if tokio::fs::metadata(part).await.is_ok() && previous.as_deref().map(str::trim) != Some(tag) {
+        let _ = tokio::fs::remove_file(part).await;
+    }
+    let _ = tokio::fs::write(&marker, tag).await;
+
     let client = http_client()?;
     let mut last = LegendaryError::Timeout;
     for attempt in 0..ATTEMPTS {
@@ -491,6 +552,7 @@ async fn download_asset<F: FnMut(u8)>(
                 tokio::fs::rename(part, target)
                     .await
                     .map_err(|e| LegendaryError::Io(e.to_string()))?;
+                let _ = tokio::fs::remove_file(&marker).await;
                 return Ok(());
             }
             Err(failure) => {
@@ -547,7 +609,7 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
     tokio::fs::create_dir_all(&dir).await?;
     let part = dir.join(format!("{}.part", paths::binary_name()));
 
-    download_asset(&url, &target, &part, &mut |pct| {
+    download_asset(&url, &target, &part, &tag, &mut |pct| {
         emit(
             app,
             "downloading",
