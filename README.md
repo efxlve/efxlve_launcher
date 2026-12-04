@@ -40,7 +40,7 @@ No account is required to open it. No store is forced on you. The launcher is fr
 
 The `.sig` files and `latest.json` are **updater metadata**, not installers. The app downloads them itself; you never need to open them.
 
-**First launch on Windows.** The current build is not Authenticode-signed. If SmartScreen says "Windows protected your PC", choose **More info → Run anyway**. On Windows 11 with Smart App Control turned on, unsigned apps are blocked with no per-app override; see [Code signing policy](#code-signing-policy).
+**First launch on Windows.** The current build is not Authenticode-signed. If SmartScreen says "Windows protected your PC", choose **More info → Run anyway**. On Windows 11 with Smart App Control turned on, unsigned apps are blocked with no per-app override: turn it off in **Windows Security → App & browser control → Smart App Control settings**, or wait for a signed build. Turning it off lowers Windows protection, so turn it back on after installing a signed build. A third-party walkthrough (not by Efxlve) shows the setting: [How to fix Smart App Control Blocked on Windows 11?](https://youtube.com/shorts/tbVRf_ObqtA) by Rafee's Tech.
 
 **First launch on macOS.** The preview is not signed or notarized. If Gatekeeper says the app cannot be checked for malware, click **Done**, then open **System Settings → Privacy & Security** and click **Open Anyway**. macOS Sequoia and later removed the old right-click → Open shortcut. If macOS says the app is damaged, remove the quarantine flag once:
 
