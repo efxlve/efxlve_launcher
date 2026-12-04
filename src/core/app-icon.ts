@@ -2,7 +2,7 @@
  * Launcher application icon state and DOM synchronization.
  */
 
-import classicIcon from "../assets/icons/classic.png";
+import classicIcon from "../assets/icons/classic.svg";
 import { S } from "./state";
 
 export { classicIcon };
