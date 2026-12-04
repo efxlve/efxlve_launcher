@@ -41,11 +41,36 @@ let pageBaseAt = 0;
 /** What the page reports through its Media Session (its own engine). */
 let pageNow: SpotifyPageNow | null = null;
 
-/** True while the page, not the Connect receiver, is the one making sound. */
-function pageIsPlaying(): boolean {
+/** The last page track with a title, kept through the track-change gap. */
+let lastPage: SpotifyPageNow | null = null;
+
+/** When the page last reported actual sound; the card survives a short gap. */
+let lastPageLiveAt = 0;
+const PAGE_GAP_MS = 3000;
+
+/** The page track to paint: the current one, or the last one during a gap. */
+function pageForDisplay(): SpotifyPageNow | null {
+  return pageNow?.title ? pageNow : lastPage;
+}
+
+/** True while the page itself is actually producing sound. */
+function pageIsLive(): boolean {
   // Spotify's web player can keep Media Session paused while its protected
   // playback runs; `audio` is the renderer's own state from WebView2.
-  return Boolean(pageNow?.playing || pageNow?.audio);
+  const live = Boolean(pageNow?.playing || pageNow?.audio);
+  if (live) lastPageLiveAt = Date.now();
+  return live;
+}
+
+/** True while the page, not the Connect receiver, is the card's source. */
+function pageIsPlaying(): boolean {
+  if (pageIsLive()) return true;
+  // A loaded page track is still worth showing while it buffers or is paused,
+  // as long as the receiver is not the one playing.
+  if (pageNow?.title && !current?.isPlaying) return true;
+  // A track change briefly reports no sound (and sometimes no fragment at
+  // all). Keep the card for a moment instead of hiding and re-showing it.
+  return Date.now() - lastPageLiveAt < PAGE_GAP_MS;
 }
 
 /** Runs a press from the page bar once; the id makes repeats idempotent. */
@@ -203,7 +228,8 @@ async function startAndPlay(): Promise<void> {
 let lastShownKey = "";
 
 function shownKey(): string {
-  if (pageIsPlaying() && pageNow) return `page|${pageNow.title}|${pageNow.artist}|${pageNow.playing}`;
+  const page = pageForDisplay();
+  if (pageIsPlaying() && page) return `page|${page.title}|${page.artist}|${pageIsLive()}`;
   if (current) return `recv|${current.title}|${current.artist}|${current.isPlaying}`;
   return "";
 }
@@ -213,15 +239,16 @@ function syncPresence(): void {
   const key = shownKey();
   if (key === lastShownKey) return;
   lastShownKey = key;
-  if (pageIsPlaying() && pageNow) {
+  const page = pageForDisplay();
+  if (pageIsPlaying() && page) {
     setPresenceMedia({
-      title: pageNow.title,
-      artist: pageNow.artist,
-      album: pageNow.album,
-      artUrl: pageNow.art,
-      isPlaying: true,
-      positionMs: pageNow.positionMs,
-      durationMs: pageNow.durationMs,
+      title: page.title,
+      artist: page.artist,
+      album: page.album,
+      artUrl: page.art,
+      isPlaying: pageIsLive(),
+      positionMs: page.positionMs,
+      durationMs: page.durationMs,
     });
   } else if (current) {
     setPresenceMedia({
@@ -254,7 +281,8 @@ async function quickRefresh(): Promise<void> {
   current = now;
   // The page publishes its own playback in its URL fragment (no navigation).
   pageNow = await spotifyPageNow().catch(() => null);
-  if (pageNow) {
+  if (pageNow?.title) lastPage = pageNow;
+  if (pageNow?.title || pageNow?.audio || pageNow?.playing) {
     pageBaseMs = pageNow.positionMs;
     pageBaseAt = Date.now();
   }
@@ -271,6 +299,8 @@ async function refresh(): Promise<void> {
   if (!signedIn) {
     current = null;
     pageNow = null;
+    lastPage = null;
+    lastPageLiveAt = 0;
     lastShownKey = "";
     paint();
     setPresenceMedia(null);
@@ -301,6 +331,10 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
 
 function paint(): void {
   const pageMode = pageIsPlaying();
+  const pageLive = pageIsLive();
+  const receiverLive = Boolean(current?.isPlaying);
+  const live = pageLive || receiverLive;
+  const page = pageForDisplay();
   const mini = document.getElementById("sb-mini");
   // Hidden until something actually plays: the recently played list is the
   // sidebar's priority, Spotify is secondary. Settings can turn it off.
@@ -308,10 +342,10 @@ function paint(): void {
 
   const eq = document.getElementById("sb-eq");
   if (eq) {
-    eq.classList.toggle("playing", pageMode || Boolean(current?.isPlaying));
-    eq.classList.toggle("paused", pageMode ? false : Boolean(current && !current.isPlaying));
+    eq.classList.toggle("playing", live);
+    eq.classList.toggle("paused", !live && (pageMode || Boolean(current)));
   }
-  setPolling(pageMode || Boolean(current?.isPlaying));
+  setPolling(live);
 
   const title = document.getElementById("sb-mini-title");
   const artist = document.getElementById("sb-mini-artist");
@@ -320,12 +354,12 @@ function paint(): void {
   const volumeRow = document.querySelector<HTMLElement>(".sb-mini-volume");
   if (!title || !artist || !art || !toggle) return;
 
-  if (pageMode && pageNow) {
+  if (pageMode && page) {
     // The page is the source: its track and its transport, no receiver timeline.
-    title.textContent = pageNow.title || t("mini.nothing");
-    artist.textContent = pageNow.artist;
-    art.innerHTML = pageNow.art ? `<img src="${esc(pageNow.art)}" alt="" />` : icon("spotify", 18);
-    toggle.innerHTML = icon("pause", 16);
+    title.textContent = page.title || t("mini.nothing");
+    artist.textContent = page.artist;
+    art.innerHTML = page.art ? `<img src="${esc(page.art)}" alt="" />` : icon("spotify", 18);
+    toggle.innerHTML = icon(pageLive ? "pause" : "play", 16);
   } else if (!current) {
     title.textContent = t("mini.nothing");
     artist.textContent = "";
@@ -359,13 +393,13 @@ function paintTimes(elapsedMs: number, totalMs: number): void {
 function paintProgress(): void {
   const fill = document.getElementById("sb-mini-fill");
   if (!fill) return;
-  if (pageIsPlaying() && pageNow) {
+  const page = pageForDisplay();
+  if (pageIsPlaying() && page) {
     // The page publishes its own position; keep it ticking between polls.
-    const total = pageNow.durationMs;
-    const elapsed = Math.min(
-      pageBaseMs + (Date.now() - pageBaseAt),
-      total > 0 ? total : Number.MAX_SAFE_INTEGER,
-    );
+    const total = page.durationMs;
+    let elapsed = pageBaseMs;
+    if (pageIsLive()) elapsed += Date.now() - pageBaseAt;
+    elapsed = Math.min(elapsed, total > 0 ? total : Number.MAX_SAFE_INTEGER);
     fill.style.width = total > 0 ? `${Math.min(100, (elapsed / total) * 100)}%` : "0%";
     paintTimes(elapsed, total);
     return;
