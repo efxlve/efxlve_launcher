@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "पीछे / आगे",
   "tips.shortcutOverlay": "गेम में ओवरले",
   "tips.hint.libraryMenu": "गेम कार्ड पर राइट-क्लिक करके कलेक्शन में जोड़ें, छिपाएँ या अपना कवर चुनें।",
-  "tips.hint.downloads": "डाउनलोड सर्वर और गति सीमा इस पेज के ऊपर सेटिंग्स में बदलें।"
+  "tips.hint.downloads": "डाउनलोड सर्वर और गति सीमा इस पेज के ऊपर सेटिंग्स में बदलें।",
+  "settings.legendaryBinTitle": "Legendary CLI",
+  "settings.legendaryBinHint": "लॉन्चर अपनी खुद की कॉपी डाउनलोड करता है. अगर यह डाउनलोड बार-बार विफल होता है तो अपना इंस्टॉल किया हुआ legendary.exe चुनें.",
+  "settings.legendaryBinAuto": "स्वचालित",
+  "settings.legendaryBinSaved": "Legendary पथ सहेजा गया",
+  "settings.legendaryBinCleared": "Legendary पथ हटाया गया",
+  "dl.legendaryPathMissing": "वह फ़ाइल मौजूद नहीं है.",
+  "dl.legendaryPathInvalid": "वह फ़ाइल legendary के संस्करण जाँच में विफल रही.",
+  "auth.legendaryManualHint": "अगर यह डाउनलोड बार-बार विफल होता है, तो सेटिंग्स > डाउनलोड में अपना legendary.exe चुनें."
 }

@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "Atrás / adelante",
   "tips.shortcutOverlay": "Overlay en el juego",
   "tips.hint.libraryMenu": "Haz clic derecho en una tarjeta para añadirla a una colección, ocultarla o elegir su portada.",
-  "tips.hint.downloads": "Elige el servidor y el límite de velocidad en Ajustes, arriba de esta página."
+  "tips.hint.downloads": "Elige el servidor y el límite de velocidad en Ajustes, arriba de esta página.",
+  "settings.legendaryBinTitle": "CLI de Legendary",
+  "settings.legendaryBinHint": "El launcher descarga su propia copia. Elige un legendary.exe que hayas instalado tú si esa descarga falla repetidamente.",
+  "settings.legendaryBinAuto": "Automático",
+  "settings.legendaryBinSaved": "Ruta de Legendary guardada",
+  "settings.legendaryBinCleared": "Ruta de Legendary borrada",
+  "dl.legendaryPathMissing": "Ese archivo no existe.",
+  "dl.legendaryPathInvalid": "Ese archivo no superó la comprobación de versión de legendary.",
+  "auth.legendaryManualHint": "Si esta descarga falla repetidamente, elige tu propio legendary.exe en Ajustes > Descargas."
 }

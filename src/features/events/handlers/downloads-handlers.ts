@@ -18,7 +18,8 @@ import { patchLibraryCardDom } from "../../../core/game-view";
 import { pushNavHistory } from "../../../core/nav";
 import { setView } from "../../store/store-view";
 import { loadSettingsView } from "../../settings/settings-view";
-import { epicDownload } from "../../auth/auth-actions";
+import { epicDownload, refreshEpic } from "../../auth/auth-actions";
+import { openFileDialog } from "../../../core/file-picker";
 import { epicCancel, epicUninstall, refreshEpicInstalled } from "../../../core/epic-actions";
 import { noteDownloadInterrupted } from "../../downloads/finish-action";
 import { closeManagePopup } from "../../manage/manage-view";
@@ -57,6 +58,7 @@ import { toggleIgnoreUpdate } from "../../downloads/downloads-view";
 import {
   epicCleanupCache,
   epicGetQueue,
+  epicGetSettings,
   epicImportInstalledFolder,
   epicMeasureCdns,
   epicPauseDownload,
@@ -64,7 +66,9 @@ import {
   epicResumeDownload,
   epicSelectFolderDialog,
   epicSetInstallDir,
+  epicSetLegendaryPath,
   epicSetPreferredCdn,
+  epicSetupStatus,
   getThirdPartyLauncher,
   requiresThirdPartyLauncher,
   type EpicSettings,
@@ -589,6 +593,54 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
           await epicSetPreferredCdn(best.host);
           S.preferredCdn = best.host;
           toast(i18nT("downloads.cdnPicked", { host: cdnShortLabel(best.host), ms: best.ms }), "ok");
+          render();
+        } catch (e) {
+          toast(String(e), "err");
+        }
+      })();
+      return true;
+
+    case "dl-pick-legendary-bin":
+      void (async () => {
+        const input = document.getElementById("legendary-bin") as HTMLInputElement | null;
+        const current = input?.value?.trim() || S.epicSettingsCache?.legendary_path || "";
+        // The native dialog takes the folder to start in, not the file.
+        const defaultDir = current.replace(/[\\/][^\\/]*$/, "") || undefined;
+        const chosen = await openFileDialog("executable", i18nT("settings.legendaryBinTitle"), defaultDir).catch(() => null);
+        if (chosen && input) input.value = chosen;
+      })();
+      return true;
+
+    case "dl-save-legendary-bin": {
+      const input = document.getElementById("legendary-bin") as HTMLInputElement | null;
+      const value = input?.value?.trim() ?? "";
+      void (async () => {
+        try {
+          await epicSetLegendaryPath(value || null);
+          S.epicSettingsCache = await epicGetSettings();
+          S.setupInfo = await epicSetupStatus();
+          toast(i18nT("settings.legendaryBinSaved"), "ok");
+          // The setup screen is waiting on this binary; a working pick replaces
+          // the download prompt with the sign-in flow instead of a stale card.
+          if (!S.setupInfo.needsDownload && S.epicPhase === "setup") {
+            await refreshEpic();
+          } else {
+            render();
+          }
+        } catch (e) {
+          toast(String(e), "err");
+        }
+      })();
+      return true;
+    }
+
+    case "dl-reset-legendary-bin":
+      void (async () => {
+        try {
+          await epicSetLegendaryPath(null);
+          S.epicSettingsCache = await epicGetSettings();
+          S.setupInfo = await epicSetupStatus();
+          toast(i18nT("settings.legendaryBinCleared"), "ok");
           render();
         } catch (e) {
           toast(String(e), "err");

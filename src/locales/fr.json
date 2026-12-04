@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "Retour / avancer",
   "tips.shortcutOverlay": "Overlay en jeu",
   "tips.hint.libraryMenu": "Clic droit sur une carte pour l'ajouter à une collection, la masquer ou choisir sa jaquette.",
-  "tips.hint.downloads": "Choisis le serveur et la limite de vitesse dans Paramètres, en haut de cette page."
+  "tips.hint.downloads": "Choisis le serveur et la limite de vitesse dans Paramètres, en haut de cette page.",
+  "settings.legendaryBinTitle": "CLI Legendary",
+  "settings.legendaryBinHint": "Le launcher télécharge sa propre copie. Choisissez un legendary.exe que vous avez installé vous-même si ce téléchargement échoue sans cesse.",
+  "settings.legendaryBinAuto": "Automatique",
+  "settings.legendaryBinSaved": "Chemin de Legendary enregistré",
+  "settings.legendaryBinCleared": "Chemin de Legendary effacé",
+  "dl.legendaryPathMissing": "Ce fichier n'existe pas.",
+  "dl.legendaryPathInvalid": "Ce fichier n'a pas répondu au contrôle de version de legendary.",
+  "auth.legendaryManualHint": "Si ce téléchargement échoue sans cesse, choisissez votre propre legendary.exe dans Paramètres > Téléchargements."
 }

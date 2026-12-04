@@ -55,6 +55,9 @@ pub enum LegendaryError {
     ParseError(String),
     #[error("@t:err.binaryMissing")]
     BinaryMissing,
+    /// The legendary.exe the user picked does not answer `-V`.
+    #[error("@t:dl.legendaryPathInvalid")]
+    CustomBinaryInvalid,
     #[error("@t:err.downloadFailed\u{1f}{0}")]
     DownloadFailed(String),
     #[error("@t:err.timeout")]

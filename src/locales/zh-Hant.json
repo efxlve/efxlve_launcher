@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "上一頁 / 下一頁",
   "tips.shortcutOverlay": "遊戲內覆蓋層",
   "tips.hint.libraryMenu": "右鍵點擊遊戲卡片，即可加入收藏集、隱藏或選擇自己的封面。",
-  "tips.hint.downloads": "下載伺服器和速度限制可在頁面頂部的設定中變更。"
+  "tips.hint.downloads": "下載伺服器和速度限制可在頁面頂部的設定中變更。",
+  "settings.legendaryBinTitle": "Legendary CLI",
+  "settings.legendaryBinHint": "啟動器會下載自己的副本。如果該下載反覆失敗，請選擇你自己安裝的 legendary.exe。",
+  "settings.legendaryBinAuto": "自動",
+  "settings.legendaryBinSaved": "已儲存 Legendary 路徑",
+  "settings.legendaryBinCleared": "已清除 Legendary 路徑",
+  "dl.legendaryPathMissing": "該檔案不存在。",
+  "dl.legendaryPathInvalid": "該檔案未通過 legendary 的版本檢查。",
+  "auth.legendaryManualHint": "如果此下載反覆失敗，請在 設定 > 下載 中選擇你自己的 legendary.exe。"
 }

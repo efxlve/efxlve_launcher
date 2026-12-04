@@ -328,6 +328,10 @@ fn app_set_minimize_to_tray(enabled: bool, state: tauri::State<'_, TrayPref>) {
 pub struct EpicSettings {
     #[serde(default)]
     pub install_dir: Option<String>,
+    /// A legendary.exe the user picked in Settings. `None` uses the copy the
+    /// launcher downloads, or a legendary already installed on the system.
+    #[serde(default)]
+    pub legendary_path: Option<String>,
     /// Default folder for GOG installs (empty = `%USERPROFILE%\Games\GOG`).
     #[serde(default)]
     pub gog_install_dir: Option<String>,
@@ -2453,6 +2457,7 @@ fn main() {
             legendary::commands::epic_switch_account,
             legendary::commands::epic_remove_saved_account,
             legendary::commands::epic_get_settings,
+            legendary::commands::epic_set_legendary_path,
             legendary::commands::epic_measure_cdns,
             legendary::commands::epic_set_preferred_cdn,
             legendary::commands::epic_cleanup_cache,

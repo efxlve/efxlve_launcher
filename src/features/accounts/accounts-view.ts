@@ -281,7 +281,8 @@ function setupBlock(): string {
     <div class="acc-actions">
       <button class="btn primary" data-act="epic-download" ${S.epicBusy ? "disabled" : ""}>${icon("download", 14)} ${S.epicBusy ? t("ob.downloading") : t("ob.setupDownload")}</button>
     </div>
-    <p class="acc-hint">${t("auth.sourceNote")}</p>`;
+    <p class="acc-hint">${t("auth.sourceNote")}</p>
+    <p class="acc-hint">${t("auth.legendaryManualHint")}</p>`;
 }
 
 function signInBlock(allowCancel: boolean): string {

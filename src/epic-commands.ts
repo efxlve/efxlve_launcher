@@ -45,7 +45,8 @@ export interface DownloadCancelledEvent {
 }
 
 export interface EpicSettings {
-  alt_legendary_bin: string | null;
+  /** legendary.exe the user picked; null means the launcher's own copy. */
+  legendary_path?: string | null;
   install_dir: string | null;
   network_profile?: string | null;
   /** Epic download cap in Mbit/s; 0 or null means unlimited. */
@@ -175,6 +176,11 @@ export interface LauncherStatus {
 export const launchersStatus = () =>
   invoke<LauncherStatus[]>("launchers_status");
 export const epicGetSettings = () => invoke<EpicSettings>("epic_get_settings");
+
+/** Stores a legendary.exe the user picked (null clears it). The backend runs
+ *  `legendary -V` first and rejects a file that is not a working binary. */
+export const epicSetLegendaryPath = (path: string | null) =>
+  invoke<string | null>("epic_set_legendary_path", { path });
 
 /** Discord Rich Presence: enable/disable and set the Discord application id. */
 export const epicPresenceConfigure = (enabled: boolean, clientId: string) =>

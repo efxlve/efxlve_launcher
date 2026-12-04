@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "ย้อนกลับ / ไปข้างหน้า",
   "tips.shortcutOverlay": "โอเวอร์เลย์ในเกม",
   "tips.hint.libraryMenu": "คลิกขวาที่การ์ดเกมเพื่อเพิ่มในคอลเลกชัน ซ่อน หรือเลือกปกของคุณเอง",
-  "tips.hint.downloads": "เลือกเซิร์ฟเวอร์และจำกัดความเร็วได้จากตั้งค่าที่ด้านบนของหน้านี้"
+  "tips.hint.downloads": "เลือกเซิร์ฟเวอร์และจำกัดความเร็วได้จากตั้งค่าที่ด้านบนของหน้านี้",
+  "settings.legendaryBinTitle": "CLI ของ Legendary",
+  "settings.legendaryBinHint": "ตัวเรียกใช้จะดาวน์โหลดสำเนาของตัวเอง เลือก legendary.exe ที่คุณติดตั้งเองหากการดาวน์โหลดนี้ล้มเหลวซ้ำๆ",
+  "settings.legendaryBinAuto": "อัตโนมัติ",
+  "settings.legendaryBinSaved": "บันทึกเส้นทาง Legendary แล้ว",
+  "settings.legendaryBinCleared": "ล้างเส้นทาง Legendary แล้ว",
+  "dl.legendaryPathMissing": "ไม่พบไฟล์นี้",
+  "dl.legendaryPathInvalid": "ไฟล์นี้ไม่ตอบสนองการตรวจสอบเวอร์ชันของ legendary",
+  "auth.legendaryManualHint": "หากการดาวน์โหลดนี้ล้มเหลวซ้ำๆ เลือก legendary.exe ของคุณเองได้ที่ การตั้งค่า > ดาวน์โหลด"
 }

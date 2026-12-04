@@ -335,6 +335,18 @@ function renderDownloads(): string {
      <button type="button" class="btn ghost small" data-act="dl-find-fastest-cdn">${t("downloads.cdnFind")}</button>`,
   );
 
+  // Escape hatch for a network that cannot reach GitHub: the launcher normally
+  // downloads its own legendary.exe, and this row replaces that copy.
+  const legendarySaved = S.epicSettingsCache?.legendary_path?.trim() || "";
+  const legendary = row(
+    t("settings.legendaryBinTitle"),
+    `${t("settings.legendaryBinHint")} <code>${esc(legendarySaved || t("settings.legendaryBinAuto"))}</code>`,
+    `<input id="legendary-bin" class="input settings-path-input" value="${esc(legendarySaved)}" placeholder="${esc(t("settings.legendaryBinAuto"))}" autocomplete="off" spellcheck="false" />
+     <button type="button" class="btn ghost small" data-act="dl-pick-legendary-bin">${t("common.browse")}</button>
+     <button type="button" class="btn primary small" data-act="dl-save-legendary-bin">${t("common.save")}</button>
+     <button type="button" class="btn ghost small" data-act="dl-reset-legendary-bin">${t("common.reset")}</button>`,
+  );
+
   const updates = group(
     row(t("settings.autoUpdate"), t("settings.autoUpdateDesc"), toggle("toggle-auto-update", S.autoUpdateEnabled)) +
     row(
@@ -351,7 +363,7 @@ function renderDownloads(): string {
       t("settings.importInstalled"),
       t("settings.importInstalledDesc"),
       `<button type="button" class="btn ghost small" data-act="import-installed-folder">${t("settings.importInstalledBtn")}</button>`,
-    ) + profile + limit + cdn, t("downloads.settingsTitle")) +
+    ) + profile + limit + cdn + legendary, t("downloads.settingsTitle")) +
     updates +
     group(
       row(t("downloads.speedBits"), t("downloads.speedBitsDesc"), toggle("toggle-speed-bits", S.speedInBits)) +

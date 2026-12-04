@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "Назад / вперёд",
   "tips.shortcutOverlay": "Игровой оверлей",
   "tips.hint.libraryMenu": "Правый клик по карточке игры: добавить в коллекцию, скрыть или выбрать свою обложку.",
-  "tips.hint.downloads": "Сервер и ограничение скорости загрузки выбираются в настройках вверху страницы."
+  "tips.hint.downloads": "Сервер и ограничение скорости загрузки выбираются в настройках вверху страницы.",
+  "settings.legendaryBinTitle": "CLI Legendary",
+  "settings.legendaryBinHint": "Лаунчер скачивает собственную копию. Выберите свой legendary.exe, если загрузка постоянно срывается.",
+  "settings.legendaryBinAuto": "Автоматически",
+  "settings.legendaryBinSaved": "Путь к Legendary сохранён",
+  "settings.legendaryBinCleared": "Путь к Legendary очищен",
+  "dl.legendaryPathMissing": "Этот файл не существует.",
+  "dl.legendaryPathInvalid": "Этот файл не прошёл проверку версии legendary.",
+  "auth.legendaryManualHint": "Если загрузка постоянно срывается, выберите свой legendary.exe в Настройки > Загрузки."
 }

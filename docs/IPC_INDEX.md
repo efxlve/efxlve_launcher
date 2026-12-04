@@ -298,6 +298,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `epic_set_gog_comet` | `epicSetGogComet({ ... })` | `src-tauri/src/comet/mod.rs` |
 | `epic_set_hltb_match` | `epicSetHltbMatch({ ... })` | `src-tauri/src/legendary/commands/metadata.rs` |
 | `epic_set_install_dir` | `epicSetInstallDir({ ... })` | `src-tauri/src/legendary/transfers/paths.rs` |
+| `epic_set_legendary_path` | `epicSetLegendaryPath({ ... })` | `src-tauri/src/legendary/commands/session.rs` |
 | `epic_set_local_backup_dir` | `epicSetLocalBackupDir({ ... })` | `src-tauri/src/legendary/commands/ops.rs` |
 | `epic_set_network_profile` | `epicSetNetworkProfile({ ... })` | `src-tauri/src/legendary/commands/ops.rs` |
 | `epic_set_offline_mode` | `epicSetOfflineMode({ ... })` | `src-tauri/src/legendary/commands/ops.rs` |

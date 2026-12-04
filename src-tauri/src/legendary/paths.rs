@@ -1,7 +1,7 @@
 //! legendary binary resolution and download URLs.
 //!
-//! Resolution order: binary downloaded into app_data -> system binary ->
-//! not-found error (then auto-download kicks in).
+//! Resolution order: binary chosen in Settings -> binary downloaded into
+//! app_data -> system binary -> not-found error (then auto-download kicks in).
 //!
 //! A legendary the user installed themselves is accepted before the download on
 //! every platform: on Windows it is the only way in when GitHub is unreachable.
@@ -109,6 +109,9 @@ fn find_executable_in(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
 }
 
 pub fn resolve_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
+    if let Some(custom) = custom_binary(app) {
+        return Ok(custom);
+    }
     let dl = downloaded_binary(app);
     if dl.is_file() {
         return Ok(dl);
@@ -117,6 +120,21 @@ pub fn resolve_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
         return Ok(system);
     }
     Err(LegendaryError::BinaryMissing)
+}
+
+/// A binary the user pointed at in Settings, when the file is still there.
+pub fn custom_binary(app: &AppHandle) -> Option<PathBuf> {
+    existing_file(crate::load_settings(app).legendary_path)
+}
+
+/// A configured path that still names a file. Split from the settings read so
+/// the rule can be tested without an AppHandle.
+fn existing_file(path: Option<String>) -> Option<PathBuf> {
+    let path = PathBuf::from(path?.trim());
+    if path.as_os_str().is_empty() || !path.is_file() {
+        return None;
+    }
+    Some(path)
 }
 
 /// `https://github.com/legendary-gl/legendary/releases/download/<tag>/<asset>`
@@ -179,6 +197,30 @@ mod tests {
             find_executable_in(&[dir.join("dir_only")], "legendary"),
             None
         );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A stored path is only used while the file is still there; a deleted or
+    /// blank entry falls back to the downloaded copy instead of failing.
+    #[test]
+    fn a_custom_binary_must_be_an_existing_file() {
+        let dir = std::env::temp_dir().join(format!("efxlve_custom_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(binary_name());
+        std::fs::write(&file, b"stub").unwrap();
+
+        assert_eq!(
+            existing_file(Some(file.to_string_lossy().into_owned())),
+            Some(file.clone())
+        );
+        assert_eq!(existing_file(Some("   ".into())), None);
+        assert_eq!(
+            existing_file(Some(dir.join("missing").to_string_lossy().into_owned())),
+            None
+        );
+        assert_eq!(existing_file(None), None);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

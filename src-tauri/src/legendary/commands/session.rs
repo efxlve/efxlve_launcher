@@ -341,3 +341,32 @@ pub fn epic_remove_saved_account(_app: AppHandle, account_id: String) -> Result<
 pub fn epic_get_settings(app: AppHandle) -> crate::EpicSettings {
     load_settings(&app)
 }
+
+/// Stores the legendary.exe the user picked, or clears it (`None` = automatic).
+///
+/// The file has to answer `-V` before it is stored: `epic_setup_status` treats
+/// any existing path as a binary, so a wrong pick would otherwise leave the user
+/// on the setup screen with a file the launcher cannot run.
+#[tauri::command]
+pub async fn epic_set_legendary_path(
+    app: AppHandle,
+    path: Option<String>,
+) -> Result<Option<String>, String> {
+    let chosen = path.and_then(|value| {
+        let trimmed = value.trim().to_string();
+        (!trimmed.is_empty()).then_some(trimmed)
+    });
+    if let Some(ref chosen) = chosen {
+        let bin = std::path::PathBuf::from(chosen);
+        if !bin.is_file() {
+            return Err("@t:dl.legendaryPathMissing".into());
+        }
+        downloader::binary_version(&bin)
+            .await
+            .map_err(|_| "@t:dl.legendaryPathInvalid".to_string())?;
+    }
+    let mut settings = load_settings(&app);
+    settings.legendary_path = chosen.clone();
+    save_settings(&app, &settings);
+    Ok(chosen)
+}

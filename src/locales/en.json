@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "Back / forward",
   "tips.shortcutOverlay": "In-game overlay",
   "tips.hint.libraryMenu": "Right-click a game card to add it to a collection, hide it or pick your own cover.",
-  "tips.hint.downloads": "Pick a download server and a speed limit from Settings at the top of this page."
+  "tips.hint.downloads": "Pick a download server and a speed limit from Settings at the top of this page.",
+  "settings.legendaryBinTitle": "Legendary CLI",
+  "settings.legendaryBinHint": "The launcher downloads its own copy. Pick a legendary.exe you installed yourself if that download keeps failing.",
+  "settings.legendaryBinAuto": "Automatic",
+  "settings.legendaryBinSaved": "Legendary path saved",
+  "settings.legendaryBinCleared": "Legendary path cleared",
+  "dl.legendaryPathMissing": "That file does not exist.",
+  "dl.legendaryPathInvalid": "That file did not answer legendary's version check.",
+  "auth.legendaryManualHint": "If this download keeps failing, choose your own legendary.exe in Settings > Downloads."
 }

@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "Geri / ileri",
   "tips.shortcutOverlay": "Oyun içi overlay",
   "tips.hint.libraryMenu": "Karta sağ tıkla: koleksiyona ekle, gizle veya kendi kapağını seç.",
-  "tips.hint.downloads": "İndirme sunucusunu ve hız sınırını sayfa başındaki Ayarlar'dan değiştir."
+  "tips.hint.downloads": "İndirme sunucusunu ve hız sınırını sayfa başındaki Ayarlar'dan değiştir.",
+  "settings.legendaryBinTitle": "Legendary CLI",
+  "settings.legendaryBinHint": "Launcher kendi kopyasını indirir. İndirme sürekli başarısız oluyorsa kendi kurduğun legendary.exe dosyasını seç.",
+  "settings.legendaryBinAuto": "Otomatik",
+  "settings.legendaryBinSaved": "Legendary yolu kaydedildi",
+  "settings.legendaryBinCleared": "Legendary yolu temizlendi",
+  "dl.legendaryPathMissing": "Bu dosya bulunamadı.",
+  "dl.legendaryPathInvalid": "Bu dosya legendary'nin sürüm denetimini geçemedi.",
+  "auth.legendaryManualHint": "İndirme sürekli başarısız oluyorsa Ayarlar > İndirmeler bölümünden kendi legendary.exe dosyanı seç."
 }

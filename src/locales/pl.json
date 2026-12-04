@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "Wstecz / dalej",
   "tips.shortcutOverlay": "Nakładka w grze",
   "tips.hint.libraryMenu": "Kliknij kartę gry prawym przyciskiem, aby dodać ją do kolekcji, ukryć lub wybrać własną okładkę.",
-  "tips.hint.downloads": "Serwer i limit prędkości pobierania ustawisz w Ustawieniach na górze tej strony."
+  "tips.hint.downloads": "Serwer i limit prędkości pobierania ustawisz w Ustawieniach na górze tej strony.",
+  "settings.legendaryBinTitle": "CLI Legendary",
+  "settings.legendaryBinHint": "Launcher pobiera własną kopię. Wybierz własny plik legendary.exe, jeśli to pobieranie ciągle się nie udaje.",
+  "settings.legendaryBinAuto": "Automatycznie",
+  "settings.legendaryBinSaved": "Zapisano ścieżkę Legendary",
+  "settings.legendaryBinCleared": "Usunięto ścieżkę Legendary",
+  "dl.legendaryPathMissing": "Ten plik nie istnieje.",
+  "dl.legendaryPathInvalid": "Ten plik nie przeszedł sprawdzania wersji legendary.",
+  "auth.legendaryManualHint": "Jeśli to pobieranie ciągle się nie udaje, wybierz własny plik legendary.exe w Ustawienia > Pobierane."
 }

@@ -36,7 +36,11 @@ pub async fn binary_version(bin: &Path) -> Result<String, LegendaryError> {
     cmd.arg("-V").stdin(std::process::Stdio::null());
     #[cfg(windows)]
     cmd.creation_flags(0x08000000);
-    let out = cmd.output().await?;
+    // A user-picked file is arbitrary: an exe that never exits must not block
+    // the setup screen or the settings save forever.
+    let out = tokio::time::timeout(std::time::Duration::from_secs(20), cmd.output())
+        .await
+        .map_err(|_| LegendaryError::Timeout)??;
     if !out.status.success() {
         return Err(LegendaryError::DownloadFailed(
             "@t:dl.binaryNotWorking".into(),
@@ -403,6 +407,17 @@ async fn download_asset(
 
 /// Returns the binary path if ready, otherwise downloads it. Can take a while.
 pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, LegendaryError> {
+    // A path the user chose replaces every other source. A file that exists but
+    // does not answer `-V` is reported instead of silently downloading a
+    // second copy the user did not ask for.
+    if let Some(custom) = paths::custom_binary(app) {
+        if binary_version(&custom).await.is_ok() {
+            emit(app, "ready", Some(100), "@t:auth.legendaryReady".into());
+            return Ok(custom);
+        }
+        return Err(LegendaryError::CustomBinaryInvalid);
+    }
+
     let target = paths::downloaded_binary(app);
     if target.is_file() {
         if binary_version(&target).await.is_ok() {

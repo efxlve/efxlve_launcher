@@ -4705,5 +4705,13 @@
   "tips.shortcutBack": "戻る / 進む",
   "tips.shortcutOverlay": "ゲーム内オーバーレイ",
   "tips.hint.libraryMenu": "ゲームカードを右クリックすると、コレクションへの追加、非表示、カバーの変更ができます。",
-  "tips.hint.downloads": "ダウンロードのサーバーと速度制限は、このページ上部の設定から変更できます。"
+  "tips.hint.downloads": "ダウンロードのサーバーと速度制限は、このページ上部の設定から変更できます。",
+  "settings.legendaryBinTitle": "Legendary CLI",
+  "settings.legendaryBinHint": "ランチャーは独自のコピーをダウンロードします。このダウンロードが繰り返し失敗する場合は、自分でインストールした legendary.exe を選んでください。",
+  "settings.legendaryBinAuto": "自動",
+  "settings.legendaryBinSaved": "Legendary のパスを保存しました",
+  "settings.legendaryBinCleared": "Legendary のパスを消去しました",
+  "dl.legendaryPathMissing": "そのファイルは存在しません。",
+  "dl.legendaryPathInvalid": "そのファイルは legendary のバージョン確認に応答しませんでした。",
+  "auth.legendaryManualHint": "このダウンロードが繰り返し失敗する場合は、設定 > ダウンロード で自分の legendary.exe を選べます。"
 }
