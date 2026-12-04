@@ -8,18 +8,21 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { isTauri } from "../../core/constants";
 import { miniPlayerVisible } from "../../core/page-visibility";
 import { icon } from "../../core/icons";
+import { render } from "../../core/render";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
+import { setView } from "../store/store-view";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeNotifPanel } from "../notifications/notifications";
 import { setPresenceMedia } from "../presence/presence";
 import {
   formatTime,
   spotifyPageNow,
+  spotifyPageSeek,
+  spotifyPageVolume,
   spotifyPlaybackControl,
   spotifyPlaybackNow,
   spotifyPlaybackStart,
@@ -38,6 +41,10 @@ let baseAt = 0;
 let pageBaseMs = 0;
 let pageBaseAt = 0;
 
+/** Keep an in-flight seek from being overwritten by the next poll. */
+let pageSeekHoldUntil = 0;
+let receiverSeekHoldUntil = 0;
+
 /** What the page reports through its Media Session (its own engine). */
 let pageNow: SpotifyPageNow | null = null;
 
@@ -47,6 +54,9 @@ let lastPage: SpotifyPageNow | null = null;
 /** When the page last reported actual sound; the card survives a short gap. */
 let lastPageLiveAt = 0;
 const PAGE_GAP_MS = 3000;
+
+/** Last page volume (0–100); the slider shows it when the page is the source. */
+let lastPageVolume = 100;
 
 /** The page track to paint: the current one, or the last one during a gap. */
 function pageForDisplay(): SpotifyPageNow | null {
@@ -118,36 +128,60 @@ export function initMiniPlayer(): void {
     } else if (action === "next") {
       if (current || pageIsPlaying()) void control("next");
     } else if (action === "open") {
-      void openCurrent();
+      openCurrent();
     }
   });
 
   volume?.addEventListener("change", () => {
-    void spotifyPlaybackControl("volume", Number(volume.value)).catch(() => undefined);
+    const value = Number(volume.value);
+    if (pageIsPlaying()) {
+      lastPageVolume = value;
+      void spotifyPageVolume(value).catch(() => undefined);
+      // Read the page's media volume back once the change lands.
+      window.setTimeout(() => void quickRefresh(), 300);
+      return;
+    }
+    void spotifyPlaybackControl("volume", value).catch(() => undefined);
   });
 
   // Scrub the timeline: click or drag, then one seek on release.
   const progress = mini.querySelector<HTMLElement>(".sb-mini-progress");
   progress?.addEventListener("pointerdown", (event) => {
-    if (pageIsPlaying() || !current?.durationMs) return;
+    const page = pageForDisplay();
+    const pageMode = pageIsPlaying();
+    const duration = pageMode ? (page?.durationMs ?? 0) : (current?.durationMs ?? 0);
+    if (duration <= 0) return;
     const rect = progress.getBoundingClientRect();
     // The collapsed rail hides the bar; nothing to scrub then.
     if (rect.width < 8) return;
     event.preventDefault();
     const seek = (clientX: number): number => {
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      baseMs = ratio * (current?.durationMs ?? 0);
-      baseAt = Date.now();
+      if (pageMode) {
+        pageBaseMs = ratio * duration;
+        pageBaseAt = Date.now();
+      } else {
+        baseMs = ratio * duration;
+        baseAt = Date.now();
+      }
       paintProgress();
-      return Math.round(baseMs);
+      return ratio;
     };
     seek(event.clientX);
     const move = (ev: PointerEvent) => seek(ev.clientX);
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      void spotifyPlaybackControl("seek", seek(ev.clientX)).catch(() => undefined);
-      window.setTimeout(() => void refresh(), 600);
+      const ratio = seek(ev.clientX);
+      if (pageMode) {
+        pageSeekHoldUntil = Date.now() + 1200;
+        void spotifyPageSeek(ratio).catch(() => undefined);
+        window.setTimeout(() => void quickRefresh(), 700);
+      } else {
+        receiverSeekHoldUntil = Date.now() + 1200;
+        void spotifyPlaybackControl("seek", Math.round(ratio * duration)).catch(() => undefined);
+        window.setTimeout(() => void refresh(), 700);
+      }
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -201,17 +235,10 @@ function setPolling(playing: boolean): void {
   }
 }
 
-/** Opens the current track inside the launcher's embedded Spotify page. */
-async function openCurrent(): Promise<void> {
-  if (!current) return;
-  const url = current.url && current.url !== "spotify:" ? current.url : "https://open.spotify.com/";
-  try {
-    const opened = await invoke<boolean>("spotify_open_in_launcher", { url });
-    if (opened) return;
-  } catch {
-    // Fall through to the browser.
-  }
-  void openUrl(url).catch(() => undefined);
+/** The sidebar card is a shortcut to the Spotify page, nothing else. */
+function openCurrent(): void {
+  setView("music");
+  render();
 }
 
 /** Nothing loaded: make sure the receiver runs, then start its last context. */
@@ -274,7 +301,7 @@ async function quickRefresh(): Promise<void> {
   const status = await spotifyPlaybackStatus().catch(() => null);
   const engineOn = status?.running === true;
   const now = engineOn ? await spotifyPlaybackNow().catch(() => null) : null;
-  if (now) {
+  if (now && Date.now() > receiverSeekHoldUntil) {
     baseMs = now.progressMs;
     baseAt = Date.now();
   }
@@ -282,7 +309,10 @@ async function quickRefresh(): Promise<void> {
   // The page publishes its own playback in its URL fragment (no navigation).
   pageNow = await spotifyPageNow().catch(() => null);
   if (pageNow?.title) lastPage = pageNow;
-  if (pageNow?.title || pageNow?.audio || pageNow?.playing) {
+  if (
+    (pageNow?.title || pageNow?.audio || pageNow?.playing) &&
+    Date.now() > pageSeekHoldUntil
+  ) {
     pageBaseMs = pageNow.positionMs;
     pageBaseAt = Date.now();
   }
@@ -372,12 +402,17 @@ function paint(): void {
     toggle.innerHTML = icon(current.isPlaying ? "pause" : "play", 16);
   }
 
-  // The volume slider only makes sense while the receiver is live; the page
-  // has its own volume control in its bar.
-  if (volumeRow) volumeRow.hidden = pageMode || current?.volumePercent == null;
+  // The volume slider follows whichever engine is the source: the page's own
+  // media element or the Connect receiver.
+  const pageVolume = pageMode ? (page?.volume ?? lastPageVolume) : null;
+  const receiverVolume = current?.volumePercent ?? null;
+  const shownVolume = pageMode ? pageVolume : receiverVolume;
+  if (volumeRow) volumeRow.hidden = shownVolume == null;
+  const volumeIcon = document.querySelector<HTMLElement>(".sb-mini-volume-icon");
+  if (volumeIcon) volumeIcon.innerHTML = icon(shownVolume === 0 ? "volume-x" : "volume-2", 13);
   const volume = document.getElementById("sb-mini-volume") as HTMLInputElement | null;
-  if (volume && current?.volumePercent != null && document.activeElement !== volume) {
-    volume.value = String(current.volumePercent);
+  if (volume && shownVolume != null && document.activeElement !== volume) {
+    volume.value = String(shownVolume);
   }
   paintProgress();
 }

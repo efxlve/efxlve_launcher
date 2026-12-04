@@ -43,6 +43,11 @@ static PENDING_URL: Mutex<Option<String>> = Mutex::new(None);
 /// and playback UI back without loading the web client again.
 static SUSPENDED: AtomicBool = AtomicBool::new(false);
 
+/// The page is parked off-screen because the Music page is not active. A
+/// transport press must wake it and give it a full-size layout before the
+/// page's own buttons exist to click.
+static PARKED: AtomicBool = AtomicBool::new(false);
+
 /// The last rectangle the frontend placed the page at. A parked page that is
 /// playing sound keeps that size off-screen so the player UI does not reflow.
 static LAST_RECT: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
@@ -73,6 +78,22 @@ fn rect_of(x: f64, y: f64, width: f64, height: f64) -> tauri::Rect {
         position: Position::Logical(LogicalPosition::new(x, y)),
         size: Size::Logical(LogicalSize::new(width.max(100.0), height.max(100.0))),
     }
+}
+
+/// Wakes a parked page for a transport/volume command. A suspended page is
+/// resumed at its last full-size rectangle, because the player's buttons are
+/// not in the DOM while the viewport is the 100x100 park sliver.
+fn wake_parked(app: &AppHandle) -> Option<tauri::Webview> {
+    let view = player(app)?;
+    if SUSPENDED.swap(false, Ordering::SeqCst) {
+        let _ = webview_power::resume(&view);
+    }
+    if PARKED.load(Ordering::SeqCst) {
+        let (_, _, width, height) = last_rect();
+        let _ = view.set_bounds(rect_of(-width - 32.0, -height - 32.0, width, height));
+        let _ = view.show();
+    }
+    Some(view)
 }
 
 /// Creates the child webview at `url` and the given rectangle.
@@ -132,6 +153,7 @@ pub async fn spotify_player_show(
 ) -> Result<(), String> {
     remember_rect(x, y, width, height);
     if let Some(view) = player(&app) {
+        PARKED.store(false, Ordering::SeqCst);
         if SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
@@ -157,6 +179,7 @@ pub fn spotify_player_hide(app: AppHandle) {
     let Some(view) = player(&app) else {
         return;
     };
+    PARKED.store(true, Ordering::SeqCst);
     if webview_power::is_playing_audio(&view) {
         if SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
@@ -182,6 +205,7 @@ pub fn spotify_player_hide(app: AppHandle) {
 #[tauri::command]
 pub fn spotify_player_destroy(app: AppHandle) {
     SUSPENDED.store(false, Ordering::SeqCst);
+    PARKED.store(false, Ordering::SeqCst);
     if let Some(view) = player(&app) {
         let _ = view.close();
     }
@@ -209,16 +233,53 @@ pub fn spotify_player_reload(app: AppHandle) {
 /// instead of the Connect receiver (`playpause` | `next` | `previous`).
 #[tauri::command]
 pub fn spotify_page_control(app: AppHandle, action: String) {
-    if SUSPENDED.load(Ordering::SeqCst) {
-        return;
-    }
-    let Some(view) = player(&app) else {
+    let Some(view) = wake_parked(&app) else {
         return;
     };
     let js = format!(
         "window.__efxlveControl && window.__efxlveControl({})",
         serde_json::to_string(&action).unwrap_or_else(|_| "\"\"".to_string())
     );
+    let _ = view.eval(&js);
+}
+
+/// Sets the embedded page's own volume (0–100), waking a parked page first.
+/// Local page audio is controlled on the WebView2 audio session instead: it is
+/// the value that actually reaches the speakers, independent of Spotify's own
+/// media graph. A Connect sender (no local audio) still uses the page slider.
+#[tauri::command]
+pub async fn spotify_page_volume(app: AppHandle, value: i64) {
+    let value = value.clamp(0, 100);
+    let volume = value as f32 / 100.0;
+    let local = player(&app)
+        .map(|view| webview_power::is_playing_audio(&view))
+        .unwrap_or(false);
+    if local {
+        let applied = tauri::async_runtime::spawn_blocking(move || {
+            crate::overlay::audio::set_webview_volume(volume)
+        })
+        .await
+        .map(|result| result.is_ok())
+        .unwrap_or(false);
+        if applied {
+            return;
+        }
+    }
+    let Some(view) = wake_parked(&app) else {
+        return;
+    };
+    let js = format!("window.__efxlveVolume && window.__efxlveVolume({value})");
+    let _ = view.eval(&js);
+}
+
+/// Seeks the embedded page to a fraction of its track (0–1).
+#[tauri::command]
+pub fn spotify_page_seek(app: AppHandle, ratio: f64) {
+    let Some(view) = wake_parked(&app) else {
+        return;
+    };
+    let ratio = ratio.clamp(0.0, 1.0);
+    let js = format!("window.__efxlveSeek && window.__efxlveSeek({ratio})");
     let _ = view.eval(&js);
 }
 
@@ -237,6 +298,9 @@ pub struct SpotifyPageNow {
     /// `playing` flag alone hides the sidebar player during real playback.
     #[serde(default)]
     audio: bool,
+    /// The page's media element volume (0–100), when it exposes one.
+    #[serde(default)]
+    volume: Option<u32>,
     position_ms: u32,
     duration_ms: u32,
     /// A button press waiting for the launcher (its `id` runs each press once).
@@ -358,6 +422,7 @@ pub async fn spotify_open_in_launcher(app: AppHandle, url: String) -> Result<boo
     let _ = app.emit_to("main", "spotify-open", target.clone());
 
     if let Some(view) = player(&app) {
+        PARKED.store(false, Ordering::SeqCst);
         if SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }

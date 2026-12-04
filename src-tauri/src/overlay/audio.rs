@@ -104,6 +104,14 @@ pub async fn overlay_audio_set_device(id: String) -> Result<(), String> {
         .map_err(|error| error.to_string())?
 }
 
+/// Sets the launcher's embedded WebView2 audio session volume (0..1). The
+/// Spotify mini player uses this because Spotify's media element volume is not
+/// always the value that reaches the speakers.
+pub fn set_webview_volume(volume: f32) -> Result<(), String> {
+    let volume = clamp_volume(volume);
+    with_com(|| imp::set_webview_volume(volume))
+}
+
 fn clamp_volume(volume: f32) -> f32 {
     if volume.is_finite() {
         volume.clamp(0.0, 1.0)
@@ -280,6 +288,50 @@ mod imp {
             find_session(id)?
                 .SetMute(muted, std::ptr::null())
                 .map_err(|_| "session mute could not be set".to_string())
+        }
+    }
+
+    /// Sets the audio session owned by the launcher's WebView2 runtime. The
+    /// WebView2 audio service is a child of the browser process; all embedded
+    /// pages share its session, which is exactly the audio the launcher emits.
+    pub fn set_webview_volume(volume: f32) -> Result<(), String> {
+        unsafe {
+            let manager: IAudioSessionManager2 = enumerator()?
+                .GetDefaultAudioEndpoint(eRender, eConsole)
+                .map_err(|_| "no default output device".to_string())?
+                .Activate(CLSCTX_ALL, None)
+                .map_err(|_| "session manager unable".to_string())?;
+            let sessions = manager
+                .GetSessionEnumerator()
+                .map_err(|_| "session enumerator unavailable".to_string())?;
+            let count = sessions.GetCount().unwrap_or(0);
+            for index in 0..count {
+                let Ok(control) = sessions.GetSession(index) else {
+                    continue;
+                };
+                let Ok(control2) = control.cast::<IAudioSessionControl2>() else {
+                    continue;
+                };
+                if control2.IsSystemSoundsSession() == S_OK {
+                    continue;
+                }
+                let pid = control2.GetProcessId().unwrap_or(0);
+                let Some(path) = process_path(pid) else {
+                    continue;
+                };
+                if path.file_stem().and_then(|stem| stem.to_str()) != Some("msedgewebview2") {
+                    continue;
+                }
+                let Ok(session) = control.cast::<ISimpleAudioVolume>() else {
+                    continue;
+                };
+                session
+                    .SetMasterVolume(volume, std::ptr::null())
+                    .map_err(|_| "session volume could not be set".to_string())?;
+                let _ = session.SetMute(volume <= 0.001, std::ptr::null());
+                return Ok(());
+            }
+            Err("webview audio session not found".to_string())
         }
     }
 
@@ -634,6 +686,9 @@ mod imp {
         Err("audio mixer is Windows only".to_string())
     }
     pub fn set_default_device(_id: &str) -> Result<(), String> {
+        Err("audio mixer is Windows only".to_string())
+    }
+    pub fn set_webview_volume(_volume: f32) -> Result<(), String> {
         Err("audio mixer is Windows only".to_string())
     }
 }

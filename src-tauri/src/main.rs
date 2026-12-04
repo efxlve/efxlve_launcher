@@ -2796,6 +2796,8 @@ fn main() {
             spotify::playback::spotify_playback_now,
             spotify_host::spotify_page_control,
             spotify_host::spotify_page_now,
+            spotify_host::spotify_page_volume,
+            spotify_host::spotify_page_seek,
             spotify::playback::spotify_playback_control,
             spotify::playback::spotify_playback_playlists,
             spotify::playback::spotify_playback_playlist_tracks,

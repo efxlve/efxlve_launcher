@@ -188,6 +188,12 @@
     return parts.reduce((total, part) => total * 60 + part, 0) * 1000;
   };
 
+  /** The media element that is actually making sound, not a preload sibling. */
+  const activeMedia = () =>
+    Array.from(document.querySelectorAll("audio, video")).find(
+      (element) => !element.paused && !element.ended,
+    ) || document.querySelector("audio, video");
+
   const postPageState = (force) => {
     const session = navigator.mediaSession;
     const meta = (session && session.metadata) || null;
@@ -201,12 +207,14 @@
         : "";
     const position = document.querySelector('[data-testid="playback-position"]');
     const duration = document.querySelector('[data-testid="playback-duration"]');
+    const media = activeMedia();
     const next = {
       title: (meta && meta.title) || "",
       artist: (meta && meta.artist) || "",
       album: (meta && meta.album) || "",
       art,
       playing: state === "playing",
+      volume: media ? (media.muted ? 0 : Math.round(media.volume * 100)) : null,
       positionMs: clockMs(position && position.textContent),
       durationMs: clockMs(duration && duration.textContent),
       command: pendingCommand,
@@ -230,15 +238,103 @@
   };
 
   /** Transport from the launcher's sidebar player, straight on the page. */
+  const findControl = (testId, labelPattern) => {
+    const direct = document.querySelector('[data-testid="' + testId + '"]');
+    if (direct) return direct;
+    // Spotify occasionally renames a test id; the player bar's own aria-label
+    // is the stable fallback (localized, hence the pattern).
+    const bar = document.querySelector('[data-testid="now-playing-bar"], footer') || document;
+    return Array.from(bar.querySelectorAll("button")).find((button) => {
+      const label = `${button.getAttribute("aria-label") || ""} ${button.title || ""}`;
+      return labelPattern.test(label);
+    });
+  };
+
+  /** Retries a DOM action while a waking page rebuilds its player bar. */
+  const retry = (fn, attempt = 0) => {
+    if (fn() || attempt >= 12) return;
+    window.setTimeout(() => retry(fn, attempt + 1), 50);
+  };
+
+  /** Presses Spotify's own slider at a 0–1 position (seek/volume bar). */
+  const pressBar = (bar, ratio) => {
+    if (!bar) return false;
+    const rect = bar.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return false;
+    const value = Math.max(0, Math.min(1, ratio));
+    const x = rect.left + rect.width * value;
+    const y = rect.top + rect.height / 2;
+    const base = {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+    };
+    bar.dispatchEvent(new PointerEvent("pointerdown", base));
+    bar.dispatchEvent(new PointerEvent("pointermove", base));
+    bar.dispatchEvent(new PointerEvent("pointerup", { ...base, buttons: 0 }));
+    return true;
+  };
+
   window.__efxlveControl = (action) => {
-    const testId =
+    const [testId, labelPattern] =
       action === "next"
-        ? "control-button-skip-forward"
+        ? ["control-button-skip-forward", /next|sonraki|ileri|skip forward/i]
         : action === "previous"
-          ? "control-button-skip-back"
-          : "control-button-playpause";
-    const button = document.querySelector('[data-testid="' + testId + '"]');
-    if (button) button.click();
+          ? ["control-button-skip-back", /previous|önceki|geri|skip back/i]
+          : ["control-button-playpause", /play|pause|oynat|duraklat/i];
+    // A parked page wakes at its full-size rectangle just before this runs;
+    // the player bar may need a frame to come back into the DOM.
+    retry(() => {
+      const button = findControl(testId, labelPattern);
+      if (!button) return false;
+      button.click();
+      return true;
+    });
+  };
+
+  /** Volume from the launcher's sidebar player, straight on the page. */
+  window.__efxlveVolume = (value) => {
+    const percent = Math.max(0, Math.min(100, Number(value) || 0));
+    retry(() => {
+      const media = activeMedia();
+      if (media) {
+        media.muted = percent === 0;
+        media.volume = percent / 100;
+      }
+      // Spotify's own slider also covers a Connect sender, where the local
+      // media element is silent.
+      const pressed = pressBar(
+        document.querySelector(
+          '[data-testid="volume-bar-background"], [data-testid="volume-bar"]',
+        ),
+        percent / 100,
+      );
+      return Boolean(media) || pressed;
+    });
+  };
+
+  /** Seek from the launcher's sidebar player, straight on the page. */
+  window.__efxlveSeek = (ratio) => {
+    const value = Math.max(0, Math.min(1, Number(ratio) || 0));
+    retry(() => {
+      const media = activeMedia();
+      if (media && Number.isFinite(media.duration) && media.duration > 0) {
+        media.currentTime = value * media.duration;
+      }
+      const pressed = pressBar(
+        document.querySelector(
+          '[data-testid="progress-bar-background"], [data-testid="progress-bar"]',
+        ),
+        value,
+      );
+      return Boolean(media) || pressed;
+    });
   };
 
   // The web player is a single-page app: new cards appear without a reload.

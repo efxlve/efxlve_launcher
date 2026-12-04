@@ -43,6 +43,8 @@ export interface SpotifyPageNow {
   playing: boolean;
   /** The renderer itself is making sound (Media Session can report paused). */
   audio: boolean;
+  /** The page's media element volume (0–100), when one is exposed. */
+  volume: number | null;
   positionMs: number;
   durationMs: number;
   /** A button press from the page bar, waiting for the launcher. */
@@ -80,6 +82,14 @@ export const spotifyPlaybackNow = () =>
 
 /** The page's own player, read from the fragment `spotify_extension.js` keeps. */
 export const spotifyPageNow = () => invoke<SpotifyPageNow | null>("spotify_page_now");
+
+/** Sets the embedded page's own volume (0–100). */
+export const spotifyPageVolume = (value: number) =>
+  invoke<void>("spotify_page_volume", { value: Math.round(value) });
+
+/** Seeks the embedded page to a fraction of the track (0–1). */
+export const spotifyPageSeek = (ratio: number) =>
+  invoke<void>("spotify_page_seek", { ratio: Math.max(0, Math.min(1, ratio)) });
 
 export const spotifyPlaybackControl = (
   action: "play" | "pause" | "next" | "previous" | "seek" | "volume" | "shuffle" | "repeat",
