@@ -26,6 +26,7 @@ import { primeVisibleCovers } from "../library/library-view";
 import {
   epicCachedLibrary,
   epicEnsureBinary,
+  epicGetSavedAccounts,
   epicGetSteamGridKey,
   epicImportEgl,
   epicImportEglCollections,
@@ -337,6 +338,8 @@ export async function runProgressiveAuth(
 
     const cached: CachedLibrary = await epicCachedLibrary();
     if (cached.accountId) S.epicAccountId = cached.accountId;
+    // The switcher list was read at boot; the new account must show up in it.
+    S.savedAccounts = await epicGetSavedAccounts().catch(() => S.savedAccounts);
     S.epicSkippedCount = cached.skipped.length;
     setEpicSummaries(summarize(cached.games, cached.installed, cached.skipped));
     pruneRecent();

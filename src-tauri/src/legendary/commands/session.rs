@@ -182,15 +182,19 @@ pub async fn epic_login_with_code(app: AppHandle, code: String) -> Result<String
     let bin = resolve_or_err(&app)?;
     let code = extract_auth_code(&code).map_err(|e| fail(&app, e))?;
     let config_dir = skip::default_config_dir();
-    // Archive the open session before auth replaces user.json.
-    crate::legendary::accounts::ensure_current_account_saved(&config_dir);
+    let previous = park_active_session(&config_dir);
     // -y first: an existing session would otherwise wait for a yes/no that never arrives.
-    client::run_unit(&bin, &["-y", "auth", "--code", &code])
-        .await
-        .map_err(|e| fail(&app, e))?;
-    let st: LegendaryStatus = client::run_json(&bin, &["status", "--offline", "--json"])
-        .await
-        .map_err(|e| fail(&app, e))?;
+    if let Err(e) = client::run_unit(&bin, &["-y", "auth", "--code", &code]).await {
+        restore_previous_session(&config_dir, previous.as_deref());
+        return Err(fail(&app, e));
+    }
+    let st: LegendaryStatus = match client::run_json(&bin, &["status", "--offline", "--json"]).await {
+        Ok(st) => st,
+        Err(e) => {
+            restore_previous_session(&config_dir, previous.as_deref());
+            return Err(fail(&app, e));
+        }
+    };
     crate::legendary::accounts::discard_shared_session_cache(&config_dir);
     crate::legendary::accounts::ensure_current_account_saved(&config_dir);
     // The achievement unlock lists belong to the account, not the launcher.
@@ -225,10 +229,8 @@ pub async fn epic_import_egl(app: AppHandle) -> Result<String, String> {
         }
     }
     let config_dir = skip::default_config_dir();
-    crate::legendary::accounts::ensure_current_account_saved(&config_dir);
-    // Remember the session that was open: `auth --import` can drop it before it
-    // fails, and a failed import must not leave the user signed out.
-    let previous = crate::legendary::accounts::read_active_user(&config_dir).map(|(id, _)| id);
+    // A failed import must not leave the user signed out.
+    let previous = park_active_session(&config_dir);
     if let Err(e) = client::run_unit(&bin, &["-y", "auth", "--import"]).await {
         restore_previous_session(&config_dir, previous.as_deref());
         return Err(fail(&app, e));
@@ -243,8 +245,21 @@ pub async fn epic_import_egl(app: AppHandle) -> Result<String, String> {
     Ok(st.account)
 }
 
-/// Puts the archived session back when a failed EGL import left no active
-/// `user.json`. The account itself was archived before the import started.
+/// Archives the open session and takes it out of `user.json`. legendary's
+/// `auth` keeps a still-valid session and silently ignores the new code, so
+/// adding a second account would otherwise sign the old one back in.
+/// Returns the parked account id for `restore_previous_session`.
+fn park_active_session(config_dir: &std::path::Path) -> Option<String> {
+    crate::legendary::accounts::ensure_current_account_saved(config_dir);
+    let previous = crate::legendary::accounts::read_active_user(config_dir).map(|(id, _)| id);
+    if previous.is_some() {
+        let _ = std::fs::remove_file(config_dir.join("user.json"));
+    }
+    previous
+}
+
+/// Puts the archived session back when a failed sign-in or EGL import left no
+/// active `user.json`. The account itself was archived before auth started.
 fn restore_previous_session(config_dir: &std::path::Path, account_id: Option<&str>) {
     let Some(id) = account_id else {
         return;
@@ -257,7 +272,29 @@ fn restore_previous_session(config_dir: &std::path::Path, account_id: Option<&st
 
 #[cfg(test)]
 mod tests {
-    use super::restore_previous_session;
+    use super::{park_active_session, restore_previous_session};
+
+    #[test]
+    fn adding_an_account_parks_the_open_session() {
+        let dir = std::env::temp_dir().join(format!("efxlve-park-session-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let user = r#"{"account_id":"4cff91c2292944e9a8548f46a1c95ef0","displayName":"Efe"}"#;
+        std::fs::write(dir.join("user.json"), user).unwrap();
+
+        let parked = park_active_session(&dir);
+        assert_eq!(parked.as_deref(), Some("4cff91c2292944e9a8548f46a1c95ef0"));
+        // legendary must see no session, or it keeps the old one.
+        assert!(!dir.join("user.json").exists());
+        assert!(dir.join("accounts/4cff91c2292944e9a8548f46a1c95ef0/user.json").is_file());
+
+        restore_previous_session(&dir, parked.as_deref());
+        assert!(crate::legendary::accounts::read_active_user(&dir).is_some());
+        // Nothing open: nothing to park.
+        std::fs::remove_file(dir.join("user.json")).unwrap();
+        assert!(park_active_session(&dir).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_failed_import_restores_the_archived_session() {
