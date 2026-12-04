@@ -56,24 +56,21 @@ Windows is the primary target. Linux and macOS builds ship with every release; n
 
 ## Code signing policy
 
-Windows and macOS builds are unsigned for now. This section records the current state and what changes when signing is active.
+Windows and macOS builds are unsigned for now. The first-launch steps above cover the SmartScreen and Gatekeeper warnings; no signed build is available yet.
 
-| Platform | Current state | When signing is active |
-|---|---|---|
-| Windows | Unsigned. SmartScreen warns on the downloaded installer; Windows 11 Smart App Control blocks unsigned apps. | `efxlve-launcher.exe`, `efxlve-restore.exe`, the NSIS installer and the MSI are signed with a certificate from a CA in the Microsoft Trusted Root Program. |
-| macOS | Unsigned and not notarized. Gatekeeper needs a manual **Open Anyway** on first launch. | The `.app` and `.dmg` are signed with a Developer ID Application certificate and notarized by Apple. |
-| Linux | No OS-level signing. The AppImage is not GPG-signed. | Unchanged; the updater signature is the integrity check. |
+Every release includes `SHA256SUMS.txt`. Compare the SHA-256 hash of the file you downloaded with its line in that file. On Windows:
 
-The `.sig` files are **not** the Windows or macOS signature. They are Tauri's minisign updater signatures: the app checks them when it downloads an update. Code signing is the publisher identity Windows and macOS show at install time. Both matter, and they are independent.
+```powershell
+Get-FileHash .\Efxlve.Launcher_1.0.0_x64-setup.exe -Algorithm SHA256
+```
 
-Until a signed release ships:
+On Linux or macOS:
 
-- Verify the download against `SHA256SUMS.txt` on the release page.
-- Windows: choose **More info → Run anyway** at the SmartScreen prompt. If Smart App Control is on, it has no per-app override; turn it off in **Windows Security → App & browser control** or wait for a signed build.
-- macOS: use **System Settings → Privacy & Security → Open Anyway**; the `xattr` command above clears a false "damaged" message.
-- Release assets are never replaced after publication. A signed build starts with a new version, so `latest.json` and the updater signatures stay consistent.
+```bash
+sha256sum -c SHA256SUMS.txt
+```
 
-The planned Windows route is [SignPath Foundation](https://signpath.org/), which signs open-source projects for free; when the first signed release ships, the publisher will be SignPath Foundation. macOS signing needs an Apple Developer Program membership (currently $99/year); it does not need a local Mac, because the release workflow already runs on GitHub's macOS runner, where a Developer ID certificate and an App Store Connect API key are enough to sign and notarize. This section will name the active certificate and publisher at that point.
+If the hashes differ, delete the file and download it again.
 
 ---
 
