@@ -93,21 +93,39 @@ function paintHeaderActions(): void {
 
 /* ---------- Embedded player placement ---------- */
 
+/** False while the page-enter animation still moves the slot. */
+let pageSettled = false;
+let pageSettleTimer: number | null = null;
+
+/** Places the child after the page-enter animation, not during it. */
+function settlePage(): void {
+  if (pageSettleTimer !== null) {
+    window.clearTimeout(pageSettleTimer);
+    pageSettleTimer = null;
+  }
+  pageSettled = true;
+  if (onMusicView()) syncPlayer();
+}
+
 /** Wires the Spotify page once it is on screen. */
 export function hydrateMusic(): void {
   ensurePolling();
   observeSlot();
   void refreshStatus();
   paintHeaderActions();
-  syncPlayer();
   // The Spotify receiver is started only when the user asks for it. Starting
   // librespot while the Music page paints could take the whole launcher down on
   // machines where its audio backend fails before any interaction happened.
-  // The page-enter animation slides the view for a moment; re-apply the
-  // rectangle afterwards so the webview sits flush under the header.
-  window.setTimeout(() => {
-    if (playerVisible) syncPlayer();
-  }, 450);
+  //
+  // The page-enter animation translates the slot for 180 ms. A native child
+  // webview does not inherit that transform, so placing it during the
+  // animation leaves it a few pixels low until the next sync. Wait for the
+  // animation (or the short fallback) before showing it.
+  pageSettled = false;
+  if (pageSettleTimer !== null) window.clearTimeout(pageSettleTimer);
+  const music = viewEl?.querySelector(".music");
+  if (music) music.addEventListener("animationend", settlePage, { once: true });
+  pageSettleTimer = window.setTimeout(settlePage, 240);
 }
 
 /** Hides the child webview when another page takes over. */
@@ -119,6 +137,7 @@ export function hideSpotifyPlayer(): void {
 }
 
 function syncPlayer(): void {
+  if (!pageSettled) return;
   const slot = document.getElementById("music-webview-slot");
   if (!slot || !onMusicView() || coversOpen()) {
     hideSpotifyPlayer();
