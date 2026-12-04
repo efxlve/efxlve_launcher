@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Ruta de Legendary borrada",
   "dl.legendaryPathMissing": "Ese archivo no existe.",
   "dl.legendaryPathInvalid": "Ese archivo no superó la comprobación de versión de legendary.",
-  "auth.legendaryManualHint": "Si esta descarga falla repetidamente, elige tu propio legendary.exe en Ajustes > Descargas."
+  "auth.legendaryManualHint": "Si esta descarga falla repetidamente, elige tu propio legendary.exe en Ajustes > Descargas.",
+  "changelog.release101.added1": "Ajustes > Descargas > CLI de Legendary: apunta el launcher a tu propio legendary.exe si la descarga automática falla repetidamente.",
+  "changelog.release101.improved1": "Si ya hay un legendary instalado en el PC, ahora se usa antes de descargar otra copia.",
+  "changelog.release101.fixed1": "Las descargas de configuración de Epic ya no se cortan a los 60 segundos en conexiones lentas: se reintentan y continúan donde se quedaron.",
+  "changelog.release101.fixed2": "Una descarga de configuración fallida ahora señala la opción manual en vez de mostrar solo un error de red sin formato."
 }

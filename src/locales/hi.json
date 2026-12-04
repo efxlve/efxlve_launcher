@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Legendary पथ हटाया गया",
   "dl.legendaryPathMissing": "वह फ़ाइल मौजूद नहीं है.",
   "dl.legendaryPathInvalid": "वह फ़ाइल legendary के संस्करण जाँच में विफल रही.",
-  "auth.legendaryManualHint": "अगर यह डाउनलोड बार-बार विफल होता है, तो सेटिंग्स > डाउनलोड में अपना legendary.exe चुनें."
+  "auth.legendaryManualHint": "अगर यह डाउनलोड बार-बार विफल होता है, तो सेटिंग्स > डाउनलोड में अपना legendary.exe चुनें.",
+  "changelog.release101.added1": "सेटिंग्स > डाउनलोड > Legendary CLI: अगर स्वचालित डाउनलोड बार-बार विफल होता है तो लॉन्चर को अपने legendary.exe पर इंगित करें.",
+  "changelog.release101.improved1": "PC पर पहले से इंस्टॉल legendary अब दूसरी कॉपी डाउनलोड करने से पहले इस्तेमाल होता है.",
+  "changelog.release101.fixed1": "धीमे कनेक्शन पर Epic सेटअप डाउनलोड अब 60 सेकंड पर नहीं रुकते: वे फिर कोशिश करते हैं और जहाँ रुके थे वहीं से जारी रखते हैं.",
+  "changelog.release101.fixed2": "विफल सेटअप डाउनलोड अब केवल कच्ची नेटवर्क त्रुटि दिखाने के बजाय मैन्युअल विकल्प की ओर इशारा करता है."
 }

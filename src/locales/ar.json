@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "تم مسح مسار Legendary",
   "dl.legendaryPathMissing": "هذا الملف غير موجود.",
   "dl.legendaryPathInvalid": "لم يجتز هذا الملف فحص إصدار legendary.",
-  "auth.legendaryManualHint": "إذا فشل هذا التنزيل باستمرار، فاختر ملف legendary.exe الخاص بك في الإعدادات > التنزيلات."
+  "auth.legendaryManualHint": "إذا فشل هذا التنزيل باستمرار، فاختر ملف legendary.exe الخاص بك في الإعدادات > التنزيلات.",
+  "changelog.release101.added1": "الإعدادات > التنزيلات > واجهة Legendary: وجّه المشغّل إلى ملف legendary.exe الخاص بك إذا فشل التنزيل التلقائي باستمرار.",
+  "changelog.release101.improved1": "إذا كان legendary مثبتًا على الجهاز، فسيُستخدم الآن قبل تنزيل نسخة أخرى.",
+  "changelog.release101.fixed1": "لم يعد تنزيل إعداد Epic يتوقف عند 60 ثانية على الاتصالات البطيئة: بل يعيد المحاولة ويستأنف من حيث توقف.",
+  "changelog.release101.fixed2": "عند فشل تنزيل الإعداد، يشير الآن إلى الخيار اليدوي بدلًا من عرض خطأ شبكة خام فقط."
 }

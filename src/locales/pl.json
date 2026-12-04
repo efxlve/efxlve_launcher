@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Usunięto ścieżkę Legendary",
   "dl.legendaryPathMissing": "Ten plik nie istnieje.",
   "dl.legendaryPathInvalid": "Ten plik nie przeszedł sprawdzania wersji legendary.",
-  "auth.legendaryManualHint": "Jeśli to pobieranie ciągle się nie udaje, wybierz własny plik legendary.exe w Ustawienia > Pobierane."
+  "auth.legendaryManualHint": "Jeśli to pobieranie ciągle się nie udaje, wybierz własny plik legendary.exe w Ustawienia > Pobierane.",
+  "changelog.release101.added1": "Ustawienia > Pobierane > CLI Legendary: wskaż launcherowi własny plik legendary.exe, jeśli automatyczne pobieranie ciągle się nie udaje.",
+  "changelog.release101.improved1": "Zainstalowany już na PC plik legendary jest teraz używany przed pobraniem kolejnej kopii.",
+  "changelog.release101.fixed1": "Pobieranie konfiguracji Epic nie zatrzymuje się już po 60 sekundach na wolnym łączu: ponawia próbę i wznawia od miejsca przerwania.",
+  "changelog.release101.fixed2": "Nieudane pobieranie konfiguracji wskazuje teraz opcję ręczną zamiast pokazywać tylko surowy błąd sieci."
 }

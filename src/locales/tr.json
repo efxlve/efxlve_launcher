@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Legendary yolu temizlendi",
   "dl.legendaryPathMissing": "Bu dosya bulunamadı.",
   "dl.legendaryPathInvalid": "Bu dosya legendary'nin sürüm denetimini geçemedi.",
-  "auth.legendaryManualHint": "İndirme sürekli başarısız oluyorsa Ayarlar > İndirmeler bölümünden kendi legendary.exe dosyanı seç."
+  "auth.legendaryManualHint": "İndirme sürekli başarısız oluyorsa Ayarlar > İndirmeler bölümünden kendi legendary.exe dosyanı seç.",
+  "changelog.release101.added1": "Ayarlar > İndirmeler > Legendary CLI: otomatik indirme sürekli başarısız oluyorsa launcher'ı kendi legendary.exe dosyana yönlendir.",
+  "changelog.release101.improved1": "PC'de kurulu bir legendary varsa artık yeni kopya indirmeden önce o kullanılıyor.",
+  "changelog.release101.fixed1": "Epic kurulum indirmesi yavaş bağlantıda 60 saniyede kesilmiyor: tekrar deniyor ve kaldığı yerden devam ediyor.",
+  "changelog.release101.fixed2": "Başarısız kurulum indirmesi artık yalnızca ham ağ hatası göstermek yerine elle seçme yolunu işaret ediyor."
 }

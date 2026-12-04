@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Percorso di Legendary rimosso",
   "dl.legendaryPathMissing": "Quel file non esiste.",
   "dl.legendaryPathInvalid": "Quel file non ha superato il controllo versione di legendary.",
-  "auth.legendaryManualHint": "Se questo download continua a fallire, scegli il tuo legendary.exe in Impostazioni > Download."
+  "auth.legendaryManualHint": "Se questo download continua a fallire, scegli il tuo legendary.exe in Impostazioni > Download.",
+  "changelog.release101.added1": "Impostazioni > Download > CLI di Legendary: punta il launcher al tuo legendary.exe se il download automatico continua a fallire.",
+  "changelog.release101.improved1": "Un legendary già installato sul PC viene ora usato prima di scaricare un'altra copia.",
+  "changelog.release101.fixed1": "I download di configurazione Epic non si fermano più a 60 secondi su connessioni lente: riprovano e riprendono da dove si erano interrotti.",
+  "changelog.release101.fixed2": "Un download di configurazione fallito ora rimanda all'opzione manuale invece di mostrare solo un errore di rete grezzo."
 }

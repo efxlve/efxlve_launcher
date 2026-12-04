@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "ล้างเส้นทาง Legendary แล้ว",
   "dl.legendaryPathMissing": "ไม่พบไฟล์นี้",
   "dl.legendaryPathInvalid": "ไฟล์นี้ไม่ตอบสนองการตรวจสอบเวอร์ชันของ legendary",
-  "auth.legendaryManualHint": "หากการดาวน์โหลดนี้ล้มเหลวซ้ำๆ เลือก legendary.exe ของคุณเองได้ที่ การตั้งค่า > ดาวน์โหลด"
+  "auth.legendaryManualHint": "หากการดาวน์โหลดนี้ล้มเหลวซ้ำๆ เลือก legendary.exe ของคุณเองได้ที่ การตั้งค่า > ดาวน์โหลด",
+  "changelog.release101.added1": "การตั้งค่า > ดาวน์โหลด > Legendary CLI: ชี้ตัวเรียกใช้ไปที่ legendary.exe ของคุณเองหากการดาวน์โหลดอัตโนมัติล้มเหลวซ้ำๆ",
+  "changelog.release101.improved1": "หากมี legendary ที่ติดตั้งอยู่บน PC แล้ว ตอนนี้จะใช้ตัวนั้นก่อนดาวน์โหลดสำเนาใหม่",
+  "changelog.release101.fixed1": "การดาวน์โหลดตั้งค่า Epic จะไม่หยุดที่ 60 วินาทีบนการเชื่อมต่อช้าแล้ว: จะลองใหม่และดำเนินการต่อจากจุดที่ค้างไว้",
+  "changelog.release101.fixed2": "หากการดาวน์โหลดตั้งค่าล้มเหลว ตอนนี้จะแนะนำตัวเลือกด้วยตนเองแทนที่จะแสดงเฉพาะข้อผิดพลาดเครือข่ายดิบ"
 }

@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Legendary path cleared",
   "dl.legendaryPathMissing": "That file does not exist.",
   "dl.legendaryPathInvalid": "That file did not answer legendary's version check.",
-  "auth.legendaryManualHint": "If this download keeps failing, choose your own legendary.exe in Settings > Downloads."
+  "auth.legendaryManualHint": "If this download keeps failing, choose your own legendary.exe in Settings > Downloads.",
+  "changelog.release101.added1": "Settings > Downloads > Legendary CLI: point the launcher at your own legendary.exe if the automatic download keeps failing.",
+  "changelog.release101.improved1": "A legendary already installed on the PC is now used before downloading another copy.",
+  "changelog.release101.fixed1": "Epic setup downloads no longer stop at 60 seconds on slow connections: they retry and resume where they left off.",
+  "changelog.release101.fixed2": "A failed setup download now points to the manual option instead of showing only a raw network error."
 }

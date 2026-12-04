@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Legendary-Pfad entfernt",
   "dl.legendaryPathMissing": "Diese Datei existiert nicht.",
   "dl.legendaryPathInvalid": "Diese Datei hat die Versionsprüfung von legendary nicht bestanden.",
-  "auth.legendaryManualHint": "Wenn dieser Download immer wieder fehlschlägt, wähle unter Einstellungen > Downloads deine eigene legendary.exe."
+  "auth.legendaryManualHint": "Wenn dieser Download immer wieder fehlschlägt, wähle unter Einstellungen > Downloads deine eigene legendary.exe.",
+  "changelog.release101.added1": "Einstellungen > Downloads > Legendary-CLI: Richte den Launcher auf deine eigene legendary.exe, wenn der automatische Download immer wieder fehlschlägt.",
+  "changelog.release101.improved1": "Ein bereits installiertes legendary wird jetzt vor dem Download einer weiteren Kopie verwendet.",
+  "changelog.release101.fixed1": "Epic-Setup-Downloads brechen bei langsamer Verbindung nicht mehr nach 60 Sekunden ab: Sie versuchen es erneut und setzen dort fort, wo sie aufgehört haben.",
+  "changelog.release101.fixed2": "Ein fehlgeschlagener Setup-Download verweist jetzt auf die manuelle Option, statt nur einen rohen Netzwerkfehler zu zeigen."
 }

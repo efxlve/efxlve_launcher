@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Legendary のパスを消去しました",
   "dl.legendaryPathMissing": "そのファイルは存在しません。",
   "dl.legendaryPathInvalid": "そのファイルは legendary のバージョン確認に応答しませんでした。",
-  "auth.legendaryManualHint": "このダウンロードが繰り返し失敗する場合は、設定 > ダウンロード で自分の legendary.exe を選べます。"
+  "auth.legendaryManualHint": "このダウンロードが繰り返し失敗する場合は、設定 > ダウンロード で自分の legendary.exe を選べます。",
+  "changelog.release101.added1": "設定 > ダウンロード > Legendary CLI: 自動ダウンロードが繰り返し失敗する場合は、自分の legendary.exe を指定できます。",
+  "changelog.release101.improved1": "PC にインストール済みの legendary がある場合は、別のコピーをダウンロードする前にそれが使われます。",
+  "changelog.release101.fixed1": "Epic のセットアップダウンロードは、低速回線でも 60 秒で打ち切られなくなりました。再試行し、中断した位置から再開します。",
+  "changelog.release101.fixed2": "セットアップのダウンロードに失敗したときは、生のネットワークエラーだけでなく手動の選択肢も案内します。"
 }

@@ -4713,5 +4713,9 @@
   "settings.legendaryBinCleared": "Legendary 경로가 지워졌습니다",
   "dl.legendaryPathMissing": "해당 파일이 없습니다.",
   "dl.legendaryPathInvalid": "해당 파일이 legendary의 버전 확인에 응답하지 않았습니다.",
-  "auth.legendaryManualHint": "이 다운로드가 계속 실패하면 설정 > 다운로드에서 직접 설치한 legendary.exe를 선택하세요."
+  "auth.legendaryManualHint": "이 다운로드가 계속 실패하면 설정 > 다운로드에서 직접 설치한 legendary.exe를 선택하세요.",
+  "changelog.release101.added1": "설정 > 다운로드 > Legendary CLI: 자동 다운로드가 계속 실패하면 직접 설치한 legendary.exe를 지정할 수 있습니다.",
+  "changelog.release101.improved1": "PC에 이미 설치된 legendary가 있으면 이제 새 복사본을 내려받기 전에 그것을 사용합니다.",
+  "changelog.release101.fixed1": "Epic 설치 다운로드가 느린 연결에서 60초 만에 중단되지 않습니다. 다시 시도하고 중단된 지점부터 이어받습니다.",
+  "changelog.release101.fixed2": "설치 다운로드가 실패하면 이제 원시 네트워크 오류만 보여주지 않고 수동 옵션을 안내합니다."
 }
