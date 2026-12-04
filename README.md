@@ -158,19 +158,21 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 
 | Store | Library | Install / update / uninstall | Launch | Store page | Achievements | Playtime | Store cloud |
 |---|---|---|---|---|---|---|---|
-| Epic Games | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Epic Games | Yes | Yes | Yes | Yes | Yes | Yes | Through Epic |
 | GOG | Yes | Yes | Yes | Yes | Yes | Yes | Through GOG |
-| Amazon Games | Yes | Yes | Yes | Yes | No feed from Amazon | Local | No store cloud |
-| Steam | Yes | Through Steam | Through Steam | Yes | Yes | Yes | Yes |
-| Xbox | Yes | Through Xbox | Yes | Yes | Yes | Yes | Through Xbox |
-| EA | Yes | Through EA App / experimental direct | Yes | Yes | Yes | Yes | Through EA App |
-| Ubisoft | Yes | Through Ubisoft Connect / experimental direct | Yes | Yes | Yes | Yes | Through Ubisoft |
-| Battle.net | Yes | Through Battle.net | Yes | Yes | No feed | Local | Through Battle.net |
-| Riot | Yes | Through Riot Client | Yes | No | No feed | Local | Through Riot |
+| Amazon Games | Yes | Yes | Yes | Yes | No feed | Local | No store cloud |
+| Steam | Yes | Through Steam | Through Steam | Yes | Yes | Yes | Through Steam |
+| Xbox | Yes | Through Xbox | Through Xbox | Yes | Yes | Yes | Through Xbox |
+| EA | Yes | Through EA App / experimental direct | Through EA App / experimental direct | Yes | Yes | Yes | Through EA App |
+| Ubisoft | Yes | Through Ubisoft Connect / experimental direct | Through Ubisoft Connect / experimental direct | Yes | Yes | Yes | Through Ubisoft |
+| Battle.net | Yes | Through Battle.net | Through Battle.net | Yes | No feed | Local | Through Battle.net |
+| Riot | Yes | Through Riot Client | Through Riot Client | No | No feed | Local | Through Riot |
 
 Store features change. The Accounts page shows the exact support matrix for your installed clients, and it links back to each store's own client when the store keeps a feature there.
 
-`Store page` is the storefront tab inside the launcher. `Local` playtime is recorded by the launcher when the store exposes no playtime API. `Store cloud` is the store's own service; Efxlve's Folder, Google Drive, WebDAV and rclone backups work with every store from **Cloud Saves & Backup**.
+`Store page` is the storefront tab inside the launcher. `Local` playtime is recorded by the launcher when the store exposes no playtime API. `No feed` means the store exposes no achievement API. `Store cloud` is the store's own service; Efxlve's Folder, Google Drive, WebDAV and rclone backups work with every store from **Cloud Saves & Backup**.
+
+`Launch` says `Through …` when the launcher hands the game to that store's client; `Yes` means the launcher starts the game itself.
 
 The EA and Ubisoft direct modes are experimental and off by default. Online play, anti-cheat and store cloud saves still require the official client.
 
