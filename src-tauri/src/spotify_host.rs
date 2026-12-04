@@ -223,7 +223,7 @@ pub fn spotify_page_control(app: AppHandle, action: String) {
 }
 
 /// The page's own playback, published in its URL fragment by
-/// `spotify_extension.js` (a fragment change so the audio is never interrupted).
+/// `spotify_extension.js` (`history.replaceState`, so no navigation).
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpotifyPageNow {
@@ -264,9 +264,9 @@ pub fn spotify_page_now(app: AppHandle) -> Option<SpotifyPageNow> {
         .find(|(key, _)| key == "efxlve")
         .map(|(_, value)| value.into_owned())?;
     let mut now: SpotifyPageNow = serde_json::from_str(&raw).ok()?;
-    // The fragment's `playing` comes from Media Session and can lag or stay
-    // paused while the renderer is actually making sound; the WebView2 state is
-    // the authoritative answer for the sidebar player and its equalizer.
+    // Media Session can stay paused while the renderer is actually making
+    // sound; the WebView2 state is the authoritative answer for the sidebar
+    // player and its equalizer.
     now.audio = webview_power::is_playing_audio(&view);
     Some(now)
 }

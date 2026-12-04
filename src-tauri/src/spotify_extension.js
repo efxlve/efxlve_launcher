@@ -179,8 +179,8 @@
 
   // --- What the page itself is playing --------------------------------------
   // The page can play through its own engine instead of the Connect receiver;
-  // the launcher's sidebar player reads this through the same act channel and
-  // prefers it while the page is the one making sound.
+  // the launcher's sidebar player reads its URL fragment and prefers it while
+  // the page is the one making sound.
   let lastPageState = "";
 
   const clockMs = (text) => {
@@ -201,7 +201,7 @@
         : "";
     const position = document.querySelector('[data-testid="playback-position"]');
     const duration = document.querySelector('[data-testid="playback-duration"]');
-    const payload = JSON.stringify({
+    const next = {
       title: (meta && meta.title) || "",
       artist: (meta && meta.artist) || "",
       album: (meta && meta.album) || "",
@@ -210,13 +210,23 @@
       positionMs: clockMs(position && position.textContent),
       durationMs: clockMs(duration && duration.textContent),
       command: pendingCommand,
-    });
+    };
+    const payload = JSON.stringify(next);
     if (!force && payload === lastPageState) return;
     lastPageState = payload;
-    // Fragment-only replace: no navigation, so the audio keeps playing, and the
-    // launcher reads it back on its own poll. (A `location.href` push here
-    // paused the track about a second in.)
-    location.replace(location.pathname + location.search + "#efxlve=" + encodeURIComponent(payload));
+    // `history.replaceState` updates the fragment without a navigation or a
+    // History visit. `location.replace` produced a same-document navigation
+    // (and a History entry) every 1.5 s, which competed with the player and
+    // made track changes feel slow.
+    try {
+      history.replaceState(
+        history.state,
+        "",
+        location.pathname + location.search + "#efxlve=" + encodeURIComponent(payload),
+      );
+    } catch {
+      // Browsers throttle very frequent URL updates; the next tick retries.
+    }
   };
 
   /** Transport from the launcher's sidebar player, straight on the page. */
