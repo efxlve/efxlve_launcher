@@ -138,7 +138,7 @@ Small things that add up: a Ctrl+K palette for games and pages, a release follow
   <img src="./docs/screenshots/web/themes.jpg" alt="Theme catalog" />
 </p>
 
-Choose the console-dark Hydra surface, Carbon Dark, Pure White, the glossy sky-and-water Gloss, or any theme from the catalog. Build your own from a background and an accent. Interface scale runs from 80% to 150%, a reduced-motion mode turns off effects, focus rings stay visible, and every page remains available at every scale.
+Choose the console-dark surface, Carbon Dark, Pure White, the glossy sky-and-water Gloss, or any theme from the catalog. Build your own from a background and an accent. Interface scale runs from 80% to 150%, a reduced-motion mode turns off effects, focus rings stay visible, and every page remains available at every scale.
 
 The launcher speaks 16 languages with automatic system-language detection. Every locale carries the same keys.
 
@@ -164,11 +164,13 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 | Steam | Yes | Through Steam | Through Steam | Yes | Yes |
 | Xbox | Yes | Through Xbox | Yes | Yes | Through Xbox |
 | EA | Yes | Through EA App / experimental direct | Yes | Yes | Through EA App |
-| Ubisoft | Yes | Through Ubisoft Connect | Yes | Yes | Through Ubisoft |
+| Ubisoft | Yes | Through Ubisoft Connect / experimental direct | Yes | Yes | Through Ubisoft |
 | Battle.net | Yes | Through Battle.net | Yes | No feed | Through Battle.net |
 | Riot | Yes | Through Riot Client | Yes | No feed | Through Riot |
 
 Store features change. The Accounts page shows the exact support matrix for your installed clients, and it links back to each store's own client when the store keeps a feature there.
+
+The EA and Ubisoft direct modes are experimental and off by default. Online play, anti-cheat and store cloud saves still require the official client.
 
 ---
 
