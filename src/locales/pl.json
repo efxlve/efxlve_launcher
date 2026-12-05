@@ -4717,5 +4717,7 @@
   "changelog.release101.added1": "Ustawienia > Pobierane > CLI Legendary: wskaż launcherowi własny plik legendary.exe, jeśli automatyczne pobieranie ciągle się nie udaje.",
   "changelog.release101.improved1": "Zainstalowany już na PC plik legendary jest teraz używany przed pobraniem kolejnej kopii.",
   "changelog.release101.fixed1": "Pobieranie konfiguracji Epic nie zatrzymuje się już po 60 sekundach na wolnym łączu: ponawia próbę i wznawia od miejsca przerwania.",
-  "changelog.release101.fixed2": "Nieudane pobieranie konfiguracji wskazuje teraz opcję ręczną zamiast pokazywać tylko surowy błąd sieci."
+  "changelog.release101.fixed2": "Nieudane pobieranie konfiguracji wskazuje teraz opcję ręczną zamiast pokazywać tylko surowy błąd sieci.",
+  "changelog.release102.fixed1": "Dodanie drugiego konta Epic nie loguje już ponownie bieżącego konta; nowe konto pojawia się teraz na liście kont.",
+  "changelog.release102.fixed2": "Odtwarzanie Spotify nie zatrzymuje się już po ukryciu strony, a mini odtwarzacz podąża za zmianami utworów."
 }

@@ -4717,5 +4717,7 @@
   "changelog.release101.added1": "设置 > 下载 > Legendary CLI：如果自动下载反复失败，可让启动器使用你自己的 legendary.exe。",
   "changelog.release101.improved1": "如果电脑上已安装 legendary，现在会先使用它，而不是再下载一份副本。",
   "changelog.release101.fixed1": "Epic 安装组件的下载在慢速连接下不再于 60 秒时中断：它会重试并从断点继续。",
-  "changelog.release101.fixed2": "安装组件下载失败时，现在会提示手动选项，而不只是显示原始网络错误。"
+  "changelog.release101.fixed2": "安装组件下载失败时，现在会提示手动选项，而不只是显示原始网络错误。",
+  "changelog.release102.fixed1": "添加第二个 Epic 账户不再重新登录当前账户；新账户现在会显示在账户切换列表中。",
+  "changelog.release102.fixed2": "隐藏 Spotify 页面时播放不再停止，迷你播放器会跟随曲目切换。"
 }

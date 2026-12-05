@@ -4717,5 +4717,7 @@
   "changelog.release101.added1": "Impostazioni > Download > CLI di Legendary: punta il launcher al tuo legendary.exe se il download automatico continua a fallire.",
   "changelog.release101.improved1": "Un legendary già installato sul PC viene ora usato prima di scaricare un'altra copia.",
   "changelog.release101.fixed1": "I download di configurazione Epic non si fermano più a 60 secondi su connessioni lente: riprovano e riprendono da dove si erano interrotti.",
-  "changelog.release101.fixed2": "Un download di configurazione fallito ora rimanda all'opzione manuale invece di mostrare solo un errore di rete grezzo."
+  "changelog.release101.fixed2": "Un download di configurazione fallito ora rimanda all'opzione manuale invece di mostrare solo un errore di rete grezzo.",
+  "changelog.release102.fixed1": "Aggiungere un secondo account Epic non riapre più l'account attuale; il nuovo account compare ora nel selettore degli account.",
+  "changelog.release102.fixed2": "La riproduzione di Spotify non si ferma più quando la sua pagina è nascosta e il mini player segue i cambi di brano."
 }

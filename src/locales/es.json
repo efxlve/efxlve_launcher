@@ -4717,5 +4717,7 @@
   "changelog.release101.added1": "Ajustes > Descargas > CLI de Legendary: apunta el launcher a tu propio legendary.exe si la descarga automática falla repetidamente.",
   "changelog.release101.improved1": "Si ya hay un legendary instalado en el PC, ahora se usa antes de descargar otra copia.",
   "changelog.release101.fixed1": "Las descargas de configuración de Epic ya no se cortan a los 60 segundos en conexiones lentas: se reintentan y continúan donde se quedaron.",
-  "changelog.release101.fixed2": "Una descarga de configuración fallida ahora señala la opción manual en vez de mostrar solo un error de red sin formato."
+  "changelog.release101.fixed2": "Una descarga de configuración fallida ahora señala la opción manual en vez de mostrar solo un error de red sin formato.",
+  "changelog.release102.fixed1": "Añadir una segunda cuenta de Epic ya no vuelve a iniciar la cuenta actual; la nueva cuenta aparece ahora en el selector de cuentas.",
+  "changelog.release102.fixed2": "La reproducción de Spotify ya no se detiene cuando su página está oculta, y el mini reproductor sigue los cambios de pista."
 }

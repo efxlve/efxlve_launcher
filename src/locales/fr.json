@@ -4717,5 +4717,7 @@
   "changelog.release101.added1": "Paramètres > Téléchargements > CLI Legendary : pointez le launcher vers votre propre legendary.exe si le téléchargement automatique échoue sans cesse.",
   "changelog.release101.improved1": "Un legendary déjà installé sur le PC est désormais utilisé avant de télécharger une autre copie.",
   "changelog.release101.fixed1": "Les téléchargements de configuration Epic ne s'arrêtent plus à 60 secondes sur une connexion lente : ils réessaient et reprennent là où ils se sont arrêtés.",
-  "changelog.release101.fixed2": "Un téléchargement de configuration échoué renvoie maintenant vers l'option manuelle au lieu d'afficher seulement une erreur réseau brute."
+  "changelog.release101.fixed2": "Un téléchargement de configuration échoué renvoie maintenant vers l'option manuelle au lieu d'afficher seulement une erreur réseau brute.",
+  "changelog.release102.fixed1": "L'ajout d'un second compte Epic ne reconnecte plus le compte actuel ; le nouveau compte apparaît désormais dans le sélecteur de comptes.",
+  "changelog.release102.fixed2": "La lecture Spotify ne s'arrête plus lorsque sa page est masquée, et le mini-lecteur suit les changements de piste."
 }

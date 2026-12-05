@@ -4717,5 +4717,7 @@
   "changelog.release101.added1": "Ayarlar > İndirmeler > Legendary CLI: otomatik indirme sürekli başarısız oluyorsa launcher'ı kendi legendary.exe dosyana yönlendir.",
   "changelog.release101.improved1": "PC'de kurulu bir legendary varsa artık yeni kopya indirmeden önce o kullanılıyor.",
   "changelog.release101.fixed1": "Epic kurulum indirmesi yavaş bağlantıda 60 saniyede kesilmiyor: tekrar deniyor ve kaldığı yerden devam ediyor.",
-  "changelog.release101.fixed2": "Başarısız kurulum indirmesi artık yalnızca ham ağ hatası göstermek yerine elle seçme yolunu işaret ediyor."
+  "changelog.release101.fixed2": "Başarısız kurulum indirmesi artık yalnızca ham ağ hatası göstermek yerine elle seçme yolunu işaret ediyor.",
+  "changelog.release102.fixed1": "İkinci bir Epic hesabı eklemek artık mevcut hesabı geri açmıyor; yeni hesap hesap değiştirici listesinde görünüyor.",
+  "changelog.release102.fixed2": "Spotify sayfası gizlendiğinde müzik artık durmuyor ve mini oynatıcı parça değişimini takip ediyor."
 }

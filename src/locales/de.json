@@ -4717,5 +4717,7 @@
   "changelog.release101.added1": "Einstellungen > Downloads > Legendary-CLI: Richte den Launcher auf deine eigene legendary.exe, wenn der automatische Download immer wieder fehlschlägt.",
   "changelog.release101.improved1": "Ein bereits installiertes legendary wird jetzt vor dem Download einer weiteren Kopie verwendet.",
   "changelog.release101.fixed1": "Epic-Setup-Downloads brechen bei langsamer Verbindung nicht mehr nach 60 Sekunden ab: Sie versuchen es erneut und setzen dort fort, wo sie aufgehört haben.",
-  "changelog.release101.fixed2": "Ein fehlgeschlagener Setup-Download verweist jetzt auf die manuelle Option, statt nur einen rohen Netzwerkfehler zu zeigen."
+  "changelog.release101.fixed2": "Ein fehlgeschlagener Setup-Download verweist jetzt auf die manuelle Option, statt nur einen rohen Netzwerkfehler zu zeigen.",
+  "changelog.release102.fixed1": "Ein zweites Epic-Konto hinzuzufügen meldet nicht mehr das aktuelle Konto an; das neue Konto erscheint jetzt in der Kontoliste.",
+  "changelog.release102.fixed2": "Spotify-Wiedergabe stoppt nicht mehr, wenn die Seite ausgeblendet wird, und der Mini-Player folgt Titelwechseln."
 }
