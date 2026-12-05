@@ -34,6 +34,8 @@ export interface CompanionGame {
   developer: string;
   /** True while the client is still downloading this game. */
   downloading: boolean;
+  /** A launcher-managed EA install whose live build is newer than the files. */
+  updateAvailable?: boolean;
   /** Bytes the client has written under its download folder. */
   downloadBytes: number;
   /** Total transfer size, or 0 when the client does not expose it. */
@@ -569,6 +571,20 @@ export const eaContentInstall = (id: string, path: string | null, locale: string
 /** Stops an EA install; completed files remain for the next run. */
 export const eaContentCancel = (id: string) => invoke<void>("ea_content_cancel", { id });
 
+/** One launcher-managed EA install whose live package is newer. */
+export interface EaContentUpdate {
+  id: string;
+  name: string;
+  version: string;
+  installedVersion: string;
+  downloadBytes: number;
+  installBytes: number;
+}
+
+/** Reads every launcher-managed EA install against its live build. No download. */
+export const eaContentCheckUpdates = () =>
+  invoke<EaContentUpdate[]>("ea_content_check_updates");
+
 /** A size+CRC check of the local folder against the live package. */
 export interface EaVerifyReport {
   checked: number;
@@ -609,7 +625,7 @@ export function companionToItem(g: CompanionGame): LibraryItem {
     downloading: g.downloading === true,
     bytesDownloaded: g.downloadBytes || 0,
     bytesToDownload: g.downloadTotal || 0,
-    updateAvailable: false,
+    updateAvailable: g.updateAvailable === true,
     cloudSavesSupported: false,
     dlcCount: 0,
     access: g.store === "xbox"

@@ -650,8 +650,13 @@ export async function initApp(hooks: {
       noteDownloadFinished();
       S.eaContentInstalling.delete(done.id);
       delete S.eaContentProgress[done.id];
+      // The files now match the live build; drop the row's Update state.
+      delete S.eaContentUpdates[done.id];
       const row = S.companionSummaries.find((game) => game.key === `ea::${done.id}`);
-      if (row) row.downloading = false;
+      if (row) {
+        row.downloading = false;
+        row.updateAvailable = false;
+      }
       if (done.touchupError) {
         toast(`${done.name} · ${t("ea.installedNoRegister")}`, "");
       } else {

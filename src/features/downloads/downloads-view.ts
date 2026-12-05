@@ -550,6 +550,10 @@ export function renderDownloads(): string {
   const steamUpdates = S.steamSummaries
     .filter((g) => g.installed && g.updateAvailable && !g.downloading)
     .map((g) => libraryItemToSummary(g));
+  // Launcher-managed EA installs only; the EA App reports its own copy.
+  const eaUpdates = S.companionSummaries
+    .filter((g) => g.source === "ea" && g.installed && g.updateAvailable && !g.downloading)
+    .map(libraryItemToSummary);
   const updates = [
     ...S.epicSummaries.filter(
       (s) =>
@@ -563,6 +567,7 @@ export function renderDownloads(): string {
       .map(libraryItemToSummary)
       .filter((s) => !busyIds.has(s.appName)),
     ...steamUpdates,
+    ...eaUpdates.filter((s) => !busyIds.has(s.appName)),
   ];
   const manageBtn = (id: string): string => `<button class="icon-btn" data-act="manage-game" data-id="${id}" title="${t("common.manage")}">${icon("settings", 16)}</button>`;
 
@@ -630,7 +635,9 @@ export function renderDownloads(): string {
       ? `<button class="btn update small" data-act="steam-action" data-id="${s.appName.slice(7)}" data-mode="update">${icon("download", 13)} ${t("common.update")}</button>`
       : s.appName.startsWith("amazon::")
         ? `<button class="btn update small" data-act="amazon-install" data-id="${s.appName.slice(8)}">${icon("download", 13)} ${t("common.update")}</button>`
-        : `<button class="btn update small" data-act="epic-install" data-id="${s.appName}">${icon("download", 13)} ${t("common.update")}</button>`;
+        : s.appName.startsWith("ea::")
+          ? `<button class="btn update small" data-act="companion-install" data-id="${s.appName}" data-store="ea">${icon("download", 13)} ${t("common.update")}</button>`
+          : `<button class="btn update small" data-act="epic-install" data-id="${s.appName}">${icon("download", 13)} ${t("common.update")}</button>`;
     return gameRow(s, s.appName, meta || t("drawer.updateAvailable"),
       `${updateAct}${ignoreBtn}${manageBtn(s.appName)}`);
   }).join("");

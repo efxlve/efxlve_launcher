@@ -6,7 +6,7 @@
  */
 
 import { listen } from "@tauri-apps/api/event";
-import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore } from "../../companion";
+import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaContentCheckUpdates, eaDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore } from "../../companion";
 import { clearWideArtCache, rebuildAllGamesMap } from "../../core/selectors";
 import { scheduleRender, render, openEpicModal } from "../../core/render";
 import { setView, hideStore } from "../store/store-view";
@@ -200,6 +200,11 @@ async function loadCompanionLibraryOnce(): Promise<void> {
       if (key.startsWith("xbox::") && !summaries[key]) summaries[key] = summary;
     }
     S.companionAchSummaries = summaries;
+    // A background check may already know this install has a newer build; the
+    // row is mapped with the flag so the library renders its Update state once.
+    for (const g of games) {
+      if (g.store === "ea") g.updateAvailable = Boolean(S.eaContentUpdates[g.id]);
+    }
     S.companionSummaries = games.map(companionToItem);
     S.companionStatus = status;
     storeIds.clear();
@@ -218,6 +223,40 @@ async function loadCompanionLibraryOnce(): Promise<void> {
 }
 
 /**
+ * One background pass over launcher-managed EA installs. It asks the content
+ * service for each live build and marks the library rows that are behind; the
+ * download itself still starts from the Update button. EA anti-cheat titles
+ * are skipped by the backend because their updates stay on the EA App.
+ */
+let eaUpdatesChecked = false;
+async function fillEaUpdates(): Promise<void> {
+  if (eaUpdatesChecked || S.offlineMode || !S.eaDirectEnabled) return;
+  if (!S.companionSummaries.some((game) => game.source === "ea" && game.installed)) return;
+  eaUpdatesChecked = true;
+  try {
+    const updates = await eaContentCheckUpdates();
+    if (updates.length === 0) return;
+    S.eaContentUpdates = {};
+    for (const update of updates) S.eaContentUpdates[update.id] = update;
+    let changed = false;
+    for (const row of S.companionSummaries) {
+      if (row.source !== "ea") continue;
+      const next = Boolean(S.eaContentUpdates[row.id]);
+      if (row.updateAvailable === next) continue;
+      row.updateAvailable = next;
+      changed = true;
+    }
+    if (changed) {
+      rebuildAllGamesMap();
+      S.libraryDataRev++;
+      scheduleRender();
+    }
+  } catch {
+    // Signed out, offline or a transient service answer: keep the cards as is.
+  }
+}
+
+/**
  * Cover resolution, store playtime and the paged Xbox achievement pass are all
  * network-heavy. The client catalog already paints the cards, so these run
  * after the window goes idle instead of competing with the first library pass.
@@ -232,6 +271,7 @@ function scheduleCompanionFills(): void {
     void fillCompanionCovers();
     void fillCompanionPlaytime();
     void fillXboxAchievements();
+    void fillEaUpdates();
   };
   const idleHost = window as Window & {
     requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;

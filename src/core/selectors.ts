@@ -474,6 +474,14 @@ export function pendingGameUpdates(): EpicSummary[] {
     if (downloading(g.key)) continue;
     if (g.installed && g.updateAvailable) out.push(libraryItemToSummary(g));
   }
+  // Only launcher-managed EA installs carry this flag; the EA App owns the
+  // rest and reports its own updates.
+  for (const g of S.companionSummaries) {
+    if (g.source !== "ea" || !g.updateAvailable || g.downloading) continue;
+    if (S.hiddenGames.has(g.key) || S.ignoredUpdates.has(g.key)) continue;
+    if (S.eaContentInstalling.has(g.id)) continue;
+    out.push(libraryItemToSummary(g));
+  }
   for (const g of S.steamSummaries) {
     if (S.hiddenGames.has(g.key) || S.ignoredUpdates.has(g.key)) continue;
     // Steam owns the transfer: a downloading game has a job, not a pending update.

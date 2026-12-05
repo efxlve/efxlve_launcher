@@ -89,6 +89,11 @@ pub(crate) fn recorded_install(offer_id: &str) -> Option<InstallRecord> {
     records().remove(offer_id)
 }
 
+/// Every launcher-managed install record, the update check's work list.
+pub(crate) fn installed_records() -> Vec<(String, InstallRecord)> {
+    records().into_iter().collect()
+}
+
 pub(crate) fn record_install(offer_id: &str, record: InstallRecord) {
     let mut all = records();
     all.insert(offer_id.to_string(), record);

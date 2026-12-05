@@ -329,6 +329,7 @@ async function openEaInstallDialog(appName: string): Promise<void> {
   S.installDialogLoading = true;
   S.installDialogEaOoa = false;
   S.installDialogEaLegacy = false;
+  S.installDialogEaUpdate = false;
   S.installDialogDir = "";
   renderInstallDialog();
   try {
@@ -348,6 +349,7 @@ async function openEaInstallDialog(appName: string): Promise<void> {
     }
     S.installDialogEaOoa = plan.ooa && !plan.legacy;
     S.installDialogEaLegacy = plan.legacy && plan.legacyInstallable;
+    S.installDialogEaUpdate = plan.updateAvailable;
     const split = splitInstallRoot(plan.root);
     S.installDialogFolder = split.folder || S.installDialogFolder;
     if (plan.installed) {
@@ -697,7 +699,7 @@ export function renderInstallDialog(): void {
           <span style="flex:1"></span>
           <button type="button" class="install-cancel-btn" data-act="install-cancel">${t("common.cancel")}</button>
           <button type="button" class="install-confirm-btn" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
-            ${icon("download", 14)} ${t("common.install")}
+            ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
           </button>
         </div>
       </div>

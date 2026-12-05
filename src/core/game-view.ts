@@ -690,6 +690,11 @@ export function epicActionButtons(
       }
       return `<button class="btn install${btn}" data-act="companion-install" data-id="${s.appName}" data-store="${store}">${icon("download", 14)} ${t("common.install")}</button>`;
     }
+    // A launcher-managed EA copy with a newer live build; the install dialog
+    // resolves it and starts the update in place.
+    if (store === "ea" && s.updateAvailable) {
+      return `<button class="btn update${btn}" data-act="companion-install" data-id="${s.appName}" data-store="ea">${icon("download", 14)} ${t("common.update")}</button>`;
+    }
     return `<button class="btn play${btn}" data-act="epic-play" data-id="${s.appName}">${icon("play", 14)} ${t("common.play")}</button>`;
   }
   if (s.appName.startsWith("custom::")) {

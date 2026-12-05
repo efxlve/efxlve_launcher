@@ -789,6 +789,8 @@ export const S = {
   installDialogLoading: false,
   installDialogEaOoa: false,
   installDialogEaLegacy: false,
+  /** The EA dialog is replacing an existing launcher-managed install. */
+  installDialogEaUpdate: false,
   selectiveInstallDir: (null) as string | null,
   pendingShortcutApps: (new Set()) as Set<string>,
   libraryPath: "—",
@@ -1139,6 +1141,8 @@ export const S = {
   /** EA content installs started from this launcher, keyed by library id. */
   eaContentProgress: ({} as Record<string, import("../companion").EaContentProgress>),
   eaContentInstalling: (new Set<string>()) as Set<string>,
+  /** Launcher-managed EA installs with a newer live build, keyed by library id. */
+  eaContentUpdates: ({} as Record<string, import("../companion").EaContentUpdate>),
   steamApiKey: (null) as string | null,
   steamDetails: (new Map()) as Map<string, import("../steam").SteamGameDetails>,
   /** Steam account sign-in (ROADMAP §13). `null` until the first status call. */

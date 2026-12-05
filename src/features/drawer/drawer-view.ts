@@ -828,9 +828,13 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
     const storePrimary = store === "xbox" ? xboxStoreActions(s, "lg") : null;
     const normalPrimary = directProgress
       ? `<button class="btn primary lg" data-act="ubi-direct-open">${icon("download", 16)} ${t("common.downloading", { p: Math.min(100, Math.round((directProgress.doneBytes / Math.max(1, directProgress.totalBytes)) * 100)) })}</button>`
-      : s.installed
-        ? `<button class="btn play lg" data-act="epic-play" data-id="${s.appName}">${icon("play", 16)} ${t("common.play")}</button>`
-        : `<button class="btn install lg" data-act="${store === "ubisoft" ? "epic-install" : "companion-install"}" data-id="${s.appName}" data-store="${store}">${icon("download", 16)} ${t("common.install")}</button>`;
+      : store === "ea" && s.updateAvailable
+        // A launcher-managed EA install has a newer live build; the install
+        // dialog resolves it and starts the update in place.
+        ? `<button class="btn update lg" data-act="companion-install" data-id="${s.appName}" data-store="ea">${icon("download", 16)} ${t("common.update")}</button>`
+        : s.installed
+          ? `<button class="btn play lg" data-act="epic-play" data-id="${s.appName}">${icon("play", 16)} ${t("common.play")}</button>`
+          : `<button class="btn install lg" data-act="${store === "ubisoft" ? "epic-install" : "companion-install"}" data-id="${s.appName}" data-store="${store}">${icon("download", 16)} ${t("common.install")}</button>`;
     const primary = S.runningGames.has(s.appName)
       ? `<button class="btn stop lg" data-act="epic-stop" data-id="${s.appName}">${icon("x", 16)} ${t("common.stop")}</button>`
       : s.downloading

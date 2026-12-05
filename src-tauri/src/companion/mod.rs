@@ -1246,6 +1246,21 @@ pub struct EaContentPlan {
     pub files: usize,
 }
 
+/// One launcher-managed EA install with a newer live build.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EaContentUpdate {
+    /// Library id, the value the UI already has.
+    pub id: String,
+    pub name: String,
+    /// Live build version, empty when the package carries none.
+    pub version: String,
+    pub installed_version: String,
+    /// Compressed package bytes this update has to fetch at most.
+    pub download_bytes: u64,
+    pub install_bytes: u64,
+}
+
 /// One progress tick for `ea-content-progress`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1368,6 +1383,61 @@ pub async fn ea_content_plan(
         install_bytes: plan.total_uncompressed(),
         files: plan.manifest.entries.len(),
     })
+}
+
+/// One live plan reduced to the fact the library needs: is a newer build
+/// waiting, and may this launcher install it?
+fn ea_update_from_plan(plan: EaContentPlan) -> Option<EaContentUpdate> {
+    // EA anti-cheat updates stay on the EA App; the launcher refuses them.
+    if plan.eaac || !plan.update_available {
+        return None;
+    }
+    Some(EaContentUpdate {
+        id: plan.id,
+        name: plan.name,
+        version: plan.version,
+        installed_version: plan.installed_version,
+        download_bytes: plan.download_bytes,
+        install_bytes: plan.install_bytes,
+    })
+}
+
+/// Checks every launcher-managed EA install against its live build. This runs
+/// in the background after the library paints; it never downloads game files.
+#[tauri::command]
+pub async fn ea_content_check_updates(app: tauri::AppHandle) -> Result<Vec<EaContentUpdate>, String> {
+    // The direct path is opt-in; with it off the EA App owns updates too.
+    if !ea_direct_enabled(crate::load_settings(&app).ea_direct_launch) {
+        return Ok(Vec::new());
+    }
+    let records = ea_content::installed_records();
+    if records.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    // Only a folder the launcher installed itself is checked. EA App copies
+    // carry no content record and update through the client.
+    for game in discover("ea") {
+        if !game.installed || game.install_path.is_empty() {
+            continue;
+        }
+        let root = std::path::Path::new(&game.install_path);
+        if !records
+            .iter()
+            .any(|(_, record)| same_install_root(&record.root, root))
+        {
+            continue;
+        }
+        // The plan reuses the install dialog's own answer: live build, version
+        // and the EA App flags. A failed lookup leaves the install unpainted.
+        let Ok(plan) = ea_content_plan(game.id.clone(), Some(game.install_path.clone())).await else {
+            continue;
+        };
+        if let Some(update) = ea_update_from_plan(plan) {
+            out.push(update);
+        }
+    }
+    Ok(out)
 }
 
 /// Checks every local file against the live package. No download; missing and
@@ -2333,6 +2403,40 @@ pub async fn companion_game_action(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn content_plan(update: bool, eaac: bool) -> EaContentPlan {
+        EaContentPlan {
+            id: "dead-space-2".into(),
+            offer_id: "OFB-EAST:55619".into(),
+            name: "Dead Space 2".into(),
+            build_id: "build-2".into(),
+            version: "1.1.0.0".into(),
+            installed_version: "1.0.0.0".into(),
+            installed: true,
+            update_available: update,
+            eaac,
+            ooa: false,
+            legacy: false,
+            legacy_installable: false,
+            root: String::new(),
+            download_bytes: 10,
+            install_bytes: 20,
+            files: 3,
+        }
+    }
+
+    #[test]
+    fn only_a_newer_non_eaac_build_is_an_update() {
+        let update = ea_update_from_plan(content_plan(true, false)).expect("a newer build");
+        assert_eq!(update.id, "dead-space-2");
+        assert_eq!(update.version, "1.1.0.0");
+        assert_eq!(update.installed_version, "1.0.0.0");
+        assert_eq!(update.download_bytes, 10);
+        // Up to date: nothing to offer.
+        assert!(ea_update_from_plan(content_plan(false, false)).is_none());
+        // An anti-cheat title updates through the EA App, never here.
+        assert!(ea_update_from_plan(content_plan(true, true)).is_none());
+    }
 
     #[test]
     fn close_after_play_covers_companion_and_managed_stores() {
