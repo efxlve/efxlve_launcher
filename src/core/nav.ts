@@ -123,7 +123,7 @@ function paintDiscordBadge(): void {
   }
   const call = document.getElementById("dc-call");
   if (call) {
-    if (!call.firstElementChild) call.innerHTML = icon("headphones", 14);
+    if (!call.firstElementChild) call.innerHTML = icon("headphones", 16);
     call.classList.toggle("hidden", !discordInCall());
     call.title = t("overlay.discordVoiceTitle");
   }

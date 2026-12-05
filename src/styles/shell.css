@@ -1237,11 +1237,7 @@ html.win-compact .page-search span { display: none; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
   margin-left: auto;
-  border-radius: 999px;
-  background: var(--surface-2);
   color: var(--text-2);
   flex-shrink: 0;
 }
