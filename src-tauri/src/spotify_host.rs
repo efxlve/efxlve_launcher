@@ -251,8 +251,10 @@ pub fn spotify_page_control(app: AppHandle, action: String) {
 pub async fn spotify_page_volume(app: AppHandle, value: i64) {
     let value = value.clamp(0, 100);
     let volume = value as f32 / 100.0;
-    let local = player(&app)
-        .map(|view| webview_power::is_playing_audio(&view))
+    let view = player(&app);
+    let local = view
+        .as_ref()
+        .map(|view| webview_power::is_playing_audio(view))
         .unwrap_or(false);
     if local {
         let applied = tauri::async_runtime::spawn_blocking(move || {
@@ -262,10 +264,15 @@ pub async fn spotify_page_volume(app: AppHandle, value: i64) {
         .map(|result| result.is_ok())
         .unwrap_or(false);
         if applied {
+            if let Some(view) = &view {
+                // The session is the only attenuation for local page audio;
+                // reset Spotify's internal volume so the two do not multiply.
+                let _ = view.eval("window.__efxlveVolume && window.__efxlveVolume(100)");
+            }
             return;
         }
     }
-    let Some(view) = wake_parked(&app) else {
+    let Some(view) = view.or_else(|| wake_parked(&app)) else {
         return;
     };
     let js = format!("window.__efxlveVolume && window.__efxlveVolume({value})");
