@@ -1232,21 +1232,29 @@ html.win-compact .page-search span { display: none; }
 }
 .store-loading-title { font-size: 13px; color: var(--text-3); }
 
-/* A live Discord call, shown as a dot on the sidebar item. */
-.sb-call-dot {
-  width: 8px;
-  height: 8px;
+/* A live Discord voice room, shown as a headphones chip on the sidebar item. */
+.sb-call-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   margin-left: auto;
-  border-radius: 50%;
-  background: var(--ok);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
   flex-shrink: 0;
 }
 
-.sb-call-dot.hidden {
+.sb-call-icon.hidden {
   display: none;
 }
 
-/* The count sits after the dot when a call is running. */
-.sb-call-dot:not(.hidden) + .sb-count {
+.sb-item:hover .sb-call-icon {
+  color: var(--text);
+}
+
+/* The count sits after the icon when a voice room is running. */
+.sb-call-icon:not(.hidden) + .sb-count {
   margin-left: 8px;
 }

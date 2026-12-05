@@ -40,7 +40,7 @@ import {
   type VerifyProgressEvent,
 } from "../../epic";
 import { localizeMessage, formatSyncStamp, setLanguage, t } from "../../i18n";
-import { noteDiscordMessage, setDiscordInCall, updatePageHeader } from "../../core/nav";
+import { noteDiscordMessage, setDiscordSdkInCall, setDiscordWebInCall, updatePageHeader } from "../../core/nav";
 import { getVersion } from "@tauri-apps/api/app";
 import { eglLauncherPresent } from "../../egl-removal";
 import { gogCachedLibrary, gogPauseDownload, gogResumeDownload } from "../../gog";
@@ -1388,12 +1388,12 @@ export async function initApp(hooks: {
     noteDiscordMessage();
   });
   listenLater<{ state: string }>("discord-sdk-call", (event) => {
-    setDiscordInCall(event.payload.state === "active");
+    setDiscordSdkInCall(event.payload.state === "active");
   });
   // The embedded client's own calls (guild voice or a DM call) raise the same
-  // dot: it is the primary way people are in voice.
+  // indicator: it is the primary way people are in voice.
   listenLater<{ inCall: boolean }>("discord-web-voice", (event) => {
-    setDiscordInCall(event.payload.inCall);
+    setDiscordWebInCall(event.payload.inCall);
   });
 
   listenLater("steam-library-changed", () => {

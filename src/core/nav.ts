@@ -79,9 +79,11 @@ export function updateBadge(scope: "full" | "progress" = "full"): void {
 
 /* ---------- Discord sidebar badge ---------- */
 
-/** Unread Discord messages and a live call, shown on the sidebar item. */
+/** Unread Discord messages and live calls, shown on the sidebar item. */
 let discordUnread = 0;
-let discordInCall = false;
+let discordSdkCall = false;
+let discordWebCall = false;
+const discordInCall = (): boolean => discordSdkCall || discordWebCall;
 
 /** One message arrived while the launcher was not showing the conversation. */
 export function noteDiscordMessage(): void {
@@ -92,8 +94,14 @@ export function noteDiscordMessage(): void {
 }
 
 /** The overlay's own DM call went active or idle. */
-export function setDiscordInCall(active: boolean): void {
-  discordInCall = active;
+export function setDiscordSdkInCall(active: boolean): void {
+  discordSdkCall = active;
+  paintDiscordBadge();
+}
+
+/** The embedded client's guild/DM voice connection went active or idle. */
+export function setDiscordWebInCall(active: boolean): void {
+  discordWebCall = active;
   paintDiscordBadge();
 }
 
@@ -113,8 +121,12 @@ function paintDiscordBadge(): void {
     if (discordUnread > 0) badge.title = String(discordUnread);
     else badge.removeAttribute("title");
   }
-  const dot = document.getElementById("dc-call");
-  if (dot) dot.classList.toggle("hidden", !discordInCall);
+  const call = document.getElementById("dc-call");
+  if (call) {
+    if (!call.firstElementChild) call.innerHTML = icon("headphones", 14);
+    call.classList.toggle("hidden", !discordInCall());
+    call.title = t("overlay.discordVoiceTitle");
+  }
   void invoke("app_set_taskbar_badge", { count: discordUnread }).catch(() => undefined);
 }
 
