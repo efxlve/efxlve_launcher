@@ -379,12 +379,10 @@ body.sb-resizing iframe {
   }
 }
 
+/* The collapsed rail keeps the transport player at the bottom; a second play
+   indicator on the Spotify row has no room there. */
 html.sb-narrow .sb-eq {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  margin: 0;
-  transform: translateY(-50%);
+  display: none;
 }
 
 /* Sidebar mini player (above the collapse button) */
