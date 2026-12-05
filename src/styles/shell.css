@@ -1222,22 +1222,18 @@ html.win-compact .page-search span { display: none; }
 }
 .store-loading-title { font-size: 13px; color: var(--text-3); }
 
-/* A live Discord voice room, shown as a headphones chip on the sidebar item. */
+/* A live Discord voice room, shown as a headphones icon on the sidebar item. */
 .sb-call-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-left: auto;
-  color: var(--text-2);
+  color: var(--text);
   flex-shrink: 0;
 }
 
 .sb-call-icon.hidden {
   display: none;
-}
-
-.sb-item:hover .sb-call-icon {
-  color: var(--text);
 }
 
 /* The count sits after the icon when a voice room is running. */
