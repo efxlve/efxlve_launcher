@@ -327,7 +327,9 @@ fn resolve_legacy_path(root: &Path, raw: &str) -> Result<PathBuf, String> {
         // (no elevation). The folder is the better fact in that case.
         let base = legacy_registry_value(key, value)
             .unwrap_or_else(|| root.to_string_lossy().to_string());
-        PathBuf::from(base).join(suffix.replace('/', std::path::MAIN_SEPARATOR_STR))
+        // Installer data is Windows-shaped even when the launcher runs on
+        // Linux or macOS, so both separators must become the local one.
+        PathBuf::from(base).join(suffix.replace(['\\', '/'], std::path::MAIN_SEPARATOR_STR))
     } else {
         let path = PathBuf::from(raw);
         if path.is_absolute() {
