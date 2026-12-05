@@ -35,7 +35,7 @@ No account is required to open it. No store is forced on you. The launcher is fr
 |---|---|---|
 | **Windows 10/11 (64-bit)** | Windows installer (`.exe`) | Recommended. Normal installer with Start-menu and uninstall entries. The release page uses the current version in the file name. |
 | Windows, no installer | `efxlve-launcher-portable.zip` | Extract anywhere and run `efxlve-launcher.exe`. Launcher data stays beside it. |
-| **Linux (x86_64)** | AppImage (`..._amd64.AppImage`) | Portable single file: `chmod +x` and run. `.deb` and `.rpm` packages are on the release page too. |
+| **Linux (x86_64)** | AppImage (`..._amd64.AppImage`) | Portable single file: `chmod +x` and run. This is also the file for immutable desktops (Bazzite, Silverblue, Kinoite, SteamOS): no `rpm-ostree` layering and no FUSE package needed. `.deb` and `.rpm` are for regular distros. |
 | **macOS (Apple Silicon)** | `.dmg` for Apple Silicon | Open the DMG and drag the app to Applications. The preview is unsigned and not notarized; see **First launch** below. |
 
 The `.sig` files and `latest.json` are **updater metadata**, not installers. The app downloads them itself; you never need to open them.
