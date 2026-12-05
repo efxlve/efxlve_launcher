@@ -322,8 +322,11 @@ fn resolve_legacy_path(root: &Path, raw: &str) -> Result<PathBuf, String> {
         let key = &inside[..split];
         let value = &inside[split + 1..];
         let suffix = rest[end + 1..].trim_start_matches(['\\', '/']);
+        // A launcher-managed pre-DiP install has its files under `root` even
+        // when the installer could not write the machine-wide registry value
+        // (no elevation). The folder is the better fact in that case.
         let base = legacy_registry_value(key, value)
-            .ok_or_else(|| format!("EA legacy registry value not found: {key}\\{value}"))?;
+            .unwrap_or_else(|| root.to_string_lossy().to_string());
         PathBuf::from(base).join(suffix.replace('/', std::path::MAIN_SEPARATOR_STR))
     } else {
         let path = PathBuf::from(raw);
@@ -1008,6 +1011,19 @@ mod tests {
         let root = std::env::temp_dir().join(format!("efxlve-ea-missing-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("root");
         assert!(legacy_plan(&root.to_string_lossy(), "1", "missing.exe", "").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_missing_registry_base_falls_back_to_the_install_folder() {
+        let root = std::env::temp_dir().join(format!("efxlve-ea-legacy-reg-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("Binaries")).expect("binaries");
+        std::fs::write(root.join("Binaries").join("MirrorsEdge.exe"), b"fake").expect("exe");
+        let execute = r"[HKEY_LOCAL_MACHINE\SOFTWARE\EA Games\No Such Game\Install Dir]\Binaries\MirrorsEdge.exe";
+        let plan = legacy_plan(&root.to_string_lossy(), "mirrors_edge_na", execute, "")
+            .expect("the install folder is the base");
+        assert!(plan.exe.ends_with("MirrorsEdge.exe"));
+        assert_eq!(plan.content_id, "mirrors_edge_na");
         let _ = std::fs::remove_dir_all(&root);
     }
 

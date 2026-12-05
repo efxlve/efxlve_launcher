@@ -1402,14 +1402,9 @@ fn ea_update_from_plan(plan: EaContentPlan) -> Option<EaContentUpdate> {
     })
 }
 
-/// Checks every launcher-managed EA install against its live build. This runs
-/// in the background after the library paints; it never downloads game files.
-#[tauri::command]
-pub async fn ea_content_check_updates(app: tauri::AppHandle) -> Result<Vec<EaContentUpdate>, String> {
-    // The direct path is opt-in; with it off the EA App owns updates too.
-    if !ea_direct_enabled(crate::load_settings(&app).ea_direct_launch) {
-        return Ok(Vec::new());
-    }
+/// The update pass itself, without the settings check, so a field test can
+/// exercise the same code the command runs.
+async fn ea_content_pending_updates() -> Result<Vec<EaContentUpdate>, String> {
     let records = ea_content::installed_records();
     if records.is_empty() {
         return Ok(Vec::new());
@@ -1438,6 +1433,17 @@ pub async fn ea_content_check_updates(app: tauri::AppHandle) -> Result<Vec<EaCon
         }
     }
     Ok(out)
+}
+
+/// Checks every launcher-managed EA install against its live build. This runs
+/// in the background after the library paints; it never downloads game files.
+#[tauri::command]
+pub async fn ea_content_check_updates(app: tauri::AppHandle) -> Result<Vec<EaContentUpdate>, String> {
+    // The direct path is opt-in; with it off the EA App owns updates too.
+    if !ea_direct_enabled(crate::load_settings(&app).ea_direct_launch) {
+        return Ok(Vec::new());
+    }
+    ea_content_pending_updates().await
 }
 
 /// Checks every local file against the live package. No download; missing and

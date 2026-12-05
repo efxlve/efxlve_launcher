@@ -168,13 +168,15 @@ fn collect_installer_games(dir: &Path, depth: u32, out: &mut Vec<LocalGame>) {
             continue;
         }
         let manifest = path.join("__Installer").join("installerdata.xml");
-        if let Ok(xml) = std::fs::read_to_string(&manifest) {
-            let ids = content_ids(&xml);
-            if !ids.is_empty() {
+        // Pre-DiP manifests are UTF-16 and carry no `<contentID>`; the file
+        // itself is still the install record. The owned catalog supplies the
+        // content id when the account matches the folder by title.
+        if let Ok(bytes) = std::fs::read(&manifest) {
+            if let Some(xml) = super::ea_direct::decode(&bytes) {
                 out.push(LocalGame {
                     name: folder,
                     folder: path.to_string_lossy().to_string(),
-                    ids,
+                    ids: content_ids(&xml),
                 });
                 continue;
             }
@@ -418,6 +420,24 @@ mod tests {
             <name>NFS</name></game>"#;
         assert_eq!(content_ids(xml), vec!["71592", "1009368_ltdtrial"]);
         assert!(content_ids("<game></game>").is_empty());
+    }
+
+    #[test]
+    fn a_pre_dip_manifest_without_content_ids_is_still_an_install() {
+        let root = std::env::temp_dir().join(format!("efxlve-ea-predip-{}", std::process::id()));
+        let game = root.join("Mirror's Edge");
+        std::fs::create_dir_all(game.join("__Installer")).expect("installer");
+        let xml = r#"<?xml version="1.0" encoding="utf-16"?><game gameVersion="1.0.1.0"><executable/></game>"#;
+        let mut bytes = vec![0xFF, 0xFE];
+        for word in xml.encode_utf16() {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        std::fs::write(game.join("__Installer").join("installerdata.xml"), bytes).expect("manifest");
+        let games = games_in_root(&root);
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].name, "Mirror's Edge");
+        assert!(games[0].ids.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

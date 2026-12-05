@@ -2112,4 +2112,39 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    #[ignore = "plans every owned EA title against the live content service"]
+    fn manual_plan_every_owned_title() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let result = runtime.block_on(async {
+            let access = super::super::ea_login::ensure_access().await?;
+            let root = std::env::temp_dir().join("efxlve-ea-plan-probe");
+            for owned in super::super::ea_login::cached_owned() {
+                match plan_install(&access, &owned.id, &root.join(&owned.slug)).await {
+                    Ok(plan) => println!(
+                        "{}|{}|{}|legacy={}|legacy_installable={}|eaac={}|ooa={}|version={}|compressed={}|install={}|entries={}",
+                        owned.id,
+                        owned.name,
+                        owned.slug,
+                        plan.legacy,
+                        plan.legacy_installable,
+                        plan.eaac,
+                        plan.ooa,
+                        plan.version,
+                        plan.total_compressed(),
+                        plan.total_uncompressed(),
+                        plan.manifest.entries.len()
+                    ),
+                    Err(error) => println!("{}|{}|ERROR|{}", owned.id, owned.name, error),
+                }
+            }
+            Ok::<(), String>(())
+        });
+        println!("result: {result:?}");
+        assert!(result.is_ok());
+    }
 }

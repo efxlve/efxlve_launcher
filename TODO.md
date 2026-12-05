@@ -18,8 +18,8 @@ Open work only. Delete the item when it lands.
   progress; `ea_install.rs` selects the install, update or repair touchup
   parameters. The install dialog, Downloads row and Manage check/verify/repair
   actions are wired. Pre-DiP packages with the `<executable>` touchup block
-  (Dead Space 2) use the same installer; disc-only packages (`__Installer/DISK1`
-  or no manifest) go to the EA App.
+  (Mirror's Edge, Dead Space 2) use the same installer; disc-only packages
+  (`__Installer/DISK1` or no manifest) go to the EA App.
 - A direct launch failure for a launcher-owned install now reports the error
   instead of silently opening the EA App, which could download a second copy.
   EAAC and EA App-installed legacy titles still use the EA App fallback.
@@ -30,8 +30,10 @@ Open work only. Delete the item when it lands.
   Dead Space 2 resolves and starts, but on this machine the game stops at
   "Could not initialize display hardware" (a graphics issue, not a license
   rejection). Its 16.9 GB content package also carries the `<executable>`
-  touchup, but a live pre-DiP install is still pending; Mirror's Edge is a
-  disc-only package.
+  touchup, but a live pre-DiP install is still pending. Mirror's Edge (6.1 GB,
+  4008 files) now installs from the content service into `<home>/Games/EA` and
+  its process starts through the legacy path; the SecuROM-era build has not
+  been played past the process start.
 - Direct installs default to `<home>/Games/EA`, matching Epic, GOG and Amazon;
   the old `.config/efxlve/ea-games` folder stays visible. Existing EA App
   installs under Program Files update through a one-shot elevated copy of the

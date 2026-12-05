@@ -145,11 +145,15 @@ pub(crate) struct InstallReport {
 
 /// Which touchup block a folder should use.
 fn touchup_mode(local: Option<&str>, live: &str, installed: bool) -> TouchupMode {
+    // A fresh folder always uses the install block, even when the extracted
+    // manifest already reports the live version.
+    if !installed {
+        return TouchupMode::Install;
+    }
     match local {
         Some(version) if version == live => TouchupMode::Repair,
         Some(_) => TouchupMode::Update,
-        None if installed => TouchupMode::Repair,
-        None => TouchupMode::Install,
+        None => TouchupMode::Repair,
     }
 }
 
@@ -216,6 +220,9 @@ pub(crate) async fn install_with_progress(
     if plan.legacy && !plan.legacy_installable {
         return Err("Legacy EA installers need the EA app".into());
     }
+    // A fresh folder has no installer manifest yet; an existing one may be a
+    // no-op repair where the files already match.
+    let fresh_install = !has_install(root);
 
     // Newer builds publish a sync ZIP that names only the changed files. Apply
     // that file-level delta first, then let the full pass verify every file and
@@ -326,20 +333,28 @@ pub(crate) async fn install_with_progress(
     }
 
     let local = installed_version(root);
-    let mode = touchup_mode(local.as_deref(), &plan.version, has_install(root));
+    let mode = touchup_mode(local.as_deref(), &plan.version, !fresh_install);
     let touchup = plan_touchup(&plan, locale, mode).await?;
 
     let mut touchup_error = None;
+    // A no-op pass wrote nothing; a pre-DiP installer (Mirror's Edge's EASetup)
+    // opens its maintenance UI on an installed product even with -silent, and
+    // there is no new file for it to register anyway.
+    let touched = download.files > 0 || download.bytes > 0 || fresh_install;
     if let Some(touchup) = &touchup {
-        if cancelled.load(Ordering::Relaxed) {
-            return Err("EA content: cancelled".into());
-        }
-        on_tick(InstallTick {
-            phase: "touchup",
-            progress: None,
-        });
-        if let Err(error) = run_touchup(touchup).await {
-            touchup_error = Some(error);
+        if !touched {
+            eprintln!("EA touchup skipped: every file already matched");
+        } else {
+            if cancelled.load(Ordering::Relaxed) {
+                return Err("EA content: cancelled".into());
+            }
+            on_tick(InstallTick {
+                phase: "touchup",
+                progress: None,
+            });
+            if let Err(error) = run_touchup(touchup).await {
+                touchup_error = Some(error);
+            }
         }
     }
     on_tick(InstallTick {
@@ -700,6 +715,7 @@ mod tests {
     #[test]
     fn the_touchup_mode_follows_the_local_version() {
         assert_eq!(touchup_mode(None, "1", false), TouchupMode::Install);
+        assert_eq!(touchup_mode(Some("1"), "2", false), TouchupMode::Install);
         assert_eq!(touchup_mode(None, "1", true), TouchupMode::Repair);
         assert_eq!(touchup_mode(Some("1"), "1", true), TouchupMode::Repair);
         assert_eq!(touchup_mode(Some("1"), "2", true), TouchupMode::Update);
@@ -1027,5 +1043,180 @@ mod tests {
         let mut changed = sync;
         changed[0].crc32 = 99;
         assert!(!sync_covers_manifest(&changed, &full));
+    }
+
+    /// Full field pass for one owned EA title: install from the content service,
+    /// check the pending-update path, then start the game through the direct
+    /// launcher and look for the process and the LSX handshake.
+    #[test]
+    #[ignore = "downloads about 6 GB, installs Mirror's Edge and starts the game"]
+    fn manual_mirrors_edge_install_launch_and_update() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .build()
+            .expect("runtime");
+        let offer = "DR:106999100";
+        let root = preferred_root("Mirror's Edge");
+        println!("root: {}", root.display());
+        let result = runtime.block_on(async {
+            let access = super::super::ea_login::ensure_access().await?;
+            let plan = ea_content::plan_install(&access, offer, &root).await?;
+            println!(
+                "live build={} version={} files={}",
+                plan.build_id,
+                plan.version,
+                plan.manifest.entries.len()
+            );
+            let write_record = |build: &str, version: &str, files: usize, bytes: u64| {
+                ea_content::record_install(
+                    offer,
+                    ea_content::InstallRecord {
+                        build_id: build.to_string(),
+                        version: version.to_string(),
+                        root: root.to_string_lossy().to_string(),
+                        files,
+                        bytes,
+                    },
+                );
+            };
+
+            // 1. A first run downloads the live package; a second run reuses the
+            // files already on disk so the launch pass can be repeated cheaply.
+            let (build, version, files, bytes) = if has_install(&root) {
+                let record = ea_content::recorded_install(offer)
+                    .filter(|record| super::super::same_install_root(&record.root, &root));
+                let (files, bytes) = record
+                    .map(|record| (record.files, record.bytes))
+                    .unwrap_or((plan.manifest.entries.len(), plan.total_uncompressed()));
+                println!("reusing installed files: files={files} bytes={bytes}");
+                (plan.build_id.clone(), plan.version.clone(), files, bytes)
+            } else {
+                let cancelled = Arc::new(AtomicBool::new(false));
+                let mut last = std::time::Instant::now();
+                let report =
+                    install_with_progress(&access, offer, &root, "en_US", &cancelled, |tick| {
+                        if last.elapsed().as_secs() >= 10 {
+                            if let Some(progress) = tick.progress {
+                                println!(
+                                    "install: {} {}/{} files {}/{} bytes",
+                                    tick.phase,
+                                    progress.files + progress.skipped,
+                                    progress.total_files,
+                                    progress.done_bytes,
+                                    progress.total_bytes
+                                );
+                            } else {
+                                println!("install: {}", tick.phase);
+                            }
+                            last = std::time::Instant::now();
+                        }
+                    })
+                    .await?;
+                println!("install report: {report:?}");
+                (
+                    report.build_id,
+                    report.version,
+                    report.download.files,
+                    report.download.bytes + report.download.skipped_bytes,
+                )
+            };
+            if !has_install(&root) {
+                return Err(format!("no installer manifest under {}", root.display()));
+            }
+            write_record(&build, &version, files, bytes);
+            println!("managed record: build={build} version={version} files={files} bytes={bytes}");
+
+            // 2. The managed install is current: no update.
+            let current = super::super::ea_content_pending_updates().await?;
+            println!("updates now: {current:?}");
+            if !current.is_empty() {
+                return Err(format!("a fresh install reported an update: {current:?}"));
+            }
+
+            // 3. A stale record is the older-build case the check exists for.
+            write_record("stale-build", "0.0.0.0", files, bytes);
+            let stale = super::super::ea_content_pending_updates().await?;
+            println!("updates with a stale record: {stale:?}");
+            if stale.len() != 1 {
+                return Err(format!("expected one pending update, got {stale:?}"));
+            }
+
+            // 4. Apply: a second pass verifies and reuses every file, then writes
+            // the live record. The pending update disappears.
+            let cancelled = Arc::new(AtomicBool::new(false));
+            let applied = install_with_progress(&access, offer, &root, "en_US", &cancelled, |_| {})
+                .await?;
+            println!(
+                "apply report: files={} bytes={} skipped={} skipped_bytes={} touchup_error={:?}",
+                applied.download.files,
+                applied.download.bytes,
+                applied.download.skipped,
+                applied.download.skipped_bytes,
+                applied.touchup_error
+            );
+            ea_content::record_install(
+                offer,
+                ea_content::InstallRecord {
+                    build_id: applied.build_id.clone(),
+                    version: applied.version.clone(),
+                    root: root.to_string_lossy().to_string(),
+                    files: applied.download.files,
+                    bytes: applied.download.bytes + applied.download.skipped_bytes,
+                },
+            );
+            let after = super::super::ea_content_pending_updates().await?;
+            println!("updates after apply: {after:?}");
+            if !after.is_empty() {
+                return Err(format!("the update did not clear: {after:?}"));
+            }
+
+            // 5. Direct launch. Mirror's Edge is a pre-DiP title, so the launch
+            // path comes from the legacy catalog and the install folder.
+            let games = super::super::discover("ea");
+            let game = games
+                .iter()
+                .find(|game| {
+                    game.store_id.contains("mirrors_edge")
+                        || game.name.eq_ignore_ascii_case("Mirror's Edge")
+                })
+                .ok_or_else(|| "Mirror's Edge is missing from the EA library".to_string())?;
+            println!(
+                "launch row: id={} name={} path={} store_id={}",
+                game.id, game.name, game.install_path, game.store_id
+            );
+            let probe = super::super::ea_direct::probe(game);
+            println!("probe: {probe:?}");
+            let pid = super::super::ea_direct::launch(game).await?;
+            println!("started pid {pid}");
+
+            // Give the process time to stay up and let a game open LSX.
+            tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+            let tasklist = std::process::Command::new("tasklist")
+                .args(["/FI", &format!("PID eq {pid}"), "/FO", "LIST"])
+                .output()
+                .map(|output| String::from_utf8_lossy(&output.stdout).to_string())
+                .unwrap_or_default();
+            println!("tasklist:\n{tasklist}");
+            let alive = tasklist.contains(&pid.to_string());
+            let mut connected = false;
+            for _ in 0..45 {
+                if super::super::ea_lsx::has_connection() {
+                    connected = true;
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            }
+            println!("lsx connected: {connected}");
+            let _ = std::process::Command::new("taskkill")
+                .args(["/PID", &pid.to_string(), "/T", "/F"])
+                .output();
+            if !alive {
+                return Err(format!("the game process {pid} did not stay up"));
+            }
+            Ok::<(), String>(())
+        });
+        println!("result: {result:?}");
+        assert!(result.is_ok(), "field pass failed: {result:?}");
     }
 }
