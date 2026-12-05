@@ -22,7 +22,6 @@ import {
   formatTime,
   spotifyPageNow,
   spotifyPageSeek,
-  spotifyPageVolume,
   spotifyPlaybackControl,
   spotifyPlaybackNow,
   spotifyPlaybackStart,
@@ -54,9 +53,6 @@ let lastPage: SpotifyPageNow | null = null;
 /** When the page last reported actual sound; the card survives a short gap. */
 let lastPageLiveAt = 0;
 const PAGE_GAP_MS = 3000;
-
-/** Last page volume (0–100); the slider shows it when the page is the source. */
-let lastPageVolume = 100;
 
 /** The page track to paint: the current one, or the last one during a gap. */
 function pageForDisplay(): SpotifyPageNow | null {
@@ -108,14 +104,11 @@ export function initMiniPlayer(): void {
   const prev = mini.querySelector<HTMLElement>('[data-mini="prev"]');
   const toggle = mini.querySelector<HTMLElement>('[data-mini="toggle"]');
   const next = mini.querySelector<HTMLElement>('[data-mini="next"]');
-  const volumeIcon = mini.querySelector<HTMLElement>(".sb-mini-volume-icon");
-  const volume = document.getElementById("sb-mini-volume") as HTMLInputElement | null;
   // The tooltips and labels live as `data-i18n-*` attributes on the static
   // markup, so a language change refreshes them; nothing here sets them once.
   if (prev) prev.innerHTML = icon("skip-back", 16);
   if (toggle) toggle.innerHTML = icon("play", 16);
   if (next) next.innerHTML = icon("skip-forward", 16);
-  if (volumeIcon) volumeIcon.innerHTML = icon("volume-2", 13);
 
   document.addEventListener("click", (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mini]")?.dataset.mini;
@@ -130,18 +123,6 @@ export function initMiniPlayer(): void {
     } else if (action === "open") {
       openCurrent();
     }
-  });
-
-  volume?.addEventListener("change", () => {
-    const value = Number(volume.value);
-    if (pageIsPlaying()) {
-      lastPageVolume = value;
-      void spotifyPageVolume(value).catch(() => undefined);
-      // Read the page's media volume back once the change lands.
-      window.setTimeout(() => void quickRefresh(), 300);
-      return;
-    }
-    void spotifyPlaybackControl("volume", value).catch(() => undefined);
   });
 
   // Scrub the timeline: click or drag, then one seek on release.
@@ -381,7 +362,6 @@ function paint(): void {
   const artist = document.getElementById("sb-mini-artist");
   const art = document.getElementById("sb-mini-art");
   const toggle = document.querySelector<HTMLElement>('[data-mini="toggle"]');
-  const volumeRow = document.querySelector<HTMLElement>(".sb-mini-volume");
   if (!title || !artist || !art || !toggle) return;
 
   if (pageMode && page) {
@@ -402,18 +382,6 @@ function paint(): void {
     toggle.innerHTML = icon(current.isPlaying ? "pause" : "play", 16);
   }
 
-  // The volume slider follows whichever engine is the source: the page's own
-  // media element or the Connect receiver.
-  const pageVolume = pageMode ? (page?.volume ?? lastPageVolume) : null;
-  const receiverVolume = current?.volumePercent ?? null;
-  const shownVolume = pageMode ? pageVolume : receiverVolume;
-  if (volumeRow) volumeRow.hidden = shownVolume == null;
-  const volumeIcon = document.querySelector<HTMLElement>(".sb-mini-volume-icon");
-  if (volumeIcon) volumeIcon.innerHTML = icon(shownVolume === 0 ? "volume-x" : "volume-2", 13);
-  const volume = document.getElementById("sb-mini-volume") as HTMLInputElement | null;
-  if (volume && shownVolume != null && document.activeElement !== volume) {
-    volume.value = String(shownVolume);
-  }
   paintProgress();
 }
 

@@ -243,42 +243,6 @@ pub fn spotify_page_control(app: AppHandle, action: String) {
     let _ = view.eval(&js);
 }
 
-/// Sets the embedded page's own volume (0–100), waking a parked page first.
-/// Local page audio is controlled on the WebView2 audio session instead: it is
-/// the value that actually reaches the speakers, independent of Spotify's own
-/// media graph. A Connect sender (no local audio) still uses the page slider.
-#[tauri::command]
-pub async fn spotify_page_volume(app: AppHandle, value: i64) {
-    let value = value.clamp(0, 100);
-    let volume = value as f32 / 100.0;
-    let view = player(&app);
-    let local = view
-        .as_ref()
-        .map(|view| webview_power::is_playing_audio(view))
-        .unwrap_or(false);
-    if local {
-        let applied = tauri::async_runtime::spawn_blocking(move || {
-            crate::overlay::audio::set_webview_volume(volume)
-        })
-        .await
-        .map(|result| result.is_ok())
-        .unwrap_or(false);
-        if applied {
-            if let Some(view) = &view {
-                // The session is the only attenuation for local page audio;
-                // reset Spotify's internal volume so the two do not multiply.
-                let _ = view.eval("window.__efxlveVolume && window.__efxlveVolume(100)");
-            }
-            return;
-        }
-    }
-    let Some(view) = view.or_else(|| wake_parked(&app)) else {
-        return;
-    };
-    let js = format!("window.__efxlveVolume && window.__efxlveVolume({value})");
-    let _ = view.eval(&js);
-}
-
 /// Seeks the embedded page to a fraction of its track (0–1).
 #[tauri::command]
 pub fn spotify_page_seek(app: AppHandle, ratio: f64) {
@@ -305,9 +269,6 @@ pub struct SpotifyPageNow {
     /// `playing` flag alone hides the sidebar player during real playback.
     #[serde(default)]
     audio: bool,
-    /// The page's media element volume (0–100), when it exposes one.
-    #[serde(default)]
-    volume: Option<u32>,
     position_ms: u32,
     duration_ms: u32,
     /// A button press waiting for the launcher (its `id` runs each press once).

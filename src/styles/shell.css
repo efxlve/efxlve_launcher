@@ -591,24 +591,6 @@ html.sb-narrow .sb-eq {
   transform: scale(1.05);
 }
 
-.sb-mini-volume {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-3);
-}
-
-.sb-mini-volume[hidden] {
-  display: none;
-}
-
-.sb-mini-volume input[type="range"] {
-  flex: 1;
-  min-width: 0;
-  height: 4px;
-  accent-color: var(--text);
-}
-
 /* Collapsed rail: transport only, stacked */
 html.sb-narrow .sb-mini {
   margin: 10px 6px 4px;
@@ -617,8 +599,7 @@ html.sb-narrow .sb-mini {
 
 html.sb-narrow .sb-mini-top,
 html.sb-narrow .sb-mini-progress,
-html.sb-narrow .sb-mini-times,
-html.sb-narrow .sb-mini-volume {
+html.sb-narrow .sb-mini-times {
   display: none;
 }
 

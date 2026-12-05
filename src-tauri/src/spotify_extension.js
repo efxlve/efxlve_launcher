@@ -207,14 +207,12 @@
         : "";
     const position = document.querySelector('[data-testid="playback-position"]');
     const duration = document.querySelector('[data-testid="playback-duration"]');
-    const media = activeMedia();
     const next = {
       title: (meta && meta.title) || "",
       artist: (meta && meta.artist) || "",
       album: (meta && meta.album) || "",
       art,
       playing: state === "playing",
-      volume: media ? (media.muted ? 0 : Math.round(media.volume * 100)) : null,
       positionMs: clockMs(position && position.textContent),
       durationMs: clockMs(duration && duration.textContent),
       command: pendingCommand,
@@ -295,27 +293,6 @@
       if (!button) return false;
       button.click();
       return true;
-    });
-  };
-
-  /** Volume from the launcher's sidebar player, straight on the page. */
-  window.__efxlveVolume = (value) => {
-    const percent = Math.max(0, Math.min(100, Number(value) || 0));
-    retry(() => {
-      const media = activeMedia();
-      if (media) {
-        media.muted = percent === 0;
-        media.volume = percent / 100;
-      }
-      // Spotify's own slider also covers a Connect sender, where the local
-      // media element is silent.
-      const pressed = pressBar(
-        document.querySelector(
-          '[data-testid="volume-bar-background"], [data-testid="volume-bar"]',
-        ),
-        percent / 100,
-      );
-      return Boolean(media) || pressed;
     });
   };
 
