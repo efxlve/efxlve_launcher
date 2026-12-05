@@ -589,16 +589,27 @@ html.sb-narrow .sb-eq {
   transform: scale(1.05);
 }
 
-/* Collapsed rail: transport only, stacked */
+/* Collapsed rail: cover + transport only, stacked. */
 html.sb-narrow .sb-mini {
   margin: 10px 6px 4px;
   padding: 8px 0 6px;
 }
 
-html.sb-narrow .sb-mini-top,
+html.sb-narrow .sb-mini-top {
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+}
+
+html.sb-narrow .sb-mini-text,
 html.sb-narrow .sb-mini-progress,
 html.sb-narrow .sb-mini-times {
   display: none;
+}
+
+html.sb-narrow .sb-mini-art {
+  width: 40px;
+  height: 40px;
 }
 
 html.sb-narrow .sb-mini-controls {
