@@ -3516,6 +3516,30 @@ details[open] > .ach-detail-section-summary .ach-detail-section-chevron {
   overflow: hidden;
 }
 
+/* Pinned goals stay above the sets, clear of filters and search. */
+.ach-pinned {
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.ach-pinned-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ach-pinned-head svg { color: var(--accent); }
+.ach-pinned-count { margin-left: auto; color: var(--text-3); font-size: 10px; }
+.ach-pinned .ach-list { border: 0; border-radius: 0; background: transparent; }
+
 .ach-row {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto auto;
@@ -3579,7 +3603,32 @@ details[open] > .ach-detail-section-summary .ach-detail-section-chevron {
 .ach-row-tier.platinum svg { color: var(--accent); }
 .ach-row-date { min-width: 74px; text-align: right; }
 
-.ach-row-status { display: grid; place-items: center; min-width: 38px; }
+.ach-row-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 38px;
+}
+.ach-row-pin {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--ease), background-color var(--ease), color var(--ease);
+}
+.ach-row:hover .ach-row-pin,
+.ach-row:focus-within .ach-row-pin,
+.ach-row-pin.is-active { opacity: 1; }
+.ach-row-pin:hover { background: var(--surface-3); color: var(--text); }
+.ach-row-pin.is-active { color: var(--accent); }
+.ach-row-pin:disabled { opacity: 0.25; cursor: default; }
 .ach-row-check { display: grid; place-items: center; color: var(--ok); }
 .ach-row-lock { display: grid; place-items: center; color: var(--text-3); }
 .ach-row-reveal {

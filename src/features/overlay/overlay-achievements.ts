@@ -1,6 +1,6 @@
 /**
  * Overlay Achievements view: the full list, filters, detail page, community
- * guides and the pinned tracker HUD.
+ * guides and the pinned-achievements HUD.
  *
  * One-way dependency: the page configures context/widget queries through
  * configureAchievements; this module never imports overlay.ts.
@@ -10,6 +10,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { loadAchievementAnswer } from "../../core/achievement-answer";
 import { applyAchievementEdits } from "../../core/achievement-edits";
+import {
+  isAchievementPinned as isPinnedAchievement,
+  moveAchievementPin as movePinnedAchievementStore,
+  pinnedAchievements,
+  toggleAchievementPin as togglePinnedAchievementStore,
+} from "../../core/achievement-pins";
 import {
   achievementGuideLinks,
   achievementProgress,
@@ -100,6 +106,14 @@ export function configureAchievements(next: AchievementsDeps): void {
 function D(): AchievementsDeps {
   if (!deps) throw new Error("overlay achievements rendered before configuration");
   return deps;
+}
+
+if (typeof window !== "undefined") {
+  // The launcher page can pin an achievement while this panel is open.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== "efxlve-ach-game-pins" || !deps) return;
+    if (deps.isWidgetOpen("ach")) renderAchView();
+  });
 }
 
 let cachedAchievements: AchievementsData | null = null;
@@ -223,6 +237,7 @@ function renderAchCommunity(name: string): string {
 function renderAchDetail(item: AchievementItem): string {
   const unlocked = isAchievementUnlocked(item);
   const masked = achMasked(item);
+  const pinned = !masked && isPinnedAchievement(D().context().appName, item.name);
   const rarity = achievementRarity(item);
   const multiplier = rarityMultiplier(item);
   const tier = achievementTier(item);
@@ -292,9 +307,9 @@ function renderAchDetail(item: AchievementItem): string {
                    : ""
                }
                ${
-                 !unlocked && !masked
-                   ? `<button type="button" class="btn ghost small ov-ach-track-btn${isAchievementTracked(item.name) ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}">${icon("pin", 12)}<span>${esc(isAchievementTracked(item.name) ? t("overlay.trackerUntrack") : t("overlay.trackerTrack"))}</span></button>`
-                   : ""
+                 masked
+                   ? ""
+                   : `<button type="button" class="btn ghost small ov-ach-track-btn${pinned ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}">${icon("pin", 12)}<span>${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}</span></button>`
                }
              </div>`
       }
@@ -369,10 +384,10 @@ function renderAchList(data: AchievementsData): string {
     const masked = achMasked(item);
     const rarity = achievementRarity(item);
     const progress = achievementProgress(item);
-    const tracked = isAchievementTracked(item.name);
+    const pinned = isPinnedAchievement(D().context().appName, item.name);
     const trackButton =
-      !unlocked && !masked
-        ? `<button type="button" class="ov-ach-row-track${tracked ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}" title="${esc(tracked ? t("overlay.trackerUntrack") : t("overlay.trackerTrack"))}">${icon("pin", 11)}</button>`
+      !masked
+        ? `<button type="button" class="ov-ach-row-track${pinned ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}" title="${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}">${icon("pin", 11)}</button>`
         : "";
     return `<div class="ov-ach-row${unlocked ? " unlocked" : ""}" data-ov="ach-open" data-ach="${esc(item.name)}" data-nav-row role="button" tabindex="0">
         ${item.icon_link && !masked ? `<img class="ov-ach-icon" src="${esc(item.icon_link)}" alt="" loading="lazy" />` : masked ? `<span class="ov-ach-icon ov-ach-icon-masked" title="${esc(t("ach.filterHidden"))}">${icon("eye-off", 15)}</span>` : `<span class="ov-ach-icon"></span>`}
@@ -465,80 +480,34 @@ function renderAchList(data: AchievementsData): string {
     <div class="ov-ach-full-list">${body || `<div class="ov-empty">${esc(t("ach.emptyTitle"))}</div>`}</div>`;
 }
 
-/* Achievement tracker: up to three achievements pinned to the screen. */
+/* Pinned achievements: the same goals shown at the top of the game page. */
 
-const TRACKER_KEY = "efxlve-overlay-ach-tracker";
-
-function loadTrackerMap(): Record<string, string[]> {
-  try {
-    const raw = localStorage.getItem(TRACKER_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const map: Record<string, string[]> = {};
-    for (const [game, names] of Object.entries(parsed)) {
-      if (!Array.isArray(names)) continue;
-      const clean = names.filter((name): name is string => typeof name === "string").slice(0, 3);
-      if (clean.length > 0) map[game] = clean;
-    }
-    return map;
-  } catch {
-    return {};
+export function togglePinnedAchievement(name: string): void {
+  const result = togglePinnedAchievementStore(D().context().appName, name);
+  if (result === "full") {
+    toast(t("ach.pinLimit"));
+    return;
   }
-}
-
-function saveTrackerMap(map: Record<string, string[]>): void {
-  localStorage.setItem(TRACKER_KEY, JSON.stringify(map));
-}
-
-function trackedAchievements(): string[] {
-  if (!D().context().appName) return [];
-  return loadTrackerMap()[D().context().appName] ?? [];
-}
-
-function setTrackedAchievements(names: string[]): void {
-  if (!D().context().appName) return;
-  const map = loadTrackerMap();
-  const clean = [...new Set(names)].slice(0, 3);
-  if (clean.length > 0) map[D().context().appName] = clean;
-  else delete map[D().context().appName];
-  saveTrackerMap(map);
-}
-
-export function isAchievementTracked(name: string): boolean {
-  return trackedAchievements().includes(name);
-}
-
-/** A tracked achievement that is already earned loses its pin. */
-function pruneTrackedAchievements(data: AchievementsData | null): void {
-  if (!data || !D().context().appName) return;
-  const names = trackedAchievements();
-  if (names.length === 0) return;
-  const kept = names.filter((name) => {
-    const item = data.achievements.find((entry) => entry.name === name);
-    return item ? !isAchievementUnlocked(item) : false;
-  });
-  if (kept.length !== names.length) setTrackedAchievements(kept);
-}
-
-export function toggleTrackedAchievement(name: string): void {
-  const current = trackedAchievements();
-  if (current.includes(name)) {
-    setTrackedAchievements(current.filter((entry) => entry !== name));
-  } else {
-    if (current.length >= 3) {
-      toast(t("overlay.trackerFull"));
-      return;
-    }
-    setTrackedAchievements([...current, name]);
-    D().openWidget("ach");
-  }
+  if (result === "pinned") D().openWidget("ach");
   if (D().isWidgetOpen("ach")) renderAchView();
 }
 
-function trackerRowHtml(item: AchievementItem): string {
+export function movePinnedAchievement(name: string, direction: -1 | 1): void {
+  if (movePinnedAchievementStore(D().context().appName, name, direction)) {
+    if (D().isWidgetOpen("ach")) renderAchView();
+  }
+}
+
+function trackerRowHtml(item: AchievementItem, index: number, count: number): string {
   const progress = achievementProgress(item);
   const unlocked = isAchievementUnlocked(item);
   const pct = Math.round(progress * 100);
+  const moves = count > 1
+    ? `<span class="ov-tracker-moves">
+        <button type="button" class="ov-tracker-move" data-ov="ach-pin-move" data-ach="${esc(item.name)}" data-dir="-1" title="${esc(t("dl.moveUp"))}"${index === 0 ? " disabled" : ""}>${icon("chevron-up", 10)}</button>
+        <button type="button" class="ov-tracker-move" data-ov="ach-pin-move" data-ach="${esc(item.name)}" data-dir="1" title="${esc(t("dl.moveDown"))}"${index === count - 1 ? " disabled" : ""}>${icon("chevron-down", 10)}</button>
+      </span>`
+    : "";
   return `<div class="ov-tracker-row${unlocked ? " is-earned" : ""}">
     <div class="ov-tracker-art">${item.icon_link ? `<img src="${esc(item.icon_link)}" alt="" loading="lazy" />` : icon("trophy", 16)}</div>
     <div class="ov-tracker-body">
@@ -548,15 +517,16 @@ function trackerRowHtml(item: AchievementItem): string {
     </div>
     <div class="ov-tracker-side">
       <span class="ov-tracker-pct tabular-nums">${unlocked ? icon("check", 12) : pct > 0 ? `%${pct}` : icon("lock", 11)}</span>
-      <button type="button" class="ov-tracker-remove" data-ov="ach-untrack" data-ach="${esc(item.name)}" title="${esc(t("overlay.trackerRemove"))}">${icon("x", 11)}</button>
+      ${moves}
+      <button type="button" class="ov-tracker-remove" data-ov="ach-untrack" data-ach="${esc(item.name)}" title="${esc(t("ach.unpinAction"))}">${icon("x", 11)}</button>
     </div>
   </div>`;
 }
 
-/** The tracked set lives inside the Achievements widget; the same section is
+/** The pinned set lives inside the Achievements widget; the same section is
  *  the whole card in ghost mode, so pinning the widget keeps a compact HUD. */
 function trackerSectionHtml(data: AchievementsData | null): string {
-  const names = trackedAchievements();
+  const names = pinnedAchievements(D().context().appName);
   if (names.length === 0) return "";
   let body: string;
   if (!data) {
@@ -565,21 +535,21 @@ function trackerSectionHtml(data: AchievementsData | null): string {
   } else {
     const items = names
       .map((name) => data.achievements.find((item) => item.name === name))
-      .filter((item): item is AchievementItem => Boolean(item))
-      .filter((item) => !isAchievementUnlocked(item));
+      .filter((item): item is AchievementItem => Boolean(item));
     if (items.length === 0) return "";
-    body = `<div class="ov-tracker-list">${items.map(trackerRowHtml).join("")}</div>`;
+    body = `<div class="ov-tracker-list">${items.map((item, index) => trackerRowHtml(item, index, items.length)).join("")}</div>`;
   }
   return `<section class="ov-tracker-section">
-    <div class="ov-tracker-section-head">${icon("pin", 12)} <span>${esc(t("overlay.trackedTitle"))}</span></div>
+    <div class="ov-tracker-section-head">${icon("pin", 12)} <span>${esc(t("ach.pinnedTitle"))}</span><span class="ov-tracker-count tabular-nums">${names.length}</span></div>
     ${body}
   </section>`;
 }
 
 let trackerPollTimer: number | null = null;
 
-/** While the tracker is open (or pinned in ghost mode), refresh the store data
- *  so a progress bar or a new unlock appears without reopening the panel. */
+/** While the pinned section is open (or the widget is pinned in ghost mode),
+ *  refresh the store data so a progress bar or a new unlock appears without
+ *  reopening the panel. */
 export function startTrackerPolling(): void {
   if (trackerPollTimer !== null) return;
   trackerPollTimer = window.setInterval(() => {
@@ -608,7 +578,6 @@ export function renderAchView(): void {
     D().renderHome();
     return;
   }
-  pruneTrackedAchievements(data);
   if (achDetail) {
     const item = data.achievements.find((entry) => entry.name === achDetail);
     if (item) {
@@ -761,7 +730,7 @@ export async function loadAchievements(force = false): Promise<void> {
   renderAchView();
 }
 
-/** A new panel session starts from a clean achievements/tracker context. */
+/** A new panel session starts from a clean achievements context. */
 export function resetAchievementsSession(): void {
   stopTrackerPolling();
   cachedAchievements = null;

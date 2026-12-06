@@ -13,7 +13,7 @@
  */
 
 import { sortedAchievementHistory } from "../../core/achievement-history";
-import { achievementPins } from "../../core/achievement-pins";
+import { MAX_SHOWCASE_PINS, achievementShowcasePins } from "../../core/achievement-showcase";
 import { achSummaryOf } from "../../core/game-view";
 import { loadProfileSnapshot } from "../../core/profile-snapshot";
 import { emptyState, epicPlatinumIcon, icon, type IconName } from "../../core/icons";
@@ -1251,7 +1251,7 @@ function renderAchievementsPanel(games: ProfileGameRecord[], filtered: ProfileGa
  * so it reads even when the game page was never opened this session.
  */
 function renderShowcase(): string {
-  const pins = achievementPins();
+  const pins = achievementShowcasePins();
   if (pins.length === 0) return "";
 
   const canReorder = pins.length > 1;
@@ -1302,7 +1302,7 @@ function renderShowcase(): string {
       <div class="profile-row-head">
         <div class="profile-row-title-group">
           <h3 class="profile-row-title">${esc(t("profile.pinsTitle"))}</h3>
-          <span class="profile-row-count tabular-nums">${pins.length} / 3</span>
+          <span class="profile-row-count tabular-nums">${pins.length} / ${MAX_SHOWCASE_PINS}</span>
         </div>
       </div>
       <div class="profile-showcase-row">${cards}</div>

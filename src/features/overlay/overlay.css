@@ -6580,7 +6580,7 @@ body.ov-browser-pip .ov-browser-pipbar {
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Achievement tracker --- */
+/* --- Pinned achievements HUD --- */
 .ov-tracker-section {
   display: flex;
   flex-direction: column;
@@ -6602,7 +6602,13 @@ body.ov-browser-pip .ov-browser-pipbar {
   color: var(--text-3);
 }
 
-/* In ghost mode the pinned Achievements card is only the tracked HUD. */
+.ov-tracker-count {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 9px;
+}
+
+/* In ghost mode the pinned Achievements card is only the pinned HUD. */
 body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-page-title,
 body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-ach-summary,
 body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-ach-filters,
@@ -6618,7 +6624,8 @@ body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-tracker-section {
   background: transparent;
 }
 
-body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-tracker-section-head {
+body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-tracker-section-head,
+body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-tracker-moves {
   display: none;
 }
 
@@ -6715,7 +6722,13 @@ body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-tracker-section-head {
   color: var(--text-2);
 }
 
-.ov-tracker-remove {
+.ov-tracker-moves {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.ov-tracker-remove,
+.ov-tracker-move {
   width: 20px;
   height: 20px;
   border: none;
@@ -6727,9 +6740,19 @@ body.ov-ghost .ov-widget[data-widget-id="ach"] .ov-tracker-section-head {
   cursor: pointer;
 }
 
-.ov-tracker-remove:hover {
+.ov-tracker-move {
+  width: 16px;
+}
+
+.ov-tracker-remove:hover,
+.ov-tracker-move:hover:not(:disabled) {
   background: var(--surface-3);
   color: var(--text);
+}
+
+.ov-tracker-move:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .ov-ach-track-btn.active {

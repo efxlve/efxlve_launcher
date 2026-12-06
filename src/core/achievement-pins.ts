@@ -1,172 +1,163 @@
 /**
- * The player's achievement showcase.
+ * Per-game pinned achievements.
  *
- * Three pins, the same budget a console profile grants. A pin is a snapshot:
- * the card keeps the achievement's name, art and rarity even when the game page
- * was never opened in this session and the store is offline. The store is never
- * involved; this is a local display choice.
+ * A pin keeps one goal at the top of the game page's achievement list and in
+ * the overlay's Achievements tab, so the player can follow a few targets while
+ * browsing. Pins are local display choices and never touch the store. The
+ * profile showcase is a separate (snapshot) feature in achievement-showcase.ts.
  */
 
-import { achievementRarity, achievementTier } from "./achievements";
-import type { AchievementStateItem } from "./achievement-edits";
+/** Six rows match Steam's pinned section and fit above the achievement sets. */
+export const MAX_ACHIEVEMENT_PINS = 6;
 
-const STORAGE_KEY = "efxlve-ach-pins";
-/** Three cards fit one row and match the console convention. */
-export const MAX_ACHIEVEMENT_PINS = 3;
+const STORAGE_KEY = "efxlve-ach-game-pins";
+/** The overlay used to keep a locked-only tracker under this key. */
+const LEGACY_TRACKER_KEY = "efxlve-overlay-ach-tracker";
 
-export interface AchievementPin {
-  /** `<appName>:<achievement>`; the dedupe key. */
-  key: string;
-  appName: string;
-  name: string;
-  /** Game title at pin time. */
-  game: string;
-  /** Achievement title at pin time. */
-  title: string;
-  icon: string;
-  rarity: number | null;
-  tier: string;
-  date: string;
+type PinMap = Record<string, string[]>;
+
+let cache: PinMap | null = null;
+
+function cleanNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string" || entry.length === 0 || seen.has(entry)) continue;
+    seen.add(entry);
+    names.push(entry);
+    if (names.length >= MAX_ACHIEVEMENT_PINS) break;
+  }
+  return names;
 }
 
-let cache: AchievementPin[] | null = null;
-
-function cleanPin(value: unknown): AchievementPin | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const row = value as Record<string, unknown>;
-  const key = typeof row.key === "string" ? row.key : "";
-  const appName = typeof row.appName === "string" ? row.appName : "";
-  const name = typeof row.name === "string" ? row.name : "";
-  if (!key || !appName || !name) return null;
-  return {
-    key,
-    appName,
-    name,
-    game: typeof row.game === "string" ? row.game : appName,
-    title: typeof row.title === "string" ? row.title : name,
-    icon: typeof row.icon === "string" ? row.icon : "",
-    rarity: typeof row.rarity === "number" && Number.isFinite(row.rarity) ? row.rarity : null,
-    tier: typeof row.tier === "string" ? row.tier : "",
-    date: typeof row.date === "string" ? row.date : "",
-  };
-}
-
-/** Pins in display order (newest first). */
-export function achievementPins(): AchievementPin[] {
-  if (cache) return cache;
+function readLegacyTracker(): PinMap {
   try {
-    const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    const list = Array.isArray(parsed) ? parsed : [];
-    cache = list
-      .map(cleanPin)
-      .filter((pin): pin is AchievementPin => pin !== null)
-      .slice(0, MAX_ACHIEVEMENT_PINS);
+    const raw = localStorage.getItem(LEGACY_TRACKER_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const map: PinMap = {};
+    for (const [appName, names] of Object.entries(parsed)) {
+      const clean = cleanNames(names);
+      if (appName && clean.length > 0) map[appName] = clean;
+    }
+    return map;
   } catch {
-    cache = [];
+    return {};
+  }
+}
+
+function readMap(): PinMap {
+  if (cache) return cache;
+  if (typeof localStorage === "undefined") {
+    cache = {};
+    return cache;
+  }
+  let map: PinMap | null = null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        map = {};
+        for (const [appName, names] of Object.entries(parsed)) {
+          const clean = cleanNames(names);
+          if (appName && clean.length > 0) map[appName] = clean;
+        }
+      }
+    }
+  } catch {
+    map = null;
+  }
+  if (!map) {
+    // One-time move from the overlay's old locked-only tracker; it used the
+    // same localStorage profile, so a player keeps the goals already picked.
+    map = readLegacyTracker();
+    cache = map;
+    if (Object.keys(map).length > 0) persist(map);
+  } else {
+    cache = map;
+  }
+  try {
+    localStorage.removeItem(LEGACY_TRACKER_KEY);
+  } catch {
+    // A read-only storage profile still keeps the new key.
   }
   return cache;
 }
 
-function persist(pins: AchievementPin[]): void {
-  cache = pins;
+function persist(map: PinMap): void {
+  cache = map;
   if (typeof localStorage === "undefined") return;
   try {
-    if (pins.length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify(pins));
+    const keys = Object.keys(map);
+    if (keys.length === 0) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   } catch {
     // A full quota must not break the achievement page.
   }
 }
 
-export function isAchievementPinned(appName: string, achievement: string): boolean {
-  return achievementPins().some((pin) => pin.appName === appName && pin.name === achievement);
+if (typeof window !== "undefined") {
+  // The launcher and the overlay are separate webviews on one profile; a pin
+  // taken in one window must be visible in the other.
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEY || event.key === LEGACY_TRACKER_KEY) cache = null;
+  });
 }
 
+/** Pinned achievement names for one game, in display order. */
+export function pinnedAchievements(appName: string): string[] {
+  if (!appName) return [];
+  return [...(readMap()[appName] ?? [])];
+}
+
+export function isAchievementPinned(appName: string, achievement: string): boolean {
+  if (!appName || !achievement) return false;
+  return (readMap()[appName] ?? []).includes(achievement);
+}
+
+export type AchievementPinToggle = "pinned" | "unpinned" | "full";
+
 /**
- * Pins or unpins one achievement. Returns true when it is now pinned. A fourth
- * pin drops the oldest one instead of refusing: the card is the point, the
- * limit only decides what fits on the profile.
+ * Pins or unpins one achievement. A sixth pin is refused instead of silently
+ * dropping a goal the player chose.
  */
 export function toggleAchievementPin(
   appName: string,
-  game: string,
-  item: AchievementStateItem,
+  achievement: string,
+): AchievementPinToggle {
+  if (!appName || !achievement) return "unpinned";
+  const map = readMap();
+  const current = map[appName] ?? [];
+  if (current.includes(achievement)) {
+    const next = current.filter((name) => name !== achievement);
+    const updated = { ...map };
+    if (next.length > 0) updated[appName] = next;
+    else delete updated[appName];
+    persist(updated);
+    return "unpinned";
+  }
+  if (current.length >= MAX_ACHIEVEMENT_PINS) return "full";
+  persist({ ...map, [appName]: [...current, achievement] });
+  return "pinned";
+}
+
+/** Moves a pinned goal up (-1) or down (+1) in the pinned section. */
+export function moveAchievementPin(
+  appName: string,
+  achievement: string,
+  direction: -1 | 1,
 ): boolean {
-  if (!appName || !item.name) return false;
-  const key = `${appName}:${item.name}`;
-  const pins = achievementPins();
-  const existing = pins.findIndex((pin) => pin.key === key);
-  if (existing >= 0) {
-    persist(pins.filter((pin) => pin.key !== key));
-    return false;
-  }
-  const tier = achievementTier(item);
-  const pin: AchievementPin = {
-    key,
-    appName,
-    name: item.name,
-    game: game || appName,
-    title: (item.display_name || item.name).trim() || item.name,
-    icon: item.icon_link || "",
-    rarity: achievementRarity(item),
-    tier: tier || "",
-    date: item.unlock_date || "",
-  };
-  persist([pin, ...pins].slice(0, MAX_ACHIEVEMENT_PINS));
-  return true;
-}
-
-/**
- * Refreshes a pin with the achievement's current facts. A pin taken while the
- * achievement was locked keeps the grey art otherwise, even after it is earned.
- * The card still works offline: this only runs when the page has real data.
- */
-export function refreshAchievementPin(appName: string, item: AchievementStateItem): void {
-  if (!appName || !item.name) return;
-  const pins = achievementPins();
-  const key = `${appName}:${item.name}`;
-  const index = pins.findIndex((pin) => pin.key === key);
-  if (index < 0) return;
-  const pin = pins[index];
-  const next: AchievementPin = {
-    ...pin,
-    icon: item.icon_link || pin.icon,
-    rarity: achievementRarity(item),
-    tier: achievementTier(item) ?? "",
-    date: item.unlock_date || pin.date,
-    title: (item.display_name || "").trim() || pin.title,
-  };
-  if (
-    next.icon === pin.icon &&
-    next.rarity === pin.rarity &&
-    next.tier === pin.tier &&
-    next.date === pin.date &&
-    next.title === pin.title
-  ) {
-    return;
-  }
-  const updated = [...pins];
-  updated[index] = next;
-  persist(updated);
-}
-
-export function removeAchievementPin(key: string): void {
-  const pins = achievementPins();
-  if (!pins.some((pin) => pin.key === key)) return;
-  persist(pins.filter((pin) => pin.key !== key));
-}
-
-/** Moves a pinned achievement left (-1) or right (+1) in the showcase row. */
-export function moveAchievementPin(key: string, direction: -1 | 1): boolean {
-  const pins = achievementPins();
-  const idx = pins.findIndex((pin) => pin.key === key);
+  const map = readMap();
+  const current = map[appName] ?? [];
+  const idx = current.indexOf(achievement);
   if (idx < 0) return false;
   const target = idx + direction;
-  if (target < 0 || target >= pins.length) return false;
-  const next = [...pins];
+  if (target < 0 || target >= current.length) return false;
+  const next = [...current];
   const [moved] = next.splice(idx, 1);
   next.splice(target, 0, moved);
-  persist(next);
+  persist({ ...map, [appName]: next });
   return true;
 }

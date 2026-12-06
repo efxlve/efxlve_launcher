@@ -22,7 +22,8 @@ import {
   matchAchievementImport,
   parseAchievementImport,
 } from "../../../core/achievement-import";
-import { toggleAchievementPin } from "../../../core/achievement-pins";
+import { moveAchievementPin, toggleAchievementPin } from "../../../core/achievement-pins";
+import { toggleAchievementShowcasePin } from "../../../core/achievement-showcase";
 import { addAchievementGuide, deleteAchievementNote, flushAchievementNoteSave, removeAchievementGuide } from "../../drawer/ach-notes";
 import { setRaGame } from "../../../core/ra-games";
 import { raRecentGames } from "../../../retroachievements";
@@ -769,10 +770,42 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
     case "ach-pin": {
       const appName = id ?? S.currentModalAppName;
       const achName = t.dataset.ach;
+      if (!appName || !achName) return true;
+      const result = toggleAchievementPin(appName, achName);
+      if (result === "full") {
+        toast(i18n("ach.pinLimit"), "err");
+        return true;
+      }
+      toast(i18n(result === "pinned" ? "ach.pinActionToast" : "ach.unpinActionToast"), "ok");
+      if (S.currentModalAppName === appName) repaintAchievementsTab(appName, true);
+      return true;
+    }
+
+    case "ach-pin-move": {
+      const appName = id ?? S.currentModalAppName;
+      const achName = t.dataset.ach;
+      if (!appName || !achName) return true;
+      const dir = Number(t.dataset.dir) < 0 ? -1 : 1;
+      if (
+        moveAchievementPin(appName, achName, dir) &&
+        S.currentModalAppName === appName
+      ) {
+        repaintAchievementsTab(appName, true);
+      }
+      return true;
+    }
+
+    case "ach-showcase-pin": {
+      const appName = id ?? S.currentModalAppName;
+      const achName = t.dataset.ach;
       const data = appName ? S.loadedAchievements.get(appName) : undefined;
       const item = data?.achievements.find((entry) => entry.name === achName);
       if (!appName || !item) return true;
-      const pinned = toggleAchievementPin(appName, summaryOf(appName)?.title || appName, item);
+      const pinned = toggleAchievementShowcasePin(
+        appName,
+        summaryOf(appName)?.title || appName,
+        item,
+      );
       toast(i18n(pinned ? "ach.pinToast" : "ach.unpinToast"), "ok");
       if (S.currentModalAppName === appName) repaintAchievementsTab(appName, true);
       return true;

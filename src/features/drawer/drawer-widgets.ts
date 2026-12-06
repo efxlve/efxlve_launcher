@@ -8,6 +8,7 @@
  */
 
 import { achievementProgress, achievementRarity, achievementTier, achievementTierKnown, isAchievementUnlocked, nextAchievements } from "../../core/achievements";
+import { isAchievementPinned, pinnedAchievements } from "../../core/achievement-pins";
 import { isAppPlatinum } from "../../core/game-view";
 import { achSummaryOf } from "../../core/game-view";
 import { measuredSize } from "../../core/folder-size";
@@ -1489,9 +1490,48 @@ export function renderAchievementSections(
   return html;
 }
 
+/** Options for a row inside the pinned section; ordinary rows pass none. */
+interface AchievementRowOptions {
+  pinned?: boolean;
+  pinIndex?: number;
+  pinCount?: number;
+}
+
+/** The pinned goals stay above the sets even when a filter or search removes
+ *  them from the main list. */
+export function renderPinnedAchievements(
+  items: EpicAchievementItem[],
+  s: EpicSummary,
+): string {
+  const names = pinnedAchievements(s.appName);
+  if (names.length === 0) return "";
+  const byName = new Map(items.map((item) => [item.name, item]));
+  const pinned = names
+    .map((name) => byName.get(name))
+    .filter((item): item is EpicAchievementItem => Boolean(item));
+  if (pinned.length === 0) return "";
+  const rows = pinned
+    .map((item, index) =>
+      renderAchievementRow(item, s, {
+        pinned: true,
+        pinIndex: index,
+        pinCount: pinned.length,
+      }),
+    )
+    .join("");
+  return `<section class="ach-pinned">
+    <div class="ach-pinned-head">${icon("pin", 12)}<span>${esc(i18nT("ach.pinnedTitle"))}</span><span class="ach-pinned-count tabular-nums">${pinned.length}</span></div>
+    <div class="ach-list">${rows}</div>
+  </section>`;
+}
+
 /** One scannable achievement row: icon, title/description, rarity/tier/date,
  *  and one status mark. Hidden unrevealed rows stay deliberately bare. */
-export function renderAchievementRow(a: EpicAchievementItem, s: EpicSummary): string {
+export function renderAchievementRow(
+  a: EpicAchievementItem,
+  s: EpicSummary,
+  options: AchievementRowOptions = {},
+): string {
   const isUnlocked = isAchievementUnlocked(a);
   const isRevealed = S.revealedAchievements.has(`${s.appName}:${a.name}`);
   const isSecretMasked = Boolean(a.hidden) && !isUnlocked && !isRevealed;
@@ -1501,6 +1541,17 @@ export function renderAchievementRow(a: EpicAchievementItem, s: EpicSummary): st
   const tierKnown = achievementTierKnown(a);
   const tierName = fmtTierName(tier);
   const date = a.unlock_date && isUnlocked ? fmtAchDate(a.unlock_date) : "";
+  const isPinned = options.pinned ?? isAchievementPinned(s.appName, a.name);
+  const pinCount = options.pinCount ?? 0;
+  const pinIndex = options.pinIndex ?? 0;
+  const showPinButton = !isSecretMasked || isPinned;
+  const pinButton = showPinButton
+    ? `<button type="button" class="ach-row-pin${isPinned ? " is-active" : ""}" data-act="ach-pin" data-id="${esc(s.appName)}" data-ach="${esc(a.name)}" title="${esc(i18nT(isPinned ? "ach.unpinAction" : "ach.pinAction"))}" aria-pressed="${isPinned}">${icon("pin", 11)}</button>`
+    : "";
+  const pinMoves = options.pinned && pinCount > 1
+    ? `<button type="button" class="ach-row-pin ach-row-pin-move" data-act="ach-pin-move" data-id="${esc(s.appName)}" data-ach="${esc(a.name)}" data-dir="-1" title="${esc(i18nT("dl.moveUp"))}"${pinIndex === 0 ? " disabled" : ""}>${icon("chevron-up", 11)}</button>
+       <button type="button" class="ach-row-pin ach-row-pin-move" data-act="ach-pin-move" data-id="${esc(s.appName)}" data-ach="${esc(a.name)}" data-dir="1" title="${esc(i18nT("dl.moveDown"))}"${pinIndex === pinCount - 1 ? " disabled" : ""}>${icon("chevron-down", 11)}</button>`
+    : "";
 
   const title = isSecretMasked ? i18nT("ach.hiddenName") : (a.display_name || a.name);
   const desc = isSecretMasked
@@ -1544,6 +1595,8 @@ export function renderAchievementRow(a: EpicAchievementItem, s: EpicSummary): st
       </div>
 
       <div class="ach-row-status">
+        ${pinMoves}
+        ${pinButton}
         ${
           isSecretMasked
             ? `<button type="button" class="ach-row-reveal" data-act="ach-reveal" data-id="${esc(s.appName)}" data-ach="${esc(a.name)}" title="${esc(i18nT("ach.showSpoiler"))}">${icon("eye", 12)}<span>${esc(i18nT("ach.show"))}</span></button>`

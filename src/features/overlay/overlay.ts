@@ -90,6 +90,7 @@ import {
   configureAchievements,
   hasAchievementDetail,
   loadAchievements,
+  movePinnedAchievement,
   openAchDetail,
   openAchUrl,
   resetAchievementsSession,
@@ -97,7 +98,7 @@ import {
   startTrackerPolling,
   stopTrackerPolling,
   toggleAchievementReveal,
-  toggleTrackedAchievement,
+  togglePinnedAchievement,
 } from "./overlay-achievements";
 import { SS_DENSITY_KEY, SS_SORT_KEY } from "../../core/constants";
 import { discordPageVisible, overlayHotkeyLabel, spotifyPageVisible } from "../../core/page-visibility";
@@ -914,7 +915,12 @@ function wireEvents(): void {
       return;
     } else if (action === "ach-track" || action === "ach-untrack") {
       const name = actionEl.dataset.ach;
-      if (name) toggleTrackedAchievement(name);
+      if (name) togglePinnedAchievement(name);
+      return;
+    } else if (action === "ach-pin-move") {
+      const name = actionEl.dataset.ach;
+      const direction = Number(actionEl.dataset.dir) < 0 ? -1 : 1;
+      if (name) movePinnedAchievement(name, direction);
       return;
     }
 

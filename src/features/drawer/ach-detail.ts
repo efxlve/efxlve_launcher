@@ -19,6 +19,7 @@ import {
 import { achievementGuides, achievementNote } from "./ach-notes";
 import { renderAchievementEditBar } from "./ach-editor";
 import { isAchievementPinned } from "../../core/achievement-pins";
+import { isAchievementShowcasePinned } from "../../core/achievement-showcase";
 import { icon, type IconName } from "../../core/icons";
 import { sourceOfKey } from "../../core/selectors";
 import { S } from "../../core/state";
@@ -223,12 +224,18 @@ export function renderAchievementDetail(input: AchievementDetailInput): string {
   const hideButton = isSecret && !masked
     ? `<button type="button" class="ach-detail-hide" data-act="ach-reveal" data-id="${appId}" data-ach="${achId}" title="${esc(t("ach.hideTitle"))}">${icon("eye-off", 11)}<span>${esc(t("ach.hide"))}</span></button>`
     : "";
-  // Pinning is a local display choice: the card survives even when the store
-  // page is closed or offline.
+  // Pinning is a local display choice: the goal stays at the top of the list
+  // and in the overlay even when the store page is closed or offline.
   const pinned = isAchievementPinned(summary.appName, item.name);
   const pinButton = masked
     ? ""
-    : `<button type="button" class="ach-detail-pin${pinned ? " is-active" : ""}" data-act="ach-pin" data-id="${appId}" data-ach="${achId}" title="${esc(pinned ? t("ach.unpin") : t("ach.pin"))}" aria-pressed="${pinned}">${icon("pin", 11)}</button>`;
+    : `<button type="button" class="ach-detail-pin${pinned ? " is-active" : ""}" data-act="ach-pin" data-id="${appId}" data-ach="${achId}" title="${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}" aria-pressed="${pinned}">${icon("pin", 11)}</button>`;
+  // The profile showcase is a separate, cross-game snapshot; the star marks it
+  // so the pin icon keeps one meaning.
+  const showcased = isAchievementShowcasePinned(summary.appName, item.name);
+  const showcaseButton = masked
+    ? ""
+    : `<button type="button" class="ach-detail-pin${showcased ? " is-active" : ""}" data-act="ach-showcase-pin" data-id="${appId}" data-ach="${achId}" title="${esc(showcased ? t("ach.unpin") : t("ach.pin"))}" aria-pressed="${showcased}">${icon("star", 11)}</button>`;
   // The launcher-only state controls are deliberately behind an explicit edit
   // action: a permanent "mark as earned" button cheapens a real unlock.
   const editOpen = S.achDetailEditOpen === `${summary.appName}:${item.name}`;
@@ -328,7 +335,7 @@ export function renderAchievementDetail(input: AchievementDetailInput): string {
           <div class="ach-detail-eyebrow">
             <span class="ach-detail-game">${esc(summary.title)}</span>
             ${eyebrowTags}
-            <span class="ach-detail-tools">${hideButton}${editButton}${pinButton}</span>
+            <span class="ach-detail-tools">${hideButton}${showcaseButton}${pinButton}${editButton}</span>
           </div>
           <h2 class="ach-detail-name">${esc(title)}</h2>
           <p class="ach-detail-desc">${esc(description)}</p>

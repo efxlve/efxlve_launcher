@@ -173,17 +173,16 @@ reticle sits at the monitor centre, the configured hotkey toggles it, the outlin
 stays readable on bright scenes, and it disappears when the game exits. Then do
 the field pass on exclusive fullscreen and validate the per-game profile.
 
-## Achievement tracker field pass
+## Achievement pins field pass
 
-The Achievements widget now contains the tracked section and pins up to three
-locked achievements; the set is stored per game, so reopening a title or the
-overlay restores its own pins, and pinning the widget keeps that section as a
-compact ghost HUD (`src/features/overlay/overlay.ts`). Validate on a real game:
-track from the achievement detail, pin the Achievements widget, close the panel,
-and confirm the progress bar survives; unlock one and confirm it disappears from
-the tracked set. Switch to a second game and confirm its tracked list is its own.
-The list filters by all, unlocked, locked, near and hidden, with hidden rows
-inline.
+The game page and the Achievements widget now share one pinned set of up to six
+achievements per game; reopening a title or the overlay restores its order, and
+pinning the widget keeps the section as a compact ghost HUD. Validate on a real
+game: pin from the achievement detail and from a row, reorder the pinned section,
+look at the screen, restart both windows and confirm the same order, unlock a
+pinned achievement and confirm it stays with a check, then switch to a second
+game and confirm its pinned list is its own. The list filters by all, unlocked,
+locked, near and hidden, with hidden rows inline.
 
 ## Notes image field pass
 

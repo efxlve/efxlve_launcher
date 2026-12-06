@@ -87,7 +87,8 @@ import { ensureDrawerNotes, renderDrawerNotes } from "../notes/drawer-notes";
 import { ensureLegacyAchievementNotes } from "./ach-notes";
 import { igdbImage, igdbStatus } from "../../igdb";
 import { ageOrgOrder, ensureIgdbOverview, gameGenresFor, igdbAboutSettled, igdbGameFor, igdbTagsFor, renderIgdbCredits, renderIgdbMedia, renderIgdbSimilar } from "./igdb-view";
-import { cleanStoreDescription, detectGameMode, getAchTier, getHardwareLabel, heroCloudStatus, rememberCloudSync, renderAchievementSections, renderControllerCard, renderCriticCard, renderGameFeatures, renderHltbCard, renderInstalledCopyFacts, renderLastSessionCompact, renderNextAchievements, renderSteamNews } from "./drawer-widgets";
+import { cleanStoreDescription, detectGameMode, getAchTier, getHardwareLabel, heroCloudStatus, rememberCloudSync, renderAchievementSections, renderControllerCard, renderCriticCard, renderGameFeatures, renderHltbCard, renderInstalledCopyFacts, renderLastSessionCompact, renderNextAchievements, renderPinnedAchievements, renderSteamNews } from "./drawer-widgets";
+import { pinnedAchievements } from "../../core/achievement-pins";
 import { renderRequirementPanel, renderSystemTab, repaintSystemRequirements } from "./system-tab";
 import { installDriveLabel } from "./system-check";
 import { achievementProgress, achievementStats, estimateRemainingHours, isAchievementUnlocked, nextAchievements, syncAchievementIcon } from "../../core/achievements";
@@ -2523,6 +2524,15 @@ export function repaintAchievementsTab(appName: string, force = false): void {
   if (nextGuides) nextGuides.open = guidesWereOpen;
 }
 
+/** A pin taken in the overlay repaints the open game page. */
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== "efxlve-ach-game-pins") return;
+    const appName = S.currentModalAppName;
+    if (appName && S.activeDrawerTab === "achievements") repaintAchievementsTab(appName);
+  });
+}
+
 /** Another window wrote a note: the open achievement detail picks it up. */
 onNotesChanged(() => {
   const appName = S.currentModalAppName;
@@ -3313,6 +3323,15 @@ export function renderDrawerAchievements(s: EpicSummary): string {
   // Unrevealed hidden achievements stay in the normal list as masked rows.
   // Their names, rarity and tier are withheld until the player reveals them.
   const visibleItems = sorted;
+  const pinnedNames = new Set(pinnedAchievements(s.appName));
+  const unpinnedItems = visibleItems.filter((a) => !pinnedNames.has(a.name));
+  const pinnedHtml = renderPinnedAchievements(data.achievements, s);
+  // A search with no hits still needs the empty panel; a pinned-only list is
+  // already content, so it does not.
+  const listHtml =
+    unpinnedItems.length > 0 || !pinnedHtml
+      ? renderAchievementSections(unpinnedItems, s, hasDlc, data.achievements)
+      : "";
   // Opening the tab should land on something useful. The best next target is
   // the default; a filter that hides the open item falls back to the first
   // row on screen, so the rail always matches the list.
@@ -3535,7 +3554,8 @@ export function renderDrawerAchievements(s: EpicSummary): string {
     </div>
 
     <div class="ach-list-container" id="ach-list-container">
-      ${renderAchievementSections(visibleItems, s, hasDlc, data.achievements)}
+      ${pinnedHtml}
+      ${listHtml}
     </div>
       </div>
       <aside class="ach-detail-pane" id="ach-detail-pane">${detailPane}</aside>

@@ -15,7 +15,7 @@
  */
 
 import { achievementRarity, isAchievementUnlocked } from "./achievements";
-import { refreshAchievementPin } from "./achievement-pins";
+import { refreshAchievementShowcasePin } from "./achievement-showcase";
 import type { AchievementStateItem, AchievementStateSet } from "./achievement-edits";
 
 const STORAGE_KEY = "efxlve-ach-history";
@@ -190,7 +190,7 @@ export function recordAchievementUnlocks(
     if (!isAchievementUnlocked(item)) continue;
     // A pin taken while the achievement was locked still carries the grey art;
     // the unlock is the moment to put the earned picture on the profile card.
-    refreshAchievementPin(appName, item);
+    refreshAchievementShowcasePin(appName, item);
     const key = `${appName}:${item.name}`;
     const existing = byKey.get(key);
     const next = toEntry(appName, item, existing?.seenAt ?? now, meta);

@@ -3,7 +3,7 @@
 The overlay ships: the Shift+Tab panel, native performance HUD with 1% / 0.1%
 frame-time lows and a 60 Hz frametime graph, screenshots, notes with pasted
 images, achievements, Spotify + SMTC music, a per-app audio mixer, an external
-crosshair, a tracked-achievement HUD, a picture-in-picture guide player and
+crosshair, a pinned-achievement HUD, a picture-in-picture guide player and
 Discord status. Controller-first navigation is in. ETW FPS is API-agnostic but
 needs the Windows "Performance Log Users" permission, so the overlay offers a
 one-time enable action and explains the sign-out. Discord voice read/write waits
@@ -36,7 +36,7 @@ architecture, the feature scope and the phased plan.
 - performance HUD: FPS, frame-time graph, 1% / 0.1% frame-time lows, CPU, GPU, RAM/VRAM (toggles)
 - screenshots: capture, gallery, open folder
 - notes: per-game notes with checklists and pasted images, autosaved
-- achievements: the game's tracked set, with up to three pinned to a tracker HUD
+- achievements: the game's pinned goals, with up to six in the pinned section and HUD
 - music: Spotify/any player via Windows media controls
 - audio: per-app volume and mute on the default output device
 - crosshair: a safe external reticle at the centre of the game monitor
@@ -240,7 +240,7 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 - **Performance** — FPS + 1% lows, frame-time graph, CPU, GPU, RAM, VRAM; HUD on/off.
 - **Screenshots** — latest captures, capture button, open folder, share.
 - **Notes** — per-game notes, autosave, markdown-lite.
-- **Achievements** — tracked set, unlock progress, recent unlocks.
+- **Achievements** - pinned goals, unlock progress, recent unlocks.
 - **Music** — Spotify: the launcher's Connect receiver (artwork, title/artist,
   transport, volume, shuffle/repeat) with the SMTC session as fallback.
 - **Discord** — presence status/toggle; voice channel + participants + speaking
@@ -380,22 +380,22 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 - A per-game profile stores separate settings for the running title.
 - Open: a field pass on exclusive fullscreen (external overlays cannot paint there).
 
-### M11 — Achievement tracker (built)
+### M11 — Achievement pins (built)
 
-- The Achievements widget owns the tracked section. A locked achievement can be tracked
-  from its detail or list row; up to three appear above the filters with their icon,
-  description and progress bar. Pinning the Achievements widget keeps that section as
-  the ghost HUD.
+- The Achievements widget owns the pinned section. Any achievement can be pinned from
+  its detail or list row; up to six appear above the filters with their icon,
+  description and progress bar. The game page shows the same per-game set above its
+  achievement sets, so a pin taken in one window appears in the other. Pinning the
+  Achievements widget keeps that section as the ghost HUD.
 - Hidden achievements stay inline in the normal list as masked rows, matching the game
   detail tab; there is no separate “hidden achievements” group. Filters cover all,
   unlocked, locked, near and hidden, each with an icon and count.
-- The list is keyed by the active game and stored in `efxlve-overlay-ach-tracker`; the
-  Steam unlock event repaints it in place and drops an earned achievement from the
-  tracked set. An empty tracked set renders no box. The achievements data is the same
-  store-agnostic payload the Achievements tab already loads.
-- While the tracker is open or pinned, the store payload refreshes every 30 s so a
-  progress bar or a new unlock appears without reopening the panel.
-- Open: per-game tracker presets.
+- The set is keyed by the active game and stored in `efxlve-ach-game-pins`; an earned
+  achievement keeps its pin and shows a check with a full bar. An empty pinned set
+  renders no box. The achievements data is the same store-agnostic payload the
+  Achievements tab already loads.
+- While the pinned section is open or the widget is pinned, the store payload refreshes
+  every 30 s so a progress bar or a new unlock appears without reopening the panel.
 
 ### M12 — Rich notes: pasted images (built)
 

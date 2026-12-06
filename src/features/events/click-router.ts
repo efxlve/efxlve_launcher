@@ -121,7 +121,7 @@ import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
-import { moveAchievementPin, removeAchievementPin } from "../../core/achievement-pins";
+import { moveAchievementShowcasePin, removeAchievementShowcasePin } from "../../core/achievement-showcase";
 import {
   consumeCollectionDragClick,
   positionColDropdownMenu,
@@ -642,11 +642,11 @@ document.addEventListener("click", (e) => {
   } else if (act === "profile-unlocks-close") {
     closeUnlocksModal();
   } else if (act === "unpin-ach" && t.dataset.key) {
-    removeAchievementPin(t.dataset.key);
+    removeAchievementShowcasePin(t.dataset.key);
     render();
   } else if (act === "move-pin-ach" && t.dataset.key) {
     const dir = Number(t.dataset.dir) < 0 ? -1 : 1;
-    if (moveAchievementPin(t.dataset.key, dir)) render();
+    if (moveAchievementShowcasePin(t.dataset.key, dir)) render();
   } else if (act === "open-pinned-achievement" && id) {
     closeUnlocksModal();
     const achievement = t.dataset.ach || "";
