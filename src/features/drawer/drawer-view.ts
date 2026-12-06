@@ -3684,7 +3684,9 @@ function stopStoreAchievementPoll(appName: string): void {
  * (Epic, GOG, Ubisoft Connect, EA App, Xbox) and custom/emulator games.
  */
 export function startStoreAchievementSession(appName: string): void {
-  if (!isTauri || appName.startsWith("steam::")) return;
+  // itch.io has no achievement feed; do not let the generic store poller ask
+  // another backend for a title it does not own.
+  if (!isTauri || appName.startsWith("steam::") || appName.startsWith("itch::")) return;
   const source = sourceOfKey(appName);
   // Mirror the per-game mute before the store poll or an emulator watcher can
   // announce anything. Rust owns the card decision for the whole burst now.
@@ -3799,7 +3801,7 @@ export function startStoreAchievementSession(appName: string): void {
  * cooldown makes duplicate stop events harmless.
  */
 export function refreshAchievementsAfterSession(appName: string, sessionSeconds?: number): void {
-  if (!isTauri) return;
+  if (!isTauri || appName.startsWith("itch::")) return;
   stopStoreAchievementPoll(appName);
   if (appName.startsWith("custom::")) {
     const game = S.customGames.find((item) => item.id === appName);

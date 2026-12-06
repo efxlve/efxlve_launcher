@@ -52,6 +52,17 @@ import {
   switchAmazonAccount,
   uninstallAmazonGame,
 } from "../../auth/amazon-auth-actions";
+import {
+  cancelItchInstall,
+  installItchGame,
+  loadItchSession,
+  loginItchWithApiKey,
+  logoutItch,
+  openItchApiKeys,
+  playItchGame,
+  stopItchGame,
+  uninstallItchGame,
+} from "../../auth/itch-auth-actions";
 import { t as i18nT } from "../../../i18n";
 import { S } from "../../../core/state";
 import { gogDetectGalaxyGames, gogSyncGalaxyInstalled } from "../../../gog";
@@ -206,6 +217,48 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
 
     case "amazon-logout":
       void amazonLogoutAction();
+      return true;
+
+    case "itch-open-keys":
+      openItchApiKeys();
+      return true;
+
+    case "itch-do-login": {
+      const input = document.getElementById("itch-api-key") as HTMLInputElement | null;
+      void loginItchWithApiKey(input?.value ?? "");
+      return true;
+    }
+
+    case "itch-logout":
+      void logoutItch();
+      return true;
+
+    case "itch-refresh":
+      void loadItchSession(true);
+      return true;
+
+    case "itch-install":
+      if (id) void installItchGame(Number(id));
+      return true;
+
+    case "itch-update":
+      if (id) void installItchGame(Number(id), true);
+      return true;
+
+    case "itch-uninstall":
+      if (id) void uninstallItchGame(Number(id));
+      return true;
+
+    case "itch-play":
+      if (id) void playItchGame(Number(id));
+      return true;
+
+    case "itch-stop":
+      if (id) void stopItchGame(Number(id));
+      return true;
+
+    case "itch-cancel":
+      void cancelItchInstall();
       return true;
 
     case "amazon-install":

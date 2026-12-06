@@ -9,7 +9,7 @@
 export type View = "library" | "downloads" | "settings" | "profile" | "store" | "accounts" | "music" | "discord" | "notes" | "screenshots" | "tips";
 
 /** Store or catalog provider source for a game. */
-export type GameSource = "epic" | "gog" | "steam" | "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "amazon" | "custom";
+export type GameSource = "epic" | "gog" | "steam" | "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "amazon" | "itch" | "custom";
 
 /** Account/setup lifecycle phase for GOG.COM. */
 export type GogPhase = "checking" | "setup" | "login" | "library" | "error";
@@ -166,6 +166,8 @@ export interface LibraryItem {
   coverUrl: string | null;
   /** Wide hero / banner art URL (or null). */
   heroUrl: string | null;
+  /** Public store page, when the store reports one (itch.io today). */
+  storeUrl?: string | null;
   /** Short or localized game description text. */
   description: string;
   /** Whether an update is available on the remote store. */

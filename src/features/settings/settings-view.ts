@@ -92,6 +92,7 @@ import {
 import { eglLauncherPresent } from "../../egl-removal";
 import { gogDefaultInstallDir, gogGetInstallDir } from "../../gog";
 import { amazonDefaultInstallDir, amazonGetInstallDir } from "../../nile";
+import { itchDefaultInstallDir, itchGetInstallDir } from "../../itch";
 import { closeScreenshotMoveConfirm, openScreenshotMoveConfirm, takePendingScreenshotMove } from "../screenshots/screenshots-view";
 import { reloadScreenshotsPage } from "../screenshots/screenshots-page";
 import { ssClearFavorites, ssCleanupPolicy, ssDensity, ssFavorites, ssNotifyOn, ssProfileClipboardOn, ssProfileCustomDir, ssProfileOpenFolderOn, ssProfileSaveFileOn, ssSetCleanupPolicy, ssSetProfileCustomDir, ssSort, ssSoundOn } from "../screenshots/ss-settings";
@@ -290,6 +291,16 @@ function renderDownloads(): string {
      <button type="button" class="btn primary small" data-act="amazon-save-install-dir">${t("common.save")}</button>`,
   );
 
+  const itchSavedDir = S.itchInstallDir.trim();
+  const itchShownDir = itchSavedDir || S.itchDefaultDir || "—";
+  const itchDir = row(
+    t("settings.itchInstallDirTitle"),
+    `${t("settings.itchInstallDirHint")} <code>${esc(itchShownDir)}</code>`,
+    `<input id="itch-install-dir" class="input settings-path-input" value="${esc(itchSavedDir)}" placeholder="${esc(S.itchDefaultDir || t("downloads.defaultPlaceholder"))}" autocomplete="off" spellcheck="false" />
+     <button type="button" class="btn ghost small" data-act="dl-pick-itch-install-dir">${t("common.browse")}</button>
+     <button type="button" class="btn primary small" data-act="itch-save-install-dir">${t("common.save")}</button>`,
+  );
+
   const eaSavedDir = S.eaInstallDir.trim();
   const eaShownDir = eaSavedDir || S.eaDefaultDir || "—";
   const eaDir = row(
@@ -359,7 +370,7 @@ function renderDownloads(): string {
 
   return (
     infoBox("downloads.scopeInfo") +
-    group(dir + gogDir + amazonDir + eaDir + ubiDir + row(
+    group(dir + gogDir + amazonDir + itchDir + eaDir + ubiDir + row(
       t("settings.importInstalled"),
       t("settings.importInstalledDesc"),
       `<button type="button" class="btn ghost small" data-act="import-installed-folder">${t("settings.importInstalledBtn")}</button>`,
@@ -1281,6 +1292,7 @@ const CASE_STORE_NAMES: Record<GameSource, string> = {
   battlenet: "Battle.net",
   riot: "Riot Games",
   amazon: "Amazon Games",
+  itch: "itch.io",
   custom: "Custom",
 };
 
@@ -2765,7 +2777,7 @@ export async function loadSettingsView(force = false): Promise<void> {
   if (isTauri && !settingsLoading && (force || !fresh)) {
     settingsLoading = true;
     try {
-      const [st, dir, sgdbKey, , ssDir, steamKey, gogDir, gogDefault, autostart, amazonDir, amazonDefault, eaDir, eaDefault, ubiDir, ubiDefault, igdb, ssRoots, ssScanAll, ssSubfolders, cacheBytes, achOptions] = await Promise.all([
+      const [st, dir, sgdbKey, , ssDir, steamKey, gogDir, gogDefault, autostart, amazonDir, amazonDefault, itchDir, itchDefault, eaDir, eaDefault, ubiDir, ubiDefault, igdb, ssRoots, ssScanAll, ssSubfolders, cacheBytes, achOptions] = await Promise.all([
         epicGetSettings(),
         epicDefaultInstallDir(),
         epicGetSteamGridKey().catch(() => null),
@@ -2777,6 +2789,8 @@ export async function loadSettingsView(force = false): Promise<void> {
         appGetAutostart().catch(() => false),
         amazonGetInstallDir().catch(() => null),
         amazonDefaultInstallDir().catch(() => ""),
+        itchGetInstallDir().catch(() => null),
+        itchDefaultInstallDir().catch(() => ""),
         eaInstallDir().catch(() => null),
         eaDefaultInstallDir().catch(() => ""),
         ubiInstallDir().catch(() => null),
@@ -2799,6 +2813,8 @@ export async function loadSettingsView(force = false): Promise<void> {
       S.gogCometEnabled = st?.gog_comet_enabled ?? true;
       S.amazonInstallDir = amazonDir || "";
       S.amazonDefaultDir = amazonDefault || "";
+      S.itchInstallDir = itchDir || "";
+      S.itchDefaultDir = itchDefault || "";
       S.eaInstallDir = eaDir || "";
       S.eaDefaultDir = eaDefault || "";
       S.ubiInstallDir = ubiDir || "";

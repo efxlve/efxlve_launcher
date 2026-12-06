@@ -107,7 +107,9 @@ import { refreshSidebarToggle } from "../../core/sidebar-layout";
 import { bootEpic, epicDoLogin } from "../auth/auth-actions";
 import { initGogSession, refreshGogUpdates, syncGogPlaytime } from "../auth/gog-auth-actions";
 import { loadAmazonSession, loadAmazonInstallDir } from "../auth/amazon-auth-actions";
+import { applyItchProgress, loadItchInstallDir, loadItchSession } from "../auth/itch-auth-actions";
 import { amazonKey, type NileProgressEvent } from "../../nile";
+import type { ItchProgressEvent } from "../../itch";
 import type { EaContentProgress, UbiDirectProgress, UbiDirectSummary, XboxInstallEvent } from "../../companion";
 import { hydrateSteamAuth } from "../auth/steam-auth-actions";
 import { unwatchSteamAchievements, watchSteamAchievements } from "../../core/steam-watch";
@@ -380,6 +382,8 @@ export async function initApp(hooks: {
   void initGogSession();
   void loadAmazonSession();
   void loadAmazonInstallDir();
+  void loadItchSession();
+  void loadItchInstallDir();
   // The Accounts card hides the EGL session import when the launcher is gone:
   // importing from a missing launcher is how a session got lost before.
   void eglLauncherPresent()
@@ -441,6 +445,11 @@ export async function initApp(hooks: {
       // The first Epic read reports skips and retries here; without a repaint
       // the library keeps showing the initial "reading" line.
       if (S.view === "library") hooks.scheduleRender();
+    });
+    // butlerd reports install/update progress over the same event channel; the
+    // game card and the downloads row read it from S.itchProgress.
+    listenLater<ItchProgressEvent>("itch-progress", (event) => {
+      applyItchProgress(event.payload);
     });
     // Amazon installs stream their own progress lines; feed the same active
     // download metrics the Epic/GOG path uses, then patch the card in place.

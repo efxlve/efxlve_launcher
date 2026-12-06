@@ -406,6 +406,7 @@ const CASE_BRAND_LABELS: Record<GameSource, string> = {
   battlenet: "BATTLE.NET",
   riot: "RIOT GAMES",
   amazon: "AMAZON",
+  itch: "ITCH.IO",
   custom: "CUSTOM",
 };
 
@@ -1718,6 +1719,7 @@ export function renderEpic(): string {
       epic: visibleCount(S.epicSummaries.map((s) => s.appName)),
       gog: visibleCount(S.gogSummaries.map((g) => g.key)),
       amazon: visibleCount(S.amazonSummaries.map((g) => g.key)),
+      itch: visibleCount(S.itchSummaries.map((g) => g.key)),
       steam: visibleCount(S.steamSummaries.map((g) => g.key)),
       custom: visibleCount(S.customSummaries.map((c) => c.key)),
       ea: companionCount("ea"),

@@ -624,6 +624,9 @@ export function epicActionButtons(
     if (s.appName.startsWith("amazon::")) {
       return `<button class="btn stop${btn}" data-act="amazon-stop" data-id="${esc(s.appName.slice(8))}" title="${t("common.stop")}">${icon("x", 12)} ${t("common.stop")}</button>`;
     }
+    if (s.appName.startsWith("itch::")) {
+      return `<button class="btn stop${btn}" data-act="itch-stop" data-id="${esc(s.appName.slice(6))}" title="${t("common.stop")}">${icon("x", 12)} ${t("common.stop")}</button>`;
+    }
     return `<button class="btn stop${btn}" data-act="epic-stop" data-id="${esc(s.appName)}" title="${t("common.stop")}">${icon("x", 12)} ${t("common.stop")}</button>`;
   }
   // Manage verification reads and writes the files a download would touch;
@@ -649,6 +652,21 @@ export function epicActionButtons(
       return `<button class="btn update${btn}" data-act="steam-action" data-id="${steamId}" data-mode="update" title="${t("steam.updateRequired")}">${icon("download", 14)} ${t("common.update")}</button>`;
     }
     return `<button class="btn play${btn}" data-act="steam-action" data-id="${steamId}" data-mode="launch" title="${t("steam.launch")}">${icon("play", 14)} ${t("common.play")}</button>`;
+  }
+  // itch.io is installed and launched by the launcher through butlerd.
+  if (s.appName.startsWith("itch::")) {
+    const itchId = s.appName.slice(6);
+    const progress = S.itchProgress.get(s.appName);
+    if (progress && !progress.done) {
+      return `<button class="btn primary${btn}" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}" title="${t("itch.cancelHint")}">${icon("download", 12)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
+    }
+    if (!s.installed) {
+      return `<button class="btn install${btn}" data-act="itch-install" data-id="${esc(itchId)}">${icon("download", 14)} ${t("common.install")}</button>`;
+    }
+    if (s.updateAvailable) {
+      return `<button class="btn update${btn}" data-act="itch-update" data-id="${esc(itchId)}" title="${t("common.updateDownload")}">${icon("download", 14)} ${t("common.update")}</button>`;
+    }
+    return `<button class="btn play${btn}" data-act="itch-play" data-id="${esc(itchId)}">${icon("play", 14)} ${t("common.play")}</button>`;
   }
   // Amazon Games is installed and launched by the launcher itself through Nile.
   if (s.appName.startsWith("amazon::")) {

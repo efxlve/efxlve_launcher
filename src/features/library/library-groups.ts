@@ -65,6 +65,7 @@ const STORE_GROUP_ORDER: readonly GameSource[] = [
   "epic",
   "gog",
   "amazon",
+  "itch",
   "xbox",
   "ea",
   "ubisoft",
@@ -83,6 +84,8 @@ function storeGroupLabel(source: GameSource): string {
       return "GOG";
     case "amazon":
       return "Amazon Games";
+    case "itch":
+      return "itch.io";
     case "xbox":
       return "Xbox";
     case "ea":

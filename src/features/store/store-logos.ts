@@ -25,6 +25,7 @@ export const STORE_LOGOS: Record<StoreId, string> = {
   epic,
   gog,
   steam,
+  itch: "",
   battlenet,
   ubisoft,
   ea,

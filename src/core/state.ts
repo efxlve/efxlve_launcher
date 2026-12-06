@@ -144,14 +144,14 @@ import type { StartupTab, AppNotification, AppUpdateStatus, ControllerKind, Cust
 import type { CriticData, ConnectedController, ControllerSupportStatus, DlQueueStatus, EglDetectedGame, EosOverlayStatus, EpicAchievementSummary, EpicAchievementsData, EpicGame, EpicPlayerProfile, EpicResumableDownload, EpicSettings, EpicSummary, GameCollection, GameDlcResponse, GameInstallOptions, GameLocalSettings, GameRequirementsResponse, GameScreenshotItem, GameUpdateInfo, HltbData, MoveGameProgress, PlaytimeRecord, SaveBackupInfo, SetupStatus, SteamGridGame, SteamGridImage, SystemDriveInfo } from "../epic";
 
 
-const ALL_STORES: readonly GameSource[] = ["epic", "gog", "amazon", "steam", "ea", "ubisoft", "xbox", "battlenet", "riot", "custom"];
+const ALL_STORES: readonly GameSource[] = ["epic", "gog", "amazon", "itch", "steam", "ea", "ubisoft", "xbox", "battlenet", "riot", "custom"];
 
 /**
  * Storefronts that joined the filter after it shipped. A saved selection
  * predates them, so each is turned on once instead of hiding its library; from
  * the next launch on, the player's own selection wins. A new store appends here.
  */
-const INTRODUCED_STORES: readonly GameSource[] = ["amazon", "custom"];
+const INTRODUCED_STORES: readonly GameSource[] = ["amazon", "itch", "custom"];
 
 /** Every store is visible, so none needs the one-time introduction later. */
 function allStoresOn(): Set<GameSource> {
@@ -454,6 +454,21 @@ export const S = {
   gogStoreShotsLoading: (new Set()) as Set<string>,
   /** Amazon Games (Nile) items, keyed `amazon::<product id>`. */
   amazonSummaries: ([]) as LibraryItem[],
+  /** itch.io account and owned library. The daemon keeps the credentials. */
+  itchStatus: (null) as import("../itch").ItchStatus | null,
+  itchGames: ([]) as import("../itch").ItchGame[],
+  itchAccount: "",
+  itchAccountId: (null) as number | null,
+  itchInstallDir: "",
+  itchDefaultDir: "",
+  itchBusy: false,
+  itchSyncing: false,
+  itchError: "",
+  itchSignInOpen: false,
+  itchSummaries: ([]) as LibraryItem[],
+  itchSummariesMap: (new Map()) as Map<string, LibraryItem>,
+  /** Live install/update progress keyed `itch::<game id>`. */
+  itchProgress: (new Map()) as Map<string, import("../itch").ItchProgressEvent>,
   steamSummaries: ([]) as LibraryItem[],
   steamSummariesMap: (new Map()) as Map<string, LibraryItem>,
   achievementNotificationOptions: {
@@ -668,7 +683,7 @@ export const S = {
       : "progress"
   ) as "progress" | "recent" | "xp" | "playtime" | "alpha",
   /** Hero chips: which store's achievements and totals the page is showing. */
-  profileStore: ("all") as "all" | "epic" | "gog" | "steam" | "amazon" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "custom",
+  profileStore: ("all") as "all" | "epic" | "gog" | "steam" | "amazon" | "itch" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "custom",
   /** Play activity chart & top games window on the profile page. */
   profileActivityRange: (localStorage.getItem(PROFILE_ACTIVITY_RANGE_KEY) === "30d" ? "30d" : "7d") as "7d" | "30d",
   profileSearchQuery: "",

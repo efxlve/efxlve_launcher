@@ -269,6 +269,12 @@ export function rebuildAllGamesMap(): void {
     activeKeys.add(g.key);
     rememberCanon(storeSets, keySets, g.title, "Amazon Games", g.key);
   }
+  // itch.io items live under `itch::<game id>`.
+  for (const g of S.itchSummaries) {
+    map.set(g.key, g);
+    activeKeys.add(g.key);
+    rememberCanon(storeSets, keySets, g.title, "itch.io", g.key);
+  }
   for (const g of S.companionSummaries) {
     map.set(g.key, g);
     activeKeys.add(g.key);
@@ -399,6 +405,14 @@ export function setAmazonSummaries(items: LibraryItem[]): void {
   S.libraryDataRev++;
 }
 
+/** Replace the itch.io item list and its lookup map. */
+export function setItchSummaries(items: LibraryItem[]): void {
+  S.itchSummaries = items;
+  S.itchSummariesMap = new Map(items.map((item) => [item.key, item]));
+  rebuildAllGamesMap();
+  S.libraryDataRev++;
+}
+
 /** Replace the Steam library item list (installed games on this PC). */
 export function setSteamSummaries(items: LibraryItem[]): void {
   S.steamSummaries = items;
@@ -495,15 +509,16 @@ export function allStoreSummaries(): EpicSummary[] {
   const items = S.epicSummaries;
   const gog = S.gogSummaries.length > 0 ? S.gogSummaries.map(libraryItemToSummary) : [];
   const amazon = S.amazonSummaries.length > 0 ? S.amazonSummaries.map(libraryItemToSummary) : [];
+  const itch = S.itchSummaries.length > 0 ? S.itchSummaries.map(libraryItemToSummary) : [];
   const steam = S.steamSummaries.length > 0 ? S.steamSummaries.map(libraryItemToSummary) : [];
   // Companion launcher games (EA, Ubisoft, Xbox, Battle.net) belong to the same
   // union: the palette, collections and hidden-games search all use this list.
   const companion = S.companionSummaries.length > 0 ? S.companionSummaries.map(libraryItemToSummary) : [];
   const custom = S.customSummaries.length > 0 ? S.customSummaries.map(libraryItemToSummary) : [];
-  if (gog.length === 0 && amazon.length === 0 && steam.length === 0 && companion.length === 0 && custom.length === 0) {
+  if (gog.length === 0 && amazon.length === 0 && itch.length === 0 && steam.length === 0 && companion.length === 0 && custom.length === 0) {
     return items.map(applyCustomTitle);
   }
-  return [...items, ...gog, ...amazon, ...steam, ...companion, ...custom].map(applyCustomTitle);
+  return [...items, ...gog, ...amazon, ...itch, ...steam, ...companion, ...custom].map(applyCustomTitle);
 }
 
 /** Apply the EA-backed installed facts to a primary-store copy. */
@@ -537,7 +552,7 @@ export function summaryOf(appName: string): EpicSummary | undefined {
   // Companion launcher games (EA, Ubisoft, Xbox, Battle.net) and Amazon Games
   // live in the unified map under `<store>::<id>`.
   const unified = S.allGamesMap.get(appName);
-  if (unified && (isCompanionKey(unified.key) || unified.source === "amazon")) {
+  if (unified && (isCompanionKey(unified.key) || unified.source === "amazon" || unified.source === "itch")) {
     return summaryWithTitle(withCopyOverride(appName, libraryItemToSummary(unified)));
   }
   // Games that only another saved account owns resolve to a shared entry so the
@@ -560,6 +575,7 @@ export function activeOwnsKey(key: string): boolean {
   if (key.startsWith("steam::")) return S.steamSummariesMap.has(key);
   if (key.startsWith("custom::")) return S.customSummariesMap.has(key);
   if (keySetOf(S.amazonSummaries).has(key)) return true;
+  if (S.itchSummariesMap.has(key)) return true;
   return keySetOf(S.companionSummaries).has(key);
 }
 

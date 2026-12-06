@@ -154,6 +154,8 @@ fn store_id_for_url(url: &str) -> &'static str {
         "gog"
     } else if url.contains("steampowered.com") {
         "steam"
+    } else if url.contains("itch.io") {
+        "itch"
     } else if url.contains("ubisoft.com") || url.contains("ubi.com") {
         // The store lives on store.ubi.com, which does not contain "ubisoft.com".
         "ubisoft"

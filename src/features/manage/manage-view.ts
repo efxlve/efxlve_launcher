@@ -915,6 +915,42 @@ function amazonManageBody(s: EpicSummary): string {
     </div>`;
 }
 
+/**
+ * Manage panel for an itch.io title. The launcher owns the files through
+ * butlerd, so the useful rows are the install folder, playtime, cover and
+ * uninstall; launch prerequisites are handled by butlerd itself.
+ */
+function itchManageBody(s: EpicSummary): string {
+  const id = s.appName.slice(6);
+  const pt = S.playtimeMap.get(s.appName);
+  const playtime = playtimeTotalLabel(s.appName, s.title);
+  const files = s.installed
+    ? `${row(
+        t("manage.installLocation"),
+        `<span id="manage-install-path" class="mg-path">${esc(s.installPath || t("manage.unspecified"))}</span>`,
+        `<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>`,
+      )}
+      ${installSizeRow(s.installSize, true, s.appName)}`
+    : row(
+        t("common.install"),
+        t("itch.managedDesc"),
+        `<button class="btn primary small" data-act="itch-install" data-id="${esc(id)}">${icon("download", 13)} ${t("common.install")}</button>`,
+      );
+  return `
+    <div class="manage-tab-content">
+      ${group("files", "folder", t("manage.groupFiles"), files)}
+      ${group("cover", "image", t("manage.groupCover"), row(t("manage.coverTitle"), t("manage.coverDesc"),
+        `<button class="btn ghost small" data-act="open-custom-cover" data-target="cover" data-id="${s.appName}">${icon("image", 13)} ${t("manage.coverChange")}</button>`))}
+      ${group("playtime", "clock", t("manage.groupPlaytime"), row(`${t("manage.totalPlaytime")}: <span id="manage-playtime-val" class="tabular-nums">${esc(playtime)}</span>`,
+        pt?.session_count ? t("manage.sessionMeta", { count: pt.session_count, last: esc(lastPlayedLabel(pt.last_played)) }) : t("manage.noSession"),
+          `<button class="btn ghost small" data-act="open-edit-playtime" data-id="${s.appName}">${icon("edit", 13)} ${t("manage.editTime")}</button>`,
+          playtimeBreakdownHtml(s.appName, s.title), "manage-playtime-meta"), t("manage.totalPlaytime"))}
+      ${libraryManageGroup(s.appName, s.title)}
+      ${s.installed ? dangerGroup(row(t("manage.dangerTitle"), t("itch.uninstallDesc"),
+        `<button class="btn danger small" data-act="itch-uninstall" data-id="${esc(id)}">${icon("trash", 13)} ${t("manage.uninstallTitle")}</button>`)) : ""}
+    </div>`;
+}
+
 /** Per-game Steam start choice: account to sign in and offline mode. */
 function steamLaunchGroup(steamId: string): string {
   if (!IS_WINDOWS) return "";
@@ -947,6 +983,9 @@ export function renderDrawerManage(s: EpicSummary): string {
   const source = sourceOfKey(s.appName);
   if (source === "amazon") {
     return amazonManageBody(s);
+  }
+  if (source === "itch") {
+    return itchManageBody(s);
   }
   // Companion games are managed by their own client: this panel only offers the
   // hand-off actions, the folder and the playtime the service reports.

@@ -313,9 +313,9 @@ function totalSteamGames(): number {
 }
 
 /** Every storefront the profile shows. */
-export type StoreKind = "epic" | "gog" | "steam" | "amazon" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "custom";
+export type StoreKind = "epic" | "gog" | "steam" | "amazon" | "itch" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "custom";
 
-export const ALL_PROFILE_STORES: StoreKind[] = ["epic", "gog", "steam", "amazon", "xbox", "battlenet", "ubisoft", "ea", "riot", "custom"];
+export const ALL_PROFILE_STORES: StoreKind[] = ["epic", "gog", "steam", "amazon", "itch", "xbox", "battlenet", "ubisoft", "ea", "riot", "custom"];
 
 /** One selectable account in the profile header. */
 export interface ProfileAccount {
@@ -338,6 +338,7 @@ const STORE_CODES: Record<StoreKind, string> = {
   gog: "GOG",
   steam: "STEAM",
   amazon: "AMZN",
+  itch: "ITCH",
   xbox: "XBOX",
   battlenet: "BNET",
   ubisoft: "UBI",
@@ -760,6 +761,8 @@ export function overviewStores(): StoreKind[] {
       if (steamConnected()) out.push(id);
     } else if (id === "amazon") {
       if (S.amazonStatus?.logged_in || S.amazonSummaries.length > 0) out.push(id);
+    } else if (id === "itch") {
+      if (S.itchStatus?.loggedIn || S.itchSummaries.length > 0) out.push(id);
     } else if (id === "custom") {
       if (S.customSummaries.length > 0) out.push(id);
     } else if (linkedCompanion.has(id) || libraryCount(id) > 0) {
@@ -907,6 +910,11 @@ export function libraryCount(scope: "all" | StoreKind): number {
     for (const g of S.amazonSummaries) if (!S.hiddenGames.has(g.key)) n++;
     return n;
   }
+  if (scope === "itch") {
+    let n = 0;
+    for (const g of S.itchSummaries) if (!S.hiddenGames.has(g.key)) n++;
+    return n;
+  }
   if (scope === "custom") {
     let n = 0;
     for (const g of S.customSummaries) if (!S.hiddenGames.has(g.key)) n++;
@@ -919,7 +927,7 @@ export function libraryCount(scope: "all" | StoreKind): number {
     }
     return n;
   }
-  return totalEpicGames() + totalSteamGames() + libraryCount("gog") + libraryCount("amazon") + libraryCount("xbox") + libraryCount("battlenet") + libraryCount("ubisoft") + libraryCount("ea") + libraryCount("riot") + libraryCount("custom");
+  return totalEpicGames() + totalSteamGames() + libraryCount("gog") + libraryCount("amazon") + libraryCount("itch") + libraryCount("xbox") + libraryCount("battlenet") + libraryCount("ubisoft") + libraryCount("ea") + libraryCount("riot") + libraryCount("custom");
 }
 
 /**

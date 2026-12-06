@@ -17,7 +17,7 @@ import { esc } from "../../core/utils";
 import type { EpicSummary } from "../../epic";
 import { t } from "../../i18n";
 
-const STORE_ORDER: readonly GameSource[] = ["epic", "gog", "amazon", "steam", "xbox", "battlenet", "ubisoft", "ea", "riot", "custom"];
+const STORE_ORDER: readonly GameSource[] = ["epic", "gog", "amazon", "itch", "steam", "xbox", "battlenet", "ubisoft", "ea", "riot", "custom"];
 
 /** Stable signature fragment for the visible-library cache. */
 export function enabledStoreKey(): string {
@@ -37,6 +37,8 @@ function storeIsAvailable(id: GameSource): boolean {
       return Boolean(S.gogAccount) || S.gogSummaries.length > 0;
     case "amazon":
       return Boolean(S.amazonStatus?.logged_in) || S.amazonSummaries.length > 0;
+    case "itch":
+      return Boolean(S.itchAccount) || S.itchSummaries.length > 0;
     case "steam":
       return (
         S.steamSummaries.length > 0 ||
@@ -65,6 +67,7 @@ function storeName(id: GameSource, short: boolean): string {
     case "epic": return short ? "Epic" : t("source.epic");
     case "gog": return t("source.gog");
     case "amazon": return "Amazon Games";
+    case "itch": return "itch.io";
     case "steam": return t("source.steam");
     case "ea": return "EA App";
     case "ubisoft": return "Ubisoft Connect";
@@ -84,6 +87,7 @@ export function storeShortName(id: GameSource): string {
     case "epic": return "Epic";
     case "gog": return t("source.gog");
     case "amazon": return "Amazon";
+    case "itch": return "itch.io";
     case "steam": return t("source.steam");
     case "ea": return "EA";
     case "ubisoft": return "Ubisoft";

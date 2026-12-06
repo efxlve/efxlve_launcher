@@ -37,6 +37,7 @@ mod notes;
 mod net_diag;
 mod igdb;
 mod image_cache;
+mod itch;
 mod keep_awake;
 mod perf;
 mod pc_check;
@@ -407,6 +408,9 @@ pub struct EpicSettings {
     /// Base folder for Amazon Games installs (empty = Nile's default).
     #[serde(default)]
     pub amazon_install_dir: Option<String>,
+    /// Base folder for itch.io installs (empty = `<home>/Games/itch.io`).
+    #[serde(default)]
+    pub itch_install_dir: Option<String>,
     /// Linux/macOS compatibility manager: the runner used for new launches.
     #[serde(default)]
     pub compat_runner: Option<String>,
@@ -2151,6 +2155,7 @@ fn main() {
                 recovery,
                 prompt: recovery && early_crash,
             });
+            app.manage(itch::daemon::ItchState::default());
             // A window whose webview cannot start used to die silently and take
             // the whole interface with it; create the main one here. The overlay
             // panel is built lazily: a hidden WebView2 renderer is a whole
@@ -2901,6 +2906,22 @@ fn main() {
             nile::amazon_get_install_dir,
             nile::amazon_set_install_dir,
             nile::amazon_default_install_dir,
+            itch::itch_status,
+            itch::itch_login_api_key,
+            itch::itch_logout,
+            itch::itch_library,
+            itch::itch_cached_library,
+            itch::itch_butler_version,
+            itch::itch_get_install_dir,
+            itch::itch_set_install_dir,
+            itch::itch_default_install_dir,
+            itch::itch_install,
+            itch::itch_update,
+            itch::itch_uninstall,
+            itch::itch_cancel,
+            itch::itch_check_updates,
+            itch::itch_launch,
+            itch::itch_stop,
             cloud_backup::commands::cloud_backup_get_settings,
             cloud_backup::commands::cloud_backup_save_settings,
             cloud_backup::commands::cloud_backup_test_connection,

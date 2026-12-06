@@ -6,7 +6,7 @@
 
 **All your games. One launcher.**
 
-Epic Games, GOG, Amazon Games, Steam, Xbox, EA, Ubisoft, Battle.net and Riot — in one fast, quiet library.
+Epic Games, GOG, Amazon Games, itch.io, Steam, Xbox, EA, Ubisoft, Battle.net and Riot - in one fast, quiet library.
 
 [![Windows, Linux and macOS](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-222)](#download)
 [![Latest release](https://img.shields.io/github/v/release/efxlve/efxlve_launcher?label=version&color=222)](https://github.com/efxlve/efxlve_launcher/releases/latest)
@@ -78,7 +78,7 @@ If the hashes differ, delete the file and download it again.
   <img src="./docs/screenshots/web/library.jpg" alt="Efxlve Launcher unified library" />
 </p>
 
-Your Epic, GOG, Amazon, Steam, Xbox, EA, Ubisoft, Battle.net and Riot games share one responsive cover grid. Sort by title, franchise, release year, playtime, review score or completion time. Filter by status, genre, size, rating or studio. Jump to a letter with the alphabet rail. Rename a game, hide it, favourite it, or sort it into a collection without touching a single store file.
+Your Epic, GOG, Amazon, itch.io, Steam, Xbox, EA, Ubisoft, Battle.net and Riot games share one responsive cover grid. Sort by title, franchise, release year, playtime, review score or completion time. Filter by status, genre, size, rating or studio. Jump to a letter with the alphabet rail. Rename a game, hide it, favourite it, or sort it into a collection without touching a single store file.
 
 The library paints from local disk first, so it is there before the network wakes up. Store sync happens quietly in the background.
 
@@ -114,7 +114,7 @@ The profile shows what you actually played: a 14-day activity graph, a weekly re
 
 **Cloud saves, without a subscription.** Back up locally, to a folder that OneDrive/Dropbox/NAS already syncs, to Google Drive, to WebDAV, or through rclone (S3, Backblaze B2, Mega, pCloud and many more). A bundled Ludusavi index finds save folders for more than 11,000 titles. Restores show what is inside the archive first, refuse while the game is running or the local saves changed, and keep a snapshot so a wrong restore can be undone.
 
-**Your accounts stay yours.** Connect several Epic, GOG, Steam and Amazon accounts and switch in one click. Passwords are never stored; session keys are sealed with Windows DPAPI for the current Windows user. On Linux and macOS the session files stay in the launcher's user-only data folder. The launcher never sees your store password.
+**Your accounts stay yours.** Connect several Epic, GOG, Steam, Amazon and itch.io accounts and switch in one click. Passwords are never stored; session keys are sealed with Windows DPAPI for the current Windows user. On Linux and macOS the session files stay in the launcher's user-only data folder. The launcher never sees your store password.
 
 | Accounts | Cloud saves |
 |:--:|:--:|
@@ -187,6 +187,7 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 | Epic Games | Yes | Yes | Yes | Yes | Yes | Yes | Yes (launcher) |
 | GOG | Yes | Yes | Yes | Yes | Yes | Yes | Yes (launcher) |
 | Amazon Games | Yes | Yes | Yes | Yes | No feed | Local | No store cloud |
+| itch.io | Yes | Yes | Yes | Yes | No feed | Local | No store cloud |
 | Steam | Yes | Through Steam | Through Steam | Yes | Yes | Yes | Through Steam |
 | Xbox | Yes | Through Xbox | Through Xbox | Yes | Yes | Yes | Through Xbox |
 | EA | Yes | Through EA App / experimental direct | Through EA App / experimental direct | Yes | Yes | Yes | Through EA App |
@@ -246,7 +247,7 @@ Technical documents:
 
 Efxlve Launcher exists because a lot of open-source people shared their work. The in-app legal notice (Settings → About) carries the trademark and data-source details.
 
-**Store backends:** [legendary](https://github.com/legendary-gl/legendary) (Epic), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) (GOG), [Nile](https://github.com/imLinguin/nile) (Amazon), [Comet](https://github.com/imLinguin/comet) (GOG Galaxy achievements), [xtool](https://github.com/Razor12911/xtool) (optional archive precompressor), [SteamGridDB](https://www.steamgriddb.com/) (cover art).
+**Store backends:** [legendary](https://github.com/legendary-gl/legendary) (Epic), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) (GOG), [Nile](https://github.com/imLinguin/nile) (Amazon), [butler](https://github.com/itchio/butler) (itch.io), [Comet](https://github.com/imLinguin/comet) (GOG Galaxy achievements), [xtool](https://github.com/Razor12911/xtool) (optional archive precompressor), [SteamGridDB](https://www.steamgriddb.com/) (cover art).
 
 **Inspiration and interface:** [Hydra Launcher](https://github.com/hydralauncher/hydra), [Heroic Games Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher), [Playnite](https://github.com/JosefNemec/Playnite), [steam-case-covers](https://github.com/diegobergonsi/steam-case-covers).
 

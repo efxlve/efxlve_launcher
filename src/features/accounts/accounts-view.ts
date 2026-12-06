@@ -17,6 +17,7 @@ import { t } from "../../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
 import { amazonDownloadActive } from "../auth/amazon-auth-actions";
+import { itchDownloadActive } from "../auth/itch-auth-actions";
 import { storeLogo } from "../store/store-logos";
 import { xboxServiceNotice } from "./xbox-service-notice";
 
@@ -130,6 +131,19 @@ const CAPS: Record<string, Cap[]> = {
     // Nile ships no achievement feed and Amazon has no cloud saves; the
     // launcher records playtime locally and backs saves up from the manage
     // panel instead.
+    { key: "achievements", state: "no" },
+    { key: "playtime", state: "local" },
+    { key: "cloud", state: "no" },
+    { key: "store", state: "yes" },
+    { key: "screenshots", state: "hotkey" },
+  ],
+  itch: [
+    { key: "library", state: "yes" },
+    { key: "install", state: "yes" },
+    { key: "uninstall", state: "yes" },
+    { key: "launch", state: "yes" },
+    // itch.io has no first-party achievements or cloud saves. Playtime is
+    // recorded by the launcher (butlerd also keeps its own cave total).
     { key: "achievements", state: "no" },
     { key: "playtime", state: "local" },
     { key: "cloud", state: "no" },
@@ -560,6 +574,72 @@ function amazonCard(): string {
     </section>`;
 }
 
+/** API-key sign-in for itch.io. OAuth needs a registered launcher app. */
+function itchSignInBlock(): string {
+  return `
+    <div class="acc-signin">
+      <div class="acc-actions">
+        <button class="btn primary" data-act="itch-open-keys">${icon("external", 14)} ${t("itch.openApiKeys")}</button>
+      </div>
+      <div class="auth-code">
+        <input id="itch-api-key" type="password" class="input" placeholder="${t("itch.apiKeyPlaceholder")}" autocomplete="off" spellcheck="false" />
+        <button class="btn primary" data-act="itch-do-login" ${S.itchBusy ? "disabled" : ""}>${S.itchBusy ? t("itch.connecting") : t("itch.connect")}</button>
+      </div>
+      <p class="acc-hint">${t("itch.apiKeyHint")}</p>
+    </div>`;
+}
+
+/** Signed-in itch.io block: profile, library count, refresh and sign-out. */
+function itchConnectedBlock(): string {
+  const user = S.itchStatus?.user;
+  const name = S.itchAccount || user?.displayName || user?.username || "itch.io";
+  const face = user?.coverUrl
+    ? `<img src="${esc(user.coverUrl)}" alt="" />`
+    : esc((name.trim()[0] || "i").toUpperCase());
+  const locked = itchDownloadActive();
+  return `
+    <div class="list acc-accounts">
+      <div class="row">
+        <span class="settings-avatar">${face}</span>
+        <div class="row-main">
+          <div class="row-title">${esc(name)}</div>
+          <div class="row-meta">${S.itchGames.length} ${t("settings.accountTotalGames")}</div>
+        </div>
+        <div class="row-actions"><span class="chip ok">${t("settings.accountActiveBadge")}</span></div>
+      </div>
+    </div>
+    <div class="acc-actions">
+      <button class="btn ghost small" data-act="itch-refresh" ${S.itchBusy ? "disabled" : ""}>${icon("refresh", 13)} ${t("itch.refresh")}</button>
+      <span class="acc-spacer"></span>
+      <button class="btn ghost danger small" data-act="itch-logout" ${S.itchBusy || locked ? "disabled" : ""}>${t("itch.logout")}</button>
+    </div>`;
+}
+
+function itchCard(): string {
+  const connected = Boolean(S.itchStatus?.loggedIn);
+  const name = S.itchAccount || S.itchStatus?.user?.displayName || S.itchStatus?.user?.username || "itch.io";
+  const status = S.itchBusy
+    ? `<span class="chip">${t("auth.syncingTitle")}</span>`
+    : connected
+      ? `<span class="chip ok">${t("accounts.connected")}</span>`
+      : `<span class="chip">${t("accounts.notConnected")}</span>`;
+  const body = connected
+    ? itchConnectedBlock()
+    : `<p class="acc-lead">${t("accounts.itchDesc")}</p>${itchSignInBlock()}`;
+  return `
+    <section class="card acc-card">
+      <div class="acc-card-head">
+        <span class="acc-store-mark">${storeLogo("itch")}</span>
+        <div class="row-main">
+          <div class="acc-store-name">itch.io</div>
+          <div class="row-meta">${connected ? esc(name) : t("accounts.itchShort")}</div>
+        </div>
+        ${status}
+      </div>
+      <div class="acc-card-body">${body}${supportDetails("itch")}</div>
+    </section>`;
+}
+
 /** Small section caption: keeps "account" and "client" visually separate. */
 function steamSectionHead(title: string, chip = ""): string {
   return `<div class="acc-section-head"><h3 class="section-title acc-section-title">${esc(title)}</h3>${chip}</div>`;
@@ -859,6 +939,7 @@ function accountCards(): string {
     ${epicCard()}
     ${gogCard()}
     ${amazonCard()}
+    ${itchCard()}
     ${groupTitle("accounts.groupClients")}
     ${infoBox("accounts.clientInfo")}
     ${steamCard()}

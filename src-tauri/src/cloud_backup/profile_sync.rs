@@ -166,6 +166,7 @@ fn is_machine_path_key(key: &str) -> bool {
         "install_dir"
             | "gog_install_dir"
             | "amazon_install_dir"
+            | "itch_install_dir"
             | "compat_runner_path"
             | "screenshot_dir"
             | "screenshot_extra_roots"

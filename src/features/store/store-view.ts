@@ -256,7 +256,7 @@ export function paintStoreLoadingScreen(host: HTMLElement): void {
 }
 
 /** Storefronts that can live in the embedded store webview, in menu order. */
-export type StoreId = "epic" | "gog" | "steam" | "battlenet" | "ubisoft" | "ea" | "xbox" | "luna";
+export type StoreId = "epic" | "gog" | "steam" | "itch" | "battlenet" | "ubisoft" | "ea" | "xbox" | "luna";
 
 /** A storefront the user added; its URL lives in localStorage, not in the bundle. */
 export interface CustomStore {
@@ -298,6 +298,7 @@ export const STORE_LABELS: Record<StoreId, string> = {
   epic: "Epic Games",
   gog: "GOG",
   steam: "Steam",
+  itch: "itch.io",
   battlenet: "Battle.net",
   ubisoft: "Ubisoft Connect",
   ea: "EA App",
@@ -306,7 +307,7 @@ export const STORE_LABELS: Record<StoreId, string> = {
 };
 
 /** Storefronts shown in the Stores header. */
-export const DEFAULT_HEADER_STORES: StoreId[] = ["epic", "gog", "steam", "xbox", "battlenet", "ubisoft", "ea", "luna"];
+export const DEFAULT_HEADER_STORES: StoreId[] = ["epic", "gog", "steam", "itch", "xbox", "battlenet", "ubisoft", "ea", "luna"];
 
 /**
  * User-added storefronts, oldest first. A record that no longer matches the
@@ -555,6 +556,7 @@ export function removeCustomStore(id: string): boolean {
 
 export const GOG_STORE_URL = "https://www.gog.com/";
 export const STEAM_STORE_URL = "https://store.steampowered.com/";
+export const ITCH_STORE_URL = "https://itch.io/";
 
 export const BATTLENET_ACCOUNT_URL = "https://account.battle.net/";
 export const BATTLENET_STORE_URL = "https://shop.battle.net/";
@@ -575,6 +577,7 @@ const STORE_URLS: Record<StoreId, string> = {
   epic: EPIC_STORE_URL,
   gog: GOG_STORE_URL,
   steam: STEAM_STORE_URL,
+  itch: ITCH_STORE_URL,
   battlenet: BATTLENET_STORE_URL,
   ubisoft: UBISOFT_STORE_URL,
   ea: EA_STORE_URL,
@@ -589,6 +592,7 @@ export function storeIdForUrl(url: string): string {
   if (custom) return custom.id;
   if (lower.includes("gog.com")) return "gog";
   if (lower.includes("steampowered.com")) return "steam";
+  if (lower.includes("itch.io")) return "itch";
   if (lower.includes("battle.net")) return "battlenet";
   if (lower.includes("ubisoft.com") || lower.includes("ubi.com")) return "ubisoft";
   if (lower.includes("ea.com")) return "ea";

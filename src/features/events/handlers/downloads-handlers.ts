@@ -35,6 +35,7 @@ import {
 import { removeGogQueuedInstall } from "../../downloads/gog-queue";
 import { removeAmazonQueuedInstall, amazonQueuedInstalls } from "../../downloads/amazon-queue";
 import { amazonSetInstallDir, nileClearResumable } from "../../../nile";
+import { itchSetInstallDir } from "../../../itch";
 import {
   browseInstallDir,
   closeInstallDialog,
@@ -452,6 +453,37 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
         try {
           await amazonSetInstallDir(chosen);
           S.amazonInstallDir = chosen;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        } catch (e) {
+          toast(String(e), "err");
+        }
+      })();
+      return true;
+
+    case "itch-save-install-dir": {
+      const input = document.getElementById("itch-install-dir") as HTMLInputElement | null;
+      const value = input?.value?.trim() ?? "";
+      itchSetInstallDir(value)
+        .then(() => {
+          S.itchInstallDir = value;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        })
+        .catch((e: unknown) => toast(String(e), "err"));
+      return true;
+    }
+
+    case "dl-pick-itch-install-dir":
+      void (async () => {
+        const input = document.getElementById("itch-install-dir") as HTMLInputElement | null;
+        const current = input?.value?.trim() || S.itchInstallDir || S.itchDefaultDir || null;
+        const chosen = await epicSelectFolderDialog(current, i18nT("move.pickerTitle")).catch(() => null);
+        if (!chosen) return;
+        if (input) input.value = chosen;
+        try {
+          await itchSetInstallDir(chosen);
+          S.itchInstallDir = chosen;
           toast(i18nT("dl.installDirSaved"), "ok");
           render();
         } catch (e) {

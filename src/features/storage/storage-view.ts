@@ -86,6 +86,7 @@ function collectInstalled(): StorageGame[] {
   for (const s of S.epicSummaries) if (s.installed) push(s.appName, s.title, s.installPath, s.installSize);
   for (const g of S.gogSummaries) if (g.installed) push(g.key, g.title, g.installPath, g.installSize);
   for (const g of S.amazonSummaries) if (g.installed) push(g.key, g.title, g.installPath, g.installSize);
+  for (const g of S.itchSummaries) if (g.installed) push(g.key, g.title, g.installPath, g.installSize);
   for (const g of S.steamSummaries) if (g.installed) push(g.key, g.title, g.installPath, g.installSize);
   for (const g of S.companionSummaries) if (g.installed) push(g.key, g.title, g.installPath, g.installSize);
   return out;

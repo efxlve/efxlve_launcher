@@ -132,7 +132,7 @@ games that have no stored answer in a quiet background pass
 - Supports Xbox, DualSense, Switch and generic DirectInput controllers through the standard Web Gamepad API; the glyphs follow the detected family, and haptics use `vibrationActuator` when the browser exposes it.
 
 ### 3.3 Embedded Child Webviews (Multi-Storefront)
-- 8 embedded store views: Epic Games, GOG.COM, Steam, Xbox (PC-filtered), Battle.net, Ubisoft, EA, and Amazon Games (Luna claims).
+- 9 embedded store views: Epic Games, GOG.COM, Steam, itch.io, Xbox (PC-filtered), Battle.net, Ubisoft, EA, and Amazon Games (Luna claims).
 - Built via Tauri's native `WebviewBuilder::new(...)` using the `unstable` feature flag and `window.add_child`.
 - OS resize synchronization is managed through the native Windows `tauri::WindowEvent::Resized` event hook to eliminate black borders during window snapping or maximizing.
 - **Rule:** Never pass `additional_browser_args` to `WebviewBuilder`, as it silently breaks child webview rendering in WebView2.
@@ -172,7 +172,14 @@ games that have no stored answer in a quiet background pass
 - The tab is optional. `EpicSettings.exophase_enabled` controls whether Profile > Exophase is offered; an absent value keeps it visible for older settings. The connect screen and the Settings row carry the switch, and turning it off only hides the tab: the username and the disk cache stay for when it is turned back on.
 - The feature is read-only and unaffiliated with Exophase; the tab carries the third-party note. It never writes to Exophase, and the site's own gamercards are not embedded.
 
-### 3.9 EA companion: account, content and direct launch
+### 3.9 itch.io (butlerd)
+
+- `src-tauri/src/itch/` owns the official `butler` binary. It is downloaded on demand from `broth.itch.zone` into `<app_data>/bin/butler` and started as `butler daemon --json --transport stdio --dbpath <app_data>/itch/butler.db`. The stdio transport carries newline-delimited JSON-RPC 2.0 and needs no TCP port or `Meta.Authenticate`.
+- butlerd keeps the login and the install ("cave") records in its SQLite database. The launcher stores only the itch.io profile id and a public user snapshot in `<app_data>/itch/account.json`.
+- `Fetch.ProfileOwnedKeys` is the player library; `Fetch.Caves` merges the installed path, size, upload channel and cave id into the cached `itch::<game id>` records. `Install.Queue` + `Install.Perform` run an install or update and emit `Progress` notifications, mapped to the `itch-progress` event. `Launch.GetTargets` resolves the native executable and the launcher starts it as a child, so the existing running overlay and playtime store work.
+- The Accounts page carries the API-key login and profile card, the Stores bar carries the itch.io page, and the library filter, storage manager and profile store scope treat `itch` as a first-class source.
+
+### 3.10 EA companion: account, content and direct launch
 - `src-tauri/src/companion/ea*.rs` owns the EA App path. Linking opens `accounts.ea.com/connect/auth` in a child webview with the EA client's PKCE flow (`JUNO_PC_CLIENT`, hardware `pc_sign`), catches the `qrc:///html/login_successful.html` redirect, exchanges the code at `accounts.ea.com/connect/token` and seals the tokens with DPAPI in `ea_session.bin`. The owned catalog comes from the `service-aggregation-layer.juno.ea.com/graphql` queries (`ownedGameProducts`, `legacyOffers`, playtime, achievements).
 - The EA App is not needed to download a supported title. `ea_content.rs` asks the same content service for `availableBuilds` and `downloadUrl`, reads the remote ZIP central directory with range requests and streams only the missing entries. Entries are CRC-checked, interrupted transfers resume from verified files, and the optional `syncUrl` ZIP updates a matching install without the whole package. `ea_install.rs` selects the install, update or repair touchup from `__Installer/installerdata.xml` and registers the copy; a pre-DiP package with an `<executable>` block uses the same path.
 - A direct launch starts the game with the EA App's environment and an in-process LSX server on port 3216 that answers the challenge, config, profile, game-info, entitlement and presence calls. `ea_machine.rs` derives the license machine hash from the board, BIOS, volume, GPU and CPU; `ea_lsx.rs` serves the session; modern titles get their signed `.dlf` from EA's license service. `ea_direct.rs` hands the launch back to the EA App when the title needs EAAC or OOA activation.
