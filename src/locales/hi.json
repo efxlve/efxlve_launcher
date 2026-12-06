@@ -4727,8 +4727,8 @@
   "accounts.itchDesc": "itch.io games, managed through itch's official butler daemon.",
   "accounts.itchShort": "Indie games, tools and game-jam builds from itch.io.",
   "accounts.note.itch": "itch.io has no cloud saves or achievements. The launcher records playtime and can back up the game folder.",
-  "itch.openApiKeys": "Open itch.io API keys",
-  "itch.apiKeyPlaceholder": "Paste your itch.io API key",
+  "itch.openApiKeys": "Get API key",
+  "itch.apiKeyPlaceholder": "Paste your API key",
   "itch.apiKeyHint": "Create a key on itch.io, paste it here, and the launcher keeps the session in its local butler database.",
   "itch.apiKeyRequired": "Paste an itch.io API key first.",
   "itch.connect": "Connect",
@@ -4761,5 +4761,11 @@
   "itch.importNone": "No new itch.io install was found.",
   "itch.repair": "Repair",
   "itch.repairDesc": "Re-download and replace missing or corrupted files.",
-  "itch.repairDone": "itch.io install repaired."
+  "itch.repairDone": "itch.io install repaired.",
+  "itch.guideStep1Title": "Open the key page",
+  "itch.guideStep1Desc": "Use the button above.",
+  "itch.guideStep2Title": "Create a key",
+  "itch.guideStep2Desc": "Name it anything and copy the key.",
+  "itch.guideStep3Title": "Paste it here",
+  "itch.guideStep3Desc": "The launcher keeps the session locally."
 }

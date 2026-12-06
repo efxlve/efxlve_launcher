@@ -4727,8 +4727,8 @@
   "accounts.itchDesc": "itch.io oyunları, itch.io'nun resmi butler servisi üzerinden yönetilir.",
   "accounts.itchShort": "itch.io'dan bağımsız oyunlar, araçlar ve game jam sürümleri.",
   "accounts.note.itch": "itch.io'da bulut kayıt veya başarım yoktur. Launcher oynama süresini kaydeder ve oyun klasörünü yedekleyebilir.",
-  "itch.openApiKeys": "itch.io API anahtarlarını aç",
-  "itch.apiKeyPlaceholder": "itch.io API anahtarını yapıştır",
+  "itch.openApiKeys": "API anahtarı al",
+  "itch.apiKeyPlaceholder": "API anahtarını yapıştır",
   "itch.apiKeyHint": "itch.io'da bir anahtar oluşturup buraya yapıştır; oturum yerel butler veritabanında saklanır.",
   "itch.apiKeyRequired": "Önce bir itch.io API anahtarı yapıştır.",
   "itch.connect": "Bağlan",
@@ -4761,5 +4761,11 @@
   "itch.importNone": "Yeni bir itch.io kurulumu bulunamadı.",
   "itch.repair": "Onar",
   "itch.repairDesc": "Eksik veya bozuk dosyaları yeniden indirip değiştirir.",
-  "itch.repairDone": "itch.io kurulumu onarıldı."
+  "itch.repairDone": "itch.io kurulumu onarıldı.",
+  "itch.guideStep1Title": "Anahtar sayfasını aç",
+  "itch.guideStep1Desc": "Yukarıdaki butonu kullan.",
+  "itch.guideStep2Title": "Bir anahtar oluştur",
+  "itch.guideStep2Desc": "İstediğin adı ver ve anahtarı kopyala.",
+  "itch.guideStep3Title": "Buraya yapıştır",
+  "itch.guideStep3Desc": "Launcher oturumu yerel olarak saklar."
 }

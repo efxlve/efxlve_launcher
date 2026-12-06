@@ -583,9 +583,14 @@ function itchSignInBlock(): string {
       </div>
       <div class="auth-code">
         <input id="itch-api-key" type="password" class="input" placeholder="${t("itch.apiKeyPlaceholder")}" autocomplete="off" spellcheck="false" />
-        <button class="btn primary" data-act="itch-do-login" ${S.itchBusy ? "disabled" : ""}>${S.itchBusy ? t("itch.connecting") : t("itch.connect")}</button>
+        <button class="btn ghost" data-act="itch-paste" title="${t("auth.pasteBtn")}">${icon("copy", 14)} ${t("auth.pasteBtn")}</button>
+        <button class="btn primary icon-only" data-act="itch-do-login" ${S.itchBusy ? "disabled" : ""} title="${t("auth.submitCode")}">${icon("arrow-right", 15)}</button>
       </div>
-      <p class="acc-hint">${t("itch.apiKeyHint")}</p>
+      <ol class="auth-guide">
+        <li><strong>${t("itch.guideStep1Title")}</strong> ${t("itch.guideStep1Desc")}</li>
+        <li><strong>${t("itch.guideStep2Title")}</strong> ${t("itch.guideStep2Desc")}</li>
+        <li><strong>${t("itch.guideStep3Title")}</strong> ${t("itch.guideStep3Desc")}</li>
+      </ol>
     </div>`;
 }
 
@@ -593,24 +598,23 @@ function itchSignInBlock(): string {
 function itchConnectedBlock(): string {
   const user = S.itchStatus?.user;
   const name = S.itchAccount || user?.displayName || user?.username || "itch.io";
-  const face = user?.coverUrl
-    ? `<img src="${esc(user.coverUrl)}" alt="" />`
-    : esc((name.trim()[0] || "i").toUpperCase());
   const locked = itchDownloadActive();
   return `
     <div class="list acc-accounts">
       <div class="row">
-        <span class="settings-avatar">${face}</span>
+        ${avatar(user?.coverUrl ?? null, name)}
         <div class="row-main">
           <div class="row-title">${esc(name)}</div>
           <div class="row-meta">${S.itchGames.length} ${t("settings.accountTotalGames")}</div>
         </div>
-        <div class="row-actions"><span class="chip ok">${t("settings.accountActiveBadge")}</span></div>
+        <div class="row-actions">
+          <button class="icon-btn" data-act="itch-import" title="${esc(t("itch.importTitle"))}" aria-label="${esc(t("itch.importTitle"))}" ${S.itchBusy || locked ? "disabled" : ""}>${icon("folder", 15)}</button>
+          <span class="chip ok">${t("settings.accountActiveBadge")}</span>
+        </div>
       </div>
     </div>
     <div class="acc-actions">
       <button class="btn ghost small" data-act="itch-refresh" ${S.itchBusy ? "disabled" : ""}>${icon("refresh", 13)} ${t("itch.refresh")}</button>
-      <button class="btn ghost small" data-act="itch-import" ${S.itchBusy || locked ? "disabled" : ""}>${icon("folder", 13)} ${t("itch.import")}</button>
       <span class="acc-spacer"></span>
       <button class="btn ghost danger small" data-act="itch-logout" ${S.itchBusy || locked ? "disabled" : ""}>${t("itch.logout")}</button>
     </div>`;

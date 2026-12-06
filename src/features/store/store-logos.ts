@@ -9,6 +9,7 @@
 import epic from "../../assets/stores/epic.png";
 import gog from "../../assets/stores/gog.png";
 import steam from "../../assets/stores/steam.png";
+import itch from "../../assets/stores/itch.svg";
 import ea from "../../assets/stores/ea.png";
 import ubisoft from "../../assets/stores/ubisoft.png";
 import xbox from "../../assets/stores/xbox.png";
@@ -25,7 +26,7 @@ export const STORE_LOGOS: Record<StoreId, string> = {
   epic,
   gog,
   steam,
-  itch: "",
+  itch,
   battlenet,
   ubisoft,
   ea,

@@ -1,6 +1,6 @@
 # Store logos
 
-One 64×64 PNG per embedded storefront, shown next to the store name on the
+One 64×64 mark (PNG, or the official SVG when the source publishes one) per embedded storefront, shown next to the store name on the
 Accounts and Integrations cards and in the Stores header tabs so the player can
 identify the store at a glance. They are never used as decoration.
 
@@ -24,6 +24,7 @@ used.
 | Epic Games | Simple Icons `epicgames` (official mark) | `epic.png` |
 | GOG | `store-static-modular.gog-statics.com/en/assets/favicons/apple-touch-icon-180x180.png`, first letter of the wordmark | `gog.png` |
 | Steam | Simple Icons `steam` (crank) | `steam.png` |
+| itch.io | Simple Icons `itchdotio` (official mark) | `itch.svg` |
 | Xbox | `www.xbox.com/favicon-512.png` | `xbox.png` |
 | Battle.net | `shop.battle.net/static/favicon-192x192.png` | `battlenet.png` |
 | Ubisoft | `store.ubisoft.com/.../images/favicon-96x96.png` (whitened, see below) | `ubisoft.png` |
