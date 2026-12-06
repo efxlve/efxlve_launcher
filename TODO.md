@@ -14,6 +14,13 @@ Open work only. Delete the item when it lands.
   `Install.Locations.Scan`; it still needs a pass with a real receipt folder.
 - Prerequisite-heavy titles use the direct executable path. butlerd's `Launch`
   (prerequisites and manifest actions) is not wired.
+- Linux/macOS: a target that reports a `wine` runner is still started directly;
+  route it through `src-tauri/src/compat/` before the port is called ready.
+- Non-game itch.io products (assets, soundtracks, tools) are filtered out of the
+  library. Add a category view if players want them.
+- butler is pinned to 15.32.0 and has no user-visible update action yet. Add a
+  Settings action that stops the daemon, clears the version marker and
+  re-downloads the pinned release when it is bumped.
 
 ## EA direct launch and content
 
