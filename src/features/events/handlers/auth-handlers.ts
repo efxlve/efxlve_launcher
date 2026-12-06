@@ -69,10 +69,11 @@ import { t as i18nT } from "../../../i18n";
 import { S } from "../../../core/state";
 import { gogDetectGalaxyGames, gogSyncGalaxyInstalled } from "../../../gog";
 import { render } from "../../../core/render";
-import { pushNavHistory } from "../../../core/nav";
+import { pushNavHistory, updateBadge } from "../../../core/nav";
 import { setView } from "../../store/store-view";
 import { loadSteamLibrary } from "../../library/steam-library";
 import { loadCompanionLibrary } from "../../library/companion-library";
+import { removeItchQueuedId } from "../../../core/itch-queue";
 
 export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: string): boolean {
   if (!act) return false;
@@ -272,6 +273,14 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
 
     case "itch-cancel":
       void cancelItchInstall();
+      return true;
+
+    case "itch-queue-remove":
+      if (id) {
+        removeItchQueuedId(Number(id));
+        updateBadge("progress");
+        render();
+      }
       return true;
 
     case "amazon-install":

@@ -922,6 +922,7 @@ function amazonManageBody(s: EpicSummary): string {
  */
 function itchManageBody(s: EpicSummary): string {
   const id = s.appName.slice(6);
+  const running = S.runningGames.has(s.appName);
   const pt = S.playtimeMap.get(s.appName);
   const playtime = playtimeTotalLabel(s.appName, s.title);
   const files = s.installed
@@ -929,7 +930,7 @@ function itchManageBody(s: EpicSummary): string {
         t("manage.installLocation"),
         `<span id="manage-install-path" class="mg-path">${esc(s.installPath || t("manage.unspecified"))}</span>`,
         `<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>
-         <button class="btn ghost small" data-act="itch-repair" data-id="${esc(id)}" title="${t("itch.repairDesc")}">${icon("shield", 13)} ${t("itch.repair")}</button>`,
+         <button class="btn ghost small" data-act="itch-repair" data-id="${esc(id)}" title="${t("itch.repairDesc")}" ${running ? "disabled" : ""}>${icon("shield", 13)} ${t("itch.repair")}</button>`,
       )}
       ${installSizeRow(s.installSize, true, s.appName)}`
     : row(
@@ -948,7 +949,7 @@ function itchManageBody(s: EpicSummary): string {
           playtimeBreakdownHtml(s.appName, s.title), "manage-playtime-meta"), t("manage.totalPlaytime"))}
       ${libraryManageGroup(s.appName, s.title)}
       ${s.installed ? dangerGroup(row(t("manage.dangerTitle"), t("itch.uninstallDesc"),
-        `<button class="btn danger small" data-act="itch-uninstall" data-id="${esc(id)}">${icon("trash", 13)} ${t("manage.uninstallTitle")}</button>`)) : ""}
+        `<button class="btn danger small" data-act="itch-uninstall" data-id="${esc(id)}" ${running ? "disabled" : ""}>${icon("trash", 13)} ${t("manage.uninstallTitle")}</button>`)) : ""}
     </div>`;
 }
 

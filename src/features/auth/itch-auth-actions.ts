@@ -14,6 +14,12 @@ import { patchLibraryCardDom, refreshGameActionUi } from "../../core/game-view";
 import { updateBadge } from "../../core/nav";
 import { scheduleRender } from "../../core/render";
 import { openStoreUrl } from "../store/store-view";
+import {
+  clearItchQueue,
+  hasItchQueued,
+  queueItchInstall,
+  shiftItchQueued,
+} from "../../core/itch-queue";
 import { setItchSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -236,6 +242,7 @@ export async function logoutItch(): Promise<void> {
     S.itchStatus = null;
     S.itchGames = [];
     S.itchProgress.clear();
+    clearItchQueue();
     setItchSummaries([]);
     toast(t("itch.loggedOut"), "ok");
   } catch (error) {
@@ -248,19 +255,13 @@ export async function logoutItch(): Promise<void> {
 
 /* ---------- install queue ---------- */
 
-interface QueuedItchInstall {
-  id: number;
-  update: boolean;
-}
-
-const queue: QueuedItchInstall[] = [];
 let activeInstall: number | null = null;
 
 function renderQueue(): void {
   scheduleRender();
 }
 
-async function runInstall(entry: QueuedItchInstall): Promise<void> {
+async function runInstall(entry: { id: number; update: boolean }): Promise<void> {
   const key = itchKey(entry.id);
   S.itchProgress.set(key, {
     id: key,
@@ -306,13 +307,13 @@ async function runInstall(entry: QueuedItchInstall): Promise<void> {
 
 async function runNext(): Promise<void> {
   if (activeInstall !== null) return;
-  while (queue.length > 0) {
-    const entry = queue.shift()!;
-    activeInstall = entry.id;
-    await runInstall(entry);
+  const entry = shiftItchQueued();
+  if (!entry) {
+    renderQueue();
     return;
   }
-  renderQueue();
+  activeInstall = entry.id;
+  await runInstall(entry);
 }
 
 /** Starts one install, or parks it behind the active itch.io transfer. */
@@ -323,7 +324,7 @@ export async function installItchGame(id: number, update = false): Promise<void>
     toast(t("itch.alreadyDownloading"), "");
     return;
   }
-  if (queue.some((entry) => entry.id === id)) {
+  if (hasItchQueued(id)) {
     toast(t("itch.alreadyQueued"), "");
     return;
   }
@@ -339,7 +340,7 @@ export async function installItchGame(id: number, update = false): Promise<void>
     if (!confirmed) return;
   }
   if (activeInstall !== null) {
-    queue.push({ id, update });
+    queueItchInstall(id, update);
     toast(t("itch.queued"), "");
     renderQueue();
     return;

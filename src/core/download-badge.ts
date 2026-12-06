@@ -7,6 +7,7 @@
 
 import { pendingGameUpdates } from "./selectors";
 import { S } from "./state";
+import { itchQueuedCount } from "./itch-queue";
 
 export interface DownloadBadgeCounts {
   /** Downloads currently moving. */
@@ -40,7 +41,7 @@ export function downloadBadgeCounts(scope: "full" | "progress" = "full"): Downlo
   for (const progress of S.itchProgress.values()) if (!progress.done) itch++;
   if (scope === "full" || lastPendingUpdates < 0) lastPendingUpdates = pendingGameUpdates().length;
   const queued = S.dlQueueStatus.queue.length;
-  const downloads = active + queued + steam + itch;
+  const downloads = active + queued + steam + itch + itchQueuedCount();
   return {
     active,
     queued,
