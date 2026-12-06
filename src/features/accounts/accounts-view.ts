@@ -617,7 +617,8 @@ function itchConnectedBlock(): string {
       <button class="btn ghost small" data-act="itch-refresh" ${S.itchBusy ? "disabled" : ""}>${icon("refresh", 13)} ${t("itch.refresh")}</button>
       <span class="acc-spacer"></span>
       <button class="btn ghost danger small" data-act="itch-logout" ${S.itchBusy || locked ? "disabled" : ""}>${t("itch.logout")}</button>
-    </div>`;
+    </div>
+    ${S.itchGames.length === 0 ? `<p class="acc-hint">${t("itch.emptyHint")}</p>` : ""}`;
 }
 
 function itchCard(): string {

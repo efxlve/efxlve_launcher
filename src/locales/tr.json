@@ -4767,5 +4767,6 @@
   "itch.guideStep2Title": "Bir anahtar oluştur",
   "itch.guideStep2Desc": "İstediğin adı ver ve anahtarı kopyala.",
   "itch.guideStep3Title": "Buraya yapıştır",
-  "itch.guideStep3Desc": "Launcher oturumu yerel olarak saklar."
+  "itch.guideStep3Desc": "Launcher oturumu yerel olarak saklar.",
+  "itch.emptyHint": "Satın alınan ve talep edilen oyunlar burada görünür. Ücretsiz oyunlar ve geliştirici yüklemeleri sahiplik kütüphanesine dahil değildir."
 }
