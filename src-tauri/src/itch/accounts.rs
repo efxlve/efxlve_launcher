@@ -437,5 +437,3 @@ mod tests {
         assert_eq!(value["activeProfileId"], 1);
     }
 }
-
-
