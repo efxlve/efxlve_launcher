@@ -13,6 +13,8 @@
 //! from revealing hidden children, and parking hides the widget instead of
 //! feeding negative coordinates into GTK/Wayland.
 
+#[cfg(target_os = "linux")]
+use tauri::Manager;
 #[cfg(not(target_os = "linux"))]
 use tauri::Rect;
 use tauri::{LogicalPosition, LogicalSize, Position, Size, Webview, WebviewBuilder, Window};
@@ -45,11 +47,18 @@ fn logical_bounds(x: f64, y: f64, width: f64, height: f64) -> (i32, i32, i32, i3
 }
 
 /// Wraps a window's primary webview in the Linux `GtkOverlay` during startup so
-/// it does not have to be reparented after the user has started interacting.
+/// it does not have to be reparented after the user has started interacting,
+/// and enables persistent SQLite cookie storage on the shared WebKitGTK context
+/// (wry only configures cookie storage when a custom `data_directory` is set).
 #[cfg(target_os = "linux")]
 pub fn prepare_main(webview: &Webview) {
-    let _ = webview.with_webview(|platform| {
-        linux::ensure_overlay_for_main(&platform.inner());
+    let cookie_dir = webview.app_handle().path().app_data_dir().ok();
+    let _ = webview.with_webview(move |platform| {
+        let main_wv = platform.inner();
+        if let Some(dir) = cookie_dir.as_deref() {
+            linux::enable_persistent_cookies(&main_wv, dir);
+        }
+        linux::ensure_overlay_for_main(&main_wv);
     });
 }
 
@@ -76,20 +85,24 @@ pub async fn add_child(
         .map_err(|_| "@t:store.viewTimeout".to_string())?
         .map_err(|_| "@t:store.viewCreateFailed".to_string())?
         .map_err(|error| error.to_string())?;
-    attach(&child, x, y, width, height, visible);
+    attach_async(&child, x, y, width, height, visible).await;
     Ok(child)
 }
 
-/// Moves a newly created child into the Linux `GtkOverlay` and applies its
-/// initial bounds and visibility. No-op on Windows/macOS unless `visible` is
-/// false (in which case the child is hidden).
-pub fn attach(view: &Webview, x: f64, y: f64, width: f64, height: f64, visible: bool) {
+/// Moves a newly created child into the Linux `GtkOverlay` and waits until the
+/// GTK main thread has applied its initial bounds and visibility.
+async fn attach_async(view: &Webview, x: f64, y: f64, width: f64, height: f64, visible: bool) {
     #[cfg(target_os = "linux")]
     {
         let (rx, ry, rw, rh) = logical_bounds(x, y, width, height);
-        let _ = view.with_webview(move |platform| {
+        let (done_tx, done_rx) = tokio::sync::oneshot::channel::<()>();
+        let dispatched = view.with_webview(move |platform| {
             linux::attach_child(&platform.inner(), rx, ry, rw, rh, visible);
+            let _ = done_tx.send(());
         });
+        if dispatched.is_ok() {
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(2), done_rx).await;
+        }
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -219,8 +232,43 @@ mod linux {
     use gtk::prelude::*;
     use std::cell::RefCell;
     use std::collections::HashMap;
+    use std::path::Path;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     const OVERLAY_NAME: &str = "efxlve-child-overlay";
+
+    /// Guards one-time cookie storage setup on the shared default WebKitGTK context.
+    static COOKIE_STORAGE_SET: AtomicBool = AtomicBool::new(false);
+
+    /// Persists cookies on disk for WebKitGTK's shared default context.
+    ///
+    /// `wry` only calls `set_persistent_storage` when a webview sets a custom
+    /// `data_directory`; without this, logins in embedded stores, Discord and
+    /// Spotify live in memory only and are dropped on every launcher restart.
+    pub fn enable_persistent_cookies(main_wv: &webkit2gtk::WebView, app_data_dir: &Path) {
+        use webkit2gtk::{
+            CookieManagerExt, CookiePersistentStorage, WebViewExt, WebsiteDataManagerExt,
+        };
+
+        if COOKIE_STORAGE_SET.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let Some(data_manager) = WebViewExt::website_data_manager(main_wv) else {
+            return;
+        };
+        if data_manager.is_ephemeral() {
+            return;
+        }
+        let Some(cookie_manager) = data_manager.cookie_manager() else {
+            return;
+        };
+        let _ = std::fs::create_dir_all(app_data_dir);
+        let cookie_file = app_data_dir.join("webkit-cookies.sqlite");
+        cookie_manager.set_persistent_storage(
+            &cookie_file.to_string_lossy(),
+            CookiePersistentStorage::Sqlite,
+        );
+    }
 
     thread_local! {
         /// Desired logical slot rectangle `(x, y, width, height)` per overlay
@@ -260,6 +308,16 @@ mod linux {
         });
 
         vbox.pack_start(&overlay, true, true, 0);
+        // `wry` packs every new child `WebKitWebView` into `default_vbox` and
+        // immediately calls `show_all()`. Marking any future `WebKitWebView`
+        // child `no_show_all` + hidden on `add` stops it from flashing in a
+        // 50/50 split before `attach_child` moves it into `overlay`.
+        vbox.connect_add(|_vbox, widget| {
+            if widget.is::<webkit2gtk::WebView>() {
+                widget.set_no_show_all(true);
+                widget.hide();
+            }
+        });
         owned_main.show();
         overlay.show();
         overlay.queue_resize();

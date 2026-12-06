@@ -282,6 +282,7 @@ fn show_pending_store(app: &tauri::AppHandle, label: &str, epoch: u64) {
                 let _ = child_webview::show(&v);
             }
             STORE_VISIBLE.store(true, SeqCst);
+            crate::notif_overlay::raise_if_open(&window);
         }
     }
 }
@@ -1392,6 +1393,7 @@ pub async fn show_store_view(
                 resume_store_view(&v);
                 child_webview::show_at(&v, x, y, clamped_w, clamped_h)?;
                 remember_applied_bounds(x, y, clamped_w, clamped_h);
+                crate::notif_overlay::raise_if_open(&window);
             }
             if STORE_EPOCH.load(std::sync::atomic::Ordering::SeqCst) != epoch {
                 STORE_VISIBLE.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -1471,6 +1473,9 @@ pub async fn show_store_view(
                 let _ = park_store_offscreen(&window);
             } else if STORE_PALETTE_OPEN.load(std::sync::atomic::Ordering::SeqCst) {
                 let _ = park_store_offscreen(&window);
+            } else {
+                remember_applied_bounds(x, y, clamped_w, clamped_h);
+                crate::notif_overlay::raise_if_open(&window);
             }
             Ok("@t:store.opened".into())
         }

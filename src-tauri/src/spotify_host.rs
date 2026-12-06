@@ -134,6 +134,7 @@ async fn create_player(
         true,
     )
     .await?;
+    crate::notif_overlay::raise_if_open_soon(&window);
     Ok(())
 }
 
@@ -153,6 +154,9 @@ pub async fn spotify_player_show(
             let _ = webview_power::resume(&view);
         }
         child_webview::show_at(&view, x, y, width.max(100.0), height.max(100.0))?;
+        if let Some(window) = app.get_window("main") {
+            crate::notif_overlay::raise_if_open_soon(&window);
+        }
         return Ok(());
     }
 

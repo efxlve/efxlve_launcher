@@ -193,6 +193,7 @@ const VOICE_HOOK_SCRIPT: &str = include_str!("discord_voice_hook.js");
 /// through WebView2's native `ExecuteScript`). Every step is defensive and a
 /// failed lookup returns `ok: false`, which leaves the overlay on the RPC
 /// source.
+#[cfg(windows)]
 const VOICE_SCRIPT: &str = include_str!("discord_voice_probe.js");
 
 /// Dev-only hooks installed before any page script runs: boot failures (thrown
@@ -973,6 +974,7 @@ async fn create_view(app: &AppHandle, width: f64, height: f64) -> Result<(), Str
         *guard = Some(Instant::now());
     }
 
+    #[cfg_attr(not(any(windows, target_os = "linux")), allow(unused_variables))]
     let child =
         child_webview::add_child(&window, builder, init_x, init_y, init_w, init_h, init_visible)
             .await?;
@@ -1148,7 +1150,7 @@ fn allow_media_permissions(view: &tauri::Webview) {
 
     let registration = view.with_webview(|platform| {
         let wv = platform.inner();
-        if let Some(settings) = wv.settings() {
+        if let Some(settings) = WebViewExt::settings(&wv) {
             settings.set_enable_media_stream(true);
             settings.set_enable_webrtc(true);
         }
@@ -1206,6 +1208,16 @@ fn watch_first_paint(app: &AppHandle, generation: u64) {
             return;
         }
         if GENERATION.load(Ordering::SeqCst) == generation && !PAINTED.load(Ordering::SeqCst) {
+            // On Linux the child is already visible in its slot while loading;
+            // if the document has visible text (e.g. a challenge or sign-in
+            // page without `#app-mount`), do not destroy what the user is
+            // interacting with.
+            if cfg!(target_os = "linux")
+                && WANT_VISIBLE.load(Ordering::SeqCst)
+                && READY_TEXT_LAST.load(Ordering::SeqCst) > 0
+            {
+                return;
+            }
             // A navigation can wedge the client: a reload does not revive it,
             // so rebuild the child once and let the fresh page arm its own
             // watchdog. The rebuild must not reset AUTO_REBUILT, or a page that
@@ -1219,7 +1231,11 @@ fn watch_first_paint(app: &AppHandle, generation: u64) {
                 web_log(&ready_app, "the client never painted; rebuilding the page");
                 let rebuild_app = ready_app.clone();
                 tauri::async_runtime::spawn(async move {
+                    // `destroy_view` resets `WANT_VISIBLE`; restore it so a
+                    // live visit comes back visible instead of staying hidden.
+                    let want = WANT_VISIBLE.load(Ordering::SeqCst);
                     destroy_view(&rebuild_app);
+                    WANT_VISIBLE.store(want, Ordering::SeqCst);
                     let _ = create_view(&rebuild_app, width, height).await;
                 });
                 return;
@@ -1289,6 +1305,7 @@ pub async fn discord_view_show(
                 if !AUTO_REBUILT.swap(true, Ordering::SeqCst) {
                     web_log(&app, "page is wedged on show; rebuilding the client");
                     destroy_view(&app);
+                    WANT_VISIBLE.store(true, Ordering::SeqCst);
                     let _ = create_view(&app, width, height).await;
                 } else {
                     // The prewarm already used its rebuild while the person was
@@ -1478,7 +1495,7 @@ pub async fn discord_view_prewarm(
         }
         return Ok(());
     }
-    if CREATING.load(Ordering::SeqCst) {
+    if CREATING.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
     web_log(&app, "prewarming the Discord page");
@@ -1488,6 +1505,7 @@ pub async fn discord_view_prewarm(
     }
     AUTO_REBUILT.store(false, Ordering::SeqCst);
     let result = create_view(&app, width, height).await;
+    CREATING.store(false, Ordering::SeqCst);
     if result.is_ok() && !keep_open {
         let idle_app = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -1530,6 +1548,7 @@ pub fn discord_open_conversation(app: AppHandle, url: String) -> Result<(), Stri
     // only because the tracker stops while suspended, so allow the deep link.
     let suspended = SUSPENDED.load(Ordering::SeqCst);
     let healthy = suspended
+        || (cfg!(not(windows)) && PAINTED.load(Ordering::SeqCst))
         || LAST_REPORT
             .lock()
             .ok()
