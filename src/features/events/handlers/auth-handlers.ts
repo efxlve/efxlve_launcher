@@ -54,12 +54,14 @@ import {
 } from "../../auth/amazon-auth-actions";
 import {
   cancelItchInstall,
+  importItchFolder,
   installItchGame,
   loadItchSession,
   loginItchWithApiKey,
   logoutItch,
   openItchApiKeys,
   playItchGame,
+  repairItchGame,
   stopItchGame,
   uninstallItchGame,
 } from "../../auth/itch-auth-actions";
@@ -237,12 +239,23 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
       void loadItchSession(true);
       return true;
 
+    case "itch-import":
+      void (async () => {
+        const chosen = await epicSelectFolderDialog(null, i18nT("itch.importTitle")).catch(() => null);
+        if (chosen) await importItchFolder(chosen);
+      })();
+      return true;
+
     case "itch-install":
       if (id) void installItchGame(Number(id));
       return true;
 
     case "itch-update":
       if (id) void installItchGame(Number(id), true);
+      return true;
+
+    case "itch-repair":
+      if (id) void repairItchGame(Number(id));
       return true;
 
     case "itch-uninstall":

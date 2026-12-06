@@ -4752,5 +4752,14 @@
   "itch.installBody": "Download and install {name} with itch.io's butler service? The game is placed in the launcher's itch.io folder.",
   "itch.cancelled": "itch.io download cancelled.",
   "settings.itchInstallDirTitle": "itch.io install folder",
-  "settings.itchInstallDirHint": "New itch.io games install here."
+  "settings.itchInstallDirHint": "New itch.io games install here.",
+  "itch.downloadsTitle": "itch.io downloads",
+  "itch.browserOnly": "This itch.io title runs in the browser; opening its page.",
+  "itch.import": "Import installed",
+  "itch.importTitle": "Select an itch.io install folder",
+  "itch.importDone": "{count} installed itch.io game(s) imported.",
+  "itch.importNone": "No new itch.io install was found.",
+  "itch.repair": "Repair",
+  "itch.repairDesc": "Re-download and replace missing or corrupted files.",
+  "itch.repairDone": "itch.io install repaired."
 }

@@ -469,7 +469,9 @@ export function pendingGameUpdates(): EpicSummary[] {
     // must not be offered again by the bell or the sidebar badge.
     if (S.dlQueueStatus.active === id || S.dlQueueStatus.queue.includes(id)) return true;
     const entry = S.downloads.get(id);
-    return Boolean(entry && !entry.done);
+    if (entry && !entry.done) return true;
+    const itch = S.itchProgress.get(id);
+    return Boolean(itch && !itch.done);
   };
   const out: EpicSummary[] = [];
   for (const s of S.epicSummaries) {
@@ -484,6 +486,11 @@ export function pendingGameUpdates(): EpicSummary[] {
     if (g.installed && g.updateAvailable) out.push(libraryItemToSummary(g));
   }
   for (const g of S.amazonSummaries) {
+    if (S.hiddenGames.has(g.key) || S.ignoredUpdates.has(g.key)) continue;
+    if (downloading(g.key)) continue;
+    if (g.installed && g.updateAvailable) out.push(libraryItemToSummary(g));
+  }
+  for (const g of S.itchSummaries) {
     if (S.hiddenGames.has(g.key) || S.ignoredUpdates.has(g.key)) continue;
     if (downloading(g.key)) continue;
     if (g.installed && g.updateAvailable) out.push(libraryItemToSummary(g));

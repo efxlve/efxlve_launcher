@@ -4752,5 +4752,14 @@
   "itch.installBody": "Bu oyunu itch.io'nun butler servisiyle indirip kurmak istiyor musun? Oyun, launcher'ın itch.io klasörüne kurulur.",
   "itch.cancelled": "itch.io indirmesi iptal edildi.",
   "settings.itchInstallDirTitle": "itch.io kurulum klasörü",
-  "settings.itchInstallDirHint": "Yeni itch.io oyunları buraya kurulur."
+  "settings.itchInstallDirHint": "Yeni itch.io oyunları buraya kurulur.",
+  "itch.downloadsTitle": "itch.io indirmeleri",
+  "itch.browserOnly": "Bu itch.io oyunu tarayıcıda çalışıyor; sayfası açılıyor.",
+  "itch.import": "Kurulu oyunları içe aktar",
+  "itch.importTitle": "itch.io kurulum klasörünü seç",
+  "itch.importDone": "{count} kurulu itch.io oyunu içe aktarıldı.",
+  "itch.importNone": "Yeni bir itch.io kurulumu bulunamadı.",
+  "itch.repair": "Onar",
+  "itch.repairDesc": "Eksik veya bozuk dosyaları yeniden indirip değiştirir.",
+  "itch.repairDone": "itch.io kurulumu onarıldı."
 }

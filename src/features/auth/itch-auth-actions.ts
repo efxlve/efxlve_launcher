@@ -11,7 +11,9 @@ import { isTauri } from "../../core/constants";
 import { blockedOffline } from "../../core/offline";
 import { askConfirm } from "../../core/confirm-dialog";
 import { patchLibraryCardDom, refreshGameActionUi } from "../../core/game-view";
+import { updateBadge } from "../../core/nav";
 import { scheduleRender } from "../../core/render";
+import { openStoreUrl } from "../store/store-view";
 import { setItchSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -22,12 +24,14 @@ import {
   itchCheckUpdates,
   itchDefaultInstallDir,
   itchGetInstallDir,
+  itchImportScan,
   itchInstall,
   itchKey,
   itchLaunch,
   itchLibrary,
   itchLoginApiKey,
   itchLogout,
+  itchRepair,
   itchStatus,
   itchStop,
   itchUninstall,
@@ -267,6 +271,7 @@ async function runInstall(entry: QueuedItchInstall): Promise<void> {
     eta: null,
     done: false,
   });
+  updateBadge("progress");
   scheduleRender();
   try {
     if (entry.update) {
@@ -285,10 +290,12 @@ async function runInstall(entry: QueuedItchInstall): Promise<void> {
   } finally {
     const progress = S.itchProgress.get(key);
     if (progress) S.itchProgress.set(key, { ...progress, done: true });
+    updateBadge("progress");
     await reloadItchLibrary();
     window.setTimeout(() => {
       if (S.itchProgress.get(key)?.done) {
         S.itchProgress.delete(key);
+        updateBadge("full");
         scheduleRender();
       }
     }, 4000);
@@ -349,6 +356,57 @@ export async function cancelItchInstall(): Promise<void> {
   }
 }
 
+/** Re-attaches installs made by the official itch.io app. */
+export async function importItchFolder(path: string): Promise<void> {
+  if (S.itchBusy) return;
+  S.itchBusy = true;
+  scheduleRender();
+  try {
+    const count = await itchImportScan(path);
+    await reloadItchLibrary();
+    if (count > 0) toast(t("itch.importDone", { count }), "ok");
+    else toast(t("itch.importNone"), "");
+  } catch (error) {
+    toast(localizeMessage(String(error)), "err");
+  } finally {
+    S.itchBusy = false;
+    scheduleRender();
+  }
+}
+
+export async function repairItchGame(id: number): Promise<void> {
+  const key = itchKey(id);
+  S.itchProgress.set(key, {
+    id: key,
+    percent: 0,
+    downloaded: 0,
+    total: 0,
+    speed: 0,
+    eta: null,
+    done: false,
+  });
+  updateBadge("progress");
+  scheduleRender();
+  try {
+    await itchRepair(id);
+    toast(t("itch.repairDone"), "ok");
+  } catch (error) {
+    toast(localizeMessage(String(error)), "err");
+  } finally {
+    const progress = S.itchProgress.get(key);
+    if (progress) S.itchProgress.set(key, { ...progress, done: true });
+    updateBadge("progress");
+    await reloadItchLibrary();
+    window.setTimeout(() => {
+      if (S.itchProgress.get(key)?.done) {
+        S.itchProgress.delete(key);
+        updateBadge("full");
+        scheduleRender();
+      }
+    }, 4000);
+  }
+}
+
 export async function uninstallItchGame(id: number): Promise<void> {
   const game = itchGameById(id);
   const confirmed = await askConfirm({
@@ -371,7 +429,18 @@ export async function uninstallItchGame(id: number): Promise<void> {
 
 export async function playItchGame(id: number): Promise<void> {
   try {
-    void itchLaunch(id).catch((error) => toast(localizeMessage(String(error)), "err"));
+    void itchLaunch(id).catch((error) => {
+      const text = String(error);
+      if (text.includes("ITCH_BROWSER_ONLY")) {
+        const url = itchGameById(id)?.url;
+        if (url) {
+          toast(t("itch.browserOnly"), "");
+          void openStoreUrl(url, "store").catch(() => undefined);
+          return;
+        }
+      }
+      toast(localizeMessage(text), "err");
+    });
   } catch (error) {
     toast(localizeMessage(String(error)), "err");
   }
@@ -392,10 +461,12 @@ export function applyItchProgress(event: ItchProgressEvent): void {
   // page instead of rebuilding the view for every tick (trap 4).
   if (S.view === "library") patchLibraryCardDom(event.id);
   else if (S.currentModalAppName === event.id) refreshGameActionUi(event.id);
+  updateBadge("progress");
   if (event.done) {
     const key = event.id;
     window.setTimeout(() => {
       S.itchProgress.delete(key);
+      updateBadge("full");
       scheduleRender();
     }, 4000);
   }

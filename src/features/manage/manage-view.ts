@@ -928,7 +928,8 @@ function itchManageBody(s: EpicSummary): string {
     ? `${row(
         t("manage.installLocation"),
         `<span id="manage-install-path" class="mg-path">${esc(s.installPath || t("manage.unspecified"))}</span>`,
-        `<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>`,
+        `<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>
+         <button class="btn ghost small" data-act="itch-repair" data-id="${esc(id)}" title="${t("itch.repairDesc")}">${icon("shield", 13)} ${t("itch.repair")}</button>`,
       )}
       ${installSizeRow(s.installSize, true, s.appName)}`
     : row(

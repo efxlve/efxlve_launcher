@@ -514,7 +514,12 @@ export function renderDownloads(): string {
   // GOG games with a newer public build join the same updates list. A title
   // that is already transferring (or queued) is on the active card, so it must
   // not be offered again below it.
-  const busyIds = new Set<string>([...(active ? [active.id] : []), ...S.dlQueueStatus.queue]);
+  const itchActive = [...S.itchProgress.values()].filter((progress) => !progress.done);
+  const busyIds = new Set<string>([
+    ...(active ? [active.id] : []),
+    ...S.dlQueueStatus.queue,
+    ...itchActive.map((progress) => progress.id),
+  ]);
   // Unfinished installs read from disk after a restart. They are not running,
   // so they get their own rows instead of the active card.
   const resumable = [...S.epicResumable.values()].filter(
@@ -566,6 +571,10 @@ export function renderDownloads(): string {
       .filter((g) => g.installed && g.updateAvailable && !g.downloading)
       .map(libraryItemToSummary)
       .filter((s) => !busyIds.has(s.appName)),
+    ...S.itchSummaries
+      .filter((g) => g.installed && g.updateAvailable)
+      .map(libraryItemToSummary)
+      .filter((s) => !busyIds.has(s.appName)),
     ...steamUpdates,
     ...eaUpdates.filter((s) => !busyIds.has(s.appName)),
   ];
@@ -615,6 +624,27 @@ export function renderDownloads(): string {
   const allQueueRows = queueRows + gogQueueRows + amazonQueueRows;
   const queueCount = queueApps.length + gogQueue.length + amazonQueue.length;
 
+  // itch.io progress comes from butlerd, not the Epic-style active card.
+  const itchRows = itchActive
+    .map((progress) => {
+      const speed = progress.speed > 0 ? fmtSpeed(progress.speed, S.speedInBits) : "";
+      const eta = progress.eta && progress.eta > 0 ? fmtEta(progress.eta) : "";
+      const meta = [
+        `%${Math.round(progress.percent)}`,
+        speed,
+        eta ? `ETA ${eta}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return gameRow(
+        summaryOf(progress.id),
+        progress.id,
+        meta,
+        `<button class="icon-btn danger" data-act="itch-cancel" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
+      );
+    })
+    .join("");
+
   const updateRows = updates.map((s) => {
     const isIgnored = S.ignoredUpdates.has(s.appName);
     const info = S.availableUpdates.get(s.appName);
@@ -635,9 +665,11 @@ export function renderDownloads(): string {
       ? `<button class="btn update small" data-act="steam-action" data-id="${s.appName.slice(7)}" data-mode="update">${icon("download", 13)} ${t("common.update")}</button>`
       : s.appName.startsWith("amazon::")
         ? `<button class="btn update small" data-act="amazon-install" data-id="${s.appName.slice(8)}">${icon("download", 13)} ${t("common.update")}</button>`
-        : s.appName.startsWith("ea::")
-          ? `<button class="btn update small" data-act="companion-install" data-id="${s.appName}" data-store="ea">${icon("download", 13)} ${t("common.update")}</button>`
-          : `<button class="btn update small" data-act="epic-install" data-id="${s.appName}">${icon("download", 13)} ${t("common.update")}</button>`;
+        : s.appName.startsWith("itch::")
+          ? `<button class="btn update small" data-act="itch-update" data-id="${s.appName.slice(6)}">${icon("download", 13)} ${t("common.update")}</button>`
+          : s.appName.startsWith("ea::")
+            ? `<button class="btn update small" data-act="companion-install" data-id="${s.appName}" data-store="ea">${icon("download", 13)} ${t("common.update")}</button>`
+            : `<button class="btn update small" data-act="epic-install" data-id="${s.appName}">${icon("download", 13)} ${t("common.update")}</button>`;
     return gameRow(s, s.appName, meta || t("drawer.updateAvailable"),
       `${updateAct}${ignoreBtn}${manageBtn(s.appName)}`);
   }).join("");
@@ -787,7 +819,7 @@ export function renderDownloads(): string {
     })
     .join("");
 
-  const idle = !active && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && xboxWaiting.length === 0
+  const idle = !active && itchActive.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && xboxWaiting.length === 0
     ? emptyState("download", t("downloads.emptyTitle"), t("downloads.emptyDesc"), `<button class="btn" data-act="goto-library">${t("downloads.goLibrary")}</button>`)
     : "";
 
@@ -802,6 +834,7 @@ export function renderDownloads(): string {
       ${tipHintSeen("downloads-queue") ? "" : contextHintHtml("downloads-queue", t("tips.hint.downloads"))}
       ${active ? renderActiveCard(active) : steamCardGame ? renderSteamActiveCard(steamCardGame) : idle}
       ${resumableRows ? section(t("downloads.resumableTitle"), resumable.length, resumableRows) : ""}
+      ${itchRows ? section(t("itch.downloadsTitle"), itchActive.length, itchRows) : ""}
       ${allQueueRows ? section(t("dl.queueTitle"), queueCount, allQueueRows) : ""}
       ${steamRows ? section(t("steam.downloading"), steamDownloading.length - (steamCardGame ? 1 : 0), steamRows) : ""}
       ${ubiRows ? section(t("external.ubisoftTitle"), ubiJobs.length, ubiRows) : ""}

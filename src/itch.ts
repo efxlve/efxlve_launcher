@@ -86,10 +86,18 @@ export const itchInstall = (
 export const itchUpdate = (gameId: number) =>
   invoke<void>("itch_update", { gameId });
 
+/** Re-runs the installed upload into the same cave (repair). */
+export const itchRepair = (gameId: number) =>
+  invoke<void>("itch_repair", { gameId });
+
 export const itchUninstall = (gameId: number, deleteFiles = true) =>
   invoke<void>("itch_uninstall", { gameId, deleteFiles });
 
 export const itchCancel = () => invoke<void>("itch_cancel");
+
+/** Imports games the official itch.io app installed under `path`. */
+export const itchImportScan = (path: string) =>
+  invoke<number>("itch_import_scan", { path });
 
 /** Installed game ids with a newer upload on itch.io. */
 export const itchCheckUpdates = () =>

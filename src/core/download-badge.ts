@@ -36,9 +36,11 @@ export function downloadBadgeCounts(scope: "full" | "progress" = "full"): Downlo
   }
   let steam = 0;
   for (const g of S.steamGames) if (g.downloading) steam++;
+  let itch = 0;
+  for (const progress of S.itchProgress.values()) if (!progress.done) itch++;
   if (scope === "full" || lastPendingUpdates < 0) lastPendingUpdates = pendingGameUpdates().length;
   const queued = S.dlQueueStatus.queue.length;
-  const downloads = active + queued + steam;
+  const downloads = active + queued + steam + itch;
   return {
     active,
     queued,

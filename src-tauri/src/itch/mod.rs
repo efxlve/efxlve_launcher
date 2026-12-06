@@ -111,6 +111,15 @@ pub async fn itch_update(
 }
 
 #[tauri::command]
+pub async fn itch_repair(
+    app: AppHandle,
+    state: State<'_, ItchState>,
+    game_id: i64,
+) -> Result<(), String> {
+    transfers::repair(app, state, game_id).await
+}
+
+#[tauri::command]
 pub async fn itch_uninstall(
     app: AppHandle,
     state: State<'_, ItchState>,
@@ -126,6 +135,15 @@ pub async fn itch_cancel(
     state: State<'_, ItchState>,
 ) -> Result<(), String> {
     transfers::cancel(app, state).await
+}
+
+#[tauri::command]
+pub async fn itch_import_scan(
+    app: AppHandle,
+    state: State<'_, ItchState>,
+    path: String,
+) -> Result<usize, String> {
+    transfers::import_scan(app, state, path).await
 }
 
 #[tauri::command]

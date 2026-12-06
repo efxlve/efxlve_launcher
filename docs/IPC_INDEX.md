@@ -396,11 +396,13 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `itch_check_updates` | `itchCheckUpdates({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_default_install_dir` | `itchDefaultInstallDir({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_get_install_dir` | `itchGetInstallDir({ ... })` | `src-tauri/src/itch/mod.rs` |
+| `itch_import_scan` | `itchImportScan({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_install` | `itchInstall({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_launch` | `itchLaunch({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_library` | `itchLibrary({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_login_api_key` | `itchLoginApiKey({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_logout` | `itchLogout({ ... })` | `src-tauri/src/itch/mod.rs` |
+| `itch_repair` | `itchRepair({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_set_install_dir` | `itchSetInstallDir({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_status` | `itchStatus({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_stop` | `itchStop({ ... })` | `src-tauri/src/itch/mod.rs` |

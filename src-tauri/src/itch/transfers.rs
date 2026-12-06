@@ -134,7 +134,7 @@ fn install_root(app: &AppHandle, override_path: Option<String>) -> PathBuf {
     PathBuf::from(chosen)
 }
 
-async fn ensure_location(client: &Butlerd, root: &PathBuf) -> Result<String, String> {
+pub(crate) async fn ensure_location(client: &Butlerd, root: &PathBuf) -> Result<String, String> {
     if let Err(error) = std::fs::create_dir_all(root) {
         return Err(format!("could not create {}: {error}", root.display()));
     }
@@ -366,10 +366,69 @@ pub async fn install(
     Ok(cave_id)
 }
 
+/// Imports games the official itch.io app already installed. The chosen folder
+/// is registered as an install location, then butlerd rebuilds the caves from
+/// the `.itch/receipt.json.gz` files inside it.
+pub async fn import_scan(
+    app: AppHandle,
+    state: State<'_, ItchState>,
+    path: String,
+) -> Result<usize, String> {
+    let chosen = PathBuf::from(path.trim());
+    if !chosen.is_dir() {
+        return Err("the selected itch.io folder does not exist".to_string());
+    }
+    // The user may pick the itch app's games root or one game folder. A game
+    // folder carries a receipt; its parent is the install location to scan.
+    let location = if chosen.join(".itch").join("receipt.json.gz").is_file() {
+        chosen.parent().unwrap_or(&chosen).to_path_buf()
+    } else {
+        chosen
+    };
+    let client = state.client(&app).await?;
+    let profile_id = accounts::ensure_profile(&app, &client).await?;
+    ensure_location(&client, &location).await?;
+    let scan = client
+        .call_timeout(
+            "Install.Locations.Scan",
+            json!({}),
+            Duration::from_secs(300),
+        )
+        .await?;
+    let imported = scan
+        .get("numImportedItems")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        .max(0) as usize;
+    // Refresh the cache even when the scan only re-attached an existing cave.
+    let _ = library::sync(&app, &client, profile_id).await?;
+    Ok(imported)
+}
+
 pub async fn update(
     app: AppHandle,
     state: State<'_, ItchState>,
     game_id: i64,
+) -> Result<(), String> {
+    run_cave_operation(app, state, game_id, "update").await
+}
+
+/// Re-runs the installed upload into the existing cave. This is the closest
+/// butlerd equivalent of a verify/repair: files that are missing or corrupted
+/// are replaced from the build.
+pub async fn repair(
+    app: AppHandle,
+    state: State<'_, ItchState>,
+    game_id: i64,
+) -> Result<(), String> {
+    run_cave_operation(app, state, game_id, "reinstall").await
+}
+
+async fn run_cave_operation(
+    app: AppHandle,
+    state: State<'_, ItchState>,
+    game_id: i64,
+    reason: &str,
 ) -> Result<(), String> {
     let _slot = state.install.lock().await;
     let cave_id = library::cave_id(&app, game_id)
@@ -381,7 +440,7 @@ pub async fn update(
     let queued = client
         .call_timeout(
             "Install.Queue",
-            json!({ "caveId": cave_id, "reason": "update" }),
+            json!({ "caveId": cave_id, "reason": reason }),
             Duration::from_secs(60),
         )
         .await;
@@ -394,7 +453,7 @@ pub async fn update(
     };
     let Some(task_id) = queued.get("id").and_then(Value::as_str) else {
         progress.abort();
-        return Err("butlerd did not queue the update".to_string());
+        return Err("butlerd did not queue the operation".to_string());
     };
     let task_id = task_id.to_string();
     let staging = queued
@@ -557,7 +616,10 @@ pub async fn launch(
         .cloned()
         .unwrap_or_default();
     let Some(target) = pick_target(&targets) else {
-        return Err("this itch.io game has no native executable".to_string());
+        // HTML5, shell and URL uploads need the itch.io page or a browser.
+        return Err(
+            "ITCH_BROWSER_ONLY: this itch.io title has no native executable".to_string(),
+        );
     };
     let executable = target
         .get("strategy")

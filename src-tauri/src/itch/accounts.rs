@@ -194,5 +194,3 @@ pub async fn ensure_profile(app: &AppHandle, client: &Butlerd) -> Result<i64, St
         .and_then(Value::as_i64)
         .ok_or_else(|| NOT_LOGGED_IN.to_string())
 }
-
-

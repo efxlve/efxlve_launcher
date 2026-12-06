@@ -610,6 +610,7 @@ function itchConnectedBlock(): string {
     </div>
     <div class="acc-actions">
       <button class="btn ghost small" data-act="itch-refresh" ${S.itchBusy ? "disabled" : ""}>${icon("refresh", 13)} ${t("itch.refresh")}</button>
+      <button class="btn ghost small" data-act="itch-import" ${S.itchBusy || locked ? "disabled" : ""}>${icon("folder", 13)} ${t("itch.import")}</button>
       <span class="acc-spacer"></span>
       <button class="btn ghost danger small" data-act="itch-logout" ${S.itchBusy || locked ? "disabled" : ""}>${t("itch.logout")}</button>
     </div>`;

@@ -2,6 +2,19 @@
 
 Open work only. Delete the item when it lands.
 
+## itch.io
+
+- OAuth sign-in waits for a registered itch.io OAuth application; the API-key
+  login is the current path.
+- The butlerd flow needs a real-account pass for a large library, an update and
+  a launch on Windows.
+- HTML5, shell and URL uploads open the itch.io page in the store view; there is
+  no in-app HTML5 runtime.
+- Importing an existing itch.io app install is wired through
+  `Install.Locations.Scan`; it still needs a pass with a real receipt folder.
+- Prerequisite-heavy titles use the direct executable path. butlerd's `Launch`
+  (prerequisites and manifest actions) is not wired.
+
 ## EA direct launch and content
 
 - Mirror's Edge Catalyst launches through the in-process LSX server
