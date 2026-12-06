@@ -18,12 +18,9 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, WebviewBuilder,
-    WebviewUrl,
-};
+use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
 
-use crate::webview_power;
+use crate::{child_webview, webview_power};
 
 const LABEL: &str = "spotify-player";
 const HOME_URL: &str = "https://open.spotify.com/";
@@ -73,13 +70,6 @@ fn player(app: &AppHandle) -> Option<tauri::Webview> {
         .find(|view| view.label() == LABEL)
 }
 
-fn rect_of(x: f64, y: f64, width: f64, height: f64) -> tauri::Rect {
-    tauri::Rect {
-        position: Position::Logical(LogicalPosition::new(x, y)),
-        size: Size::Logical(LogicalSize::new(width.max(100.0), height.max(100.0))),
-    }
-}
-
 /// Wakes a parked page for a transport/volume command. A suspended page is
 /// resumed at its last full-size rectangle, because the player's buttons are
 /// not in the DOM while the viewport is the 100x100 park sliver.
@@ -90,8 +80,13 @@ fn wake_parked(app: &AppHandle) -> Option<tauri::Webview> {
     }
     if PARKED.load(Ordering::SeqCst) {
         let (_, _, width, height) = last_rect();
-        let _ = view.set_bounds(rect_of(-width - 32.0, -height - 32.0, width, height));
-        let _ = view.show();
+        child_webview::park(
+            &view,
+            -width - 32.0,
+            -height - 32.0,
+            width.max(100.0),
+            height.max(100.0),
+        );
     }
     Some(view)
 }
@@ -128,17 +123,17 @@ async fn create_player(
         }
         false
     });
-    let position = Position::Logical(LogicalPosition::new(x, y));
-    let size = Size::Logical(LogicalSize::new(width.max(100.0), height.max(100.0)));
 
-    // `add_child` posts to the main thread and waits; run it off the async
-    // runtime so the UI never blocks on creation.
-    let target = window.clone();
-    let created = tokio::task::spawn_blocking(move || target.add_child(builder, position, size));
-    created
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())?;
+    child_webview::add_child(
+        &window,
+        builder,
+        x,
+        y,
+        width.max(100.0),
+        height.max(100.0),
+        true,
+    )
+    .await?;
     Ok(())
 }
 
@@ -157,9 +152,7 @@ pub async fn spotify_player_show(
         if SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
-        view.set_bounds(rect_of(x, y, width, height))
-            .map_err(|error| error.to_string())?;
-        view.show().map_err(|error| error.to_string())?;
+        child_webview::show_at(&view, x, y, width.max(100.0), height.max(100.0))?;
         return Ok(());
     }
 
@@ -187,16 +180,26 @@ pub fn spotify_player_hide(app: AppHandle) {
         let (_, _, width, height) = last_rect();
         // Fully outside the window, at the size it was shown: shrinking the
         // page would reflow the player bar and lose its position readout.
-        let _ = view.set_bounds(rect_of(-width - 32.0, -height - 32.0, width, height));
-        let _ = view.show();
+        child_webview::park(
+            &view,
+            -width - 32.0,
+            -height - 32.0,
+            width.max(100.0),
+            height.max(100.0),
+        );
         return;
     }
-    let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
-    let _ = view.show();
+    child_webview::park(
+        &view,
+        PARK_RECT.0,
+        PARK_RECT.1,
+        PARK_RECT.2.max(100.0),
+        PARK_RECT.3.max(100.0),
+    );
     if webview_power::suspend(&view) {
         SUSPENDED.store(true, Ordering::SeqCst);
     } else {
-        let _ = view.hide();
+        let _ = child_webview::hide(&view);
     }
 }
 
@@ -361,11 +364,11 @@ fn spotify_web_url(url: &str) -> String {
     HOME_URL.to_string()
 }
 
-/// True when the embedded Spotify page is signed in (drives the sidebar
-/// player's visibility).
+/// True when the embedded Spotify page is signed in or the Connect receiver is
+/// paired (drives the sidebar player's visibility).
 #[tauri::command]
 pub async fn spotify_signed_in(app: AppHandle) -> bool {
-    has_spotify_session(&app).await
+    has_spotify_session(&app).await || crate::spotify::playback::status(&app).paired
 }
 
 /// Opens a Spotify link in the launcher's embedded player and brings the
@@ -397,7 +400,7 @@ pub async fn spotify_open_in_launcher(app: AppHandle, url: String) -> Result<boo
         if let Ok(parsed) = target.parse::<url::Url>() {
             let _ = view.navigate(parsed);
         }
-        let _ = view.show();
+        let _ = child_webview::show(&view);
     } else if let Ok(mut slot) = PENDING_URL.lock() {
         // Created on the next `spotify_player_show` with this URL.
         *slot = Some(target);

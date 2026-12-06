@@ -183,13 +183,6 @@ fn tab_id_from_label(label: &str) -> Option<u32> {
     label.strip_prefix(PAGE_PREFIX)?.parse().ok()
 }
 
-fn page_rect(x: f64, y: f64, width: f64, height: f64) -> tauri::Rect {
-    tauri::Rect {
-        position: tauri::Position::Logical(tauri::LogicalPosition::new(x, y)),
-        size: tauri::Size::Logical(tauri::LogicalSize::new(width, height)),
-    }
-}
-
 /// The chrome page renders the strip from this: every tab, newest state.
 fn emit_tabs(app: &AppHandle) {
     let active = active_id();
@@ -220,19 +213,17 @@ fn place_tabs(app: &AppHandle, x: f64, y: f64, width: f64, height: f64) {
         return;
     }
     let active = active_id();
-    let rect = page_rect(x, y, width.max(100.0), height.max(100.0));
-    let offscreen = page_rect(OFFSCREEN, OFFSCREEN, 100.0, 100.0);
+    let clamped_w = width.max(100.0);
+    let clamped_h = height.max(100.0);
     for (id, _) in tab_list() {
         let Some(view) = app.get_webview(&page_label(id)) else {
             continue;
         };
         if id == active {
-            let _ = view.set_bounds(rect);
             resume_tab(id, &view);
-            let _ = view.show();
+            let _ = crate::child_webview::show_at(&view, x, y, clamped_w, clamped_h);
         } else {
-            let _ = view.set_bounds(offscreen);
-            let _ = view.hide();
+            let _ = crate::child_webview::park_hidden(&view, OFFSCREEN, OFFSCREEN, 100.0, 100.0);
             suspend_tab(id, &view);
         }
     }
@@ -376,23 +367,19 @@ pub async fn overlay_browser_new_tab(
     let host = app
         .get_window(WINDOW_LABEL)
         .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
-    let pos = tauri::Position::Logical(tauri::LogicalPosition::new(x, y));
-    let size = tauri::Size::Logical(tauri::LogicalSize::new(width.max(100.0), height.max(100.0)));
-    let handle = tokio::task::spawn_blocking(move || host.add_child(builder, pos, size));
-    match tokio::time::timeout(std::time::Duration::from_secs(20), handle).await {
-        Ok(Ok(Ok(_))) => {}
-        Ok(Ok(Err(e))) => {
-            drop_tab(id);
-            return Err(e.to_string());
-        }
-        Ok(Err(_)) => {
-            drop_tab(id);
-            return Err("@t:store.viewCreateFailed".into());
-        }
-        Err(_) => {
-            drop_tab(id);
-            return Err("@t:store.viewTimeout".into());
-        }
+    if let Err(e) = crate::child_webview::add_child(
+        &host,
+        builder,
+        x,
+        y,
+        width.max(100.0),
+        height.max(100.0),
+        true,
+    )
+    .await
+    {
+        drop_tab(id);
+        return Err(e);
     }
     place_tabs(&app, x, y, width, height);
     emit_tabs(&app);
@@ -513,11 +500,9 @@ pub fn overlay_browser_set_position(app: AppHandle, x: i32, y: i32) {
 /// Parks and hides all child page webviews so they cannot remain visible when
 /// the browser window itself is hidden.
 fn hide_all_tabs(app: &AppHandle) {
-    let offscreen = page_rect(OFFSCREEN, OFFSCREEN, 100.0, 100.0);
     for (id, _) in tab_list() {
         if let Some(view) = app.get_webview(&page_label(id)) {
-            let _ = view.set_bounds(offscreen);
-            let _ = view.hide();
+            let _ = crate::child_webview::park_hidden(&view, OFFSCREEN, OFFSCREEN, 100.0, 100.0);
             suspend_tab(id, &view);
         }
     }
@@ -1012,6 +997,10 @@ pub async fn overlay_browser_open(app: AppHandle, url: Option<String>) -> Result
     .background_color(tauri::webview::Color(16, 17, 24, 255))
     .build()
     .map_err(|e| e.to_string())?;
+
+    if let Some(browser_webview) = app.get_webview(WINDOW_LABEL) {
+        crate::child_webview::prepare_main(&browser_webview);
+    }
 
     let target = normalize_url(url.as_deref().unwrap_or(HOME_URL));
     overlay_browser_new_tab(app.clone(), Some(target), 0.0, 110.0, width, height - 110.0).await?;

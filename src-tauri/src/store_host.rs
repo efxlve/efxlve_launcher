@@ -8,6 +8,8 @@
 
 use tauri::{AppHandle, Manager};
 
+use crate::child_webview;
+
 /// Shows the Epic Store as an embedded webview inside the MAIN window.
 /// Reason: Epic sends `X-Frame-Options: SAMEORIGIN`, so it cannot be embedded
 /// with an iframe; therefore a native child webview is placed in the content area
@@ -114,13 +116,6 @@ fn store_hold_effect(
         StoreHoldEffect::Show
     } else {
         StoreHoldEffect::ReleaseHidden
-    }
-}
-
-fn webview_rect(x: f64, y: f64, width: f64, height: f64) -> tauri::Rect {
-    tauri::Rect {
-        position: tauri::Position::Logical(tauri::LogicalPosition::new(x, y)),
-        size: tauri::Size::Logical(tauri::LogicalSize::new(width, height)),
     }
 }
 
@@ -279,12 +274,13 @@ fn show_pending_store(app: &tauri::AppHandle, label: &str, epoch: u64) {
     let rect = PENDING_RECT.lock().ok().and_then(|mut slot| slot.take());
     if let Some(window) = app.get_window("main") {
         if let Some(v) = window.get_webview(label) {
-            if let Some((x, y, width, height)) = rect {
-                let _ = v.set_bounds(webview_rect(x, y, width, height));
-                remember_applied_bounds(x, y, width, height);
-            }
             resume_store_view(&v);
-            let _ = v.show();
+            if let Some((x, y, width, height)) = rect {
+                let _ = child_webview::show_at(&v, x, y, width, height);
+                remember_applied_bounds(x, y, width, height);
+            } else {
+                let _ = child_webview::show(&v);
+            }
             STORE_VISIBLE.store(true, SeqCst);
         }
     }
@@ -434,18 +430,15 @@ fn move_store_bounds(
         .lock()
         .map(|l| l.clone())
         .unwrap_or_default();
-    let rect = webview_rect(x, y, width, height);
     // Parked at the content size, not 1x1: a 1x1 viewport makes the store page
     // reflow to a mobile breakpoint, so every switch back would repaint the whole
     // page. Off-screen + hidden costs nothing while the user browses stores;
     // leaving the store still shrinks everything through `park_store_offscreen`.
-    let offscreen = webview_rect(-10000.0, -10000.0, width, height);
     for v in &views {
         if active.is_empty() || v.label() == active {
-            v.set_bounds(rect).map_err(|e| e.to_string())?;
+            child_webview::place(v, x, y, width, height)?;
         } else {
-            let _ = v.set_bounds(offscreen);
-            let _ = v.hide();
+            let _ = child_webview::park_hidden(v, -10000.0, -10000.0, width, height);
             maybe_suspend_store_view(v);
         }
     }
@@ -482,12 +475,8 @@ fn park_store_offscreen(window: &tauri::Window) -> Result<(), String> {
         return Ok(());
     }
     let (width, height) = parked_content_size(window);
-    let rect = webview_rect(X, Y, width, height);
     for v in &views {
-        v.set_bounds(rect).map_err(|e| e.to_string())?;
-    }
-    for v in &views {
-        v.hide().map_err(|e| e.to_string())?;
+        child_webview::park_hidden(v, X, Y, width, height)?;
         maybe_suspend_store_view(v);
     }
     remember_applied_bounds(X, Y, width, height);
@@ -513,24 +502,20 @@ fn show_store_bounds(
         .lock()
         .map(|l| l.clone())
         .unwrap_or_default();
-    let rect = webview_rect(x, y, width, height);
-    let offscreen = webview_rect(-10000.0, -10000.0, width, height);
-    if !bounds_already_applied(x, y, width, height) {
-        for v in &views {
-            if active.is_empty() || v.label() == active {
-                v.set_bounds(rect).map_err(|e| e.to_string())?;
-            } else {
-                let _ = v.set_bounds(offscreen);
-            }
-        }
+    let changed = !bounds_already_applied(x, y, width, height);
+    if changed {
         remember_applied_bounds(x, y, width, height);
     }
     for v in &views {
         if active.is_empty() || v.label() == active {
             resume_store_view(v);
-            v.show().map_err(|e| e.to_string())?;
+            if changed {
+                child_webview::show_at(v, x, y, width, height)?;
+            } else {
+                child_webview::show(v)?;
+            }
         } else {
-            let _ = v.hide();
+            let _ = child_webview::park_hidden(v, -10000.0, -10000.0, width, height);
             maybe_suspend_store_view(v);
         }
     }
@@ -1276,19 +1261,20 @@ pub async fn prewarm_store_view(
         steam_rate.unwrap_or(34.5),
     );
     let (width, height) = parked_content_size(&window);
-    let pos = tauri::Position::Logical(tauri::LogicalPosition::new(-10000.0, -10000.0));
-    let size = tauri::Size::Logical(tauri::LogicalSize::new(width, height));
-
-    let handle = tokio::task::spawn_blocking(move || window.add_child(builder, pos, size));
-    match tokio::time::timeout(std::time::Duration::from_secs(20), handle).await {
-        Ok(Ok(Ok(_))) => {
-            touch_store_warm(&target_label);
-            Ok("prewarmed".into())
-        }
-        Ok(Ok(Err(e))) => Err(e.to_string()),
-        Ok(Err(join_err)) => Err(join_err.to_string()),
-        Err(_) => Err("timeout".into()),
-    }
+    // On Windows/macOS the prewarmed child boots off-screen; on Linux attach
+    // it hidden in the `GtkOverlay` so it never covers the launcher.
+    child_webview::add_child(
+        &window,
+        builder,
+        -10000.0,
+        -10000.0,
+        width,
+        height,
+        !cfg!(target_os = "linux"),
+    )
+    .await?;
+    touch_store_warm(&target_label);
+    Ok("prewarmed".into())
 }
 
 #[tauri::command]
@@ -1307,13 +1293,11 @@ pub async fn show_store_view(
     steam_currency: Option<bool>,
     steam_rate: Option<f64>,
 ) -> Result<String, String> {
-    use tauri::{LogicalPosition, LogicalSize, Position, Size};
-
     let window = app
         .get_window("main")
         .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
-    let pos = Position::Logical(LogicalPosition::new(x, y));
-    let size = Size::Logical(LogicalSize::new(width.max(100.0), height.max(100.0)));
+    let clamped_w = width.max(100.0);
+    let clamped_h = height.max(100.0);
     remember_store_insets(x, y, bottom.unwrap_or(0.0));
     let epoch = STORE_EPOCH.load(std::sync::atomic::Ordering::SeqCst);
     STORE_VISIBLE.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -1360,11 +1344,9 @@ pub async fn show_store_view(
     // Park & hide any other store webviews so only the active store view is
     // visible. Parking keeps the desktop viewport size (see `move_store_bounds`),
     // so the inactive store does not reflow to a mobile layout while it waits.
-    let offscreen = webview_rect(-10000.0, -10000.0, width.max(100.0), height.max(100.0));
     for v in store_views(&window) {
         if v.label() != target_label {
-            let _ = v.set_bounds(offscreen);
-            let _ = v.hide();
+            let _ = child_webview::park_hidden(&v, -10000.0, -10000.0, clamped_w, clamped_h);
             maybe_suspend_store_view(&v);
         }
     }
@@ -1383,11 +1365,11 @@ pub async fn show_store_view(
                     // A suspended page cannot start a new navigation. Resume
                     // before the hide/navigate pair; the view is parked.
                     resume_store_view(&v);
-                    let _ = v.hide();
+                    let _ = child_webview::hide(&v);
                     STORE_VISIBLE.store(false, std::sync::atomic::Ordering::SeqCst);
                     SHOW_AFTER_LOAD_EPOCH.store(epoch, std::sync::atomic::Ordering::SeqCst);
                     if let Ok(mut slot) = PENDING_RECT.lock() {
-                        *slot = Some((x, y, width.max(100.0), height.max(100.0)));
+                        *slot = Some((x, y, clamped_w, clamped_h));
                     }
                     let _ = v.navigate(target);
                     // Safety net: a page that never reports a finished load must
@@ -1407,10 +1389,9 @@ pub async fn show_store_view(
             } else {
                 // One position+size update: a split move leaves the parked size
                 // applied for a frame and folds the webview back to its old box.
-                let _ = v.set_bounds(webview_rect(x, y, width.max(100.0), height.max(100.0)));
-                remember_applied_bounds(x, y, width.max(100.0), height.max(100.0));
                 resume_store_view(&v);
-                v.show().map_err(|e| e.to_string())?;
+                child_webview::show_at(&v, x, y, clamped_w, clamped_h)?;
+                remember_applied_bounds(x, y, clamped_w, clamped_h);
             }
             if STORE_EPOCH.load(std::sync::atomic::Ordering::SeqCst) != epoch {
                 STORE_VISIBLE.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -1479,18 +1460,12 @@ pub async fn show_store_view(
     );
     // add_child posts work to the main thread and waits; to avoid locking the UI
     // on a possible hang, it runs on a separate thread with a timeout.
-    let handle = tokio::task::spawn_blocking(move || window.add_child(builder, pos, size));
-    match tokio::time::timeout(std::time::Duration::from_secs(20), handle).await {
-        Ok(Ok(Ok(_))) => {
+    match child_webview::add_child(&window, builder, x, y, clamped_w, clamped_h, true).await {
+        Ok(view) => {
             let window = app
                 .get_window("main")
                 .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
-            if let Some(view) = store_views(&window)
-                .into_iter()
-                .find(|view| view.label() == target_label)
-            {
-                note_store_shown(view.label());
-            }
+            note_store_shown(view.label());
             if STORE_EPOCH.load(std::sync::atomic::Ordering::SeqCst) != epoch {
                 STORE_VISIBLE.store(false, std::sync::atomic::Ordering::SeqCst);
                 let _ = park_store_offscreen(&window);
@@ -1499,17 +1474,9 @@ pub async fn show_store_view(
             }
             Ok("@t:store.opened".into())
         }
-        Ok(Ok(Err(e))) => {
+        Err(e) => {
             eprintln!("[store-view] add_child error: {e}");
-            Err(e.to_string())
-        }
-        Ok(Err(join_err)) => {
-            eprintln!("[store-view] thread error: {join_err}");
-            Err("@t:store.viewCreateFailed".into())
-        }
-        Err(_) => {
-            eprintln!("[store-view] TIMEOUT (20s)");
-            Err("@t:store.viewTimeout".into())
+            Err(e)
         }
     }
 }

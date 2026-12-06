@@ -890,16 +890,17 @@ async fn fetch_via_webview(app: &tauri::AppHandle, raw_input: &str) -> Result<Ex
             }
         }
     });
-    let pos = tauri::Position::Logical(tauri::LogicalPosition::new(-10000.0, -10000.0));
-    let size = tauri::Size::Logical(tauri::LogicalSize::new(1280.0, 900.0));
-    let handle = tokio::task::spawn_blocking(move || window.add_child(builder, pos, size));
-    let webview = match tokio::time::timeout(std::time::Duration::from_secs(20), handle).await {
-        Ok(Ok(Ok(view))) => view,
-        Ok(Ok(Err(error))) => return Err(format!("webview:{error}")),
-        Ok(Err(error)) => return Err(format!("webview:{error}")),
-        Err(_) => return Err("webview:timeout".into()),
-    };
-    let _ = webview.hide();
+    let webview = crate::child_webview::add_child(
+        &window,
+        builder,
+        -10000.0,
+        -10000.0,
+        1280.0,
+        900.0,
+        false,
+    )
+    .await
+    .map_err(|error| format!("webview:{error}"))?;
     // A challenge can finish before it redirects to the profile; the id poll
     // below waits for the real page either way.
     let _ = tokio::time::timeout(std::time::Duration::from_secs(20), load_rx).await;

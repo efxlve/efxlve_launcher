@@ -26,13 +26,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, WebviewBuilder,
-    WebviewUrl,
-};
+use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::webview_power;
+use crate::{child_webview, webview_power};
 
 const LABEL: &str = "discord-view";
 /// `/app` first loads an app shell that can sit on a blank document for half a
@@ -57,6 +54,10 @@ const PREWARM_IDLE: Duration = Duration::from_secs(180);
 /// True once the web client reported that it painted; only then may the child
 /// take over from the loading note.
 static PAINTED: AtomicBool = AtomicBool::new(false);
+/// True once the current navigation finished loading on non-Windows, so the
+/// readiness watchdog can safely poll `READY_SCRIPT` without interrupting boot.
+#[cfg(not(windows))]
+static PAGE_LOADED: AtomicBool = AtomicBool::new(false);
 /// The frontend still wants the page on screen (it hides the child under modals).
 static WANT_VISIBLE: AtomicBool = AtomicBool::new(false);
 /// Bumped on every create/destroy, so a stale first-paint timer cannot show a
@@ -515,6 +516,8 @@ fn handle_voice_report(app: &AppHandle, report: serde_json::Value) {
 fn destroy_view(app: &AppHandle) {
     WANT_VISIBLE.store(false, Ordering::SeqCst);
     PAINTED.store(false, Ordering::SeqCst);
+    #[cfg(not(windows))]
+    PAGE_LOADED.store(false, Ordering::SeqCst);
     IN_CALL.store(false, Ordering::SeqCst);
     PARKED.store(false, Ordering::SeqCst);
     SUSPENDED.store(false, Ordering::SeqCst);
@@ -698,26 +701,13 @@ pub fn discord_view_alive(app: AppHandle) -> bool {
     page_alive(&app)
 }
 
-fn rect_of(x: f64, y: f64, width: f64, height: f64) -> tauri::Rect {
-    tauri::Rect {
-        position: Position::Logical(LogicalPosition::new(x, y)),
-        size: Size::Logical(LogicalSize::new(width.max(100.0), height.max(100.0))),
-    }
-}
-
 /// Where a booting child waits: far outside the client area, so the loading note
 /// underneath stays visible. The child is *visible* rather than hidden on
 /// purpose: WebView2 throttles a hidden renderer, which can leave Discord stuck
 /// on its own loading screen. A full desktop viewport keeps its layout normal
 /// until the slot rectangle takes over.
 fn park_loading(view: &tauri::Webview, width: f64, height: f64) {
-    let width = width.max(900.0);
-    let height = height.max(600.0);
-    let _ = view.set_bounds(tauri::Rect {
-        position: Position::Logical(LogicalPosition::new(-10_000.0, -10_000.0)),
-        size: Size::Logical(LogicalSize::new(width, height)),
-    });
-    let _ = view.show();
+    child_webview::park(view, -10_000.0, -10_000.0, width.max(900.0), height.max(600.0));
 }
 
 /// Parks a finished page at the off-screen sliver and asks WebView2 to suspend
@@ -727,13 +717,18 @@ fn suspend_page(app: &AppHandle) -> bool {
     let Some(view) = view(app) else {
         return false;
     };
-    let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
-    let _ = view.show();
+    child_webview::park(
+        &view,
+        PARK_RECT.0,
+        PARK_RECT.1,
+        PARK_RECT.2.max(100.0),
+        PARK_RECT.3.max(100.0),
+    );
     if webview_power::suspend(&view) {
         SUSPENDED.store(true, Ordering::SeqCst);
         true
     } else {
-        let _ = view.hide();
+        let _ = child_webview::hide(&view);
         false
     }
 }
@@ -785,9 +780,10 @@ fn handle_ready_report(app: &AppHandle, kids: i64, text: i64) {
             return;
         };
         if let Some((x, y, w, h)) = LAST_RECT.lock().ok().and_then(|guard| *guard) {
-            let _ = view.set_bounds(rect_of(x, y, w, h));
+            let _ = child_webview::show_at(&view, x, y, w.max(100.0), h.max(100.0));
+        } else {
+            let _ = child_webview::show(&view);
         }
-        let _ = view.show();
         // The child now owns the content area: the open notification dropdown
         // has to stay above it.
         if let Some(window) = show_app.get_window("main") {
@@ -932,10 +928,13 @@ async fn create_view(app: &AppHandle, width: f64, height: f64) -> Result<(), Str
             // The finished load only means the document arrived; the readiness
             // probe decides when the child may show. Windows uses WebView2's
             // native script bridge (the watchdog), because `webview.eval` does
-            // not reach a child there. The other platforms do reach the child
-            // and report once through the cancelled navigation.
+            // not reach a child there. The other platforms reach the child with
+            // `eval` and report through the cancelled navigation.
             #[cfg(not(windows))]
-            let _ = _webview.eval(READY_SCRIPT);
+            {
+                PAGE_LOADED.store(true, Ordering::SeqCst);
+                let _ = _webview.eval(READY_SCRIPT);
+            }
         })
         .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Deny);
     // Dev-only hooks: boot errors and failed resource loads report back so a
@@ -946,32 +945,41 @@ async fn create_view(app: &AppHandle, width: f64, height: f64) -> Result<(), Str
     // Always installed: the client's webpack require is captured before its
     // runtime can replace or drop the global.
     builder = builder.initialization_script(VOICE_HOOK_SCRIPT);
-    // Create the child outside the client area. `add_child` makes it visible
-    // immediately, so the slot rectangle would cover the loading note with the
-    // page's empty background until Discord paints. The ready probe moves it to
-    // the slot; until then it boots at a normal desktop size without the
-    // throttling a hidden renderer would get.
-    let position = Position::Logical(LogicalPosition::new(-10_000.0, -10_000.0));
-    let size = Size::Logical(LogicalSize::new(width.max(900.0), height.max(600.0)));
+    // On Windows/macOS, create the child outside the client area while it boots
+    // so it runs unthrottled behind the loading note. On Linux, attach into the
+    // `GtkOverlay`: directly in the slot when the user is on the Discord page,
+    // or hidden when created in the background.
+    let (init_x, init_y, init_w, init_h, init_visible) = if cfg!(target_os = "linux") {
+        if WANT_VISIBLE.load(Ordering::SeqCst) {
+            let (x, y, w, h) = LAST_RECT
+                .lock()
+                .ok()
+                .and_then(|guard| *guard)
+                .unwrap_or((0.0, 0.0, width.max(900.0), height.max(600.0)));
+            (x, y, w.max(100.0), h.max(100.0), true)
+        } else {
+            (0.0, 0.0, width.max(900.0), height.max(600.0), false)
+        }
+    } else {
+        (-10_000.0, -10_000.0, width.max(900.0), height.max(600.0), true)
+    };
 
     PAINTED.store(false, Ordering::SeqCst);
+    #[cfg(not(windows))]
+    PAGE_LOADED.store(false, Ordering::SeqCst);
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     web_log(app, &format!("view create (gen {generation})"));
     if let Ok(mut guard) = CREATED_AT.lock() {
         *guard = Some(Instant::now());
     }
 
-    // `add_child` posts to the main thread and waits; run it off the async
-    // runtime so the UI never blocks on creation.
-    let target = window.clone();
-    let created = tokio::task::spawn_blocking(move || target.add_child(builder, position, size));
-    let child = created
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())?;
-    // Register before the page can ask: WebView2 denies media permissions when
-    // the host app has no handler, so the embedded client could not unmute.
-    #[cfg(windows)]
+    let child =
+        child_webview::add_child(&window, builder, init_x, init_y, init_w, init_h, init_visible)
+            .await?;
+    // Register before the page can ask: WebView2 and WebKitGTK deny media
+    // permissions when the host app has no handler, so the embedded client
+    // could not unmute.
+    #[cfg(any(windows, target_os = "linux"))]
     allow_media_permissions(&child);
 
     // Follows the web client's voice state while this view lives: the page is
@@ -1107,10 +1115,10 @@ fn run_ready_script(app: &AppHandle) {
     });
 }
 
-/// WebView2 permission handling and its script bridge have no WebKitGTK /
-/// WKWebView equivalent. The page still loads and paints (the first-paint flag
-/// comes from the page-load `eval`), but voice detection and microphone
-/// permission stay Windows-only.
+/// WebView2's native voice script bridge has no WebKitGTK / WKWebView
+/// equivalent here, so overlay voice telemetry stays Windows-only. The
+/// readiness probe polls via `eval` once the document finished loading so the
+/// paint watchdog works on Linux and macOS as well.
 #[cfg(not(windows))]
 fn poll_voice_script(_app: &AppHandle) {}
 
@@ -1120,10 +1128,42 @@ fn read_voice_now(_app: &AppHandle) -> Option<serde_json::Value> {
 }
 
 #[cfg(not(windows))]
-fn run_ready_script(_app: &AppHandle) {}
+fn run_ready_script(app: &AppHandle) {
+    if !PAGE_LOADED.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(view) = view(app) {
+        let _ = view.eval(READY_SCRIPT);
+    }
+}
 
-#[cfg(not(windows))]
-fn allow_media_permissions(_view: &tauri::Webview) {}
+/// WebKitGTK disables WebRTC / media streams by default and rejects
+/// `getUserMedia` unless a `permission-request` handler accepts it.
+#[cfg(target_os = "linux")]
+fn allow_media_permissions(view: &tauri::Webview) {
+    use gtk::prelude::ObjectExt;
+    use webkit2gtk::{
+        PermissionRequestExt, SettingsExt, UserMediaPermissionRequest, WebViewExt,
+    };
+
+    let registration = view.with_webview(|platform| {
+        let wv = platform.inner();
+        if let Some(settings) = wv.settings() {
+            settings.set_enable_media_stream(true);
+            settings.set_enable_webrtc(true);
+        }
+        wv.connect_permission_request(|_wv, request| {
+            if request.is::<UserMediaPermissionRequest>() {
+                request.allow();
+                return true;
+            }
+            false
+        });
+    });
+    if let Err(error) = registration {
+        log_line(format_args!("[discord-view] media permission bridge failed: {error}"));
+    }
+}
 
 /// Keeps a fresh document parked behind the loading note until the web client
 /// really painted. A destroy bumps the generation, so a stale poll is inert. One
@@ -1218,13 +1258,11 @@ pub async fn discord_view_show(
             let _ = webview_power::resume(&view);
             web_log(&app, "page resumed");
         }
-        // A child that has not painted yet stays parked; moving it to the slot
-        // would put its blank background over the loading note. A page that is
-        // merely still warming up is left alone.
-        if PAINTED.load(Ordering::SeqCst) {
-            view.set_bounds(rect_of(x, y, width, height))
-                .map_err(|error| error.to_string())?;
-            view.show().map_err(|error| error.to_string())?;
+        // A child that has not painted yet stays parked on Windows/macOS so its
+        // blank background does not cover the loading note. On Linux, show the
+        // view inside its slot so WebKitGTK boots unthrottled.
+        if PAINTED.load(Ordering::SeqCst) || cfg!(target_os = "linux") {
+            child_webview::show_at(&view, x, y, width.max(100.0), height.max(100.0))?;
             // Moving the child can lift it above an open notification dropdown.
             if let Some(window) = app.get_window("main") {
                 crate::notif_overlay::raise_if_open_soon(&window);
@@ -1282,8 +1320,13 @@ pub async fn discord_view_show(
 pub fn discord_view_hide(app: AppHandle) {
     WANT_VISIBLE.store(false, Ordering::SeqCst);
     if let Some(view) = view(&app) {
-        let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
-        let _ = view.show();
+        child_webview::park(
+            &view,
+            PARK_RECT.0,
+            PARK_RECT.1,
+            PARK_RECT.2.max(100.0),
+            PARK_RECT.3.max(100.0),
+        );
     }
 }
 
@@ -1337,8 +1380,24 @@ fn hard_reload(app: &AppHandle) {
     }
 }
 
-#[cfg(not(windows))]
-fn hard_reload(_app: &AppHandle) {}
+#[cfg(target_os = "linux")]
+fn hard_reload(app: &AppHandle) {
+    use webkit2gtk::WebViewExt;
+    if let Some(view) = view(app) {
+        let _ = view.with_webview(|platform| {
+            platform.inner().reload_bypass_cache();
+        });
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn hard_reload(app: &AppHandle) {
+    if let Some(view) = view(app) {
+        if let Ok(url) = HOME_URL.parse::<url::Url>() {
+            let _ = view.navigate(url);
+        }
+    }
+}
 
 /// Reloads the page (a stuck sign-in or a stale session). The paint gate is
 /// lowered first so the loading note comes back: a Discord reload repaints in
@@ -1350,21 +1409,25 @@ pub fn discord_view_reload(app: AppHandle) {
             let _ = webview_power::resume(&view);
         }
         PAINTED.store(false, Ordering::SeqCst);
+        #[cfg(not(windows))]
+        PAGE_LOADED.store(false, Ordering::SeqCst);
         if let Ok(mut guard) = CREATED_AT.lock() {
             *guard = Some(Instant::now());
         }
         if let Ok(mut guard) = LAST_NAV.lock() {
             *guard = Some(Instant::now());
         }
-        // Park instead of hiding: a hidden WebView2 renderer is throttled and
-        // can stay on Discord's loading screen. Parking keeps the loading note
-        // visible and lets the page boot at full speed.
-        let (_, _, width, height) = LAST_RECT
-            .lock()
-            .ok()
-            .and_then(|guard| *guard)
-            .unwrap_or((0.0, 0.0, 1024.0, 640.0));
-        park_loading(&view, width, height);
+        // Park instead of hiding on Windows/macOS: a hidden WebView2 renderer
+        // is throttled and can stay on Discord's loading screen. On Linux, keep
+        // the view in its slot when visible so WebKitGTK reloads unthrottled.
+        if !cfg!(target_os = "linux") || !WANT_VISIBLE.load(Ordering::SeqCst) {
+            let (_, _, width, height) = LAST_RECT
+                .lock()
+                .ok()
+                .and_then(|guard| *guard)
+                .unwrap_or((0.0, 0.0, 1024.0, 640.0));
+            park_loading(&view, width, height);
+        }
         AUTO_REBUILT.store(false, Ordering::SeqCst);
         // A real Discord document gets a cache-bypassing reload. An error page
         // (or any other host) is navigated back to the client instead, since a
@@ -1404,8 +1467,13 @@ pub async fn discord_view_prewarm(
         // live parked renderer; otherwise it still cannot receive messages.
         if keep_open && SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
-            let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
-            let _ = view.show();
+            child_webview::park(
+                &view,
+                PARK_RECT.0,
+                PARK_RECT.1,
+                PARK_RECT.2.max(100.0),
+                PARK_RECT.3.max(100.0),
+            );
             web_log(&app, "keep Discord open: the suspended page resumed");
         }
         return Ok(());
@@ -1481,6 +1549,8 @@ pub fn discord_open_conversation(app: AppHandle, url: String) -> Result<(), Stri
                 web_log(&app, "page resumed for a conversation");
             }
             PAINTED.store(false, Ordering::SeqCst);
+            #[cfg(not(windows))]
+            PAGE_LOADED.store(false, Ordering::SeqCst);
             // The clock the wedged check reads starts at the navigation, not at
             // the view's creation: otherwise a page older than 30s would be
             // declared wedged on the next show and the deep link thrown away.
@@ -1558,10 +1628,15 @@ pub async fn discord_view_destroy(
     // Park before the voice probe. The probe can take up to 2.5s and the child
     // would otherwise stay on top of the next page for that whole time (the
     // header says Library while the Discord login page is still covering it).
-    if PAINTED.load(Ordering::SeqCst) {
+    if PAINTED.load(Ordering::SeqCst) || cfg!(target_os = "linux") {
         if let Some(view) = view(&app) {
-            let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
-            let _ = view.show();
+            child_webview::park(
+                &view,
+                PARK_RECT.0,
+                PARK_RECT.1,
+                PARK_RECT.2.max(100.0),
+                PARK_RECT.3.max(100.0),
+            );
         }
     }
     // A suspended renderer cannot answer ExecuteScript; waiting for the voice
@@ -1594,10 +1669,15 @@ pub async fn discord_view_destroy(
             if SUSPENDED.swap(false, Ordering::SeqCst) {
                 let _ = webview_power::resume(&view);
             }
-            // Off-screen, not a hide: the controller must stay visible or the
-            // renderer (and with it the call) can be suspended.
-            let _ = view.set_bounds(rect_of(PARK_RECT.0, PARK_RECT.1, PARK_RECT.2, PARK_RECT.3));
-            let _ = view.show();
+            // Off-screen, not a hide on Windows/macOS: the controller must stay
+            // visible or the renderer (and with it the call) can be suspended.
+            child_webview::park(
+                &view,
+                PARK_RECT.0,
+                PARK_RECT.1,
+                PARK_RECT.2.max(100.0),
+                PARK_RECT.3.max(100.0),
+            );
         }
         return;
     }

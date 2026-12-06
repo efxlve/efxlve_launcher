@@ -302,7 +302,7 @@ function visibleTabs(): typeof TABS {
       (BROWSER_TAB_ENABLED || tab.id !== "browser") &&
       (HAS_NATIVE_CAPTURE || (tab.id !== "shots" && tab.id !== "clip")) &&
       (tab.id !== "audio" || IS_WINDOWS) &&
-      (tab.id !== "music" || (IS_WINDOWS && spotifyPageVisible())) &&
+      (tab.id !== "music" || spotifyPageVisible()) &&
       (tab.id !== "discord" || (IS_WINDOWS && discordPageVisible())),
   );
 }
@@ -580,9 +580,9 @@ function viewEl(tab: TabId): HTMLElement | null {
 
 /** Frame-time canvas plus the "waiting for data" label over it. */
 function setTab(tab: TabId, fromOpen = false): void {
-  // Spotify playback and the Discord social SDK are Windows-only backends; the
+  // The Discord social SDK and capture tabs are Windows-only backends; the
   // shortcuts on the home cards must not open a tab that cannot work.
-  if (!IS_WINDOWS && (tab === "music" || tab === "discord" || tab === "shots" || tab === "clip")) {
+  if (!IS_WINDOWS && (tab === "discord" || tab === "shots" || tab === "clip")) {
     return;
   }
   activeTab = tab;

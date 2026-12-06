@@ -12,6 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { initSidebarLayout } from "./core/sidebar-layout";
 import { initWinbarDrag } from "./core/winbar-drag";
 import { applySidebarPageVisibility, discordPageVisible, overlayEnabled } from "./core/page-visibility";
+import { IS_LINUX } from "./core/platform";
 import { perfMark } from "./core/perf";
 import { applyCustomCss } from "./core/custom-css";
 import { applySurface, hydrateThemeScenes } from "./core/themes";
@@ -119,12 +120,12 @@ window.setTimeout(() => {
 }, 3000);
 
 // Prewarm the Discord page after the shell settles, so the first visit is
-// instant instead of paying the web-client boot in front of the person. The
-// page is closed after a few idle minutes unless "Keep Discord open" is on,
-// which is what bounds the cost of a parked Discord renderer.
-if (discordPageVisible()) {
+// instant instead of paying the web-client boot in front of the person. On
+// Linux WebKitGTK cannot suspend an idle renderer, so skip automatic prewarm
+// unless the user explicitly opted into "Keep Discord open".
+if (discordPageVisible() && (!IS_LINUX || keepDiscordOpen())) {
   window.setTimeout(() => {
-    if (!discordPageVisible()) return;
+    if (!discordPageVisible() || (IS_LINUX && !keepDiscordOpen())) return;
     void invoke("discord_view_prewarm", { keepOpen: keepDiscordOpen() }).catch(() => undefined);
   }, 2500);
 }

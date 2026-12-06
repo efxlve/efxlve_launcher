@@ -26,7 +26,6 @@ const DEVICE_NAME: &str = "Efxlve Launcher";
 
 /// Loopback redirect registered for Spotify's own desktop client; librespot's
 /// OAuth helper binds it and shows the approval page in the browser.
-#[cfg(windows)]
 const REDIRECT_URI: &str = "http://127.0.0.1:8898/login";
 
 #[derive(Serialize, Clone)]
@@ -147,87 +146,40 @@ pub fn spotify_playback_status(app: AppHandle) -> PlaybackStatus {
 /// opens the browser and waits for the user; the UI shows a waiting state.
 #[tauri::command]
 pub async fn spotify_playback_start(app: AppHandle) -> Result<PlaybackStatus, String> {
-    #[cfg(windows)]
-    {
-        let handle = tauri::async_runtime::spawn_blocking(move || imp::start(app));
-        handle.await.map_err(|error| error.to_string())?
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = app;
-        Err("unsupported".to_string())
-    }
+    let handle = tauri::async_runtime::spawn_blocking(move || imp::start(app));
+    handle.await.map_err(|error| error.to_string())?
 }
 
 /// The track the receiver is on right now; `None` before the first track.
 #[tauri::command]
 pub fn spotify_playback_now() -> Option<PlaybackNow> {
-    #[cfg(windows)]
-    {
-        imp::now()
-    }
-    #[cfg(not(windows))]
-    {
-        None
-    }
+    imp::now()
 }
 
 /// Transport and mode control straight on the local receiver. `action` is one
 /// of: play, pause, next, previous, seek, volume, shuffle, repeat.
 #[tauri::command]
 pub fn spotify_playback_control(action: String, value: Option<i64>) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        imp::control(&action, value)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (action, value);
-        Err("unsupported".to_string())
-    }
+    imp::control(&action, value)
 }
 
 /// The user's playlists, for the overlay picker (cached for a few minutes).
 #[tauri::command]
 pub async fn spotify_playback_playlists(force: Option<bool>) -> Result<Vec<PlaylistSummary>, String> {
-    #[cfg(windows)]
-    {
-        imp::playlists(force.unwrap_or(false)).await
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = force;
-        Err("unsupported".to_string())
-    }
+    imp::playlists(force.unwrap_or(false)).await
 }
 
 /// The tracks of one playlist, for the overlay browser.
 #[tauri::command]
 pub async fn spotify_playback_playlist_tracks(uri: String) -> Result<Vec<TrackSummary>, String> {
-    #[cfg(windows)]
-    {
-        imp::playlist_tracks(&uri).await
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = uri;
-        Err("unsupported".to_string())
-    }
+    imp::playlist_tracks(&uri).await
 }
 
 /// Loads and starts a playlist context on the local receiver, optionally
 /// starting at one specific track.
 #[tauri::command]
 pub fn spotify_playback_play(uri: String, track_uri: Option<String>) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        imp::play(&uri, track_uri.as_deref())
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (uri, track_uri);
-        Err("unsupported".to_string())
-    }
+    imp::play(&uri, track_uri.as_deref())
 }
 
 /// "off" / "context" / "track" from the two Connect repeat flags.
@@ -259,7 +211,6 @@ fn web_url(uri: &str) -> String {
     }
 }
 
-#[cfg(windows)]
 mod imp {
     use super::*;
     use librespot::connect::{ConnectConfig, LoadRequest, LoadRequestOptions, PlayingTrack, Spirc};
@@ -882,6 +833,7 @@ mod imp {
     }
 
     async fn setup(app: &AppHandle) -> Result<(Arc<Spirc>, Session), String> {
+        let _ = rustls::crypto::ring::default_provider().install_default();
         let session_config = SessionConfig::default();
         let token = ensure_token(app, &session_config).await?;
         let credentials = Credentials::with_access_token(token.access_token);

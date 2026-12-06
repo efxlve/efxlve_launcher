@@ -7,7 +7,7 @@
  */
 
 import { OVERLAY_HUD_KEY } from "../../core/constants";
-import { IS_WINDOWS } from "../../core/platform";
+import { spotifyPageVisible } from "../../core/page-visibility";
 import { icon } from "../../core/icons";
 import { esc, fmtDecimal1 } from "../../core/utils";
 import { t } from "../../i18n";
@@ -173,8 +173,8 @@ export function renderHome(): void {
         </button>
       </div>
 
-      <!-- Media Player Card (Spotify playback is Windows-only) -->
-      ${IS_WINDOWS ? `<div class="ov-card ov-span-6 ov-media-card">
+      <!-- Media Player Card -->
+      ${spotifyPageVisible() ? `<div class="ov-card ov-span-6 ov-media-card">
         <div class="ov-card-head">
           <div class="ov-card-title" id="ov-media-card-title" data-kind="${D().media().isSpotify ? "spotify" : "media"}">${D().mediaTitleHtml()}</div>
           <button class="ov-card-action" data-ov-tab="music">${icon("chevron-right", 16)}</button>
@@ -263,11 +263,11 @@ function renderHomeLauncher(el: HTMLElement): void {
         <div class="ov-launcher-actions">
           <button class="btn" data-ov="launcher">${icon("external", 14)} ${esc(t("overlay.openLauncher"))}</button>
           <button class="btn ghost" data-ov="browser-open">${icon("globe", 14)} ${esc(t("overlay.tabBrowser"))}</button>
-          ${IS_WINDOWS ? `<button class="btn ghost" data-ov-tab="music">${icon("spotify", 14)} ${esc(t("overlay.tabSpotify"))}</button>` : ""}
+          ${spotifyPageVisible() ? `<button class="btn ghost" data-ov-tab="music">${icon("spotify", 14)} ${esc(t("overlay.tabSpotify"))}</button>` : ""}
         </div>
       </div>
 
-      ${IS_WINDOWS ? `<div class="ov-card ov-span-6 ov-media-card">
+      ${spotifyPageVisible() ? `<div class="ov-card ov-span-6 ov-media-card">
         <div class="ov-card-head">
           <div class="ov-card-title" id="ov-media-card-title" data-kind="${D().media().isSpotify ? "spotify" : "media"}">${D().mediaTitleHtml()}</div>
           <button class="ov-card-action" data-ov-tab="music">${icon("chevron-right", 16)}</button>

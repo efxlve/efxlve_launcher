@@ -4,7 +4,7 @@
 //! logs in. This child webview does the same: the page's own `games-and-subs`
 //! response is handed back here. No shared OAuth secret is stored.
 
-use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, WebviewBuilder, WebviewUrl};
+use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
 
 use super::accounts;
 use super::battlenet;
@@ -121,8 +121,7 @@ pub async fn show_login(app: AppHandle, x: f64, y: f64, width: f64, height: f64)
     let height = height.max(480.0);
     let url = url::Url::parse("https://account.battle.net/games").map_err(|e| e.to_string())?;
     if let Some(webview) = window.get_webview(LABEL) {
-        let _ = webview.set_bounds(bounds(x, y, width, height));
-        let _ = webview.show();
+        let _ = crate::child_webview::show_at(&webview, x, y, width, height);
         // Already on the signed-in account page: ask that page for the game list.
         let _ = webview.eval(WATCH_SCRIPT);
         return Ok(());
@@ -138,22 +137,9 @@ pub async fn show_login(app: AppHandle, x: f64, y: f64, width: f64, height: f64)
             }
             true
         });
-    let pos = Position::Logical(LogicalPosition::new(x, y));
-    let size = Size::Logical(LogicalSize::new(width, height));
-    let handle = tokio::task::spawn_blocking(move || window.add_child(builder, pos, size));
-    match tokio::time::timeout(std::time::Duration::from_secs(20), handle).await {
-        Ok(Ok(Ok(_))) => Ok(()),
-        Ok(Ok(Err(e))) => Err(e.to_string()),
-        Ok(Err(_)) => Err("@t:store.viewCreateFailed".into()),
-        Err(_) => Err("@t:store.viewTimeout".into()),
-    }
-}
-
-fn bounds(x: f64, y: f64, width: f64, height: f64) -> tauri::Rect {
-    tauri::Rect {
-        position: Position::Logical(LogicalPosition::new(x, y)),
-        size: Size::Logical(LogicalSize::new(width, height)),
-    }
+    crate::child_webview::add_child(&window, builder, x, y, width, height, true)
+        .await
+        .map(|_| ())
 }
 
 pub(crate) fn watch_script() -> &'static str {

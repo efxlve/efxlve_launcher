@@ -78,7 +78,14 @@ fn raise_child_covering(host: &tauri::Window, x: f64, y: f64, width: f64, height
             );
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let _ = (x, y, width, height);
+        if let Some(webview) = host.get_webview(LABEL) {
+            crate::child_webview::raise(&webview);
+        }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (host, x, y, width, height);
     }
@@ -163,13 +170,6 @@ unsafe extern "system" fn on_child(hwnd: *mut core::ffi::c_void, param: isize) -
         return 0;
     }
     1
-}
-
-fn panel_rect(x: f64, y: f64, width: f64, height: f64) -> tauri::Rect {
-    tauri::Rect {
-        position: tauri::Position::Logical(tauri::LogicalPosition::new(x, y)),
-        size: tauri::Size::Logical(tauri::LogicalSize::new(width.max(160.0), height.max(72.0))),
-    }
 }
 
 /// `act` and `id` from a dropdown click (`https://efxlve.local/act?...`).
@@ -399,9 +399,9 @@ async fn present_overlay(webview: &tauri::Webview, window: &tauri::Window, x: f6
     if let Ok(mut slot) = OVERLAY_RECT.lock() {
         *slot = (x, y, width, height);
     }
-    let _ = webview.set_bounds(panel_rect(x, y, width, height));
+    let _ = crate::child_webview::place(webview, x, y, width, height);
     tokio::time::sleep(std::time::Duration::from_millis(40)).await;
-    let _ = webview.show();
+    let _ = crate::child_webview::show(webview);
     raise_child_covering(window, x, y, width, height);
     raise_covering_soon(window, x, y, width, height);
 }
@@ -430,7 +430,7 @@ pub async fn show_notif_overlay(
             return Ok(());
         }
         OVERLAY_OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
-        let _ = webview.hide();
+        let _ = crate::child_webview::hide(&webview);
         publish_document(&webview, &document);
         present_overlay(&webview, &window, x, y, width, height).await;
         arm_embedded_clicks(&window, true);
@@ -471,38 +471,32 @@ pub async fn show_notif_overlay(
         false
     });
 
-    let pos = tauri::Position::Logical(tauri::LogicalPosition::new(x, y));
-    let size = tauri::Size::Logical(tauri::LogicalSize::new(width.max(160.0), height.max(72.0)));
-    let handle = tokio::task::spawn_blocking(move || window.add_child(builder, pos, size));
-    match tokio::time::timeout(std::time::Duration::from_secs(20), handle).await {
-        Ok(Ok(Ok(webview))) => {
-            if OVERLAY_EPOCH.load(std::sync::atomic::Ordering::Relaxed) != epoch {
-                let _ = webview.hide();
-                return Ok(());
-            }
-            OVERLAY_OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
-            // The local host page can finish loading before an eval is
-            // possible, and the page-load write is the only other path: a
-            // freshly created host must get its document here or the first
-            // open shows a blank panel.
-            let _ = webview.hide();
-            publish_document(&webview, &document);
-            if let Some(host) = app.get_window("main") {
-                present_overlay(&webview, &host, x, y, width, height).await;
-                arm_embedded_clicks(&host, true);
-            }
-            let again = webview.clone();
-            let retry_doc = document.clone();
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
-                publish_document(&again, &retry_doc);
-            });
-            Ok(())
-        }
-        Ok(Ok(Err(e))) => Err(e.to_string()),
-        Ok(Err(_)) => Err("@t:store.viewCreateFailed".into()),
-        Err(_) => Err("@t:store.viewTimeout".into()),
+    let clamped_w = width.max(160.0);
+    let clamped_h = height.max(72.0);
+    let webview =
+        crate::child_webview::add_child(&window, builder, x, y, clamped_w, clamped_h, false)
+            .await?;
+    if OVERLAY_EPOCH.load(std::sync::atomic::Ordering::Relaxed) != epoch {
+        let _ = crate::child_webview::hide(&webview);
+        return Ok(());
     }
+    OVERLAY_OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    // The local host page can finish loading before an eval is possible, and
+    // the page-load write is the only other path: a freshly created host must
+    // get its document here or the first open shows a blank panel.
+    let _ = crate::child_webview::hide(&webview);
+    publish_document(&webview, &document);
+    if let Some(host) = app.get_window("main") {
+        present_overlay(&webview, &host, x, y, clamped_w, clamped_h).await;
+        arm_embedded_clicks(&host, true);
+    }
+    let again = webview.clone();
+    let retry_doc = document.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        publish_document(&again, &retry_doc);
+    });
+    Ok(())
 }
 
 /// Moves an open dropdown. Does not reload the list.
@@ -523,12 +517,13 @@ pub fn move_notif_overlay(
     let Some(webview) = window.get_webview(LABEL) else {
         return Ok(());
     };
+    let width = width.max(160.0);
+    let height = height.max(72.0);
     // A move while the host is open: no hide/show, that would flicker.
     if let Ok(mut slot) = OVERLAY_RECT.lock() {
         *slot = (x, y, width, height);
     }
-    let _ = webview.set_bounds(panel_rect(x, y, width, height));
-    let _ = webview.show();
+    let _ = crate::child_webview::show_at(&webview, x, y, width, height);
     raise_child_covering(&window, x, y, width, height);
     Ok(())
 }
@@ -564,8 +559,13 @@ pub fn hide_notif_overlay(app: AppHandle) -> Result<(), String> {
         .lock()
         .map(|slot| *slot)
         .unwrap_or((-10000.0, -10000.0, 400.0, 480.0));
-    let _ = webview.set_bounds(panel_rect(-10000.0, -10000.0, width, height));
-    let _ = webview.hide();
+    let _ = crate::child_webview::park_hidden(
+        &webview,
+        -10000.0,
+        -10000.0,
+        width.max(160.0),
+        height.max(72.0),
+    );
     Ok(())
 }
 

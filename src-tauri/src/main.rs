@@ -1,6 +1,7 @@
 // Prevents an extra console window from opening on Windows.
 #![windows_subsystem = "windows"]
 
+mod child_webview;
 mod cloud_backup;
 mod clock;
 mod comet;
@@ -2156,6 +2157,9 @@ fn main() {
             // process tree parked in the background just to wait for Shift+Tab.
             if let Err(error) = create_main_window(app) {
                 report_boot_failure(app.handle(), &error);
+            }
+            if let Some(main_webview) = app.get_webview("main") {
+                child_webview::prepare_main(&main_webview);
             }
             if let Some(win) = app.get_window("main") {
                 let _ = win.set_decorations(false);

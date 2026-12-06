@@ -9,7 +9,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { icon } from "../../core/icons";
-import { IS_WINDOWS } from "../../core/platform";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 import {
@@ -139,9 +138,6 @@ let lastSpotifyStartAttempt = 0;
 
 /** Ensures the Spotify playback engine is running in the background silently. */
 export function ensureSpotifyEngine(force = false): void {
-  // The Connect receiver is built on librespot, which ships on Windows only; the
-  // web player in the launcher's Spotify page keeps working on other platforms.
-  if (!IS_WINDOWS) return;
   // An unpaired receiver would open Spotify's approval page in the browser, so
   // only an explicit user action may start it before pairing. A paired receiver
   // comes up quietly in the background.
@@ -158,9 +154,6 @@ export function ensureSpotifyEngine(force = false): void {
 
 /** The launcher's Spotify receiver, or the idle state. */
 export async function refreshMedia(): Promise<void> {
-  // No Connect receiver outside Windows: skip the poll instead of asking for a
-  // status that is always idle.
-  if (!IS_WINDOWS) return;
   const status = await spotifyPlaybackStatus().catch(() => null);
   spotifyEngineOn = status?.running === true;
   spotifyPaired = status?.paired === true;

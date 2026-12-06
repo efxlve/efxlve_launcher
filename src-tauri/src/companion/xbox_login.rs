@@ -11,7 +11,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, WebviewBuilder, WebviewUrl};
+use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
 
 use super::accounts;
 use super::ea;
@@ -425,15 +425,9 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
             }
             true
         });
-    let pos = Position::Logical(LogicalPosition::new(x, y));
-    let size = Size::Logical(LogicalSize::new(width, height));
-    let handle = tokio::task::spawn_blocking(move || window.add_child(builder, pos, size));
-    match tokio::time::timeout(std::time::Duration::from_secs(20), handle).await {
-        Ok(Ok(Ok(_))) => Ok(()),
-        Ok(Ok(Err(e))) => Err(e.to_string()),
-        Ok(Err(_)) => Err("@t:store.viewCreateFailed".into()),
-        Err(_) => Err("@t:store.viewTimeout".into()),
-    }
+    crate::child_webview::add_child(&window, builder, x, y, width, height, true)
+        .await
+        .map(|_| ())
 }
 
 fn centered(window: &tauri::Window) -> (f64, f64, f64, f64) {
