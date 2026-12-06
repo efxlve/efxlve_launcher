@@ -402,10 +402,12 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `itch_library` | `itchLibrary({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_login_api_key` | `itchLoginApiKey({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_logout` | `itchLogout({ ... })` | `src-tauri/src/itch/mod.rs` |
+| `itch_remove_account` | `itchRemoveAccount({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_repair` | `itchRepair({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_set_install_dir` | `itchSetInstallDir({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_status` | `itchStatus({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_stop` | `itchStop({ ... })` | `src-tauri/src/itch/mod.rs` |
+| `itch_switch_account` | `itchSwitchAccount({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_uninstall` | `itchUninstall({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `itch_update` | `itchUpdate({ ... })` | `src-tauri/src/itch/mod.rs` |
 | `launcher_client_open` | `launcherClientOpen({ ... })` | `src-tauri/src/launchers.rs` |

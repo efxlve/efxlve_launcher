@@ -16,12 +16,19 @@ export interface ItchUser {
   url?: string | null;
 }
 
+export interface SavedItchAccount {
+  profileId: number;
+  user: ItchUser;
+  lastUsed: number;
+}
+
 export interface ItchStatus {
   binary: boolean;
   loggedIn: boolean;
   user: ItchUser | null;
   profileId: number | null;
   butlerVersion: string | null;
+  accounts: SavedItchAccount[];
 }
 
 export interface ItchGame {
@@ -64,6 +71,14 @@ export const itchLoginApiKey = (apiKey: string) =>
   invoke<ItchUser>("itch_login_api_key", { apiKey });
 
 export const itchLogout = () => invoke<void>("itch_logout");
+
+/** Switches to another saved itch.io profile. */
+export const itchSwitchAccount = (profileId: number) =>
+  invoke<void>("itch_switch_account", { profileId });
+
+/** Forgets one saved profile; the backend picks the next active account. */
+export const itchRemoveAccount = (profileId: number) =>
+  invoke<void>("itch_remove_account", { profileId });
 
 /** `sync: false` returns the cached library; `true` refreshes from itch.io. */
 export const itchLibrary = (sync = false) =>

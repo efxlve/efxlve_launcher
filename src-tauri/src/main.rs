@@ -2909,6 +2909,8 @@ fn main() {
             itch::itch_status,
             itch::itch_login_api_key,
             itch::itch_logout,
+            itch::itch_switch_account,
+            itch::itch_remove_account,
             itch::itch_library,
             itch::itch_cached_library,
             itch::itch_butler_version,

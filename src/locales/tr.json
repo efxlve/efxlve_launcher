@@ -4768,5 +4768,7 @@
   "itch.guideStep2Desc": "İstediğin adı ver ve anahtarı kopyala.",
   "itch.guideStep3Title": "Buraya yapıştır",
   "itch.guideStep3Desc": "Launcher oturumu yerel olarak saklar.",
-  "itch.emptyHint": "Satın alınan ve talep edilen oyunlar burada görünür. Ücretsiz oyunlar ve geliştirici yüklemeleri sahiplik kütüphanesine dahil değildir."
+  "itch.emptyHint": "Satın alınan ve talep edilen oyunlar burada görünür. Ücretsiz oyunlar ve geliştirici yüklemeleri sahiplik kütüphanesine dahil değildir.",
+  "itch.lockedWhileDownloading": "Hesap değiştirmeden önce aktif itch.io indirmesinin bitmesini bekle.",
+  "itch.removeAccountBody": "Bu işlem {name} hesabını launcher'dan kaldırır ve kayıtlı itch.io oturumunu unutur. Kurulu oyunlar diskte kalır."
 }

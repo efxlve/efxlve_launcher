@@ -64,6 +64,24 @@ pub async fn itch_logout(
     accounts::logout(&app, &state).await
 }
 
+#[tauri::command]
+pub async fn itch_switch_account(
+    app: AppHandle,
+    state: State<'_, ItchState>,
+    profile_id: i64,
+) -> Result<(), String> {
+    accounts::switch_account(&app, &state, profile_id).await
+}
+
+#[tauri::command]
+pub async fn itch_remove_account(
+    app: AppHandle,
+    state: State<'_, ItchState>,
+    profile_id: i64,
+) -> Result<(), String> {
+    accounts::remove_account(&app, &state, profile_id).await
+}
+
 /// `sync: false` returns the last cache immediately. `sync: true` asks itch.io
 /// for the owned keys and the installed caves first.
 #[tauri::command]

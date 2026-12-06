@@ -459,6 +459,8 @@ export const S = {
   itchGames: ([]) as import("../itch").ItchGame[],
   itchAccount: "",
   itchAccountId: (null) as number | null,
+  itchSavedAccounts: ([]) as import("../itch").SavedItchAccount[],
+  itchAccountsAddMode: false,
   itchInstallDir: "",
   itchDefaultDir: "",
   itchBusy: false,

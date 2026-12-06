@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
+use super::accounts;
 use super::daemon::Butlerd;
 
 /// One itch.io product plus the install facts butlerd knows about it.
@@ -69,12 +70,22 @@ pub fn write_cache(app: &AppHandle, cache: &ItchLibraryCache) {
     }
 }
 
+/// The cache belongs to the active profile. After an account switch the old
+/// file is still on disk, so it must not leak into the new account's library.
+fn active_cache(app: &AppHandle) -> Option<ItchLibraryCache> {
+    let active = accounts::load_account(app).active_profile_id?;
+    let cache = read_cache(app);
+    (cache.profile_id == Some(active)).then_some(cache)
+}
+
 pub fn games(app: &AppHandle) -> Vec<ItchGame> {
-    read_cache(app).games
+    active_cache(app)
+        .map(|cache| cache.games)
+        .unwrap_or_default()
 }
 
 pub fn find(app: &AppHandle, game_id: i64) -> Option<ItchGame> {
-    read_cache(app).games.into_iter().find(|game| game.id == game_id)
+    games(app).into_iter().find(|game| game.id == game_id)
 }
 
 pub fn cave_id(app: &AppHandle, game_id: i64) -> Option<String> {
@@ -295,7 +306,9 @@ pub fn record_install(
     version: Option<String>,
     platform: Option<String>,
 ) {
-    let mut cache = read_cache(app);
+    let Some(mut cache) = active_cache(app) else {
+        return;
+    };
     for game in &mut cache.games {
         if game.id == game_id {
             game.installed = true;
@@ -312,7 +325,9 @@ pub fn record_install(
 }
 
 pub fn record_uninstall(app: &AppHandle, game_id: i64) {
-    let mut cache = read_cache(app);
+    let Some(mut cache) = active_cache(app) else {
+        return;
+    };
     for game in &mut cache.games {
         if game.id == game_id {
             game.installed = false;
@@ -326,7 +341,9 @@ pub fn record_uninstall(app: &AppHandle, game_id: i64) {
 }
 
 pub fn set_updates(app: &AppHandle, updated_cave_ids: &[String]) {
-    let mut cache = read_cache(app);
+    let Some(mut cache) = active_cache(app) else {
+        return;
+    };
     for game in &mut cache.games {
         let is_updated = game
             .cave_id

@@ -37,9 +37,11 @@ import {
   itchLibrary,
   itchLoginApiKey,
   itchLogout,
+  itchRemoveAccount,
   itchRepair,
   itchStatus,
   itchStop,
+  itchSwitchAccount,
   itchUninstall,
   itchUpdate,
   type ItchGame,
@@ -114,6 +116,7 @@ export async function loadItchSession(sync = false): Promise<void> {
     S.itchError = "";
     const status = await itchStatus();
     S.itchStatus = status;
+    S.itchSavedAccounts = status.accounts ?? [];
     S.itchAccountId = status.profileId;
     S.itchAccount = status.user?.displayName || status.user?.username || "";
     if (!status.loggedIn) {
@@ -221,6 +224,11 @@ export async function loginItchWithApiKey(apiKey: string): Promise<void> {
   try {
     await itchLoginApiKey(key);
     S.itchSignInOpen = false;
+    S.itchAccountsAddMode = false;
+    // The new profile must not inherit the previous account's summaries when
+    // the first sync fails.
+    S.itchGames = [];
+    setItchSummaries([]);
     toast(t("itch.connectedToast"), "ok");
     await loadItchSession(true);
   } catch (error) {
@@ -231,19 +239,86 @@ export async function loginItchWithApiKey(apiKey: string): Promise<void> {
   }
 }
 
+/** Account changes wait for the active itch.io transfer, like Amazon. */
+function accountChangeBlocked(): boolean {
+  if (!itchDownloadActive()) return false;
+  toast(t("itch.lockedWhileDownloading"), "err");
+  return true;
+}
+
+export function promptAddItchAccount(): void {
+  S.itchAccountsAddMode = true;
+  scheduleRender();
+}
+
+export function cancelAddItchAccount(): void {
+  S.itchAccountsAddMode = false;
+  scheduleRender();
+}
+
+export async function switchItchAccount(profileId: number): Promise<void> {
+  if (S.itchBusy || profileId === S.itchAccountId || accountChangeBlocked()) return;
+  const account = S.itchSavedAccounts.find((entry) => entry.profileId === profileId);
+  S.itchBusy = true;
+  scheduleRender();
+  try {
+    await itchSwitchAccount(profileId);
+    S.itchProgress.clear();
+    clearItchQueue();
+    S.itchAccountsAddMode = false;
+    S.itchGames = [];
+    setItchSummaries([]);
+    await loadItchSession(true);
+    const name = account?.user.displayName || account?.user.username || "";
+    toast(t("settings.accountSwitched", { name }), "ok");
+  } catch (error) {
+    toast(localizeMessage(String(error)), "err");
+  } finally {
+    S.itchBusy = false;
+    scheduleRender();
+  }
+}
+
+export async function removeSavedItchAccount(profileId: number): Promise<void> {
+  if (S.itchBusy || accountChangeBlocked()) return;
+  const account = S.itchSavedAccounts.find((entry) => entry.profileId === profileId);
+  const name = account?.user.displayName || account?.user.username || "";
+  const confirmed = await askConfirm({
+    title: t("settings.accountRemove"),
+    name,
+    body: t("itch.removeAccountBody"),
+    confirm: t("settings.accountRemove"),
+    cancel: t("common.cancel"),
+  });
+  if (!confirmed) return;
+  S.itchBusy = true;
+  scheduleRender();
+  try {
+    await itchRemoveAccount(profileId);
+    S.itchProgress.clear();
+    clearItchQueue();
+    S.itchAccountsAddMode = false;
+    await loadItchSession(false);
+    toast(t("settings.accountRemoved"), "ok");
+  } catch (error) {
+    toast(localizeMessage(String(error)), "err");
+  } finally {
+    S.itchBusy = false;
+    scheduleRender();
+  }
+}
+
 export async function logoutItch(): Promise<void> {
-  if (S.itchBusy) return;
+  if (S.itchBusy || accountChangeBlocked()) return;
   S.itchBusy = true;
   scheduleRender();
   try {
     await itchLogout();
-    S.itchAccount = "";
-    S.itchAccountId = null;
-    S.itchStatus = null;
-    S.itchGames = [];
+    S.itchAccountsAddMode = false;
     S.itchProgress.clear();
     clearItchQueue();
-    setItchSummaries([]);
+    // Logging out one account can activate another saved profile.
+    await loadItchSession(false);
     toast(t("itch.loggedOut"), "ok");
   } catch (error) {
     toast(localizeMessage(String(error)), "err");

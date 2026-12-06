@@ -594,31 +594,41 @@ function itchSignInBlock(): string {
     </div>`;
 }
 
-/** Signed-in itch.io block: profile, library count, refresh and sign-out. */
+/** Signed-in itch.io block: saved profiles, switch/add and sign-out. */
 function itchConnectedBlock(): string {
-  const user = S.itchStatus?.user;
-  const name = S.itchAccount || user?.displayName || user?.username || "itch.io";
   const locked = itchDownloadActive();
-  return `
-    <div class="list acc-accounts">
+  const accounts = S.itchSavedAccounts.length > 0
+    ? S.itchSavedAccounts
+    : S.itchAccountId !== null && S.itchStatus?.user
+      ? [{ profileId: S.itchAccountId, user: S.itchStatus.user, lastUsed: 0 }]
+      : [];
+  const rows = accounts.map((account) => {
+    const active = account.profileId === S.itchAccountId;
+    const name = account.user.displayName || account.user.username || "itch.io";
+    const actions = active
+      ? `<button class="icon-btn" data-act="itch-import" title="${esc(t("itch.importTitle"))}" aria-label="${esc(t("itch.importTitle"))}" ${S.itchBusy || locked ? "disabled" : ""}>${icon("folder", 15)}</button>
+         <button class="icon-btn" data-act="itch-refresh" title="${esc(t("itch.refresh"))}" aria-label="${esc(t("itch.refresh"))}" ${S.itchBusy ? "disabled" : ""}>${icon("refresh", 15)}</button>
+         <span class="chip ok">${t("settings.accountActiveBadge")}</span>`
+      : `<button class="btn small" data-act="itch-switch" data-id="${account.profileId}" ${S.itchBusy || locked ? "disabled" : ""}>${t("settings.accountSwitchBtn")}</button>
+         <button class="icon-btn danger" data-act="itch-remove" data-id="${account.profileId}" title="${t("settings.accountRemove")}" aria-label="${t("settings.accountRemove")}" ${S.itchBusy || locked ? "disabled" : ""}>${icon("trash", 14)}</button>`;
+    return `
       <div class="row">
-        ${avatar(user?.coverUrl ?? null, name)}
+        ${avatar(account.user.coverUrl ?? null, name)}
         <div class="row-main">
           <div class="row-title">${esc(name)}</div>
-          <div class="row-meta">${S.itchGames.length} ${t("settings.accountTotalGames")}</div>
+          ${active ? `<div class="row-meta">${S.itchGames.length} ${t("settings.accountTotalGames")}</div>` : ""}
         </div>
-        <div class="row-actions">
-          <button class="icon-btn" data-act="itch-import" title="${esc(t("itch.importTitle"))}" aria-label="${esc(t("itch.importTitle"))}" ${S.itchBusy || locked ? "disabled" : ""}>${icon("folder", 15)}</button>
-          <span class="chip ok">${t("settings.accountActiveBadge")}</span>
-        </div>
-      </div>
-    </div>
-    <div class="acc-actions">
-      <button class="btn ghost small" data-act="itch-refresh" ${S.itchBusy ? "disabled" : ""}>${icon("refresh", 13)} ${t("itch.refresh")}</button>
-      <span class="acc-spacer"></span>
-      <button class="btn ghost danger small" data-act="itch-logout" ${S.itchBusy || locked ? "disabled" : ""}>${t("itch.logout")}</button>
-    </div>
-    ${S.itchGames.length === 0 ? `<p class="acc-hint">${t("itch.emptyHint")}</p>` : ""}`;
+        <div class="row-actions">${actions}</div>
+      </div>`;
+  }).join("");
+  const addBlock = S.itchAccountsAddMode
+    ? `${itchSignInBlock()}<div class="acc-actions"><button class="btn ghost small" data-act="itch-cancel-add">${t("common.cancel")}</button></div>`
+    : `<div class="acc-actions">
+        <button class="btn ghost small" data-act="itch-account-add" ${S.itchBusy || locked ? "disabled" : ""}>${icon("plus", 13)} ${t("settings.accountAdd")}</button>
+        <span class="acc-spacer"></span>
+        <button class="btn ghost danger small" data-act="itch-logout" ${S.itchBusy || locked ? "disabled" : ""}>${t("itch.logout")}</button>
+      </div>`;
+  return `<div class="list acc-accounts">${rows}</div>${addBlock}${S.itchGames.length === 0 ? `<p class="acc-hint">${t("itch.emptyHint")}</p>` : ""}`;
 }
 
 function itchCard(): string {

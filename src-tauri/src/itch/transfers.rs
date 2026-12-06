@@ -533,10 +533,10 @@ pub async fn check_updates(
     app: AppHandle,
     state: State<'_, ItchState>,
 ) -> Result<Vec<i64>, String> {
-    let cache = library::read_cache(&app);
+    let games = library::games(&app);
     let mut cave_to_game = HashMap::new();
     let mut cave_ids = Vec::new();
-    for game in &cache.games {
+    for game in &games {
         if game.installed {
             if let Some(cave) = &game.cave_id {
                 cave_to_game.insert(cave.clone(), game.id);

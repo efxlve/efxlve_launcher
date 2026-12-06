@@ -53,6 +53,7 @@ import {
   uninstallAmazonGame,
 } from "../../auth/amazon-auth-actions";
 import {
+  cancelAddItchAccount,
   cancelItchInstall,
   importItchFolder,
   installItchGame,
@@ -61,8 +62,11 @@ import {
   logoutItch,
   openItchApiKeys,
   playItchGame,
+  promptAddItchAccount,
+  removeSavedItchAccount,
   repairItchGame,
   stopItchGame,
+  switchItchAccount,
   uninstallItchGame,
 } from "../../auth/itch-auth-actions";
 import { t as i18nT } from "../../../i18n";
@@ -252,6 +256,22 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
 
     case "itch-logout":
       void logoutItch();
+      return true;
+
+    case "itch-account-add":
+      promptAddItchAccount();
+      return true;
+
+    case "itch-cancel-add":
+      cancelAddItchAccount();
+      return true;
+
+    case "itch-switch":
+      if (id) void switchItchAccount(Number(id));
+      return true;
+
+    case "itch-remove":
+      if (id) void removeSavedItchAccount(Number(id));
       return true;
 
     case "itch-refresh":

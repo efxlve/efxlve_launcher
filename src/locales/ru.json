@@ -4768,5 +4768,7 @@
   "itch.guideStep2Desc": "Name it anything and copy the key.",
   "itch.guideStep3Title": "Paste it here",
   "itch.guideStep3Desc": "The launcher keeps the session locally.",
-  "itch.emptyHint": "Purchased and claimed games appear here. Free games and developer uploads are not part of the owned-key library."
+  "itch.emptyHint": "Purchased and claimed games appear here. Free games and developer uploads are not part of the owned-key library.",
+  "itch.lockedWhileDownloading": "Wait for the active itch.io download to finish before changing accounts.",
+  "itch.removeAccountBody": "This removes {name} from the launcher and forgets the saved itch.io session. Installed games stay on disk."
 }
