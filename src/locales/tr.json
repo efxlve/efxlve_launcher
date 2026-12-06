@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "Epic kurulum indirmesi yavaş bağlantıda 60 saniyede kesilmiyor: tekrar deniyor ve kaldığı yerden devam ediyor.",
   "changelog.release101.fixed2": "Başarısız kurulum indirmesi artık yalnızca ham ağ hatası göstermek yerine elle seçme yolunu işaret ediyor.",
   "changelog.release102.fixed1": "İkinci bir Epic hesabı eklemek artık mevcut hesabı geri açmıyor; yeni hesap hesap değiştirici listesinde görünüyor.",
-  "changelog.release102.fixed2": "Spotify sayfası gizlendiğinde müzik artık durmuyor ve mini oynatıcı parça değişimini takip ediyor."
+  "changelog.release102.fixed2": "Spotify sayfası gizlendiğinde müzik artık durmuyor ve mini oynatıcı parça değişimini takip ediyor.",
+  "changelog.release103.added1": "Linux'ta Spotify, Spotify Connect üzerinden çalıyor (Premium hesap gerekir).",
+  "changelog.release103.improved1": "Linux'ta mağaza, Discord ve Spotify oturumları yeniden başlatmadan sonra korunuyor.",
+  "changelog.release103.fixed1": "Linux'ta gömülü sayfalar artık launcher penceresini ikiye bölmüyor.",
+  "changelog.release103.fixed2": "Linux'ta Discord artık kendiliğinden giriş ekranı açmıyor."
 }

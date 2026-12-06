@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "Las descargas de configuración de Epic ya no se cortan a los 60 segundos en conexiones lentas: se reintentan y continúan donde se quedaron.",
   "changelog.release101.fixed2": "Una descarga de configuración fallida ahora señala la opción manual en vez de mostrar solo un error de red sin formato.",
   "changelog.release102.fixed1": "Añadir una segunda cuenta de Epic ya no vuelve a iniciar la cuenta actual; la nueva cuenta aparece ahora en el selector de cuentas.",
-  "changelog.release102.fixed2": "La reproducción de Spotify ya no se detiene cuando su página está oculta, y el mini reproductor sigue los cambios de pista."
+  "changelog.release102.fixed2": "La reproducción de Spotify ya no se detiene cuando su página está oculta, y el mini reproductor sigue los cambios de pista.",
+  "changelog.release103.added1": "Reproducción de Spotify en Linux mediante Spotify Connect (se requiere Premium).",
+  "changelog.release103.improved1": "Las sesiones de tiendas, Discord y Spotify se conservan al reiniciar en Linux.",
+  "changelog.release103.fixed1": "Las páginas integradas ya no dividen la ventana del launcher en Linux.",
+  "changelog.release103.fixed2": "Discord ya no abre una pantalla de inicio de sesión por sí solo en Linux."
 }

@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "Epic 安装组件的下载在慢速连接下不再于 60 秒时中断：它会重试并从断点继续。",
   "changelog.release101.fixed2": "安装组件下载失败时，现在会提示手动选项，而不只是显示原始网络错误。",
   "changelog.release102.fixed1": "添加第二个 Epic 账户不再重新登录当前账户；新账户现在会显示在账户切换列表中。",
-  "changelog.release102.fixed2": "隐藏 Spotify 页面时播放不再停止，迷你播放器会跟随曲目切换。"
+  "changelog.release102.fixed2": "隐藏 Spotify 页面时播放不再停止，迷你播放器会跟随曲目切换。",
+  "changelog.release103.added1": "Linux 上可通过 Spotify Connect 播放 Spotify（需要 Premium 账户）。",
+  "changelog.release103.improved1": "Linux 上商店、Discord 和 Spotify 的登录状态在重启后保留。",
+  "changelog.release103.fixed1": "Linux 上内嵌页面不再分割启动器窗口。",
+  "changelog.release103.fixed2": "Linux 上 Discord 不再自行打开登录页面。"
 }

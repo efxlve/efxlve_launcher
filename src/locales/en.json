@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "Epic setup downloads no longer stop at 60 seconds on slow connections: they retry and resume where they left off.",
   "changelog.release101.fixed2": "A failed setup download now points to the manual option instead of showing only a raw network error.",
   "changelog.release102.fixed1": "Adding a second Epic account no longer signs the current account back in; the new account now appears in the account switcher.",
-  "changelog.release102.fixed2": "Spotify playback no longer stops when its page is hidden, and the mini player follows track changes."
+  "changelog.release102.fixed2": "Spotify playback no longer stops when its page is hidden, and the mini player follows track changes.",
+  "changelog.release103.added1": "Spotify playback on Linux through Spotify Connect (Premium account required).",
+  "changelog.release103.improved1": "Store, Discord and Spotify sign-ins now survive a restart on Linux.",
+  "changelog.release103.fixed1": "Embedded pages no longer split the launcher window on Linux.",
+  "changelog.release103.fixed2": "Discord no longer opens a login screen by itself on Linux."
 }

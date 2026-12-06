@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "Epic のセットアップダウンロードは、低速回線でも 60 秒で打ち切られなくなりました。再試行し、中断した位置から再開します。",
   "changelog.release101.fixed2": "セットアップのダウンロードに失敗したときは、生のネットワークエラーだけでなく手動の選択肢も案内します。",
   "changelog.release102.fixed1": "2つ目のEpicアカウントを追加しても、現在のアカウントに再サインインしなくなりました。新しいアカウントはアカウント切り替えに表示されます。",
-  "changelog.release102.fixed2": "Spotifyのページを非表示にしても再生が止まらず、ミニプレーヤーは曲の変更に追従します。"
+  "changelog.release102.fixed2": "Spotifyのページを非表示にしても再生が止まらず、ミニプレーヤーは曲の変更に追従します。",
+  "changelog.release103.added1": "Linux で Spotify Connect による Spotify 再生に対応（Premium アカウントが必要）。",
+  "changelog.release103.improved1": "Linux ではストア、Discord、Spotify のサインインが再起動後も保持されます。",
+  "changelog.release103.fixed1": "Linux で埋め込みページがランチャーウィンドウを分割しなくなりました。",
+  "changelog.release103.fixed2": "Linux で Discord が勝手にログイン画面を開かなくなりました。"
 }

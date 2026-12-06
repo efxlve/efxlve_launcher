@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "لم يعد تنزيل إعداد Epic يتوقف عند 60 ثانية على الاتصالات البطيئة: بل يعيد المحاولة ويستأنف من حيث توقف.",
   "changelog.release101.fixed2": "عند فشل تنزيل الإعداد، يشير الآن إلى الخيار اليدوي بدلًا من عرض خطأ شبكة خام فقط.",
   "changelog.release102.fixed1": "لم تعد إضافة حساب Epic ثانٍ تعيد تسجيل الدخول إلى الحساب الحالي؛ يظهر الحساب الجديد الآن في قائمة الحسابات.",
-  "changelog.release102.fixed2": "لم يعد تشغيل Spotify يتوقف عند إخفاء صفحته، ويتبع المشغل المصغر تغيير المقطع."
+  "changelog.release102.fixed2": "لم يعد تشغيل Spotify يتوقف عند إخفاء صفحته، ويتبع المشغل المصغر تغيير المقطع.",
+  "changelog.release103.added1": "تشغيل Spotify على Linux عبر Spotify Connect (يتطلب حساب Premium).",
+  "changelog.release103.improved1": "تبقى جلسات المتاجر وDiscord وSpotify محفوظة بعد إعادة التشغيل على Linux.",
+  "changelog.release103.fixed1": "لم تعد الصفحات المدمجة تقسم نافذة المشغّل على Linux.",
+  "changelog.release103.fixed2": "لم يعد Discord يفتح شاشة تسجيل الدخول من تلقاء نفسه على Linux."
 }

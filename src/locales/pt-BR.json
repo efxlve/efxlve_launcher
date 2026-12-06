@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "Os downloads de configuração do Epic não param mais aos 60 segundos em conexões lentas: eles tentam de novo e continuam de onde pararam.",
   "changelog.release101.fixed2": "Um download de configuração com falha agora indica a opção manual em vez de mostrar apenas um erro de rede bruto.",
   "changelog.release102.fixed1": "Adicionar uma segunda conta Epic não entra mais de novo na conta atual; a nova conta agora aparece no seletor de contas.",
-  "changelog.release102.fixed2": "A reprodução do Spotify não para mais quando a página fica oculta, e o mini player acompanha a troca de faixas."
+  "changelog.release102.fixed2": "A reprodução do Spotify não para mais quando a página fica oculta, e o mini player acompanha a troca de faixas.",
+  "changelog.release103.added1": "Reprodução do Spotify no Linux via Spotify Connect (conta Premium necessária).",
+  "changelog.release103.improved1": "As sessões de lojas, Discord e Spotify sobrevivem a uma reinicialização no Linux.",
+  "changelog.release103.fixed1": "As páginas incorporadas não dividem mais a janela do launcher no Linux.",
+  "changelog.release103.fixed2": "O Discord não abre mais uma tela de login sozinho no Linux."
 }

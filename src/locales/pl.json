@@ -4719,5 +4719,9 @@
   "changelog.release101.fixed1": "Pobieranie konfiguracji Epic nie zatrzymuje się już po 60 sekundach na wolnym łączu: ponawia próbę i wznawia od miejsca przerwania.",
   "changelog.release101.fixed2": "Nieudane pobieranie konfiguracji wskazuje teraz opcję ręczną zamiast pokazywać tylko surowy błąd sieci.",
   "changelog.release102.fixed1": "Dodanie drugiego konta Epic nie loguje już ponownie bieżącego konta; nowe konto pojawia się teraz na liście kont.",
-  "changelog.release102.fixed2": "Odtwarzanie Spotify nie zatrzymuje się już po ukryciu strony, a mini odtwarzacz podąża za zmianami utworów."
+  "changelog.release102.fixed2": "Odtwarzanie Spotify nie zatrzymuje się już po ukryciu strony, a mini odtwarzacz podąża za zmianami utworów.",
+  "changelog.release103.added1": "Odtwarzanie Spotify w systemie Linux przez Spotify Connect (wymagane konto Premium).",
+  "changelog.release103.improved1": "Sesje sklepów, Discorda i Spotify w systemie Linux przetrwają ponowne uruchomienie.",
+  "changelog.release103.fixed1": "Osadzone strony nie dzielą już okna launchera w systemie Linux.",
+  "changelog.release103.fixed2": "Discord nie otwiera już sam ekranu logowania w systemie Linux."
 }
