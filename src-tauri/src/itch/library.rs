@@ -146,8 +146,21 @@ pub async fn sync(
         merge_cave(&mut info, cave);
         // An installed game can be missing from the owned-key response (a
         // revoked key, a delisted page, pagination trouble). Keep it so its
-        // files never become invisible.
-        by_id.insert(info.id, info);
+        // files never become invisible. When both rows exist, the cave only
+        // contributes install state; the owned row keeps its metadata.
+        if let Some(existing) = by_id.get_mut(&info.id) {
+            existing.cave_id = info.cave_id;
+            existing.installed = info.installed;
+            existing.install_folder = info.install_folder;
+            existing.installed_size = info.installed_size;
+            if info.version.is_some() {
+                existing.version = info.version;
+            }
+            existing.platform = info.platform;
+            existing.seconds_run = existing.seconds_run.max(info.seconds_run);
+        } else {
+            by_id.insert(info.id, info);
+        }
     }
 
     let games: Vec<ItchGame> = by_id.into_values().collect();
@@ -313,8 +326,14 @@ pub fn record_install(
         if game.id == game_id {
             game.installed = true;
             game.cave_id = Some(cave_id.to_string());
-            game.install_folder = Some(install_folder.to_string());
-            game.installed_size = installed_size;
+            // An empty folder or size means the answer was incomplete; keep the
+            // value the cache already has instead of overwriting it.
+            if !install_folder.trim().is_empty() {
+                game.install_folder = Some(install_folder.to_string());
+            }
+            if installed_size > 0 {
+                game.installed_size = installed_size;
+            }
             game.version = version.clone();
             game.platform = platform.clone();
             game.update_available = false;

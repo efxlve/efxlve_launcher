@@ -350,9 +350,10 @@ pub async fn install(
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let (folder, size, version, installed_platform) = cave_facts(&client, &cave_id)
-        .await
-        .unwrap_or((fallback_folder, upload.size, None, Some(upload.platform)));
+    let (folder, size, version, installed_platform) = match cave_facts(&client, &cave_id).await {
+        Ok(facts) => facts,
+        Err(_) => (fallback_folder, upload.size, None, Some(upload.platform)),
+    };
     library::record_install(
         &app,
         game_id,
@@ -434,6 +435,7 @@ async fn run_cave_operation(
     let cave_id = library::cave_id(&app, game_id)
         .ok_or_else(|| "this itch.io game is not installed".to_string())?;
     let client = state.client(&app).await?;
+    accounts::ensure_profile(&app, &client).await?;
     let id = format!("itch::{game_id}");
     let progress = progress_task(app.clone(), &client, id.clone());
 
@@ -473,18 +475,19 @@ async fn run_cave_operation(
     progress.abort();
     performed?;
 
-    let (folder, size, version, platform) = cave_facts(&client, &cave_id)
-        .await
-        .unwrap_or_default();
-    library::record_install(
-        &app,
-        game_id,
-        &cave_id,
-        &folder,
-        size,
-        version,
-        platform,
-    );
+    // A transient Fetch.Cave failure must not wipe the install path the cache
+    // already knows; the next sync refreshes it.
+    if let Ok((folder, size, version, platform)) = cave_facts(&client, &cave_id).await {
+        library::record_install(
+            &app,
+            game_id,
+            &cave_id,
+            &folder,
+            size,
+            version,
+            platform,
+        );
+    }
     emit_done(&app, &id);
     Ok(())
 }
@@ -549,6 +552,7 @@ pub async fn check_updates(
         return Ok(Vec::new());
     }
     let client = state.client(&app).await?;
+    accounts::ensure_profile(&app, &client).await?;
     let result = client
         .call_timeout(
             "CheckUpdate",
