@@ -1026,7 +1026,17 @@ fn has_active_download(app: &AppHandle) -> bool {
         })
         .unwrap_or(false);
     let nile = nile::transfers::download_active();
-    epic || gog || nile
+    // A butlerd install/update/repair keeps `current_task` set for its lifetime.
+    // A held lock is momentary; treat it as busy so a close cannot race it.
+    let itch = match app
+        .state::<itch::daemon::ItchState>()
+        .current_task
+        .try_lock()
+    {
+        Ok(task) => task.is_some(),
+        Err(_) => true,
+    };
+    epic || gog || nile || itch
 }
 
 /// True while a game session started from this launcher is running. Closing the

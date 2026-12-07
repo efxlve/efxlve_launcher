@@ -6,6 +6,8 @@ pub fn store_of(app_name: &str) -> &'static str {
         "gog"
     } else if app_name.starts_with("amazon::") {
         "amazon"
+    } else if app_name.starts_with("itch::") {
+        "itch"
     } else if app_name.starts_with("custom::") {
         "custom"
     } else if app_name.starts_with("ubisoft::") {

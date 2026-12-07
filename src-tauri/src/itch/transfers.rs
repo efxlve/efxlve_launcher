@@ -647,6 +647,22 @@ pub async fn launch(
         state.running.lock().await.insert(game_id, pid);
     }
     let key = format!("itch::{game_id}");
+    // The screenshot hotkey, overlay metrics and close guard follow one slot.
+    let game = library::find(&app, game_id);
+    let title = game
+        .as_ref()
+        .map(|game| game.title.clone())
+        .unwrap_or_else(|| format!("itch.io #{game_id}"));
+    let install_dir = game
+        .as_ref()
+        .and_then(|game| game.install_folder.clone())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::path::Path::new(&executable)
+                .parent()
+                .map(std::path::Path::to_path_buf)
+        });
+    crate::legendary::screenshots::set_active_running_game(&key, &title, install_dir, Vec::new());
     let _ = app.emit(
         "game-status",
         json!({ "id": key, "running": true, "initial": false }),
@@ -672,6 +688,7 @@ pub async fn launch(
         payload["lastPlayedTimestamp"] = json!(record.last_played_timestamp);
     }
     let _ = app.emit("game-status", payload);
+    crate::legendary::screenshots::clear_active_running_game(&key);
     // A non-zero exit code is normal for plenty of games; only a failure to
     // wait (the child handle itself) is worth surfacing.
     let _ = status;

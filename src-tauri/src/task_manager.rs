@@ -17,7 +17,7 @@ use std::ffi::OsString;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// Kept between calls: CPU usage is a delta since the previous refresh, so a
 /// fresh `System` on every poll would always read zero.
@@ -293,6 +293,8 @@ fn game_store(key: &str) -> &'static str {
         "gog"
     } else if key.starts_with("amazon::") {
         "amazon"
+    } else if key.starts_with("itch::") {
+        "itch"
     } else if key.starts_with("custom::") {
         "custom"
     } else if key.starts_with("steam::") {
@@ -680,6 +682,10 @@ pub async fn task_manager_close_game(app: AppHandle) -> Result<(), String> {
         crate::gogdl::launcher::gog_stop_game(app, id.to_string()).await?;
     } else if let Some(id) = key.strip_prefix("amazon::") {
         crate::nile::transfers::nile_stop(app, id.to_string()).await?;
+    } else if let Some(id) = key.strip_prefix("itch::") {
+        let game_id: i64 = id.parse().map_err(|_| "@t:task.noGame".to_string())?;
+        let state = app.state::<crate::itch::daemon::ItchState>();
+        crate::itch::transfers::stop(state, game_id).await?;
     } else if key.starts_with("custom::") {
         crate::custom_games::custom_games_stop(app, key.clone())?;
     } else if key.contains("::") {
@@ -828,6 +834,7 @@ mod tests {
         assert_eq!(game_store("Gravity"), "epic");
         assert_eq!(game_store("gog::123"), "gog");
         assert_eq!(game_store("amazon::abc"), "amazon");
+        assert_eq!(game_store("itch::123"), "itch");
         assert_eq!(game_store("custom::my-game"), "custom");
         assert_eq!(game_store("steam::440"), "steam");
         assert_eq!(game_store("battlenet::wow"), "battlenet");

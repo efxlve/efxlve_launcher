@@ -26,6 +26,7 @@ function storeName(key: string): string {
   if (key.startsWith("steam::")) return "Steam";
   if (key.startsWith("gog::")) return "GOG";
   if (key.startsWith("amazon::")) return "Amazon";
+  if (key.startsWith("itch::")) return "itch.io";
   if (key.startsWith("custom::")) return t("backups.storeCustom");
   if (key.startsWith("ubisoft::")) return "Ubisoft";
   if (key.startsWith("ea::")) return "EA";

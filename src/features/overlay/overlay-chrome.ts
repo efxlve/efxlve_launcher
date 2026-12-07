@@ -123,6 +123,7 @@ export function inferStoreLabel(appName: string): string {
   if (appName.startsWith("steam::")) return "Steam";
   if (appName.startsWith("gog::")) return "GOG";
   if (appName.startsWith("amazon::")) return "Amazon";
+  if (appName.startsWith("itch::")) return "itch.io";
   if (appName.startsWith("ubisoft::")) return "Ubisoft";
   if (appName.startsWith("ea::")) return "EA";
   if (appName.startsWith("xbox::")) return "Xbox";

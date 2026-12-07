@@ -341,6 +341,7 @@ function storeLabel(store: string): string {
     case "gog": return "GOG";
     case "steam": return "Steam";
     case "amazon": return "Amazon Games";
+    case "itch": return "itch.io";
     case "xbox": return "Xbox";
     case "battlenet": return "Battle.net";
     case "ubisoft": return "Ubisoft Connect";
