@@ -8,6 +8,7 @@ const ALL_STORES = [
   "ea",
   "epic",
   "gog",
+  "itch",
   "riot",
   "steam",
   "ubisoft",
@@ -28,7 +29,7 @@ async function launchedStores(): Promise<string[]> {
 describe("library store filter save", () => {
   it("keeps a single selected store across a restart", async () => {
     localStorage.setItem(SOURCE_FILTER_KEY, JSON.stringify(["xbox"]));
-    localStorage.setItem(SOURCE_FILTER_INTRODUCED_KEY, JSON.stringify(["amazon", "custom"]));
+    localStorage.setItem(SOURCE_FILTER_INTRODUCED_KEY, JSON.stringify(["amazon", "custom", "itch"]));
 
     expect(await launchedStores()).toEqual(["xbox"]);
   });
@@ -36,7 +37,7 @@ describe("library store filter save", () => {
   it("turns a store added after the save on once, then keeps the choice", async () => {
     localStorage.setItem(SOURCE_FILTER_KEY, JSON.stringify(["xbox"]));
 
-    expect(await launchedStores()).toEqual(["amazon", "custom", "xbox"]);
+    expect(await launchedStores()).toEqual(["amazon", "custom", "itch", "xbox"]);
 
     // The player turns them off again; the next launch must respect that.
     vi.resetModules();
