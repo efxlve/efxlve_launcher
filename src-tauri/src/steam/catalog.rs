@@ -163,6 +163,79 @@ impl AppInfoReader<'_> {
         }
     }
 
+    /// Skips one nested object, including its end tag.
+    fn skip_object(&mut self) -> Option<()> {
+        loop {
+            let tag = *self.data.get(self.pos)?;
+            self.pos += 1;
+            if tag == 8 {
+                return Some(());
+            }
+            self.read_key()?;
+            match tag {
+                0 => self.skip_object()?,
+                1 => {
+                    self.read_cstring()?;
+                }
+                _ => self.skip_simple(tag)?,
+            }
+        }
+    }
+
+    /// String value at `path` (`appinfo/common/name`). Keys only match at their
+    /// own level, so an association's developer `name` cannot win.
+    fn find_path(&mut self, path: &[&str]) -> Option<String> {
+        let (head, rest) = path.split_first()?;
+        if rest.is_empty() {
+            return self.find_entry_field(head);
+        }
+        loop {
+            let tag = *self.data.get(self.pos)?;
+            self.pos += 1;
+            if tag == 8 {
+                return None;
+            }
+            let key = self.read_key()?;
+            match tag {
+                0 => {
+                    if key == *head {
+                        if let Some(found) = self.find_path(rest) {
+                            return Some(found);
+                        }
+                    } else {
+                        self.skip_object()?;
+                    }
+                }
+                1 => {
+                    self.read_cstring()?;
+                }
+                _ => self.skip_simple(tag)?,
+            }
+        }
+    }
+
+    /// Direct string field of the current object; nested objects are skipped.
+    fn find_entry_field(&mut self, wanted: &str) -> Option<String> {
+        loop {
+            let tag = *self.data.get(self.pos)?;
+            self.pos += 1;
+            if tag == 8 {
+                return None;
+            }
+            let key = self.read_key()?;
+            match tag {
+                1 => {
+                    let value = self.read_cstring()?;
+                    if key == wanted {
+                        return Some(value);
+                    }
+                }
+                0 => self.skip_object()?,
+                _ => self.skip_simple(tag)?,
+            }
+        }
+    }
+
     /// All string or integer values in the current object (`genres` nests numeric
     /// keys over string descriptions or PICS integer genre IDs).
     fn collect_strings(&mut self, out: &mut Vec<String>) -> Option<()> {
@@ -421,6 +494,18 @@ pub(super) fn appinfo_extract_metadata(
     let mut raw = RawAppMetadata::default();
     let _ = reader.collect_metadata(&mut raw);
 
+    let name = {
+        let mut reader = AppInfoReader {
+            data,
+            pos: 0,
+            table,
+        };
+        reader
+            .find_path(&["appinfo", "common", "name"])
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    };
+
     let mut genres = Vec::new();
     if let Some(primary) = raw.primary_genre {
         genres.push(primary);
@@ -436,6 +521,7 @@ pub(super) fn appinfo_extract_metadata(
     }
 
     SteamAppMetadata {
+        name,
         developer: raw.developer.or(raw.assoc_developer),
         genres,
         release_year: raw
@@ -521,13 +607,18 @@ pub fn parse_appinfo_dlc_ids(data: &[u8], app_id: &str) -> Vec<String> {
     Vec::new()
 }
 
-/// Client-cached metadata for one Steam app: studio, genres and release year.
+/// Client-cached metadata for one Steam app: name, studio, genres and release
+/// year.
 ///
 /// The client keeps this cache for every app it knows, so the library can
-/// offer genre/year filters and studio names without one store request per game.
+/// offer genre/year filters, studio names and a real title without one store
+/// request per game.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamAppMetadata {
+    /// `appinfo/common/name`. Used when a manifest only carries the app id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub developer: Option<String>,
     #[serde(default)]
@@ -582,7 +673,8 @@ pub fn parse_appinfo_metadata(data: &[u8]) -> std::collections::HashMap<String, 
         }
         let blob = &data[pos + 68..pos + 8 + size];
         let meta = appinfo_extract_metadata(blob, &table);
-        if meta.developer.is_some()
+        if meta.name.is_some()
+            || meta.developer.is_some()
             || !meta.genres.is_empty()
             || meta.release_year.is_some()
             || meta.oslist.is_some()
@@ -678,7 +770,7 @@ pub fn read_client_dlc_ids(steam: &Path, app_id: &str) -> Vec<String> {
 }
 
 /// Bump when `SteamAppMetadata` or the cache shape changes.
-const METADATA_CACHE_SCHEMA: u32 = 2;
+const METADATA_CACHE_SCHEMA: u32 = 3;
 
 #[derive(Serialize, Deserialize)]
 struct MetadataCacheFile {
@@ -1356,6 +1448,7 @@ mod tests {
         apps.insert(
             "10".to_string(),
             SteamAppMetadata {
+                name: Some("Hades".to_string()),
                 developer: Some("Supergiant Games".to_string()),
                 genres: vec!["Role-playing (RPG)".to_string()],
                 release_year: Some(2020),
@@ -1557,6 +1650,83 @@ mod tests {
         );
         assert!(!map.contains_key("730"));
         assert!(parse_appinfo_metadata(b"junk").is_empty());
+    }
+
+    #[test]
+    fn appinfo_names_come_from_common_not_associations() {
+        fn key(index: u32) -> [u8; 4] {
+            index.to_le_bytes()
+        }
+        fn entry(app_id: u32, vdf: &[u8]) -> Vec<u8> {
+            let size = 60 + vdf.len();
+            let mut data = Vec::new();
+            data.extend_from_slice(&app_id.to_le_bytes());
+            data.extend_from_slice(&(size as u32).to_le_bytes());
+            data.extend_from_slice(&[0u8; 60]);
+            data.extend_from_slice(vdf);
+            data
+        }
+
+        // A developer association carries its own "name" before the app name.
+        let mut named = Vec::new();
+        named.push(0);
+        named.extend_from_slice(&key(0)); // appinfo
+        named.push(0);
+        named.extend_from_slice(&key(1)); // common
+        named.push(0);
+        named.extend_from_slice(&key(2)); // associations
+        named.push(0);
+        named.extend_from_slice(&key(3)); // "0"
+        named.push(1);
+        named.extend_from_slice(&key(4)); // type
+        named.extend_from_slice(b"developer\0");
+        named.push(1);
+        named.extend_from_slice(&key(5)); // name
+        named.extend_from_slice(b"Square Enix\0");
+        named.push(8); // "0"
+        named.push(8); // associations
+        named.push(1);
+        named.extend_from_slice(&key(5)); // common/name
+        named.extend_from_slice(b"FINAL FANTASY XV WINDOWS EDITION\0");
+        named.push(8); // common
+        named.push(8); // appinfo
+
+        // A name alone is enough to keep the entry.
+        let mut name_only = Vec::new();
+        name_only.push(0);
+        name_only.extend_from_slice(&key(0)); // appinfo
+        name_only.push(0);
+        name_only.extend_from_slice(&key(1)); // common
+        name_only.push(1);
+        name_only.extend_from_slice(&key(5)); // name
+        name_only.extend_from_slice(b"ValveTestApp739\0");
+        name_only.push(8); // common
+        name_only.push(8); // appinfo
+
+        let a = entry(637650, &named);
+        let b = entry(739, &name_only);
+        let table_offset = 16 + a.len() + b.len();
+        let mut data = Vec::new();
+        data.extend_from_slice(&APPINFO_MAGIC_V41.to_le_bytes());
+        data.extend_from_slice(&1u32.to_le_bytes());
+        data.extend_from_slice(&(table_offset as u64).to_le_bytes());
+        data.extend_from_slice(&a);
+        data.extend_from_slice(&b);
+        data.extend_from_slice(&6u32.to_le_bytes());
+        data.extend_from_slice(b"appinfo\0common\0associations\0");
+        data.extend_from_slice(b"0\0type\0name\0");
+
+        let map = parse_appinfo_metadata(&data);
+        let meta = map.get("637650").expect("named app");
+        assert_eq!(
+            meta.name.as_deref(),
+            Some("FINAL FANTASY XV WINDOWS EDITION")
+        );
+        assert_eq!(meta.developer.as_deref(), Some("Square Enix"));
+        assert_eq!(
+            map.get("739").and_then(|entry| entry.name.as_deref()),
+            Some("ValveTestApp739")
+        );
     }
 
     #[test]

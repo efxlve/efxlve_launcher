@@ -56,7 +56,8 @@ function setSteamMetadata(map: Record<string, SteamAppMetadata>): void {
   for (const [appId, meta] of Object.entries(map)) {
     if (
       meta &&
-      (meta.developer ||
+      (meta.name ||
+        meta.developer ||
         (meta.genres && meta.genres.length) ||
         meta.releaseYear ||
         meta.oslist ||
@@ -122,13 +123,36 @@ export function isSteamLibraryNoise(appId: string, name = ""): boolean {
 /** One visible report per run when the owned list cannot be fetched. */
 let ownedErrorNotified = false;
 
+/**
+ * True when a manifest name is only the app id. Steam writes `appid <id>` (or
+ * the bare id) when it could not resolve the name: a manifest written by a
+ * depot tool, or an app the client no longer knows.
+ */
+function isSteamPlaceholderName(name: string): boolean {
+  return /^(?:app[\s_-]*id\s*:?\s*)?\d+$/i.test(name.trim());
+}
+
+/** Installed-game title: the manifest name unless it is only an app id. */
+function steamGameTitle(g: SteamGame): string {
+  const manifestName = g.name.trim();
+  if (!isSteamPlaceholderName(manifestName)) return manifestName;
+  const cachedName = steamMeta.get(g.appId)?.name?.trim() ?? "";
+  if (cachedName && !isSteamPlaceholderName(cachedName)) return cachedName;
+  const folder = g.installDir
+    .split(/[\\/]/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .pop() ?? "";
+  return folder || manifestName || g.appId;
+}
+
 /** Maps one manifest entry to a library item (a manifest means installed). */
 export function steamGameToItem(g: SteamGame): LibraryItem {
   return {
     key: `steam::${g.appId}`,
     source: "steam",
     id: g.appId,
-    title: g.name,
+    title: steamGameTitle(g),
     developer: steamDeveloper(g.appId),
     version: "—",
     installedVersion: null,
@@ -521,7 +545,9 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
     const downloading = g.downloading;
     const updateAvailable = steamUpdatePending(g.stateFlags, downloading, g.preloaded);
     const installed = g.installDir.length > 0 || (g.stateFlags & 4) !== 0;
-    const titleChanged = !/^\d+$/.test(g.name) && item.title !== g.name;
+    const title = steamGameTitle(g);
+    // A placeholder name ("appid 739") must not overwrite a real title.
+    const titleChanged = !isSteamPlaceholderName(title) && item.title !== title;
     // Size and byte counters move on every Steam write during an update.
     // They must not rebuild the 800+ game library or wipe the grid.
     const sizeChanged = g.sizeBytes > 0 && item.installSize !== g.sizeBytes;
@@ -548,7 +574,7 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
       item.bytesToDownload = bytesToDownload;
       item.updateAvailable = updateAvailable;
       if (g.sizeBytes > 0) item.installSize = g.sizeBytes;
-      if (!/^\d+$/.test(g.name)) item.title = g.name;
+      if (!isSteamPlaceholderName(title)) item.title = title;
       next.push(item);
     } else {
       next.push(item);
@@ -557,7 +583,7 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
 
   for (const g of S.steamGames) {
     if (seen.has(g.appId)) continue;
-    if (g.downloading && /^\d+$/.test(g.name)) continue;
+    if (g.downloading && isSteamPlaceholderName(g.name)) continue;
     next.push(steamGameToItem(g));
     changed = true;
     structural = true;

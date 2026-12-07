@@ -104,6 +104,8 @@ export const steamFamilySharedApps = (force = false) =>
 
 /** One app's metadata, read from the Steam client's own `appcache/appinfo.vdf`. */
 export interface SteamAppMetadata {
+  /** `appinfo/common/name`; the fallback when a manifest only carries an app id. */
+  name?: string;
   developer?: string;
   genres: string[];
   releaseYear?: number;
@@ -111,7 +113,7 @@ export interface SteamAppMetadata {
   metacriticScore?: number;
 }
 
-/** App id → client-cached studio, genres and release year. */
+/** App id → client-cached name, studio, genres and release year. */
 export const steamAppMetadata = () => invoke<Record<string, SteamAppMetadata>>("steam_app_metadata");
 
 /** ProtonDB's community Linux/Steam Deck compatibility tier. */
