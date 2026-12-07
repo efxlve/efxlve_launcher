@@ -279,18 +279,23 @@ async fn remove_account_internal(
 
     let mut account = load_account(app);
     account.accounts.retain(|entry| entry.profile_id != profile_id);
-    if account.active_profile_id == Some(profile_id) {
+    let was_active = account.active_profile_id == Some(profile_id);
+    if was_active {
         account.active_profile_id = account.accounts.first().map(|entry| entry.profile_id);
-        if let (Some(next), Some(client)) = (account.active_profile_id, client.as_ref()) {
-            let _ = try_saved(app, client, next).await;
-        }
     }
 
-    let account = load_account(app);
+    // Write the removal before `try_saved`: its upsert reloads the file, so a
+    // later save would otherwise write the removed profile back.
     if account.accounts.is_empty() {
         clear_account(app);
     } else {
         save_account(app, &account);
+    }
+
+    if was_active {
+        if let (Some(next), Some(client)) = (account.active_profile_id, client.as_ref()) {
+            let _ = try_saved(app, client, next).await;
+        }
     }
     Ok(())
 }
