@@ -120,6 +120,19 @@ pub async fn sync(
     )
     .await?;
 
+    // `check_updates` writes the pending flags into the cache, but every sync
+    // rebuilds the rows; carry the flags over so a manual refresh cannot make
+    // an available update badge disappear until the next check.
+    let previous: std::collections::HashMap<i64, bool> = active_cache(app)
+        .map(|cache| {
+            cache
+                .games
+                .into_iter()
+                .map(|game| (game.id, game.update_available))
+                .collect()
+        })
+        .unwrap_or_default();
+
     let mut by_id: std::collections::BTreeMap<i64, ItchGame> = std::collections::BTreeMap::new();
     for key in &owned {
         let Some(game) = key.get("game") else {
@@ -163,7 +176,12 @@ pub async fn sync(
         }
     }
 
-    let games: Vec<ItchGame> = by_id.into_values().collect();
+    let mut games: Vec<ItchGame> = by_id.into_values().collect();
+    for game in &mut games {
+        if let Some(update) = previous.get(&game.id) {
+            game.update_available = *update;
+        }
+    }
     let cache = ItchLibraryCache {
         profile_id: Some(profile_id),
         fetched_at: now_secs(),
