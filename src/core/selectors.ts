@@ -619,6 +619,7 @@ export function sourceOfKey(key: string): import("./types").GameSource {
   if (key.startsWith("battlenet::")) return "battlenet";
   if (key.startsWith("riot::")) return "riot";
   if (key.startsWith("amazon::")) return "amazon";
+  if (key.startsWith("itch::")) return "itch";
   return "epic";
 }
 
@@ -626,7 +627,7 @@ export function sourceOfKey(key: string): import("./types").GameSource {
 export function isCompanionSource(source: string): boolean {
   // Amazon Games is launcher-managed (Nile installs and launches it), so it is
   // not routed through the companion client commands.
-  return source !== "epic" && source !== "gog" && source !== "steam" && source !== "amazon" && source !== "custom";
+  return source !== "epic" && source !== "gog" && source !== "steam" && source !== "amazon" && source !== "itch" && source !== "custom";
 }
 
 /** True for games owned and launched by another client (EA, Ubisoft, Xbox, Battle.net, Riot). */
