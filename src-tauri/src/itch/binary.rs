@@ -131,9 +131,13 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, String> {
         let from = entry.path();
         let to = dir.join(entry.file_name());
         if to.exists() {
-            tokio::fs::remove_file(&to)
-                .await
-                .map_err(|e| format!("could not replace {}: {e}", to.display()))?;
+            // A future archive may carry a folder; `remove_file` would fail on it.
+            let removed = if to.is_dir() {
+                tokio::fs::remove_dir_all(&to).await
+            } else {
+                tokio::fs::remove_file(&to).await
+            };
+            removed.map_err(|e| format!("could not replace {}: {e}", to.display()))?;
         }
         tokio::fs::rename(&from, &to)
             .await
