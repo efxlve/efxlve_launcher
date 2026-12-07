@@ -13,7 +13,7 @@ import { emptyState, icon } from "../../core/icons";
 import { render, scheduleRender } from "../../core/render";
 import { avatarFor, getCustomAvatar, S } from "../../core/state";
 import { esc } from "../../core/utils";
-import { t } from "../../i18n";
+import { localizeMessage, t } from "../../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
 import { amazonDownloadActive } from "../auth/amazon-auth-actions";
@@ -642,6 +642,9 @@ function itchCard(): string {
   const body = connected
     ? itchConnectedBlock()
     : `<p class="acc-lead">${t("accounts.itchDesc")}</p>${itchSignInBlock()}`;
+  const error = S.itchError
+    ? `<p class="acc-hint acc-error">${icon("alert-triangle", 12)} ${esc(localizeMessage(S.itchError))}</p>`
+    : "";
   return `
     <section class="card acc-card">
       <div class="acc-card-head">
@@ -652,7 +655,7 @@ function itchCard(): string {
         </div>
         ${status}
       </div>
-      <div class="acc-card-body">${body}${supportDetails("itch")}</div>
+      <div class="acc-card-body">${body}${error}${supportDetails("itch")}</div>
     </section>`;
 }
 

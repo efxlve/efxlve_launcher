@@ -134,6 +134,7 @@ export async function loadItchSession(sync = false): Promise<void> {
       // example after the launcher cache was lost); read it back.
       const refreshed = await itchStatus();
       S.itchStatus = refreshed;
+      S.itchSavedAccounts = refreshed.accounts ?? [];
       S.itchAccountId = refreshed.profileId;
       S.itchAccount = refreshed.user?.displayName || refreshed.user?.username || "";
       void refreshItchUpdates();
@@ -155,6 +156,19 @@ export async function loadItchSession(sync = false): Promise<void> {
     }
   }
   scheduleRender();
+}
+
+/** Manual refresh from the account card: one run at a time, with the busy chip. */
+export async function refreshItchSession(): Promise<void> {
+  if (S.itchBusy) return;
+  S.itchBusy = true;
+  scheduleRender();
+  try {
+    await loadItchSession(true);
+  } finally {
+    S.itchBusy = false;
+    scheduleRender();
+  }
 }
 
 async function backgroundSync(): Promise<void> {

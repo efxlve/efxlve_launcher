@@ -57,12 +57,12 @@ import {
   cancelItchInstall,
   importItchFolder,
   installItchGame,
-  loadItchSession,
   loginItchWithApiKey,
   logoutItch,
   openItchApiKeys,
   playItchGame,
   promptAddItchAccount,
+  refreshItchSession,
   removeSavedItchAccount,
   repairItchGame,
   stopItchGame,
@@ -275,7 +275,7 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
       return true;
 
     case "itch-refresh":
-      void loadItchSession(true);
+      void refreshItchSession();
       return true;
 
     case "itch-import":
