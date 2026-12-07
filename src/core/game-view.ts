@@ -247,6 +247,9 @@ export function libraryInstalledIcon(appName: string, installed: boolean): strin
 
   if (S.runningGames.has(appName)) {
     const stopLabel = t("common.stop");
+    if (appName.startsWith("itch::")) {
+      return `<button type="button" class="pcard-play-btn is-running" data-act="itch-stop" data-id="${esc(appName.slice(6))}" aria-label="${esc(stopLabel)}" title="${esc(stopLabel)}">${icon("x", 8)}</button>`;
+    }
     return `<button type="button" class="pcard-play-btn is-running" data-act="epic-stop" data-id="${esc(appName)}" aria-label="${esc(stopLabel)}" title="${esc(stopLabel)}">${icon("x", 8)}</button>`;
   }
 
@@ -257,12 +260,18 @@ export function libraryInstalledIcon(appName: string, installed: boolean): strin
     if (updateId.startsWith("steam::")) {
       return `<button type="button" class="pcard-play-btn is-update" data-act="steam-action" data-id="${esc(updateId.slice(7))}" data-mode="update" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</button>`;
     }
+    if (updateId.startsWith("itch::")) {
+      return `<button type="button" class="pcard-play-btn is-update" data-act="itch-update" data-id="${esc(updateId.slice(6))}" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</button>`;
+    }
     return `<button type="button" class="pcard-play-btn is-update" data-act="epic-install" data-id="${esc(updateId)}" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</button>`;
   }
   const playLabel = t("palette.play");
   // Steam games are launched by the client, never by our own launch path.
   if (appName.startsWith("steam::")) {
     return `<button type="button" class="pcard-play-btn" data-act="steam-action" data-id="${esc(appName.slice(7))}" data-mode="launch" aria-label="${esc(playLabel)}" title="${esc(playLabel)}">${icon("play", 9)}</button>`;
+  }
+  if (appName.startsWith("itch::")) {
+    return `<button type="button" class="pcard-play-btn" data-act="itch-play" data-id="${esc(appName.slice(6))}" aria-label="${esc(playLabel)}" title="${esc(playLabel)}">${icon("play", 9)}</button>`;
   }
   return `<button type="button" class="pcard-play-btn" data-act="epic-play" data-id="${esc(appName)}" aria-label="${esc(playLabel)}" title="${esc(playLabel)}">${icon("play", 9)}</button>`;
 }

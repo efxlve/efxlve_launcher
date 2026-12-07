@@ -566,7 +566,9 @@ function primaryAction(s: EpicSummary, p: number | null, partner: ThirdPartyLaun
     return `<button class="btn primary lg" data-view="downloads" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("steam.downloading")}</button>`;
   }
   if (S.runningGames.has(s.appName)) {
-    return `<button class="btn stop lg" data-act="epic-stop" data-id="${s.appName}">${icon("x", 16)} ${t("common.stop")}</button>`;
+    return s.appName.startsWith("itch::")
+      ? `<button class="btn stop lg" data-act="itch-stop" data-id="${esc(s.appName.slice(6))}">${icon("x", 16)} ${t("common.stop")}</button>`
+      : `<button class="btn stop lg" data-act="epic-stop" data-id="${s.appName}">${icon("x", 16)} ${t("common.stop")}</button>`;
   }
   if (installPathIssue(s)) return unavailableAction();
   // Amazon Games: installed and launched by the launcher through Nile.
@@ -583,6 +585,21 @@ function primaryAction(s: EpicSummary, p: number | null, partner: ThirdPartyLaun
       return `<button class="btn update lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.update")}</button>`;
     }
     return `<button class="btn play lg" data-act="amazon-play" data-id="${esc(amazonId)}">${icon("play", 16)} ${t("common.play")}</button>`;
+  }
+  // itch.io: installed and launched by the launcher through butlerd.
+  if (s.appName.startsWith("itch::")) {
+    const itchId = s.appName.slice(6);
+    const progress = S.itchProgress.get(s.appName);
+    if (progress && !progress.done) {
+      return `<button class="btn primary lg" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
+    }
+    if (!s.installed) {
+      return `<button class="btn install lg" data-act="itch-install" data-id="${esc(itchId)}">${icon("download", 16)} ${t("common.install")}</button>`;
+    }
+    if (s.updateAvailable) {
+      return `<button class="btn update lg" data-act="itch-update" data-id="${esc(itchId)}">${icon("download", 16)} ${t("common.update")}</button>`;
+    }
+    return `<button class="btn play lg" data-act="itch-play" data-id="${esc(itchId)}">${icon("play", 16)} ${t("common.play")}</button>`;
   }
   if (isCompanionApp(s.appName)) {
     return s.installed
@@ -791,6 +808,26 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
       : s.updateAvailable
         ? `<button class="btn update lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.update")}</button>`
         : `<button class="btn play lg" data-act="amazon-play" data-id="${esc(amazonId)}">${icon("play", 16)} ${t("common.play")}</button>`;
+    return `${primary}
+      <button class="btn ghost lg" data-act="manage-game" data-id="${s.appName}">${icon("settings", 16)} ${t("drawer.manage")}</button>
+      <button class="btn ghost lg icon-only ${faved ? "faved" : ""}" data-act="epic-fav" data-id="${s.appName}" title="${t("drawer.favTitle")}">${icon("heart", 16)}</button>
+      ${moreMenuHtml(s, partner)}
+      ${sourceChipHtml(s.appName)}`;
+  }
+
+  // itch.io: the launcher owns install, update and launch through butlerd.
+  if (s.appName.startsWith("itch::")) {
+    const itchId = s.appName.slice(6);
+    const progress = S.itchProgress.get(s.appName);
+    const primary = progress && !progress.done
+      ? `<button class="btn primary lg" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`
+      : S.runningGames.has(s.appName)
+        ? `<button class="btn stop lg" data-act="itch-stop" data-id="${esc(itchId)}">${icon("x", 16)} ${t("common.stop")}</button>`
+        : !s.installed
+          ? `<button class="btn install lg" data-act="itch-install" data-id="${esc(itchId)}">${icon("download", 16)} ${t("common.install")}</button>`
+          : s.updateAvailable
+            ? `<button class="btn update lg" data-act="itch-update" data-id="${esc(itchId)}">${icon("download", 16)} ${t("common.update")}</button>`
+            : `<button class="btn play lg" data-act="itch-play" data-id="${esc(itchId)}">${icon("play", 16)} ${t("common.play")}</button>`;
     return `${primary}
       <button class="btn ghost lg" data-act="manage-game" data-id="${s.appName}">${icon("settings", 16)} ${t("drawer.manage")}</button>
       <button class="btn ghost lg icon-only ${faved ? "faved" : ""}" data-act="epic-fav" data-id="${s.appName}" title="${t("drawer.favTitle")}">${icon("heart", 16)}</button>

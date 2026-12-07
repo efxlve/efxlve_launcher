@@ -85,8 +85,9 @@ export function showContextMenu(x: number, y: number, appName: string): void {
   // Games is launcher-managed (Nile), so it gets its own items below.
   const source = sourceOfKey(appName);
   const isAmazon = source === "amazon";
+  const isItch = source === "itch";
   const isCustom = source === "custom";
-  const isCompanion = source !== "epic" && source !== "gog" && source !== "steam" && !isAmazon && !isCustom;
+  const isCompanion = source !== "epic" && source !== "gog" && source !== "steam" && !isAmazon && !isItch && !isCustom;
 /** Riot games have no web storefront: the client owns its shop. */
 const isRiot = source === "riot";
   const companionItem = (act: string, label: string, iconName: Parameters<typeof icon>[0], danger = false): string =>
@@ -94,6 +95,9 @@ const isRiot = source === "riot";
   // Amazon items carry the bare product id the Nile commands take.
   const amazonItem = (act: string, label: string, iconName: Parameters<typeof icon>[0], danger = false): string =>
     `<button class="ctx-item${danger ? " danger" : ""}" role="menuitem" data-act="${act}" data-id="${esc(appName.slice(8))}">${icon(iconName, 15)}<span>${label}</span></button>`;
+  // itch.io items carry the bare game id the butlerd commands take.
+  const itchItem = (act: string, label: string, iconName: Parameters<typeof icon>[0], danger = false): string =>
+    `<button class="ctx-item${danger ? " danger" : ""}" role="menuitem" data-act="${act}" data-id="${esc(appName.slice(6))}">${icon(iconName, 15)}<span>${label}</span></button>`;
   const steamItem = (mode: string, label: string, iconName: Parameters<typeof icon>[0], danger = false): string =>
     `<button class="ctx-item${danger ? " danger" : ""}" role="menuitem" data-act="steam-action" data-id="${esc(appName.slice(7))}" data-mode="${mode}">${icon(iconName, 15)}<span>${label}</span></button>`;
   const versions = gameVersionsOf(appName);
@@ -118,6 +122,15 @@ const isRiot = source === "riot";
         : isAmazon
           ? `${!installed ? amazonItem("amazon-install", t("common.install"), "download") : s.updateAvailable ? amazonItem("amazon-install", t("common.update"), "download") : amazonItem("amazon-play", t("common.play"), "play")}
     ${item("manage-game", t("common.manage"), "settings")}`
+          : isItch
+            ? `${S.runningGames.has(appName)
+                ? itchItem("itch-stop", t("common.stop"), "square")
+                : !installed
+                  ? itchItem("itch-install", t("common.install"), "download")
+                  : s.updateAvailable
+                    ? itchItem("itch-update", t("common.update"), "download")
+                    : itchItem("itch-play", t("common.play"), "play")}
+    ${item("manage-game", t("common.manage"), "settings")}`
           : isCustom
             ? `${S.runningGames.has(appName)
                 ? item("epic-stop", t("common.stop"), "square")
@@ -135,9 +148,9 @@ const isRiot = source === "riot";
       ? item("toggle-ignore-update", S.ignoredUpdates.has(appName) ? t("ctx.restoreIndicator") : t("ctx.ignoreIndicator"), S.ignoredUpdates.has(appName) ? "bell" : "bell-off")
       : ""}
     <div class="ctx-sep"></div>
-    ${!shared && !isSteam && !isCustom && installed && IS_WINDOWS ? item("manage-create-shortcut", t("ctx.shortcut"), "external") : ""}
+    ${!shared && !isSteam && !isCustom && !isItch && installed && IS_WINDOWS ? item("manage-create-shortcut", t("ctx.shortcut"), "external") : ""}
     ${!shared && installed ? item("epic-open-folder", t("ctx.openFolder"), "folder") : ""}
-    ${!shared && !isSteam && !isCustom && installed ? item("manage-create-backup", t("ctx.backup"), "cloud") : ""}
+    ${!shared && !isSteam && !isCustom && !isItch && installed ? item("manage-create-backup", t("ctx.backup"), "cloud") : ""}
     ${item("epic-fav", faved ? t("ctx.favRemove") : t("ctx.favAdd"), "heart")}
     ${!shared ? item("manage-game-collections", t("ctx.addToCollection"), "layers") : ""}
     ${triggerHtml}
@@ -150,6 +163,8 @@ const isRiot = source === "riot";
           ? steamItem("uninstall", t("steam.uninstall"), "trash", true)
           : isAmazon
             ? amazonItem("amazon-uninstall", t("common.uninstall"), "trash", true)
+            : isItch
+              ? itchItem("itch-uninstall", t("common.uninstall"), "trash", true)
             : isCompanion
               ? companionItem("companion-uninstall", t("common.uninstall"), "trash", true)
               : isCustom

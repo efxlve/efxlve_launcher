@@ -182,6 +182,12 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
         const source = sourceOfKey(id);
         // Amazon Games has no storefront in the launcher: nothing to open.
         if (source === "amazon" || source === "custom") return true;
+        if (source === "itch") {
+          // itch.io keeps one page per game; the cached library item has it.
+          const url = S.itchSummariesMap.get(id)?.storeUrl;
+          if (url) void openStoreUrl(url, "store");
+          return true;
+        }
         if (isCompanionSource(source)) {
           // The id is not an Epic app name: open the owning storefront in the
           // embedded store, with Ubisoft's search filtered to the title. Riot

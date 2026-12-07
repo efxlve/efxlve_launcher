@@ -39,6 +39,7 @@ import { steamGameAction } from "../steam";
 import { watchSteamAchievements } from "./steam-watch";
 import { companionLaunch } from "../companion";
 import { nileLaunch, nileResumableDownload, nileStop } from "../nile";
+import { itchLaunch, itchStop } from "../itch";
 import { epicDlProgress, patchLibraryCardDom, refreshGameActionUi } from "./game-view";
 import { updateBadge } from "./nav";
 import { pruneRecent, pushRecent } from "./recent";
@@ -94,6 +95,13 @@ export async function epicStop(appName: string): Promise<void> {
       // clear the running state here or that event would be treated as a
       // duplicate and the hours would be dropped.
       await customGamesStop(appName);
+      return;
+    }
+    if (appName.startsWith("itch::")) {
+      // The launcher owns the itch.io process through butlerd.
+      await itchStop(Number(appName.slice(6)));
+      S.runningGames.delete(appName);
+      refreshGameActionUi(appName);
       return;
     }
     if (appName.startsWith("steam::") || isCompanionKey(appName)) {
@@ -217,6 +225,22 @@ export async function epicPlay(appName: string): Promise<void> {
       await customGamesLaunch(appName);
     } catch (e) {
       toast(String(e), "err");
+    }
+    return;
+  }
+  if (appName.startsWith("itch::")) {
+    // itch.io is installed and launched by the launcher through butlerd.
+    pushRecent(appName);
+    toast(t("dl.launching"), "");
+    try {
+      await itchLaunch(Number(appName.slice(6)));
+    } catch (e) {
+      const text = String(e);
+      if (text.includes("ITCH_BROWSER_ONLY")) {
+        toast(t("itch.browserOnly"), "");
+        return;
+      }
+      toast(localizeMessage(text), "err");
     }
     return;
   }

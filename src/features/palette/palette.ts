@@ -126,6 +126,10 @@ function gameItem(appName: string, title: string, installed: boolean, idx: numbe
     action = installed
       ? `<button class="btn play small" data-act="steam-action" data-id="${esc(appName.slice(7))}" data-mode="launch" tabindex="-1">${t("palette.play")}</button>`
       : `<button class="btn install small" data-act="steam-action" data-id="${esc(appName.slice(7))}" data-mode="install" tabindex="-1">${t("common.install")}</button>`;
+  } else if (appName.startsWith("itch::")) {
+    action = installed
+      ? `<button class="btn play small" data-act="itch-play" data-id="${esc(appName.slice(6))}" tabindex="-1">${t("palette.play")}</button>`
+      : `<button class="btn install small" data-act="itch-install" data-id="${esc(appName.slice(6))}" tabindex="-1">${t("common.install")}</button>`;
   } else if (installed) {
     action = `<button class="btn play small" data-act="epic-play" data-id="${esc(appName)}" tabindex="-1">${t("palette.play")}</button>`;
   } else if (appName.startsWith("amazon::")) {

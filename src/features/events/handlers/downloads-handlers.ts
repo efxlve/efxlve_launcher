@@ -75,6 +75,7 @@ import {
   type EpicSettings,
 } from "../../../epic";
 import { cancelAmazonDownload, installAmazonGame, uninstallAmazonGame } from "../../auth/amazon-auth-actions";
+import { uninstallItchGame } from "../../auth/itch-auth-actions";
 import { companionBrand, companionGameAction, eaSetInstallDir, ubiSetInstallDir, xboxUninstall, type CompanionStore } from "../../../companion";
 import { loadCompanionLibrary } from "../../library/companion-library";
 import { steamGameAction } from "../../../steam";
@@ -805,6 +806,8 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
           closeStorageManager();
           if (id.startsWith("amazon::")) {
             void uninstallAmazonGame(id.slice(8));
+          } else if (id.startsWith("itch::")) {
+            void uninstallItchGame(Number(id.slice(6)));
           } else if (id.startsWith("steam::")) {
             void steamGameAction(id.slice(7), "uninstall")
               .then(() => toast(i18nT("steam.opening"), "ok"))
