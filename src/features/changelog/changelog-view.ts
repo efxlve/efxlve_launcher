@@ -35,7 +35,10 @@ export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
     version: "1.0.4",
     date: "2026-12-07",
-    added: ["changelog.release104.added1"],
+    added: [
+      "changelog.release104.added1",
+      "changelog.release104.added2",
+    ],
     improved: ["changelog.release104.improved1"],
     fixed: [
       "changelog.release104.fixed1",
