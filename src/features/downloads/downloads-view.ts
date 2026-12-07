@@ -26,6 +26,7 @@ import { steamDownloadLabel, steamDownloadWaiting } from "../library/steam-libra
 import { gogQueuedInstalls } from "./gog-queue";
 import { amazonQueuedInstalls } from "./amazon-queue";
 import { itchQueuedInstalls } from "../../core/itch-queue";
+import type { ItchProgressEvent } from "../../itch";
 import { ubiClientDownloads } from "../../companion";
 import { scheduleRender } from "../../core/render";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
@@ -41,6 +42,21 @@ function fmtEta(seconds: number): string {
   if (hours > 0) return `${hours}h ${minutes}m`;
   if (minutes > 0) return `${minutes}m ${rest}s`;
   return `${rest}s`;
+}
+
+/** Live meta line for one itch.io transfer row. */
+function itchRowMeta(progress: ItchProgressEvent): string {
+  const speed = progress.speed > 0 ? fmtSpeed(progress.speed, S.speedInBits) : "";
+  const eta = progress.eta && progress.eta > 0 ? fmtEta(progress.eta) : "";
+  return [`%${Math.round(progress.percent)}`, speed, eta ? `ETA ${eta}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Patches the mounted Downloads row; never rebuilds the page on a tick. */
+export function patchItchDownloadRow(progress: ItchProgressEvent): void {
+  const node = document.querySelector<HTMLElement>(`[data-dl-meta="${progress.id}"]`);
+  if (node) node.textContent = itchRowMeta(progress);
 }
 let ubiClientPoll: number | null = null;
 
@@ -292,7 +308,7 @@ function gameRow(s: EpicSummary | undefined, id: string, meta: string, actions: 
       ${lead}
       <div class="dl-row-open" role="button" tabindex="0" data-act="epic-detail" data-id="${esc(id)}" title="${title}">
         ${thumbOf(s)}
-        <div class="row-main"><div class="row-title">${title}</div><div class="row-meta dl-row-meta">${storePlate(sourceOfKey(id))}<span class="dl-row-note">${meta}</span></div></div>
+        <div class="row-main"><div class="row-title">${title}</div><div class="row-meta dl-row-meta">${storePlate(sourceOfKey(id))}<span class="dl-row-note" data-dl-meta="${esc(id)}">${meta}</span></div></div>
       </div>
       <div class="row-actions">${actions}</div>
     </div>`;
@@ -629,23 +645,14 @@ export function renderDownloads(): string {
 
   // itch.io progress comes from butlerd, not the Epic-style active card.
   const itchRows = itchActive
-    .map((progress) => {
-      const speed = progress.speed > 0 ? fmtSpeed(progress.speed, S.speedInBits) : "";
-      const eta = progress.eta && progress.eta > 0 ? fmtEta(progress.eta) : "";
-      const meta = [
-        `%${Math.round(progress.percent)}`,
-        speed,
-        eta ? `ETA ${eta}` : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      return gameRow(
+    .map((progress) =>
+      gameRow(
         summaryOf(progress.id),
         progress.id,
-        meta,
+        itchRowMeta(progress),
         `<button class="icon-btn danger" data-act="itch-cancel" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
-      );
-    })
+      ),
+    )
     .join("");
   const itchQueuedRows = itchQueued
     .map((entry) => {

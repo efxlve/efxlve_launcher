@@ -13,6 +13,7 @@ import { askConfirm } from "../../core/confirm-dialog";
 import { patchLibraryCardDom, refreshGameActionUi } from "../../core/game-view";
 import { updateBadge } from "../../core/nav";
 import { scheduleRender } from "../../core/render";
+import { patchItchDownloadRow } from "../downloads/downloads-view";
 import { openStoreUrl } from "../store/store-view";
 import {
   clearItchQueue,
@@ -336,7 +337,7 @@ function renderQueue(): void {
   scheduleRender();
 }
 
-async function runInstall(entry: { id: number; update: boolean }): Promise<void> {
+async function runInstall(entry: { id: number; update: boolean; repair?: boolean }): Promise<void> {
   const key = itchKey(entry.id);
   S.itchProgress.set(key, {
     id: key,
@@ -350,12 +351,14 @@ async function runInstall(entry: { id: number; update: boolean }): Promise<void>
   updateBadge("progress");
   scheduleRender();
   try {
-    if (entry.update) {
+    if (entry.repair) {
+      await itchRepair(entry.id);
+    } else if (entry.update) {
       await itchUpdate(entry.id);
     } else {
       await itchInstall(entry.id);
     }
-    toast(t(entry.update ? "itch.updateDone" : "itch.installDone"), "ok");
+    toast(t(entry.repair ? "itch.repairDone" : entry.update ? "itch.updateDone" : "itch.installDone"), "ok");
   } catch (error) {
     const text = String(error);
     if (text.toLowerCase().includes("cancel")) {
@@ -451,36 +454,28 @@ export async function importItchFolder(path: string): Promise<void> {
 }
 
 export async function repairItchGame(id: number): Promise<void> {
+  if (!isTauri) return;
+  if (blockedOffline(t("net.whatDownload"))) return;
   const key = itchKey(id);
-  S.itchProgress.set(key, {
-    id: key,
-    percent: 0,
-    downloaded: 0,
-    total: 0,
-    speed: 0,
-    eta: null,
-    done: false,
-  });
-  updateBadge("progress");
-  scheduleRender();
-  try {
-    await itchRepair(id);
-    toast(t("itch.repairDone"), "ok");
-  } catch (error) {
-    toast(localizeMessage(String(error)), "err");
-  } finally {
-    const progress = S.itchProgress.get(key);
-    if (progress) S.itchProgress.set(key, { ...progress, done: true });
-    updateBadge("progress");
-    await reloadItchLibrary();
-    window.setTimeout(() => {
-      if (S.itchProgress.get(key)?.done) {
-        S.itchProgress.delete(key);
-        updateBadge("full");
-        scheduleRender();
-      }
-    }, 4000);
+  const progress = S.itchProgress.get(key);
+  if (progress && !progress.done) {
+    toast(t("itch.alreadyDownloading"), "");
+    return;
   }
+  if (hasItchQueued(id)) {
+    toast(t("itch.alreadyQueued"), "");
+    return;
+  }
+  // A repair is a full download: it waits behind the active transfer instead of
+  // starting a second butlerd job the progress rows cannot tell apart.
+  if (activeInstall !== null) {
+    queueItchInstall(id, false, true);
+    toast(t("itch.queued"), "");
+    renderQueue();
+    return;
+  }
+  activeInstall = id;
+  await runInstall({ id, update: false, repair: true });
 }
 
 export async function uninstallItchGame(id: number): Promise<void> {
@@ -536,11 +531,15 @@ export function applyItchProgress(event: ItchProgressEvent): void {
   // Progress arrives several times a second. Patch the existing card or game
   // page instead of rebuilding the view for every tick (trap 4).
   if (S.view === "library") patchLibraryCardDom(event.id);
+  else if (S.view === "downloads") patchItchDownloadRow(event);
   else if (S.currentModalAppName === event.id) refreshGameActionUi(event.id);
   updateBadge("progress");
   if (event.done) {
     const key = event.id;
     window.setTimeout(() => {
+      // A new transfer for the same game may have started inside the window;
+      // only the entry this timer belongs to may be cleared.
+      if (!S.itchProgress.get(key)?.done) return;
       S.itchProgress.delete(key);
       updateBadge("full");
       scheduleRender();

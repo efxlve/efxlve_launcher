@@ -17,6 +17,7 @@ import { modalRoot, syncSidebarGameActive } from "../../core/dom";
 
 import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, patchLibraryCardDom, xboxStoreActions } from "../../core/game-view";
 import { achGameNotificationsEnabled } from "../../core/ach-game-prefs";
+import { hasItchQueued } from "../../core/itch-queue";
 import {
   clearStoreSteamAppId,
   setStoreDefinitionSource,
@@ -821,7 +822,9 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
     const progress = S.itchProgress.get(s.appName);
     const primary = progress && !progress.done
       ? `<button class="btn primary lg" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`
-      : S.runningGames.has(s.appName)
+      : hasItchQueued(Number(itchId))
+        ? `<button class="btn primary lg" data-view="downloads">${icon("download", 16)} ${t("itch.queued")}</button>`
+        : S.runningGames.has(s.appName)
         ? `<button class="btn stop lg" data-act="itch-stop" data-id="${esc(itchId)}">${icon("x", 16)} ${t("common.stop")}</button>`
         : !s.installed
           ? `<button class="btn install lg" data-act="itch-install" data-id="${esc(itchId)}">${icon("download", 16)} ${t("common.install")}</button>`

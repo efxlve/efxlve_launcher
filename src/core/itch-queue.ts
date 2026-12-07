@@ -10,6 +10,8 @@
 export interface QueuedItchInstall {
   id: number;
   update: boolean;
+  /** A repair runs the same butlerd job without the update flag. */
+  repair: boolean;
 }
 
 const queue: QueuedItchInstall[] = [];
@@ -28,9 +30,9 @@ export function hasItchQueued(id: number): boolean {
   return queue.some((entry) => entry.id === id);
 }
 
-export function queueItchInstall(id: number, update: boolean): void {
+export function queueItchInstall(id: number, update: boolean, repair = false): void {
   if (hasItchQueued(id)) return;
-  queue.push({ id, update });
+  queue.push({ id, update, repair });
 }
 
 export function removeItchQueuedId(id: number): boolean {

@@ -14,6 +14,7 @@ import { FAV_KEY } from "./constants";
 import { icon, epicPlatinumIcon } from "./icons";
 import { openEpicModal, render } from "./render";
 import { isCompanionKey, libraryItemOf, libraryPlaytime, rawOf, sharedOwnerOf, storeKeysForTitle, summaryOf } from "./selectors";
+import { hasItchQueued } from "./itch-queue";
 import { S } from "./state";
 import type { LibraryItem } from "./types";
 import { esc, fmtPlaytime } from "./utils";
@@ -206,6 +207,7 @@ function libraryUpdateTarget(appName: string): string | null {
 export function isAppDownloading(appName: string): boolean {
   if (epicDlProgress(appName) !== null) return true;
   if (S.dlQueueStatus.active === appName || S.dlQueueStatus.queue.includes(appName)) return true;
+  if (appName.startsWith("itch::") && hasItchQueued(Number(appName.slice(6)))) return true;
   const dl = S.downloads.get(appName);
   if (dl && !dl.done) return true;
   const s = summaryOf(appName);
@@ -229,7 +231,11 @@ export function libraryInstalledIcon(appName: string, installed: boolean): strin
 
   if (isAppDownloading(appName)) {
     const p = epicDlProgress(appName);
-    const label = p !== null ? t("common.downloading", { p }) : t("steam.downloading");
+    const label = p !== null
+      ? t("common.downloading", { p })
+      : appName.startsWith("itch::")
+        ? t("itch.queued")
+        : t("steam.downloading");
     const glyph = icon("download", 9);
     return `<button type="button" class="pcard-play-btn is-downloading" data-view="downloads" data-id="${esc(appName)}" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</button>`;
   }
@@ -416,6 +422,10 @@ export function isAppPlatinum(appName: string): boolean {
 
 /** Active download progress for a game, or null when not downloading. */
 export function epicDlProgress(appName: string): number | null {
+  if (appName.startsWith("itch::")) {
+    const itch = S.itchProgress.get(appName);
+    return itch && !itch.done ? Math.round(itch.percent) : null;
+  }
   const dl = S.downloads.get(appName);
   if (dl && !dl.done) return dl.progress;
   if (S.dlQueueStatus.active === appName || S.dlQueueStatus.queue.includes(appName)) return 0;
@@ -668,6 +678,9 @@ export function epicActionButtons(
     const progress = S.itchProgress.get(s.appName);
     if (progress && !progress.done) {
       return `<button class="btn primary${btn}" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}" title="${t("itch.cancelHint")}">${icon("download", 12)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
+    }
+    if (hasItchQueued(Number(itchId))) {
+      return `<button class="btn ghost${btn} is-unavailable" disabled title="${t("itch.queued")}">${icon("download", 12)} ${t("itch.queued")}</button>`;
     }
     if (!s.installed) {
       return `<button class="btn install${btn}" data-act="itch-install" data-id="${esc(itchId)}">${icon("download", 14)} ${t("common.install")}</button>`;
