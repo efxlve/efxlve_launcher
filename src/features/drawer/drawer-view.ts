@@ -3377,6 +3377,11 @@ export function renderDrawerAchievements(s: EpicSummary): string {
   // row on screen, so the rail always matches the list.
   const selectedVisible = S.achDetail
     ? visibleItems.find((a) => a.name === S.achDetail)
+      // A pinned achievement stays selectable even when the active filter hides
+      // it from the list, because the pinned section still shows its row.
+      ?? (pinnedNames.has(S.achDetail)
+        ? data.achievements.find((a) => a.name === S.achDetail)
+        : undefined)
     : undefined;
   if (!selectedVisible) {
     const next = nextAchievements(visibleItems, 1)[0];

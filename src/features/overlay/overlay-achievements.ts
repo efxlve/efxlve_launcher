@@ -501,22 +501,32 @@ export function movePinnedAchievement(name: string, direction: -1 | 1): void {
 function trackerRowHtml(item: AchievementItem, index: number, count: number): string {
   const progress = achievementProgress(item);
   const unlocked = isAchievementUnlocked(item);
+  const masked = achMasked(item);
   const pct = Math.round(progress * 100);
+  // A spoiler achievement stays masked in the pinned HUD even when it was
+  // revealed in a previous session.
+  const name = masked ? t("ach.hiddenName") : achDisplayName(item);
+  const desc = masked ? t("ach.hiddenDesc") : item.description;
+  const art = masked
+    ? `<span class="ov-tracker-mystery">${icon("lock", 14)}</span>`
+    : item.icon_link
+      ? `<img src="${esc(item.icon_link)}" alt="" loading="lazy" />`
+      : icon("trophy", 16);
   const moves = count > 1
     ? `<span class="ov-tracker-moves">
         <button type="button" class="ov-tracker-move" data-ov="ach-pin-move" data-ach="${esc(item.name)}" data-dir="-1" title="${esc(t("dl.moveUp"))}"${index === 0 ? " disabled" : ""}>${icon("chevron-up", 10)}</button>
         <button type="button" class="ov-tracker-move" data-ov="ach-pin-move" data-ach="${esc(item.name)}" data-dir="1" title="${esc(t("dl.moveDown"))}"${index === count - 1 ? " disabled" : ""}>${icon("chevron-down", 10)}</button>
       </span>`
     : "";
-  return `<div class="ov-tracker-row${unlocked ? " is-earned" : ""}">
-    <div class="ov-tracker-art">${item.icon_link ? `<img src="${esc(item.icon_link)}" alt="" loading="lazy" />` : icon("trophy", 16)}</div>
+  return `<div class="ov-tracker-row${unlocked ? " is-earned" : ""}${masked ? " is-secret" : ""}">
+    <div class="ov-tracker-art">${art}</div>
     <div class="ov-tracker-body">
-      <div class="ov-tracker-name">${esc(achDisplayName(item))}</div>
-      ${item.description ? `<div class="ov-tracker-desc">${esc(item.description)}</div>` : ""}
-      <div class="ov-tracker-progress"><span style="width:${unlocked ? 100 : pct}%"></span></div>
+      <div class="ov-tracker-name">${esc(name)}</div>
+      ${desc ? `<div class="ov-tracker-desc">${esc(desc)}</div>` : ""}
+      <div class="ov-tracker-progress"><span style="width:${masked ? 0 : unlocked ? 100 : pct}%"></span></div>
     </div>
     <div class="ov-tracker-side">
-      <span class="ov-tracker-pct tabular-nums">${unlocked ? icon("check", 12) : pct > 0 ? `%${pct}` : icon("lock", 11)}</span>
+      <span class="ov-tracker-pct tabular-nums">${masked ? icon("lock", 11) : unlocked ? icon("check", 12) : pct > 0 ? `%${pct}` : icon("lock", 11)}</span>
       ${moves}
       <button type="button" class="ov-tracker-remove" data-ov="ach-untrack" data-ach="${esc(item.name)}" title="${esc(t("ach.unpinAction"))}">${icon("x", 11)}</button>
     </div>
@@ -528,19 +538,24 @@ function trackerRowHtml(item: AchievementItem, index: number, count: number): st
 function trackerSectionHtml(data: AchievementsData | null): string {
   const names = pinnedAchievements(D().context().appName);
   if (names.length === 0) return "";
+  const items = data
+    ? names
+        .map((name) => data.achievements.find((item) => item.name === name))
+        .filter((item): item is AchievementItem => Boolean(item))
+    : [];
   let body: string;
   if (!data) {
     if (!achLoading) return "";
     body = `<div class="ov-empty">${esc(t("ach.checking"))}</div>`;
   } else {
-    const items = names
-      .map((name) => data.achievements.find((item) => item.name === name))
-      .filter((item): item is AchievementItem => Boolean(item));
     if (items.length === 0) return "";
     body = `<div class="ov-tracker-list">${items.map((item, index) => trackerRowHtml(item, index, items.length)).join("")}</div>`;
   }
+  // Count the rows the HUD can actually draw, not the stored pin list: a pin
+  // whose achievement is absent from the data has no row.
+  const count = data ? items.length : names.length;
   return `<section class="ov-tracker-section">
-    <div class="ov-tracker-section-head">${icon("pin", 12)} <span>${esc(t("ach.pinnedTitle"))}</span><span class="ov-tracker-count tabular-nums">${names.length}</span></div>
+    <div class="ov-tracker-section-head">${icon("pin", 12)} <span>${esc(t("ach.pinnedTitle"))}</span><span class="ov-tracker-count tabular-nums">${count}</span></div>
     ${body}
   </section>`;
 }
