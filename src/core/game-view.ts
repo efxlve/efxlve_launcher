@@ -234,7 +234,7 @@ export function libraryInstalledIcon(appName: string, installed: boolean): strin
     const label = p !== null
       ? t("common.downloading", { p })
       : appName.startsWith("itch::")
-        ? t("itch.queued")
+        ? t("dl.queued")
         : t("steam.downloading");
     const glyph = icon("download", 9);
     return `<button type="button" class="pcard-play-btn is-downloading" data-view="downloads" data-id="${esc(appName)}" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</button>`;
@@ -680,7 +680,7 @@ export function epicActionButtons(
       return `<button class="btn primary${btn}" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}" title="${t("itch.cancelHint")}">${icon("download", 12)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
     }
     if (hasItchQueued(Number(itchId))) {
-      return `<button class="btn ghost${btn} is-unavailable" disabled title="${t("itch.queued")}">${icon("download", 12)} ${t("itch.queued")}</button>`;
+      return `<button class="btn ghost${btn} is-unavailable" disabled title="${t("dl.queued")}">${icon("download", 12)} ${t("dl.queued")}</button>`;
     }
     if (!s.installed) {
       return `<button class="btn install${btn}" data-act="itch-install" data-id="${esc(itchId)}">${icon("download", 14)} ${t("common.install")}</button>`;

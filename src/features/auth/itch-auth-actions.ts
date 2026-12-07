@@ -492,16 +492,18 @@ export async function repairItchGame(id: number): Promise<void> {
   await runInstall({ id, update: false, repair: true });
 }
 
-export async function uninstallItchGame(id: number): Promise<void> {
+export async function uninstallItchGame(id: number, confirm = true): Promise<void> {
   const game = itchGameById(id);
-  const confirmed = await askConfirm({
-    title: t("itch.uninstallTitle"),
-    name: game?.title ?? "",
-    body: t("itch.uninstallBody"),
-    confirm: t("common.uninstall"),
-    cancel: t("common.cancel"),
-  });
-  if (!confirmed) return;
+  if (confirm) {
+    const confirmed = await askConfirm({
+      title: t("itch.uninstallTitle"),
+      name: game?.title ?? "",
+      body: t("itch.uninstallBody"),
+      confirm: t("common.uninstall"),
+      cancel: t("common.cancel"),
+    });
+    if (!confirmed) return;
+  }
   try {
     await itchUninstall(id, true);
     S.itchProgress.delete(itchKey(id));
@@ -545,8 +547,16 @@ export function applyItchProgress(event: ItchProgressEvent): void {
   // Progress arrives several times a second. Patch the existing card or game
   // page instead of rebuilding the view for every tick (trap 4).
   if (S.view === "library") patchLibraryCardDom(event.id);
-  else if (S.view === "downloads") patchItchDownloadRow(event);
-  else if (S.currentModalAppName === event.id) refreshGameActionUi(event.id);
+  if (S.view === "downloads") patchItchDownloadRow(event);
+  if (S.currentModalAppName === event.id) {
+    // The game page can be open on top of the library or downloads view, so the
+    // modal is patched independently of the visible route.
+    document.querySelectorAll<HTMLElement>(`[data-dlbtn="${event.id}"]`).forEach((button) => {
+      button.textContent = t("common.downloading", { p: Math.round(event.percent) });
+    });
+    // One repaint at the end swaps the cancel button for Play/Update.
+    if (event.done) refreshGameActionUi(event.id);
+  }
   updateBadge("progress");
   if (event.done) {
     const key = event.id;

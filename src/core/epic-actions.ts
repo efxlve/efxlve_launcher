@@ -27,6 +27,7 @@ import {
   stopGameAtPath,
 } from "../epic";
 import { customGamesLaunch, customGamesStop } from "../custom-games";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { isTauri, IGNORED_UPDATES_KEY, CLOUD_PRELAUNCH_SKIP_KEY } from "./constants";
 import { isRestoreSnapshotBackup } from "./backup-utils";
 import { closeModal } from "./dom";
@@ -98,10 +99,10 @@ export async function epicStop(appName: string): Promise<void> {
       return;
     }
     if (appName.startsWith("itch::")) {
-      // The launcher owns the itch.io process through butlerd.
+      // The Rust launch task owns the running flag: it emits `game-status`
+      // false after the child exits, and that event records the session. Do not
+      // clear the marker here or the event looks like a duplicate.
       await itchStop(Number(appName.slice(6)));
-      S.runningGames.delete(appName);
-      refreshGameActionUi(appName);
       return;
     }
     if (appName.startsWith("steam::") || isCompanionKey(appName)) {
@@ -230,13 +231,16 @@ export async function epicPlay(appName: string): Promise<void> {
   }
   if (appName.startsWith("itch::")) {
     // itch.io is installed and launched by the launcher through butlerd.
+    const id = Number(appName.slice(6));
     pushRecent(appName);
     toast(t("dl.launching"), "");
     try {
-      await itchLaunch(Number(appName.slice(6)));
+      await itchLaunch(id);
     } catch (e) {
       const text = String(e);
       if (text.includes("ITCH_BROWSER_ONLY")) {
+        const url = S.itchGames.find((game) => game.id === id)?.url;
+        if (url && isTauri) void openUrl(url).catch(() => undefined);
         toast(t("itch.browserOnly"), "");
         return;
       }

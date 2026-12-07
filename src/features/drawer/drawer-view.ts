@@ -594,6 +594,9 @@ function primaryAction(s: EpicSummary, p: number | null, partner: ThirdPartyLaun
     if (progress && !progress.done) {
       return `<button class="btn primary lg" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
     }
+    if (hasItchQueued(Number(itchId))) {
+      return `<button class="btn primary lg" data-view="downloads">${icon("download", 16)} ${t("dl.queued")}</button>`;
+    }
     if (!s.installed) {
       return `<button class="btn install lg" data-act="itch-install" data-id="${esc(itchId)}">${icon("download", 16)} ${t("common.install")}</button>`;
     }
@@ -823,7 +826,7 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
     const primary = progress && !progress.done
       ? `<button class="btn primary lg" data-act="itch-cancel" data-dlbtn="${esc(s.appName)}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`
       : hasItchQueued(Number(itchId))
-        ? `<button class="btn primary lg" data-view="downloads">${icon("download", 16)} ${t("itch.queued")}</button>`
+        ? `<button class="btn primary lg" data-view="downloads">${icon("download", 16)} ${t("dl.queued")}</button>`
         : S.runningGames.has(s.appName)
         ? `<button class="btn stop lg" data-act="itch-stop" data-id="${esc(itchId)}">${icon("x", 16)} ${t("common.stop")}</button>`
         : !s.installed

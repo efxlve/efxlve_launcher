@@ -807,7 +807,8 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
           if (id.startsWith("amazon::")) {
             void uninstallAmazonGame(id.slice(8));
           } else if (id.startsWith("itch::")) {
-            void uninstallItchGame(Number(id.slice(6)));
+            // Storage Manager already asked; do not open a second dialog.
+            void uninstallItchGame(Number(id.slice(6)), false);
           } else if (id.startsWith("steam::")) {
             void steamGameAction(id.slice(7), "uninstall")
               .then(() => toast(i18nT("steam.opening"), "ok"))
