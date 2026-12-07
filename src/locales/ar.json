@@ -1647,6 +1647,7 @@
   "dl.speed": "سرعة التنزيل",
   "dl.disk": "كتابة القرص",
   "dl.eta": "الوقت المتبقي (ETA)",
+  "dl.etaShort": "المتبقي",
   "dl.totalSize": "الحجم الإجمالي",
   "dl.legendNet": "سرعة الشبكة",
   "dl.legendDisk": "سرعة القرص",

@@ -1647,6 +1647,7 @@
   "dl.speed": "Szybkość pobierania",
   "dl.disk": "Zapis na dysk",
   "dl.eta": "Pozostały czas (ETA)",
+  "dl.etaShort": "Pozostało",
   "dl.totalSize": "Rozmiar całkowity",
   "dl.legendNet": "Szybkość sieci",
   "dl.legendDisk": "Szybkość dysku",

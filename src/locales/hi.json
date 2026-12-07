@@ -1785,6 +1785,7 @@
   "dl.speed": "डाउनलोड गति",
   "dl.disk": "डिस्क राइट",
   "dl.eta": "शेष समय (ETA)",
+  "dl.etaShort": "शेष",
   "dl.totalSize": "कुल आकार",
   "dl.legendNet": "नेटवर्क गति",
   "dl.legendDisk": "डिस्क गति",

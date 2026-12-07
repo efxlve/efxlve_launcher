@@ -48,7 +48,7 @@ function fmtEta(seconds: number): string {
 function itchRowMeta(progress: ItchProgressEvent): string {
   const speed = progress.speed > 0 ? fmtSpeed(progress.speed, S.speedInBits) : "";
   const eta = progress.eta && progress.eta > 0 ? fmtEta(progress.eta) : "";
-  return [`%${Math.round(progress.percent)}`, speed, eta ? `ETA ${eta}` : ""]
+  return [`%${Math.round(progress.percent)}`, speed, eta ? `${t("dl.etaShort")} ${eta}` : ""]
     .filter(Boolean)
     .join(" · ");
 }

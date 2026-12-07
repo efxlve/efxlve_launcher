@@ -1647,6 +1647,7 @@
   "dl.speed": "Velocità di download",
   "dl.disk": "Scrittura su disco",
   "dl.eta": "Tempo rimanente (ETA)",
+  "dl.etaShort": "Rimanente",
   "dl.totalSize": "Dimensione totale",
   "dl.legendNet": "Velocità di rete",
   "dl.legendDisk": "Velocità del disco",

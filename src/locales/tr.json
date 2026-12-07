@@ -1785,6 +1785,7 @@
   "dl.speed": "İndirme Hızı",
   "dl.disk": "Disk Yazma",
   "dl.eta": "Kalan Süre (ETA)",
+  "dl.etaShort": "Kalan",
   "dl.totalSize": "Toplam Boyut",
   "dl.legendNet": "Ağ Hızı",
   "dl.legendDisk": "Disk Hızı",

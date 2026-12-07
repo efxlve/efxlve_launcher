@@ -1785,6 +1785,7 @@
   "dl.speed": "Download Speed",
   "dl.disk": "Disk Write",
   "dl.eta": "Time Left (ETA)",
+  "dl.etaShort": "ETA",
   "dl.totalSize": "Total Size",
   "dl.legendNet": "Network Speed",
   "dl.legendDisk": "Disk Speed",

@@ -1647,6 +1647,7 @@
   "dl.speed": "下载速度",
   "dl.disk": "磁盘写入",
   "dl.eta": "剩余时间 (ETA)",
+  "dl.etaShort": "剩余",
   "dl.totalSize": "总大小",
   "dl.legendNet": "网络速度",
   "dl.legendDisk": "磁盘速度",

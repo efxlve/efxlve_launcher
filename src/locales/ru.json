@@ -1647,6 +1647,7 @@
   "dl.speed": "Скорость загрузки",
   "dl.disk": "Запись на диск",
   "dl.eta": "Осталось (ETA)",
+  "dl.etaShort": "Осталось",
   "dl.totalSize": "Общий размер",
   "dl.legendNet": "Скорость сети",
   "dl.legendDisk": "Скорость диска",
