@@ -592,6 +592,44 @@ fn pick_target(targets: &[Value]) -> Option<Value> {
         .cloned()
 }
 
+/// A macOS build usually points at the `.app` bundle, which cannot be spawned
+/// directly; resolve the CFBundleExecutable (or the first file under MacOS).
+#[cfg(target_os = "macos")]
+fn resolve_macos_bundle(path: &str) -> String {
+    let bundle = std::path::Path::new(path);
+    if !bundle.is_dir() || bundle.extension().and_then(|ext| ext.to_str()) != Some("app") {
+        return path.to_string();
+    }
+    let contents = bundle.join("Contents");
+    let macos = contents.join("MacOS");
+    if let Ok(plist) = std::fs::read_to_string(contents.join("Info.plist")) {
+        if let Some(name) = plist_executable_name(&plist) {
+            let candidate = macos.join(name);
+            if candidate.is_file() {
+                return candidate.to_string_lossy().to_string();
+            }
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir(&macos) {
+        if let Some(entry) = entries.flatten().find(|entry| entry.path().is_file()) {
+            return entry.path().to_string_lossy().to_string();
+        }
+    }
+    path.to_string()
+}
+
+/// Reads `CFBundleExecutable` from a text plist; binary plists fall back to the
+/// first file in `Contents/MacOS`.
+#[cfg(target_os = "macos")]
+fn plist_executable_name(plist: &str) -> Option<String> {
+    let key = "<key>CFBundleExecutable</key>";
+    let rest = &plist[plist.find(key)? + key.len()..];
+    let start = rest.find("<string>")? + "<string>".len();
+    let end = rest[start..].find("</string>")? + start;
+    let name = rest[start..end].trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
 pub async fn launch(
     app: AppHandle,
     state: State<'_, ItchState>,
@@ -628,6 +666,9 @@ pub async fn launch(
         .ok_or_else(|| "the launch target has no path".to_string())?
         .to_string();
 
+    #[cfg(target_os = "macos")]
+    let executable = resolve_macos_bundle(&executable);
+
     let mut command = tokio::process::Command::new(&executable);
     if let Some(parent) = std::path::Path::new(&executable).parent() {
         command.current_dir(parent);
@@ -636,9 +677,11 @@ pub async fn launch(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    #[cfg(windows)]
+    #[cfg(unix)]
     {
-        command.creation_flags(0x08000000);
+        // `stop` signals the process group (`-pid`), so the game must lead its
+        // own group; without this the negative pid matches nothing.
+        command.process_group(0);
     }
     let mut child = command
         .spawn()
