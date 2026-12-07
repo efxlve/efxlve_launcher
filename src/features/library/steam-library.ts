@@ -135,7 +135,7 @@ function isSteamPlaceholderName(name: string): boolean {
 /** Installed-game title: the manifest name unless it is only an app id. */
 function steamGameTitle(g: SteamGame): string {
   const manifestName = g.name.trim();
-  if (!isSteamPlaceholderName(manifestName)) return manifestName;
+  if (manifestName && !isSteamPlaceholderName(manifestName)) return manifestName;
   const cachedName = steamMeta.get(g.appId)?.name?.trim() ?? "";
   if (cachedName && !isSteamPlaceholderName(cachedName)) return cachedName;
   const folder = g.installDir

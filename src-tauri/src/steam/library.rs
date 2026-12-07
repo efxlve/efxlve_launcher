@@ -86,6 +86,9 @@ pub fn parse_app_manifest(text: &str, library: &Path) -> Option<SteamGame> {
     let name = state
         .get("name")
         .and_then(Vdf::as_str)
+        // An empty name is as unusable as a missing one; the app id is the
+        // stable fallback the frontend already treats as a placeholder.
+        .filter(|name| !name.trim().is_empty())
         .unwrap_or(&app_id)
         .to_string();
     let install_dir = state
@@ -259,6 +262,22 @@ mod tests {
         assert!(game.library.ends_with("steamapps"));
         assert!(!game.preloaded);
     }
+    #[test]
+    fn empty_manifest_name_falls_back_to_the_app_id() {
+        let manifest = r#"
+    "AppState"
+    {
+    	"appid"		"620"
+    	"name"		""
+    	"installdir"		"Portal 2"
+    	"StateFlags"		"4"
+    }
+    "#;
+        let game =
+            parse_app_manifest(manifest, Path::new(r"D:\SteamLibrary\steamapps")).expect("game");
+        assert_eq!(game.name, "620");
+    }
+
     #[test]
     fn preload_manifest_is_not_an_update() {
         let preload = r#"
