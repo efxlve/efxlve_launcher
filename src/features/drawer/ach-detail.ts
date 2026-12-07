@@ -229,13 +229,13 @@ export function renderAchievementDetail(input: AchievementDetailInput): string {
   const pinned = isAchievementPinned(summary.appName, item.name);
   const pinButton = masked
     ? ""
-    : `<button type="button" class="ach-detail-pin${pinned ? " is-active" : ""}" data-act="ach-pin" data-id="${appId}" data-ach="${achId}" title="${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}" aria-pressed="${pinned}">${icon("pin", 11)}</button>`;
-  // The profile showcase is a separate, cross-game snapshot; the star marks it
-  // so the pin icon keeps one meaning.
+    : `<button type="button" class="ach-detail-pin${pinned ? " is-active" : ""}" data-act="ach-pin" data-id="${appId}" data-ach="${achId}" title="${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}" aria-pressed="${pinned}">${icon("star", 11)}</button>`;
+  // The profile showcase is a separate, cross-game snapshot; the pin marks the
+  // permanent placement so the star keeps one meaning.
   const showcased = isAchievementShowcasePinned(summary.appName, item.name);
   const showcaseButton = masked
     ? ""
-    : `<button type="button" class="ach-detail-pin${showcased ? " is-active" : ""}" data-act="ach-showcase-pin" data-id="${appId}" data-ach="${achId}" title="${esc(showcased ? t("ach.unpin") : t("ach.pin"))}" aria-pressed="${showcased}">${icon("star", 11)}</button>`;
+    : `<button type="button" class="ach-detail-pin${showcased ? " is-active" : ""}" data-act="ach-showcase-pin" data-id="${appId}" data-ach="${achId}" title="${esc(showcased ? t("ach.unpin") : t("ach.pin"))}" aria-pressed="${showcased}">${icon("pin", 11)}</button>`;
   // The launcher-only state controls are deliberately behind an explicit edit
   // action: a permanent "mark as earned" button cheapens a real unlock.
   const editOpen = S.achDetailEditOpen === `${summary.appName}:${item.name}`;

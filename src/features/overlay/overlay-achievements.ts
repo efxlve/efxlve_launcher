@@ -309,7 +309,7 @@ function renderAchDetail(item: AchievementItem): string {
                ${
                  masked
                    ? ""
-                   : `<button type="button" class="btn ghost small ov-ach-track-btn${pinned ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}">${icon("pin", 12)}<span>${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}</span></button>`
+                   : `<button type="button" class="btn ghost small ov-ach-track-btn${pinned ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}">${icon("star", 12)}<span>${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}</span></button>`
                }
              </div>`
       }
@@ -387,7 +387,7 @@ function renderAchList(data: AchievementsData): string {
     const pinned = isPinnedAchievement(D().context().appName, item.name);
     const trackButton =
       !masked
-        ? `<button type="button" class="ov-ach-row-track${pinned ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}" title="${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}">${icon("pin", 11)}</button>`
+        ? `<button type="button" class="ov-ach-row-track${pinned ? " active" : ""}" data-ov="ach-track" data-ach="${esc(item.name)}" title="${esc(pinned ? t("ach.unpinAction") : t("ach.pinAction"))}">${icon("star", 11)}</button>`
         : "";
     return `<div class="ov-ach-row${unlocked ? " unlocked" : ""}" data-ov="ach-open" data-ach="${esc(item.name)}" data-nav-row role="button" tabindex="0">
         ${item.icon_link && !masked ? `<img class="ov-ach-icon" src="${esc(item.icon_link)}" alt="" loading="lazy" />` : masked ? `<span class="ov-ach-icon ov-ach-icon-masked" title="${esc(t("ach.filterHidden"))}">${icon("eye-off", 15)}</span>` : `<span class="ov-ach-icon"></span>`}
@@ -555,7 +555,7 @@ function trackerSectionHtml(data: AchievementsData | null): string {
   // whose achievement is absent from the data has no row.
   const count = data ? items.length : names.length;
   return `<section class="ov-tracker-section">
-    <div class="ov-tracker-section-head">${icon("pin", 12)} <span>${esc(t("ach.pinnedTitle"))}</span><span class="ov-tracker-count tabular-nums">${count}</span></div>
+    <div class="ov-tracker-section-head">${icon("star", 12)} <span>${esc(t("ach.pinnedTitle"))}</span><span class="ov-tracker-count tabular-nums">${count}</span></div>
     ${body}
   </section>`;
 }

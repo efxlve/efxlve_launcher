@@ -1520,7 +1520,7 @@ export function renderPinnedAchievements(
     )
     .join("");
   return `<section class="ach-pinned">
-    <div class="ach-pinned-head">${icon("pin", 12)}<span>${esc(i18nT("ach.pinnedTitle"))}</span><span class="ach-pinned-count tabular-nums">${pinned.length}</span></div>
+    <div class="ach-pinned-head">${icon("star", 12)}<span>${esc(i18nT("ach.pinnedTitle"))}</span><span class="ach-pinned-count tabular-nums">${pinned.length}</span></div>
     <div class="ach-list">${rows}</div>
   </section>`;
 }
@@ -1546,7 +1546,7 @@ export function renderAchievementRow(
   const pinIndex = options.pinIndex ?? 0;
   const showPinButton = !isSecretMasked || isPinned;
   const pinButton = showPinButton
-    ? `<button type="button" class="ach-row-pin${isPinned ? " is-active" : ""}" data-act="ach-pin" data-id="${esc(s.appName)}" data-ach="${esc(a.name)}" title="${esc(i18nT(isPinned ? "ach.unpinAction" : "ach.pinAction"))}" aria-pressed="${isPinned}">${icon("pin", 11)}</button>`
+    ? `<button type="button" class="ach-row-pin${isPinned ? " is-active" : ""}" data-act="ach-pin" data-id="${esc(s.appName)}" data-ach="${esc(a.name)}" title="${esc(i18nT(isPinned ? "ach.unpinAction" : "ach.pinAction"))}" aria-pressed="${isPinned}">${icon("star", 11)}</button>`
     : "";
   const pinMoves = options.pinned && pinCount > 1
     ? `<button type="button" class="ach-row-pin ach-row-pin-move" data-act="ach-pin-move" data-id="${esc(s.appName)}" data-ach="${esc(a.name)}" data-dir="-1" title="${esc(i18nT("dl.moveUp"))}"${pinIndex === 0 ? " disabled" : ""}>${icon("chevron-up", 11)}</button>
