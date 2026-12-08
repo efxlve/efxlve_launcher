@@ -198,9 +198,14 @@ pub fn hide_login(app: &AppHandle) {
 
 /// Drops the saved Epic login profile.
 ///
-/// An explicit sign-out or an account switch must not let Epic silently re-issue
-/// the previous account's code; the next sign-in starts from the login page.
+/// An explicit sign-out, an account switch or a run as a different account must
+/// not let Epic silently re-issue the previous account's code; the next sign-in
+/// starts from the login page.
 pub fn forget_saved_login(app: &AppHandle) {
+    // A live sheet keeps the profile's files open (WebView2 holds a database
+    // lock), so removing the folder first would silently fail and leave the old
+    // cookies behind.
+    hide_login(app);
     let Ok(root) = app.path().app_local_data_dir() else {
         return;
     };

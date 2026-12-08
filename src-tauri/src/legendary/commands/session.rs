@@ -182,6 +182,10 @@ pub async fn epic_login_with_code(app: AppHandle, code: String) -> Result<String
     let bin = resolve_or_err(&app)?;
     let code = extract_auth_code(&code).map_err(|e| fail(&app, e))?;
     let config_dir = skip::default_config_dir();
+    // The account that owns the session before this sign-in. The "Add account"
+    // sheet runs in its own jar, so the shared login profile still holds that
+    // account's cookies while this new session replaces it.
+    let previous = crate::legendary::accounts::read_active_user(&config_dir).map(|(id, _)| id);
     let auth_config = prepare_auth_config(&config_dir)?;
     // -y first: an existing session would otherwise wait for a yes/no that never arrives.
     let auth = client::run_unit_in_config(
@@ -196,9 +200,22 @@ pub async fn epic_login_with_code(app: AppHandle, code: String) -> Result<String
     };
     cleanup_auth_config(&auth_config);
     let account = account?;
+    // A different account replaced the one the shared login profile holds.
+    // Keeping those cookies lets Epic re-issue the old account's code on the next
+    // sign-in, which silently switches the player back.
+    let active = crate::legendary::accounts::read_active_user(&config_dir).map(|(id, _)| id);
+    if replaced_account(previous.as_deref(), active.as_deref()) {
+        crate::legendary::web_login::forget_saved_login(&app);
+    }
     // The achievement unlock lists belong to the account, not the launcher.
     super::achievements::clear_achievement_caches(&app);
     Ok(account)
+}
+
+/// True when a sign-in replaced a different account. The first sign-in has no
+/// previous account and must keep the profile the sheet just filled.
+fn replaced_account(previous: Option<&str>, active: Option<&str>) -> bool {
+    matches!((previous, active), (Some(before), Some(now)) if before != now)
 }
 
 #[tauri::command]
@@ -277,7 +294,17 @@ fn cleanup_auth_config(temp: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use super::{cleanup_auth_config, prepare_auth_config};
+    use super::{cleanup_auth_config, prepare_auth_config, replaced_account};
+
+    #[test]
+    fn only_a_different_account_drops_the_saved_login() {
+        assert!(replaced_account(Some("a"), Some("b")));
+        // A re-login of the same account keeps the profile Epic seeded.
+        assert!(!replaced_account(Some("a"), Some("a")));
+        // The first sign-in has nothing to forget.
+        assert!(!replaced_account(None, Some("a")));
+        assert!(!replaced_account(Some("a"), None));
+    }
 
     #[test]
     fn auth_runs_in_a_throwaway_config() {
@@ -360,9 +387,18 @@ pub async fn epic_switch_account(
 }
 
 #[tauri::command]
-pub fn epic_remove_saved_account(_app: AppHandle, account_id: String) -> Result<(), String> {
+pub fn epic_remove_saved_account(app: AppHandle, account_id: String) -> Result<(), String> {
     let config_dir = skip::default_config_dir();
-    crate::legendary::accounts::remove_saved_account(&config_dir, &account_id)
+    let was_active = crate::legendary::accounts::read_active_user(&config_dir)
+        .map(|(id, _)| id == account_id)
+        .unwrap_or(false);
+    crate::legendary::accounts::remove_saved_account(&config_dir, &account_id)?;
+    // Removing the signed-in account must take the saved Epic login profile with
+    // it: those cookies would otherwise restore the account on the next sign-in.
+    if was_active {
+        crate::legendary::web_login::forget_saved_login(&app);
+    }
+    Ok(())
 }
 
 #[tauri::command]
