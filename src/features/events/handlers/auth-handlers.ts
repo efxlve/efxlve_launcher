@@ -86,8 +86,9 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
     case "epic-open-login":
       // The child webview carries Epic's own login page and hands the code
       // back automatically; the external page stays as a fallback when a
-      // platform cannot create the child.
-      void epicLoginOpen().catch((e: unknown) => {
+      // platform cannot create the child. "Add account" must start from a
+      // fresh jar, or Epic silently re-issues the current account's code.
+      void epicLoginOpen(S.accountsAddMode).catch((e: unknown) => {
         toast(String(e), "err");
         void openUrl(EPIC_LOGIN_URL).catch((err: unknown) => toast(String(err), "err"));
       });

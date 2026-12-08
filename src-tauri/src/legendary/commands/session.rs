@@ -171,10 +171,10 @@ fn extract_auth_code(input: &str) -> Result<String, LegendaryError> {
     Ok(t.trim_matches('"').trim().to_string())
 }
 
-/// Opens the in-app Epic sign-in window.
+/// Opens the in-app Epic sign-in window. `fresh` is the "Add account" path.
 #[tauri::command]
-pub async fn epic_login_open(app: AppHandle) -> Result<(), String> {
-    crate::legendary::web_login::open_login(app).await
+pub async fn epic_login_open(app: AppHandle, fresh: bool) -> Result<(), String> {
+    crate::legendary::web_login::open_login(app, fresh).await
 }
 
 #[tauri::command]

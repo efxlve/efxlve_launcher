@@ -119,7 +119,13 @@ fn login_url() -> Result<url::Url, String> {
 }
 
 /// Opens the Epic sign-in page over the main window.
-pub async fn open_login(app: AppHandle) -> Result<(), String> {
+///
+/// `fresh` is the "Add account" path: it must reach a different account, so the
+/// sheet runs in an incognito jar. The normal path keeps Epic's own login in a
+/// dedicated profile, so a session that expired (for example after a gateway
+/// outage) lands on the "welcome back" page instead of asking for the password
+/// again.
+pub async fn open_login(app: AppHandle, fresh: bool) -> Result<(), String> {
     let url = login_url()?;
     let window = app
         .get_window("main")
@@ -131,9 +137,6 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
     let app_nav = app.clone();
     let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
         .background_color(tauri::webview::Color(0, 0, 0, 255))
-        // A shared cookie jar lets Epic silently re-issue a code for the last
-        // signed-in account, so "Add account" could never reach a new one.
-        .incognito(true)
         .initialization_script(WATCH_SCRIPT)
         .on_navigation(move |target| {
             if target.scheme() == "https" && target.host_str() == Some("efxlve.local") {
@@ -159,6 +162,17 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
             }
             true
         });
+    let builder = if fresh {
+        // A shared cookie jar lets Epic silently re-issue a code for the last
+        // signed-in account, so "Add account" could never reach a new one.
+        builder.incognito(true)
+    } else if let Ok(data_dir) = app.path().app_data_dir() {
+        // Its own profile keeps Epic's cookies between launches without touching
+        // the main webview's jar.
+        builder.data_directory(data_dir.join("epic-login"))
+    } else {
+        builder
+    };
     crate::child_webview::add_child(&window, builder, x, y, width, height, true)
         .await
         .map(|_| ())
