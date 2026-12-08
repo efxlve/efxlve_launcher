@@ -22,6 +22,23 @@ function missingOrFlat(url: string | undefined, appId: string): boolean {
 }
 
 /**
+ * True when a custom game's title is only the app id: `appid_637650`,
+ * `app_id 637650`, or the game's own id as a bare number.
+ *
+ * A bare number that is not this app's id is a real title ("140", "2048") and is
+ * left alone; otherwise every launch would ask the store for a name it never
+ * gets.
+ */
+function isAppIdTitle(game: CustomGame): boolean {
+  const title = game.title.trim();
+  if (!isSteamPlaceholderName(title)) return false;
+  const id = game.steamAppId?.trim() || "";
+  if (!id) return false;
+  if (title === id) return true;
+  return /^app/i.test(title);
+}
+
+/**
  * A custom game added from a Steam search used to keep 404 URLs, so its cover
  * and hero stayed broken and the image cache had nothing to store. Resolve the
  * published asset URLs once and save them, so the next boot paints from disk.
@@ -32,39 +49,45 @@ function missingOrFlat(url: string | undefined, appId: string): boolean {
  * Returns the ids that actually changed.
  */
 async function repairSteamMeta(list: CustomGame[]): Promise<string[]> {
-  const targets = list.filter((game) => {
-    const id = game.steamAppId?.trim() || "";
-    if (!/^\d+$/.test(id)) return false;
-    if (isSteamPlaceholderName(game.title)) return true;
-    return [game.coverUrl, game.headerUrl, game.heroUrl].some((url) => missingOrFlat(url, id));
-  });
+  // Every lookup here is a store request; offline is the "show what is on disk"
+  // mode and must not wait on a timeout per game.
+  if (S.offlineMode) return [];
+  const appIdOf = (game: CustomGame): string => game.steamAppId?.trim() || "";
+  const artNeeded = (game: CustomGame): boolean => {
+    const id = appIdOf(game);
+    return /^\d+$/.test(id) &&
+      [game.coverUrl, game.headerUrl, game.heroUrl].some((url) => missingOrFlat(url, id));
+  };
+  const nameNeeded = (game: CustomGame): boolean =>
+    /^\d+$/.test(appIdOf(game)) && isAppIdTitle(game);
+
+  const targets = list.filter((game) => artNeeded(game) || nameNeeded(game));
   if (targets.length === 0) return [];
 
-  const ids = [...new Set(targets.map((game) => game.steamAppId!.trim()))];
-  let art: Record<string, SteamLibraryArt>;
-  try {
-    art = await steamLibraryArt(ids);
-  } catch {
-    art = {};
+  const artIds = [...new Set(targets.filter(artNeeded).map(appIdOf))];
+  let art: Record<string, SteamLibraryArt> = {};
+  if (artIds.length > 0) {
+    try {
+      art = await steamLibraryArt(artIds);
+    } catch {
+      art = {};
+    }
   }
 
-  // Only a placeholder title needs a name, and the store answers it in one call.
+  // Only an app-id title needs a name, and the store answers it in one call each.
   const names = new Map<string, string>();
-  await Promise.all(
-    ids.map(async (id) => {
-      const needsName = targets.some(
-        (game) => game.steamAppId!.trim() === id && isSteamPlaceholderName(game.title),
-      );
-      if (!needsName) return;
-      const details = await customGamesSteamDetails(id).catch(() => null);
-      const name = details?.name?.trim() ?? "";
-      if (name && !isSteamPlaceholderName(name)) names.set(id, name);
-    }),
-  );
+  for (const id of new Set(targets.filter(nameNeeded).map(appIdOf))) {
+    const details = await customGamesSteamDetails(id).catch(() => null);
+    const name = details?.name?.trim() ?? "";
+    if (name && !isSteamPlaceholderName(name)) names.set(id, name);
+  }
 
   const repaired: string[] = [];
   for (const game of targets) {
-    const id = game.steamAppId!.trim();
+    // A later reload owns the state now: writing this snapshot would undo an
+    // edit the player made while the store answers were in flight.
+    if (S.customGames !== list) return repaired;
+    const id = appIdOf(game);
     const found = art[id];
     let dirty = false;
     if (found) {
@@ -80,21 +103,23 @@ async function repairSteamMeta(list: CustomGame[]): Promise<string[]> {
         game.heroUrl = found.hero;
         dirty = true;
       }
-    }
-    if (dirty && found) {
-      // The same official art the Steam library uses; remembering it lets that
-      // view and the cover picker paint without another lookup.
-      rememberSteamCover(id, found.cover);
-      rememberSteamHero(id, found.hero);
+      if (dirty) {
+        // The same official art the Steam library uses; remembering it lets that
+        // view and the cover picker paint without another lookup.
+        rememberSteamCover(id, found.cover);
+        rememberSteamHero(id, found.hero);
+      }
     }
     const name = names.get(id);
-    if (name && isSteamPlaceholderName(game.title)) {
+    if (name && isAppIdTitle(game)) {
       game.title = name;
       dirty = true;
     }
     if (!dirty) continue;
     repaired.push(game.id);
-    void customGamesEdit(game).catch(() => {});
+    // One save at a time: the backend reads, edits and rewrites the whole file
+    // without a lock, so two parallel saves would lose one of them.
+    await customGamesEdit(game).catch(() => {});
   }
   return repaired;
 }
@@ -119,6 +144,9 @@ export async function loadCustomGamesLibrary(): Promise<void> {
       // A later reload owns the state now; its own repair covers these games.
       if (repaired.length === 0 || S.customGames !== list) return;
       setCustomSummaries(list.map(customGameToLibraryItem));
+      // The process watcher carries the title too: a healed name must reach it,
+      // or the Running state and its notifications keep the placeholder.
+      syncInstalledWatch();
       scheduleRender();
       if (S.currentModalAppName && repaired.includes(S.currentModalAppName)) {
         openEpicModal(S.currentModalAppName, false, false);
