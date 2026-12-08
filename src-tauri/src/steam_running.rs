@@ -343,4 +343,12 @@ mod tests {
         assert!(!is_running_value(4, 0));
         assert!(!is_running_value(1, 1));
     }
+
+    #[test]
+    fn background_tools_never_take_the_hotkey() {
+        assert!(is_hotkey_utility("431960")); // Wallpaper Engine
+        assert!(is_hotkey_utility("993090")); // Lossless Scaling
+        assert!(!is_hotkey_utility("730")); // Counter-Strike 2
+        assert!(!is_hotkey_utility(""));
+    }
 }

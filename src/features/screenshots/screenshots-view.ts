@@ -572,7 +572,7 @@ export function openShareModal(appName: string, item: GameScreenshotItem): void 
     document.body.appendChild(shareRoot);
   }
   const isAvifOrWebp = item.file_name.endsWith(".avif") || item.file_name.endsWith(".webp");
-  const readOnly = galleryOwner(appName) !== null;
+  const readOnly = item.read_only === true;
   // One button per saved webhook; with none, the button explains the setup.
   const webhooks = ssWebhooks();
   const discordButtons = webhooks.length
@@ -745,9 +745,8 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
     `;
   }
 
-  const hasUncompressed = screenshots.some(item => !item.file_name.endsWith(".avif") && !item.file_name.endsWith(".webp"));
+  const hasWritableUncompressed = screenshots.some(item => !item.read_only && !item.file_name.endsWith(".avif") && !item.file_name.endsWith(".webp"));
   const owner = galleryOwner(s.appName);
-  const readOnly = owner !== null;
 
   const captureOff = (S.epicSettingsCache?.screenshot_disabled_games ?? []).includes(s.appName);
   const headerHtml = `
@@ -760,7 +759,7 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
         <button class="btn ghost small ${captureOff ? "active" : ""}" data-act="toggle-game-capture" data-id="${s.appName}" title="${t("ss.gameCaptureTip")}">
           ${icon(captureOff ? "eye-off" : "camera", 13)} ${captureOff ? t("ss.gameCaptureOff") : t("ss.gameCaptureOn")}
         </button>
-        ${screenshots.length > 0 && hasUncompressed && !readOnly ? `
+        ${screenshots.length > 0 && hasWritableUncompressed ? `
           <button class="btn ghost small" data-act="compress-all-screenshots" data-id="${s.appName}" title="${t("ss.compressAllTip")}">
             ${icon("minimize-2", 13)} ${t("ss.compressAll")}
           </button>
@@ -822,6 +821,11 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
     return true;
   });
   const selectedCount = gallerySelection.size;
+  // Only items the launcher owns can be rewritten; a Steam or Ubisoft client
+  // file in the same grid stays out of a batch.
+  const selectedWritable = screenshots.some(
+    (item) => gallerySelection.has(item.file_path) && !item.read_only,
+  );
   const density = ssDensity();
   const sort = ssSort();
 
@@ -856,8 +860,8 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
         ? `<div class="ss-batch-bar">
             <span class="ss-batch-count">${t("ss.selectedCount", { count: String(selectedCount) })}</span>
             <button type="button" class="btn ghost small" data-act="ssg-batch-copy" ${selectedCount === 0 ? "disabled" : ""}>${icon("clipboard", 12)} ${t("ss.copyPaths")}</button>
-            ${readOnly ? "" : `<button type="button" class="btn ghost small" data-act="ssg-batch-compress" ${selectedCount === 0 ? "disabled" : ""}>${icon("minimize-2", 12)} ${t("ss.compress")}</button>`}
-            ${readOnly ? "" : `<button type="button" class="btn ${galleryBatchDeleteArmed ? "danger" : "ghost danger"} small" data-act="ssg-batch-delete" ${selectedCount === 0 ? "disabled" : ""}>${icon("trash", 12)} ${galleryBatchDeleteArmed ? t("ss.batchDeleteConfirm") : t("common.delete")}</button>`}
+            ${selectedWritable ? `<button type="button" class="btn ghost small" data-act="ssg-batch-compress" ${selectedCount === 0 ? "disabled" : ""}>${icon("minimize-2", 12)} ${t("ss.compress")}</button>` : ""}
+            ${selectedWritable ? `<button type="button" class="btn ${galleryBatchDeleteArmed ? "danger" : "ghost danger"} small" data-act="ssg-batch-delete" ${selectedCount === 0 ? "disabled" : ""}>${icon("trash", 12)} ${galleryBatchDeleteArmed ? t("ss.batchDeleteConfirm") : t("common.delete")}</button>` : ""}
             <button type="button" class="btn ghost small" data-act="ssg-batch-clear" ${selectedCount === 0 ? "disabled" : ""}>${t("ss.clearSelection")}</button>
           </div>`
         : ""
@@ -869,6 +873,8 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
         const isAvifOrWebp = item.file_name.endsWith(".avif") || item.file_name.endsWith(".webp");
         const isFavorite = favorites.has(item.file_path);
         const isSelected = gallerySelection.has(item.file_path);
+        const readOnly = item.read_only === true;
+        const itemOwner = readOnly ? owner : null;
         const cardAction = gallerySelectMode ? "ssg-toggle-select" : "open-screenshot-lightbox";
         return `
     <div class="screenshot-card${isSelected ? " is-selected" : ""}${gallerySelectMode ? " is-selecting" : ""}" data-act="${cardAction}" data-id="${s.appName}" data-idx="${idx}" data-path="${esc(item.file_path)}" tabindex="0" title="${esc(item.file_name)}">
@@ -885,8 +891,10 @@ export function renderDrawerScreenshots(s: EpicSummary): string {
             <button class="ss-share-btn" data-act="share-screenshot" data-id="${s.appName}" data-idx="${idx}" title="${t("ss.shareTip")}">
               ${icon("share-2", 12)} ${t("ss.share")}
             </button>
-            ${readOnly && owner
-              ? `<span class="ss-compressed-tag" title="${esc(ownerReadOnlyTip(owner))}">${ownerBadge(owner)}</span>`
+            ${readOnly
+              ? itemOwner
+                ? `<span class="ss-compressed-tag" title="${esc(ownerReadOnlyTip(itemOwner))}">${ownerBadge(itemOwner)}</span>`
+                : ""
               : !isAvifOrWebp
                 ? `
               <button class="ss-compress-btn" data-act="compress-screenshot" data-id="${s.appName}" data-idx="${idx}" title="${t("ss.compressTip")}">
@@ -938,7 +946,7 @@ export function renderScreenshotLightbox(appName: string, index: number): string
 
   const isAvifOrWebp = item.file_name.endsWith(".avif") || item.file_name.endsWith(".webp");
   const owner = galleryOwner(appName);
-  const readOnly = owner !== null;
+  const readOnly = item.read_only === true;
   const fullSrc = fullShotSrc(item);
 
   return `
@@ -950,9 +958,9 @@ export function renderScreenshotLightbox(appName: string, index: number): string
             <span class="lightbox-meta">${esc(formatScreenshotDate(item.timestamp, item.date_str))} • ${esc(item.size_str)}</span>
           </div>
           <div class="lightbox-tools">
-            <button class="btn ghost small" data-act="edit-screenshot" data-id="${appName}" data-idx="${index}" title="${t("ss.editTip")}">
+            ${readOnly ? "" : `<button class="btn ghost small" data-act="edit-screenshot" data-id="${appName}" data-idx="${index}" title="${t("ss.editTip")}">
               ${icon("edit", 13)} ${t("ss.edit")}
-            </button>
+            </button>`}
             <button class="btn ghost small" data-act="share-screenshot" data-id="${appName}" data-idx="${index}" title="${t("ss.shareTip2")}">
               ${icon("share-2", 13)} ${t("ss.share")}
             </button>

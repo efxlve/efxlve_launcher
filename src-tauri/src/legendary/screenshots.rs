@@ -289,6 +289,10 @@ pub struct GameScreenshotItem {
     pub full_data_url: String,
     #[serde(default)]
     pub game_title: String,
+    /// A file another client owns (Steam's userdata, Ubisoft Connect's folder).
+    /// The gallery shows it but never edits, deletes or compresses it.
+    #[serde(default)]
+    pub read_only: bool,
 }
 
 pub fn clean_folder_name(name: &str) -> String {
@@ -1147,6 +1151,7 @@ fn shot_item(path: &Path) -> Option<GameScreenshotItem> {
         data_url: String::new(),
         full_data_url: String::new(),
         game_title,
+        read_only: false,
     })
 }
 
@@ -1243,9 +1248,11 @@ pub async fn epic_get_game_screenshots(
         // 2. Ubisoft Connect's own captures: the client groups them under
         // `Pictures\UbisoftConnect\<game>` (older builds used `Pictures\Uplay`).
         // Loose files in the root are matched by title like Game Bar captures.
+        let mut client_owned_roots: Vec<PathBuf> = Vec::new();
         if app_name.starts_with("ubisoft::") {
             for root_name in ["UbisoftConnect", "Uplay"] {
                 let root = get_user_pictures_dir().join(root_name);
+                client_owned_roots.push(root.clone());
                 if !root.is_dir() {
                     continue;
                 }
@@ -1316,6 +1323,11 @@ pub async fn epic_get_game_screenshots(
             if item.game_title.is_empty() {
                 item.game_title = fallback_title.clone();
             }
+            // A file the Ubisoft client wrote stays read-only; the launcher's
+            // own per-game captures in the same list remain editable.
+            item.read_only = client_owned_roots
+                .iter()
+                .any(|root| Path::new(&item.file_path).starts_with(root));
         }
 
         // Sort newest to oldest
@@ -1848,6 +1860,21 @@ fn capture_screen_to_game_folder(
         return Err(format!(
             "@t:ss.captureFailedNative\u{1f}{:?}",
             native_res.err()
+        ));
+    }
+
+    #[cfg(windows)]
+    if native_res
+        .as_ref()
+        .err()
+        .is_some_and(|err| err == win_capture::BLACK_FRAME_ERROR)
+    {
+        // The desktop DC handed back an empty frame and the GPU fallback could
+        // not replace it. PowerShell reads the same DC, so it would only write a
+        // black PNG.
+        return Err(format!(
+            "@t:ss.captureFailedNative\u{1f}{}",
+            win_capture::BLACK_FRAME_ERROR
         ));
     }
 
@@ -2852,6 +2879,22 @@ mod tests {
         assert!(!has_launcher_session());
         release_observed_running_game("steam::2");
         assert!(!has_running_game());
+        assert_eq!(get_active_running_game(), None);
+
+        // Two observed titles: the most recent one owns the fallback target,
+        // and closing one hands it back to the other instead of clearing it.
+        observe_running_game("steam::3", "Game A", None, Vec::new());
+        observe_running_game("steam::4", "Game B", None, Vec::new());
+        assert_eq!(
+            get_active_running_game(),
+            Some(("steam::4".to_string(), "Game B".to_string()))
+        );
+        release_observed_running_game("steam::4");
+        assert_eq!(
+            get_active_running_game(),
+            Some(("steam::3".to_string(), "Game A".to_string()))
+        );
+        release_observed_running_game("steam::3");
         assert_eq!(get_active_running_game(), None);
     }
 

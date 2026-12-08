@@ -63,20 +63,17 @@ import type { GameScreenshotItem } from "../../../epic";
 import { ssToggleFavorite } from "../../screenshots/ss-settings";
 import { SS_DENSITY_KEY, SS_SORT_KEY } from "../../../core/constants";
 
-/** True for the Steam client's own screenshots: shown read-only. */
-function isSteamShots(appName: string): boolean {
-  return appName.startsWith("steam::");
+/** True for a file another client owns: the launcher never rewrites it. */
+function readOnlyToast(appName: string): void {
+  toast(i18nT(appName.startsWith("ubisoft::") ? "ss.ubiReadOnly" : "ss.steamReadOnly"), "");
 }
 
-/** Opens the folder that holds the game's screenshots (Steam has its own). */
+/** Opens the folder of the newest shot shown, so both sources stay reachable. */
 function openScreenshotFolder(appName: string, title: string): void {
-  if (!isSteamShots(appName)) {
-    void epicOpenGameScreenshotsFolder(appName, title);
-    return;
-  }
   const first = (S.loadedScreenshots.get(appName) || [])[0];
   if (!first) {
-    toast(i18nT("ss.emptyTitle"), "");
+    // Nothing loaded yet: the game folder is still the launcher's capture root.
+    void epicOpenGameScreenshotsFolder(appName, title);
     return;
   }
   const dir = first.file_path.replace(/[\\/][^\\/]*$/, "");
@@ -166,7 +163,7 @@ export function handleScreenshotAction(act: string | undefined, t: HTMLElement, 
     case "ssg-batch-compress": {
       const entries = gallerySelectedItems().filter((entry) => {
         const name = entry.item.file_name;
-        return !name.endsWith(".avif") && !name.endsWith(".webp") && !isSteamShots(entry.appName);
+        return !name.endsWith(".avif") && !name.endsWith(".webp") && !entry.item.read_only;
       });
       if (entries.length === 0) return true;
       toast(i18nT("ss.compressingCount", { count: String(entries.length) }), "");
@@ -188,7 +185,8 @@ export function handleScreenshotAction(act: string | undefined, t: HTMLElement, 
     }
 
     case "ssg-batch-delete": {
-      const entries = gallerySelectedItems();
+      // Files another client owns are never deleted from here.
+      const entries = gallerySelectedItems().filter((entry) => !entry.item.read_only);
       if (entries.length === 0) return true;
       if (!isBatchDeleteArmed()) {
         setBatchDeleteArmed(true);
@@ -243,12 +241,15 @@ export function handleScreenshotAction(act: string | undefined, t: HTMLElement, 
 
     case "delete-screenshot":
       if (id) {
-        if (isSteamShots(id)) {
-          toast(i18nT("ss.steamReadOnly"), "");
-          return true;
-        }
         const filePath = t.dataset.path;
-        if (filePath) openScreenshotDeleteConfirm(id, filePath, t.dataset.lightbox === "true");
+        if (filePath) {
+          const item = (S.loadedScreenshots.get(id) || []).find((shot) => shot.file_path === filePath);
+          if (item?.read_only) {
+            readOnlyToast(id);
+            return true;
+          }
+          openScreenshotDeleteConfirm(id, filePath, t.dataset.lightbox === "true");
+        }
       }
       return true;
 
@@ -413,8 +414,8 @@ export function handleScreenshotAction(act: string | undefined, t: HTMLElement, 
     case "do-compress-from-share":
       if (S.activeShareScreenshot) {
         const { appName, item } = S.activeShareScreenshot;
-        if (isSteamShots(appName)) {
-          toast(i18nT("ss.steamReadOnly"), "");
+        if (item.read_only) {
+          readOnlyToast(appName);
           return true;
         }
         closeShareModal();
@@ -435,14 +436,14 @@ export function handleScreenshotAction(act: string | undefined, t: HTMLElement, 
 
     case "compress-screenshot":
       if (id) {
-        if (isSteamShots(id)) {
-          toast(i18nT("ss.steamReadOnly"), "");
-          return true;
-        }
         const idx = parseInt(t.dataset.idx || "0", 10);
         const list = S.loadedScreenshots.get(id) || [];
         const item = list[idx];
         if (item) {
+          if (item.read_only) {
+            readOnlyToast(id);
+            return true;
+          }
           void compressScreenshotItem(id, item);
         }
       }
@@ -450,14 +451,16 @@ export function handleScreenshotAction(act: string | undefined, t: HTMLElement, 
 
     case "compress-all-screenshots":
       if (id) {
-        if (isSteamShots(id)) {
-          toast(i18nT("ss.steamReadOnly"), "");
-          return true;
-        }
         const list = S.loadedScreenshots.get(id) || [];
-        const uncompressed = list.filter((x) => !x.file_name.endsWith(".avif") && !x.file_name.endsWith(".webp"));
+        const uncompressed = list.filter(
+          (x) => !x.read_only && !x.file_name.endsWith(".avif") && !x.file_name.endsWith(".webp"),
+        );
         if (uncompressed.length === 0) {
-          toast(i18nT("ss.allCompressed"), "ok");
+          const clientOwned = list.some(
+            (x) => x.read_only && !x.file_name.endsWith(".avif") && !x.file_name.endsWith(".webp"),
+          );
+          if (clientOwned) readOnlyToast(id);
+          else toast(i18nT("ss.allCompressed"), "ok");
         } else {
           toast(i18nT("ss.compressingCount", { count: uncompressed.length }), "");
           (async () => {

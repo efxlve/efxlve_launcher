@@ -58,13 +58,18 @@ fn steam_shots_for(app_id: &str) -> Vec<GameScreenshotItem> {
     let title = steam_game_title(app_id).unwrap_or_else(|| format!("Steam {app_id}"));
     let mut items = steam_client_shots(app_id, &title);
     items.extend(launcher_shots(app_id, &title));
-    // A launcher root pointed at Steam's own folder can list the same file
-    // twice; one row per path keeps the grid honest.
+    newest_unique(items, 300)
+}
+
+/// One row per path, newest first, capped.
+///
+/// The client's own files are collected first, so a launcher root pointed at
+/// Steam's folder keeps the read-only client row instead of a duplicate.
+fn newest_unique(mut items: Vec<GameScreenshotItem>, cap: usize) -> Vec<GameScreenshotItem> {
     let mut seen = HashSet::new();
     items.retain(|item| seen.insert(item.file_path.clone()));
     items.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
-    // Same cap as the Epic listing: the newest 300 keep the response bounded.
-    items.truncate(300);
+    items.truncate(cap);
     items
 }
 
@@ -129,6 +134,7 @@ fn steam_client_shots(app_id: &str, game_title: &str) -> Vec<GameScreenshotItem>
             data_url,
             full_data_url: String::new(),
             game_title: game_title.to_string(),
+            read_only: true,
         });
     }
     items
@@ -216,6 +222,42 @@ fn steam_screenshots_root(app_id: &str) -> Option<std::path::PathBuf> {
 mod tests {
     use super::*;
 
+    fn shot(path: &str, timestamp: u64, read_only: bool) -> GameScreenshotItem {
+        GameScreenshotItem {
+            id: format!("{path}_{timestamp}"),
+            file_path: path.to_string(),
+            file_name: path.to_string(),
+            date_str: String::new(),
+            timestamp,
+            size_bytes: 1,
+            size_str: "1 B".to_string(),
+            data_url: String::new(),
+            full_data_url: String::new(),
+            game_title: "Portal 2".to_string(),
+            read_only,
+        }
+    }
+
+    #[test]
+    fn the_merge_keeps_one_row_per_path_and_sorts_newest_first() {
+        let items = vec![
+            shot("steam.png", 10, true),
+            shot("launcher.png", 30, false),
+            // Same path again: the first (client) row wins.
+            shot("steam.png", 10, false),
+            shot("older.png", 20, false),
+        ];
+        let merged = newest_unique(items, 3);
+        assert_eq!(merged.len(), 3);
+        assert_eq!(merged[0].file_path, "launcher.png");
+        assert_eq!(merged[1].file_path, "older.png");
+        assert_eq!(merged[2].file_path, "steam.png");
+        assert!(merged.iter().find(|item| item.file_path == "steam.png").unwrap().read_only);
+        // The cap drops the oldest rows, never the newest.
+        assert!(!newest_unique(vec![shot("a.png", 1, false), shot("b.png", 2, false)], 1)
+            .iter()
+            .any(|item| item.timestamp == 1));
+    }
 
     /// Live check for the client's own screenshots.
     /// Run: `cargo test live_steam_screenshots -- --ignored --nocapture`

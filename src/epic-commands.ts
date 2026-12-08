@@ -1110,6 +1110,8 @@ export interface GameScreenshotItem {
   /** Retained for the wire format; originals load per file when a viewer asks. */
   full_data_url: string;
   game_title?: string;
+  /** A file another client owns (Steam userdata, Ubisoft Connect). */
+  read_only?: boolean;
 }
 
 export const epicGetGameScreenshots = (appName: string, title: string) =>

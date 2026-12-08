@@ -43,6 +43,14 @@ fn tracked_locally(id: &str) -> bool {
     id.starts_with("riot::") || id.starts_with("battlenet::")
 }
 
+/// Ubisoft Connect has its own F12 screenshot tool, so `companion_launch`
+/// deliberately keeps its games out of the hotkey registry. This watcher sees
+/// the same process and must not undo that decision; the Running badge and the
+/// playtime session still run.
+fn tracked_for_hotkey(id: &str) -> bool {
+    !id.starts_with("ubisoft::")
+}
+
 fn status_payload(id: &str, running: bool, initial: bool) -> serde_json::Value {
     serde_json::json!({ "id": id, "running": running, "initial": initial })
 }
@@ -112,13 +120,15 @@ fn watch_loop(app: AppHandle) {
         for id in now.difference(&last) {
             // A game started outside its client still gets the screenshot
             // hotkey, the overlay and the running-game metrics.
-            if let Some((title, path, list)) = found.get(id) {
-                crate::legendary::screenshots::observe_running_game(
-                    id,
-                    title,
-                    Some(path.clone()),
-                    list.clone(),
-                );
+            if tracked_for_hotkey(id) {
+                if let Some((title, path, list)) = found.get(id) {
+                    crate::legendary::screenshots::observe_running_game(
+                        id,
+                        title,
+                        Some(path.clone()),
+                        list.clone(),
+                    );
+                }
             }
             emit_status(&app, id, true, initial_tick);
             if tracked_locally(id) || id.starts_with("custom::") {
@@ -193,7 +203,7 @@ pub fn game_watch_installed(app: AppHandle, games: Vec<WatchGame>) {
 
 #[cfg(test)]
 mod tests {
-    use super::status_payload;
+    use super::{status_payload, tracked_for_hotkey};
 
     #[test]
     fn boot_status_is_marked_initial() {
@@ -201,5 +211,12 @@ mod tests {
         assert_eq!(payload["id"], "gog::123");
         assert_eq!(payload["running"], true);
         assert_eq!(payload["initial"], true);
+    }
+
+    #[test]
+    fn ubisoft_keeps_its_own_screenshot_tool() {
+        assert!(!tracked_for_hotkey("ubisoft::123"));
+        assert!(tracked_for_hotkey("gog::123"));
+        assert!(tracked_for_hotkey("custom::abc"));
     }
 }

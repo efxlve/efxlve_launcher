@@ -103,6 +103,12 @@ extern "system" {
 /// HALFTONE: the slow, good-looking downscale for `StretchBlt`.
 const HALFTONE: i32 = 4;
 
+/// The desktop grab came back black even after the GPU fallback.
+///
+/// The PowerShell fallback reads the same desktop DC and would only write the
+/// same empty image, so the caller must not run it for this error.
+pub(super) const BLACK_FRAME_ERROR: &str = "black frame";
+
 /// GDI+ `PixelFormat32bppRGB`: 32 bits per pixel, alpha ignored. BitBlt leaves
 /// the alpha byte of a screen DIB undefined, so the alpha-aware format would
 /// encode whatever garbage is there as transparency.
@@ -339,9 +345,10 @@ fn try_duplication_screenshot(target: &Path) -> bool {
     for _ in 0..5 {
         if let Some((bgra, width, height)) = capture.frame_bgra() {
             // The first frame can still be the empty surface; never replace a
-            // black GDI grab with a black GPU grab.
+            // black GDI grab with a black GPU grab. Keep waiting for a real one.
             if unsafe { frame_is_black(bgra.as_ptr(), width as i32, height as i32) } {
-                return false;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                continue;
             }
             return save_bgra_png(&bgra, width, height, target).is_ok();
         }
@@ -448,14 +455,21 @@ fn capture_screen_native_thread(target_file: &Path) -> Result<(), String> {
         // A black grab is the desktop's empty backbuffer, not the game: an
         // exclusive-fullscreen title is presented through an overlay plane the
         // desktop DC cannot see. The GPU output still holds the composed frame.
-        if frame_is_black(ppv_bits as *const u8, width, height)
-            && try_duplication_screenshot(target_file)
-        {
+        if frame_is_black(ppv_bits as *const u8, width, height) {
+            if try_duplication_screenshot(target_file) {
+                DeleteObject(h_bitmap);
+                if !h_desk.is_null() {
+                    CloseDesktop(h_desk);
+                }
+                return Ok(());
+            }
+            // Writing the empty image would show "saved" for a black file. The
+            // caller reports the failure instead.
             DeleteObject(h_bitmap);
             if !h_desk.is_null() {
                 CloseDesktop(h_desk);
             }
-            return Ok(());
+            return Err(BLACK_FRAME_ERROR.to_string());
         }
 
         // 4. Save directly as PNG at native C speed via GDI+ (~15 ms)
