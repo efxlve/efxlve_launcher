@@ -304,7 +304,8 @@ fn arm_embedded_clicks(window: &tauri::Window, armed: bool) {
 ///
 /// The epoch is the one read by `show_notif_overlay`: a close that lands during
 /// the wait must win, and the panel must not be shown again for a document the
-/// person has already dismissed.
+/// person has already dismissed. Returns true only when the panel is on screen,
+/// because the caller arms the embedded children for the outside click.
 async fn present_overlay(
     webview: &tauri::Webview,
     window: &tauri::Window,
@@ -313,7 +314,7 @@ async fn present_overlay(
     y: f64,
     width: f64,
     height: f64,
-) {
+) -> bool {
     let width = width.max(160.0);
     let height = height.max(72.0);
     if let Ok(mut slot) = OVERLAY_RECT.lock() {
@@ -322,11 +323,12 @@ async fn present_overlay(
     let _ = crate::child_webview::place(webview, x, y, width, height);
     tokio::time::sleep(std::time::Duration::from_millis(40)).await;
     if OVERLAY_EPOCH.load(std::sync::atomic::Ordering::Relaxed) != epoch {
-        return;
+        return false;
     }
     let _ = crate::child_webview::show(webview);
     raise_host(webview);
     raise_soon(window, [180, 520]);
+    true
 }
 
 /// Opens the dropdown above the store. `html` is the `.notif-panel` markup.
@@ -355,8 +357,12 @@ pub async fn show_notif_overlay(
         OVERLAY_OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
         let _ = crate::child_webview::hide(&webview);
         publish_document(&webview, &document);
-        present_overlay(&webview, &window, epoch, x, y, width, height).await;
-        arm_embedded_clicks(&window, true);
+        // Arming the embedded children is the outside click handler: doing it for
+        // a panel the epoch check just refused would swallow the next click in the
+        // store, Spotify or Discord page with nothing on screen.
+        if present_overlay(&webview, &window, epoch, x, y, width, height).await {
+            arm_embedded_clicks(&window, true);
+        }
         return Ok(());
     }
 
@@ -410,13 +416,19 @@ pub async fn show_notif_overlay(
     let _ = crate::child_webview::hide(&webview);
     publish_document(&webview, &document);
     if let Some(host) = app.get_window("main") {
-        present_overlay(&webview, &host, epoch, x, y, clamped_w, clamped_h).await;
-        arm_embedded_clicks(&host, true);
+        if present_overlay(&webview, &host, epoch, x, y, clamped_w, clamped_h).await {
+            arm_embedded_clicks(&host, true);
+        }
     }
     let again = webview.clone();
     let retry_doc = document.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        // A close, or a newer panel, owns this host now: writing the old document
+        // would replace the list on screen with a dismissed one.
+        if OVERLAY_EPOCH.load(std::sync::atomic::Ordering::Relaxed) != epoch {
+            return;
+        }
         publish_document(&again, &retry_doc);
     });
     Ok(())
