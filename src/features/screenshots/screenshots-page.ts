@@ -43,6 +43,8 @@ import {
   forgetFullShot,
   hydrateShotPreviews,
   openShareModal,
+  readOnlyShotBadge,
+  readOnlyShotTip,
   shotPreviewSrc,
   shotThumbHtml,
 } from "./screenshots-view";
@@ -427,6 +429,9 @@ function cardHtml(item: GameScreenshotItem, index: number): string {
   const isFavorite = ssFavorites().has(item.file_path);
   const selected = selection.has(item.file_path);
   const action = selectMode ? "ssp-toggle-select" : "ssp-open";
+  // Steam and Ubisoft keep their own captures: the studio shows them but never
+  // offers an edit it would have to refuse.
+  const readOnly = item.read_only === true;
   return `
     <div class="screenshot-card${selected ? " is-selected" : ""}${selectMode ? " is-selecting" : ""}" data-act="${action}" data-index="${index}" data-path="${esc(item.file_path)}" tabindex="0" title="${esc(item.file_name)}">
       <div class="screenshot-thumb-wrap">
@@ -438,9 +443,11 @@ function cardHtml(item: GameScreenshotItem, index: number): string {
             <span class="ss-chip size">${esc(item.size_str)}</span>
           </div>
           <div class="screenshot-overlay-center">
-            <button type="button" class="ss-card-edit-btn" data-act="ssp-card-edit" data-path="${esc(item.file_path)}" title="${esc(t("ss.edit"))}">
+            ${readOnly
+              ? `<span class="ss-compressed-tag" title="${esc(readOnlyShotTip(item.file_path))}">${readOnlyShotBadge(item.file_path)}</span>`
+              : `<button type="button" class="ss-card-edit-btn" data-act="ssp-card-edit" data-path="${esc(item.file_path)}" title="${esc(t("ss.edit"))}">
               ${icon("camera", 13)} <span>${t("ss.edit")}</span>
-            </button>
+            </button>`}
           </div>
           <div class="screenshot-overlay-bottom">
             <span class="ss-view-btn">${icon("eye", 12)} ${t("ss.zoom")}</span>
@@ -1168,6 +1175,8 @@ export function openPageLightbox(index: number): void {
     document.body.appendChild(root);
   }
   const isFavorite = ssFavorites().has(item.file_path);
+  // The client's own files are read-only here, exactly as on the game page.
+  const readOnly = item.read_only === true;
   root.innerHTML = `
     <div class="screenshot-lightbox-overlay" data-act="ssp-lightbox-backdrop">
       <div class="screenshot-lightbox-box">
@@ -1178,12 +1187,16 @@ export function openPageLightbox(index: number): void {
           </div>
           <div class="lightbox-tools">
             <button class="btn ghost small" data-act="ssp-lightbox-favorite">${icon("star", 13)} ${esc(isFavorite ? t("ss.unfavorite") : t("ss.favorite"))}</button>
-            <button class="btn ghost small" data-act="ssp-lightbox-edit" title="${t("ss.editTip")}">${icon("camera", 13)} ${t("ss.edit")}</button>
+            ${readOnly ? "" : `<button class="btn ghost small" data-act="ssp-lightbox-edit" title="${t("ss.editTip")}">${icon("camera", 13)} ${t("ss.edit")}</button>`}
             <button class="btn ghost small" data-act="ssp-lightbox-share" title="${t("ss.shareTip2")}">${icon("share-2", 13)} ${t("ss.share")}</button>
             <button class="btn ghost small" data-act="ssp-lightbox-copy" title="${t("ss.copyTip")}">${icon("copy", 13)} ${t("ss.copy")}</button>
-            ${isCompressed(item) ? `<span class="lightbox-badge-avif">${item.file_name.endsWith(".avif") ? "AVIF" : "WebP"}</span>` : `<button class="btn ghost small" data-act="ssp-lightbox-compress" title="${t("ss.compressTip2")}">${icon("minimize-2", 13)} ${t("ss.compress")}</button>`}
+            ${readOnly
+              ? `<span class="lightbox-badge-avif" title="${esc(readOnlyShotTip(item.file_path))}">${readOnlyShotBadge(item.file_path)}</span>`
+              : isCompressed(item)
+                ? `<span class="lightbox-badge-avif">${item.file_name.endsWith(".avif") ? "AVIF" : "WebP"}</span>`
+                : `<button class="btn ghost small" data-act="ssp-lightbox-compress" title="${t("ss.compressTip2")}">${icon("minimize-2", 13)} ${t("ss.compress")}</button>`}
             <button class="btn ghost small" data-act="ssp-lightbox-folder" title="${t("ss.showInFolder")}">${icon("folder", 12)} ${t("ss.showInFolderShort")}</button>
-            <button class="btn ghost danger small" data-act="ssp-lightbox-delete" title="${t("ss.deleteTip")}">${icon("trash", 12)} ${t("common.delete")}</button>
+            ${readOnly ? "" : `<button class="btn ghost danger small" data-act="ssp-lightbox-delete" title="${t("ss.deleteTip")}">${icon("trash", 12)} ${t("common.delete")}</button>`}
             <button class="btn ghost small" data-act="ssp-lightbox-close" title="${t("common.close")} (ESC)">${icon("x", 14)}</button>
           </div>
         </div>

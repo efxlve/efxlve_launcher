@@ -107,6 +107,29 @@ function ownerReadOnlyTip(owner: GalleryOwner): string {
 }
 
 /**
+ * The client that owns a read-only capture, from the file's folder.
+ *
+ * The Media Studio lists Steam's `userdata` and Ubisoft's `UbisoftConnect` /
+ * `Uplay` folders next to the launcher's own captures, so those rows carry no
+ * app name of their own.
+ */
+export function readOnlyOwnerOf(filePath: string): GalleryOwner {
+  const lower = filePath.toLowerCase();
+  const ubisoft = lower.includes("ubisoftconnect") || lower.includes("\\uplay\\") || lower.includes("/uplay/");
+  return ubisoft ? "ubisoft" : "steam";
+}
+
+/** Read-only explanation for a capture listed outside its game page. */
+export function readOnlyShotTip(filePath: string): string {
+  return ownerReadOnlyTip(readOnlyOwnerOf(filePath));
+}
+
+/** Client chip shown on a read-only capture in the library-wide studio. */
+export function readOnlyShotBadge(filePath: string): string {
+  return ownerBadge(readOnlyOwnerOf(filePath));
+}
+
+/**
  * Full-resolution data URLs are only meaningful while a viewer asks for them:
  * one original is already megabytes. The listing ships small previews; the
  * lightbox, share sheet and compressor pull the original on demand and the

@@ -55,12 +55,23 @@ import {
   compressScreenshotItem,
   copyScreenshotImageToClipboard,
   openShareModal,
+  readOnlyShotTip,
 } from "../../screenshots/screenshots-view";
 import { openScreenshotEditor } from "../../screenshots/screenshot-editor";
 
 /** One selection flip and the repaint that follows. */
 function repaint(): void {
   repaintScreenshotsPage();
+}
+
+/**
+ * Client-owned captures (Steam's `userdata`, Ubisoft's `UbisoftConnect`) are
+ * listed here but never changed; explain instead of running the action.
+ */
+function refuseReadOnly(item: { file_path: string; read_only?: boolean }): boolean {
+  if (!item.read_only) return false;
+  toast(readOnlyShotTip(item.file_path), "");
+  return true;
 }
 
 export function handleScreenshotsPageAction(
@@ -137,7 +148,7 @@ export function handleScreenshotsPageAction(
       const path = el.dataset.path ?? "";
       if (path) {
         const item = getShotByPath(path);
-        if (item) openScreenshotEditor(item);
+        if (item && !refuseReadOnly(item)) openScreenshotEditor(item);
       }
       return true;
     }
@@ -171,9 +182,20 @@ export function handleScreenshotsPageAction(
     }
 
     case "ssp-batch-compress": {
-      const items = selectedPageShots().filter(
-        (item) => !item.file_name.endsWith(".avif") && !item.file_name.endsWith(".webp"),
+      const selected = selectedPageShots();
+      const items = selected.filter(
+        (item) =>
+          !item.read_only &&
+          !item.file_name.endsWith(".avif") &&
+          !item.file_name.endsWith(".webp"),
       );
+      const refused = selected.find(
+        (item) =>
+          item.read_only &&
+          !item.file_name.endsWith(".avif") &&
+          !item.file_name.endsWith(".webp"),
+      );
+      if (refused) toast(readOnlyShotTip(refused.file_path), "");
       if (items.length === 0) return true;
       toast(t("ss.compressingCount", { count: String(items.length) }), "");
       void (async () => {
@@ -194,14 +216,21 @@ export function handleScreenshotsPageAction(
     }
 
     case "ssp-batch-delete": {
-      const items = selectedPageShots();
-      if (items.length === 0) return true;
+      const selected = selectedPageShots();
+      if (selected.length === 0) return true;
       if (!isPageBatchDeleteArmed()) {
         setPageBatchDeleteArmed(true);
         repaint();
         return true;
       }
       setPageBatchDeleteArmed(false);
+      const items = selected.filter((item) => !item.read_only);
+      const refused = selected.find((item) => item.read_only);
+      if (refused) toast(readOnlyShotTip(refused.file_path), "");
+      if (items.length === 0) {
+        repaint();
+        return true;
+      }
       void (async () => {
         let removed = 0;
         for (const item of items) {
@@ -345,7 +374,7 @@ export function handleScreenshotsPageAction(
 
     case "ssp-lightbox-edit": {
       const shot = pageLightboxShot();
-      if (shot) {
+      if (shot && !refuseReadOnly(shot)) {
         closePageLightbox();
         repaint();
         openScreenshotEditor(shot);
@@ -371,7 +400,7 @@ export function handleScreenshotsPageAction(
 
     case "ssp-lightbox-compress": {
       const shot = pageLightboxShot();
-      if (!shot) return true;
+      if (!shot || refuseReadOnly(shot)) return true;
       void compressScreenshotItem(
         "",
         shot,
@@ -390,7 +419,7 @@ export function handleScreenshotsPageAction(
 
     case "ssp-lightbox-delete": {
       const shot = pageLightboxShot();
-      if (!shot) return true;
+      if (!shot || refuseReadOnly(shot)) return true;
       void deletePageShot(shot).then((ok) => {
         toast(t(ok ? "ss.deleted" : "ss.deleteFailed"), ok ? "ok" : "err");
       });

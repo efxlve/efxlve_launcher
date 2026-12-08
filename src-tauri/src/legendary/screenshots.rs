@@ -1251,11 +1251,9 @@ pub async fn epic_get_game_screenshots(
         // 2. Ubisoft Connect's own captures: the client groups them under
         // `Pictures\UbisoftConnect\<game>` (older builds used `Pictures\Uplay`).
         // Loose files in the root are matched by title like Game Bar captures.
-        let mut client_owned_roots: Vec<PathBuf> = Vec::new();
         if app_name.starts_with("ubisoft::") {
             for root_name in ["UbisoftConnect", "Uplay"] {
                 let root = get_user_pictures_dir().join(root_name);
-                client_owned_roots.push(root.clone());
                 if !root.is_dir() {
                     continue;
                 }
@@ -1328,9 +1326,7 @@ pub async fn epic_get_game_screenshots(
             }
             // A file the Ubisoft client wrote stays read-only; the launcher's
             // own per-game captures in the same list remain editable.
-            item.read_only = client_owned_roots
-                .iter()
-                .any(|root| Path::new(&item.file_path).starts_with(root));
+            item.read_only = is_client_owned_shot(Path::new(&item.file_path));
         }
 
         // Sort newest to oldest
@@ -1643,6 +1639,27 @@ fn fill_media_previews(items: &mut [GameScreenshotItem], app: &AppHandle, scan_i
     });
 }
 
+/// Folders whose screenshots belong to another client: Steam's own captures
+/// (`userdata/<account>/760/remote/<app>/screenshots`) and Ubisoft Connect's
+/// (older builds wrote to `Uplay`). This launcher only lists and opens them.
+fn client_owned_shot_roots() -> Vec<PathBuf> {
+    let mut roots = vec![
+        get_user_pictures_dir().join("UbisoftConnect"),
+        get_user_pictures_dir().join("Uplay"),
+    ];
+    if let Some(steam) = crate::steam::steam_install_path() {
+        roots.push(steam.join("userdata"));
+    }
+    roots
+}
+
+/// True when a capture lives in a client's own folder and must stay read-only.
+fn is_client_owned_shot(path: &Path) -> bool {
+    client_owned_shot_roots()
+        .iter()
+        .any(|root| path.starts_with(root))
+}
+
 /// Scans and returns all screenshots from all games and capture folders from disk,
 /// sorted chronologically (newest to oldest). `scan_id` tags the progress events
 /// so the page only paints the bar of the scan it started.
@@ -1693,6 +1710,11 @@ pub async fn epic_get_all_screenshots(
             .into_iter()
             .filter_map(|candidate| shot_item(&candidate.path))
             .collect();
+        // The studio lists the clients' own folders too: those files stay
+        // read-only here exactly as they are on the game page.
+        for item in &mut results {
+            item.read_only = is_client_owned_shot(Path::new(&item.file_path));
+        }
         fill_media_previews(&mut results, &app, scan_id);
         Ok(results)
     })
