@@ -345,7 +345,11 @@ pub async fn show_notif_overlay(
         .get_window("main")
         .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
     let document = overlay_document(&html);
-    let epoch = OVERLAY_EPOCH.load(std::sync::atomic::Ordering::Relaxed);
+    // A new generation: a retry still waiting from an earlier panel must not
+    // write its list over this document, and a show that was mid-flight must not
+    // win. Only a hide used to bump the epoch, so two shows inside one session
+    // shared it and the older delayed write could land last.
+    let epoch = OVERLAY_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
     if let Ok(mut slot) = PENDING_HTML.lock() {
         *slot = document.clone();
     }
