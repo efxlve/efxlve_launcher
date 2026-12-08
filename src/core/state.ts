@@ -430,6 +430,7 @@ export const S = {
     years: new Set(),
     ratings: new Set(),
     developers: new Set(),
+    achievements: new Set(),
   } as import("./types").LibFilters,
   /** True while the advanced filter slide-over is open. */
   isFilterPanelOpen: false,

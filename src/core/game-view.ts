@@ -81,7 +81,7 @@ const listPlatShineDone = new Set<string>();
  * whose unlocked count already equals its total. Xbox totals include add-ons,
  * so Mythic is the only flag that marks a complete base game.
  */
-function achievementSetComplete(ach: EpicAchievementSummary | undefined): boolean {
+export function isAchievementSetComplete(ach: EpicAchievementSummary | undefined): boolean {
   if (!ach || ach.progress_known === false) return false;
   return Boolean(
     ach.is_platinum ||
@@ -109,7 +109,7 @@ function achievementGlyph(appName: string, done: boolean): string {
 export function listAchievementCell(appName: string): string {
   const ach = achSummaryOf(appName);
   const known = ach?.progress_known !== false;
-  const done = achievementSetComplete(ach);
+  const done = isAchievementSetComplete(ach);
   if (ach?.supported && ach.total_achievements > 0) {
     const total = ach.total_achievements;
     // A metadata-only row knows the list but not the player's progress yet.
@@ -140,7 +140,7 @@ export function libraryCoverStats(appName: string): string {
   }
   const ach = achSummaryOf(appName);
   const known = ach?.progress_known !== false;
-  const done = achievementSetComplete(ach);
+  const done = isAchievementSetComplete(ach);
   if (ach?.supported && ach.total_achievements > 0) {
     // Until the player's progress is known, show a zero rather than a bare
     // total; the live answer replaces it as soon as it lands.

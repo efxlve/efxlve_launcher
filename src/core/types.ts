@@ -224,6 +224,7 @@ export type LibYearBucket =
   | "1990s"
   | "pre1990";
 export type LibRatingBucket = "90" | "80" | "70" | "60" | "50" | "under50" | "unrated";
+export type LibAchievementBucket = "has" | "inProgress" | "complete";
 
 /**
  * Advanced library filter state. An empty set means "no constraint"; values
@@ -237,5 +238,6 @@ export interface LibFilters {
   years: Set<LibYearBucket>;
   ratings: Set<LibRatingBucket>;
   developers: Set<string>;
+  achievements: Set<LibAchievementBucket>;
 }
 

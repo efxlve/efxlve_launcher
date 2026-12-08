@@ -20,6 +20,7 @@ import { icon } from "../../core/icons";
 import { libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle } from "../../core/selectors";
 import { S } from "../../core/state";
 import type {
+  LibAchievementBucket,
   LibFilters,
   LibPlaytimeBucket,
   LibRatingBucket,
@@ -27,15 +28,17 @@ import type {
   LibYearBucket,
 } from "../../core/types";
 import { esc } from "../../core/utils";
-import type { EpicSummary } from "../../epic";
+import type { EpicAchievementSummary, EpicSummary } from "../../epic";
 import { t } from "../../i18n";
+import { achSummaryOf, isAchievementSetComplete } from "../../core/game-view";
 import { effectiveReleaseYear } from "./library-sort";
 
-/** Advanced facets (status, playtime, size, genre, year, rating, studio). */
+/** Advanced facets (status, achievements, playtime, size, genre, year, rating, studio). */
 export const LIB_FILTERS_ENABLED = true;
 
 const FILTER_GROUPS: readonly (keyof LibFilters)[] = [
   "status",
+  "achievements",
   "playtime",
   "size",
   "genres",
@@ -73,6 +76,40 @@ export function studioOf(s: EpicSummary): string {
     }
   }
   return "";
+}
+
+/**
+ * Best achievement answer for one library row. A merged row can be an Epic copy
+ * while the Steam copy is the one with progress, so the sibling keys answer
+ * when the row's own key has nothing.
+ */
+function achievementSummaryFor(s: EpicSummary): EpicAchievementSummary | undefined {
+  let best = achSummaryOf(s.appName);
+  if (!S.separateCopies) {
+    for (const key of storeKeysForTitle(s.title)) {
+      if (key === s.appName) continue;
+      const other = achSummaryOf(key);
+      if (!other) continue;
+      if (!best || (other.progress_known && best.progress_known === false)) best = other;
+    }
+  }
+  return best;
+}
+
+/** Facet buckets: the game has a set, has progress on it, or finished it. */
+export function achievementBucketsOf(s: EpicSummary): {
+  has: boolean;
+  inProgress: boolean;
+  complete: boolean;
+} {
+  const ach = achievementSummaryFor(s);
+  const has = Boolean(ach && (ach.total_achievements > 0 || ach.user_unlocked > 0));
+  const complete = isAchievementSetComplete(ach);
+  // Metadata alone knows the set size but not the player's progress, so it
+  // cannot count as "in progress" until a real answer lands.
+  const inProgress =
+    has && !complete && ach?.progress_known !== false && (ach?.user_unlocked ?? 0) > 0;
+  return { has, inProgress, complete };
 }
 
 /**
@@ -175,6 +212,7 @@ export function libFiltersActiveCount(): number {
   const f = S.libFilters;
   return (
     f.status.size +
+    f.achievements.size +
     f.playtime.size +
     f.size.size +
     f.genres.size +
@@ -188,6 +226,7 @@ export function libFiltersActiveCount(): number {
 export function clearLibFilters(): void {
   const f = S.libFilters;
   f.status.clear();
+  f.achievements.clear();
   f.playtime.clear();
   f.size.clear();
   f.genres.clear();
@@ -219,6 +258,15 @@ function matchesSingleGroup(s: EpicSummary, group: keyof LibFilters): boolean {
         (f.status.has("notInstalled") && !s.installed) ||
         (f.status.has("update") && (s.updateAvailable || S.availableUpdates.has(s.appName)))
       );
+    case "achievements": {
+      if (f.achievements.size === 0) return true;
+      const buckets = achievementBucketsOf(s);
+      return (
+        (f.achievements.has("has") && buckets.has) ||
+        (f.achievements.has("inProgress") && buckets.inProgress) ||
+        (f.achievements.has("complete") && buckets.complete)
+      );
+    }
     case "playtime":
       if (f.playtime.size === 0) return true;
       return f.playtime.has(playtimeBucket(libraryPlaytime(s).seconds));
@@ -274,6 +322,7 @@ export interface FacetEntry {
 
 export interface LibFacets {
   status: Record<"installed" | "notInstalled" | "update", number>;
+  achievements: Record<LibAchievementBucket, number>;
   playtime: Record<LibPlaytimeBucket, number>;
   size: Record<LibSizeBucket, number>;
   years: Record<LibYearBucket, number>;
@@ -327,6 +376,7 @@ function buildDevFacetEntries(map: Map<string, number>, selected: Set<string>): 
  */
 export function libFacets(base: EpicSummary[]): LibFacets {
   const status = { installed: 0, notInstalled: 0, update: 0 };
+  const achievements: Record<LibAchievementBucket, number> = { has: 0, inProgress: 0, complete: 0 };
   const playtime: Record<LibPlaytimeBucket, number> = {
     never: 0,
     under1: 0,
@@ -367,6 +417,12 @@ export function libFacets(base: EpicSummary[]): LibFacets {
       else status.notInstalled++;
       if (s.updateAvailable || S.availableUpdates.has(s.appName)) status.update++;
     }
+    if (!anyActive || passesOtherGroups(s, "achievements")) {
+      const buckets = achievementBucketsOf(s);
+      if (buckets.has) achievements.has++;
+      if (buckets.inProgress) achievements.inProgress++;
+      if (buckets.complete) achievements.complete++;
+    }
     if (!anyActive || passesOtherGroups(s, "playtime")) {
       playtime[playtimeBucket(libraryPlaytime(s).seconds)]++;
     }
@@ -394,6 +450,7 @@ export function libFacets(base: EpicSummary[]): LibFacets {
 
   return {
     status,
+    achievements,
     playtime,
     size,
     years,
@@ -479,6 +536,11 @@ function chipLabelFor(group: keyof LibFilters, value: string): string {
       if (value === "notInstalled") return t("lib.filterNotInstalled");
       if (value === "update") return t("drawer.updateAvailable");
       return value;
+    case "achievements":
+      if (value === "has") return t("lib.achHas");
+      if (value === "inProgress") return t("lib.achInProgress");
+      if (value === "complete") return t("lib.achComplete");
+      return value;
     case "playtime":
       if (value === "never") return t("lib.ptNever");
       if (value === "under1") return t("lib.ptUnder1");
@@ -549,6 +611,14 @@ export function renderLibFilterBody(base: EpicSummary[]): string {
     f.status.size,
   );
 
+  const achievements = facetSection(
+    t("lib.filterAchievements"),
+    facetButton("achievements", "has", t("lib.achHas"), facets.achievements.has, f.achievements.has("has")) +
+      facetButton("achievements", "inProgress", t("lib.achInProgress"), facets.achievements.inProgress, f.achievements.has("inProgress")) +
+      facetButton("achievements", "complete", t("lib.achComplete"), facets.achievements.complete, f.achievements.has("complete")),
+    f.achievements.size,
+  );
+
   const playtime = facetSection(
     t("lib.filterPlaytime"),
     facetButton("playtime", "never", t("lib.ptNever"), facets.playtime.never, f.playtime.has("never")) +
@@ -598,7 +668,7 @@ export function renderLibFilterBody(base: EpicSummary[]): string {
     ? facetSection(t("lib.filterDeveloper"), devBody, f.developers.size)
     : "";
 
-  return `${status}${playtime}${size}${genre}${year}${rating}${developer}`;
+  return `${status}${achievements}${playtime}${size}${genre}${year}${rating}${developer}`;
 }
 
 /**
