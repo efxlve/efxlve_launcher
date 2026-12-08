@@ -1105,7 +1105,7 @@ fn merge_local_summaries(
     catalog: &CatalogIndex,
     game_records: &mut Vec<ProfileGameRecord>,
 ) {
-    let summaries = super::commands::scan_achievements_summary(
+    let summaries = super::commands::scan_local_achievements_summary(
         config,
         ach_cache_dir.unwrap_or_else(|| Path::new("")),
     );

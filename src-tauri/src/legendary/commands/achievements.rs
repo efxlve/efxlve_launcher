@@ -441,6 +441,26 @@ pub fn scan_achievements_summary(
     config: &std::path::Path,
     cache_dir: &std::path::Path,
 ) -> std::collections::HashMap<String, GameAchievementSummary> {
+    scan_achievements_inner(config, cache_dir, true)
+}
+
+/// Local unlock caches only.
+///
+/// The profile refresh calls this: reading `profile_cache.json` there would copy
+/// the previous profile rows straight back into the new one, so a stale row
+/// could never be dropped by a refresh or a revision bump.
+pub fn scan_local_achievements_summary(
+    config: &std::path::Path,
+    cache_dir: &std::path::Path,
+) -> std::collections::HashMap<String, GameAchievementSummary> {
+    scan_achievements_inner(config, cache_dir, false)
+}
+
+fn scan_achievements_inner(
+    config: &std::path::Path,
+    cache_dir: &std::path::Path,
+    with_profile_cache: bool,
+) -> std::collections::HashMap<String, GameAchievementSummary> {
     use std::collections::HashMap;
 
     let mut out: HashMap<String, GameAchievementSummary> = HashMap::new();
@@ -709,7 +729,9 @@ pub fn scan_achievements_summary(
     // 4. The cached profile already holds every game's progress from one
     // GraphQL pass. A re-login wipes the caches above, so without this fallback
     // the library painted `0 / N` until each game page ran its own fetch.
-    merge_profile_cache_progress(config, &mut out);
+    if with_profile_cache {
+        merge_profile_cache_progress(config, &mut out);
+    }
 
     out
 }
@@ -754,20 +776,22 @@ fn merge_profile_cache_progress(
         if game.app_name.is_empty() || !game.set_label.is_empty() {
             continue;
         }
-        // An unresolved sandbox id has no library row to paint.
-        if game.app_name == game.sandbox_id {
-            continue;
-        }
         if let Some(row) = out.get_mut(&game.app_name) {
             if row.progress_known {
                 continue;
             }
-            row.user_unlocked = game.total_unlocked;
+            row.total_achievements = row.total_achievements.max(game.total_achievements);
+            row.user_unlocked = game.total_unlocked.min(row.total_achievements);
             row.user_xp = game.total_xp;
             row.total_xp = row.total_xp.max(game.total_product_xp);
             row.is_platinum |= game.is_platinum;
             row.progress_known = true;
         } else if game.total_achievements > 0 {
+            // An unresolved sandbox id has no library row to paint, but a real
+            // app name that happens to equal its sandbox still does.
+            if game.app_name == game.sandbox_id {
+                continue;
+            }
             out.insert(
                 game.app_name.clone(),
                 GameAchievementSummary {
@@ -915,6 +939,11 @@ mod tests {
         assert_eq!(restored.total_xp, 1000);
         assert!(restored.progress_known);
         assert!(!restored.is_platinum);
+
+        // The profile refresh reads only the unlock caches; feeding its own
+        // cache back in would make a stale profile row impossible to drop.
+        let local = scan_local_achievements_summary(&config, &cache_dir);
+        assert!(!local.get("TestApp").expect("metadata row").progress_known);
 
         let _ = std::fs::remove_dir_all(&base);
     }
