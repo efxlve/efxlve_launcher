@@ -114,7 +114,14 @@ fn redirect_url() -> String {
 
 fn login_url() -> Result<url::Url, String> {
     let mut url = url::Url::parse(LOGIN_PAGE).map_err(|e| e.to_string())?;
-    url.query_pairs_mut().append_pair("redirectUrl", &redirect_url());
+    // Epic hands provider auth (Google, Steam, Xbox, ...) to `window.open`.
+    // A child webview has no popup and wry drops the call silently, so every
+    // third-party button did nothing. `display=popup` makes the page keep the
+    // provider round trip in the current document, which is the same in-page
+    // path it already uses for LEGO and SSO.
+    url.query_pairs_mut()
+        .append_pair("display", "popup")
+        .append_pair("redirectUrl", &redirect_url());
     Ok(url)
 }
 
@@ -238,6 +245,12 @@ mod tests {
         let url = login_url().expect("login url");
         assert_eq!(url.host_str(), Some("www.epicgames.com"));
         assert_eq!(url.path(), "/id/login");
+        let display = url
+            .query_pairs()
+            .find(|(key, _)| key == "display")
+            .map(|(_, value)| value.to_string())
+            .expect("display");
+        assert_eq!(display, "popup");
         let redirect = url
             .query_pairs()
             .find(|(key, _)| key == "redirectUrl")
