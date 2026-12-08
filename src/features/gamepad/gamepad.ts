@@ -17,6 +17,7 @@ import { closeNotifPanel, pushNotification } from "../notifications/notification
 import { hideContextMenu } from "../context-menu/context-menu";
 import { setFullscreenMode, toggleFullscreenMode } from "./fullscreen-mode";
 import { closeAllModals } from "../../core/render";
+import { closeGamePage } from "../../core/nav";
 import { toggleFav } from "../../core/game-view";
 import { closePalette, isPaletteOpen, openPalette } from "../palette/palette";
 import { setView } from "../store/store-view";
@@ -217,7 +218,12 @@ function backAction(): void {
       cancel.click();
       return;
     }
+    const hadGamePage = Boolean(S.currentModalAppName);
     closeAllModals();
+    // The game page owns the back stack: clearing it any other way left the
+    // history cursor on a page that is no longer on screen, so the next Back
+    // did nothing and the next Forward reopened the closed page.
+    if (hadGamePage) closeGamePage();
     // A few dialogs own their close action rather than living in a root that
     // closeAllModals clears (theme designer, feedback).
     if (overlay.isConnected) {
