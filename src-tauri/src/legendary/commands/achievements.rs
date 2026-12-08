@@ -706,7 +706,84 @@ pub fn scan_achievements_summary(
         }
     }
 
+    // 4. The cached profile already holds every game's progress from one
+    // GraphQL pass. A re-login wipes the caches above, so without this fallback
+    // the library painted `0 / N` until each game page ran its own fetch.
+    merge_profile_cache_progress(config, &mut out);
+
     out
+}
+
+/// Reads the signed-in Epic account id from legendary's `user.json`.
+fn active_account_id(config: &std::path::Path) -> Option<String> {
+    let text = std::fs::read_to_string(config.join("user.json")).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&text).ok()?;
+    val.get("account_id")
+        .and_then(|v| v.as_str())
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+}
+
+/// Fills rows whose progress was lost from the account's cached profile.
+///
+/// `profile_cache.json` is written by one `playerAchievementGameRecords` call
+/// and already survives a re-login of the same account (`accounts.rs` archives
+/// it per account). Reading it here restores every card and the profile in one
+/// pass instead of waiting for each game page. A row the unlock caches already
+/// answered is never overwritten, so the fresher store answer keeps winning.
+fn merge_profile_cache_progress(
+    config: &std::path::Path,
+    out: &mut std::collections::HashMap<String, GameAchievementSummary>,
+) {
+    let Some(active) = active_account_id(config) else {
+        return;
+    };
+    let Ok(text) = std::fs::read_to_string(config.join("profile_cache.json")) else {
+        return;
+    };
+    let Ok(profile) = serde_json::from_str::<crate::legendary::profile::EpicPlayerProfile>(&text)
+    else {
+        return;
+    };
+    // The shared file can outlive a sign-out; only the active account may paint.
+    if profile.account_id != active {
+        return;
+    }
+    for game in profile.games {
+        // An add-on set shares the base app name; its count is a slice, not the game's.
+        if game.app_name.is_empty() || !game.set_label.is_empty() {
+            continue;
+        }
+        // An unresolved sandbox id has no library row to paint.
+        if game.app_name == game.sandbox_id {
+            continue;
+        }
+        if let Some(row) = out.get_mut(&game.app_name) {
+            if row.progress_known {
+                continue;
+            }
+            row.user_unlocked = game.total_unlocked;
+            row.user_xp = game.total_xp;
+            row.total_xp = row.total_xp.max(game.total_product_xp);
+            row.is_platinum |= game.is_platinum;
+            row.progress_known = true;
+        } else if game.total_achievements > 0 {
+            out.insert(
+                game.app_name.clone(),
+                GameAchievementSummary {
+                    app_name: game.app_name,
+                    user_unlocked: game.total_unlocked,
+                    total_achievements: game.total_achievements,
+                    user_xp: game.total_xp,
+                    total_xp: game.total_product_xp,
+                    is_platinum: game.is_platinum,
+                    supported: true,
+                    progress_known: true,
+                    ..Default::default()
+                },
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -764,6 +841,134 @@ mod tests {
         let known = summaries.get("TestApp").expect("cached row");
         assert_eq!(known.user_unlocked, 1);
         assert!(known.progress_known);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn profile_cache_restores_progress_after_a_relogin() {
+        let base = std::env::temp_dir().join(format!(
+            "efxlve-ach-profile-{}",
+            std::process::id()
+        ));
+        let config = base.join("config");
+        let cache_dir = base.join("achievements");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(config.join("metadata")).unwrap();
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(
+            config.join("metadata").join("TestApp.json"),
+            r#"{"achievements":{"total_achievements":10,"namespace":"ns-test"}}"#,
+        )
+        .unwrap();
+        // The re-login dropped legendary's unlock cache: metadata alone is left.
+        std::fs::write(config.join("user.json"), r#"{"account_id":"acc-1"}"#).unwrap();
+        std::fs::write(
+            config.join("profile_cache.json"),
+            serde_json::json!({
+                "account_id": "acc-1",
+                "display_name": "Player",
+                "total_xp": 0,
+                "total_unlocked": 0,
+                "platinum_count": 0,
+                "games_count": 2,
+                "games": [
+                    {
+                        "sandbox_id": "ns-test",
+                        "app_name": "TestApp",
+                        "app_title": "Test App",
+                        "cover": null,
+                        "total_unlocked": 4,
+                        "total_achievements": 10,
+                        "total_xp": 400,
+                        "total_product_xp": 1000,
+                        "is_platinum": false,
+                        "unlocked_percent": 40,
+                        "last_unlocked_date": null,
+                        "set_label": ""
+                    },
+                    {
+                        "sandbox_id": "ns-test-artbook",
+                        "app_name": "TestApp",
+                        "app_title": "Test App",
+                        "cover": null,
+                        "total_unlocked": 99,
+                        "total_achievements": 120,
+                        "total_xp": 9900,
+                        "total_product_xp": 9900,
+                        "is_platinum": false,
+                        "unlocked_percent": 82,
+                        "last_unlocked_date": null,
+                        "set_label": "Artbook"
+                    }
+                ],
+                "last_updated": 0
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let summaries = scan_achievements_summary(&config, &cache_dir);
+        let restored = summaries.get("TestApp").expect("metadata row");
+        assert_eq!(restored.user_unlocked, 4);
+        assert_eq!(restored.total_achievements, 10);
+        assert_eq!(restored.total_xp, 1000);
+        assert!(restored.progress_known);
+        assert!(!restored.is_platinum);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn another_accounts_profile_cache_is_ignored() {
+        let base = std::env::temp_dir().join(format!(
+            "efxlve-ach-profile-other-{}",
+            std::process::id()
+        ));
+        let config = base.join("config");
+        let cache_dir = base.join("achievements");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(config.join("metadata")).unwrap();
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(
+            config.join("metadata").join("TestApp.json"),
+            r#"{"achievements":{"total_achievements":10,"namespace":"ns-test"}}"#,
+        )
+        .unwrap();
+        std::fs::write(config.join("user.json"), r#"{"account_id":"acc-1"}"#).unwrap();
+        std::fs::write(
+            config.join("profile_cache.json"),
+            serde_json::json!({
+                "account_id": "acc-2",
+                "display_name": "Other",
+                "total_xp": 0,
+                "total_unlocked": 0,
+                "platinum_count": 0,
+                "games_count": 1,
+                "games": [{
+                    "sandbox_id": "ns-test",
+                    "app_name": "TestApp",
+                    "app_title": "Test App",
+                    "cover": null,
+                    "total_unlocked": 4,
+                    "total_achievements": 10,
+                    "total_xp": 400,
+                    "total_product_xp": 1000,
+                    "is_platinum": false,
+                    "unlocked_percent": 40,
+                    "last_unlocked_date": null,
+                    "set_label": ""
+                }],
+                "last_updated": 0
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let summaries = scan_achievements_summary(&config, &cache_dir);
+        let row = summaries.get("TestApp").expect("metadata row");
+        assert_eq!(row.user_unlocked, 0);
+        assert!(!row.progress_known);
 
         let _ = std::fs::remove_dir_all(&base);
     }
