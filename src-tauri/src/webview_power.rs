@@ -9,12 +9,27 @@
 mod imp {
     use std::sync::atomic::{AtomicBool, Ordering};
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2_19, ICoreWebView2_3, ICoreWebView2_8,
+        ICoreWebView2Controller, ICoreWebView2_19, ICoreWebView2_3, ICoreWebView2_8,
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     };
     use webview2_com::TrySuspendCompletedHandler;
     use windows::core::Interface;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOW};
+
+    /// The Win32 child window that hosts the controller.
+    ///
+    /// `SetIsVisible` only hides the controller itself. This container keeps
+    /// its hit-test rectangle, so it has to follow the controller's visibility
+    /// or a hidden page becomes an invisible click trap over the shell.
+    fn container(controller: &ICoreWebView2Controller) -> Option<HWND> {
+        let mut host = HWND::default();
+        if unsafe { controller.ParentWindow(&mut host) }.is_err() || host.0.is_null() {
+            return None;
+        }
+        Some(host)
+    }
 
     /// True while the page is producing sound from its own media elements.
     ///
@@ -47,18 +62,20 @@ mod imp {
     /// dispatch is queued on the webview's thread; a `true` result means the
     /// request was sent, not that the suspension already finished.
     ///
-    /// The container window is hidden first. `SetIsVisible(false)` only hides
-    /// the WebView2 controller: the Win32 child around it stays visible, keeps
-    /// hit-testing and swallows every click inside its rectangle. A suspended
-    /// page left at its old bounds therefore becomes an invisible dead zone
+    /// `SetIsVisible(false)` only hides the WebView2 controller: the Win32 child
+    /// around it stays visible, keeps hit-testing and swallows every click
+    /// inside its rectangle. The container is hidden in the same pass, or a
+    /// suspended page left at its old bounds becomes an invisible dead zone
     /// over the shell.
     pub fn suspend(view: &tauri::Webview) -> bool {
-        let _ = view.hide();
         let result = view.with_webview(move |platform| {
             let controller = platform.controller();
             if let Err(error) = unsafe { controller.SetIsVisible(false) } {
                 eprintln!("[webview-power] SetIsVisible(false) failed: {error}");
                 return;
+            }
+            if let Some(host) = container(&controller) {
+                let _ = unsafe { ShowWindow(host, SW_HIDE) };
             }
             let core = match unsafe { controller.CoreWebView2() } {
                 Ok(core) => core,
@@ -145,9 +162,9 @@ mod imp {
 
     /// Resumes a suspended renderer and makes the controller visible again.
     ///
-    /// `suspend` hid the container along with the controller, so the window is
-    /// shown again here; a caller that also places the page does not depend on
-    /// this order.
+    /// `suspend` hid the container along with the controller, so it is shown
+    /// again only after the controller is visible: a visible container over a
+    /// hidden controller is exactly the click trap this module avoids.
     pub fn resume(view: &tauri::Webview) -> bool {
         let result = view.with_webview(move |platform| {
             let controller = platform.controller();
@@ -172,14 +189,18 @@ mod imp {
             }
             if let Err(error) = unsafe { controller.SetIsVisible(true) } {
                 eprintln!("[webview-power] SetIsVisible(true) failed: {error}");
+                if let Some(host) = container(&controller) {
+                    let _ = unsafe { ShowWindow(host, SW_HIDE) };
+                }
+                return;
+            }
+            if let Some(host) = container(&controller) {
+                let _ = unsafe { ShowWindow(host, SW_SHOW) };
             }
         });
         if let Err(error) = &result {
             eprintln!("[webview-power] resume bridge failed: {error}");
         }
-        // Show even when the dispatch above was rejected: a hidden container
-        // over a live page is a blank hole in the window.
-        let _ = view.show();
         result.is_ok()
     }
 }
