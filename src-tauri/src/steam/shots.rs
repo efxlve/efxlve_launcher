@@ -22,6 +22,13 @@ fn steam_game_title(app_id: &str) -> Option<String> {
     super::installed_game(&steam, app_id).map(|game| game.name)
 }
 
+/// The title a launcher capture is filed under: the manifest name, or the same
+/// fallback the list uses once the game is no longer installed. Without the
+/// fallback a removed game could list its captures but never open one.
+fn launcher_title(app_id: &str) -> String {
+    steam_game_title(app_id).unwrap_or_else(|| format!("Steam {app_id}"))
+}
+
 /// Folders the launcher hotkey writes for this game.
 ///
 /// `game_screenshots_dir` is today's root; the two Pictures paths are older
@@ -55,7 +62,7 @@ pub async fn steam_get_game_screenshots(app_id: String) -> Vec<GameScreenshotIte
 }
 
 fn steam_shots_for(app_id: &str) -> Vec<GameScreenshotItem> {
-    let title = steam_game_title(app_id).unwrap_or_else(|| format!("Steam {app_id}"));
+    let title = launcher_title(app_id);
     let mut items = steam_client_shots(app_id, &title);
     items.extend(launcher_shots(app_id, &title));
     newest_unique(items, 300)
@@ -179,17 +186,13 @@ fn steam_full_data_for(app_id: &str, file_path: &str) -> Result<String, String> 
     let path = PathBuf::from(file_path);
     let app_name = format!("steam::{app_id}");
     // Only the client's own folder or the launcher's per-game captures may be
-    // read here. The client's folder does not need a manifest; the launcher's
-    // title does.
+    // read here. A removed game has no manifest, so the same fallback title the
+    // list used decides which launcher folder belongs to it.
     let steam_root_allowed =
-        steam_screenshots_root(app_id).is_some_and(|root| path.starts_with(&root));
-    let launcher_allowed = steam_game_title(app_id)
-        .map(|title| {
-            launcher_capture_roots(&title, &app_name)
-                .iter()
-                .any(|root| path.starts_with(root))
-        })
-        .unwrap_or(false);
+        steam_screenshots_root(app_id).is_some_and(|root| is_inside_root(&path, &root));
+    let launcher_allowed = launcher_capture_roots(&launcher_title(app_id), &app_name)
+        .iter()
+        .any(|root| is_inside_root(&path, root));
     if !steam_root_allowed && !launcher_allowed {
         return Err("@t:ss.fileNotFound".to_string());
     }
@@ -198,6 +201,18 @@ fn steam_full_data_for(app_id: &str, file_path: &str) -> Result<String, String> 
         return Err("@t:ss.fileNotFound".to_string());
     }
     file_to_data_url(&path).ok_or_else(|| "@t:ss.fileNotFound".to_string())
+}
+
+/// True when `path` really lives under `root`.
+///
+/// Both sides are resolved first: a `..` step or a link pointing elsewhere would
+/// pass a plain `starts_with` on the lexical path and hand the gallery a file
+/// from another folder.
+fn is_inside_root(path: &std::path::Path, root: &std::path::Path) -> bool {
+    let (Ok(path), Ok(root)) = (std::fs::canonicalize(path), std::fs::canonicalize(root)) else {
+        return false;
+    };
+    path.starts_with(root)
 }
 
 /// `userdata/<account>/760/remote/<app>/screenshots` for a numeric app id.
@@ -257,6 +272,28 @@ mod tests {
         assert!(!newest_unique(vec![shot("a.png", 1, false), shot("b.png", 2, false)], 1)
             .iter()
             .any(|item| item.timestamp == 1));
+    }
+
+    #[test]
+    fn a_path_outside_the_capture_root_is_refused() {
+        let base = std::env::temp_dir().join(format!("efxlve-shots-{}", std::process::id()));
+        let root = base.join("root");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&root).unwrap();
+        let inside = root.join("shot.png");
+        std::fs::write(&inside, b"x").unwrap();
+        let outside = base.join("outside.png");
+        std::fs::write(&outside, b"x").unwrap();
+
+        assert!(is_inside_root(&inside, &root));
+        // A `..` step is resolved before the check; the lexical path starts with
+        // the root and used to pass.
+        let escape = root.join("..").join("outside.png");
+        assert!(!is_inside_root(&escape, &root));
+        // A file that does not exist can never be proven to be inside.
+        assert!(!is_inside_root(&root.join("missing.png"), &root));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// Live check for the client's own screenshots.
