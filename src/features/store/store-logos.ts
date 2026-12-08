@@ -15,6 +15,7 @@ import ubisoft from "../../assets/stores/ubisoft.png";
 import xbox from "../../assets/stores/xbox.png";
 import battlenet from "../../assets/stores/battlenet.png";
 import riot from "../../assets/stores/riot.png";
+import rockstar from "../../assets/stores/rockstar.svg";
 import luna from "../../assets/stores/luna.png";
 import discord from "../../assets/stores/discord.png";
 import spotify from "../../assets/stores/spotify.png";
@@ -35,7 +36,7 @@ export const STORE_LOGOS: Record<StoreId, string> = {
 };
 
 /** Marks for services that are not storefronts (the Accounts page uses them). */
-const EXTRA_LOGOS: Record<string, string> = { ea, ubisoft, xbox, battlenet, riot, discord, spotify };
+const EXTRA_LOGOS: Record<string, string> = { ea, ubisoft, xbox, battlenet, riot, rockstar, discord, spotify };
 
 // Amazon uses the same gaming mark for Amazon Games and Luna, so one asset
 // identifies both rows.

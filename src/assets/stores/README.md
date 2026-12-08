@@ -13,9 +13,10 @@ The files are the same official shapes, redrawn as pure white (`#ffffff`) on a
 transparent ground so they match the console: one accent, no brand colors. Epic
 is the official Epic Games mark, GOG the G of the official wordmark, Steam the
 crank, Xbox the sphere, EA the disc, Ubisoft the spiral, Battle.net the knot,
-Riot the fist, Amazon the tri-lobe, Discord the mascot and Spotify the circle. Simple Icons
-(simpleicons.org) publishes the same monochrome shapes for Epic, Steam, Discord
-and Spotify; the GOG G is cropped from the official wordmark; Xbox's sphere is
+Riot the fist, Rockstar the R*, Amazon the tri-lobe, Discord the mascot and
+Spotify the circle. Simple Icons
+(simpleicons.org) publishes the same monochrome shapes for Epic, Steam, Rockstar,
+Discord and Spotify; the GOG G is cropped from the official wordmark; Xbox's sphere is
 the mark already in this folder, filled white. The colored favicons are not
 used.
 
@@ -30,6 +31,7 @@ used.
 | Ubisoft | `store.ubisoft.com/.../images/favicon-96x96.png` (whitened, see below) | `ubisoft.png` |
 | EA | Wikimedia Commons, `File:Electronic-Arts-Logo.svg` (official mark) | `ea.png` |
 | Riot Games | `www.riotgames.com/assets/img/meta/.../apple-touch-icon-precomposed-180x180.png` (whitened, see below) | `riot.png` |
+| Rockstar Games | Simple Icons `rockstargames` (official mark) | `rockstar.svg` |
 | Amazon Games | `luna.amazon.com` apple-touch-icon (official app icon, whitened, see below) | `luna.png` |
 | Discord | Simple Icons `discord` (mascot) | `discord.png` |
 | Spotify | Simple Icons `spotify` (circle) | `spotify.png` |
