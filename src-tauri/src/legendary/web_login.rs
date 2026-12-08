@@ -166,10 +166,14 @@ pub async fn open_login(app: AppHandle, fresh: bool) -> Result<(), String> {
         // A shared cookie jar lets Epic silently re-issue a code for the last
         // signed-in account, so "Add account" could never reach a new one.
         builder.incognito(true)
-    } else if let Ok(data_dir) = app.path().app_data_dir() {
-        // Its own profile keeps Epic's cookies between launches without touching
-        // the main webview's jar.
-        builder.data_directory(data_dir.join("epic-login"))
+    } else if let Ok(data_dir) = app.path().app_local_data_dir() {
+        // A WebView2 profile is cache-heavy; LocalAppData keeps it out of a
+        // roaming folder that Windows can sync or drop at logoff. Its own
+        // profile keeps Epic's cookies between launches without touching the
+        // main webview's jar.
+        let dir = data_dir.join("epic-login");
+        let _ = std::fs::create_dir_all(&dir);
+        builder.data_directory(dir)
     } else {
         builder
     };
@@ -190,6 +194,17 @@ pub fn hide_login(app: &AppHandle) {
     if let Some(webview) = window.get_webview(LABEL) {
         let _ = webview.close();
     }
+}
+
+/// Drops the saved Epic login profile.
+///
+/// An explicit sign-out or an account switch must not let Epic silently re-issue
+/// the previous account's code; the next sign-in starts from the login page.
+pub fn forget_saved_login(app: &AppHandle) {
+    let Ok(root) = app.path().app_local_data_dir() else {
+        return;
+    };
+    let _ = std::fs::remove_dir_all(root.join("epic-login"));
 }
 
 /// Centers the sheet over the main window, clamped to a small-screen window.

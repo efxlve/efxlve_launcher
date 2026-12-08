@@ -236,6 +236,9 @@ pub async fn epic_import_egl(app: AppHandle) -> Result<String, String> {
     };
     cleanup_auth_config(&auth_config);
     let account = account?;
+    // The saved Epic web session may belong to the account that was active
+    // before the import; the next sign-in must not silently return to it.
+    crate::legendary::web_login::forget_saved_login(&app);
     // The import can land on a different account; its unlocks are not ours.
     super::achievements::clear_achievement_caches(&app);
     Ok(account)
@@ -315,6 +318,9 @@ pub async fn epic_logout(app: AppHandle) -> Result<String, String> {
     // Signed out, the unlock cache and any 401 stubs are no longer anyone's.
     skip::remove_stub_metadata(&skip::default_config_dir());
     super::achievements::clear_achievement_caches(&app);
+    // The saved Epic web session belongs to the account that just left; a later
+    // sign-in must start from the login page, not silently return to it.
+    crate::legendary::web_login::forget_saved_login(&app);
     Ok("@t:auth.loggedOut".into())
 }
 
@@ -336,6 +342,8 @@ pub async fn epic_switch_account(
     // The previous account's unlocks must not follow the restored session, even
     // when that session turns out to be dead below.
     super::achievements::clear_achievement_caches(&app);
+    // The saved Epic web session still belongs to the account we just left.
+    crate::legendary::web_login::forget_saved_login(&app);
     // A restored session can already be dead: Epic rejects the token refresh when
     // the stored token predates its DPoP requirement, and legendary then drops
     // user.json. Report that instead of letting the account silently disconnect.
