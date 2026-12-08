@@ -141,6 +141,35 @@ mod imp {
                     let _ = self.duplication.ReleaseFrame();
                     return None;
                 }
+                self.copy_acquired(resource)
+            }
+        }
+
+        /// Waits up to `timeout_ms` for any acquired frame, including the first
+        /// one after the duplication opened and a pointer-only update.
+        ///
+        /// A screenshot of a static screen has to accept those: a paused
+        /// fullscreen menu presents nothing for minutes, so waiting for a new
+        /// present only times out and leaves the hotkey with a black GDI grab.
+        pub fn frame_now(&mut self, timeout_ms: u32) -> Option<(Vec<u8>, u32, u32)> {
+            unsafe {
+                let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
+                let mut resource: Option<IDXGIResource> = None;
+                if self
+                    .duplication
+                    .AcquireNextFrame(timeout_ms, &mut info, &mut resource)
+                    .is_err()
+                {
+                    return None;
+                }
+                self.copy_acquired(resource)
+            }
+        }
+
+        /// Copies the frame the duplication just handed over into the staging
+        /// texture and back as top-down BGRA.
+        fn copy_acquired(&mut self, resource: Option<IDXGIResource>) -> Option<(Vec<u8>, u32, u32)> {
+            unsafe {
                 let Some(texture) = resource.and_then(|resource| resource.cast::<ID3D11Texture2D>().ok())
                 else {
                     let _ = self.duplication.ReleaseFrame();
@@ -221,6 +250,9 @@ impl DxgiCapture {
         None
     }
     pub fn frame_bgra(&mut self) -> Option<(Vec<u8>, u32, u32)> {
+        None
+    }
+    pub fn frame_now(&mut self, _timeout_ms: u32) -> Option<(Vec<u8>, u32, u32)> {
         None
     }
 }

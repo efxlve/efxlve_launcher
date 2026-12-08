@@ -341,18 +341,18 @@ fn try_duplication_screenshot(target: &Path) -> bool {
         return false;
     }
     // A fresh duplication usually has the current frame ready; a couple of
-    // short waits cover a title that only presents on the next vblank.
+    // short waits cover a title that only presents on the next vblank. A paused
+    // fullscreen menu presents nothing at all, so a pointer-only update (which
+    // still carries the current desktop) counts as a frame here.
     for _ in 0..5 {
-        if let Some((bgra, width, height)) = capture.frame_bgra() {
+        if let Some((bgra, width, height)) = capture.frame_now(20) {
             // The first frame can still be the empty surface; never replace a
             // black GDI grab with a black GPU grab. Keep waiting for a real one.
             if unsafe { frame_is_black(bgra.as_ptr(), width as i32, height as i32) } {
-                std::thread::sleep(std::time::Duration::from_millis(20));
                 continue;
             }
             return save_bgra_png(&bgra, width, height, target).is_ok();
         }
-        std::thread::sleep(std::time::Duration::from_millis(20));
     }
     false
 }
