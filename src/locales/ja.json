@@ -4746,6 +4746,8 @@
   "changelog.release105.fixed1": "ゲームがストアのアプリ ID ではなく実際のタイトルを表示するようになりました。",
   "changelog.release105.fixed2": "スクリーンショットとオーバーレイが、ランチャー外から起動したゲームを含め、前面のゲームに追従します。",
   "changelog.release105.fixed3": "通知パネルとゲームページの移動が重なって開いたり、間違ったページに移動したりしなくなりました。",
+  "changelog.release106.fixed1": "Google、Steam、Xbox などのプロバイダーを使った Epic へのサインインが、アプリ内のサインインウィンドウで機能するようになりました。",
+  "changelog.release106.fixed2": "Rockstar Games Launcher の行に、汎用アイコンではなく Rockstar のロゴが表示されます。",
   "accounts.itchDesc": "itch.ioのゲームをitch公式のbutlerデーモン経由で管理します。",
   "accounts.itchShort": "itch.ioのインディーゲーム、ツール、ゲームジャム作品。",
   "accounts.note.itch": "itch.ioにはクラウドセーブや実績がありません。ランチャーはプレイ時間を記録し、ゲームフォルダをバックアップできます。",

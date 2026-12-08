@@ -4746,6 +4746,8 @@
   "changelog.release105.fixed1": "游戏现在显示真实名称，而不是商店的应用 ID。",
   "changelog.release105.fixed2": "截图和游戏内覆盖层会跟随前台游戏，包括从启动器外启动的游戏。",
   "changelog.release105.fixed3": "通知面板和游戏页面导航不再互相叠加或跳到错误的页面。",
+  "changelog.release106.fixed1": "现在可以在应用内登录窗口中使用 Google、Steam、Xbox 或其他提供商登录 Epic。",
+  "changelog.release106.fixed2": "Rockstar Games Launcher 一行显示 Rockstar 标志，而不是通用图标。",
   "accounts.itchDesc": "通过 itch 官方 butler 守护进程管理的 itch.io 游戏。",
   "accounts.itchShort": "来自 itch.io 的独立游戏、工具和游戏创作活动作品。",
   "accounts.note.itch": "itch.io 没有云存档或成就。启动器会记录游玩时间，并可以备份游戏文件夹。",

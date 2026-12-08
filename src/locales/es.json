@@ -4746,6 +4746,8 @@
   "changelog.release105.fixed1": "Los juegos ahora muestran sus títulos reales en lugar de los ID de aplicación de la tienda.",
   "changelog.release105.fixed2": "Las capturas y el overlay siguen al juego en primer plano, incluidos los juegos iniciados fuera del launcher.",
   "changelog.release105.fixed3": "Los paneles de notificaciones y la navegación de las páginas de juego ya no se abren uno sobre otro ni acaban en la página equivocada.",
+  "changelog.release106.fixed1": "Iniciar sesión en Epic con Google, Steam, Xbox u otro proveedor ya funciona en la ventana de inicio de sesión integrada.",
+  "changelog.release106.fixed2": "La fila de Rockstar Games Launcher muestra el logotipo de Rockstar en lugar de un icono genérico.",
   "accounts.itchDesc": "Juegos de itch.io, gestionados mediante el daemon butler oficial de itch.",
   "accounts.itchShort": "Juegos indie, herramientas y builds de game jams de itch.io.",
   "accounts.note.itch": "itch.io no tiene guardado en la nube ni logros. El launcher registra el tiempo de juego y puede hacer copia de la carpeta del juego.",

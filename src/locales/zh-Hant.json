@@ -4746,6 +4746,8 @@
   "changelog.release105.fixed1": "遊戲現在顯示真實名稱，而不是商店的應用程式 ID。",
   "changelog.release105.fixed2": "螢幕擷取和遊戲內覆蓋層會跟隨前景遊戲，包括從啟動器外啟動的遊戲。",
   "changelog.release105.fixed3": "通知面板和遊戲頁面導覽不再互相重疊或跳到錯誤的頁面。",
+  "changelog.release106.fixed1": "現在可以在應用程式內的登入視窗中使用 Google、Steam、Xbox 或其他提供者登入 Epic。",
+  "changelog.release106.fixed2": "Rockstar Games Launcher 一列顯示 Rockstar 標誌，而不是通用圖示。",
   "accounts.itchDesc": "透過 itch 官方 butler 守護程序管理的 itch.io 遊戲。",
   "accounts.itchShort": "來自 itch.io 的獨立遊戲、工具和遊戲創作活動作品。",
   "accounts.note.itch": "itch.io 沒有雲端存檔或成就。啟動器會記錄遊玩時間，並可以備份遊戲資料夾。",

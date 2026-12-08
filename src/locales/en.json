@@ -4746,6 +4746,8 @@
   "changelog.release105.fixed1": "Games now show their real titles instead of raw store app IDs.",
   "changelog.release105.fixed2": "Screenshots and the in-game overlay follow the game in front, including games started outside the launcher.",
   "changelog.release105.fixed3": "Notification panels and game page navigation no longer open over each other or land on the wrong page.",
+  "changelog.release106.fixed1": "Signing in to Epic with Google, Steam, Xbox or another provider now works inside the in-app sign-in window.",
+  "changelog.release106.fixed2": "The Rockstar Games Launcher row shows the Rockstar logo instead of a generic icon.",
   "accounts.itchDesc": "itch.io games, managed through itch's official butler daemon.",
   "accounts.itchShort": "Indie games, tools and game-jam builds from itch.io.",
   "accounts.note.itch": "itch.io has no cloud saves or achievements. The launcher records playtime and can back up the game folder.",

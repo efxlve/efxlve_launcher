@@ -4746,6 +4746,8 @@
   "changelog.release105.fixed1": "Oyunlar artık ham mağaza uygulama kimlikleri yerine gerçek adlarını gösteriyor.",
   "changelog.release105.fixed2": "Ekran görüntüleri ve oyun içi overlay, launcher dışından başlatılanlar dahil, öndeki oyunu takip ediyor.",
   "changelog.release105.fixed3": "Bildirim panelleri ve oyun sayfası gezinmesi artık üst üste açılmıyor veya yanlış sayfaya düşmüyor.",
+  "changelog.release106.fixed1": "Google, Steam, Xbox veya başka bir sağlayıcıyla Epic'e giriş, launcher içindeki giriş penceresinde artık çalışıyor.",
+  "changelog.release106.fixed2": "Rockstar Games Launcher satırı jenerik bir simge yerine Rockstar logosunu gösteriyor.",
   "accounts.itchDesc": "itch.io oyunları, itch.io'nun resmi butler servisi üzerinden yönetilir.",
   "accounts.itchShort": "itch.io'dan bağımsız oyunlar, araçlar ve game jam sürümleri.",
   "accounts.note.itch": "itch.io'da bulut kayıt veya başarım yoktur. Launcher oynama süresini kaydeder ve oyun klasörünü yedekleyebilir.",
