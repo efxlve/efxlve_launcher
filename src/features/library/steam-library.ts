@@ -50,6 +50,21 @@ const STEAM_CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps";
 /** App id → client-cached metadata, hydrated from `appinfo.vdf`. */
 const steamMeta = new Map<string, SteamAppMetadata>();
 
+/**
+ * App id → the store's own title, from the owned and family-shared lists.
+ *
+ * A local manifest can only carry `appid_637650` while Steam cannot resolve a
+ * name (an update in flight, a depot tool, an app the client does not know), so
+ * the store answer is the better title even for an installed game.
+ */
+const ownedNames = new Map<string, string>();
+
+function rememberOwnedName(appId: string, name: string): void {
+  const trimmed = name.trim();
+  if (!trimmed || isSteamPlaceholderName(trimmed)) return;
+  ownedNames.set(appId, trimmed);
+}
+
 /** Replaces the cached client metadata with a fresh appinfo read. */
 function setSteamMetadata(map: Record<string, SteamAppMetadata>): void {
   steamMeta.clear();
@@ -139,12 +154,17 @@ function steamGameTitle(g: SteamGame): string {
   if (manifestName && !isSteamPlaceholderName(manifestName)) return manifestName;
   const cachedName = steamMeta.get(g.appId)?.name?.trim() ?? "";
   if (cachedName && !isSteamPlaceholderName(cachedName)) return cachedName;
+  const ownedName = ownedNames.get(g.appId) ?? "";
+  if (ownedName && !isSteamPlaceholderName(ownedName)) return ownedName;
   const folder = g.installDir
     .split(/[\\/]/)
     .map((part) => part.trim())
     .filter(Boolean)
     .pop() ?? "";
-  return folder || manifestName || g.appId;
+  // A folder can be named after the app id too (a depot tool or a repack).
+  // That is not a title, so the app id itself is the honest fallback.
+  if (folder && !isSteamPlaceholderName(folder)) return folder;
+  return manifestName || g.appId;
 }
 
 /** Maps one manifest entry to a library item (a manifest means installed). */
@@ -297,16 +317,21 @@ async function loadSteamLibraryOnce(force = false): Promise<string | null> {
     const result = await steamOwnedGames(force);
     S.steamOwnedCount = result.gameCount;
     mergeOwnedPlaytimes(result.games);
+    // The store's titles arrive here, and an installed game needs them too: its
+    // manifest can carry `appid_637650` while Steam updates or verifies it.
+    for (const g of result.games) rememberOwnedName(g.appId, g.name);
+    // Steam Families: games other members share with this account never appear
+    // in the owned list, so they are merged here as "install through Steam".
+    const shared = await steamFamilySharedApps(force).catch(() => []);
+    for (const g of shared) rememberOwnedName(g.appId, g.name);
+
     const installedIds = new Set(installed.map((g) => g.appId));
     const items = installed.filter((g) => !isSteamLibraryNoise(g.appId, g.name)).map(steamGameToItem);
     for (const g of result.games) {
       if (installedIds.has(g.appId) || isSteamLibraryNoise(g.appId, g.name)) continue;
       items.push(steamOwnedGameToItem(g));
     }
-    // Steam Families: games other members share with this account never appear
-    // in the owned list, so they are merged here as "install through Steam".
     S.steamSharedIds = new Set();
-    const shared = await steamFamilySharedApps(force).catch(() => []);
     const ownedIds = new Set(result.games.map((g) => g.appId));
     for (const g of shared) {
       if (installedIds.has(g.appId) || ownedIds.has(g.appId)) continue;

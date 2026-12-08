@@ -924,6 +924,13 @@ pub fn resolve_name_to_game_title(raw_name: &str) -> Option<String> {
                                     let parts: Vec<&str> = l.split('"').collect();
                                     if parts.len() >= 4 && !parts[3].trim().is_empty() {
                                         let name = parts[3].trim().to_string();
+                                        // Steam leaves the app id in the manifest
+                                        // while it updates or verifies a game;
+                                        // filing screenshots under it is worse than
+                                        // the folder/app-name fallbacks below.
+                                        if crate::steam::is_placeholder_app_name(&name) {
+                                            break;
+                                        }
                                         map.insert(id.to_lowercase(), name.clone());
                                         map.insert(name.to_lowercase(), name.clone());
                                         map.insert(format!("steam_{}", id.to_lowercase()), name);

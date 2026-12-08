@@ -131,7 +131,9 @@ impl AppInfoReader<'_> {
                 }
                 self.pos += 2;
             }
-            7 => self.pos += 8,
+            // 7 = uint64, 10 = int64: both eight bytes. Missing 10 shifted every
+            // following key, so `appinfo/common/name` was lost for those apps.
+            7 | 10 => self.pos += 8,
             _ => return None,
         }
         Some(())
@@ -631,6 +633,27 @@ pub struct SteamAppMetadata {
     pub metacritic_score: Option<u32>,
 }
 
+/// True when a manifest or store name is only the app id: `appid_637650`,
+/// `app_id-637650`, `appid 637650` or the bare id.
+///
+/// Steam writes that while it cannot resolve a title (an update in flight, a
+/// manifest written by a depot tool, an app the client does not know), and
+/// repacks copy the field. It must never reach the library as a game title.
+pub fn is_placeholder_app_name(name: &str) -> bool {
+    let lower = name.trim().to_ascii_lowercase();
+    let rest = match lower.strip_prefix("app") {
+        Some(after_app) => {
+            let Some(after_id) = after_app.trim_start_matches([' ', '_', '-']).strip_prefix("id")
+            else {
+                return false;
+            };
+            after_id.trim_start_matches([' ', '_', '-', '.', ':'])
+        }
+        None => lower.as_str(),
+    };
+    !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit())
+}
+
 /// Metadata for every app in the client's own `appcache/appinfo.vdf`.
 pub fn parse_appinfo_metadata(data: &[u8]) -> std::collections::HashMap<String, SteamAppMetadata> {
     use std::collections::HashMap;
@@ -918,6 +941,15 @@ fn merge_cached_store_details(
             continue;
         };
         let meta = out.entry(app_id.to_string()).or_default();
+        // The store's own title is the last name source when neither the
+        // manifest nor `appinfo.vdf` carries a real one (a placeholder app id
+        // must not win).
+        if meta.name.as_deref().is_none_or(is_placeholder_app_name) {
+            let name = details.name.trim();
+            if !name.is_empty() && !is_placeholder_app_name(name) {
+                meta.name = Some(name.to_string());
+            }
+        }
         if meta.metacritic_score.is_none() {
             meta.metacritic_score = details.metacritic_score.filter(|s| *s > 0 && *s <= 100);
         }
@@ -1417,6 +1449,40 @@ pub fn steam_set_api_key(app: tauri::AppHandle, api_key: String) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_id_names_are_placeholders() {
+        assert!(is_placeholder_app_name("appid_637650"));
+        assert!(is_placeholder_app_name("appid 637650"));
+        assert!(is_placeholder_app_name("app_id-637650"));
+        assert!(is_placeholder_app_name(" 637650 "));
+        assert!(!is_placeholder_app_name("FINAL FANTASY XV WINDOWS EDITION"));
+        assert!(!is_placeholder_app_name("Portal 2"));
+        assert!(!is_placeholder_app_name("appid"));
+        assert!(!is_placeholder_app_name(""));
+    }
+
+    #[test]
+    fn an_int64_value_does_not_break_the_key_walk() {
+        // tag 10 (int64) in front of the real string field: the reader must step
+        // over its eight bytes and keep reading. It used to stop there, which lost
+        // `appinfo/common/name` for every app whose blob holds an int64.
+        let mut data = vec![10u8];
+        data.extend_from_slice(b"x\0");
+        data.extend_from_slice(&[0u8; 8]);
+        data.push(1);
+        data.extend_from_slice(b"name\0");
+        data.extend_from_slice(b"Portal\0");
+        data.push(8);
+
+        let table: Option<Vec<String>> = None;
+        let mut reader = AppInfoReader {
+            data: &data,
+            pos: 0,
+            table: &table,
+        };
+        assert_eq!(reader.find("name"), Some("Portal".to_string()));
+    }
 
     #[test]
     #[ignore]
