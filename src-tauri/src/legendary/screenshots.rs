@@ -196,13 +196,16 @@ pub fn game_window_is_foreground_for(app_name: &str) -> bool {
     game_pids_cached(&game).contains(&pid)
 }
 
-/// True while `app_name` has a live process, even if another window is in
-/// front. Used where a background game must block a destructive action.
+/// True while `app_name` has a live session, even if another window is in
+/// front. Used where a running game must block a destructive action.
+///
+/// The registry entry is the signal, not the process list: the PID cache is
+/// empty for a game started outside its install folder, for an entry without an
+/// install path, and for a session that has not spawned its main executable yet.
 pub fn is_running_game(app_name: &str) -> bool {
-    running_games()
-        .into_iter()
-        .find(|game| game.app_name == app_name)
-        .map(|game| !game_pids_cached(&game).is_empty())
+    RUNNING_GAMES
+        .read()
+        .map(|games| games.iter().any(|game| game.app_name == app_name))
         .unwrap_or(false)
 }
 
