@@ -793,7 +793,10 @@ pub fn read_client_dlc_ids(steam: &Path, app_id: &str) -> Vec<String> {
 }
 
 /// Bump when `SteamAppMetadata` or the cache shape changes.
-const METADATA_CACHE_SCHEMA: u32 = 3;
+///
+/// 4: the appinfo walk skips int64 values again, so entries written by older
+/// builds can lack `name`. A same-mtime cache would otherwise keep the old gap.
+const METADATA_CACHE_SCHEMA: u32 = 4;
 
 #[derive(Serialize, Deserialize)]
 struct MetadataCacheFile {
