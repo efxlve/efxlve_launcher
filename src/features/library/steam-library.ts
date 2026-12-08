@@ -126,10 +126,11 @@ let ownedErrorNotified = false;
 /**
  * True when a manifest name is only the app id. Steam writes `appid <id>` (or
  * the bare id) when it could not resolve the name: a manifest written by a
- * depot tool, or an app the client no longer knows.
+ * depot tool, an app the client no longer knows, or a game Steam is updating
+ * (`appid_730`). The id may be joined by a space, underscore, dash or colon.
  */
-function isSteamPlaceholderName(name: string): boolean {
-  return /^(?:app[\s_-]*id\s*:?\s*)?\d+$/i.test(name.trim());
+export function isSteamPlaceholderName(name: string): boolean {
+  return /^(?:app[\s_-]*id[\s_:.-]*)?\d+$/i.test(name.trim());
 }
 
 /** Installed-game title: the manifest name unless it is only an app id. */
@@ -583,7 +584,9 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
 
   for (const g of S.steamGames) {
     if (seen.has(g.appId)) continue;
-    if (g.downloading && isSteamPlaceholderName(g.name)) continue;
+    // A downloading row without a resolvable title stays off the library; the
+    // manifest name is a placeholder until Steam finishes the update.
+    if (g.downloading && isSteamPlaceholderName(steamGameTitle(g))) continue;
     next.push(steamGameToItem(g));
     changed = true;
     structural = true;
