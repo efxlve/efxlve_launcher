@@ -507,17 +507,15 @@ function applyNavHistory(item: NavHistoryItem): void {
     if (item.appName) {
       // A game page is a drawer over a page. Paint that page first: closing the
       // drawer must reveal it instead of whichever view the back step came from.
-      if (item.view === "store") {
-        // The storefront is a native child: only openStoreUrl puts it back on
-        // screen. A bare setView would leave the loading placeholder over a
-        // parked child, which is what the page revealed when the drawer closed.
-        void openStoreUrl(S.lastStoreUrl, S.storeMode);
-      } else {
-        if (item.view !== S.view) {
-          setView(item.view);
-        }
-        render();
+      //
+      // The storefront is a native child and cannot be shown under a cover: its
+      // own page placeholder stands in here, and releasing the cover opens the
+      // storefront again. Opening it now would be parked by the hold that is
+      // about to land, which is what left the loading screen in place for good.
+      if (item.view !== S.view) {
+        setView(item.view);
       }
+      render();
       openEpicModal(item.appName, false);
     } else {
       closeAllModals();

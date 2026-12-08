@@ -218,7 +218,12 @@ export function releaseStoreOverlay(reason: string): void {
       .catch(() => undefined)
       .finally(() => {
         storeRestoreInFlight = false;
-        if (reopen) void openStoreUrl(S.lastStoreUrl, S.storeMode);
+        // The player can leave the store, or open another cover, while the hold
+        // is being released. Reopening then would pull them back to the store or
+        // close the dialog they just opened (openStoreUrl clears every modal).
+        if (!reopen || S.view !== "store" || S.storeShown) return;
+        if (coveringStore() || paletteDomOpen()) return;
+        void openStoreUrl(S.lastStoreUrl, S.storeMode);
       });
   }, 0);
 }
