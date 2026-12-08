@@ -9,23 +9,23 @@
 
 import { isTauri } from "../../core/constants";
 import { S } from "../../core/state";
-import { gameWatchInstalled } from "../../game-watch";
+import { gameWatchInstalled, type InstalledWatchGame } from "../../game-watch";
 
 let lastSignature = "";
 
-function installedGames(): { id: string; path: string }[] {
-  const out: { id: string; path: string }[] = [];
-  const push = (id: string, path: string | null | undefined): void => {
+function installedGames(): InstalledWatchGame[] {
+  const out: InstalledWatchGame[] = [];
+  const push = (id: string, path: string | null | undefined, title: string): void => {
     if (!id || !path || id.startsWith("steam::")) return;
-    out.push({ id, path });
+    out.push({ id, path, title });
   };
-  for (const s of S.epicSummaries) if (s.installed) push(s.appName, s.installPath);
-  for (const g of S.gogSummaries) if (g.installed) push(g.key, g.installPath);
-  for (const g of S.amazonSummaries) if (g.installed) push(g.key, g.installPath);
-  for (const g of S.companionSummaries) if (g.installed) push(g.key, g.installPath);
+  for (const s of S.epicSummaries) if (s.installed) push(s.appName, s.installPath, s.title);
+  for (const g of S.gogSummaries) if (g.installed) push(g.key, g.installPath, g.title);
+  for (const g of S.amazonSummaries) if (g.installed) push(g.key, g.installPath, g.title);
+  for (const g of S.companionSummaries) if (g.installed) push(g.key, g.installPath, g.title);
   // Custom games can be started outside the launcher too; the process watcher
   // gives them the same Running state and local playtime as a shortcut launch.
-  for (const g of S.customSummaries) if (g.installed) push(g.key, g.installPath);
+  for (const g of S.customSummaries) if (g.installed) push(g.key, g.installPath, g.title);
   return out;
 }
 

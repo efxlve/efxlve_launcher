@@ -329,10 +329,20 @@ fn try_duplication_screenshot(target: &Path) -> bool {
     let Some(mut capture) = crate::legendary::clip_dxgi::DxgiCapture::open() else {
         return false;
     };
+    // HDR desktops report a wider format the BGRA staging texture cannot hold.
+    // Keeping the GDI image is better than writing the black copy.
+    if !capture.is_bgra8() {
+        return false;
+    }
     // A fresh duplication usually has the current frame ready; a couple of
     // short waits cover a title that only presents on the next vblank.
     for _ in 0..5 {
         if let Some((bgra, width, height)) = capture.frame_bgra() {
+            // The first frame can still be the empty surface; never replace a
+            // black GDI grab with a black GPU grab.
+            if unsafe { frame_is_black(bgra.as_ptr(), width as i32, height as i32) } {
+                return false;
+            }
             return save_bgra_png(&bgra, width, height, target).is_ok();
         }
         std::thread::sleep(std::time::Duration::from_millis(20));

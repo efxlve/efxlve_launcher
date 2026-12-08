@@ -16,25 +16,72 @@ struct RunningGame {
     title: String,
     install_path: Option<PathBuf>,
     exes: Vec<String>,
+    /// A launcher session watcher owns this entry: closing the window must keep
+    /// its playtime monitor alive. A game the launcher only observed (started
+    /// from Steam or another store client) must not hold the window open.
+    owned: bool,
 }
 
-static RUNNING_GAME: RwLock<Option<RunningGame>> = RwLock::new(None);
+/// Every game currently running, oldest registration first.
+///
+/// More than one can run at once (a Steam title plus a utility, two store
+/// clients, a game left open in the background), so the hotkey resolves the
+/// target from the foreground window instead of a single slot that the last
+/// launch overwrote.
+static RUNNING_GAMES: RwLock<Vec<RunningGame>> = RwLock::new(Vec::new());
 static CAPTURE_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+fn upsert_running_game(
+    app_name: &str,
+    title: &str,
+    install_path: Option<PathBuf>,
+    exes: Vec<String>,
+    owned: bool,
+) {
+    if let Ok(mut games) = RUNNING_GAMES.write() {
+        if let Some(existing) = games.iter_mut().find(|game| game.app_name == app_name) {
+            if !title.trim().is_empty() {
+                existing.title = title.to_string();
+            }
+            if install_path.is_some() {
+                existing.install_path = install_path;
+            }
+            if !exes.is_empty() {
+                existing.exes = exes;
+            }
+            // A store watcher may see a launcher-started game too; that sighting
+            // must not turn the session back into an observed one.
+            existing.owned |= owned;
+            return;
+        }
+        games.push(RunningGame {
+            app_name: app_name.to_string(),
+            title: title.to_string(),
+            install_path,
+            exes,
+            owned,
+        });
+    }
+}
+
+/// Registers a session this launcher started.
 pub fn set_active_running_game(
     app_name: &str,
     title: &str,
     install_path: Option<PathBuf>,
     exes: Vec<String>,
 ) {
-    if let Ok(mut g) = RUNNING_GAME.write() {
-        *g = Some(RunningGame {
-            app_name: app_name.to_string(),
-            title: title.to_string(),
-            install_path,
-            exes,
-        });
-    }
+    upsert_running_game(app_name, title, install_path, exes, true);
+}
+
+/// Registers a game the launcher only noticed, such as a Steam client launch.
+pub fn observe_running_game(
+    app_name: &str,
+    title: &str,
+    install_path: Option<PathBuf>,
+    exes: Vec<String>,
+) {
+    upsert_running_game(app_name, title, install_path, exes, false);
 }
 
 /// PIDs of the running game, cached for a second.
@@ -43,39 +90,33 @@ pub fn set_active_running_game(
 /// times a second while a game is on screen. A game's process does not change
 /// identity while it runs, so one snapshot per second is enough.
 fn game_pids_cached(game: &RunningGame) -> Vec<u32> {
+    use std::collections::HashMap;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
-    static CACHE: Mutex<Option<(Instant, String, Vec<u32>)>> = Mutex::new(None);
+    static CACHE: Mutex<Option<HashMap<String, (Instant, Vec<u32>)>>> = Mutex::new(None);
     const TTL: Duration = Duration::from_secs(1);
 
     if let Ok(guard) = CACHE.lock() {
-        if let Some((at, key, pids)) = guard.as_ref() {
-            if key == &game.app_name && at.elapsed() < TTL {
-                return pids.clone();
+        if let Some(map) = guard.as_ref() {
+            if let Some((at, pids)) = map.get(&game.app_name) {
+                if at.elapsed() < TTL {
+                    return pids.clone();
+                }
             }
         }
     }
     let pids = super::transfers::game_process_pids(game.install_path.as_deref(), &game.exes);
     if let Ok(mut guard) = CACHE.lock() {
-        *guard = Some((Instant::now(), game.app_name.clone(), pids.clone()));
+        let map = guard.get_or_insert_with(HashMap::new);
+        map.retain(|_, (at, _)| at.elapsed() < TTL);
+        map.insert(game.app_name.clone(), (Instant::now(), pids.clone()));
     }
     pids
 }
 
-/// True only when the foreground window belongs to the running game, not the launcher.
-pub fn game_window_is_foreground() -> bool {
-    let game = match RUNNING_GAME.read() {
-        Ok(g) => (*g).clone(),
-        Err(_) => return false,
-    };
-    let Some(game) = game else {
-        return false;
-    };
-    let pids = game_pids_cached(&game);
-    if pids.is_empty() {
-        return false;
-    }
+/// PID that owns the foreground window, or `None` when there is no window.
+fn foreground_pid() -> Option<u32> {
     #[cfg(windows)]
     {
         #[link(name = "user32")]
@@ -86,42 +127,150 @@ pub fn game_window_is_foreground() -> bool {
         unsafe {
             let hwnd = GetForegroundWindow();
             if hwnd.is_null() {
-                return false;
+                return None;
             }
             let mut pid = 0u32;
             GetWindowThreadProcessId(hwnd, &mut pid);
-            pids.contains(&pid)
+            return (pid != 0).then_some(pid);
         }
     }
     #[cfg(not(windows))]
     {
-        false
+        None
     }
+}
+
+fn running_games() -> Vec<RunningGame> {
+    RUNNING_GAMES
+        .read()
+        .map(|games| games.clone())
+        .unwrap_or_default()
+}
+
+/// The running game whose own window is in front, if any.
+fn foreground_game() -> Option<RunningGame> {
+    let games = running_games();
+    if games.is_empty() {
+        return None;
+    }
+    let pid = foreground_pid()?;
+    games
+        .into_iter()
+        .rev()
+        .find(|game| game_pids_cached(game).contains(&pid))
+}
+
+/// The game the screenshot hotkey and the overlay should follow.
+///
+/// Prefer the game in front; when the launcher has focus, fall back to a
+/// session it owns, then to the most recently registered game.
+pub fn get_active_running_game() -> Option<(String, String)> {
+    let game = foreground_game().or_else(|| {
+        let games = running_games();
+        games
+            .iter()
+            .rev()
+            .find(|game| game.owned)
+            .or_else(|| games.last())
+            .cloned()
+    })?;
+    Some((game.app_name, game.title))
+}
+
+/// The game whose window is in front, if one is.
+pub fn foreground_running_game() -> Option<(String, String)> {
+    foreground_game().map(|game| (game.app_name, game.title))
+}
+
+/// True only when the foreground window belongs to `app_name`.
+pub fn game_window_is_foreground_for(app_name: &str) -> bool {
+    let Some(game) = running_games()
+        .into_iter()
+        .find(|game| game.app_name == app_name)
+    else {
+        return false;
+    };
+    let Some(pid) = foreground_pid() else {
+        return false;
+    };
+    game_pids_cached(&game).contains(&pid)
+}
+
+/// True while `app_name` has a live process, even if another window is in
+/// front. Used where a background game must block a destructive action.
+pub fn is_running_game(app_name: &str) -> bool {
+    running_games()
+        .into_iter()
+        .find(|game| game.app_name == app_name)
+        .map(|game| !game_pids_cached(&game).is_empty())
+        .unwrap_or(false)
 }
 
 pub fn clear_active_running_game(app_name: &str) {
-    if let Ok(mut g) = RUNNING_GAME.write() {
-        if let Some(cur) = g.as_ref() {
-            if cur.app_name == app_name {
-                *g = None;
-            }
-        }
+    if let Ok(mut games) = RUNNING_GAMES.write() {
+        games.retain(|game| game.app_name != app_name);
     }
 }
 
-pub fn get_active_running_game() -> Option<(String, String)> {
-    RUNNING_GAME
+/// Clears an observed entry without touching a session the launcher owns.
+pub fn release_observed_running_game(app_name: &str) {
+    if let Ok(mut games) = RUNNING_GAMES.write() {
+        games.retain(|game| !(game.app_name == app_name && !game.owned));
+    }
+}
+
+/// True while any registered game is running. Closing the window keeps the
+/// screenshot hotkey and the overlay alive for it.
+pub fn has_running_game() -> bool {
+    RUNNING_GAMES
         .read()
-        .ok()
-        .and_then(|g| g.as_ref().map(|g| (g.app_name.clone(), g.title.clone())))
+        .map(|games| !games.is_empty())
+        .unwrap_or(false)
+}
+
+/// True while a session this launcher started is still open. The window may
+/// close to the tray for it; an observed game does not hold an explicit quit.
+pub fn has_launcher_session() -> bool {
+    RUNNING_GAMES
+        .read()
+        .map(|games| games.iter().any(|game| game.owned))
+        .unwrap_or(false)
+}
+
+/// PIDs of one registered game. The task manager uses it for the tracked key
+/// instead of whatever game happens to be in front.
+pub fn running_game_pids(app_name: &str) -> Vec<u32> {
+    running_games()
+        .into_iter()
+        .find(|game| game.app_name == app_name)
+        .map(|game| game_pids_cached(&game))
+        .unwrap_or_default()
+}
+
+/// PIDs of every running game, for guards that must not touch a game process
+/// that happens to be in the background.
+pub fn all_game_pids() -> Vec<u32> {
+    let mut pids = Vec::new();
+    for game in running_games() {
+        pids.extend(game_pids_cached(&game));
+    }
+    pids.sort_unstable();
+    pids.dedup();
+    pids
 }
 
 /// PIDs of the game currently on screen. The overlay metrics and HUD use it.
 pub fn active_game_pids() -> Vec<u32> {
-    match RUNNING_GAME.read() {
-        Ok(g) => g.as_ref().map(game_pids_cached).unwrap_or_default(),
-        Err(_) => Vec::new(),
-    }
+    let game = foreground_game().or_else(|| {
+        let games = running_games();
+        games
+            .iter()
+            .rev()
+            .find(|game| game.owned)
+            .or_else(|| games.last())
+            .cloned()
+    });
+    game.map(|game| game_pids_cached(&game)).unwrap_or_default()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1008,6 +1157,14 @@ fn parse_file_to_item(path: &Path) -> Option<GameScreenshotItem> {
     Some(item)
 }
 
+/// One launcher capture as a gallery item, preview included.
+///
+/// The Steam listing reuses this so a shot taken with the launcher hotkey shows
+/// on the Steam game's page next to the client's own captures.
+pub fn capture_item(path: &Path) -> Option<GameScreenshotItem> {
+    parse_file_to_item(path)
+}
+
 fn chrono_fallback(epoch_sec: u64) -> String {
     let days_since_epoch = epoch_sec / 86400;
     let day_sec = epoch_sec % 86400;
@@ -1608,23 +1765,30 @@ pub use win_capture::capture_frame_jpeg;
 
 
 /// Synchronously captures the primary screen and saves it to the running game's folder.
-/// Refuses when no game is running, and ignores a second request while one capture is in flight.
+/// Refuses when the game is not running or not in front, and ignores a second
+/// request while one capture is in flight.
 pub fn capture_game_screenshot_sync(
     app_name: &str,
     title: &str,
 ) -> Result<GameScreenshotItem, String> {
-    let Some((running_app, running_title)) = get_active_running_game() else {
-        return Err("@t:ss.notInGame".to_string());
+    // Achievement souvenirs pass an empty app name: they mean "whatever game
+    // owns the window right now".
+    let game = if app_name.is_empty() {
+        foreground_game().ok_or_else(|| "@t:ss.notInGame".to_string())?
+    } else {
+        running_games()
+            .into_iter()
+            .find(|game| game.app_name == app_name)
+            .ok_or_else(|| "@t:ss.notInGame".to_string())?
     };
-    if !app_name.is_empty() && app_name != running_app {
-        return Err("@t:ss.notInGame".to_string());
-    }
-    if !game_window_is_foreground() {
+    if !game_window_is_foreground_for(&game.app_name) {
         return Err("@t:ss.notInGame".to_string());
     }
     if CAPTURE_BUSY.swap(true, std::sync::atomic::Ordering::AcqRel) {
         return Err("@t:ss.busy".to_string());
     }
+    // The registered title is what the folder was named from; a caller's title
+    // can be empty or a stale page label.
     let _ = title;
     struct ReleaseCapture;
     impl Drop for ReleaseCapture {
@@ -1633,7 +1797,7 @@ pub fn capture_game_screenshot_sync(
         }
     }
     let _guard = ReleaseCapture;
-    capture_screen_to_game_folder(&running_app, &running_title)
+    capture_screen_to_game_folder(&game.app_name, &game.title)
 }
 
 fn capture_screen_to_game_folder(
@@ -1836,24 +2000,22 @@ pub fn start_f12_listener(app: AppHandle) {
         let mut last_capture_time = std::time::Instant::now() - std::time::Duration::from_secs(10);
 
         loop {
-            // Only check the hotkey while a game is actively running
-            let running = get_active_running_game();
-            if running.is_none() || !game_window_is_foreground() {
+            // Only check the hotkey while a game owns the foreground window.
+            let running = foreground_running_game();
+            let Some((app_name, title)) = running else {
                 was_down = false;
                 // The clip key is tracked separately; a release while another
                 // window was in front must not count as an edge on return.
                 was_clip_down = false;
                 std::thread::sleep(std::time::Duration::from_millis(250));
                 continue;
-            }
+            };
             // A game with capture turned off never fires the hotkey.
-            if let Some((app_name, _)) = running.as_ref() {
-                if capture_disabled(app_name) {
-                    was_down = false;
-                    was_clip_down = false;
-                    std::thread::sleep(std::time::Duration::from_millis(250));
-                    continue;
-                }
+            if capture_disabled(&app_name) {
+                was_down = false;
+                was_clip_down = false;
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                continue;
             }
 
             std::thread::sleep(std::time::Duration::from_millis(20));
@@ -1866,25 +2028,23 @@ pub fn start_f12_listener(app: AppHandle) {
                 // Hotkey pressed! (key-down edge)
                 if last_capture_time.elapsed() >= std::time::Duration::from_millis(400) {
                     last_capture_time = std::time::Instant::now();
-                    if let Some((app_name, title)) = running {
-                        // 1. IMMEDIATE SHUTTER TRIGGER (shutter sound and UI notice with 0 ms delay)
-                        let _ = app.emit(
-                            "screenshot-shutter",
-                            serde_json::json!({
-                                "id": app_name,
-                                "title": title,
-                            }),
-                        );
+                    // 1. IMMEDIATE SHUTTER TRIGGER (shutter sound and UI notice with 0 ms delay)
+                    let _ = app.emit(
+                        "screenshot-shutter",
+                        serde_json::json!({
+                            "id": app_name,
+                            "title": title,
+                        }),
+                    );
 
-                        // 2. Hardware screenshot capture in the background (< 110 ms)
-                        let app_clone = app.clone();
-                        let app_name_clone = app_name.clone();
-                        let title_clone = title.clone();
-                        std::thread::spawn(move || {
-                            // A busy capture is dropped; the previous one is still writing.
-                            if let Ok(item) =
-                                capture_game_screenshot_sync(&app_name_clone, &title_clone)
-                            {
+                    // 2. Hardware screenshot capture in the background (< 110 ms)
+                    let app_clone = app.clone();
+                    let app_name_clone = app_name.clone();
+                    let title_clone = title.clone();
+                    std::thread::spawn(move || {
+                        // A busy capture is dropped; the previous one is still writing.
+                        match capture_game_screenshot_sync(&app_name_clone, &title_clone) {
+                            Ok(item) => {
                                 let _ = app_clone.emit(
                                     "screenshot-captured",
                                     serde_json::json!({
@@ -1894,8 +2054,24 @@ pub fn start_f12_listener(app: AppHandle) {
                                     }),
                                 );
                             }
-                        });
-                    }
+                            Err(err) => {
+                                // The shutter already fired; without this the player
+                                // only hears the sound and never learns why no file
+                                // appeared.
+                                crate::perf::write_line_global(&format!(
+                                    "screenshot: capture failed: {err}"
+                                ));
+                                let _ = app_clone.emit(
+                                    "screenshot-error",
+                                    serde_json::json!({
+                                        "id": app_name_clone,
+                                        "title": title_clone,
+                                        "message": err,
+                                    }),
+                                );
+                            }
+                        }
+                    });
                 }
             }
 
@@ -1912,7 +2088,7 @@ pub fn start_f12_listener(app: AppHandle) {
                         crate::legendary::clip_recorder::stop();
                         crate::legendary::clip_recorder::log(&app, "hotkey: stop requested");
                         let _ = app.emit("clip-stopping", ());
-                    } else if let Some((_, title)) = get_active_running_game() {
+                    } else {
                         crate::legendary::clip_recorder::log(&app, "hotkey: start requested");
                         match crate::legendary::clip_recorder::start(&app, &title) {
                             Ok(()) => {
@@ -1922,8 +2098,6 @@ pub fn start_f12_listener(app: AppHandle) {
                                 let _ = app.emit("clip-error", err);
                             }
                         }
-                    } else {
-                        crate::legendary::clip_recorder::log(&app, "hotkey: no game in the foreground");
                     }
                 }
                 was_clip_down = clip_down;
@@ -2655,12 +2829,29 @@ mod tests {
 
     #[test]
     fn test_running_game_lifecycle() {
+        clear_active_running_game("Sugar");
+        clear_active_running_game("steam::2");
+
         set_active_running_game("Sugar", "Alan Wake 2", None, Vec::new());
         assert_eq!(
             get_active_running_game(),
             Some(("Sugar".to_string(), "Alan Wake 2".to_string()))
         );
+        assert!(has_launcher_session());
         clear_active_running_game("Sugar");
+        assert_eq!(get_active_running_game(), None);
+
+        // A game the launcher only observed still offers a hotkey target, but
+        // it must not keep the window open for an explicit quit.
+        observe_running_game("steam::2", "Portal 2", None, Vec::new());
+        assert_eq!(
+            get_active_running_game(),
+            Some(("steam::2".to_string(), "Portal 2".to_string()))
+        );
+        assert!(has_running_game());
+        assert!(!has_launcher_session());
+        release_observed_running_game("steam::2");
+        assert!(!has_running_game());
         assert_eq!(get_active_running_game(), None);
     }
 

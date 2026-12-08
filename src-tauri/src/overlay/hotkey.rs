@@ -160,7 +160,10 @@ pub(crate) fn start(app: AppHandle) {
                             let (mut app_name, mut title) = game_identity();
 
                             if app_name.is_empty() {
-                                if let Some((active_app, active_title)) = crate::legendary::screenshots::get_active_running_game() {
+                                if let Some((active_app, active_title)) =
+                                    crate::legendary::screenshots::foreground_running_game()
+                                        .or_else(crate::legendary::screenshots::get_active_running_game)
+                                {
                                     app_name = active_app;
                                     title = active_title;
                                 } else {

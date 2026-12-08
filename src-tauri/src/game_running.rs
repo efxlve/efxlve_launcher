@@ -23,14 +23,17 @@ use crate::legendary::transfers::{
 /// seconds keeps the badge responsive without a tight loop.
 const POLL: Duration = Duration::from_secs(4);
 
-/// One installed game to watch: the library key and its install folder.
+/// One installed game to watch: the library key, its install folder and the
+/// title the screenshot/overlay registry shows.
 #[derive(Debug, Clone, Deserialize)]
 pub struct WatchGame {
     pub id: String,
     pub path: String,
+    #[serde(default)]
+    pub title: String,
 }
 
-static WATCHED: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+static WATCHED: Mutex<Vec<WatchGame>> = Mutex::new(Vec::new());
 static STARTED: AtomicBool = AtomicBool::new(false);
 
 /// Stores with no playtime API: the local companion cache is their only source,
@@ -73,7 +76,11 @@ fn watch_loop(app: AppHandle) {
         let names = process_name_snapshot();
         let names: HashSet<&str> = names.iter().map(String::as_str).collect();
         let mut now = HashSet::new();
-        for (id, path) in &games {
+        // What the hotkey registry needs for the games found this tick.
+        let mut found: HashMap<String, (String, PathBuf, Vec<String>)> = HashMap::new();
+        for game in &games {
+            let id = &game.id;
+            let path = Path::new(&game.path);
             // The launcher's own launch thread owns the event and the playtime
             // record for games it started; only external launches are counted
             // here, otherwise a session would be written twice.
@@ -88,14 +95,31 @@ fn watch_loop(app: AppHandle) {
             // same-named helper elsewhere does not mark the game as running.
             if is_game_process_running(Some(path), list) {
                 now.insert(id.clone());
+                found.insert(
+                    id.clone(),
+                    (game.title.clone(), path.to_path_buf(), list.to_vec()),
+                );
             }
         }
         // Games that left the library must not keep their cached scan around.
         if exes.len() > games.len() * 2 {
-            let keep: HashSet<&PathBuf> = games.iter().map(|(_, path)| path).collect();
+            let keep: HashSet<PathBuf> = games
+                .iter()
+                .map(|game| PathBuf::from(&game.path))
+                .collect();
             exes.retain(|path, _| keep.contains(path));
         }
         for id in now.difference(&last) {
+            // A game started outside its client still gets the screenshot
+            // hotkey, the overlay and the running-game metrics.
+            if let Some((title, path, list)) = found.get(id) {
+                crate::legendary::screenshots::observe_running_game(
+                    id,
+                    title,
+                    Some(path.clone()),
+                    list.clone(),
+                );
+            }
             emit_status(&app, id, true, initial_tick);
             if tracked_locally(id) || id.starts_with("custom::") {
                 started.insert(id.clone(), Instant::now());
@@ -105,6 +129,7 @@ fn watch_loop(app: AppHandle) {
             if id.starts_with("custom::") && crate::custom_games::is_launcher_running(id) {
                 continue;
             }
+            crate::legendary::screenshots::release_observed_running_game(id);
             // Custom games launched outside the launcher have no store backend:
             // record the session here and send the totals with the stop event.
             if id.starts_with("custom::") {
@@ -151,10 +176,9 @@ fn watch_loop(app: AppHandle) {
 /// thread starts once.
 #[tauri::command]
 pub fn game_watch_installed(app: AppHandle, games: Vec<WatchGame>) {
-    let list: Vec<(String, PathBuf)> = games
+    let list: Vec<WatchGame> = games
         .into_iter()
         .filter(|g| !g.id.is_empty() && !g.path.is_empty())
-        .map(|g| (g.id, PathBuf::from(g.path)))
         .collect();
     if let Ok(mut slot) = WATCHED.lock() {
         *slot = list;

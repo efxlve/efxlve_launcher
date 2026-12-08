@@ -1039,11 +1039,16 @@ fn has_active_download(app: &AppHandle) -> bool {
     epic || gog || nile || itch
 }
 
-/// True while a game is running, whether this launcher or a store client
-/// started it. Closing the window must not kill the screenshot hotkey, the
-/// overlay or a running session's playtime monitor.
+/// True while any game is running. Closing the window must keep the screenshot
+/// hotkey and the overlay alive for it.
 fn has_running_game() -> bool {
-    legendary::screenshots::get_active_running_game().is_some()
+    legendary::screenshots::has_running_game()
+}
+
+/// True while a session this launcher started is still running. An explicit
+/// tray quit keeps the window alive only for it, not for a Steam client launch.
+fn has_launcher_session() -> bool {
+    legendary::screenshots::has_launcher_session()
 }
 
 #[tauri::command]
@@ -1111,11 +1116,13 @@ fn build_tray(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             "overlay" => crate::overlay::overlay_show(app.clone()),
             "quit" => {
                 if has_active_download(app)
-                    || has_running_game()
+                    || has_launcher_session()
                     || cloud_backup::manager::is_sync_in_progress()
                 {
-                    // Keep the backend monitor, downloads, a running game and an
-                    // in-flight save transfer alive while hidden.
+                    // Keep the backend monitor, downloads, a launcher-started
+                    // game session and an in-flight save transfer alive while
+                    // hidden. A game the launcher only observed (Steam) does not
+                    // block an explicit quit.
                     if let Some(w) = app.get_window("main") {
                         USER_HIDDEN_OR_MINIMIZED
                             .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -2235,6 +2242,9 @@ fn main() {
                 screenshot_settings.screenshot_disabled_games,
             );
             legendary::screenshots::start_f12_listener(app.handle().clone());
+            // The running watcher gives Steam launches a hotkey target without
+            // waiting for the webview to boot.
+            steam_running::start(app.handle().clone());
             // Shift+Tab overlay panel over the running game.
             overlay::start(app.handle().clone());
             // Keeps the GOG account visible as online while the launcher runs.

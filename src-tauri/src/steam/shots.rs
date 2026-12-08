@@ -1,14 +1,44 @@
-//! Screenshots the Steam client already saved for one app.
+//! Screenshots the Steam client already saved for one app, plus the captures
+//! the launcher hotkey wrote for the same title.
 //!
-//! Read-only. Files stay where Steam wrote them; this module only lists them.
+//! Read-only for the client's own files. Files stay where Steam wrote them;
+//! this module only lists them and opens the originals.
+
+use std::collections::HashSet;
+use std::path::PathBuf;
 
 use super::achievements::steam_account_id;
 use super::runtime::steam_install_path;
 
 use crate::legendary::screenshots::{
-    file_to_data_url, file_to_preview_data_url, format_bytes, get_file_local_datetime_str,
-    GameScreenshotItem,
+    capture_item, clean_folder_name, file_to_data_url, file_to_preview_data_url, format_bytes,
+    game_screenshots_dir, get_file_local_datetime_str, get_user_pictures_dir, GameScreenshotItem,
 };
+
+/// Title from the app manifest, so launcher captures land under the same
+/// per-game folder the gallery reads.
+fn steam_game_title(app_id: &str) -> Option<String> {
+    let steam = steam_install_path()?;
+    super::installed_game(&steam, app_id).map(|game| game.name)
+}
+
+/// Folders the launcher hotkey writes for this game.
+///
+/// `game_screenshots_dir` is today's root; the two Pictures paths are older
+/// defaults a capture can still live in after the folder changes.
+fn launcher_capture_roots(title: &str, app_name: &str) -> Vec<PathBuf> {
+    let pictures = get_user_pictures_dir();
+    let mut roots: Vec<PathBuf> = Vec::new();
+    for clean in [clean_folder_name(title), clean_folder_name(app_name)] {
+        if clean.is_empty() {
+            continue;
+        }
+        roots.push(game_screenshots_dir(&clean));
+        roots.push(pictures.join("Efxlve Screenshots").join(&clean));
+        roots.push(pictures.join(&clean));
+    }
+    roots
+}
 
 /// Screenshots taken by the Steam client for one app
 /// (`userdata/<account>/760/remote/<app>/screenshots`).
@@ -25,32 +55,27 @@ pub async fn steam_get_game_screenshots(app_id: String) -> Vec<GameScreenshotIte
 }
 
 fn steam_shots_for(app_id: &str) -> Vec<GameScreenshotItem> {
+    let title = steam_game_title(app_id).unwrap_or_else(|| format!("Steam {app_id}"));
+    let mut items = steam_client_shots(app_id, &title);
+    items.extend(launcher_shots(app_id, &title));
+    // A launcher root pointed at Steam's own folder can list the same file
+    // twice; one row per path keeps the grid honest.
+    let mut seen = HashSet::new();
+    items.retain(|item| seen.insert(item.file_path.clone()));
+    items.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+    // Same cap as the Epic listing: the newest 300 keep the response bounded.
+    items.truncate(300);
+    items
+}
+
+/// The client's own captures for this app.
+fn steam_client_shots(app_id: &str, game_title: &str) -> Vec<GameScreenshotItem> {
     let Some(root) = steam_screenshots_root(app_id) else {
         return Vec::new();
     };
     let Ok(entries) = std::fs::read_dir(&root) else {
         return Vec::new();
     };
-
-    let mut game_title = String::new();
-    if let Some(steam) = steam_install_path() {
-        let manifest_file = steam.join("steamapps").join(format!("appmanifest_{}.acf", app_id));
-        if let Ok(content) = std::fs::read_to_string(&manifest_file) {
-            for line in content.lines() {
-                let trimmed = line.trim();
-                if trimmed.starts_with("\"name\"") {
-                    let parts: Vec<&str> = trimmed.split('"').collect();
-                    if parts.len() >= 4 && !parts[3].trim().is_empty() {
-                        game_title = parts[3].trim().to_string();
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    if game_title.is_empty() {
-        game_title = format!("Steam {}", app_id);
-    }
 
     let mut items = Vec::new();
     for entry in entries.flatten() {
@@ -103,16 +128,35 @@ fn steam_shots_for(app_id: &str) -> Vec<GameScreenshotItem> {
             size_str: format_bytes(size_bytes),
             data_url,
             full_data_url: String::new(),
-            game_title: game_title.clone(),
+            game_title: game_title.to_string(),
         });
     }
-    items.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
-    // Same cap as the Epic listing: the newest 300 keep the response bounded.
-    items.truncate(300);
     items
 }
 
-/// Full-resolution data URL for one Steam screenshot, on demand.
+/// Captures the launcher hotkey wrote for this title.
+fn launcher_shots(app_id: &str, title: &str) -> Vec<GameScreenshotItem> {
+    let app_name = format!("steam::{app_id}");
+    let mut seen = HashSet::new();
+    let mut items = Vec::new();
+    for root in launcher_capture_roots(title, &app_name) {
+        let Ok(entries) = std::fs::read_dir(&root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() || !seen.insert(path.clone()) {
+                continue;
+            }
+            if let Some(item) = capture_item(&path) {
+                items.push(item);
+            }
+        }
+    }
+    items
+}
+
+/// Full-resolution data URL for one Steam or launcher capture, on demand.
 #[tauri::command]
 pub async fn steam_get_screenshot_full_data(
     app_id: String,
@@ -126,12 +170,21 @@ pub async fn steam_get_screenshot_full_data(
 }
 
 fn steam_full_data_for(app_id: &str, file_path: &str) -> Result<String, String> {
-    let Some(root) = steam_screenshots_root(app_id) else {
-        return Err("@t:ss.fileNotFound".to_string());
-    };
-    let path = std::path::PathBuf::from(file_path);
-    // Only the client's own screenshot folder may be read here.
-    if !path.starts_with(&root) {
+    let path = PathBuf::from(file_path);
+    let app_name = format!("steam::{app_id}");
+    // Only the client's own folder or the launcher's per-game captures may be
+    // read here. The client's folder does not need a manifest; the launcher's
+    // title does.
+    let steam_root_allowed =
+        steam_screenshots_root(app_id).is_some_and(|root| path.starts_with(&root));
+    let launcher_allowed = steam_game_title(app_id)
+        .map(|title| {
+            launcher_capture_roots(&title, &app_name)
+                .iter()
+                .any(|root| path.starts_with(root))
+        })
+        .unwrap_or(false);
+    if !steam_root_allowed && !launcher_allowed {
         return Err("@t:ss.fileNotFound".to_string());
     }
     let metadata = std::fs::metadata(&path).map_err(|e| e.to_string())?;

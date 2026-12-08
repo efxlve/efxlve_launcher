@@ -9,7 +9,6 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
@@ -140,16 +139,11 @@ fn emit_status(app: &AppHandle, app_id: &str, running: bool) {
     );
 }
 
-/// Steam app ids the screenshot hotkey and the overlay follow, in start order.
+/// Title and install folder for one running app.
 ///
 /// The registry flag is the only signal every Steam launch produces, whichever
 /// client or shortcut started the game. A title the launcher handed to Steam is
-/// in this list too; its session watcher only hides the client and shuts it
-/// down, so the active-game slot for the hotkey stayed empty without this.
-static PINNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-/// Title and install folder for one running app.
-///
+/// covered too; its session watcher only hides the client and shuts it down.
 /// A missing or unreadable manifest only leaves the hotkey without a target;
 /// the Running badge still updates on its own.
 fn installed_app(app_id: &str) -> Option<(String, PathBuf)> {
@@ -166,70 +160,53 @@ fn installed_app(app_id: &str) -> Option<(String, PathBuf)> {
     ))
 }
 
-/// Makes a running app the game the screenshot hotkey and the overlay attach to.
-fn pin_active_game(app_id: &str) {
-    let already_pinned = {
-        let Ok(mut pinned) = PINNED.lock() else {
-            return;
-        };
-        if pinned.iter().any(|pinned_id| pinned_id == app_id) {
-            true
-        } else {
-            pinned.push(app_id.to_string());
-            false
-        }
-    };
-    if already_pinned {
-        return;
-    }
-    if let Some((title, install)) = installed_app(app_id) {
-        crate::legendary::screenshots::set_active_running_game(
-            &format!("steam::{app_id}"),
-            &title,
-            Some(install),
-            Vec::new(),
-        );
-    }
+/// Apps Steam runs in the background or as a tool. They must never become a
+/// screenshot target or take the panel's game identity away from a real title.
+///
+/// Wallpaper Engine, Lossless Scaling, Soundpad and SteamVR all set the same
+/// `Running` flag a game does.
+fn is_hotkey_utility(app_id: &str) -> bool {
+    matches!(
+        app_id,
+        "431960" // Wallpaper Engine
+            | "993090" // Lossless Scaling
+            | "629520" // Soundpad
+            | "250820" // SteamVR
+    )
 }
 
-/// Clears one app's slot. A second Steam title still open takes it back, so a
-/// game left running in the background does not lose the hotkey for the one in
-/// front.
-fn unpin_active_game(app_id: &str) {
-    let remaining = {
-        let Ok(mut pinned) = PINNED.lock() else {
-            return;
-        };
-        pinned.retain(|pinned_id| pinned_id != app_id);
-        pinned.last().cloned()
-    };
-    let key = format!("steam::{app_id}");
-    let was_active = crate::legendary::screenshots::get_active_running_game()
-        .map(|(active, _)| active == key)
-        .unwrap_or(false);
-    crate::legendary::screenshots::clear_active_running_game(&key);
-    if was_active {
-        if let Some(next_id) = remaining {
-            if let Some((title, install)) = installed_app(&next_id) {
-                crate::legendary::screenshots::set_active_running_game(
-                    &format!("steam::{next_id}"),
-                    &title,
-                    Some(install),
-                    Vec::new(),
-                );
-            }
-        }
+/// Makes a running app a target for the screenshot hotkey and the overlay.
+///
+/// The executable names matter: a game protected by a kernel anti-cheat may
+/// refuse `OpenProcess`, so the PID match falls back to the image name.
+fn observe_steam_game(app_id: &str) {
+    if is_hotkey_utility(app_id) {
+        return;
     }
+    let Some((title, install)) = installed_app(app_id) else {
+        return;
+    };
+    let exes = crate::legendary::transfers::discover_game_executables(&install, None);
+    crate::legendary::screenshots::observe_running_game(
+        &format!("steam::{app_id}"),
+        &title,
+        Some(install),
+        exes,
+    );
+}
+
+fn release_steam_game(app_id: &str) {
+    crate::legendary::screenshots::release_observed_running_game(&format!("steam::{app_id}"));
 }
 
 /// Emits the badge events and moves the hotkey target with them.
 fn announce_running_changes(app: &AppHandle, before: &HashSet<String>, after: &HashSet<String>) {
     for id in after.difference(before) {
-        pin_active_game(id);
+        observe_steam_game(id);
         emit_status(app, id, true);
     }
     for id in before.difference(after) {
-        unpin_active_game(id);
+        release_steam_game(id);
         emit_status(app, id, false);
     }
 }
@@ -317,7 +294,7 @@ fn watch_loop(app: AppHandle, baseline: HashSet<String>) {
     // A game already open when the watcher starts still needs the screenshot
     // hotkey and the overlay; no change event will arrive for it.
     for id in &baseline {
-        pin_active_game(id);
+        observe_steam_game(id);
     }
     #[cfg(windows)]
     {
@@ -331,18 +308,26 @@ fn watch_loop(app: AppHandle, baseline: HashSet<String>) {
     poll_loop(&app, baseline);
 }
 
-/// Starts the Steam running watcher once and returns the ids running right now,
-/// so the UI can seed its state before the first change event arrives.
+/// Starts the running watcher once. Boot calls this so a Steam game that is
+/// already open gets its hotkey target even before the webview loads; the
+/// command below only reuses it.
+pub fn start(app: AppHandle) {
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let baseline = running_app_ids();
+    let handle = app.clone();
+    let _ = thread::Builder::new()
+        .name("steam-running".into())
+        .spawn(move || watch_loop(handle, baseline));
+}
+
+/// Starts the Steam running watcher and returns the ids running right now, so
+/// the UI can seed its state before the first change event arrives.
 #[tauri::command]
 pub fn steam_watch_running(app: AppHandle) -> Vec<String> {
     let current = running_app_ids();
-    if !STARTED.swap(true, Ordering::SeqCst) {
-        let baseline = current.clone();
-        let handle = app.clone();
-        let _ = thread::Builder::new()
-            .name("steam-running".into())
-            .spawn(move || watch_loop(handle, baseline));
-    }
+    start(app);
     let mut ids: Vec<String> = current.into_iter().collect();
     ids.sort();
     ids

@@ -663,7 +663,9 @@ pub fn overlay_show(app: AppHandle) {
     if !allowed {
         return;
     }
-    if let Some((app_name, title)) = crate::legendary::screenshots::get_active_running_game() {
+    if let Some((app_name, title)) = crate::legendary::screenshots::foreground_running_game()
+        .or_else(crate::legendary::screenshots::get_active_running_game)
+    {
         // Prefer the game's own window so the panel lands on its monitor.
         let pids = crate::legendary::screenshots::active_game_pids();
         let mut hwnd = hud::find_game_window(&pids);

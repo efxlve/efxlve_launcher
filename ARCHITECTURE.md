@@ -139,7 +139,8 @@ games that have no stored answer in a quiet background pass
 
 ### 3.4 Hardware-Accelerated Screenshot Hook
 - In-game screenshot capture runs through a dedicated low-priority background thread in `src-tauri/src/legendary/screenshots.rs`.
-- The hotkey follows the active game from any store, including a Steam title the client started; `steam_running.rs` registers it from Steam's own `Running` flag. A black desktop grab (an overlay-plane fullscreen title) is retried through Desktop Duplication before the file is written.
+- The hotkey follows the game that owns the foreground window from any store: `steam_running.rs` registers a Steam launch from the client's `Running` flag, and `game_running.rs` registers a game another store client started. Closing the window hides for any running game so the hotkey survives; a game the launcher itself started is an owned session and also holds an explicit tray quit, while an observed game does not.
+- The Steam game page merges the client's own captures with the launcher's per-game folder, so a hotkey capture appears where the player looks for it. A black desktop grab (an overlay-plane fullscreen title) is retried through Desktop Duplication before the file is written.
 - When no game is running, thread wakeups sleep for 250ms (reducing idle CPU consumption by 92%).
 - Screenshots can be converted to compressed WebP/AVIF asynchronously off the UI thread.
 - Native capture, clips and the Windows HUD are Windows-only. Linux/macOS use a stub that reports the feature as unsupported; the gallery still reads screenshots from disk and the overlay hides the capture tabs.

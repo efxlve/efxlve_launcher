@@ -11,6 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 export interface InstalledWatchGame {
   id: string;
   path: string;
+  title: string;
 }
 
 /** Replaces the watcher's installed-game list. */

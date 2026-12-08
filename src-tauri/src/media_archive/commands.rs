@@ -356,10 +356,8 @@ pub async fn archive_start(
         Some(path) => Some(Xtool::new(path)?),
         None => None,
     };
-    if let Some((running, _)) = crate::legendary::screenshots::get_active_running_game() {
-        if running == app_name {
-            return Err("@t:archive.gameRunning".to_string());
-        }
+    if crate::legendary::screenshots::is_running_game(&app_name) {
+        return Err("@t:archive.gameRunning".to_string());
     }
     let (guard, cancel) = begin(&app_name)?;
     let sink: Arc<dyn ProgressSink> = Arc::new(AppProgressSink { app: app.clone() });
@@ -976,10 +974,8 @@ pub async fn archive_restore(
         None
     };
     let id = manifest.app_name.clone();
-    if let Some((running, _)) = crate::legendary::screenshots::get_active_running_game() {
-        if running == id {
-            return Err("@t:archive.gameRunning".to_string());
-        }
+    if crate::legendary::screenshots::is_running_game(&id) {
+        return Err("@t:archive.gameRunning".to_string());
     }
     let (guard, cancel) = begin(&id)?;
     let sink: Arc<dyn ProgressSink> = Arc::new(AppProgressSink { app: app.clone() });

@@ -349,8 +349,8 @@ fn build_snapshot(app: &AppHandle) -> TaskSnapshot {
     // process whose parent exited), so its tree is added explicitly.
     let active_game = crate::legendary::screenshots::get_active_running_game();
     let mut game_tree: HashSet<u32> = HashSet::new();
-    if active_game.is_some() {
-        for pid in crate::legendary::screenshots::active_game_pids() {
+    if let Some((key, _)) = active_game.as_ref() {
+        for pid in crate::legendary::screenshots::running_game_pids(key) {
             game_tree.insert(pid);
             for child in collect_descendants(pid, &children) {
                 game_tree.insert(child);
@@ -648,7 +648,7 @@ fn end_process(pid: u32, started_at: u64) -> Result<(), String> {
     }
     // A game launched detached still belongs to the game section; only the
     // "Close game" action may end it.
-    for game_pid in crate::legendary::screenshots::active_game_pids() {
+    for game_pid in crate::legendary::screenshots::all_game_pids() {
         if pid == game_pid || is_descendant(&system, pid, game_pid) {
             return Err("@t:task.notEndable".to_string());
         }
@@ -692,7 +692,7 @@ pub async fn task_manager_close_game(app: AppHandle) -> Result<(), String> {
         // Companion launches (Battle.net, Ubisoft, …) have no stop command of
         // their own: kill the tracked tree and let the store watcher finish the
         // session.
-        let mut pids = crate::legendary::screenshots::active_game_pids();
+        let mut pids = crate::legendary::screenshots::running_game_pids(&key);
         if pids.is_empty() {
             return Err("@t:task.noGame".to_string());
         }

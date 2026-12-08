@@ -1359,6 +1359,15 @@ export async function initApp(hooks: {
       }
     );
 
+    listenLater<{ id: string; title: string; message: string }>(
+      "screenshot-error",
+      (event) => {
+        // The shutter already played; without this the player never learns why
+        // no file appeared.
+        if (ssNotifyOn()) toast(localizeMessage(event.payload.message), "err");
+      }
+    );
+
     listenLater<{ appName: string; phase: string; uploaded: number; total: number }>("cloud-sync-progress", (event) => {
       const p = event.payload;
       S.cloudSyncProgress.set(p.appName, { phase: p.phase, uploaded: p.uploaded, total: p.total });

@@ -28,7 +28,9 @@ mod imp {
     use windows::Win32::Graphics::Dxgi::{
         IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource, DXGI_OUTDUPL_FRAME_INFO,
     };
-    use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
+    use windows::Win32::Graphics::Dxgi::Common::{
+        DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC,
+    };
     use windows::Win32::Foundation::HMODULE;
 
     pub struct DxgiCapture {
@@ -37,6 +39,7 @@ mod imp {
         staging: ID3D11Texture2D,
         width: u32,
         height: u32,
+        format: DXGI_FORMAT,
     }
 
     impl DxgiCapture {
@@ -73,6 +76,7 @@ mod imp {
                 let desc = duplication.GetDesc();
                 let width = desc.ModeDesc.Width;
                 let height = desc.ModeDesc.Height;
+                let format = desc.ModeDesc.Format;
                 if width == 0 || height == 0 {
                     return None;
                 }
@@ -104,8 +108,17 @@ mod imp {
                     staging: staging?,
                     width,
                     height,
+                    format,
                 })
             }
+        }
+
+        /// True when the output is 8-bit BGRA, the only format the staging
+        /// texture and the JPEG encode understand. HDR desktop modes hand back
+        /// a wider format; copying it into the BGRA staging texture would fail
+        /// silently and leave a black frame.
+        pub fn is_bgra8(&self) -> bool {
+            self.format == DXGI_FORMAT_B8G8R8A8_UNORM
         }
 
         /// Grabs the newest desktop frame as top-down BGRA. `None` means no new
@@ -122,7 +135,17 @@ mod imp {
                 {
                     return None;
                 }
-                let texture = resource?.cast::<ID3D11Texture2D>().ok()?;
+                // A zero present time is a pointer-only update: the texture is
+                // unchanged and often still the initial black surface.
+                if info.LastPresentTime == 0 {
+                    let _ = self.duplication.ReleaseFrame();
+                    return None;
+                }
+                let Some(texture) = resource.and_then(|resource| resource.cast::<ID3D11Texture2D>().ok())
+                else {
+                    let _ = self.duplication.ReleaseFrame();
+                    return None;
+                };
                 self.context.CopyResource(&self.staging, &texture);
                 let _ = self.duplication.ReleaseFrame();
 
@@ -190,6 +213,9 @@ pub struct DxgiCapture;
 impl DxgiCapture {
     pub fn open() -> Option<DxgiCapture> {
         None
+    }
+    pub fn is_bgra8(&self) -> bool {
+        false
     }
     pub fn frame_jpeg(&mut self, _quality: u8, _target_height: u32) -> Option<(Vec<u8>, u32, u32)> {
         None
