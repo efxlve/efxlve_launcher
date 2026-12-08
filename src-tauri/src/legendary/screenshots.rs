@@ -1711,9 +1711,13 @@ pub async fn epic_get_all_screenshots(
             .filter_map(|candidate| shot_item(&candidate.path))
             .collect();
         // The studio lists the clients' own folders too: those files stay
-        // read-only here exactly as they are on the game page.
+        // read-only here exactly as they are on the game page. Resolving the
+        // roots once keeps `steam_install_path` out of the per-row loop.
+        let client_roots = client_owned_shot_roots();
         for item in &mut results {
-            item.read_only = is_client_owned_shot(Path::new(&item.file_path));
+            item.read_only = client_roots
+                .iter()
+                .any(|root| Path::new(&item.file_path).starts_with(root));
         }
         fill_media_previews(&mut results, &app, scan_id);
         Ok(results)
