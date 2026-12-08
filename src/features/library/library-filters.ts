@@ -79,21 +79,21 @@ export function studioOf(s: EpicSummary): string {
 }
 
 /**
- * Best achievement answer for one library row. A merged row can be an Epic copy
- * while the Steam copy is the one with progress, so the sibling keys answer
- * when the row's own key has nothing.
+ * Every achievement answer for one library row. A merged row can be an Epic copy
+ * while the Steam copy is the one with progress, so sibling keys must be asked
+ * too; a zero on one store must not hide a finished set on another.
  */
-function achievementSummaryFor(s: EpicSummary): EpicAchievementSummary | undefined {
-  let best = achSummaryOf(s.appName);
+function achievementSummariesFor(s: EpicSummary): EpicAchievementSummary[] {
+  const keys = new Set<string>([s.appName]);
   if (!S.separateCopies) {
-    for (const key of storeKeysForTitle(s.title)) {
-      if (key === s.appName) continue;
-      const other = achSummaryOf(key);
-      if (!other) continue;
-      if (!best || (other.progress_known && best.progress_known === false)) best = other;
-    }
+    for (const key of storeKeysForTitle(s.title)) keys.add(key);
   }
-  return best;
+  const out: EpicAchievementSummary[] = [];
+  for (const key of keys) {
+    const ach = achSummaryOf(key);
+    if (ach) out.push(ach);
+  }
+  return out;
 }
 
 /** Facet buckets: the game has a set, has progress on it, or finished it. */
@@ -102,13 +102,20 @@ export function achievementBucketsOf(s: EpicSummary): {
   inProgress: boolean;
   complete: boolean;
 } {
-  const ach = achievementSummaryFor(s);
-  const has = Boolean(ach && (ach.total_achievements > 0 || ach.user_unlocked > 0));
-  const complete = isAchievementSetComplete(ach);
+  const summaries = achievementSummariesFor(s);
+  const has = summaries.some((ach) => ach.total_achievements > 0 || ach.user_unlocked > 0);
+  const complete = summaries.some(isAchievementSetComplete);
   // Metadata alone knows the set size but not the player's progress, so it
   // cannot count as "in progress" until a real answer lands.
   const inProgress =
-    has && !complete && ach?.progress_known !== false && (ach?.user_unlocked ?? 0) > 0;
+    !complete &&
+    summaries.some(
+      (ach) =>
+        !isAchievementSetComplete(ach) &&
+        ach.total_achievements > 0 &&
+        ach.progress_known !== false &&
+        ach.user_unlocked > 0,
+    );
   return { has, inProgress, complete };
 }
 

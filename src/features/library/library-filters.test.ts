@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { rebuildAllGamesMap } from "../../core/selectors";
 import { S } from "../../core/state";
 import type { EpicAchievementSummary, EpicSummary } from "../../epic";
 import { achievementBucketsOf, matchesLibFilters } from "./library-filters";
@@ -38,6 +39,14 @@ beforeEach(() => {
   S.epicAchSummaries = {};
   S.companionAchSummaries = {};
   S.cachedAchSummaries = {};
+  S.epicSummaries = [];
+  S.steamSummaries = [];
+  S.gogSummaries = [];
+  S.companionSummaries = [];
+  S.amazonSummaries = [];
+  S.itchSummaries = [];
+  S.customSummaries = [];
+  rebuildAllGamesMap();
   for (const set of Object.values(S.libFilters)) set.clear();
   S.libFiltersRev = 0;
 });
@@ -98,5 +107,56 @@ describe("library achievement facet", () => {
     S.libFilters.achievements.add("inProgress");
     expect(matchesLibFilters(game("Done"))).toBe(false);
     expect(matchesLibFilters(game("Started"))).toBe(true);
+  });
+
+  it("follows a sibling copy's set in a merged library", () => {
+    S.separateCopies = false;
+    S.epicSummaries = [game("EpicKey", "Shared Game")];
+    S.steamSummaries = [
+      {
+        key: "steam::42",
+        source: "steam",
+        id: "42",
+        title: "Shared Game",
+        developer: "",
+        version: "",
+        installedVersion: null,
+        installed: false,
+        installPath: null,
+        installSize: 0,
+        coverUrl: null,
+        heroUrl: null,
+        description: "",
+        updateAvailable: false,
+        cloudSavesSupported: false,
+        dlcCount: 0,
+      },
+    ];
+    rebuildAllGamesMap();
+    // The Epic copy knows the set but has no progress on it.
+    S.epicAchSummaries.EpicKey = summary({
+      app_name: "EpicKey",
+      total_achievements: 10,
+      user_unlocked: 0,
+    });
+    S.epicAchSummaries["steam::42"] = summary({
+      app_name: "steam::42",
+      total_achievements: 40,
+      user_unlocked: 40,
+    });
+
+    const done = achievementBucketsOf(game("EpicKey", "Shared Game"));
+    expect(done.has).toBe(true);
+    expect(done.complete).toBe(true);
+    expect(done.inProgress).toBe(false);
+
+    S.epicAchSummaries["steam::42"] = summary({
+      app_name: "steam::42",
+      total_achievements: 40,
+      user_unlocked: 20,
+    });
+    const partial = achievementBucketsOf(game("EpicKey", "Shared Game"));
+    expect(partial.complete).toBe(false);
+    expect(partial.inProgress).toBe(true);
   });
 });

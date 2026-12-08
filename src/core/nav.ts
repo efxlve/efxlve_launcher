@@ -211,6 +211,7 @@ export function updatePageHeader(): void {
     const f = S.libFilters;
     const filterCount =
       f.status.size +
+      f.achievements.size +
       f.playtime.size +
       f.size.size +
       f.genres.size +
