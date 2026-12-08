@@ -36,7 +36,9 @@ export function syncInstalledWatch(): void {
   // window gains nothing from that: the next visible tick catches up.
   if (document.hidden) return;
   const list = installedGames();
-  const signature = list.map((g) => `${g.id}\u001f${g.path}`).join("\u001e");
+  // The title travels with the path: a renamed game must reach the watcher too,
+  // or its Running state and its notifications keep the old name.
+  const signature = list.map((g) => `${g.id}\u001f${g.path}\u001f${g.title}`).join("\u001e");
   if (signature === lastSignature) return;
   lastSignature = signature;
   void gameWatchInstalled(list).catch(() => {});
