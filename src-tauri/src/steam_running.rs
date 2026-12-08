@@ -312,7 +312,9 @@ fn watch_loop(app: AppHandle, baseline: HashSet<String>) {
 /// already open gets its hotkey target even before the webview loads; the
 /// command below only reuses it.
 pub fn start(app: AppHandle) {
-    if STARTED.swap(true, Ordering::SeqCst) {
+    // Only Steam's Windows registry flag proves a game is running. Elsewhere this
+    // thread would wake every three seconds to read an always-empty set.
+    if !cfg!(windows) || STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
     let baseline = running_app_ids();
