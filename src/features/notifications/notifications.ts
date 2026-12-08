@@ -654,6 +654,10 @@ async function presentStoreOverlay(panelHtml: string): Promise<void> {
     // must not leave the dropdown invisible behind an embedded page.
     await invoke("show_notif_overlay", payload);
   }
+  // The panel can be closed while the show IPC is still in flight (a fast
+  // second click on the bell). That show lands after the hide and leaves the
+  // native host on screen with the panel closed, so retract it here.
+  if (!S.notifOpen) hideStoreOverlay();
 }
 
 function hideStoreOverlay(): void {

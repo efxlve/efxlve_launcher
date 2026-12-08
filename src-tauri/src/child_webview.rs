@@ -204,6 +204,10 @@ pub fn park(view: &Webview, x: f64, y: f64, width: f64, height: f64) {
 }
 
 /// Parks a child webview off-screen and hides it.
+///
+/// The hide is attempted even when the move fails: a visible child left at its
+/// old rectangle is a click trap, and that is worse than a hidden page at the
+/// wrong offset.
 pub fn park_hidden(view: &Webview, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
@@ -212,9 +216,11 @@ pub fn park_hidden(view: &Webview, x: f64, y: f64, width: f64, height: f64) -> R
     }
     #[cfg(not(target_os = "linux"))]
     {
-        view.set_bounds(rect_of(x, y, width, height, 1.0, 1.0))
-            .map_err(|error| error.to_string())?;
-        view.hide().map_err(|error| error.to_string())
+        let moved = view
+            .set_bounds(rect_of(x, y, width, height, 1.0, 1.0))
+            .map_err(|error| error.to_string());
+        let hidden = view.hide().map_err(|error| error.to_string());
+        moved.and(hidden)
     }
 }
 

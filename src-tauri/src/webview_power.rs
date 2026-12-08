@@ -46,7 +46,14 @@ mod imp {
     /// Hides the controller and asks WebView2 to suspend the renderer. The
     /// dispatch is queued on the webview's thread; a `true` result means the
     /// request was sent, not that the suspension already finished.
+    ///
+    /// The container window is hidden first. `SetIsVisible(false)` only hides
+    /// the WebView2 controller: the Win32 child around it stays visible, keeps
+    /// hit-testing and swallows every click inside its rectangle. A suspended
+    /// page left at its old bounds therefore becomes an invisible dead zone
+    /// over the shell.
     pub fn suspend(view: &tauri::Webview) -> bool {
+        let _ = view.hide();
         let result = view.with_webview(move |platform| {
             let controller = platform.controller();
             if let Err(error) = unsafe { controller.SetIsVisible(false) } {
@@ -137,6 +144,10 @@ mod imp {
     }
 
     /// Resumes a suspended renderer and makes the controller visible again.
+    ///
+    /// `suspend` hid the container along with the controller, so the window is
+    /// shown again here; a caller that also places the page does not depend on
+    /// this order.
     pub fn resume(view: &tauri::Webview) -> bool {
         let result = view.with_webview(move |platform| {
             let controller = platform.controller();
@@ -166,6 +177,9 @@ mod imp {
         if let Err(error) = &result {
             eprintln!("[webview-power] resume bridge failed: {error}");
         }
+        // Show even when the dispatch above was rejected: a hidden container
+        // over a live page is a blank hole in the window.
+        let _ = view.show();
         result.is_ok()
     }
 }

@@ -21,155 +21,72 @@ pub fn raise_if_open(window: &tauri::Window) {
     if !OVERLAY_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
-    let Some(rect) = OVERLAY_RECT.lock().ok().map(|slot| *slot) else {
+    let Some(webview) = window.get_webview(LABEL) else {
         return;
     };
-    raise_child_covering(window, rect.0, rect.1, rect.2, rect.3);
+    raise_host(&webview);
 }
 
 /// Re-raises the dropdown after another child changed its own bounds. `show`
 /// and `set_bounds` can lift that child above the dropdown, and WebView2 may
 /// apply the new z-order a beat later, so the raise is repeated once.
 pub fn raise_if_open_soon(window: &tauri::Window) {
-    if !OVERLAY_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
     raise_if_open(window);
+    raise_soon(window, [140, 420]);
+}
+
+/// Delayed raises for a dropdown that has just been placed. Every pass asks
+/// `raise_if_open` again, so a panel that was closed in the meantime is never
+/// brought back to the front.
+fn raise_soon(window: &tauri::Window, delays: [u64; 2]) {
     let host = window.clone();
     tauri::async_runtime::spawn(async move {
-        for delay in [140u64, 420] {
+        for delay in delays {
             tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
             raise_if_open(&host);
         }
     });
 }
 
-/// WebView2 child controllers have no Tauri hwnd. The dropdown is the direct
-/// child whose client rect matches the panel, and that window is moved to the
-/// top of the sibling z-order so the store cannot cover it.
-fn raise_child_covering(host: &tauri::Window, x: f64, y: f64, width: f64, height: f64) {
+/// Raises the dropdown's native host above its sibling child webviews.
+///
+/// The host is the WebView2 controller's own parent window, so no rectangle has
+/// to be guessed. `SWP_SHOWWINDOW` is deliberately absent: showing a host whose
+/// controller is hidden leaves an empty, transparent WebView2 window on top of
+/// the shell, and that window still swallows every click inside its rectangle.
+fn raise_host(webview: &tauri::Webview) {
     #[cfg(windows)]
     {
-        let Ok(parent) = host.hwnd() else {
-            return;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
         };
-        let scale = host.scale_factor().unwrap_or(1.0);
-        let mut hit = ChildHit {
-            parent: parent.0,
-            x: (x * scale).round() as i32,
-            y: (y * scale).round() as i32,
-            w: (width * scale).round() as i32,
-            h: (height * scale).round() as i32,
-            found: core::ptr::null_mut(),
-        };
-        unsafe {
-            EnumChildWindows(parent.0, Some(on_child), &mut hit as *mut ChildHit as isize);
-            if hit.found.is_null() {
+        let _ = webview.with_webview(|platform| {
+            let mut host = HWND::default();
+            if unsafe { platform.controller().ParentWindow(&mut host) }.is_err() || host.0.is_null() {
                 return;
             }
-            let _ = SetWindowPos(
-                hit.found,
-                core::ptr::null_mut(),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
-            );
-        }
+            let _ = unsafe {
+                SetWindowPos(
+                    host,
+                    Some(HWND_TOP),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                )
+            };
+        });
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = (x, y, width, height);
-        if let Some(webview) = host.get_webview(LABEL) {
-            crate::child_webview::raise(&webview);
-        }
+        crate::child_webview::raise(webview);
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {
-        let _ = (host, x, y, width, height);
+        let _ = webview;
     }
-}
-
-#[cfg(windows)]
-struct ChildHit {
-    parent: *mut core::ffi::c_void,
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-    found: *mut core::ffi::c_void,
-}
-
-#[cfg(windows)]
-#[repr(C)]
-struct WinRect {
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
-}
-
-#[cfg(windows)]
-#[repr(C)]
-struct WinPoint {
-    x: i32,
-    y: i32,
-}
-
-#[cfg(windows)]
-const SWP_NOSIZE: u32 = 0x0001;
-#[cfg(windows)]
-const SWP_NOMOVE: u32 = 0x0002;
-#[cfg(windows)]
-const SWP_NOACTIVATE: u32 = 0x0010;
-#[cfg(windows)]
-const SWP_SHOWWINDOW: u32 = 0x0040;
-
-#[cfg(windows)]
-#[link(name = "user32")]
-extern "system" {
-    fn EnumChildWindows(
-        parent: *mut core::ffi::c_void,
-        callback: Option<unsafe extern "system" fn(*mut core::ffi::c_void, isize) -> i32>,
-        param: isize,
-    ) -> i32;
-    fn GetParent(hwnd: *mut core::ffi::c_void) -> *mut core::ffi::c_void;
-    fn GetWindowRect(hwnd: *mut core::ffi::c_void, rect: *mut WinRect) -> i32;
-    fn ScreenToClient(hwnd: *mut core::ffi::c_void, point: *mut WinPoint) -> i32;
-    fn SetWindowPos(
-        hwnd: *mut core::ffi::c_void,
-        insert_after: *mut core::ffi::c_void,
-        x: i32,
-        y: i32,
-        cx: i32,
-        cy: i32,
-        flags: u32,
-    ) -> i32;
-}
-
-#[cfg(windows)]
-unsafe extern "system" fn on_child(hwnd: *mut core::ffi::c_void, param: isize) -> i32 {
-    let hit = &mut *(param as *mut ChildHit);
-    if GetParent(hwnd) != hit.parent {
-        return 1;
-    }
-    let mut rect = WinRect { left: 0, top: 0, right: 0, bottom: 0 };
-    if GetWindowRect(hwnd, &mut rect) == 0 {
-        return 1;
-    }
-    let mut origin = WinPoint { x: rect.left, y: rect.top };
-    if ScreenToClient(hit.parent, &mut origin) == 0 {
-        return 1;
-    }
-    let width = rect.right - rect.left;
-    let height = rect.bottom - rect.top;
-    let near = |a: i32, b: i32| (a - b).abs() <= 8;
-    if near(origin.x, hit.x) && near(origin.y, hit.y) && near(width, hit.w) && near(height, hit.h) {
-        hit.found = hwnd;
-        return 0;
-    }
-    1
 }
 
 /// `act` and `id` from a dropdown click (`https://efxlve.local/act?...`).
@@ -377,23 +294,22 @@ fn arm_embedded_clicks(window: &tauri::Window, armed: bool) {
     }
 }
 
-/// Re-runs the covering match once the fresh bounds have landed: on the first
-/// placement the child still reports its old rect, so the immediate match can
-/// miss and the panel stays below the storefront/Spotify child.
-fn raise_covering_soon(window: &tauri::Window, x: f64, y: f64, width: f64, height: f64) {
-    let host = window.clone();
-    tauri::async_runtime::spawn(async move {
-        for delay in [180u64, 520] {
-            tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
-            raise_child_covering(&host, x, y, width, height);
-        }
-    });
-}
-
 /// Sizes the host, waits a beat, then shows it: a visible child paints at its
 /// previous bounds for a frame (the "opens small, then jumps" flash). Callers
 /// hide the host first. Also re-raises it above the storefront/Spotify siblings.
-async fn present_overlay(webview: &tauri::Webview, window: &tauri::Window, x: f64, y: f64, width: f64, height: f64) {
+///
+/// The epoch is the one read by `show_notif_overlay`: a close that lands during
+/// the wait must win, and the panel must not be shown again for a document the
+/// person has already dismissed.
+async fn present_overlay(
+    webview: &tauri::Webview,
+    window: &tauri::Window,
+    epoch: u64,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) {
     let width = width.max(160.0);
     let height = height.max(72.0);
     if let Ok(mut slot) = OVERLAY_RECT.lock() {
@@ -401,9 +317,12 @@ async fn present_overlay(webview: &tauri::Webview, window: &tauri::Window, x: f6
     }
     let _ = crate::child_webview::place(webview, x, y, width, height);
     tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    if OVERLAY_EPOCH.load(std::sync::atomic::Ordering::Relaxed) != epoch {
+        return;
+    }
     let _ = crate::child_webview::show(webview);
-    raise_child_covering(window, x, y, width, height);
-    raise_covering_soon(window, x, y, width, height);
+    raise_host(webview);
+    raise_soon(window, [180, 520]);
 }
 
 /// Opens the dropdown above the store. `html` is the `.notif-panel` markup.
@@ -432,7 +351,7 @@ pub async fn show_notif_overlay(
         OVERLAY_OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
         let _ = crate::child_webview::hide(&webview);
         publish_document(&webview, &document);
-        present_overlay(&webview, &window, x, y, width, height).await;
+        present_overlay(&webview, &window, epoch, x, y, width, height).await;
         arm_embedded_clicks(&window, true);
         return Ok(());
     }
@@ -487,7 +406,7 @@ pub async fn show_notif_overlay(
     let _ = crate::child_webview::hide(&webview);
     publish_document(&webview, &document);
     if let Some(host) = app.get_window("main") {
-        present_overlay(&webview, &host, x, y, clamped_w, clamped_h).await;
+        present_overlay(&webview, &host, epoch, x, y, clamped_w, clamped_h).await;
         arm_embedded_clicks(&host, true);
     }
     let again = webview.clone();
@@ -524,7 +443,7 @@ pub fn move_notif_overlay(
         *slot = (x, y, width, height);
     }
     let _ = crate::child_webview::show_at(&webview, x, y, width, height);
-    raise_child_covering(&window, x, y, width, height);
+    raise_host(&webview);
     Ok(())
 }
 
