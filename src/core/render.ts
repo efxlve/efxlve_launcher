@@ -6,6 +6,7 @@
  * request a re-render without importing `main.ts` (which would create a cycle).
  */
 
+import { S } from "./state";
 import type { DrawerTab, NotifKind } from "./types";
 
 let renderImpl: () => void = () => {};
@@ -57,7 +58,9 @@ export function openEpicModal(
   initialTab?: DrawerTab,
 ): void {
   if (isInitialOpen) {
-    navHistoryPushImpl?.({ view: "library", appName });
+    // The drawer floats over the page it was opened from. The history entry
+    // keeps that page so navigating back can restore it under the drawer.
+    navHistoryPushImpl?.({ view: S.view, appName });
   }
   openEpicModalImpl(appName, isInitialOpen, animateTabContent, initialTab);
 }

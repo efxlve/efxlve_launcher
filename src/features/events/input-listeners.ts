@@ -14,12 +14,12 @@ import { syncCaseCustomStoreColors } from "../library/case-colors";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { cancelFinishCountdown, setDownloadFinishAction } from "../downloads/finish-action";
 import { epicSetDownloadLimit } from "../../epic-commands";
-import { closeModal, collectionRoot, manageRoot, modalRoot, playtimeRoot, viewEl } from "../../core/dom";
+import { collectionRoot, manageRoot, modalRoot, playtimeRoot, viewEl } from "../../core/dom";
 import { cancelChoice, cancelConfirm } from "../../core/confirm-dialog";
 import { answerPassword, cancelPassword } from "../../core/password-dialog";
 import { answerText, cancelText } from "../../core/text-dialog";
 import { cancelRestorePreview } from "../cloud-backup/restore-preview-dialog";
-import { navGoBack, navGoForward } from "../../core/nav";
+import { closeGamePage, navGoBack, navGoForward } from "../../core/nav";
 import { openEpicModal, render } from "../../core/render";
 import { refreshSteamInstalled } from "../library/steam-library";
 import { applyUiScale } from "../../core/game-status";
@@ -488,7 +488,7 @@ document.addEventListener("keydown", (e) => {
     // The achievements detail no longer has its own dismissal level: Escape
     // closes the game page, as it does on every other tab.
     const hadModal = Boolean(modalRoot.firstElementChild);
-    closeModal();
+    closeGamePage();
     // Escape at the root of the classic couch shell is a second exit route for
     // keyboard users; an open page must consume the press first.
     if (!hadModal && S.isFullscreen) void setFullscreenMode(false);

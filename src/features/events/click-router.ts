@@ -61,7 +61,7 @@ import {
 import { isOffline } from "../../core/offline";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { applyWinbarAppIcon } from "../../core/app-icon";
-import { closeModal, viewEl } from "../../core/dom";
+import { viewEl } from "../../core/dom";
 import { answerChoice, answerConfirm, askConfirm } from "../../core/confirm-dialog";
 import { answerPassword, cancelPassword } from "../../core/password-dialog";
 import { answerText, cancelText } from "../../core/text-dialog";
@@ -74,9 +74,9 @@ import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-action
 import { toggleFav } from "../../core/game-view";
 import {
   clearDiscordUnread,
+  closeGamePage,
   navGoBack,
   pushNavHistory,
-  updateNavHistoryUi,
   updateOfflineModeUi,
   updatePageHeader,
 } from "../../core/nav";
@@ -501,12 +501,11 @@ document.addEventListener("click", (e) => {
   // Global Navigation & Modal Controls
   if (act === "close") {
     if (targetEl === t || t.matches(".hub-back-btn, .drawer-close, .mclose") || targetEl.closest(".hub-back-btn, .drawer-close, .mclose")) {
-      closeModal();
+      closeGamePage();
     }
   } else if (act === "page-back") {
     if (S.currentModalAppName) {
-      closeModal();
-      updateNavHistoryUi();
+      closeGamePage();
     } else {
       navGoBack();
     }

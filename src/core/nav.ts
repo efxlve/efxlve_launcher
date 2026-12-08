@@ -8,7 +8,7 @@
 
 import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
-import { dlBadge, syncSidebarGameActive } from "./dom";
+import { closeModal, dlBadge, syncSidebarGameActive } from "./dom";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
 import { canonicalGameTitle, compareLibraryRecent, displayTitleOf, rawOf, totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
@@ -503,13 +503,30 @@ export function navGoForward(): void {
   applyNavHistory(navHistory[navHistoryIdx]);
 }
 
+/**
+ * Close the open game page and step its history entry back. Leaving the page
+ * by hand used to keep the entry at the cursor, so the next back reopened a
+ * page the player had just closed.
+ */
+export function closeGamePage(): void {
+  const current = navHistory[navHistoryIdx];
+  if (S.currentModalAppName && current?.appName === S.currentModalAppName && navHistoryIdx > 0) {
+    navHistoryIdx--;
+  }
+  closeModal();
+  updateNavHistoryUi();
+}
+
 function applyNavHistory(item: NavHistoryItem): void {
   isNavigatingHistory = true;
   try {
     if (item.appName) {
+      // A game page is a drawer over a page. Paint that page first: closing the
+      // drawer must reveal it instead of whichever view the back step came from.
       if (item.view !== S.view) {
         setView(item.view);
       }
+      render();
       openEpicModal(item.appName, false);
     } else {
       closeAllModals();
