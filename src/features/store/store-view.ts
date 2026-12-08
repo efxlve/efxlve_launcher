@@ -209,11 +209,16 @@ export function releaseStoreOverlay(reason: string): void {
       return;
     }
     const restore = S.view === "store" && S.storeShown;
+    // A storefront opened while a cover was up is parked by Rust and reports
+    // "pending", so nothing is on screen when that cover closes. Reopening it is
+    // the only way back: the child would stay parked behind the loading screen.
+    const reopen = S.view === "store" && !S.storeShown;
     const rect = restore ? storeRect() : { x: 0, y: 0, width: 100, height: 100, bottom: 0 };
     void invoke("set_store_palette_hold", { hold: false, restore, ...rect })
       .catch(() => undefined)
       .finally(() => {
         storeRestoreInFlight = false;
+        if (reopen) void openStoreUrl(S.lastStoreUrl, S.storeMode);
       });
   }, 0);
 }

@@ -16,7 +16,8 @@ import { hasConnection } from "./offline";
 import { HAS_NATIVE_CAPTURE } from "./platform";
 import { cachedSteamCover } from "./steam-art-cache";
 import { currentProfileName, globalAvatar, S } from "./state";
-import type { EpicFilter, SettingsSection, View } from "./types";
+import type { View } from "./types";
+import { closeNavDrawer, pushNavEntry, type NavHistoryItem } from "./nav-history";
 import { esc } from "./utils";
 import { icon } from "./icons";
 import { t } from "../i18n";
@@ -438,14 +439,6 @@ export function updateChrome(): void {
 /* Navigation History Stack (Back / Forward)                          */
 /* ------------------------------------------------------------------ */
 
-export interface NavHistoryItem {
-  view: View;
-  appName?: string | null;
-  collectionId?: string | null;
-  filter?: EpicFilter;
-  settingsSection?: SettingsSection | null;
-}
-
 let navHistory: NavHistoryItem[] = [{ view: "library" }];
 let navHistoryIdx = 0;
 let isNavigatingHistory = false;
@@ -463,27 +456,10 @@ export function canNavForward(): boolean {
 /** Push a new state into the navigation history. */
 export function pushNavHistory(item: NavHistoryItem): void {
   if (isNavigatingHistory) return;
-  const current = navHistory[navHistoryIdx];
-  if (
-    current &&
-    current.view === item.view &&
-    (current.appName || null) === (item.appName || null) &&
-    (current.collectionId ?? null) === (item.collectionId ?? null) &&
-    (current.filter ?? null) === (item.filter ?? null) &&
-    (current.settingsSection ?? null) === (item.settingsSection ?? null)
-  ) {
-    return;
-  }
-  // Discard future history
-  navHistory = navHistory.slice(0, navHistoryIdx + 1);
-  navHistory.push({
-    view: item.view,
-    appName: item.appName || null,
-    collectionId: item.collectionId ?? null,
-    filter: item.filter,
-    settingsSection: item.settingsSection ?? null,
-  });
-  navHistoryIdx = navHistory.length - 1;
+  const next = pushNavEntry({ entries: navHistory, index: navHistoryIdx }, item);
+  if (!next) return;
+  navHistory = next.entries;
+  navHistoryIdx = next.index;
   updateNavHistoryUi();
 }
 
@@ -504,15 +480,16 @@ export function navGoForward(): void {
 }
 
 /**
- * Close the open game page and step its history entry back. Leaving the page
- * by hand used to keep the entry at the cursor, so the next back reopened a
- * page the player had just closed.
+ * Close the open game page and leave the cursor on the page it covered.
+ *
+ * Stepping back one entry left the cursor on a game page that is no longer on
+ * screen, so the next Back did nothing and the next Forward reopened a page the
+ * player had just closed. The stack decides where the cursor lands.
  */
 export function closeGamePage(): void {
-  const current = navHistory[navHistoryIdx];
-  if (S.currentModalAppName && current?.appName === S.currentModalAppName && navHistoryIdx > 0) {
-    navHistoryIdx--;
-  }
+  const stack = closeNavDrawer({ entries: navHistory, index: navHistoryIdx });
+  navHistory = stack.entries;
+  navHistoryIdx = stack.index;
   closeModal();
   updateNavHistoryUi();
 }
@@ -523,10 +500,17 @@ function applyNavHistory(item: NavHistoryItem): void {
     if (item.appName) {
       // A game page is a drawer over a page. Paint that page first: closing the
       // drawer must reveal it instead of whichever view the back step came from.
-      if (item.view !== S.view) {
-        setView(item.view);
+      if (item.view === "store") {
+        // The storefront is a native child: only openStoreUrl puts it back on
+        // screen. A bare setView would leave the loading placeholder over a
+        // parked child, which is what the page revealed when the drawer closed.
+        void openStoreUrl(S.lastStoreUrl, S.storeMode);
+      } else {
+        if (item.view !== S.view) {
+          setView(item.view);
+        }
+        render();
       }
-      render();
       openEpicModal(item.appName, false);
     } else {
       closeAllModals();

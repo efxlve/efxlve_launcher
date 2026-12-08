@@ -20,8 +20,8 @@ import { syncAchievementCardTheme } from "./core/achievement-card-theme";
 import { achievementGetNotificationOptions } from "./steam";
 import { applyReduceEffects } from "./core/effects";
 import { S } from "./core/state";
-import { closeModal, modalRoot, playtimeRoot, selectiveRoot, viewEl } from "./core/dom";
-import { updateChrome, updateNavHistoryUi, updateOfflineModeUi } from "./core/nav";
+import { closeModal, playtimeRoot, selectiveRoot, viewEl } from "./core/dom";
+import { closeGamePage, updateChrome, updateNavHistoryUi, updateOfflineModeUi } from "./core/nav";
 import { watchConnection } from "./core/offline";
 import type { View } from "./core/types";
 import { closeCollectionModal } from "./features/collections/collections-view";
@@ -189,6 +189,11 @@ function render(): void {
     rememberViewHtml(null);
     viewEl.classList.add("view-enter");
     viewEl.scrollTop = 0;
+    // A game page belongs to the page it was opened from, so a page change
+    // closes it and lands the history cursor on that page. A repaint of the same
+    // page must not: the settings, profile and download loaders repaint on every
+    // data arrival, which used to close an open game page underneath the reader.
+    if (S.currentModalAppName) closeGamePage();
     // Cards and dropdowns do not survive a page change: on the storefront and
     // Spotify pages their child host would paint over them.
     closeNotifPanel();
@@ -208,9 +213,6 @@ function render(): void {
     renderNotificationPanel();
     presenceSync();
     return;
-  }
-  if (S.view !== "library" && modalRoot.innerHTML.trim()) {
-    closeModal();
   }
   // Data arrivals on the library patch the rendered cards in place; a full
   // innerHTML rebuild would re-decode every cover. Falls back when the result
