@@ -37,8 +37,12 @@ pub fn raise_if_open_soon(window: &tauri::Window) {
 
 /// Delayed raises for a dropdown that has just been placed. Every pass asks
 /// `raise_if_open` again, so a panel that was closed in the meantime is never
-/// brought back to the front.
+/// brought back to the front. A closed panel must not spawn the task at all:
+/// every store and Spotify placement calls this.
 fn raise_soon(window: &tauri::Window, delays: [u64; 2]) {
+    if !OVERLAY_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
     let host = window.clone();
     tauri::async_runtime::spawn(async move {
         for delay in delays {
