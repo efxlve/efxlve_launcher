@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "تعذر تحليل استجابة GraphQL: {a1}",
   "ss.noResolution": "تعذر اكتشاف دقة الشاشة",
   "ss.captureFailedNative": "تعذر التقاط لقطة الشاشة (محلي: {a1})",
+  "ss.captureFailedBlackFrame": "تعذّر التقاط لقطة الشاشة: أعادت الشاشة صورة سوداء.",
   "ss.fileReadFailed": "تعذر قراءة ملف لقطة الشاشة",
   "ss.originalNotFound": "لم يُعثر على ملف لقطة الشاشة الأصلي",
   "ss.base64Failed": "خطأ في فك ترميز Base64: {a1}",

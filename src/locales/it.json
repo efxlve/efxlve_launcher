@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "Impossibile analizzare la risposta GraphQL: {a1}",
   "ss.noResolution": "Impossibile rilevare la risoluzione dello schermo",
   "ss.captureFailedNative": "Impossibile catturare la schermata (nativo: {a1})",
+  "ss.captureFailedBlackFrame": "Impossibile acquisire lo screenshot: lo schermo ha restituito un'immagine nera.",
   "ss.fileReadFailed": "Impossibile leggere il file della schermata",
   "ss.originalNotFound": "File originale della schermata non trovato",
   "ss.base64Failed": "Errore di decodifica Base64: {a1}",

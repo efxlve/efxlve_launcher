@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "Nie udało się przetworzyć odpowiedzi GraphQL: {a1}",
   "ss.noResolution": "Nie udało się wykryć rozdzielczości ekranu",
   "ss.captureFailedNative": "Nie udało się wykonać zrzutu ekranu (natywnie: {a1})",
+  "ss.captureFailedBlackFrame": "Nie udało się przechwycić ekranu: ekran zwrócił czarny obraz.",
   "ss.fileReadFailed": "Nie udało się odczytać pliku zrzutu ekranu",
   "ss.originalNotFound": "Nie znaleziono oryginalnego pliku zrzutu ekranu",
   "ss.base64Failed": "Błąd dekodowania Base64: {a1}",

@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "Impossible d'analyser la réponse GraphQL : {a1}",
   "ss.noResolution": "Résolution d'écran indétectable",
   "ss.captureFailedNative": "Impossible de prendre la capture (natif : {a1})",
+  "ss.captureFailedBlackFrame": "Impossible de capturer l'écran : l'image renvoyée est noire.",
   "ss.fileReadFailed": "Impossible de lire le fichier de capture",
   "ss.originalNotFound": "Fichier de capture d'origine introuvable",
   "ss.base64Failed": "Erreur de décodage Base64 : {a1}",

@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "GraphQL の応答を解析できませんでした: {a1}",
   "ss.noResolution": "画面解像度を検出できませんでした",
   "ss.captureFailedNative": "スクリーンショットを撮影できませんでした（ネイティブ: {a1}）",
+  "ss.captureFailedBlackFrame": "スクリーンショットを撮影できませんでした: 画面から黒い画像が返されました。",
   "ss.fileReadFailed": "スクリーンショットファイルを読み取れませんでした",
   "ss.originalNotFound": "元のスクリーンショットファイルが見つかりません",
   "ss.base64Failed": "Base64 のデコードエラー: {a1}",

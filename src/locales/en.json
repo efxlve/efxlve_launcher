@@ -1407,6 +1407,7 @@
   "profile.graphqlParseFailed": "Could not parse the GraphQL response: {a1}",
   "ss.noResolution": "Screen resolution could not be detected",
   "ss.captureFailedNative": "Screenshot could not be captured (native: {a1})",
+  "ss.captureFailedBlackFrame": "Screenshot could not be captured: the screen returned a black image.",
   "ss.fileReadFailed": "Screenshot file could not be read",
   "ss.originalNotFound": "Original screenshot file not found",
   "ss.base64Failed": "Base64 decode error: {a1}",

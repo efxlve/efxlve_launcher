@@ -1407,6 +1407,7 @@
   "profile.graphqlParseFailed": "GraphQL cevabı çözümlenemedi: {a1}",
   "ss.noResolution": "Ekran çözünürlüğü tespit edilemedi",
   "ss.captureFailedNative": "Ekran görüntüsü alınamadı (yerel: {a1})",
+  "ss.captureFailedBlackFrame": "Ekran görüntüsü alınamadı: ekran siyah bir görüntü döndürdü.",
   "ss.fileReadFailed": "Ekran görüntüsü dosyası okunamadı",
   "ss.originalNotFound": "Orijinal ekran görüntüsü dosyası bulunamadı",
   "ss.base64Failed": "Base64 çözme hatası: {a1}",

@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "無法剖析 GraphQL 回應：{a1}",
   "ss.noResolution": "無法偵測螢幕解析度",
   "ss.captureFailedNative": "無法截圖（原生：{a1}）",
+  "ss.captureFailedBlackFrame": "無法擷取螢幕截圖：螢幕傳回了黑色影像。",
   "ss.fileReadFailed": "無法讀取螢幕截圖檔案",
   "ss.originalNotFound": "找不到原始螢幕截圖檔案",
   "ss.base64Failed": "Base64 解碼錯誤：{a1}",

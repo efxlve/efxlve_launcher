@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "แยกวิเคราะห์การตอบกลับ GraphQL ไม่ได้: {a1}",
   "ss.noResolution": "ตรวจความละเอียดหน้าจอไม่ได้",
   "ss.captureFailedNative": "ถ่ายภาพหน้าจอไม่ได้ (ระบบ: {a1})",
+  "ss.captureFailedBlackFrame": "จับภาพหน้าจอไม่สำเร็จ: หน้าจอส่งภาพสีดำกลับมา",
   "ss.fileReadFailed": "อ่านไฟล์ภาพหน้าจอไม่ได้",
   "ss.originalNotFound": "ไม่พบไฟล์ภาพหน้าจอต้นฉบับ",
   "ss.base64Failed": "ข้อผิดพลาดถอดรหัส Base64: {a1}",

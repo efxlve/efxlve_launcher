@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "无法解析 GraphQL 响应：{a1}",
   "ss.noResolution": "无法检测屏幕分辨率",
   "ss.captureFailedNative": "无法截图（原生：{a1}）",
+  "ss.captureFailedBlackFrame": "无法截取屏幕截图：屏幕返回了黑色图像。",
   "ss.fileReadFailed": "无法读取截图文件",
   "ss.originalNotFound": "未找到原始截图文件",
   "ss.base64Failed": "Base64 解码错误：{a1}",

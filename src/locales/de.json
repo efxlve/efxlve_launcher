@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "GraphQL-Antwort konnte nicht gelesen werden: {a1}",
   "ss.noResolution": "Bildschirmauflösung konnte nicht erkannt werden",
   "ss.captureFailedNative": "Screenshot konnte nicht aufgenommen werden (nativ: {a1})",
+  "ss.captureFailedBlackFrame": "Screenshot konnte nicht aufgenommen werden: Der Bildschirm lieferte ein schwarzes Bild.",
   "ss.fileReadFailed": "Screenshot-Datei konnte nicht gelesen werden",
   "ss.originalNotFound": "Original-Screenshot nicht gefunden",
   "ss.base64Failed": "Base64-Decodierungsfehler: {a1}",

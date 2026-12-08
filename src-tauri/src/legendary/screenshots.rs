@@ -1871,11 +1871,9 @@ fn capture_screen_to_game_folder(
     {
         // The desktop DC handed back an empty frame and the GPU fallback could
         // not replace it. PowerShell reads the same DC, so it would only write a
-        // black PNG.
-        return Err(format!(
-            "@t:ss.captureFailedNative\u{1f}{}",
-            win_capture::BLACK_FRAME_ERROR
-        ));
+        // black PNG. The player sees a translated sentence, not the internal
+        // "black frame" marker.
+        return Err("@t:ss.captureFailedBlackFrame".to_string());
     }
 
     #[cfg(windows)]

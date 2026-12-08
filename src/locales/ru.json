@@ -1323,6 +1323,7 @@
   "profile.graphqlParseFailed": "Не удалось разобрать ответ GraphQL: {a1}",
   "ss.noResolution": "Не удалось определить разрешение экрана",
   "ss.captureFailedNative": "Не удалось сделать скриншот (нативно: {a1})",
+  "ss.captureFailedBlackFrame": "Не удалось сделать снимок экрана: получено чёрное изображение.",
   "ss.fileReadFailed": "Не удалось прочитать файл скриншота",
   "ss.originalNotFound": "Исходный файл скриншота не найден",
   "ss.base64Failed": "Ошибка декодирования Base64: {a1}",

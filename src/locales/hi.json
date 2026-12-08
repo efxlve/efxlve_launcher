@@ -1407,6 +1407,7 @@
   "profile.graphqlParseFailed": "GraphQL प्रतिक्रिया पार्स नहीं की जा सकी: {a1}",
   "ss.noResolution": "स्क्रीन रिज़ॉल्यूशन का पता नहीं लगाया जा सका",
   "ss.captureFailedNative": "स्क्रीनशॉट नहीं लिया जा सका (नेटिव: {a1})",
+  "ss.captureFailedBlackFrame": "स्क्रीनशॉट नहीं लिया जा सका: स्क्रीन ने काली छवि लौटाई।",
   "ss.fileReadFailed": "स्क्रीनशॉट फ़ाइल नहीं पढ़ी जा सकी",
   "ss.originalNotFound": "मूल स्क्रीनशॉट फ़ाइल नहीं मिली",
   "ss.base64Failed": "Base64 डिकोड त्रुटि: {a1}",
