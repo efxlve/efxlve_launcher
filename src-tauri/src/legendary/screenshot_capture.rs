@@ -250,6 +250,96 @@ pub fn capture_screen_native(target_file: &Path) -> Result<(), String> {
         .map_err(|_| "Worker thread panicked".to_string())?
 }
 
+/// True for a grab the desktop DC handed back empty.
+///
+/// An exclusive-fullscreen game is presented through a hardware overlay plane
+/// the desktop DC does not contain, so `BitBlt` returns the black backbuffer
+/// instead. Sampling a grid spots that without reading a 4K frame twice; a
+/// genuinely dark scene still has some pixel above the threshold.
+unsafe fn frame_is_black(bits: *const u8, width: i32, height: i32) -> bool {
+    if bits.is_null() || width <= 0 || height <= 0 {
+        return false;
+    }
+    let stride = width as usize * 4;
+    let step_x = (width as usize / 32).max(1);
+    let step_y = (height as usize / 18).max(1);
+    let mut y = 0usize;
+    while y < height as usize {
+        let row = bits.add(y * stride);
+        let mut x = 0usize;
+        while x < width as usize {
+            // BGRA; the alpha byte BitBlt writes is undefined.
+            if *row.add(x * 4) > 8 || *row.add(x * 4 + 1) > 8 || *row.add(x * 4 + 2) > 8 {
+                return false;
+            }
+            x += step_x;
+        }
+        y += step_y;
+    }
+    true
+}
+
+/// Writes one top-down BGRA frame as PNG through GDI+.
+fn save_bgra_png(bgra: &[u8], width: u32, height: u32, target: &Path) -> Result<(), String> {
+    if width == 0 || height == 0 || bgra.len() < width as usize * height as usize * 4 {
+        return Err("empty frame".to_string());
+    }
+    ensure_gdiplus()?;
+    unsafe {
+        // The bitmap wraps the frame directly; the alpha byte is ignored by
+        // the RGB format, exactly as in the clip recorder.
+        let mut image: *mut c_void = std::ptr::null_mut();
+        let status = GdipCreateBitmapFromScan0(
+            width as i32,
+            height as i32,
+            (width * 4) as i32,
+            PIXEL_FORMAT_32BPP_RGB,
+            bgra.as_ptr(),
+            &mut image,
+        );
+        if status != 0 || image.is_null() {
+            return Err(format!(
+                "GdipCreateBitmapFromScan0 failed (status: {status})"
+            ));
+        }
+        let wide_path: Vec<u16> = target
+            .to_string_lossy()
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let save_status =
+            GdipSaveImageToFile(image, wide_path.as_ptr(), &CLSID_PNG, std::ptr::null());
+        GdipDisposeImage(image);
+        if save_status != 0 {
+            return Err(format!(
+                "GdipSaveImageToFile failed (status: {save_status})"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Grabs one frame from the GPU output instead of the desktop DC.
+///
+/// Desktop Duplication sees the composed image, including the hardware overlay
+/// planes the GDI path misses. It is only asked for a frame when the GDI grab
+/// came back black; a running clip recorder already owns the output, so its
+/// `open` failing just keeps the GDI image.
+fn try_duplication_screenshot(target: &Path) -> bool {
+    let Some(mut capture) = crate::legendary::clip_dxgi::DxgiCapture::open() else {
+        return false;
+    };
+    // A fresh duplication usually has the current frame ready; a couple of
+    // short waits cover a title that only presents on the next vblank.
+    for _ in 0..5 {
+        if let Some((bgra, width, height)) = capture.frame_bgra() {
+            return save_bgra_png(&bgra, width, height, target).is_ok();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    false
+}
+
 fn capture_screen_native_thread(target_file: &Path) -> Result<(), String> {
     unsafe {
         let _ = SetProcessDPIAware();
@@ -343,6 +433,19 @@ fn capture_screen_native_thread(target_file: &Path) -> Result<(), String> {
                 "BitBlt failed (err: {}, w: {}, h: {})",
                 err_code, width, height
             ));
+        }
+
+        // A black grab is the desktop's empty backbuffer, not the game: an
+        // exclusive-fullscreen title is presented through an overlay plane the
+        // desktop DC cannot see. The GPU output still holds the composed frame.
+        if frame_is_black(ppv_bits as *const u8, width, height)
+            && try_duplication_screenshot(target_file)
+        {
+            DeleteObject(h_bitmap);
+            if !h_desk.is_null() {
+                CloseDesktop(h_desk);
+            }
+            return Ok(());
         }
 
         // 4. Save directly as PNG at native C speed via GDI+ (~15 ms)
@@ -760,6 +863,20 @@ mod scale_tests {
             if !h_desk.is_null() {
                 CloseDesktop(h_desk);
             }
+        }
+    }
+
+    #[test]
+    fn a_black_grab_is_recognised() {
+        let black = vec![0u8; 64 * 36 * 4];
+        let mut lit = black.clone();
+        // One visible pixel is enough to keep the GDI frame.
+        let offset = (18 * 64 + 32) * 4 + 1;
+        lit[offset] = 90;
+        unsafe {
+            assert!(super::frame_is_black(black.as_ptr(), 64, 36));
+            assert!(!super::frame_is_black(lit.as_ptr(), 64, 36));
+            assert!(!super::frame_is_black(std::ptr::null(), 64, 36));
         }
     }
 

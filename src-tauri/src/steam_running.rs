@@ -3,10 +3,13 @@
 //! Steam writes `HKCU\Software\Valve\Steam\Apps\<appid>\Running` while a game is
 //! open, no matter who started it. Polling that flag lets the launcher show the
 //! Running badge (and Recently played) for games started from the Steam client
-//! or a desktop shortcut, not just the ones Efxlve handed over.
+//! or a desktop shortcut, and gives the screenshot hotkey and the overlay a
+//! target without a launcher-owned session.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
@@ -137,6 +140,100 @@ fn emit_status(app: &AppHandle, app_id: &str, running: bool) {
     );
 }
 
+/// Steam app ids the screenshot hotkey and the overlay follow, in start order.
+///
+/// The registry flag is the only signal every Steam launch produces, whichever
+/// client or shortcut started the game. A title the launcher handed to Steam is
+/// in this list too; its session watcher only hides the client and shuts it
+/// down, so the active-game slot for the hotkey stayed empty without this.
+static PINNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Title and install folder for one running app.
+///
+/// A missing or unreadable manifest only leaves the hotkey without a target;
+/// the Running badge still updates on its own.
+fn installed_app(app_id: &str) -> Option<(String, PathBuf)> {
+    let steam = crate::steam::steam_install_path()?;
+    let game = crate::steam::installed_game(&steam, app_id)?;
+    if game.install_dir.trim().is_empty() {
+        return None;
+    }
+    Some((
+        game.name,
+        PathBuf::from(&game.library)
+            .join("common")
+            .join(&game.install_dir),
+    ))
+}
+
+/// Makes a running app the game the screenshot hotkey and the overlay attach to.
+fn pin_active_game(app_id: &str) {
+    let already_pinned = {
+        let Ok(mut pinned) = PINNED.lock() else {
+            return;
+        };
+        if pinned.iter().any(|pinned_id| pinned_id == app_id) {
+            true
+        } else {
+            pinned.push(app_id.to_string());
+            false
+        }
+    };
+    if already_pinned {
+        return;
+    }
+    if let Some((title, install)) = installed_app(app_id) {
+        crate::legendary::screenshots::set_active_running_game(
+            &format!("steam::{app_id}"),
+            &title,
+            Some(install),
+            Vec::new(),
+        );
+    }
+}
+
+/// Clears one app's slot. A second Steam title still open takes it back, so a
+/// game left running in the background does not lose the hotkey for the one in
+/// front.
+fn unpin_active_game(app_id: &str) {
+    let remaining = {
+        let Ok(mut pinned) = PINNED.lock() else {
+            return;
+        };
+        pinned.retain(|pinned_id| pinned_id != app_id);
+        pinned.last().cloned()
+    };
+    let key = format!("steam::{app_id}");
+    let was_active = crate::legendary::screenshots::get_active_running_game()
+        .map(|(active, _)| active == key)
+        .unwrap_or(false);
+    crate::legendary::screenshots::clear_active_running_game(&key);
+    if was_active {
+        if let Some(next_id) = remaining {
+            if let Some((title, install)) = installed_app(&next_id) {
+                crate::legendary::screenshots::set_active_running_game(
+                    &format!("steam::{next_id}"),
+                    &title,
+                    Some(install),
+                    Vec::new(),
+                );
+            }
+        }
+    }
+}
+
+/// Emits the badge events and moves the hotkey target with them.
+fn announce_running_changes(app: &AppHandle, before: &HashSet<String>, after: &HashSet<String>) {
+    for id in after.difference(before) {
+        pin_active_game(id);
+        emit_status(app, id, true);
+    }
+    for id in before.difference(after) {
+        unpin_active_game(id);
+        emit_status(app, id, false);
+    }
+}
+
 #[cfg(windows)]
 fn watch_registry_events(
     app: &AppHandle,
@@ -195,12 +292,7 @@ fn watch_registry_events(
             break;
         }
         let now = running_app_ids();
-        for id in now.difference(&last) {
-            emit_status(app, id, true);
-        }
-        for id in last.difference(&now) {
-            emit_status(app, id, false);
-        }
+        announce_running_changes(app, &last, &now);
         last = now;
         if unsafe { WaitForSingleObject(event, u32::MAX) } != WAIT_OBJECT_0 {
             break;
@@ -216,17 +308,17 @@ fn poll_loop(app: &AppHandle, mut last: HashSet<String>) {
     loop {
         thread::sleep(POLL);
         let now = running_app_ids();
-        for id in now.difference(&last) {
-            emit_status(app, id, true);
-        }
-        for id in last.difference(&now) {
-            emit_status(app, id, false);
-        }
+        announce_running_changes(app, &last, &now);
         last = now;
     }
 }
 
 fn watch_loop(app: AppHandle, baseline: HashSet<String>) {
+    // A game already open when the watcher starts still needs the screenshot
+    // hotkey and the overlay; no change event will arrive for it.
+    for id in &baseline {
+        pin_active_game(id);
+    }
     #[cfg(windows)]
     {
         if let Some(last) = watch_registry_events(&app, baseline.clone()) {

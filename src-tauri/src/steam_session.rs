@@ -12,7 +12,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 use crate::legendary::transfers::{discover_game_executables, is_game_process_running};
-use crate::steam::{installed_games, steam_install_path};
+use crate::steam::{installed_game, steam_install_path};
 
 static WATCHED: Mutex<Option<String>> = Mutex::new(None);
 
@@ -66,9 +66,7 @@ fn shutdown_steam() {
 
 fn install_path_for(app_id: &str) -> Option<PathBuf> {
     let steam = steam_install_path()?;
-    let game = installed_games(&steam)
-        .into_iter()
-        .find(|g| g.app_id == app_id)?;
+    let game = installed_game(&steam, app_id)?;
     if game.install_dir.is_empty() {
         return None;
     }

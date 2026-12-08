@@ -155,6 +155,30 @@ pub fn parse_app_manifest(text: &str, library: &Path) -> Option<SteamGame> {
     })
 }
 
+/// One installed app read from its own manifest.
+///
+/// A hotkey watcher only needs the app that just started, not the whole library:
+/// walking every manifest each time a game opens is wasted work.
+pub fn installed_game(steam: &Path, app_id: &str) -> Option<SteamGame> {
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    for folder in library_folders(steam) {
+        let manifest = folder.join(format!("appmanifest_{app_id}.acf"));
+        let Ok(text) = std::fs::read_to_string(&manifest) else {
+            continue;
+        };
+        let Some(game) = parse_app_manifest(&text, &folder) else {
+            continue;
+        };
+        if is_steam_library_noise(&game.app_id, &game.name) {
+            continue;
+        }
+        return Some(game);
+    }
+    None
+}
+
 /// Reads every app manifest across all library folders, newest first.
 pub fn installed_games(steam: &Path) -> Vec<SteamGame> {
     let mut games: Vec<SteamGame> = Vec::new();
@@ -559,5 +583,22 @@ mod tests {
             "2322010",
             "Grand Theft Auto V Enhanced"
         ));
+    }
+
+    #[test]
+    fn one_installed_app_is_read_by_its_own_manifest() {
+        let tmp = std::env::temp_dir().join(format!("efxlve-steam-app-{}", std::process::id()));
+        let steamapps = tmp.join("steamapps");
+        std::fs::create_dir_all(&steamapps).expect("temp steamapps dir");
+        std::fs::write(steamapps.join("appmanifest_620.acf"), APP_MANIFEST).expect("manifest");
+
+        let game = installed_game(&tmp, "620").expect("installed app");
+        assert_eq!(game.name, "Portal 2");
+        assert_eq!(game.library, steamapps.to_string_lossy());
+        assert!(installed_game(&tmp, "999").is_none());
+        // Only digits may become a manifest file name.
+        assert!(installed_game(&tmp, "../620").is_none());
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

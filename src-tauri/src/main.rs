@@ -1039,8 +1039,9 @@ fn has_active_download(app: &AppHandle) -> bool {
     epic || gog || nile || itch
 }
 
-/// True while a game session started from this launcher is running. Closing the
-/// window must not kill the monitor, or that playtime is never recorded.
+/// True while a game is running, whether this launcher or a store client
+/// started it. Closing the window must not kill the screenshot hotkey, the
+/// overlay or a running session's playtime monitor.
 fn has_running_game() -> bool {
     legendary::screenshots::get_active_running_game().is_some()
 }

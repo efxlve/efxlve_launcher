@@ -57,8 +57,9 @@ pub use community::*;
 pub use news::*;
 
 pub use library::{
-    library_folders,
+    installed_game,
     installed_games,
+    library_folders,
 };
 
 // playtime.rs: SteamPlaytime, read_playtimes, steam_sync_playtime
