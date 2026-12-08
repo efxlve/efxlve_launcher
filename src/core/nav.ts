@@ -487,6 +487,13 @@ export function navGoForward(): void {
  * player had just closed. The stack decides where the cursor lands.
  */
 export function closeGamePage(): void {
+  // A history step owns the cursor: it has already moved to the entry it is
+  // about to show, so collapsing the drawer here would strip the game page from
+  // the entry the step just opened.
+  if (isNavigatingHistory) {
+    closeModal();
+    return;
+  }
   const stack = closeNavDrawer({ entries: navHistory, index: navHistoryIdx });
   navHistory = stack.entries;
   navHistoryIdx = stack.index;

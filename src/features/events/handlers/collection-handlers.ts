@@ -6,7 +6,7 @@
 import { toast } from "../../../core/toast";
 import { t as i18nT } from "../../../i18n";
 import { S } from "../../../core/state";
-import { closeModal } from "../../../core/dom";
+import { closeGamePage } from "../../../core/nav";
 import { render } from "../../../core/render";
 import { collectionGameCount } from "../../../core/game-collections";
 import { toggleCollectionPin, forgetCollectionPin, movePinnedCollection, MAX_PINNED_COLLECTIONS } from "../../../core/collection-pins";
@@ -54,7 +54,9 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
         S.activeCollectionId = colId;
         if (S.epicFilter === "fav") S.epicFilter = "all";
       }
-      if (S.currentModalAppName) closeModal();
+      // Picking a collection replaces the page under an open game page; the back
+      // stack has to land there, not on the page the drawer covered.
+      if (S.currentModalAppName) closeGamePage();
       resetCardChunk();
       render();
       return true;

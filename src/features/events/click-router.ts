@@ -345,6 +345,9 @@ document.addEventListener("click", (e) => {
   if (!t) return;
 
   if (t.dataset.view) {
+    // A game page belongs to the page it was opened from: close it through the
+    // back stack so the history cursor lands there, not on a page that is gone.
+    if (S.currentModalAppName) closeGamePage();
     closeAllModals();
     const targetView = t.dataset.view as View;
     // Re-clicking Library while the grid is already on screen must not rebuild

@@ -8,6 +8,7 @@
 
 import { S } from "./state";
 import type { DrawerTab, NotifKind } from "./types";
+import type { NavHistoryItem } from "./nav-history";
 
 let renderImpl: () => void = () => {};
 let scheduleImpl: () => void = () => {};
@@ -43,10 +44,10 @@ export function registerOpenEpicModal(
   openEpicModalImpl = fn;
 }
 
-let navHistoryPushImpl: ((item: { view: any; appName?: string | null }) => void) | null = null;
+let navHistoryPushImpl: ((item: NavHistoryItem) => void) | null = null;
 
 /** Wire the navigation history tracker into the render bus. */
-export function registerNavHistoryPush(fn: (item: { view: any; appName?: string | null }) => void): void {
+export function registerNavHistoryPush(fn: (item: NavHistoryItem) => void): void {
   navHistoryPushImpl = fn;
 }
 
@@ -59,8 +60,15 @@ export function openEpicModal(
 ): void {
   if (isInitialOpen) {
     // The drawer floats over the page it was opened from. The history entry
-    // keeps that page so navigating back can restore it under the drawer.
-    navHistoryPushImpl?.({ view: S.view, appName });
+    // keeps that page so navigating back can restore it under the drawer. The
+    // settings section travels with it: the page pushed one, and closing the
+    // game page has to collapse onto that same entry instead of adding a second
+    // Settings the next Back steps through.
+    navHistoryPushImpl?.({
+      view: S.view,
+      appName,
+      settingsSection: S.view === "settings" ? S.settingsSection : null,
+    });
   }
   openEpicModalImpl(appName, isInitialOpen, animateTabContent, initialTab);
 }
