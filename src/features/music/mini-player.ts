@@ -442,9 +442,9 @@ function sourceLabel(source: MediaSource): string {
   return t("music.youtube");
 }
 
-function sourceIcon(source: MediaSource): "spotify" | "music" | "youtube" {
+function sourceIcon(source: MediaSource): "spotify" | "youtube-music" | "youtube" {
   if (source === "spotify") return "spotify";
-  if (source === "ytmusic") return "music";
+  if (source === "ytmusic") return "youtube-music";
   return "youtube";
 }
 

@@ -80,11 +80,7 @@ export function setMediaSource(next: MediaSource): void {
   if (playerVisible) hideSource(playerVisible);
   playerVisible = null;
   document.querySelector<HTMLElement>(".music")?.setAttribute("data-media", next);
-  document.querySelectorAll<HTMLElement>(".media-tab").forEach((tab) => {
-    const active = tab.dataset.media === next;
-    tab.classList.toggle("active", active);
-    tab.setAttribute("aria-current", active ? "page" : "false");
-  });
+  paintHeaderTabs();
   paintHeaderActions();
   syncPlayer();
 }
@@ -115,35 +111,19 @@ function coversOpen(): boolean {
 
 /* ---------- Rendering ---------- */
 
-function tabIcon(source: MediaSource): string {
-  if (source === "spotify") return icon("spotify", 15);
-  if (source === "youtube") return icon("youtube", 15);
-  return icon("music", 15);
-}
-
-function tabLabel(source: MediaSource): string {
-  if (source === "spotify") return t("overlay.tabSpotify");
-  if (source === "youtube") return t("music.youtube");
-  return t("music.youtubeMusic");
-}
-
-function renderTabs(): string {
-  const sources = visibleSources();
-  // One service: the tab strip would only repeat the sidebar row.
-  if (sources.length < 2) return "";
+/** Header tabs: one segmented control, the same one the stores use. */
+function paintHeaderTabs(): void {
+  const nav = document.getElementById("media-tabs");
+  if (!nav) return;
   const active = activeMediaSource();
-  return `
-    <nav class="media-tabs" aria-label="${esc(t("music.servicesLabel"))}">
-      ${sources
-        .map(
-          (source) => `
-        <button type="button" class="media-tab${source === active ? " active" : ""}" data-act="media-tab" data-media="${source}" aria-current="${source === active ? "page" : "false"}">
-          ${tabIcon(source)}
-          <span>${esc(tabLabel(source))}</span>
-        </button>`,
-        )
-        .join("")}
-    </nav>`;
+  nav.querySelectorAll<HTMLElement>(".tab[data-media]").forEach((tab) => {
+    const source = tab.dataset.media as MediaSource;
+    const visible = mediaPageVisible(source);
+    const isActive = visible && source === active;
+    tab.hidden = !visible;
+    tab.classList.toggle("active", isActive);
+    tab.setAttribute("aria-current", isActive ? "page" : "false");
+  });
 }
 
 export function renderMusic(): string {
@@ -153,7 +133,6 @@ export function renderMusic(): string {
   const active = activeMediaSource();
   return `
     <div class="music music-embedded" data-media="${active}">
-      ${renderTabs()}
       <div class="music-webview-slot" id="music-webview-slot"></div>
     </div>`;
 }
@@ -201,6 +180,7 @@ export function hydrateMusic(): void {
   ensurePolling();
   observeSlot();
   void refreshStatus();
+  paintHeaderTabs();
   paintHeaderActions();
   // The Spotify receiver is started only when the user asks for it. Starting
   // librespot while the page paints could take the whole launcher down on

@@ -26,57 +26,6 @@ body.spotify-page #view {
   margin: 0;
 }
 
-/* Media center: one tab per enabled service, above the embedded child. */
-.media-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-  height: 52px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.media-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.media-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--ease), color var(--ease), border-color var(--ease);
-}
-
-.media-tab svg {
-  flex: none;
-}
-
-.media-tab:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.media-tab.active {
-  background: var(--surface-1);
-  border-color: var(--line);
-  color: var(--text);
-}
-
 .music-webview-slot {
   position: relative;
   flex: 1;

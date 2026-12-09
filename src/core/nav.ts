@@ -13,6 +13,7 @@ import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from ".
 import { canonicalGameTitle, compareLibraryRecent, displayTitleOf, rawOf, totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
 import { hasConnection } from "./offline";
+import { anyMediaPageVisible } from "./page-visibility";
 import { HAS_NATIVE_CAPTURE } from "./platform";
 import { cachedSteamCover } from "./steam-art-cache";
 import { currentProfileName, globalAvatar, S } from "./state";
@@ -196,6 +197,12 @@ export function updatePageHeader(): void {
         btn.setAttribute("aria-current", active ? "page" : "false");
       });
     }
+  }
+  const mediaTabs = document.getElementById("media-tabs");
+  if (mediaTabs) {
+    // The media tabs replace the page title area like the store switcher; the
+    // active tab and per-service visibility are painted by the media view.
+    mediaTabs.hidden = S.view !== "music" || !anyMediaPageVisible();
   }
   const showLibFilters = S.view === "library" && !S.currentModalAppName;
   if (!showLibFilters && S.isFilterPanelOpen) {
