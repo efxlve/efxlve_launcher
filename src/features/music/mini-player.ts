@@ -1,23 +1,29 @@
 /**
- * Sidebar mini player and the playing equalizer next to the Spotify row.
+ * Sidebar mini player and the playing equalizer next to the media row.
  *
- * Both follow the launcher's own Connect receiver, and the page's own engine
- * while that is the one making sound — nothing else on Windows shows up here.
- * The collapsed rail keeps just the transport buttons (CSS handles the layout
- * via `html.sb-narrow`).
+ * The card follows whichever media source is actually making sound: the
+ * Spotify Connect receiver, Spotify's embedded page, YouTube Music or YouTube.
+ * YouTube works signed out, so the card is not gated by a Spotify session.
+ *
+ * A source that starts playing takes the card and (unless another source is
+ * already the fresh winner) pauses the others; the card's transport controls
+ * always address the source on screen.
  */
 
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
-import { miniPlayerVisible } from "../../core/page-visibility";
+import { miniPlayerVisible, type MediaSource } from "../../core/page-visibility";
 import { icon } from "../../core/icons";
 import { render } from "../../core/render";
+import { S } from "../../core/state";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 import { setView } from "../store/store-view";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeNotifPanel } from "../notifications/notifications";
 import { setPresenceMedia } from "../presence/presence";
+import { mediaPageControl, mediaPageNow, mediaPageSeek, type MediaPageAction, type MediaPageNow, type MediaService } from "./media-client";
+import { setMediaSource } from "./music-view";
 import {
   formatTime,
   spotifyPageNow,
@@ -26,72 +32,158 @@ import {
   spotifyPlaybackNow,
   spotifyPlaybackStart,
   spotifyPlaybackStatus,
-  spotifySignedIn,
   type NowPlaying,
   type SpotifyPageNow,
 } from "./spotify-client";
 
-let current: NowPlaying | null = null;
-let signedIn = false;
+const SOURCES: MediaSource[] = ["spotify", "ytmusic", "youtube"];
+const SERVICES: MediaService[] = ["ytmusic", "youtube"];
+
+/** What the sidebar card shows, normalized across the four engines. */
+interface MediaCard {
+  source: MediaSource;
+  /** Spotify only: which engine the card came from. */
+  engine?: "page" | "receiver";
+  title: string;
+  artist: string;
+  album: string;
+  art: string;
+  live: boolean;
+  positionMs: number;
+  durationMs: number;
+  isAd: boolean;
+  isLive: boolean;
+  seekable: boolean;
+}
+
+let card: MediaCard | null = null;
+/** Interpolation reference for the card's progress bar. */
 let baseMs = 0;
 let baseAt = 0;
-
-/** The page's position at the last poll, so its label keeps ticking too. */
-let pageBaseMs = 0;
-let pageBaseAt = 0;
-
 /** Keep an in-flight seek from being overwritten by the next poll. */
-let pageSeekHoldUntil = 0;
-let receiverSeekHoldUntil = 0;
+let seekHoldUntil = 0;
 
-/** What the page reports through its Media Session (its own engine). */
-let pageNow: SpotifyPageNow | null = null;
+/** Raw source state from the last poll. */
+let spotifyRunning = false;
+let spotifyReceiver: NowPlaying | null = null;
+let spotifyPage: SpotifyPageNow | null = null;
+let yt: Record<MediaService, MediaPageNow | null> = { ytmusic: null, youtube: null };
 
-/** The last page track with a title, kept through the track-change gap. */
-let lastPage: SpotifyPageNow | null = null;
+/** Per-source audio state from the previous poll (a press is a transition). */
+let liveBefore: Record<MediaSource, boolean> = { spotify: false, ytmusic: false, youtube: false };
+let autoPauseAt = 0;
 
-/** When the page last reported actual sound; the card survives a short gap. */
-let lastPageLiveAt = 0;
-const PAGE_GAP_MS = 3000;
+/* ---------- Building cards ---------- */
 
-/** The page track to paint: the current one, or the last one during a gap. */
-function pageForDisplay(): SpotifyPageNow | null {
-  return pageNow?.title ? pageNow : lastPage;
+function ytCard(service: MediaService): MediaCard | null {
+  const now = yt[service];
+  if (!now || (!now.title && !now.audio)) return null;
+  return {
+    source: service,
+    title: now.title || t("mini.nothing"),
+    artist: now.artist || (now.isLive ? t("music.live") : ""),
+    album: now.album,
+    art: now.art,
+    live: Boolean(now.audio || now.playing),
+    positionMs: now.positionMs,
+    durationMs: now.durationMs,
+    isAd: now.isAd,
+    isLive: now.isLive,
+    seekable: !now.isLive && now.durationMs > 0,
+  };
 }
 
-/** True while the page itself is actually producing sound. */
-function pageIsLive(): boolean {
-  // Spotify's web player can keep Media Session paused while its protected
-  // playback runs; `audio` is the renderer's own state from WebView2.
-  const live = Boolean(pageNow?.playing || pageNow?.audio);
-  if (live) lastPageLiveAt = Date.now();
-  return live;
+function spotifyPageLive(): boolean {
+  return Boolean(spotifyPage?.audio || spotifyPage?.playing);
 }
 
-/** True while the page, not the Connect receiver, is the card's source. */
-function pageIsPlaying(): boolean {
-  if (pageIsLive()) return true;
-  // A loaded page track is still worth showing while it buffers or is paused,
-  // as long as the receiver is not the one playing.
-  if (pageNow?.title && !current?.isPlaying) return true;
-  // A track change briefly reports no sound (and sometimes no fragment at
-  // all). Keep the card for a moment instead of hiding and re-showing it.
-  return Date.now() - lastPageLiveAt < PAGE_GAP_MS;
+function spotifyPageCard(): MediaCard | null {
+  if (!spotifyPage || (!spotifyPage.title && !spotifyPage.audio)) return null;
+  return {
+    source: "spotify",
+    engine: "page",
+    title: spotifyPage.title || t("mini.nothing"),
+    artist: spotifyPage.artist,
+    album: spotifyPage.album,
+    art: spotifyPage.art,
+    live: spotifyPageLive(),
+    positionMs: spotifyPage.positionMs,
+    durationMs: spotifyPage.durationMs,
+    isAd: false,
+    isLive: false,
+    seekable: spotifyPage.durationMs > 0,
+  };
 }
 
-/** Runs a press from the page bar once; the id makes repeats idempotent. */
-let lastCommandId = 0;
+function spotifyReceiverCard(): MediaCard | null {
+  if (!spotifyRunning || !spotifyReceiver?.title) return null;
+  return {
+    source: "spotify",
+    engine: "receiver",
+    title: spotifyReceiver.title,
+    artist: spotifyReceiver.artist,
+    album: spotifyReceiver.album,
+    art: spotifyReceiver.artUrl,
+    live: spotifyReceiver.isPlaying,
+    positionMs: spotifyReceiver.progressMs,
+    durationMs: spotifyReceiver.durationMs,
+    isAd: false,
+    isLive: false,
+    seekable: spotifyReceiver.durationMs > 0,
+  };
+}
 
-function runPageCommand(command: { name: string; id: number } | null | undefined): void {
-  if (!command || !command.id || command.id === lastCommandId) return;
-  lastCommandId = command.id;
-  if (command.name === "music-back") void invoke("spotify_player_back").catch(() => undefined);
-  else if (command.name === "music-reload") void invoke("spotify_player_reload").catch(() => undefined);
-  else if (command.name === "notif-close") {
-    closeNotifPanel();
-    closeChangelogModal();
+/* ---------- Source selection ---------- */
+
+/**
+ * Picks the card. A source that just became audible wins, so starting a video
+ * takes over from the track that was playing; otherwise the current card keeps
+ * its place while it still plays.
+ */
+function pickCard(all: MediaCard[]): MediaCard | null {
+  let next: MediaCard | null = null;
+  const live = all.filter((entry) => entry.live);
+  const newly = live.filter((entry) => !liveBefore[entry.source]);
+  for (const source of SOURCES) liveBefore[source] = live.some((entry) => entry.source === source);
+
+  if (newly.length) {
+    next = (card && newly.find((entry) => entry.source === card?.source)) || newly[0];
+  } else if (live.length) {
+    next = (card && live.find((entry) => entry.source === card?.source)) || live[0];
+  } else if (card) {
+    next = all.find((entry) => entry.source === card?.source && entry.title) ?? null;
   }
+  if (!next) next = all.find((entry) => entry.title) ?? null;
+  return next;
 }
+
+/** Pauses every other source that is still audible after a switch. */
+async function pauseOtherSources(winner: MediaSource): Promise<void> {
+  if (Date.now() - autoPauseAt < 4000) return;
+  const tasks: Promise<unknown>[] = [];
+  if (winner === "spotify") {
+    for (const service of SERVICES) {
+      const now = yt[service];
+      if (now && (now.audio || now.playing)) tasks.push(mediaPageControl(service, "pause"));
+    }
+  } else {
+    if (spotifyPageLive()) {
+      tasks.push(invoke("spotify_page_control", { action: "playpause" }));
+    }
+    if (spotifyReceiver?.isPlaying) tasks.push(spotifyPlaybackControl("pause"));
+  }
+  // The embedded Spotify page and the receiver playing together would double
+  // the audio even inside one source.
+  if (spotifyPageLive() && spotifyReceiver?.isPlaying) {
+    tasks.push(spotifyPlaybackControl("pause"));
+  }
+  if (!tasks.length) return;
+  autoPauseAt = Date.now();
+  await Promise.allSettled(tasks);
+  window.setTimeout(() => void quickRefresh(), 600);
+}
+
+/* ---------- Boot & polling ---------- */
 
 /** Wires the sidebar player once; safe to call on every boot. */
 export function initMiniPlayer(): void {
@@ -99,7 +191,7 @@ export function initMiniPlayer(): void {
   const mini = document.getElementById("sb-mini");
   if (!mini || mini.dataset.ready === "1") return;
   mini.dataset.ready = "1";
-  // Stays hidden until a track plays (paint decides).
+  // Stays hidden until a media source reports a track (paint decides).
 
   const prev = mini.querySelector<HTMLElement>('[data-mini="prev"]');
   const toggle = mini.querySelector<HTMLElement>('[data-mini="toggle"]');
@@ -114,12 +206,12 @@ export function initMiniPlayer(): void {
     const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mini]")?.dataset.mini;
     if (!action) return;
     if (action === "toggle") {
-      if (current || pageIsPlaying()) void control(current?.isPlaying ? "pause" : "play");
-      else void startAndPlay();
+      if (card) void control(card.live ? "pause" : "play");
+      else openCurrent();
     } else if (action === "prev") {
-      if (current || pageIsPlaying()) void control("previous");
+      if (card) void control("previous");
     } else if (action === "next") {
-      if (current || pageIsPlaying()) void control("next");
+      if (card) void control("next");
     } else if (action === "open") {
       openCurrent();
     }
@@ -128,23 +220,16 @@ export function initMiniPlayer(): void {
   // Scrub the timeline: click or drag, then one seek on release.
   const progress = mini.querySelector<HTMLElement>(".sb-mini-progress");
   progress?.addEventListener("pointerdown", (event) => {
-    const page = pageForDisplay();
-    const pageMode = pageIsPlaying();
-    const duration = pageMode ? (page?.durationMs ?? 0) : (current?.durationMs ?? 0);
-    if (duration <= 0) return;
+    const shown = card;
+    if (!shown || !shown.seekable || shown.durationMs <= 0) return;
     const rect = progress.getBoundingClientRect();
     // The collapsed rail hides the bar; nothing to scrub then.
     if (rect.width < 8) return;
     event.preventDefault();
     const seek = (clientX: number): number => {
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      if (pageMode) {
-        pageBaseMs = ratio * duration;
-        pageBaseAt = Date.now();
-      } else {
-        baseMs = ratio * duration;
-        baseAt = Date.now();
-      }
+      baseMs = ratio * shown.durationMs;
+      baseAt = Date.now();
       paintProgress();
       return ratio;
     };
@@ -154,15 +239,9 @@ export function initMiniPlayer(): void {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       const ratio = seek(ev.clientX);
-      if (pageMode) {
-        pageSeekHoldUntil = Date.now() + 1200;
-        void spotifyPageSeek(ratio).catch(() => undefined);
-        window.setTimeout(() => void quickRefresh(), 700);
-      } else {
-        receiverSeekHoldUntil = Date.now() + 1200;
-        void spotifyPlaybackControl("seek", Math.round(ratio * duration)).catch(() => undefined);
-        window.setTimeout(() => void refresh(), 700);
-      }
+      seekHoldUntil = Date.now() + 1200;
+      void seekCard(shown, ratio).catch(() => undefined);
+      window.setTimeout(() => void quickRefresh(), 700);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -171,7 +250,7 @@ export function initMiniPlayer(): void {
   window.setInterval(() => {
     if (document.hidden) return;
     void refresh();
-  }, 10000);
+  }, 8000);
   void refresh();
   // Catch up at once when the launcher comes back instead of waiting for the
   // next slow tick.
@@ -180,18 +259,12 @@ export function initMiniPlayer(): void {
   });
 }
 
-/* The fast loop only runs while something is playing.
- *
- * It used to poll the receiver three times a second, forever: an idle launcher
- * kept a WebView2 process busy (measured ~16% of a core) for nothing. Now the
- * one-second loop exists only during playback; while signed in but idle a slow
- * poll still notices the user pressing play, and when signed out nothing runs
- * (the ten-second refresh above keeps looking for a sign-in). */
+/* The fast loop only runs while a source is making sound. */
 let fastTimer = 0;
 let idleTimer = 0;
 
-function setPolling(playing: boolean): void {
-  if (playing && !fastTimer) {
+function setPolling(live: boolean): void {
+  if (live && !fastTimer) {
     window.clearInterval(idleTimer);
     idleTimer = 0;
     fastTimer = window.setInterval(() => {
@@ -201,23 +274,27 @@ function setPolling(playing: boolean): void {
     }, 1000);
     return;
   }
-  if (!playing && fastTimer) {
+  if (!live && fastTimer) {
     window.clearInterval(fastTimer);
     fastTimer = 0;
   }
-  if (!playing && signedIn && !idleTimer) {
+  const pageExists =
+    spotifyRunning || Boolean(spotifyPage) || Boolean(yt.ytmusic) || Boolean(yt.youtube);
+  if (!live && pageExists && !idleTimer) {
     idleTimer = window.setInterval(() => {
       if (!document.hidden) void quickRefresh();
-    }, 3000);
+    }, 4000);
   }
-  if (!signedIn && idleTimer) {
+  if (!live && !pageExists && idleTimer) {
     window.clearInterval(idleTimer);
     idleTimer = 0;
   }
 }
 
-/** The sidebar card is a shortcut to the Spotify page, nothing else. */
+/** The sidebar card is a shortcut to the source's tab. */
 function openCurrent(): void {
+  if (card) setMediaSource(card.source);
+  if (S.view === "music") return;
   setView("music");
   render();
 }
@@ -232,154 +309,181 @@ async function startAndPlay(): Promise<void> {
   window.setTimeout(() => void quickRefresh(), 900);
 }
 
+/* ---------- Presence ---------- */
+
 /** Key of what the card shows; the Discord presence only fires on change. */
 let lastShownKey = "";
 
 function shownKey(): string {
-  const page = pageForDisplay();
-  if (pageIsPlaying() && page) return `page|${page.title}|${page.artist}|${pageIsLive()}`;
-  if (current) return `recv|${current.title}|${current.artist}|${current.isPlaying}`;
-  return "";
+  if (!card) return "";
+  return `${card.source}|${card.title}|${card.artist}|${card.live}|${card.isLive}`;
 }
 
-/** Discord follows whichever engine is actually playing: the page first. */
+/** Discord follows whichever source is actually playing; ads are skipped. */
 function syncPresence(): void {
+  if (!card || card.isAd) return;
   const key = shownKey();
   if (key === lastShownKey) return;
   lastShownKey = key;
-  const page = pageForDisplay();
-  if (pageIsPlaying() && page) {
-    setPresenceMedia({
-      title: page.title,
-      artist: page.artist,
-      album: page.album,
-      artUrl: page.art,
-      isPlaying: pageIsLive(),
-      positionMs: page.positionMs,
-      durationMs: page.durationMs,
-    });
-  } else if (current) {
-    setPresenceMedia({
-      title: current.title,
-      artist: current.artist,
-      album: current.album,
-      artUrl: current.artUrl,
-      isPlaying: current.isPlaying,
-      positionMs: current.progressMs,
-      durationMs: current.durationMs,
-    });
-  } else {
-    setPresenceMedia(null);
-  }
+  setPresenceMedia({
+    title: card.title,
+    artist: card.artist,
+    album: card.album,
+    artUrl: card.art,
+    isPlaying: card.live,
+    positionMs: card.positionMs,
+    durationMs: card.durationMs,
+    isLive: card.isLive,
+    kind: card.source === "youtube" ? "watching" : "listening",
+  });
 }
 
+/* ---------- Polling ---------- */
+
 /**
- * Cheap pass, every second: only the playback state the card shows. The
- * session check is expensive and stays on the slow pass.
+ * Cheap pass: reads every source's published state, picks the card and feeds
+ * the sidebar and Discord. Runs once a second only while something plays.
  */
 async function quickRefresh(): Promise<void> {
-  if (!signedIn) return;
   const status = await spotifyPlaybackStatus().catch(() => null);
-  const engineOn = status?.running === true;
-  const now = engineOn ? await spotifyPlaybackNow().catch(() => null) : null;
-  if (now && Date.now() > receiverSeekHoldUntil) {
-    baseMs = now.progressMs;
+  spotifyRunning = status?.running === true;
+  const [receiver, page, ytmusic, youtube] = await Promise.all([
+    spotifyRunning ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
+    spotifyPageNow().catch(() => null),
+    mediaPageNow("ytmusic").catch(() => null),
+    mediaPageNow("youtube").catch(() => null),
+  ]);
+  spotifyReceiver = receiver;
+  spotifyPage = page;
+  yt = { ytmusic, youtube };
+
+  // A page command from Spotify's own bar runs once; the id dedupes it.
+  runPageCommand(page?.command);
+
+  const all = [ytCard("ytmusic"), ytCard("youtube"), spotifyPageCard(), spotifyReceiverCard()].filter(
+    (entry): entry is MediaCard => Boolean(entry),
+  );
+  const liveCount = all.filter((entry) => entry.live).length;
+  const next = pickCard(all);
+  const changed =
+    next?.source !== card?.source || next?.engine !== card?.engine || next?.title !== card?.title;
+  card = next;
+  if (card && (changed || Date.now() > seekHoldUntil)) {
+    baseMs = card.positionMs;
     baseAt = Date.now();
   }
-  current = now;
-  // The page publishes its own playback in its URL fragment (no navigation).
-  pageNow = await spotifyPageNow().catch(() => null);
-  if (pageNow?.title) lastPage = pageNow;
-  if (
-    (pageNow?.title || pageNow?.audio || pageNow?.playing) &&
-    Date.now() > pageSeekHoldUntil
-  ) {
-    pageBaseMs = pageNow.positionMs;
-    pageBaseAt = Date.now();
+
+  if (liveCount > 1 || (spotifyPageLive() && spotifyReceiver?.isPlaying)) {
+    if (card) void pauseOtherSources(card.source);
   }
-  runPageCommand(pageNow?.command);
+
   paint();
   syncPresence();
 }
 
-/** Slow pass: the session check that gates the player, plus a safety refresh. */
+/** Slow pass: catches a source starting while nothing was audible. */
 async function refresh(): Promise<void> {
-  // The player only exists for a signed-in Spotify account, and it stays out
-  // of the way (recently played keeps the room) until something plays.
-  signedIn = await spotifySignedIn().catch(() => false);
-  if (!signedIn) {
-    current = null;
-    pageNow = null;
-    lastPage = null;
-    lastPageLiveAt = 0;
-    lastShownKey = "";
-    paint();
-    setPresenceMedia(null);
-    return;
-  }
   await quickRefresh();
 }
 
+/* ---------- Transport ---------- */
+
+function pageAction(action: "play" | "pause" | "next" | "previous"): string {
+  if (action === "next") return "next";
+  if (action === "previous") return "previous";
+  return "playpause";
+}
+
 async function control(action: "play" | "pause" | "next" | "previous"): Promise<void> {
-  // While the page plays through its own engine, the transport belongs to it.
-  if (pageIsPlaying()) {
-    const pageAction = action === "next" ? "next" : action === "previous" ? "previous" : "playpause";
-    await invoke("spotify_page_control", { action: pageAction }).catch(() => undefined);
-    window.setTimeout(() => void quickRefresh(), 500);
+  const shown = card;
+  if (!shown) {
+    openCurrent();
     return;
   }
-  if ((action === "play" || action === "pause") && current) {
-    current = { ...current, isPlaying: action === "play" };
-    paint();
+  if (shown.source === "spotify") {
+    // While the page plays through its own engine, the transport belongs to it.
+    if (shown.engine === "page") {
+      await invoke("spotify_page_control", { action: pageAction(action) }).catch(() => undefined);
+    } else if (spotifyReceiver) {
+      if ((action === "play" || action === "pause") && card) {
+        card = { ...card, live: action === "play" };
+        paint();
+      }
+      await spotifyPlaybackControl(action).catch(() => undefined);
+    } else {
+      await startAndPlay();
+    }
+    window.setTimeout(() => void quickRefresh(), 400);
+    return;
   }
-  try {
-    await spotifyPlaybackControl(action);
-  } catch {
-    // The next poll re-syncs.
-  }
+  const message: MediaPageAction =
+    action === "play" || action === "pause" ? "playpause" : action;
+  await mediaPageControl(shown.source as MediaService, message).catch(() => undefined);
   window.setTimeout(() => void quickRefresh(), 400);
 }
 
+async function seekCard(shown: MediaCard, ratio: number): Promise<void> {
+  if (shown.source === "spotify") {
+    if (shown.engine === "page") {
+      await spotifyPageSeek(ratio).catch(() => undefined);
+    } else {
+      await spotifyPlaybackControl("seek", Math.round(ratio * shown.durationMs)).catch(() => undefined);
+    }
+    return;
+  }
+  await mediaPageSeek(shown.source as MediaService, ratio).catch(() => undefined);
+}
+
+/* ---------- Painting ---------- */
+
+function sourceLabel(source: MediaSource): string {
+  if (source === "spotify") return t("overlay.tabSpotify");
+  if (source === "ytmusic") return t("music.youtubeMusic");
+  return t("music.youtube");
+}
+
+function sourceIcon(source: MediaSource): "spotify" | "music" | "youtube" {
+  if (source === "spotify") return "spotify";
+  if (source === "ytmusic") return "music";
+  return "youtube";
+}
+
 function paint(): void {
-  const pageMode = pageIsPlaying();
-  const pageLive = pageIsLive();
-  const receiverLive = Boolean(current?.isPlaying);
-  const live = pageLive || receiverLive;
-  const page = pageForDisplay();
+  const live = Boolean(card?.live);
   const mini = document.getElementById("sb-mini");
   // Hidden until something actually plays: the recently played list is the
-  // sidebar's priority, Spotify is secondary. Settings can turn it off.
-  if (mini) mini.hidden = !signedIn || !miniPlayerVisible() || (!current && !pageMode);
+  // sidebar's priority. Settings can turn it off.
+  if (mini) mini.hidden = !card || !miniPlayerVisible();
 
   const eq = document.getElementById("sb-eq");
   if (eq) {
     eq.classList.toggle("playing", live);
-    eq.classList.toggle("paused", !live && (pageMode || Boolean(current)));
+    eq.classList.toggle("paused", Boolean(card) && !live);
   }
   setPolling(live);
 
   const title = document.getElementById("sb-mini-title");
   const artist = document.getElementById("sb-mini-artist");
   const art = document.getElementById("sb-mini-art");
+  const badge = document.getElementById("sb-mini-source");
   const toggle = document.querySelector<HTMLElement>('[data-mini="toggle"]');
   if (!title || !artist || !art || !toggle) return;
 
-  if (pageMode && page) {
-    // The page is the source: its track and its transport, no receiver timeline.
-    title.textContent = page.title || t("mini.nothing");
-    artist.textContent = page.artist;
-    art.innerHTML = page.art ? `<img src="${esc(page.art)}" alt="" />` : icon("spotify", 18);
-    toggle.innerHTML = icon(pageLive ? "pause" : "play", 16);
-  } else if (!current) {
+  if (!card) {
     title.textContent = t("mini.nothing");
     artist.textContent = "";
-    art.innerHTML = icon("spotify", 18);
+    art.innerHTML = icon("music", 18);
+    if (badge) badge.hidden = true;
     toggle.innerHTML = icon("play", 16);
   } else {
-    title.textContent = current.title || t("mini.nothing");
-    artist.textContent = current.artist;
-    art.innerHTML = current.artUrl ? `<img src="${esc(current.artUrl)}" alt="" />` : icon("spotify", 18);
-    toggle.innerHTML = icon(current.isPlaying ? "pause" : "play", 16);
+    title.textContent = card.title;
+    artist.textContent = card.artist;
+    art.innerHTML = card.art ? `<img src="${esc(card.art)}" alt="" />` : icon(sourceIcon(card.source), 18);
+    if (badge) {
+      badge.hidden = false;
+      badge.innerHTML = `${icon(sourceIcon(card.source), 10)}<span>${esc(sourceLabel(card.source))}</span>`;
+    }
+    toggle.innerHTML = icon(card.live ? "pause" : "play", 16);
   }
 
   paintProgress();
@@ -396,21 +500,29 @@ function paintTimes(elapsedMs: number, totalMs: number): void {
 function paintProgress(): void {
   const fill = document.getElementById("sb-mini-fill");
   if (!fill) return;
-  const page = pageForDisplay();
-  if (pageIsPlaying() && page) {
-    // The page publishes its own position; keep it ticking between polls.
-    const total = page.durationMs;
-    let elapsed = pageBaseMs;
-    if (pageIsLive()) elapsed += Date.now() - pageBaseAt;
-    elapsed = Math.min(elapsed, total > 0 ? total : Number.MAX_SAFE_INTEGER);
-    fill.style.width = total > 0 ? `${Math.min(100, (elapsed / total) * 100)}%` : "0%";
-    paintTimes(elapsed, total);
+  if (!card) {
+    fill.style.width = "0%";
+    paintTimes(0, 0);
     return;
   }
-  const duration = current?.durationMs ?? 0;
+  const duration = card.durationMs;
   let elapsed = baseMs;
-  if (current?.isPlaying) elapsed += Date.now() - baseAt;
+  if (card.live) elapsed += Date.now() - baseAt;
   elapsed = Math.max(0, Math.min(elapsed, duration || elapsed));
   fill.style.width = duration > 0 ? `${Math.min(100, (elapsed / duration) * 100)}%` : "0%";
-  paintTimes(current ? elapsed : 0, duration);
+  paintTimes(elapsed, duration);
+}
+
+/** Runs a press from Spotify's page bar once; the id makes repeats idempotent. */
+let lastCommandId = 0;
+
+function runPageCommand(command: { name: string; id: number } | null | undefined): void {
+  if (!command || !command.id || command.id === lastCommandId) return;
+  lastCommandId = command.id;
+  if (command.name === "music-back") void invoke("spotify_player_back").catch(() => undefined);
+  else if (command.name === "music-reload") void invoke("spotify_player_reload").catch(() => undefined);
+  else if (command.name === "notif-close") {
+    closeNotifPanel();
+    closeChangelogModal();
+  }
 }

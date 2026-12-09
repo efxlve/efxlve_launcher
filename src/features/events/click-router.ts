@@ -35,6 +35,8 @@ import {
   SHOW_SHARED_LIBRARY_KEY,
   SHOW_MINI_PLAYER_KEY,
   SHOW_SPOTIFY_KEY,
+  SHOW_YOUTUBE_KEY,
+  SHOW_YTMUSIC_KEY,
   SHOW_DISCORD_KEY,
   SHOW_NOTES_SIDEBAR_KEY,
   SHOW_SCREENSHOTS_SIDEBAR_KEY,
@@ -69,7 +71,7 @@ import { answerRestorePreview, cancelRestorePreview } from "../cloud-backup/rest
 import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish-action";
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
-import { applySidebarPageVisibility, discordPageVisible, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible } from "../../core/page-visibility";
+import { applySidebarPageVisibility, anyMediaPageVisible, discordPageVisible, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, youtubeMusicPageVisible, youtubePageVisible, type MediaSource } from "../../core/page-visibility";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
 import {
@@ -118,6 +120,7 @@ import { bootEpic } from "../auth/auth-actions";
 import { closeCollectionGallery, toggleCollectionGame, toggleCoverGame, updateColGamesListInPlace } from "../collections/collections-view";
 import { gameStatusOf, setGameStatus, type GameStatus } from "../library/game-status";
 import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-games";
+import { setMediaSource } from "../music/music-view";
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
@@ -1765,11 +1768,23 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-mini-player") {
     localStorage.setItem(SHOW_MINI_PLAYER_KEY, String(!miniPlayerVisible()));
     render();
+  } else if (act === "media-tab" && t.dataset.media) {
+    setMediaSource(t.dataset.media as MediaSource);
   } else if (act === "toggle-spotify-page") {
     localStorage.setItem(SHOW_SPOTIFY_KEY, String(!spotifyPageVisible()));
     applySidebarPageVisibility();
     // A hidden page must not stay on screen.
-    if (!spotifyPageVisible() && S.view === "music") setView("library");
+    if (!anyMediaPageVisible() && S.view === "music") setView("library");
+    render();
+  } else if (act === "toggle-ytmusic-page") {
+    localStorage.setItem(SHOW_YTMUSIC_KEY, String(!youtubeMusicPageVisible()));
+    applySidebarPageVisibility();
+    if (!anyMediaPageVisible() && S.view === "music") setView("library");
+    render();
+  } else if (act === "toggle-youtube-page") {
+    localStorage.setItem(SHOW_YOUTUBE_KEY, String(!youtubePageVisible()));
+    applySidebarPageVisibility();
+    if (!anyMediaPageVisible() && S.view === "music") setView("library");
     render();
   } else if (act === "toggle-discord-page") {
     localStorage.setItem(SHOW_DISCORD_KEY, String(!discordPageVisible()));

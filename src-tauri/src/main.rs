@@ -70,6 +70,7 @@ mod overlay;
 mod spotify;
 mod spotify_host;
 mod store_host;
+mod youtube_host;
 mod store_theme;
 mod vault_id;
 mod window_state;
@@ -2838,6 +2839,14 @@ fn main() {
             spotify_host::spotify_player_back,
             spotify_host::spotify_signed_in,
             spotify_host::spotify_open_in_launcher,
+            youtube_host::youtube_player_show,
+            youtube_host::youtube_player_hide,
+            youtube_host::youtube_player_reload,
+            youtube_host::youtube_player_back,
+            youtube_host::youtube_player_destroy,
+            youtube_host::youtube_page_now,
+            youtube_host::youtube_page_control,
+            youtube_host::youtube_page_seek,
             legendary::commands::epic_get_system_drives,
             legendary::commands::check_install_path_state,
             legendary::commands::epic_select_folder_dialog,

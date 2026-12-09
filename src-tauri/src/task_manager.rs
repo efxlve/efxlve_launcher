@@ -469,6 +469,16 @@ fn build_snapshot(app: &AppHandle) -> TaskSnapshot {
     rows.push(job("discord_page", crate::discord_host::page_alive(app), true));
     rows.push(job("spotify_player", crate::spotify_host::player_alive(app), true));
     rows.push(job(
+        "ytmusic_player",
+        crate::youtube_host::player_alive(app, "ytmusic"),
+        true,
+    ));
+    rows.push(job(
+        "youtube_player",
+        crate::youtube_host::player_alive(app, "youtube"),
+        true,
+    ));
+    rows.push(job(
         "overlay_browser",
         crate::overlay::browser::overlay_browser_is_open(app.clone()),
         true,
@@ -749,6 +759,8 @@ pub async fn task_manager_stop(app: AppHandle, id: String) -> Result<(), String>
         }
         "discord_page" => crate::discord_host::discord_view_destroy(app, None, Some(true)).await,
         "spotify_player" => crate::spotify_host::spotify_player_destroy(app),
+        "ytmusic_player" => crate::youtube_host::youtube_player_destroy(app, "ytmusic".to_string()),
+        "youtube_player" => crate::youtube_host::youtube_player_destroy(app, "youtube".to_string()),
         "overlay_browser" => crate::overlay::browser::overlay_browser_close(app),
         _ => return Err("@t:task.notStoppable".to_string()),
     }

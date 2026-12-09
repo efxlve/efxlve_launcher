@@ -147,7 +147,7 @@ export function updatePageHeader(): void {
       settings: t("nav.settings"),
       profile: t("palette.cmdProfile"),
       accounts: t("accounts.title"),
-      music: t("overlay.tabSpotify"),
+      music: t("nav.media"),
       discord: t("discord.title"),
       notes: t("notes.title"),
       screenshots: t("ss.title"),

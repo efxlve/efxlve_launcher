@@ -140,6 +140,8 @@ Full Screen Mode turns the normal pages into a console surface. A controller top
 
 The in-game overlay opens from the launcher header or the tray on every platform, and with Shift+Tab over a game on Windows. It brings performance telemetry with 1% / 0.1% frame-time lows, a frametime graph, temperatures, power, a per-app audio mixer, captures, notes, achievements, Spotify, Discord and a picture-in-picture guide player. Pinned widgets stay over the game as a click-through HUD when the panel closes.
 
+The Media page keeps Spotify, YouTube Music and YouTube in one tabbed player. YouTube Music and YouTube run the normal web pages inside the launcher, so they play signed out and keep playing in the background while the launcher stays minimized.
+
 Native Windows surfaces — screen capture, clips, the FPS/HUD layer, the controller bridge and taskbar badges — are Windows-only. The gallery still reads existing screenshots on Linux and macOS.
 
 ---

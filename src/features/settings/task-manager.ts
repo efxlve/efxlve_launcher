@@ -209,6 +209,8 @@ function taskJobIcon(id: string): IconName {
     case "metrics": return "activity";
     case "spotify":
     case "spotify_player": return "music";
+    case "ytmusic_player": return "music";
+    case "youtube_player": return "youtube";
     case "controller_bridge": return "gamepad-2";
     case "discord_voice": return "mic";
     case "discord_sdk":
@@ -646,7 +648,7 @@ const JOB_GROUPS: { key: string; labelKey: string; ids: string[] }[] = [
   {
     key: "pages",
     labelKey: "task.jobsPages",
-    ids: ["store_page", "discord_page", "spotify_player", "overlay_browser"],
+    ids: ["store_page", "discord_page", "spotify_player", "ytmusic_player", "youtube_player", "overlay_browser"],
   },
 ];
 

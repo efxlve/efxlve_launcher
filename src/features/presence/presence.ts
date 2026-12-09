@@ -30,7 +30,7 @@ export const DEFAULT_DISCORD_CLIENT_ID = "1551663205426794596";
 
 let lastKey = "";
 
-/** The Connect receiver's track, pushed in by the sidebar mini player. */
+/** The media source's track, pushed in by the sidebar mini player. */
 interface PresenceMedia {
   title: string;
   artist: string;
@@ -39,6 +39,10 @@ interface PresenceMedia {
   isPlaying: boolean;
   positionMs: number;
   durationMs: number;
+  /** A live stream has no end to draw. */
+  isLive?: boolean;
+  /** Discord verb: music is "Listening", YouTube is "Watching". */
+  kind?: "listening" | "watching";
 }
 
 let media: PresenceMedia | null = null;
@@ -92,9 +96,10 @@ function presenceContext(): {
   hover: string;
   small: string;
   start: number;
-  /** Discord time bar needs both; only the receiver's track sets them. */
+  /** Discord time bar needs both; only a playing track sets them. */
   end?: number;
   listening?: boolean;
+  watching?: boolean;
 } | null {
   for (const id of playStarted.keys()) {
     if (!S.runningGames.has(id)) playStarted.delete(id);
@@ -127,24 +132,27 @@ function presenceContext(): {
     };
   }
 
-  // Nothing else running: the receiver's track is what friends should see,
-  // with Discord's progress bar and the "Listening to" verb.
+  // Nothing else running: the media card is what friends should see, with
+  // Discord's progress bar and the source's own verb.
   if (media?.title) {
     const now = Date.now();
     const position = Math.max(0, media.positionMs);
     const start = media.isPlaying ? now - position : 0;
-    const end = media.isPlaying && media.durationMs > position
-      ? now - position + media.durationMs
-      : 0;
+    const end =
+      media.isPlaying && !media.isLive && media.durationMs > position
+        ? now - position + media.durationMs
+        : 0;
+    const watching = media.kind === "watching";
     return {
       details: media.title,
-      state: media.artist || media.album || t("overlay.tabSpotify"),
+      state: media.artist || media.album || (watching ? t("music.youtube") : t("overlay.tabSpotify")),
       image: httpsArt(media.artUrl) || LAUNCHER_ICON,
-      hover: media.album || media.artist || t("overlay.tabSpotify"),
+      hover: media.album || media.artist || (watching ? t("music.youtube") : t("overlay.tabSpotify")),
       small: httpsArt(media.artUrl) ? LAUNCHER_ICON : "",
       start,
       end,
-      listening: true,
+      listening: !watching,
+      watching,
     };
   }
 
@@ -218,12 +226,13 @@ export function syncPresence(): void {
 
   const end = ctx.end ?? 0;
   const listening = ctx.listening === true;
+  const watching = ctx.watching === true;
   // A playing track keeps its start/end fixed (both follow the wall clock), so
   // the key only moves on a seek — rounded to ten seconds.
-  const key = listening
-    ? `listen\u001f${ctx.details}\u001f${ctx.state}\u001f${ctx.image}\u001f${Math.floor(ctx.start / 10000)}\u001f${Math.floor(end / 10000)}`
+  const key = listening || watching
+    ? `${watching ? "watch" : "listen"}\u001f${ctx.details}\u001f${ctx.state}\u001f${ctx.image}\u001f${Math.floor(ctx.start / 10000)}\u001f${Math.floor(end / 10000)}`
     : `${ctx.details}\u001f${ctx.state}\u001f${ctx.image}\u001f${ctx.start}`;
   if (key === lastKey) return;
   lastKey = key;
-  void epicPresenceUpdate(ctx.details, ctx.state, ctx.image, ctx.hover, ctx.small, ctx.start, end, listening).catch(() => {});
+  void epicPresenceUpdate(ctx.details, ctx.state, ctx.image, ctx.hover, ctx.small, ctx.start, end, listening, watching).catch(() => {});
 }

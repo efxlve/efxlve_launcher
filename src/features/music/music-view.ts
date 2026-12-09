@@ -1,23 +1,23 @@
 /**
- * Launcher Spotify page: the normal `open.spotify.com` interface in an embedded
- * child webview, plus the librespot playback engine.
+ * Launcher media center: Spotify, YouTube Music and YouTube in one page.
  *
- * WebView2 has no Widevine CDM, so the web player cannot decrypt audio itself;
- * the launcher runs a Spotify Connect receiver ("Efxlve Launcher") in the
- * background and the user picks it as the playback device inside the page.
- * Search, library, playlists and the queue are the real Spotify UI.
+ * Spotify keeps the embedded `open.spotify.com` interface plus the librespot
+ * Connect receiver described in `spotify_host.rs`. YouTube Music and YouTube
+ * need no server-side player: their normal pages decode audio/video in the
+ * webview itself, so the tab is the player.
  *
- * The only header controls are Back and Reload: signing into Spotify is all a
- * user has to do. The first visit opens the one-time playback approval in the
- * browser by itself.
+ * The page shows one native child at a time through the same slot. Leaving the
+ * page or switching tabs parks a playing child off-screen instead of suspending
+ * it, so music and videos keep playing in the background.
  */
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { childBounds } from "../../core/child-bounds";
-import { isTauri } from "../../core/constants";
+import { isTauri, MEDIA_LAST_SOURCE_KEY } from "../../core/constants";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
+import { mediaPageVisible, type MediaSource } from "../../core/page-visibility";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -25,28 +25,84 @@ import { t } from "../../i18n";
 import { esc } from "../../core/utils";
 import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import {
+  mediaPlayerBack,
+  mediaPlayerHide,
+  mediaPlayerReload,
+  mediaPlayerShow,
+  type MediaService,
+} from "./media-client";
+import {
   spotifyPlaybackStart,
   spotifyPlaybackStatus,
   type SpotifyPlaybackStatus,
 } from "./spotify-client";
 
+const SOURCES: MediaSource[] = ["spotify", "ytmusic", "youtube"];
+
 let playback: SpotifyPlaybackStatus = { paired: false, running: false, deviceName: "Efxlve Launcher" };
 let engineBusy = false;
 let pollTimer: number | null = null;
-let playerVisible = false;
+/** The source whose child webview is on screen right now. */
+let playerVisible: MediaSource | null = null;
+
+function visibleSources(): MediaSource[] {
+  return SOURCES.filter((source) => mediaPageVisible(source));
+}
+
+function storedSource(): MediaSource {
+  const raw = localStorage.getItem(MEDIA_LAST_SOURCE_KEY);
+  return raw === "ytmusic" || raw === "youtube" || raw === "spotify" ? raw : "spotify";
+}
+
+/** The active tab, always one that still has a visible tab. */
+export function activeMediaSource(): MediaSource {
+  const stored = storedSource();
+  if (mediaPageVisible(stored)) return stored;
+  const first = visibleSources()[0] ?? "spotify";
+  if (first !== stored) {
+    try {
+      localStorage.setItem(MEDIA_LAST_SOURCE_KEY, first);
+    } catch {
+      // Storage is best-effort; the session value still drives the page.
+    }
+  }
+  return first;
+}
+
+/** Switches the media center tab, swapping the native child webview. */
+export function setMediaSource(next: MediaSource): void {
+  if (!mediaPageVisible(next) || next === activeMediaSource()) return;
+  try {
+    localStorage.setItem(MEDIA_LAST_SOURCE_KEY, next);
+  } catch {
+    // The page still switches for this session.
+  }
+  if (playerVisible) hideSource(playerVisible);
+  playerVisible = null;
+  document.querySelector<HTMLElement>(".music")?.setAttribute("data-media", next);
+  document.querySelectorAll<HTMLElement>(".media-tab").forEach((tab) => {
+    const active = tab.dataset.media === next;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-current", active ? "page" : "false");
+  });
+  paintHeaderActions();
+  syncPlayer();
+}
 
 /** The overlay asked to open a Spotify link here: show the page. */
 if (isTauri) {
   void listen("spotify-open", () => {
+    setMediaSource("spotify");
+    if (S.view === "music") return;
     setView("music");
     render();
   });
 }
 
 function onMusicView(): boolean {
-  // The view host can still hold the music markup after the page changed (the
-  // store page renders into the child webview), so the page state decides:
-  // only the current view may bring the embedded player back.
+  // The view host can still hold the page markup after the view changed (the
+  // store page renders into its child webview), so the page state decides:
+  // only the current view may bring an embedded player back.
   return S.view === "music" && Boolean(viewEl?.querySelector(".music"));
 }
 
@@ -59,21 +115,54 @@ function coversOpen(): boolean {
 
 /* ---------- Rendering ---------- */
 
+function tabIcon(source: MediaSource): string {
+  if (source === "spotify") return icon("spotify", 15);
+  if (source === "youtube") return icon("youtube", 15);
+  return icon("music", 15);
+}
+
+function tabLabel(source: MediaSource): string {
+  if (source === "spotify") return t("overlay.tabSpotify");
+  if (source === "youtube") return t("music.youtube");
+  return t("music.youtubeMusic");
+}
+
+function renderTabs(): string {
+  const sources = visibleSources();
+  // One service: the tab strip would only repeat the sidebar row.
+  if (sources.length < 2) return "";
+  const active = activeMediaSource();
+  return `
+    <nav class="media-tabs" aria-label="${esc(t("music.servicesLabel"))}">
+      ${sources
+        .map(
+          (source) => `
+        <button type="button" class="media-tab${source === active ? " active" : ""}" data-act="media-tab" data-media="${source}" aria-current="${source === active ? "page" : "false"}">
+          ${tabIcon(source)}
+          <span>${esc(tabLabel(source))}</span>
+        </button>`,
+        )
+        .join("")}
+    </nav>`;
+}
+
 export function renderMusic(): string {
   if (!isTauri) {
     return `<div class="music music-embedded"><div class="card music-connect"><h2>${esc(t("music.title"))}</h2><p class="music-note">${esc(t("music.desktopOnly"))}</p></div></div>`;
   }
+  const active = activeMediaSource();
   return `
-    <div class="music music-embedded">
+    <div class="music music-embedded" data-media="${active}">
+      ${renderTabs()}
       <div class="music-webview-slot" id="music-webview-slot"></div>
     </div>`;
 }
 
-/** Header row: Back, Reload, and Pair Connect Receiver only when unpaired. */
+/** Header row: Spotify's Back/Reload/pairing hints only when Spotify is open. */
 function paintHeaderActions(): void {
   const host = document.getElementById("page-header-actions");
   if (!host) return;
-  if (!onMusicView()) {
+  if (!onMusicView() || activeMediaSource() !== "spotify") {
     if (host.childElementCount > 0) host.innerHTML = "";
     host.classList.remove("has-actions");
     host.dataset.ready = "";
@@ -107,14 +196,14 @@ function settlePage(): void {
   if (onMusicView()) syncPlayer();
 }
 
-/** Wires the Spotify page once it is on screen. */
+/** Wires the media page once it is on screen. */
 export function hydrateMusic(): void {
   ensurePolling();
   observeSlot();
   void refreshStatus();
   paintHeaderActions();
   // The Spotify receiver is started only when the user asks for it. Starting
-  // librespot while the Music page paints could take the whole launcher down on
+  // librespot while the page paints could take the whole launcher down on
   // machines where its audio backend fails before any interaction happened.
   //
   // The page-enter animation translates the slot for 180 ms. A native child
@@ -128,31 +217,62 @@ export function hydrateMusic(): void {
   pageSettleTimer = window.setTimeout(settlePage, 240);
 }
 
-/** Hides the child webview when another page takes over. */
-export function hideSpotifyPlayer(): void {
+/** Hides every embedded player when another page takes over. */
+export function hideMediaPlayers(): void {
   paintHeaderActions();
   if (!playerVisible) return;
-  playerVisible = false;
-  void invoke("spotify_player_hide").catch(() => undefined);
+  hideSource(playerVisible);
+  playerVisible = null;
+}
+
+function hideSource(source: MediaSource): void {
+  if (source === "spotify") {
+    void invoke("spotify_player_hide").catch(() => undefined);
+    return;
+  }
+  void mediaPlayerHide(source as MediaService).catch(() => undefined);
 }
 
 function syncPlayer(): void {
   if (!pageSettled) return;
   const slot = document.getElementById("music-webview-slot");
   if (!slot || !onMusicView() || coversOpen()) {
-    hideSpotifyPlayer();
+    if (playerVisible) {
+      hideSource(playerVisible);
+      playerVisible = null;
+    }
     return;
   }
   const rect = slot.getBoundingClientRect();
   if (rect.width < 50 || rect.height < 50) return;
-  playerVisible = true;
+  const source = activeMediaSource();
+  if (playerVisible && playerVisible !== source) {
+    hideSource(playerVisible);
+    playerVisible = null;
+  }
+  playerVisible = source;
   const bounds = childBounds(rect);
-  void invoke("spotify_player_show", {
-    x: bounds.x,
-    y: bounds.y,
-    width: bounds.width,
-    height: bounds.height,
-  }).catch(() => undefined);
+  if (source === "spotify") {
+    void invoke("spotify_player_show", {
+      x: bounds.x,
+      y: bounds.y,
+      width: bounds.width,
+      height: bounds.height,
+    })
+      .then(() => {
+        if (!onMusicView() || activeMediaSource() !== "spotify") hideSource("spotify");
+      })
+      .catch(() => undefined);
+    return;
+  }
+  void mediaPlayerShow(source as MediaService, bounds.x, bounds.y, bounds.width, bounds.height)
+    .then(() => {
+      // The user may have switched tabs while the page was being created; a
+      // late child must not paint over the new tab.
+      if (!onMusicView() || activeMediaSource() !== source) hideSource(source);
+      else scheduleSync();
+    })
+    .catch(() => undefined);
 }
 
 /** rAF-throttled reposition: the sidebar drag/drawer moves the slot each frame. */
@@ -243,11 +363,15 @@ document.addEventListener("click", (event) => {
   if (!action) return;
 
   if (action === "player-back") {
-    void invoke("spotify_player_back").catch(() => undefined);
+    const source = activeMediaSource();
+    if (source === "spotify") void invoke("spotify_player_back").catch(() => undefined);
+    else void mediaPlayerBack(source as MediaService).catch(() => undefined);
     return;
   }
   if (action === "player-reload") {
-    void invoke("spotify_player_reload").catch(() => undefined);
+    const source = activeMediaSource();
+    if (source === "spotify") void invoke("spotify_player_reload").catch(() => undefined);
+    else void mediaPlayerReload(source as MediaService).catch(() => undefined);
     return;
   }
   if (action === "player-pair") {

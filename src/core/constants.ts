@@ -244,6 +244,11 @@ export const FULLSCREEN_HINT_KEY = "efxlve-fullscreen-hint-seen";
 
 /** Spotify / Discord pages: missing = visible. The overlay follows these. */
 export const SHOW_SPOTIFY_KEY = "efxlve-show-spotify";
+/** YouTube Music / YouTube tabs of the media center: missing = visible. */
+export const SHOW_YTMUSIC_KEY = "efxlve-show-ytmusic";
+export const SHOW_YOUTUBE_KEY = "efxlve-show-youtube";
+/** The tab the media center reopens on ("spotify" | "ytmusic" | "youtube"). */
+export const MEDIA_LAST_SOURCE_KEY = "efxlve-media-source";
 export const SHOW_MINI_PLAYER_KEY = "efxlve-show-mini-player";
 export const SHOW_DISCORD_KEY = "efxlve-show-discord";
 /** The Notes sidebar entry is opt-in; the page is reached from Settings. */

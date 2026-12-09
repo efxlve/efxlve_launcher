@@ -2,6 +2,18 @@
 
 Open work only. Delete the item when it lands.
 
+## Media center
+
+- The in-game overlay music widget still reads the Spotify receiver. Give it a
+  source selector, a YouTube Music search/library pane and YouTube search with
+  "play in background" / "watch in PiP".
+- Windows SMTC and Linux MPRIS would let the overlay control a YouTube or
+  Spotify player running in another browser. Filter the launcher's own sessions
+  out of the list.
+- A YouTube PiP surface needs `/watch` plus player-only CSS and a two-way
+  timestamp hand-off; the overlay's transparent window cannot host a child
+  webview (`overlay/browser.rs`).
+
 ## itch.io
 
 - OAuth sign-in waits for a registered itch.io OAuth application; the API-key

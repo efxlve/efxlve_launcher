@@ -638,3 +638,11 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `xbox_open_store` | `xboxOpenStore({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_service_status` | `xboxServiceStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_uninstall` | `xboxUninstall({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `youtube_page_control` | `youtubePageControl({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_page_now` | `youtubePageNow({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_page_seek` | `youtubePageSeek({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_player_back` | `youtubePlayerBack({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_player_destroy` | `youtubePlayerDestroy({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_player_hide` | `youtubePlayerHide({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_player_reload` | `youtubePlayerReload({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_player_show` | `youtubePlayerShow({ ... })` | `src-tauri/src/youtube_host.rs` |

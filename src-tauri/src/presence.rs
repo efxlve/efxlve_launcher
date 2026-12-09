@@ -26,6 +26,8 @@ struct ActivityUpdate {
     end_ms: i64,
     /// "Listening to X" instead of "Playing X" (the receiver's track).
     listening: bool,
+    /// "Watching X" instead of "Playing X" (a YouTube video).
+    watching: bool,
 }
 
 enum Msg {
@@ -82,6 +84,7 @@ pub fn update(
     start_ms: i64,
     end_ms: i64,
     listening: bool,
+    watching: bool,
 ) {
     let guard = HANDLE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = guard.as_ref() {
@@ -94,6 +97,7 @@ pub fn update(
             start_ms,
             end_ms,
             listening,
+            watching,
         }));
     }
 }
@@ -111,7 +115,7 @@ fn worker(rx: Receiver<Msg>, client_id: String) {
     // What Discord is currently showing, and what it should show next. The
     // newest update is kept while the connection is down so a late-starting
     // Discord still receives the right activity.
-    let mut applied: Option<(String, String, String, String, i64, i64, bool)> = None;
+    let mut applied: Option<(String, String, String, String, i64, i64, bool, bool)> = None;
     let mut pending: Option<ActivityUpdate> = None;
     let mut next_connect = Instant::now();
     // How often a pending update retries a failed connection while idle.
@@ -155,6 +159,7 @@ fn worker(rx: Receiver<Msg>, client_id: String) {
             upd.start_ms,
             upd.end_ms,
             upd.listening,
+            upd.watching,
         );
         // Already showing this exact activity.
         if client.is_some() && applied.as_ref() == Some(&signature) {
@@ -174,7 +179,9 @@ fn worker(rx: Receiver<Msg>, client_id: String) {
         let mut payload = activity::Activity::new()
             .details(&upd.details)
             .state(&upd.state);
-        if upd.listening {
+        if upd.watching {
+            payload = payload.activity_type(activity::ActivityType::Watching);
+        } else if upd.listening {
             payload = payload.activity_type(activity::ActivityType::Listening);
         }
         let mut assets = activity::Assets::new();
@@ -246,6 +253,7 @@ pub fn epic_presence_update(
     start_ms: Option<i64>,
     end_ms: Option<i64>,
     listening: Option<bool>,
+    watching: Option<bool>,
 ) {
     update(
         &details,
@@ -256,6 +264,7 @@ pub fn epic_presence_update(
         start_ms.unwrap_or(0),
         end_ms.unwrap_or(0),
         listening.unwrap_or(false),
+        watching.unwrap_or(false),
     );
 }
 

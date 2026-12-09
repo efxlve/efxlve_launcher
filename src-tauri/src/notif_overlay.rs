@@ -277,11 +277,13 @@ fn embedded_children(window: &tauri::Window) -> Vec<tauri::Webview> {
         .into_iter()
         .filter(|w| {
             let label = w.label();
-            // The storefronts, the Spotify page and the Discord page all cover
-            // the content area.
+            // The storefronts, the Spotify page, the media pages and the
+            // Discord page all cover the content area.
             label.starts_with("store-view-")
                 || label.starts_with("epic-store-view")
                 || label == "spotify-player"
+                || label == "ytmusic-player"
+                || label == "youtube-player"
                 || label == "discord-view"
         })
         .collect()

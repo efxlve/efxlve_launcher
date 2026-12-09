@@ -50,7 +50,7 @@ import { closeLibFilterPanel } from "./features/library/library-filters";
 import { closeHideAchievementsModal } from "./features/profile/hide-achievements";
 import { patchLibraryGridInPlace, positionColDropdownMenu, renderEpic, setupLibScrollObserver } from "./features/library/library-view";
 import { renderAccounts } from "./features/accounts/accounts-view";
-import { hideSpotifyPlayer, hydrateMusic, renderMusic } from "./features/music/music-view";
+import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/music-view";
 import { initMiniPlayer } from "./features/music/mini-player";
 import { closeNotifPanel, renderNotificationPanel } from "./features/notifications/notifications";
 import { presenceSync, rememberViewHtml, rememberedViewHtml } from "./core/render";
@@ -165,10 +165,10 @@ function render(): void {
   // When leaving the store, hard-hide the native webview to avoid overlap.
     if (S.view !== "store" && S.storeShown && !embeddedStoreHeld()) hideStore();
 
-  // Same for the Spotify child, and this must run before the early returns
-  // below: the store and patched-library branches would otherwise skip it and
-  // leave the web player painted over the next page.
-  if (S.view !== "music") hideSpotifyPlayer();
+  // Same for the embedded media players, and this must run before the early
+  // returns below: the store and patched-library branches would otherwise skip
+  // it and leave the web player painted over the next page.
+  if (S.view !== "music") hideMediaPlayers();
 
   // The Discord child is a full client renderer: it is destroyed on leave, not
   // kept warm. This must also run before the early returns below.

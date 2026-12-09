@@ -17,10 +17,35 @@ import {
   SHOW_NOTES_SIDEBAR_KEY,
   SHOW_SCREENSHOTS_SIDEBAR_KEY,
   SHOW_SPOTIFY_KEY,
+  SHOW_YOUTUBE_KEY,
+  SHOW_YTMUSIC_KEY,
 } from "./constants";
+
+/** Media-center sources, in the order the tabs appear. */
+export type MediaSource = "spotify" | "ytmusic" | "youtube";
 
 export function spotifyPageVisible(): boolean {
   return localStorage.getItem(SHOW_SPOTIFY_KEY) !== "false";
+}
+
+export function youtubeMusicPageVisible(): boolean {
+  return localStorage.getItem(SHOW_YTMUSIC_KEY) !== "false";
+}
+
+export function youtubePageVisible(): boolean {
+  return localStorage.getItem(SHOW_YOUTUBE_KEY) !== "false";
+}
+
+/** True when the source still has a tab in the media center. */
+export function mediaPageVisible(source: MediaSource): boolean {
+  if (source === "spotify") return spotifyPageVisible();
+  if (source === "ytmusic") return youtubeMusicPageVisible();
+  return youtubePageVisible();
+}
+
+/** The media sidebar row exists while at least one service is enabled. */
+export function anyMediaPageVisible(): boolean {
+  return spotifyPageVisible() || youtubeMusicPageVisible() || youtubePageVisible();
 }
 
 /** The in-game overlay is on unless the user switched it off. */
@@ -174,17 +199,17 @@ export function screenshotsSidebarVisible(): boolean {
 
 /** Shows/hides the sidebar entries (and their shared divider). */
 export function applySidebarPageVisibility(): void {
-  const spotify = spotifyPageVisible();
+  const media = anyMediaPageVisible();
   const discord = discordPageVisible();
   document
     .querySelector<HTMLElement>('#sidebar .sb-item[data-view="music"]')
-    ?.classList.toggle("is-hidden", !spotify);
+    ?.classList.toggle("is-hidden", !media);
   document
     .querySelector<HTMLElement>('#sidebar .sb-item[data-app="discord"]')
     ?.classList.toggle("is-hidden", !discord);
   document
     .querySelector<HTMLElement>("#sidebar .sb-divider")
-    ?.classList.toggle("is-hidden", !spotify && !discord);
+    ?.classList.toggle("is-hidden", !media && !discord);
   document
     .querySelector<HTMLElement>('#sidebar .sb-item[data-view="notes"]')
     ?.classList.toggle("is-hidden", !notesSidebarVisible());
