@@ -319,6 +319,13 @@ body.sb-resizing iframe {
   display: none;
 }
 
+/* Sidebar media icon: a brand mark when one service is on, the generic note
+   when the media center holds more than one. */
+.sb-media-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
 /* Playing-music equalizer next to the Spotify row */
 .sb-eq {
   display: inline-flex;
@@ -1029,9 +1036,13 @@ html.sb-narrow .sb-toggle-label {
 /* --- Media page switcher: the same segmented control as the store tabs --- */
 .media-tabs {
   flex: 0 0 auto;
-  margin: 0 auto 0 14px;
+  margin: 0 0 0 14px;
 }
 .media-tabs[hidden] { display: none !important; }
+/* The tabs sit next to the page title; the gear and the search keep the right.
+   The class is set from updatePageHeader so the title never flexes them away. */
+#page-header.has-media-tabs .page-header-title { flex: 0 0 auto !important; }
+#media-settings-btn { margin-left: auto; }
 .media-tabs .tab > svg {
   width: 16px;
   height: 16px;

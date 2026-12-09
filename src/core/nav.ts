@@ -13,7 +13,7 @@ import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from ".
 import { canonicalGameTitle, compareLibraryRecent, displayTitleOf, rawOf, totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
 import { hasConnection } from "./offline";
-import { anyMediaPageVisible } from "./page-visibility";
+import { singleMediaSource, visibleMediaSources } from "./page-visibility";
 import { HAS_NATIVE_CAPTURE } from "./platform";
 import { cachedSteamCover } from "./steam-art-cache";
 import { currentProfileName, globalAvatar, S } from "./state";
@@ -141,6 +141,12 @@ export function updatePageHeader(): void {
   const title = document.getElementById("page-title");
   if (title) {
     const game = S.currentModalAppName ? S.epicSummariesMap.get(S.currentModalAppName)?.title : null;
+    const singleMedia = singleMediaSource();
+    const musicTitle =
+      singleMedia === "spotify" ? t("overlay.tabSpotify")
+      : singleMedia === "ytmusic" ? t("music.youtubeMusic")
+      : singleMedia === "youtube" ? t("music.youtube")
+      : t("nav.media");
     const titles: Partial<Record<View, string>> = {
       library: t("nav.library"),
       store: t("nav.store"),
@@ -148,7 +154,7 @@ export function updatePageHeader(): void {
       settings: t("nav.settings"),
       profile: t("palette.cmdProfile"),
       accounts: t("accounts.title"),
-      music: t("nav.media"),
+      music: musicTitle,
       discord: t("discord.title"),
       notes: t("notes.title"),
       screenshots: t("ss.title"),
@@ -201,9 +207,15 @@ export function updatePageHeader(): void {
   const mediaTabs = document.getElementById("media-tabs");
   if (mediaTabs) {
     // The media tabs replace the page title area like the store switcher; the
-    // active tab and per-service visibility are painted by the media view.
-    mediaTabs.hidden = S.view !== "music" || !anyMediaPageVisible();
+    // active tab and per-service visibility are painted by the media view. A
+    // single service needs no switcher, only the manage button.
+    mediaTabs.hidden = S.view !== "music" || visibleMediaSources().length < 2;
+    document
+      .getElementById("page-header")
+      ?.classList.toggle("has-media-tabs", !mediaTabs.hidden);
   }
+  const mediaSettingsBtn = document.getElementById("media-settings-btn");
+  if (mediaSettingsBtn) mediaSettingsBtn.hidden = S.view !== "music";
   const showLibFilters = S.view === "library" && !S.currentModalAppName;
   if (!showLibFilters && S.isFilterPanelOpen) {
     S.isFilterPanelOpen = false;

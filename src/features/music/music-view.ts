@@ -14,10 +14,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { childBounds } from "../../core/child-bounds";
-import { isTauri, MEDIA_LAST_SOURCE_KEY } from "../../core/constants";
+import { isTauri } from "../../core/constants";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
-import { mediaPageVisible, type MediaSource } from "../../core/page-visibility";
+import {
+  mediaPageVisible,
+  singleMediaSource,
+  visibleMediaSources,
+  type MediaSource,
+} from "../../core/page-visibility";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -37,52 +42,72 @@ import {
   type SpotifyPlaybackStatus,
 } from "./spotify-client";
 
-const SOURCES: MediaSource[] = ["spotify", "ytmusic", "youtube"];
-
 let playback: SpotifyPlaybackStatus = { paired: false, running: false, deviceName: "Efxlve Launcher" };
 let engineBusy = false;
 let pollTimer: number | null = null;
 /** The source whose child webview is on screen right now. */
 let playerVisible: MediaSource | null = null;
+/**
+ * The tab the user picked in this visit. Cleared on leaving the page, so the
+ * next visit starts on the first enabled service in the saved order.
+ */
+let currentSource: MediaSource | null = null;
 
-function visibleSources(): MediaSource[] {
-  return SOURCES.filter((source) => mediaPageVisible(source));
-}
-
-function storedSource(): MediaSource {
-  const raw = localStorage.getItem(MEDIA_LAST_SOURCE_KEY);
-  return raw === "ytmusic" || raw === "youtube" || raw === "spotify" ? raw : "spotify";
-}
-
-/** The active tab, always one that still has a visible tab. */
+/** The active tab: the picked one, else the first enabled in the saved order. */
 export function activeMediaSource(): MediaSource {
-  const stored = storedSource();
-  if (mediaPageVisible(stored)) return stored;
-  const first = visibleSources()[0] ?? "spotify";
-  if (first !== stored) {
-    try {
-      localStorage.setItem(MEDIA_LAST_SOURCE_KEY, first);
-    } catch {
-      // Storage is best-effort; the session value still drives the page.
-    }
-  }
-  return first;
+  if (currentSource && mediaPageVisible(currentSource)) return currentSource;
+  return visibleMediaSources()[0] ?? "spotify";
 }
 
 /** Switches the media center tab, swapping the native child webview. */
 export function setMediaSource(next: MediaSource): void {
-  if (!mediaPageVisible(next) || next === activeMediaSource()) return;
-  try {
-    localStorage.setItem(MEDIA_LAST_SOURCE_KEY, next);
-  } catch {
-    // The page still switches for this session.
+  if (!mediaPageVisible(next)) return;
+  if (next === activeMediaSource()) {
+    currentSource = next;
+    return;
   }
+  currentSource = next;
   if (playerVisible) hideSource(playerVisible);
   playerVisible = null;
   document.querySelector<HTMLElement>(".music")?.setAttribute("data-media", next);
   paintHeaderTabs();
   paintHeaderActions();
   syncPlayer();
+}
+
+/** Re-applies the header, the sidebar row and the child after a settings change. */
+export function refreshMediaShell(reset = false): void {
+  if (reset || (currentSource && !mediaPageVisible(currentSource))) currentSource = null;
+  paintHeaderTabs();
+  paintHeaderActions();
+  if (onMusicView()) syncPlayer();
+}
+
+const MEDIA_LABEL_KEYS: Record<MediaSource, string> = {
+  spotify: "overlay.tabSpotify",
+  ytmusic: "music.youtubeMusic",
+  youtube: "music.youtube",
+};
+
+const MEDIA_ICONS: Record<MediaSource, "spotify" | "youtube-music" | "youtube"> = {
+  spotify: "spotify",
+  ytmusic: "youtube-music",
+  youtube: "youtube",
+};
+
+/** The sidebar row follows the only enabled service, or stays generic. */
+export function paintMediaSidebar(): void {
+  const row = document.getElementById("sb-media");
+  const iconHost = document.getElementById("sb-media-icon");
+  const label = document.getElementById("sb-media-label");
+  if (!row || !iconHost || !label) return;
+  const single = singleMediaSource();
+  const key = single ? MEDIA_LABEL_KEYS[single] : "nav.media";
+  iconHost.innerHTML = icon(single ? MEDIA_ICONS[single] : "music", 18);
+  label.dataset.i18n = key;
+  label.textContent = t(key);
+  row.setAttribute("data-i18n-title", key);
+  row.title = t(key);
 }
 
 /** The overlay asked to open a Spotify link here: show the page. */
@@ -116,11 +141,17 @@ function paintHeaderTabs(): void {
   const nav = document.getElementById("media-tabs");
   if (!nav) return;
   const active = activeMediaSource();
+  const visible = visibleMediaSources();
+  // The saved order is the tab order; appending in order moves the buttons.
+  for (const source of visible) {
+    const tab = nav.querySelector<HTMLElement>(`.tab[data-media="${source}"]`);
+    if (tab) nav.append(tab);
+  }
   nav.querySelectorAll<HTMLElement>(".tab[data-media]").forEach((tab) => {
     const source = tab.dataset.media as MediaSource;
-    const visible = mediaPageVisible(source);
-    const isActive = visible && source === active;
-    tab.hidden = !visible;
+    const shown = mediaPageVisible(source);
+    const isActive = shown && source === active;
+    tab.hidden = !shown;
     tab.classList.toggle("active", isActive);
     tab.setAttribute("aria-current", isActive ? "page" : "false");
   });
@@ -200,6 +231,7 @@ export function hydrateMusic(): void {
 /** Hides every embedded player when another page takes over. */
 export function hideMediaPlayers(): void {
   paintHeaderActions();
+  currentSource = null;
   if (!playerVisible) return;
   hideSource(playerVisible);
   playerVisible = null;

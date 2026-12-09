@@ -120,7 +120,8 @@ import { bootEpic } from "../auth/auth-actions";
 import { closeCollectionGallery, toggleCollectionGame, toggleCoverGame, updateColGamesListInPlace } from "../collections/collections-view";
 import { gameStatusOf, setGameStatus, type GameStatus } from "../library/game-status";
 import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-games";
-import { setMediaSource } from "../music/music-view";
+import { setMediaSource, paintMediaSidebar } from "../music/music-view";
+import { closeMediaSettings, moveMediaService, openMediaSettings, toggleMediaService } from "../music/media-settings";
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
@@ -1770,20 +1771,31 @@ document.addEventListener("click", (e) => {
     render();
   } else if (act === "media-tab" && t.dataset.media) {
     setMediaSource(t.dataset.media as MediaSource);
+  } else if (act === "open-media-settings") {
+    openMediaSettings();
+  } else if (act === "media-settings-close") {
+    closeMediaSettings();
+  } else if (act === "media-settings-toggle" && t.dataset.media) {
+    toggleMediaService(t.dataset.media as MediaSource, (t as HTMLInputElement).checked);
+  } else if (act === "media-settings-move" && t.dataset.media) {
+    moveMediaService(t.dataset.media as MediaSource, Number(t.dataset.dir) < 0 ? -1 : 1);
   } else if (act === "toggle-spotify-page") {
     localStorage.setItem(SHOW_SPOTIFY_KEY, String(!spotifyPageVisible()));
     applySidebarPageVisibility();
+    paintMediaSidebar();
     // A hidden page must not stay on screen.
     if (!anyMediaPageVisible() && S.view === "music") setView("library");
     render();
   } else if (act === "toggle-ytmusic-page") {
     localStorage.setItem(SHOW_YTMUSIC_KEY, String(!youtubeMusicPageVisible()));
     applySidebarPageVisibility();
+    paintMediaSidebar();
     if (!anyMediaPageVisible() && S.view === "music") setView("library");
     render();
   } else if (act === "toggle-youtube-page") {
     localStorage.setItem(SHOW_YOUTUBE_KEY, String(!youtubePageVisible()));
     applySidebarPageVisibility();
+    paintMediaSidebar();
     if (!anyMediaPageVisible() && S.view === "music") setView("library");
     render();
   } else if (act === "toggle-discord-page") {

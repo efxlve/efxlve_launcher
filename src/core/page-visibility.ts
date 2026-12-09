@@ -19,10 +19,55 @@ import {
   SHOW_SPOTIFY_KEY,
   SHOW_YOUTUBE_KEY,
   SHOW_YTMUSIC_KEY,
+  MEDIA_ORDER_KEY,
 } from "./constants";
 
-/** Media-center sources, in the order the tabs appear. */
+/** Media-center sources, in the default tab order. */
 export type MediaSource = "spotify" | "ytmusic" | "youtube";
+
+export const MEDIA_SOURCES: readonly MediaSource[] = ["spotify", "ytmusic", "youtube"];
+
+/** The user's tab order, with missing or unknown entries repaired. */
+export function mediaOrder(): MediaSource[] {
+  const fallback = [...MEDIA_SOURCES];
+  try {
+    const raw = localStorage.getItem(MEDIA_ORDER_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return fallback;
+    const valid = parsed.filter(
+      (entry): entry is MediaSource =>
+        typeof entry === "string" && (MEDIA_SOURCES as readonly string[]).includes(entry),
+    );
+    const unique = [...new Set(valid)];
+    return [...unique, ...fallback.filter((source) => !unique.includes(source))];
+  } catch {
+    return fallback;
+  }
+}
+
+export function setMediaOrder(order: readonly MediaSource[]): void {
+  const unique = [
+    ...new Set(order.filter((source) => (MEDIA_SOURCES as readonly string[]).includes(source))),
+  ];
+  const next = [...unique, ...MEDIA_SOURCES.filter((source) => !unique.includes(source))];
+  try {
+    localStorage.setItem(MEDIA_ORDER_KEY, JSON.stringify(next));
+  } catch {
+    // Storage is best-effort; the session order still applies.
+  }
+}
+
+/** Moves one service one step in the tab order. */
+export function moveMediaOrder(source: MediaSource, direction: -1 | 1): void {
+  const order = mediaOrder();
+  const index = order.indexOf(source);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= order.length) return;
+  const next = [...order];
+  [next[index], next[target]] = [next[target], next[index]];
+  setMediaOrder(next);
+}
 
 export function spotifyPageVisible(): boolean {
   return localStorage.getItem(SHOW_SPOTIFY_KEY) !== "false";
@@ -46,6 +91,17 @@ export function mediaPageVisible(source: MediaSource): boolean {
 /** The media sidebar row exists while at least one service is enabled. */
 export function anyMediaPageVisible(): boolean {
   return spotifyPageVisible() || youtubeMusicPageVisible() || youtubePageVisible();
+}
+
+/** Enabled services in the user's tab order. */
+export function visibleMediaSources(): MediaSource[] {
+  return mediaOrder().filter(mediaPageVisible);
+}
+
+/** The only enabled service, or null when two or more are on. */
+export function singleMediaSource(): MediaSource | null {
+  const sources = visibleMediaSources();
+  return sources.length === 1 ? sources[0] : null;
 }
 
 /** The in-game overlay is on unless the user switched it off. */
