@@ -2951,6 +2951,19 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* YouTube search is a focused mode: hide the player card, source pills and
+   section tabs so the results keep the height. Audio continues; closing search
+   brings the player and the sections straight back. */
+#ov-widget-music.ov-yt-searching .ov-sp-player,
+#ov-widget-music.ov-yt-searching .ov-sp-source-bar,
+#ov-widget-music.ov-yt-searching .ov-yt-library .ov-sp-tabs {
+  display: none;
+}
+
+#ov-widget-music.ov-yt-searching .ov-yt-library {
+  margin-top: 0;
+}
+
 .ov-sp-tabs-bar {
   display: flex;
   align-items: center;
@@ -2973,6 +2986,19 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 
 .ov-sp-source-bar .ov-sp-tabs::-webkit-scrollbar {
   display: none;
+}
+
+/* A green dot marks the service that is actually audible, even while the
+   pinned pill shows another service's idle card. */
+.ov-sp-source-bar .ov-sp-tab-btn.playing::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #1ed760;
+  box-shadow: 0 0 5px rgba(30, 215, 96, 0.8);
+  margin-left: 1px;
+  flex-shrink: 0;
 }
 
 .ov-sp-tabs {
@@ -2999,6 +3025,7 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   cursor: pointer;
   transition: color var(--ease), background var(--ease);
   line-height: 1;
+  white-space: nowrap;
 }
 
 .ov-sp-tab-btn:hover {
@@ -3167,6 +3194,52 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   contain: content;
+}
+
+/* The pane can be short once the player card is showing. Lay the empty state
+   out beside its icon so the title, description and retry all fit without
+   scrolling for the message. */
+.ov-sp-pane > .ov-empty-block {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-areas:
+    "icon title"
+    "icon desc"
+    "action action";
+  align-content: center;
+  align-items: center;
+  justify-items: start;
+  gap: 2px 8px;
+  padding: 10px 12px;
+  margin: auto 0;
+  flex: 0 0 auto;
+  text-align: left;
+}
+
+.ov-sp-pane > .ov-empty-block .ov-empty-icon {
+  grid-area: icon;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  margin-bottom: 0;
+}
+
+.ov-sp-pane > .ov-empty-block .ov-empty-title {
+  grid-area: title;
+  font-size: 12px;
+}
+
+.ov-sp-pane > .ov-empty-block .ov-empty-desc {
+  grid-area: desc;
+  font-size: 11px;
+  line-height: 1.35;
+  max-width: 100%;
+}
+
+.ov-sp-pane > .ov-empty-block .btn {
+  grid-area: action;
+  justify-self: start;
+  margin-top: 4px;
 }
 
 .ov-sp-pane::-webkit-scrollbar {

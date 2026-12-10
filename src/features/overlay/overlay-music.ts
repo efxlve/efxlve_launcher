@@ -145,6 +145,19 @@ function sourceIcon(source: MediaSource): "spotify" | "youtube-music" | "youtube
   return "youtube";
 }
 
+/** True while this service is the one actually making sound. */
+function sourcePlaying(source: MediaSource): boolean {
+  if (source === "spotify") {
+    return Boolean(
+      spotifyPage?.audio ||
+        spotifyPage?.playing ||
+        (spotifyEngineOn && spotifyNow?.isPlaying),
+    );
+  }
+  const now = yt[source];
+  return Boolean(now && (now.audio || now.playing));
+}
+
 function idleSource(): MediaSource {
   if (overlaySourceChoice !== "auto") return overlaySourceChoice;
   // Follow the same first-enabled order as the Player page; preferring Spotify
@@ -501,6 +514,10 @@ export function renderMusicTab(): void {
   const syncWidget = () => {
     const widget = document.getElementById("ov-widget-music");
     if (widget) {
+      widget.classList.toggle(
+        "ov-yt-searching",
+        Boolean(ytSearchOpen && media.source !== "spotify"),
+      );
       deps?.syncWidgetSizeClasses("music", widget.offsetWidth, widget.offsetHeight);
       updateMusicMiniViewState();
     }
@@ -565,8 +582,10 @@ function sourceTabsHtml(): string {
     value: "auto" | MediaSource,
     label: string,
     iconName: "refresh" | "spotify" | "youtube-music" | "youtube",
-  ) =>
-    `<button class="ov-sp-tab-btn${active === value ? " active" : ""}" data-ov="ov-source" data-source="${value}" type="button">${icon(iconName, 12)} <span>${esc(label)}</span></button>`;
+  ) => {
+    const playing = value !== "auto" && sourcePlaying(value);
+    return `<button class="ov-sp-tab-btn${active === value ? " active" : ""}${playing ? " playing" : ""}" data-ov="ov-source" data-source="${value}" type="button">${icon(iconName, 12)} <span>${esc(label)}</span></button>`;
+  };
   return `
     <div class="ov-sp-tabs-bar ov-sp-source-bar">
       <div class="ov-sp-tabs">
@@ -645,7 +664,7 @@ function ytLibraryHtml(): string {
     </div>
     ${ytSearchOpen ? `<div class="ov-sp-search-box">
       ${icon("search", 12)}
-      <input type="text" id="ov-yt-search-input" placeholder="${esc(t("overlay.searchPlaceholder"))}" value="${esc(ytSearchQuery)}" />
+      <input type="text" id="ov-yt-search-input" autocomplete="off" spellcheck="false" placeholder="${esc(t("overlay.searchPlaceholder"))}" value="${esc(ytSearchQuery)}" />
       <button class="ov-sp-search-clear" data-ov="yt-clear-search" title="${esc(t("common.clear"))}">${icon("x", 12)}</button>
     </div>` : ""}
     <div class="ov-sp-panes">

@@ -19,6 +19,21 @@
   const pending = new Set();
   const MAX_ITEMS = 60;
 
+  // The answer leaves through a fake `efxlve.local` navigation that the host
+  // cancels. YouTube installs a `beforeunload` guard while media is loaded and
+  // that guard would otherwise raise the browser's "Leave site?" dialog for
+  // our internal navigation. This capture listener runs first and only skips
+  // the guard for the one navigation the bridge starts.
+  window.addEventListener(
+    "beforeunload",
+    (event) => {
+      if (!window.__efxlveMediaLeaving) return;
+      window.__efxlveMediaLeaving = false;
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+
   const text = (value) => {
     if (value == null) return "";
     if (typeof value === "string") return value;
@@ -367,8 +382,12 @@
     const data = encodeURIComponent(JSON.stringify(payload));
     // `youtube_host.rs` cancels this navigation and reads the payload. The
     // document never leaves the page and the current video keeps playing.
+    window.__efxlveMediaLeaving = true;
     location.href =
       "https://efxlve.local/media-result?id=" + id + "&data=" + data + "&t=" + Date.now();
+    window.setTimeout(() => {
+      window.__efxlveMediaLeaving = false;
+    }, 1500);
   };
 
   window.__efxlveMediaRequest = (id, kind, arg) => {
