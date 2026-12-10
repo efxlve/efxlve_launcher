@@ -109,29 +109,37 @@ import { type AchievementNotificationOptions } from "../../steam";
 import { initialLanguage, localizeMessage, setLanguage, t } from "../../i18n";
 import {
   clearSpotifySearch,
+  clearYtSearch,
   configureMusic,
   cycleOverlayRepeat,
   cycleOverlayShuffle,
   ensureSpotifyEngine,
   getOverlayMedia,
+  goBackYtBrowse,
   mediaCardInnerHtml,
   mediaCardTitleHtml,
   openOverlayMediaPage,
+  openYtBrowse,
   overlayMediaControl,
   paintMediaProgress,
   playTrack,
+  playYtMedia,
   refreshLibrary,
   refreshMedia,
+  refreshYtLibrary,
   renderMusicTab,
   resetMusicSession,
   seekMediaFromPointer,
   selectPlaylist,
+  selectYtSection,
   setMusicViewMode,
   setOverlaySourceChoice,
+  setYtSearchFilter,
   skipOverlayMedia,
   toggleSpotifyMiniView,
   toggleOverlayMedia,
   toggleSpotifySearch,
+  toggleYtSearch,
 } from "./overlay-music";
 import {
   configureAudio,
@@ -1112,6 +1120,30 @@ function wireEvents(): void {
       const source = target.closest<HTMLElement>("[data-ov]")?.dataset.source;
       if (source === "auto" || source === "spotify" || source === "ytmusic" || source === "youtube") {
         setOverlaySourceChoice(source);
+      }
+    } else if (action === "yt-section") {
+      const section = target.closest<HTMLElement>("[data-ov]")?.dataset.section;
+      if (section) selectYtSection(section);
+    } else if (action === "yt-open") {
+      const row = target.closest<HTMLElement>("[data-ov]");
+      if (row?.dataset.browse) {
+        void openYtBrowse(row.dataset.browse, row.dataset.title || "", row.dataset.kind || "");
+      }
+    } else if (action === "yt-play") {
+      const row = target.closest<HTMLElement>("[data-ov]");
+      if (row?.dataset.video) void playYtMedia(row.dataset.video, row.dataset.list || null);
+    } else if (action === "yt-back") {
+      goBackYtBrowse();
+    } else if (action === "yt-toggle-search") {
+      toggleYtSearch();
+    } else if (action === "yt-clear-search") {
+      clearYtSearch();
+    } else if (action === "yt-refresh") {
+      void refreshYtLibrary();
+    } else if (action === "yt-filter") {
+      const filter = target.closest<HTMLElement>("[data-ov]")?.dataset.filter;
+      if (filter === "all" || filter === "video" || filter === "list") {
+        setYtSearchFilter(filter);
       }
     } else if (action === "add-browser-bookmark") {
       const labelInput = document.getElementById("ov-add-bm-label") as HTMLInputElement | null;

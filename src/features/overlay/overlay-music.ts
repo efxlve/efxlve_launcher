@@ -12,7 +12,7 @@ import { icon } from "../../core/icons";
 import { anyMediaPageVisible, mediaPageVisible, visibleMediaSources, type MediaSource } from "../../core/page-visibility";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
-import { mediaPageControl, mediaPageNow, mediaPageSeek, type MediaPageNow, type MediaService } from "../music/media-client";
+import { mediaPageControl, mediaPageNow, mediaPageSeek, youtubeLibrary, youtubeLibraryItems, youtubePlayMedia, youtubeSearch, type MediaPageNow, type MediaService, type YouTubeMediaItem } from "../music/media-client";
 import {
   formatTime as formatSpotifyTime,
   spotifyPageNow,
@@ -79,6 +79,32 @@ let playlistTracks: TrackSummary[] | null = null;
 let tracksState: "idle" | "loading" | "ready" | "error" = "idle";
 let tracksError = "";
 let tracksFor: string | null = null;
+/** YouTube / YouTube Music library and search state. */
+let ytService: MediaService | null = null;
+let ytSection = "playlists";
+let ytItems: YouTubeMediaItem[] | null = null;
+let ytState: "idle" | "loading" | "ready" | "error" = "idle";
+let ytError = "";
+let ytNotice = "";
+let ytSignedIn = true;
+let ytBrowse: {
+  browseId: string;
+  title: string;
+  kind: string;
+  items: YouTubeMediaItem[] | null;
+  notice: string;
+  signedIn: boolean;
+  state: "loading" | "ready" | "error";
+  error: string;
+} | null = null;
+let ytBrowseFromSearch = false;
+let ytSearchOpen = false;
+let ytSearchQuery = "";
+let ytSearchResults: YouTubeMediaItem[] | null = null;
+let ytSearchState: "idle" | "loading" | "ready" | "error" = "idle";
+let ytSearchError = "";
+let ytSearchFilter: "all" | "video" | "list" = "all";
+let ytSearchTimer = 0;
 
 /* 6. Full Music View */
 
@@ -121,13 +147,12 @@ function sourceIcon(source: MediaSource): "spotify" | "youtube-music" | "youtube
 
 function idleSource(): MediaSource {
   if (overlaySourceChoice !== "auto") return overlaySourceChoice;
-  if (mediaPageVisible("spotify")) return "spotify";
+  // Follow the same first-enabled order as the Player page; preferring Spotify
+  // here would open a different service than the page behind the overlay.
   return visibleMediaSources()[0] ?? "spotify";
 }
 
-export function getOverlayMedia(): OverlayMediaModel {
-  if (overlayNow?.active) return overlayNow;
-  const source = idleSource();
+function idleOverlayModel(source: MediaSource): OverlayMediaModel {
   return {
     active: false,
     source,
@@ -156,6 +181,11 @@ export function getOverlayMedia(): OverlayMediaModel {
     canSkipAd: false,
     isLive: false,
   };
+}
+
+export function getOverlayMedia(): OverlayMediaModel {
+  if (overlayNow?.active) return overlayNow;
+  return idleOverlayModel(idleSource());
 }
 
 function ytModel(service: MediaService): OverlayMediaModel | null {
@@ -273,6 +303,11 @@ function pickOverlayMedia(all: OverlayMediaModel[]): OverlayMediaModel | null {
     next = all.find((entry) => mediaKey(entry) === mediaKey(overlayNow!) && entry.title) ?? null;
   }
   if (!next) next = all.find((entry) => entry.title) ?? null;
+  // A pinned source with nothing loaded yet still owns the panel: the library
+  // pane must follow the pill, not whatever happens to be audible elsewhere.
+  if (overlaySourceChoice !== "auto" && next?.source !== overlaySourceChoice) {
+    next = idleOverlayModel(overlaySourceChoice);
+  }
   liveBefore = liveKeys;
   return next;
 }
@@ -281,6 +316,11 @@ function pickOverlayMedia(all: OverlayMediaModel[]): OverlayMediaModel | null {
 export function setOverlaySourceChoice(choice: "auto" | MediaSource): void {
   if (choice !== "auto" && !mediaPageVisible(choice)) return;
   overlaySourceChoice = choice;
+  // A pinned source owns the panel immediately; waiting for the next poll would
+  // flash the previous source's player and library for a frame.
+  if (choice !== "auto" && overlayNow && overlayNow.source !== choice) {
+    overlayNow = null;
+  }
   if (musicOpen()) renderMusicTab();
   else deps?.renderHome();
   void refreshMedia();
@@ -458,31 +498,37 @@ export function renderMusicTab(): void {
   if (!el) return;
   const media = getOverlayMedia();
   const sourceBar = sourceTabsHtml();
-  // The playlist browser is the launcher's Spotify receiver. YouTube sources
-  // and a signed-out Spotify page keep the player card and point at the Player
-  // page for library work.
-  const noReceiverLibrary = media.source === "spotify" && media.engine === "page" && !spotifyPaired;
-  if (media.source !== "spotify" || noReceiverLibrary) {
-    el.innerHTML = `
-      ${sourceBar}
-      ${unifiedPlayerHtml(media)}
-      <div class="ov-sp-library">
-        <div class="ov-empty-block">
-          <div class="ov-empty-icon">${icon(sourceIcon(media.source), 28)}</div>
-          <div class="ov-empty-title">${esc(media.sourceLabel)}</div>
-          <div class="ov-empty-desc">${esc(t("overlay.ytLibraryHint"))}</div>
-          <button class="btn primary small" data-ov="sp-open" style="margin-top:10px">
-            ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
-          </button>
-        </div>
-      </div>`;
+  const syncWidget = () => {
     const widget = document.getElementById("ov-widget-music");
     if (widget) {
       deps?.syncWidgetSizeClasses("music", widget.offsetWidth, widget.offsetHeight);
       updateMusicMiniViewState();
     }
+  };
+
+  // A signed-out Spotify page has no receiver library. YouTube sources get the
+  // source-aware library/search pane below.
+  const spotifyPageNoLibrary =
+    media.source === "spotify" && media.engine === "page" && !spotifyPaired;
+  if (spotifyPageNoLibrary) {
+    el.innerHTML = `
+      ${sourceBar}
+      ${unifiedPlayerHtml(media)}
+      ${overlayLibraryHintHtml(media)}`;
+    syncWidget();
     return;
   }
+  if (media.source !== "spotify") {
+    syncYtService(media.source as MediaService);
+    el.innerHTML = `
+      ${sourceBar}
+      ${unifiedPlayerHtml(media)}
+      ${ytLibraryHtml()}`;
+    syncWidget();
+    if (ytState === "idle" && !ytBrowse && !ytSearchOpen) void loadYtSection();
+    return;
+  }
+
   if (!selectedPlaylist && musicViewMode === "tracks") {
     musicViewMode = "playlists";
   }
@@ -493,11 +539,21 @@ export function renderMusicTab(): void {
   renderPlaylistList();
   renderTrackList();
   void ensurePlaylists();
-  const widget = document.getElementById("ov-widget-music");
-  if (widget) {
-    deps?.syncWidgetSizeClasses("music", widget.offsetWidth, widget.offsetHeight);
-    updateMusicMiniViewState();
-  }
+  syncWidget();
+}
+
+/** The "library lives in the Player page" card for a signed-out Spotify page. */
+function overlayLibraryHintHtml(media: OverlayMediaModel): string {
+  return `<div class="ov-sp-library">
+    <div class="ov-empty-block">
+      <div class="ov-empty-icon">${icon(sourceIcon(media.source), 28)}</div>
+      <div class="ov-empty-title">${esc(media.sourceLabel)}</div>
+      <div class="ov-empty-desc">${esc(t("overlay.ytLibraryHint"))}</div>
+      <button class="btn primary small" data-ov="sp-open" style="margin-top:10px">
+        ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
+      </button>
+    </div>
+  </div>`;
 }
 
 /** Source pills: Auto follows the audible source; a pill pins the overlay. */
@@ -518,6 +574,429 @@ function sourceTabsHtml(): string {
         ${sources.map((source) => pill(source, sourceLabel(source), sourceIcon(source))).join("")}
       </div>
     </div>`;
+}
+
+/* ---------- YouTube / YouTube Music library and search ---------- */
+
+function syncYtService(service: MediaService): void {
+  if (ytService === service) return;
+  ytService = service;
+  ytSection = "playlists";
+  ytItems = null;
+  ytState = "idle";
+  ytError = "";
+  ytNotice = "";
+  ytSignedIn = true;
+  ytBrowse = null;
+  ytBrowseFromSearch = false;
+  ytSearchOpen = false;
+  ytSearchQuery = "";
+  ytSearchResults = null;
+  ytSearchState = "idle";
+  ytSearchError = "";
+  ytSearchFilter = "all";
+  if (ytSearchTimer) {
+    window.clearTimeout(ytSearchTimer);
+    ytSearchTimer = 0;
+  }
+}
+
+function ytSections(service: MediaService): [string, string][] {
+  if (service === "ytmusic") {
+    return [
+      ["playlists", t("overlay.sectionPlaylists")],
+      ["liked", t("overlay.sectionLiked")],
+    ];
+  }
+  return [
+    ["playlists", t("overlay.sectionPlaylists")],
+    ["watch-later", t("overlay.sectionWatchLater")],
+    ["liked", t("overlay.sectionLiked")],
+  ];
+}
+
+function ytSectionIcon(section: string): "list" | "heart" | "clock" {
+  if (section === "liked") return "heart";
+  if (section === "watch-later") return "clock";
+  return "list";
+}
+
+function ytLibraryHtml(): string {
+  const service = ytService;
+  if (!service) return "";
+  return `<div class="ov-sp-library ov-yt-library">
+    <div class="ov-sp-library-header" id="ov-yt-header">
+      <div class="ov-sp-tabs">
+        ${ytSections(service)
+          .map(
+            ([id, label]) =>
+              `<button class="ov-sp-tab-btn${!ytSearchOpen && !ytBrowse && ytSection === id ? " active" : ""}" data-ov="yt-section" data-section="${id}" type="button">${icon(ytSectionIcon(id), 13)} <span>${esc(label)}</span></button>`,
+          )
+          .join("")}
+      </div>
+      <div class="ov-sp-tab-actions">
+        <button class="icon-btn small ov-sp-action-btn${ytSearchOpen ? " active" : ""}" data-ov="yt-toggle-search" title="${esc(t("common.search"))}">
+          ${icon("search", 13)}
+        </button>
+        <button class="icon-btn small ov-sp-action-btn" data-ov="yt-refresh" title="${esc(t("overlay.refresh"))}">
+          ${icon("refresh", 13)}
+        </button>
+      </div>
+    </div>
+    ${ytSearchOpen ? `<div class="ov-sp-search-box">
+      ${icon("search", 12)}
+      <input type="text" id="ov-yt-search-input" placeholder="${esc(t("overlay.searchPlaceholder"))}" value="${esc(ytSearchQuery)}" />
+      <button class="ov-sp-search-clear" data-ov="yt-clear-search" title="${esc(t("common.clear"))}">${icon("x", 12)}</button>
+    </div>` : ""}
+    <div class="ov-sp-panes">
+      <div class="ov-sp-pane" id="ov-yt-pane">${ytPaneHtml()}</div>
+    </div>
+  </div>`;
+}
+
+function renderYtPane(): void {
+  const pane = document.getElementById("ov-yt-pane");
+  if (pane) pane.innerHTML = ytPaneHtml();
+}
+
+function ytFilterChips(): string {
+  if (!ytSearchResults || ytSearchState !== "ready") return "";
+  const filters: ["all" | "video" | "list", string][] = [
+    ["all", t("overlay.filterAll")],
+    ["video", ytService === "ytmusic" ? t("overlay.filterSongs") : t("overlay.filterVideos")],
+    [
+      "list",
+      ytService === "ytmusic"
+        ? t("overlay.filterLists")
+        : t("overlay.filterPlaylists"),
+    ],
+  ];
+  return `<div class="ov-yt-filters">${filters
+    .map(
+      ([id, label]) =>
+        `<button class="ov-sp-tab-btn${ytSearchFilter === id ? " active" : ""}" data-ov="yt-filter" data-filter="${id}" type="button">${esc(label)}</button>`,
+    )
+    .join("")}</div>`;
+}
+
+function filteredYtSearch(items: YouTubeMediaItem[]): YouTubeMediaItem[] {
+  if (ytSearchFilter === "video") return items.filter((item) => item.kind === "video");
+  if (ytSearchFilter === "list") {
+    if (ytService === "ytmusic") {
+      return items.filter((item) => item.kind === "playlist" || item.kind === "album");
+    }
+    return items.filter((item) => item.kind !== "video");
+  }
+  return items;
+}
+
+/** Signed-out library sections cannot show anything until the page signs in. */
+function ytSignInHtml(): string {
+  const action = `<button class="btn primary small" data-ov="sp-open" style="margin-top:10px">${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span></button>`;
+  return emptyBlockHtml(
+    "user",
+    t("overlay.librarySignIn"),
+    t("overlay.librarySignInDesc"),
+    action,
+  );
+}
+
+function ytLibraryErrorHtml(raw: string, retry: string): string {
+  if (/sign in|unauthenticated|answered 401/i.test(raw)) return ytSignInHtml();
+  return emptyBlockHtml("alert-triangle", t("overlay.libraryError"), raw.slice(0, 140), retry);
+}
+
+function ytPaneHtml(): string {
+  const retry = `<button class="btn ghost small" data-ov="yt-refresh">${icon("refresh", 13)} ${esc(t("overlay.retry"))}</button>`;
+  if (ytSearchOpen) {
+    if (ytSearchState === "loading") return skeletonHtml();
+    if (ytSearchState === "error") {
+      return emptyBlockHtml("alert-triangle", t("overlay.searchError"), ytSearchError.slice(0, 140), retry);
+    }
+    const results = ytSearchResults ? filteredYtSearch(ytSearchResults) : [];
+    if (ytSearchState === "idle") {
+      return emptyBlockHtml("search", t("overlay.searchPlaceholder"), t("overlay.searchHint"));
+    }
+    if (!results.length) return emptyBlockHtml("search", t("common.noResults"), t("lib.noResultsHint"));
+    return `${ytFilterChips()}${results.map(ytRowHtml).join("")}`;
+  }
+  if (ytBrowse) {
+    const header = `<div class="ov-sp-tracklist-bar">
+      <div class="ov-sp-tl-left">
+        <button class="btn ghost small ov-sp-back-inline" data-ov="yt-back" title="${esc(t("music.back"))}">
+          ${icon("arrow-left", 12)} <span>${esc(t("music.back"))}</span>
+        </button>
+        <span class="ov-sp-tl-title" title="${esc(ytBrowse.title)}">${esc(ytBrowse.title)}</span>
+      </div>
+      ${ytBrowse.state === "ready" ? `<span class="ov-sp-tl-count">${ytBrowse.items?.length ?? 0} ${esc(t("overlay.tracks"))}</span>` : ""}
+    </div>`;
+    if (ytBrowse.state === "loading") return header + skeletonHtml();
+    if (ytBrowse.state === "error") {
+      return header + ytLibraryErrorHtml(ytBrowse.error, retry);
+    }
+    const items = ytBrowse.items ?? [];
+    if (!items.length) {
+      if (!ytBrowse.signedIn || /sign in/i.test(ytBrowse.notice)) return header + ytSignInHtml();
+      return header + emptyBlockHtml(
+        "list",
+        t("overlay.noTracks"),
+        ytBrowse.notice.slice(0, 140),
+        retry,
+      );
+    }
+    return header + items.map(ytRowHtml).join("");
+  }
+  if (ytState === "loading" || ytState === "idle") return skeletonHtml();
+  if (ytState === "error") {
+    return ytLibraryErrorHtml(ytError, retry);
+  }
+  const items = ytItems ?? [];
+  if (!items.length) {
+    if (!ytSignedIn || /sign in/i.test(ytNotice)) return ytSignInHtml();
+    return emptyBlockHtml("list", t("overlay.noLibrary"), ytNotice.slice(0, 140), retry);
+  }
+  return items.map(ytRowHtml).join("");
+}
+
+function ytSectionListId(item: YouTubeMediaItem): string {
+  if (ytBrowse || ytSearchOpen || item.kind !== "video") return "";
+  if (ytService === "ytmusic") return ytSection === "liked" ? "LM" : "";
+  if (ytSection === "watch-later") return "WL";
+  if (ytSection === "liked") return "LL";
+  return "";
+}
+
+function ytRowHtml(item: YouTubeMediaItem): string {
+  const playable = item.kind === "video" && Boolean(item.videoId);
+  const duration = item.durationMs ? formatSpotifyTime(item.durationMs) : "";
+  const subtitle = [item.subtitle, duration].filter(Boolean).join(" · ");
+  // A track opened from a playlist keeps the page's queue, so the next button
+  // and autoplay continue in that playlist instead of one lone video.
+  const listId =
+    item.playlistId ||
+    ytSectionListId(item) ||
+    (ytBrowse && ytBrowse.kind === "playlist" && ytBrowse.browseId.startsWith("VL")
+      ? ytBrowse.browseId.slice(2)
+      : "");
+  const art = item.artUrl
+    ? `<img class="ov-sp-row-art" src="${esc(item.artUrl)}" alt="" loading="lazy" />`
+    : `<span class="ov-sp-row-art ov-sp-row-art-empty">${icon(
+        ytService ? sourceIcon(ytService) : "music",
+        15,
+      )}</span>`;
+  return `<button class="ov-sp-row" data-ov="${playable ? "yt-play" : "yt-open"}" data-video="${esc(
+    item.videoId || "",
+  )}" data-list="${esc(listId)}" data-browse="${esc(item.browseId || "")}" data-title="${esc(
+    item.title,
+  )}" data-kind="${item.kind}" title="${esc(item.title)}">
+    ${art}
+    <span class="ov-sp-row-meta">
+      <span class="ov-sp-row-name">${esc(item.title)}</span>
+      <span class="ov-sp-row-sub">${esc(subtitle)}</span>
+    </span>
+    <span class="ov-sp-row-arrow">${icon(playable ? "play" : "chevron-right", 14)}</span>
+  </button>`;
+}
+
+/** Known backend codes become a sentence the player can act on. */
+function ytErrorMessage(raw: unknown): string {
+  const value = String(raw).replace(/^Error: /, "");
+  if (
+    value === "media_library_timeout" ||
+    value === "media_page_busy" ||
+    value === "no_media_page" ||
+    /still loading/i.test(value)
+  ) {
+    return t("overlay.libraryNotReady");
+  }
+  return value;
+}
+
+async function loadYtSection(section = ytSection): Promise<void> {
+  const service = ytService;
+  if (!service) return;
+  ytSection = section;
+  ytState = "loading";
+  ytError = "";
+  renderYtPane();
+  const isCurrent = () =>
+    ytService === service && ytSection === section && !ytSearchOpen && !ytBrowse;
+  try {
+    const result = await youtubeLibrary(service, section);
+    if (ytService !== service || ytSection !== section) return;
+    ytItems = result.items;
+    ytNotice = result.notice ?? "";
+    ytSignedIn = result.signedIn !== false;
+    ytState = "ready";
+  } catch (error) {
+    if (ytService !== service || ytSection !== section) return;
+    ytError = ytErrorMessage(error);
+    ytState = "error";
+  }
+  if (isCurrent()) renderYtPane();
+}
+
+/** Switches the library section; the first fetch starts when the pane paints. */
+export function selectYtSection(section: string): void {
+  if (!ytService) return;
+  ytSection = section;
+  ytBrowse = null;
+  ytBrowseFromSearch = false;
+  ytSearchOpen = false;
+  ytItems = null;
+  ytState = "idle";
+  ytError = "";
+  ytNotice = "";
+  ytSignedIn = true;
+  renderMusicTab();
+}
+
+/** Opens a playlist, album, artist or channel from a row. */
+export async function openYtBrowse(
+  browseId: string,
+  title: string,
+  kind = "",
+): Promise<void> {
+  const service = ytService;
+  if (!service || !browseId) return;
+  ytBrowseFromSearch = ytSearchOpen;
+  ytSearchOpen = false;
+  ytBrowse = {
+    browseId,
+    title,
+    kind,
+    items: null,
+    notice: "",
+    signedIn: true,
+    state: "loading",
+    error: "",
+  };
+  renderMusicTab();
+  try {
+    const result = await youtubeLibraryItems(service, browseId, kind || undefined);
+    if (ytService !== service || ytBrowse?.browseId !== browseId) return;
+    ytBrowse.items = result.items;
+    ytBrowse.notice = result.notice ?? "";
+    ytBrowse.signedIn = result.signedIn !== false;
+    ytBrowse.state = "ready";
+  } catch (error) {
+    if (ytService !== service || ytBrowse?.browseId !== browseId) return;
+    ytBrowse.error = ytErrorMessage(error);
+    ytBrowse.state = "error";
+  }
+  if (!ytSearchOpen && ytBrowse?.browseId === browseId) renderYtPane();
+}
+
+export function goBackYtBrowse(): void {
+  ytBrowse = null;
+  ytSearchOpen = ytBrowseFromSearch;
+  ytBrowseFromSearch = false;
+  renderMusicTab();
+}
+
+/** Plays a row in the embedded page; the overlay keeps browsing. */
+export async function playYtMedia(videoId: string, playlistId: string | null): Promise<void> {
+  const service = ytService;
+  if (!service || !videoId) return;
+  await youtubePlayMedia(service, videoId, playlistId).catch(() => undefined);
+  window.setTimeout(() => void refreshMedia(), 1000);
+}
+
+async function runYtSearch(): Promise<void> {
+  const service = ytService;
+  const query = ytSearchQuery.trim();
+  if (!service) return;
+  if (!query) {
+    ytSearchResults = null;
+    ytSearchState = "idle";
+    ytSearchError = "";
+    if (ytSearchOpen) renderYtPane();
+    return;
+  }
+  ytSearchState = "loading";
+  ytSearchError = "";
+  renderYtPane();
+  try {
+    const result = await youtubeSearch(service, query);
+    if (ytService !== service || !ytSearchOpen || ytSearchQuery.trim() !== query) return;
+    ytSearchResults = result.items;
+    ytSearchState = "ready";
+  } catch (error) {
+    if (ytService !== service || !ytSearchOpen || ytSearchQuery.trim() !== query) return;
+    ytSearchError = ytErrorMessage(error);
+    ytSearchState = "error";
+  }
+  if (ytSearchOpen && ytSearchQuery.trim() === query) renderYtPane();
+}
+
+export function setYtSearchQuery(value: string): void {
+  ytSearchQuery = value;
+  if (ytSearchTimer) window.clearTimeout(ytSearchTimer);
+  ytSearchTimer = window.setTimeout(() => {
+    ytSearchTimer = 0;
+    void runYtSearch();
+  }, 380);
+}
+
+/** Enter in the search box skips the debounce. */
+export function submitYtSearch(): void {
+  if (ytSearchTimer) {
+    window.clearTimeout(ytSearchTimer);
+    ytSearchTimer = 0;
+  }
+  void runYtSearch();
+}
+
+export function toggleYtSearch(): void {
+  ytSearchOpen = !ytSearchOpen;
+  ytBrowse = null;
+  ytBrowseFromSearch = false;
+  if (!ytSearchOpen) {
+    ytSearchQuery = "";
+    ytSearchResults = null;
+    ytSearchState = "idle";
+    ytSearchError = "";
+    if (ytSearchTimer) {
+      window.clearTimeout(ytSearchTimer);
+      ytSearchTimer = 0;
+    }
+  }
+  renderMusicTab();
+  if (ytSearchOpen) {
+    window.setTimeout(() => document.getElementById("ov-yt-search-input")?.focus(), 50);
+  }
+}
+
+export function clearYtSearch(): void {
+  ytSearchQuery = "";
+  ytSearchResults = null;
+  ytSearchState = "idle";
+  ytSearchError = "";
+  if (ytSearchTimer) {
+    window.clearTimeout(ytSearchTimer);
+    ytSearchTimer = 0;
+  }
+  const input = document.getElementById("ov-yt-search-input") as HTMLInputElement | null;
+  if (input) input.value = "";
+  renderYtPane();
+  input?.focus();
+}
+
+export function setYtSearchFilter(filter: "all" | "video" | "list"): void {
+  ytSearchFilter = filter;
+  renderYtPane();
+}
+
+export async function refreshYtLibrary(): Promise<void> {
+  if (ytSearchOpen) {
+    await runYtSearch();
+    return;
+  }
+  if (ytBrowse) {
+    await openYtBrowse(ytBrowse.browseId, ytBrowse.title, ytBrowse.kind);
+    return;
+  }
+  await loadYtSection(ytSection);
 }
 
 export function unifiedPlayerHtml(m: OverlayMediaModel): string {
@@ -1090,8 +1569,28 @@ export function resetMusicSession(): void {
   mediaBaseMs = 0;
   mediaBaseAt = 0;
   lastMediaKey = "";
-  // The open library tab, mini-view and search are panel UI, not the Connect
-  // session: they survive a close/reopen by design. Only the engine resets.
+  ytService = null;
+  ytSection = "playlists";
+  ytItems = null;
+  ytState = "idle";
+  ytError = "";
+  ytNotice = "";
+  ytSignedIn = true;
+  ytBrowse = null;
+  ytBrowseFromSearch = false;
+  ytSearchOpen = false;
+  ytSearchQuery = "";
+  ytSearchResults = null;
+  ytSearchState = "idle";
+  ytSearchError = "";
+  ytSearchFilter = "all";
+  if (ytSearchTimer) {
+    window.clearTimeout(ytSearchTimer);
+    ytSearchTimer = 0;
+  }
+  // The Spotify library tab, mini-view and search are panel UI, not the
+  // Connect session: they survive a close/reopen by design. Only the engine
+  // and the YouTube pane reset.
   if (!selectedPlaylist) musicViewMode = "playlists";
 }
 

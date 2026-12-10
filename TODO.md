@@ -4,15 +4,15 @@ Open work only. Delete the item when it lands.
 
 ## Player
 
-- The overlay Player tab follows the audible source and has source pills, basic
-  transport, seek, volume, skip-ad and "Open Player". A YouTube Music/YouTube
-  library pane and search (with "play in background" / "watch in PiP") remain.
 - Windows SMTC and Linux MPRIS would let the overlay control a YouTube or
   Spotify player running in another browser. Filter the launcher's own sessions
   out of the list.
 - A YouTube PiP surface needs `/watch` plus player-only CSS and a two-way
   timestamp hand-off; the overlay's transparent window cannot host a child
   webview (`overlay/browser.rs`).
+- The overlay library/search pane reads InnerTube from the page. Validate it
+  against a signed-out session and a brand-new channel with no playlists;
+  YouTube may rename a renderer, which should cost one section, not the pane.
 
 ## itch.io
 

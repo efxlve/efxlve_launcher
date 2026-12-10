@@ -39,7 +39,13 @@ import {
   stepReplyTarget,
   submitDiscordComposer,
 } from "./overlay-discord";
-import { overlayMediaControl, setSpotifySearchQuery } from "./overlay-music";
+import {
+  overlayMediaControl,
+  setSpotifySearchQuery,
+  setYtSearchQuery,
+  submitYtSearch,
+  toggleYtSearch,
+} from "./overlay-music";
 import {
   closeShotFilterPopover,
   hideLightbox,
@@ -131,6 +137,10 @@ const target = event.target;
     }
     if (target instanceof HTMLInputElement && target.id === "ov-sp-search-input") {
       setSpotifySearchQuery(target.value);
+      return;
+    }
+    if (target instanceof HTMLInputElement && target.id === "ov-yt-search-input") {
+      setYtSearchQuery(target.value);
       return;
     }
     if (target instanceof HTMLTextAreaElement && target.id === "ov-discord-reply-input") {
@@ -251,6 +261,17 @@ function onOverlayKeydown(event: KeyboardEvent): void {
       if (event.key === "Enter") {
         event.preventDefault();
         runUserSearch();
+      }
+      return;
+    }
+    if (typed instanceof HTMLInputElement && typed.id === "ov-yt-search-input") {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submitYtSearch();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        typed.blur();
+        toggleYtSearch();
       }
       return;
     }

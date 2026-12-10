@@ -2911,6 +2911,46 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   flex-shrink: 0;
 }
 
+/* The YouTube pane packs section tabs and search/refresh on one line. */
+.ov-yt-library .ov-sp-library-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ov-yt-library .ov-sp-tabs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ov-yt-library .ov-sp-tab-actions {
+  flex-shrink: 0;
+}
+
+.ov-yt-library .ov-sp-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ov-yt-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 1px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ov-yt-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.ov-yt-filters .ov-sp-tab-btn {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .ov-sp-tabs-bar {
   display: flex;
   align-items: center;

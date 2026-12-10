@@ -16,8 +16,9 @@
 //! child webview cannot host a second window, and YouTube's main sign-in button
 //! navigates in place.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, Webview, WebviewBuilder, WebviewUrl};
 
 use crate::{child_webview, webview_power};
@@ -28,6 +29,28 @@ const PARK_RECT: (f64, f64, f64, f64) = (-400.0, -400.0, 100.0, 100.0);
 
 /// Page script shared by both services (`media_extension.js`).
 const MEDIA_EXTENSION_SCRIPT: &str = include_str!("media_extension.js");
+/// Page script for the overlay's library/search (`media_library.js`).
+const MEDIA_LIBRARY_SCRIPT: &str = include_str!("media_library.js");
+
+/// Request ids for the library bridge, and the results the page sent back.
+static NEXT_LIBRARY_REQUEST: AtomicU64 = AtomicU64::new(1);
+static LIBRARY_RESULTS: Mutex<Vec<(u64, Value)>> = Mutex::new(Vec::new());
+
+fn store_library_result(id: u64, value: Value) {
+    if let Ok(mut results) = LIBRARY_RESULTS.lock() {
+        // A timed-out request may answer late; keep the table small.
+        if results.len() >= 8 {
+            results.remove(0);
+        }
+        results.push((id, value));
+    }
+}
+
+fn take_library_result(id: u64) -> Option<Value> {
+    let mut results = LIBRARY_RESULTS.lock().ok()?;
+    let index = results.iter().position(|(request, _)| *request == id)?;
+    Some(results.remove(index).1)
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Service {
@@ -146,6 +169,7 @@ async fn create_player(
     y: f64,
     width: f64,
     height: f64,
+    visible: bool,
 ) -> Result<(), String> {
     let window = app
         .get_window("main")
@@ -157,13 +181,31 @@ async fn create_player(
     // Never pass `additional_browser_args` to a child webview builder. Any
     // navigation to the app's fake host is intercepted: the notifications
     // dropdown arms a click-away on this child, and the page must never follow
-    // that URL for real.
+    // that URL for real. `/media-result` carries the overlay's library answer.
     let app_nav = app.clone();
     let builder = WebviewBuilder::new(service.label(), WebviewUrl::External(url))
         .initialization_script(MEDIA_EXTENSION_SCRIPT)
+        .initialization_script(MEDIA_LIBRARY_SCRIPT)
         .on_navigation(move |target| {
             if target.host_str() != Some("efxlve.local") {
                 return true;
+            }
+            if target.path() == "/media-result" {
+                let mut id = 0u64;
+                let mut data = String::new();
+                for (key, value) in target.query_pairs() {
+                    if key == "id" {
+                        id = value.parse().unwrap_or(0);
+                    } else if key == "data" {
+                        data = value.into_owned();
+                    }
+                }
+                if id > 0 && !data.is_empty() {
+                    if let Ok(value) = serde_json::from_str::<Value>(&data) {
+                        store_library_result(id, value);
+                    }
+                }
+                return false;
             }
             if target.path() == "/notif-close" {
                 let _ = app_nav.emit(
@@ -189,10 +231,12 @@ async fn create_player(
         y,
         width.max(100.0),
         height.max(100.0),
-        true,
+        visible,
     )
     .await?;
-    crate::notif_overlay::raise_if_open_soon(&window);
+    if visible {
+        crate::notif_overlay::raise_if_open_soon(&window);
+    }
     Ok(())
 }
 
@@ -228,7 +272,7 @@ pub async fn youtube_player_show(
     if state.creating.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
-    let result = create_player(&app, service, x, y, width, height).await;
+    let result = create_player(&app, service, x, y, width, height, true).await;
     state.creating.store(false, Ordering::SeqCst);
     result
 }
@@ -475,4 +519,187 @@ pub fn media_open_in_launcher(app: AppHandle, service: String) -> Result<(), Str
     };
     app.emit_to("main", "media-open", service)
         .map_err(|error| error.to_string())
+}
+
+/// Creates the page in the background when the overlay asks for its library.
+async fn ensure_library_page(app: &AppHandle, service: Service) -> Result<Webview, String> {
+    let state = service.state();
+    if let Some(view) = player(app, service) {
+        // The Player tab may have parked or suspended this page. A suspended
+        // renderer cannot run the request script, and a parked one may sit in a
+        // tiny sliver, so wake it and keep it fully sized off-screen.
+        if state.suspended.swap(false, Ordering::SeqCst) {
+            let _ = webview_power::resume(&view);
+        }
+        if state.parked.load(Ordering::SeqCst) {
+            let (_, _, width, height) = state.last();
+            child_webview::park(
+                &view,
+                -width - 32.0,
+                -height - 32.0,
+                width.max(100.0),
+                height.max(100.0),
+            );
+        }
+        return Ok(view);
+    }
+    if state.creating.swap(true, Ordering::SeqCst) {
+        // A foreground or another library request is creating the same page.
+        for _ in 0..40 {
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            if let Some(view) = player(app, service) {
+                return Ok(view);
+            }
+        }
+        return Err("media_page_busy".to_string());
+    }
+    let (x, y, width, height) = state.last();
+    let result = create_player(app, service, x, y, width, height, false).await;
+    state.creating.store(false, Ordering::SeqCst);
+    result?;
+    // A hidden WebView2 renderer is suspended, and a suspended page cannot run
+    // the fetch that answers the request. Park the page off-screen and shown so
+    // its timers keep their normal pace; Linux keeps the widget hidden there.
+    if let Some(view) = player(app, service) {
+        child_webview::park(
+            &view,
+            -width - 32.0,
+            -height - 32.0,
+            width.max(100.0),
+            height.max(100.0),
+        );
+    }
+    state.parked.store(true, Ordering::SeqCst);
+    player(app, service).ok_or_else(|| "no_media_page".to_string())
+}
+
+/// Sends one library/search request to the page and waits for its answer.
+async fn request_media(
+    app: &AppHandle,
+    service: Service,
+    kind: &str,
+    arg: Value,
+) -> Result<Value, String> {
+    let view = ensure_library_page(app, service).await?;
+    let id = NEXT_LIBRARY_REQUEST.fetch_add(1, Ordering::SeqCst);
+    let kind = serde_json::to_string(kind).map_err(|error| error.to_string())?;
+    let arg = serde_json::to_string(&arg).map_err(|error| error.to_string())?;
+    let js = format!(
+        "window.__efxlveMediaRequest && window.__efxlveMediaRequest({id}, {kind}, {arg})"
+    );
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        if let Some(value) = take_library_result(id) {
+            if let Some(error) = value.get("error").and_then(Value::as_str) {
+                return Err(error.to_string());
+            }
+            return Ok(value);
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Err("media_library_timeout".to_string());
+        }
+        // The init script may not own the document yet; repeating the call is
+        // a no-op until it does, and the page ignores duplicate request ids.
+        let _ = view.eval(&js);
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
+}
+
+/// The user's YouTube Music / YouTube library: playlists, liked items, etc.
+#[tauri::command]
+pub async fn youtube_library(
+    app: AppHandle,
+    service: String,
+    section: String,
+) -> Result<Value, String> {
+    let service = Service::parse(&service)?;
+    request_media(
+        &app,
+        service,
+        "library",
+        serde_json::json!({ "section": section }),
+    )
+    .await
+}
+
+/// Searches the full YouTube Music / YouTube catalog from the page's session.
+#[tauri::command]
+pub async fn youtube_search(
+    app: AppHandle,
+    service: String,
+    query: String,
+) -> Result<Value, String> {
+    let service = Service::parse(&service)?;
+    request_media(&app, service, "search", serde_json::json!({ "query": query })).await
+}
+
+/// Loads the tracks of a playlist, album or channel page.
+#[tauri::command]
+pub async fn youtube_library_items(
+    app: AppHandle,
+    service: String,
+    browse_id: String,
+    kind: Option<String>,
+) -> Result<Value, String> {
+    let service = Service::parse(&service)?;
+    request_media(
+        &app,
+        service,
+        "items",
+        serde_json::json!({ "browseId": browse_id, "kind": kind }),
+    )
+    .await
+}
+
+/// Plays a video from the overlay; the page stays parked off-screen.
+#[tauri::command]
+pub fn youtube_play_media(
+    app: AppHandle,
+    service: String,
+    video_id: String,
+    playlist_id: Option<String>,
+) -> Result<(), String> {
+    let service = Service::parse(&service)?;
+    let view = player(&app, service).ok_or_else(|| "no_media_page".to_string())?;
+    let state = service.state();
+    if state.suspended.swap(false, Ordering::SeqCst) {
+        let _ = webview_power::resume(&view);
+    }
+    state.parked.store(true, Ordering::SeqCst);
+    let (_, _, width, height) = state.last();
+    if service == Service::YouTube {
+        set_parked_quality(&view, true);
+    }
+    child_webview::park(
+        &view,
+        -width - 32.0,
+        -height - 32.0,
+        width.max(100.0),
+        height.max(100.0),
+    );
+    let base = match service {
+        Service::YouTubeMusic => "https://music.youtube.com/watch",
+        Service::YouTube => "https://www.youtube.com/watch",
+    };
+    let mut url = url::Url::parse(base).map_err(|_| "bad_url".to_string())?;
+    {
+        let mut query = url.query_pairs_mut();
+        query.append_pair("v", &video_id);
+        if let Some(list) = playlist_id.as_deref().filter(|list| !list.is_empty()) {
+            query.append_pair("list", list);
+        }
+    }
+    view.navigate(url).map_err(|error| error.to_string())?;
+    // The navigation is a user action in the overlay, not a gesture inside the
+    // page; press play after the player exists in case autoplay stays paused.
+    let play_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(1600)).await;
+        if let Some(view) = player(&play_app, service) {
+            let _ = view.eval(
+                "window.__efxlveMediaControl && window.__efxlveMediaControl('play')",
+            );
+        }
+    });
+    Ok(())
 }

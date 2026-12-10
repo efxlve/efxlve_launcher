@@ -89,3 +89,58 @@ export const mediaPageSeek = (service: MediaService, ratio: number) =>
     service,
     ratio: Math.max(0, Math.min(1, ratio)),
   });
+
+/** One library/search row from the overlay's YouTube pane. */
+export type YouTubeMediaKind = "video" | "playlist" | "album" | "artist" | "channel";
+
+export interface YouTubeMediaItem {
+  kind: YouTubeMediaKind;
+  id: string;
+  title: string;
+  subtitle: string;
+  artUrl: string;
+  videoId?: string;
+  playlistId?: string;
+  browseId?: string;
+  durationMs?: number;
+}
+
+export interface YouTubeMediaList {
+  items: YouTubeMediaItem[];
+  /** A message from the page, e.g. "Sign in to see your playlists". */
+  notice?: string;
+  /** `false` when the page's session is signed out. */
+  signedIn?: boolean;
+}
+
+/** The user's playlists/liked videos, read from the page's own session. */
+export const youtubeLibrary = (service: MediaService, section: string) =>
+  invoke<YouTubeMediaList>("youtube_library", { service, section });
+
+/** A full-catalog search from the embedded page. */
+export const youtubeSearch = (service: MediaService, query: string) =>
+  invoke<YouTubeMediaList>("youtube_search", { service, query });
+
+/** The tracks of a playlist, album or channel browse id. */
+export const youtubeLibraryItems = (
+  service: MediaService,
+  browseId: string,
+  kind?: string,
+) =>
+  invoke<YouTubeMediaList>("youtube_library_items", {
+    service,
+    browseId,
+    kind: kind ?? null,
+  });
+
+/** Plays a video in the embedded page without bringing the launcher forward. */
+export const youtubePlayMedia = (
+  service: MediaService,
+  videoId: string,
+  playlistId?: string | null,
+) =>
+  invoke<void>("youtube_play_media", {
+    service,
+    videoId,
+    playlistId: playlistId ?? null,
+  });
