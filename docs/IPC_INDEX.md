@@ -586,6 +586,8 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `steam_write_emulator_achievements` | `steamWriteEmulatorAchievements({ ... })` | `src-tauri/src/steam/achievements.rs` |
 | `stop_game_at_path` | `stopGameAtPath({ ... })` | `src-tauri/src/legendary/transfers/launch.rs` |
 | `storage_path_size` | `storagePathSize({ ... })` | `src-tauri/src/storage_usage.rs` |
+| `system_media_control` | `systemMediaControl({ ... })` | `src-tauri/src/system_media.rs` |
+| `system_media_now` | `systemMediaNow({ ... })` | `src-tauri/src/system_media.rs` |
 | `task_manager_close_game` | `taskManagerCloseGame({ ... })` | `src-tauri/src/task_manager.rs` |
 | `task_manager_end_process` | `taskManagerEndProcess({ ... })` | `src-tauri/src/task_manager.rs` |
 | `task_manager_snapshot` | `taskManagerSnapshot({ ... })` | `src-tauri/src/task_manager.rs` |

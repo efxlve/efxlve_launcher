@@ -130,15 +130,18 @@ import {
   renderMusicTab,
   resetMusicSession,
   seekMediaFromPointer,
+  seekSystemFromPointer,
   selectPlaylist,
   selectYtSection,
   setMusicViewMode,
   setOverlaySourceChoice,
   setYtSearchFilter,
   skipOverlayMedia,
+  skipSystemMedia,
   toggleSpotifyMiniView,
   toggleOverlayMedia,
   toggleSpotifySearch,
+  toggleSystemMedia,
   toggleYtSearch,
 } from "./overlay-music";
 import {
@@ -1094,6 +1097,14 @@ function wireEvents(): void {
       cycleOverlayRepeat();
     } else if (action === "sp-seek") {
       seekMediaFromPointer(event.clientX);
+    } else if (action === "sys-toggle") {
+      void toggleSystemMedia();
+    } else if (action === "sys-prev") {
+      void skipSystemMedia(-1);
+    } else if (action === "sys-next") {
+      void skipSystemMedia(1);
+    } else if (action === "sys-seek") {
+      void seekSystemFromPointer(event.clientX);
     } else if (action === "sp-engine-start") {
       ensureSpotifyEngine(true);
     } else if (action === "sp-toggle-mini-view") {

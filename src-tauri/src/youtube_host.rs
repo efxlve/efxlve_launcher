@@ -255,9 +255,10 @@ pub async fn youtube_player_show(
     state.remember(x, y, width, height);
     if let Some(view) = player(&app, service) {
         state.parked.store(false, Ordering::SeqCst);
-        if state.suspended.swap(false, Ordering::SeqCst) {
-            let _ = webview_power::resume(&view);
-        }
+        // The flag can lag behind the controller after a library request or a
+        // crashed wake; resuming unconditionally keeps the renderer visible.
+        state.suspended.store(false, Ordering::SeqCst);
+        let _ = webview_power::resume(&view);
         if service == Service::YouTube {
             set_parked_quality(&view, false);
         }

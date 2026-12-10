@@ -52,6 +52,31 @@
     return (cfg && cfg.data_) || {};
   };
 
+  /** SAPISIDHASH for signed-in InnerTube calls; the page's JS needs the same. */
+  let authCache = { at: 0, value: "" };
+  const authorization = async () => {
+    const now = Date.now();
+    if (authCache.value && now - authCache.at < 60_000) return authCache.value;
+    try {
+      const match = document.cookie.match(
+        /(?:^|;\s*)(?:__Secure-3PAPISID|SAPISID)=([^;]+)/,
+      );
+      if (!match) return "";
+      const stamp = Math.floor(now / 1000);
+      const payload = new TextEncoder().encode(
+        `${stamp} ${decodeURIComponent(match[1])} ${location.origin}`,
+      );
+      const digest = await crypto.subtle.digest("SHA-1", payload);
+      const hash = [...new Uint8Array(digest)]
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+      authCache = { at: now, value: `SAPISIDHASH ${stamp}_${hash}` };
+      return authCache.value;
+    } catch {
+      return "";
+    }
+  };
+
   const ready = async () => {
     const deadline = Date.now() + 9000;
     while (Date.now() < deadline) {
@@ -213,7 +238,7 @@
       playlistId: playlist ? String(browse.replace(/^VL/, "")) : undefined,
       title: text(node.title) || text(node.headline),
       subtitle: text(node.subtitle) || text(node.ownerText) || text(node.flexColumns),
-      artUrl: firstThumb(node.thumbnail),
+      artUrl: firstThumb(node.thumbnailRenderer || node.thumbnail),
     };
   };
 
@@ -320,6 +345,7 @@
   const innertube = async (endpoint, payload) => {
     if (!(await ready())) throw new Error("YouTube is still loading");
     const cfg = config();
+    const auth = cfg.AUTHORIZATION ? String(cfg.AUTHORIZATION) : await authorization();
     const url =
       "/youtubei/v1/" +
       endpoint +
@@ -332,6 +358,13 @@
       headers: {
         "Content-Type": "application/json",
         "X-Origin": location.origin,
+        ...(auth ? { Authorization: String(auth) } : {}),
+        ...(cfg.SESSION_INDEX != null
+          ? { "X-Goog-AuthUser": String(cfg.SESSION_INDEX) }
+          : {}),
+        ...(cfg.DELEGATED_SESSION_ID
+          ? { "X-Goog-PageId": String(cfg.DELEGATED_SESSION_ID) }
+          : {}),
         ...(cfg.INNERTUBE_CONTEXT_CLIENT_NAME
           ? { "X-Youtube-Client-Name": String(cfg.INNERTUBE_CONTEXT_CLIENT_NAME) }
           : {}),
@@ -362,10 +395,10 @@
     if (isMusic) {
       return (
         {
-          playlists: "FEmusic_liked_playlists",
+          playlists: "FEmusic_library_landing",
           liked: "VLML",
           history: "FEmusic_history",
-        }[section] || "FEmusic_liked_playlists"
+        }[section] || "FEmusic_library_landing"
       );
     }
     return (
@@ -435,6 +468,9 @@
           const section = String((arg && arg.section) || "playlists");
           const json = await innertube("browse", { browseId: libraryBrowseId(section) });
           result = collect(json);
+          if (isMusic && section === "playlists") {
+            result.items = result.items.filter((item) => item.kind === "playlist");
+          }
         }
         respond(id, {
           items: result.items,

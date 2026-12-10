@@ -72,6 +72,7 @@ mod spotify_host;
 mod store_host;
 mod youtube_host;
 mod store_theme;
+mod system_media;
 mod vault_id;
 mod window_state;
 mod winreg;
@@ -2852,6 +2853,8 @@ fn main() {
             youtube_host::youtube_search,
             youtube_host::youtube_library_items,
             youtube_host::youtube_play_media,
+            system_media::system_media_now,
+            system_media::system_media_control,
             legendary::commands::epic_get_system_drives,
             legendary::commands::check_install_path_state,
             legendary::commands::epic_select_folder_dialog,

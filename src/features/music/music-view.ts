@@ -143,7 +143,12 @@ if (isTauri) {
     const service = event.payload;
     if (service !== "ytmusic" && service !== "youtube") return;
     setMediaSource(service);
-    if (S.view === "music") return;
+    if (S.view === "music") {
+      // The overlay's library page parks the child webview even when this view
+      // was already open behind it. Re-show it instead of leaving a black slot.
+      scheduleSync();
+      return;
+    }
     setView("music");
     render();
   });

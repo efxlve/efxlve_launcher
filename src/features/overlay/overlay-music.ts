@@ -12,7 +12,7 @@ import { icon } from "../../core/icons";
 import { anyMediaPageVisible, mediaPageVisible, visibleMediaSources, type MediaSource } from "../../core/page-visibility";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
-import { mediaPageControl, mediaPageNow, mediaPageSeek, youtubeLibrary, youtubeLibraryItems, youtubePlayMedia, youtubeSearch, type MediaPageNow, type MediaService, type YouTubeMediaItem } from "../music/media-client";
+import { mediaPageControl, mediaPageNow, mediaPageSeek, systemMediaControl, systemMediaNow, youtubeLibrary, youtubeLibraryItems, youtubePlayMedia, youtubeSearch, type MediaPageNow, type MediaService, type SystemMediaNow, type YouTubeMediaItem } from "../music/media-client";
 import {
   formatTime as formatSpotifyTime,
   spotifyPageNow,
@@ -57,6 +57,8 @@ let spotifyEngineOn = false;
 let spotifyPaired = false;
 let spotifyNow: NowPlaying | null = null;
 let spotifyPage: SpotifyPageNow | null = null;
+let systemNow: SystemMediaNow | null = null;
+let systemFetchedAt = 0;
 let yt: Record<MediaService, MediaPageNow | null> = { ytmusic: null, youtube: null };
 /** The source the overlay is showing right now. */
 let overlayNow: OverlayMediaModel | null = null;
@@ -156,6 +158,20 @@ function sourcePlaying(source: MediaSource): boolean {
   }
   const now = yt[source];
   return Boolean(now && (now.audio || now.playing));
+}
+
+/** "MSEdge!App" / "chrome.exe" / "chromium.instance123" -> a short label. */
+function systemAppLabel(app: string): string {
+  return (app.split("!").pop() || app)
+    .replace(/\.exe$/i, "")
+    .replace(/\.instance.*$/i, "");
+}
+
+/** The external session wins while it is audible and the launcher is not. */
+function externalMedia(m: OverlayMediaModel): SystemMediaNow | null {
+  if (!systemNow) return null;
+  if (!m.active) return systemNow;
+  return !m.isPlaying && systemNow.isPlaying ? systemNow : null;
 }
 
 function idleSource(): MediaSource {
@@ -404,14 +420,17 @@ export async function refreshMedia(): Promise<void> {
     ensureSpotifyEngine();
   }
 
-  const [receiver, page, ytmusic, youtube] = await Promise.all([
+  const [receiver, page, ytmusic, youtube, external] = await Promise.all([
     spotifyEngineOn ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
     spotifyPageNow().catch(() => null),
     mediaPageNow("ytmusic").catch(() => null),
     mediaPageNow("youtube").catch(() => null),
+    systemMediaNow().catch(() => null),
   ]);
   spotifyNow = receiver;
   spotifyPage = page;
+  systemNow = external;
+  systemFetchedAt = Date.now();
   yt = { ytmusic, youtube };
 
   const all = [
@@ -425,7 +444,13 @@ export async function refreshMedia(): Promise<void> {
   if (next?.isPlaying && liveCount > 1) {
     void pauseOtherOverlaySources(next);
   }
-  const key = next ? `${next.source}|${next.engine ?? ""}|${next.active}` : "idle";
+  const externalKey =
+    systemNow && (!next || !next.active || (!next.isPlaying && systemNow.isPlaying))
+      ? `${systemNow.app}|${systemNow.title}`
+      : "nosys";
+  const key = next
+    ? `${next.source}|${next.engine ?? ""}|${next.active}|${externalKey}`
+    : `idle|${externalKey}`;
   if (key !== lastMediaKey) {
     lastMediaKey = key;
     overlayNow = next;
@@ -511,6 +536,8 @@ export function renderMusicTab(): void {
   if (!el) return;
   const media = getOverlayMedia();
   const sourceBar = sourceTabsHtml();
+  const card =
+    externalMedia(media) ? systemPlayerHtml(systemNow!) : unifiedPlayerHtml(media);
   const syncWidget = () => {
     const widget = document.getElementById("ov-widget-music");
     if (widget) {
@@ -530,7 +557,7 @@ export function renderMusicTab(): void {
   if (spotifyPageNoLibrary) {
     el.innerHTML = `
       ${sourceBar}
-      ${unifiedPlayerHtml(media)}
+      ${card}
       ${overlayLibraryHintHtml(media)}`;
     syncWidget();
     return;
@@ -539,7 +566,7 @@ export function renderMusicTab(): void {
     syncYtService(media.source as MediaService);
     el.innerHTML = `
       ${sourceBar}
-      ${unifiedPlayerHtml(media)}
+      ${card}
       ${ytLibraryHtml()}`;
     syncWidget();
     if (ytState === "idle" && !ytBrowse && !ytSearchOpen) void loadYtSection();
@@ -551,7 +578,7 @@ export function renderMusicTab(): void {
   }
   el.innerHTML = `
     ${sourceBar}
-    ${unifiedPlayerHtml(media)}
+    ${card}
     ${libraryHtml()}`;
   renderPlaylistList();
   renderTrackList();
@@ -1018,6 +1045,45 @@ export async function refreshYtLibrary(): Promise<void> {
   await loadYtSection(ytSection);
 }
 
+function systemPlayerHtml(s: SystemMediaNow): string {
+  const app = systemAppLabel(s.app);
+  const art = s.artUrl
+    ? `<img class="ov-sp-art" id="ov-sp-art" src="${esc(s.artUrl)}" alt="" />`
+    : `<div class="ov-sp-art ov-sp-art-system" id="ov-sp-art">${icon("monitor", 30)}</div>`;
+  return `
+    <div class="ov-card ov-sp-player ov-sp-system">
+      <div class="ov-sp-player-main">
+        ${art}
+        <div class="ov-sp-info">
+          <div class="ov-sp-meta-top">
+            <div class="ov-sp-title" id="ov-sp-title" title="${esc(s.title)}">${esc(s.title)}</div>
+            <div class="ov-media-source" id="ov-sp-source-badge">${esc(app)}</div>
+          </div>
+          <div class="ov-sp-artist" id="ov-sp-artist" title="${esc(s.artist)}">${esc(s.artist)}</div>
+          <div class="ov-sp-album" id="ov-sp-album"${s.album ? "" : ' style="display:none"'}>${esc(s.album)}</div>
+        </div>
+      </div>
+
+      <div class="ov-sp-timeline">
+        <div class="ov-sp-progress" id="ov-sp-progress"${s.canSeek ? ' data-ov="sys-seek" title="Seek"' : ""}>
+          <div class="ov-sp-progress-fill" id="ov-sp-progress-fill"></div>
+        </div>
+        <div class="ov-sp-times">
+          <span id="ov-sp-elapsed">0:00</span>
+          <span id="ov-sp-duration">${s.durationMs ? formatSpotifyTime(s.durationMs) : "0:00"}</span>
+        </div>
+      </div>
+
+      <div class="ov-sp-controls">
+        <button class="icon-btn ov-sp-ctrl-btn" data-ov="sys-prev" title="${esc(t("music.previous"))}"${s.canPrevious ? "" : " disabled"}>${icon("skip-back", 16)}</button>
+        <button class="btn primary ov-sp-play-btn" data-ov="sys-toggle" id="ov-sp-toggle" title="${esc(t("music.playPause"))}">
+          ${icon(s.isPlaying ? "pause" : "play", 18)}
+        </button>
+        <button class="icon-btn ov-sp-ctrl-btn" data-ov="sys-next" title="${esc(t("music.next"))}"${s.canNext ? "" : " disabled"}>${icon("skip-forward", 16)}</button>
+      </div>
+    </div>`;
+}
+
 export function unifiedPlayerHtml(m: OverlayMediaModel): string {
   if (!m.active) {
     return `
@@ -1457,6 +1523,28 @@ export function patchMediaSurfaces(): void {
 
   const spTitle = document.getElementById("ov-sp-title");
   if (spTitle) {
+    const external = externalMedia(m);
+    if (external) {
+      spTitle.textContent = external.title;
+      setText("ov-sp-artist", external.artist);
+      const albumEl = document.getElementById("ov-sp-album");
+      if (albumEl) {
+        albumEl.textContent = external.album;
+        albumEl.style.display = external.album ? "" : "none";
+      }
+      const badge = document.getElementById("ov-sp-source-badge");
+      if (badge) badge.textContent = systemAppLabel(external.app);
+      const toggle = document.getElementById("ov-sp-toggle");
+      if (toggle) toggle.innerHTML = icon(external.isPlaying ? "pause" : "play", 18);
+      patchArt(
+        "ov-sp-art",
+        external.artUrl,
+        icon("monitor", 26),
+        "ov-sp-art ov-sp-art-system",
+      );
+      paintMediaProgress();
+      return;
+    }
     spTitle.textContent = m.title;
     setText("ov-sp-artist", m.artist);
     const albumEl = document.getElementById("ov-sp-album");
@@ -1500,6 +1588,17 @@ export function paintMediaProgress(): void {
   const fill = document.getElementById("ov-sp-progress-fill");
   if (!fill) return;
   const m = getOverlayMedia();
+  const external = externalMedia(m);
+  if (external) {
+    const duration = external.durationMs || 0;
+    let elapsed = external.positionMs;
+    if (external.isPlaying) elapsed += Date.now() - systemFetchedAt;
+    elapsed = Math.max(0, Math.min(elapsed, duration || elapsed));
+    fill.style.width = duration > 0 ? `${Math.min(100, (elapsed / duration) * 100)}%` : "0%";
+    setText("ov-sp-elapsed", formatSpotifyTime(elapsed));
+    setText("ov-sp-duration", duration ? formatSpotifyTime(duration) : "0:00");
+    return;
+  }
   const duration = m.durationMs || 0;
   let elapsed = mediaBaseMs;
   if (m.isPlaying) elapsed += Date.now() - mediaBaseAt;
@@ -1679,4 +1778,23 @@ export function seekMediaFromPointer(clientX: number): void {
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     void overlayMediaControl("seek", Math.round(ratio * media.durationMs));
   }
+}
+
+export async function toggleSystemMedia(): Promise<void> {
+  await systemMediaControl("toggle").catch(() => undefined);
+  window.setTimeout(() => void refreshMedia(), 500);
+}
+
+export async function skipSystemMedia(direction: -1 | 1): Promise<void> {
+  await systemMediaControl(direction < 0 ? "previous" : "next").catch(() => undefined);
+  window.setTimeout(() => void refreshMedia(), 500);
+}
+
+export async function seekSystemFromPointer(clientX: number): Promise<void> {
+  const bar = document.getElementById("ov-sp-progress");
+  if (!bar || !systemNow?.canSeek) return;
+  const rect = bar.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  await systemMediaControl("seek", ratio).catch(() => undefined);
+  window.setTimeout(() => void refreshMedia(), 500);
 }

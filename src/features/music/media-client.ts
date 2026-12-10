@@ -144,3 +144,25 @@ export const youtubePlayMedia = (
     videoId,
     playlistId: playlistId ?? null,
   });
+
+/** A media session owned by another app (Windows SMTC / Linux MPRIS). */
+export interface SystemMediaNow {
+  title: string;
+  artist: string;
+  album: string;
+  artUrl: string;
+  isPlaying: boolean;
+  positionMs: number;
+  durationMs: number;
+  canSeek: boolean;
+  canNext: boolean;
+  canPrevious: boolean;
+  app: string;
+}
+
+export const systemMediaNow = () => invoke<SystemMediaNow | null>("system_media_now");
+
+export const systemMediaControl = (
+  action: "toggle" | "play" | "pause" | "next" | "previous" | "seek",
+  value?: number,
+) => invoke<void>("system_media_control", { action, value: value ?? null });
