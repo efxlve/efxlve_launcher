@@ -2920,6 +2920,21 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   padding: 0 1px;
 }
 
+/* The source pills sit above the player; scroll them on a narrow widget. */
+.ov-sp-source-bar {
+  margin-bottom: 8px;
+}
+
+.ov-sp-source-bar .ov-sp-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ov-sp-source-bar .ov-sp-tabs::-webkit-scrollbar {
+  display: none;
+}
+
 .ov-sp-tabs {
   display: inline-flex;
   align-items: center;

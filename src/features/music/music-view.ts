@@ -1,5 +1,5 @@
 /**
- * Launcher media center: Spotify, YouTube Music and YouTube in one page.
+ * Launcher Player page: Spotify, YouTube Music and YouTube in one page.
  *
  * Spotify keeps the embedded `open.spotify.com` interface plus the librespot
  * Connect receiver described in `spotify_host.rs`. YouTube Music and YouTube
@@ -31,12 +31,14 @@ import { esc } from "../../core/utils";
 import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import {
   mediaPlayerBack,
+  mediaPlayerDestroy,
   mediaPlayerHide,
   mediaPlayerReload,
   mediaPlayerShow,
   type MediaService,
 } from "./media-client";
 import {
+  spotifyPlaybackControl,
   spotifyPlaybackStart,
   spotifyPlaybackStatus,
   type SpotifyPlaybackStatus,
@@ -78,9 +80,27 @@ export function setMediaSource(next: MediaSource): void {
 /** Re-applies the header, the sidebar row and the child after a settings change. */
 export function refreshMediaShell(reset = false): void {
   if (reset || (currentSource && !mediaPageVisible(currentSource))) currentSource = null;
+  document
+    .querySelector<HTMLElement>(".music")
+    ?.setAttribute("data-media", activeMediaSource());
   paintHeaderTabs();
   paintHeaderActions();
   if (onMusicView()) syncPlayer();
+}
+
+/**
+ * Turning a service off must also stop it: a playing child is parked
+ * off-screen and would otherwise keep making sound with no tab left to reach.
+ */
+export function stopMediaService(source: MediaSource): void {
+  if (playerVisible === source) playerVisible = null;
+  if (currentSource === source) currentSource = null;
+  if (source === "spotify") {
+    void invoke("spotify_player_destroy").catch(() => undefined);
+    void spotifyPlaybackControl("pause").catch(() => undefined);
+    return;
+  }
+  void mediaPlayerDestroy(source as MediaService).catch(() => undefined);
 }
 
 const MEDIA_LABEL_KEYS: Record<MediaSource, string> = {
@@ -114,6 +134,15 @@ export function paintMediaSidebar(): void {
 if (isTauri) {
   void listen("spotify-open", () => {
     setMediaSource("spotify");
+    if (S.view === "music") return;
+    setView("music");
+    render();
+  });
+  // The overlay's "Open Player" hands over a YouTube source.
+  void listen<string>("media-open", (event) => {
+    const service = event.payload;
+    if (service !== "ytmusic" && service !== "youtube") return;
+    setMediaSource(service);
     if (S.view === "music") return;
     setView("music");
     render();
@@ -168,14 +197,23 @@ export function renderMusic(): string {
     </div>`;
 }
 
-/** Header row: Spotify's Back/Reload/pairing hints only when Spotify is open. */
+/** Header row: Spotify's engine actions, or a reload for the embedded pages. */
 function paintHeaderActions(): void {
   const host = document.getElementById("page-header-actions");
   if (!host) return;
-  if (!onMusicView() || activeMediaSource() !== "spotify") {
+  if (!onMusicView()) {
     if (host.childElementCount > 0) host.innerHTML = "";
     host.classList.remove("has-actions");
     host.dataset.ready = "";
+    return;
+  }
+  const source = activeMediaSource();
+  if (source !== "spotify") {
+    // The YouTube pages have no browser chrome; a stuck consent or error page
+    // needs a reload without closing the child from the task manager.
+    host.innerHTML = `<button class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
+    host.classList.add("has-actions");
+    host.dataset.ready = "1";
     return;
   }
   const pairBtn = !playback.paired

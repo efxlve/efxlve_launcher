@@ -12,7 +12,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
-import { miniPlayerVisible, type MediaSource } from "../../core/page-visibility";
+import { mediaPageVisible, miniPlayerVisible, type MediaSource } from "../../core/page-visibility";
 import { icon } from "../../core/icons";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
@@ -52,6 +52,7 @@ interface MediaCard {
   positionMs: number;
   durationMs: number;
   isAd: boolean;
+  canSkipAd: boolean;
   isLive: boolean;
   seekable: boolean;
 }
@@ -77,7 +78,7 @@ let autoPauseAt = 0;
 
 function ytCard(service: MediaService): MediaCard | null {
   const now = yt[service];
-  if (!now || (!now.title && !now.audio)) return null;
+  if (!now || !mediaPageVisible(service) || (!now.title && !now.audio)) return null;
   return {
     source: service,
     title: now.title || t("mini.nothing"),
@@ -88,6 +89,7 @@ function ytCard(service: MediaService): MediaCard | null {
     positionMs: now.positionMs,
     durationMs: now.durationMs,
     isAd: now.isAd,
+    canSkipAd: now.canSkipAd,
     isLive: now.isLive,
     seekable: !now.isLive && now.durationMs > 0,
   };
@@ -98,7 +100,9 @@ function spotifyPageLive(): boolean {
 }
 
 function spotifyPageCard(): MediaCard | null {
-  if (!spotifyPage || (!spotifyPage.title && !spotifyPage.audio)) return null;
+  if (!mediaPageVisible("spotify") || !spotifyPage || (!spotifyPage.title && !spotifyPage.audio)) {
+    return null;
+  }
   return {
     source: "spotify",
     engine: "page",
@@ -110,13 +114,14 @@ function spotifyPageCard(): MediaCard | null {
     positionMs: spotifyPage.positionMs,
     durationMs: spotifyPage.durationMs,
     isAd: false,
+    canSkipAd: false,
     isLive: false,
     seekable: spotifyPage.durationMs > 0,
   };
 }
 
 function spotifyReceiverCard(): MediaCard | null {
-  if (!spotifyRunning || !spotifyReceiver?.title) return null;
+  if (!mediaPageVisible("spotify") || !spotifyRunning || !spotifyReceiver?.title) return null;
   return {
     source: "spotify",
     engine: "receiver",
@@ -128,6 +133,7 @@ function spotifyReceiverCard(): MediaCard | null {
     positionMs: spotifyReceiver.progressMs,
     durationMs: spotifyReceiver.durationMs,
     isAd: false,
+    canSkipAd: false,
     isLive: false,
     seekable: spotifyReceiver.durationMs > 0,
   };
@@ -211,7 +217,8 @@ export function initMiniPlayer(): void {
     } else if (action === "prev") {
       if (card) void control("previous");
     } else if (action === "next") {
-      if (card) void control("next");
+      if (card?.isAd && card.canSkipAd) void skipAd();
+      else if (card) void control("next");
     } else if (action === "open") {
       openCurrent();
     }
@@ -422,6 +429,13 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
   window.setTimeout(() => void quickRefresh(), 400);
 }
 
+/** Presses the page's own "skip ad" while a skippable ad is running. */
+async function skipAd(): Promise<void> {
+  if (!card || card.source === "spotify") return;
+  await mediaPageControl(card.source as MediaService, "skipad").catch(() => undefined);
+  window.setTimeout(() => void quickRefresh(), 500);
+}
+
 async function seekCard(shown: MediaCard, ratio: number): Promise<void> {
   if (shown.source === "spotify") {
     if (shown.engine === "page") {
@@ -467,6 +481,7 @@ function paint(): void {
   const art = document.getElementById("sb-mini-art");
   const badge = document.getElementById("sb-mini-source");
   const toggle = document.querySelector<HTMLElement>('[data-mini="toggle"]');
+  const next = document.querySelector<HTMLElement>('[data-mini="next"]');
   if (!title || !artist || !art || !toggle) return;
 
   if (!card) {
@@ -475,15 +490,33 @@ function paint(): void {
     art.innerHTML = icon("music", 18);
     if (badge) badge.hidden = true;
     toggle.innerHTML = icon("play", 16);
+    if (next) {
+      next.innerHTML = icon("skip-forward", 16);
+      next.title = t("music.next");
+      next.setAttribute("aria-label", t("music.next"));
+      next.classList.remove("sb-mini-skip-ad");
+    }
   } else {
     title.textContent = card.title;
     artist.textContent = card.artist;
     art.innerHTML = card.art ? `<img src="${esc(card.art)}" alt="" />` : icon(sourceIcon(card.source), 18);
     if (badge) {
       badge.hidden = false;
-      badge.innerHTML = `${icon(sourceIcon(card.source), 10)}<span>${esc(sourceLabel(card.source))}</span>`;
+      const state = card.isAd ? t("music.ad") : card.isLive ? t("music.live") : "";
+      badge.innerHTML = `${icon(sourceIcon(card.source), 10)}<span>${esc(
+        state ? `${sourceLabel(card.source)} · ${state}` : sourceLabel(card.source),
+      )}</span>`;
     }
     toggle.innerHTML = icon(card.live ? "pause" : "play", 16);
+    if (next) {
+      // While a skippable ad runs, the next slot belongs to the skip action;
+      // YouTube's own player does the same.
+      const skipping = card.isAd && card.canSkipAd;
+      next.innerHTML = icon(skipping ? "x" : "skip-forward", 16);
+      next.title = skipping ? t("music.skipAd") : t("music.next");
+      next.setAttribute("aria-label", next.title);
+      next.classList.toggle("sb-mini-skip-ad", skipping);
+    }
   }
 
   paintProgress();
@@ -503,6 +536,15 @@ function paintProgress(): void {
   if (!card) {
     fill.style.width = "0%";
     paintTimes(0, 0);
+    return;
+  }
+  if (card.isLive) {
+    let elapsed = baseMs;
+    if (card.live) elapsed += Date.now() - baseAt;
+    fill.style.width = "0%";
+    paintTimes(elapsed, 0);
+    const total = document.getElementById("sb-mini-total");
+    if (total) total.textContent = t("music.live");
     return;
   }
   const duration = card.durationMs;

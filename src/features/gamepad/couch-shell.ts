@@ -10,10 +10,10 @@
 
 import { icon, type IconName } from "../../core/icons";
 import {
+  anyMediaPageVisible,
   discordPageVisible,
   notesSidebarVisible,
   screenshotsSidebarVisible,
-  spotifyPageVisible,
 } from "../../core/page-visibility";
 import { S } from "../../core/state";
 import { getActiveAppIconUrl } from "../../core/app-icon";
@@ -347,8 +347,8 @@ function menuPages(): string {
   if (screenshotsSidebarVisible()) {
     items.push(menuItem({ label: t("ss.title"), iconName: "clapperboard", view: "screenshots", gpKey: "screenshots", active: S.view === "screenshots" }));
   }
-  if (spotifyPageVisible()) {
-    items.push(menuItem({ label: t("overlay.tabSpotify"), iconName: "spotify", view: "music", gpKey: "music", active: S.view === "music" }));
+  if (anyMediaPageVisible()) {
+    items.push(menuItem({ label: t("nav.media"), iconName: "music", view: "music", gpKey: "music", active: S.view === "music" }));
   }
   if (discordPageVisible()) {
     items.push(menuItem({ label: t("discord.title"), iconName: "discord", view: "discord", gpKey: "discord", active: S.view === "discord" }));

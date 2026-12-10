@@ -597,6 +597,16 @@ html.sb-narrow .sb-eq {
   color: var(--text);
 }
 
+/* While YouTube reports a skippable ad, the next slot is the skip action. */
+.sb-mini-btn.sb-mini-skip-ad {
+  color: var(--accent);
+}
+
+.sb-mini-btn.sb-mini-skip-ad:hover {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
 .sb-mini-btn:active {
   transform: scale(0.94);
 }
@@ -1033,16 +1043,18 @@ html.sb-narrow .sb-toggle-label {
   margin: 0 auto 0 14px;
 }
 .profile-tabs[hidden] { display: none !important; }
-/* --- Media page switcher: the same segmented control as the store tabs --- */
+/* --- Player page switcher: the same segmented control as the store tabs --- */
 .media-tabs {
   flex: 0 0 auto;
-  margin: 0 0 0 14px;
+  /* The strip stays next to the title; its right auto margin pushes the
+     reload/manage/search cluster to the far right. */
+  margin: 0 auto 0 14px;
 }
 .media-tabs[hidden] { display: none !important; }
-/* The tabs sit next to the page title; the gear and the search keep the right.
-   The class is set from updatePageHeader so the title never flexes them away. */
+/* The tabs sit next to the page title; the class is set from updatePageHeader
+   so the title never flexes them away. */
 #page-header.has-media-tabs .page-header-title { flex: 0 0 auto !important; }
-#media-settings-btn { margin-left: auto; }
+#page-header.has-media-tabs .page-header-actions { margin-left: 0; }
 .media-tabs .tab > svg {
   width: 16px;
   height: 16px;

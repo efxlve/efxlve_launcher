@@ -7,7 +7,7 @@
  */
 
 import { OVERLAY_HUD_KEY } from "../../core/constants";
-import { spotifyPageVisible } from "../../core/page-visibility";
+import { anyMediaPageVisible } from "../../core/page-visibility";
 import { icon } from "../../core/icons";
 import { esc, fmtDecimal1 } from "../../core/utils";
 import { t } from "../../i18n";
@@ -35,6 +35,7 @@ interface HomeContext {
 
 interface HomeMedia {
   isSpotify: boolean;
+  source: string;
 }
 
 interface HomeDeps {
@@ -174,9 +175,9 @@ export function renderHome(): void {
       </div>
 
       <!-- Media Player Card -->
-      ${spotifyPageVisible() ? `<div class="ov-card ov-span-6 ov-media-card">
+      ${anyMediaPageVisible() ? `<div class="ov-card ov-span-6 ov-media-card">
         <div class="ov-card-head">
-          <div class="ov-card-title" id="ov-media-card-title" data-kind="${D().media().isSpotify ? "spotify" : "media"}">${D().mediaTitleHtml()}</div>
+          <div class="ov-card-title" id="ov-media-card-title" data-kind="${D().media().source}">${D().mediaTitleHtml()}</div>
           <button class="ov-card-action" data-ov-tab="music">${icon("chevron-right", 16)}</button>
         </div>
         ${D().mediaInnerHtml()}
@@ -263,13 +264,13 @@ function renderHomeLauncher(el: HTMLElement): void {
         <div class="ov-launcher-actions">
           <button class="btn" data-ov="launcher">${icon("external", 14)} ${esc(t("overlay.openLauncher"))}</button>
           <button class="btn ghost" data-ov="browser-open">${icon("globe", 14)} ${esc(t("overlay.tabBrowser"))}</button>
-          ${spotifyPageVisible() ? `<button class="btn ghost" data-ov-tab="music">${icon("spotify", 14)} ${esc(t("overlay.tabSpotify"))}</button>` : ""}
+          ${anyMediaPageVisible() ? `<button class="btn ghost" data-ov-tab="music">${icon("music", 14)} ${esc(t("nav.media"))}</button>` : ""}
         </div>
       </div>
 
-      ${spotifyPageVisible() ? `<div class="ov-card ov-span-6 ov-media-card">
+      ${anyMediaPageVisible() ? `<div class="ov-card ov-span-6 ov-media-card">
         <div class="ov-card-head">
-          <div class="ov-card-title" id="ov-media-card-title" data-kind="${D().media().isSpotify ? "spotify" : "media"}">${D().mediaTitleHtml()}</div>
+          <div class="ov-card-title" id="ov-media-card-title" data-kind="${D().media().source}">${D().mediaTitleHtml()}</div>
           <button class="ov-card-action" data-ov-tab="music">${icon("chevron-right", 16)}</button>
         </div>
         ${D().mediaInnerHtml()}

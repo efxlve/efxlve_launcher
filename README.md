@@ -138,9 +138,9 @@ The Games Archive turns an installed game into zstd volumes sized for CD-R, DVD-
 
 Full Screen Mode turns the normal pages into a console surface. A controller top bar replaces the window chrome and sidebar, Start opens a page-and-action menu, any text field gets an on-screen keyboard, LT/RT walk the pages, LB/RB switch tabs, focus returns where it was after every dialog, and A/B swap, vibration and a button map are one toggle away. A dedicated 1280 × 800 pass keeps the shell readable on Steam Deck and other handhelds.
 
-The in-game overlay opens from the launcher header or the tray on every platform, and with Shift+Tab over a game on Windows. It brings performance telemetry with 1% / 0.1% frame-time lows, a frametime graph, temperatures, power, a per-app audio mixer, captures, notes, achievements, Spotify, Discord and a picture-in-picture guide player. Pinned widgets stay over the game as a click-through HUD when the panel closes.
+The in-game overlay opens from the launcher header or the tray on every platform, and with Shift+Tab over a game on Windows. It brings performance telemetry with 1% / 0.1% frame-time lows, a frametime graph, temperatures, power, a per-app audio mixer, captures, notes, achievements, the Player (Spotify, YouTube Music and YouTube), Discord and a picture-in-picture guide player. Pinned widgets stay over the game as a click-through HUD when the panel closes.
 
-The Media page keeps Spotify, YouTube Music and YouTube in one tabbed player. YouTube Music and YouTube run the normal web pages inside the launcher, so they play signed out and keep playing in the background while the launcher stays minimized.
+The Player page keeps Spotify, YouTube Music and YouTube in one tabbed player. YouTube Music and YouTube run the normal web pages inside the launcher, so they play signed out and keep playing in the background while the launcher stays minimized.
 
 Native Windows surfaces — screen capture, clips, the FPS/HUD layer, the controller bridge and taskbar badges — are Windows-only. The gallery still reads existing screenshots on Linux and macOS.
 

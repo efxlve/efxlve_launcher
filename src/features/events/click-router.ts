@@ -120,7 +120,7 @@ import { bootEpic } from "../auth/auth-actions";
 import { closeCollectionGallery, toggleCollectionGame, toggleCoverGame, updateColGamesListInPlace } from "../collections/collections-view";
 import { gameStatusOf, setGameStatus, type GameStatus } from "../library/game-status";
 import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-games";
-import { setMediaSource, paintMediaSidebar } from "../music/music-view";
+import { setMediaSource, paintMediaSidebar, stopMediaService } from "../music/music-view";
 import { closeMediaSettings, moveMediaService, openMediaSettings, toggleMediaService } from "../music/media-settings";
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
@@ -1781,6 +1781,7 @@ document.addEventListener("click", (e) => {
     moveMediaService(t.dataset.media as MediaSource, Number(t.dataset.dir) < 0 ? -1 : 1);
   } else if (act === "toggle-spotify-page") {
     localStorage.setItem(SHOW_SPOTIFY_KEY, String(!spotifyPageVisible()));
+    if (!spotifyPageVisible()) stopMediaService("spotify");
     applySidebarPageVisibility();
     paintMediaSidebar();
     // A hidden page must not stay on screen.
@@ -1788,12 +1789,14 @@ document.addEventListener("click", (e) => {
     render();
   } else if (act === "toggle-ytmusic-page") {
     localStorage.setItem(SHOW_YTMUSIC_KEY, String(!youtubeMusicPageVisible()));
+    if (!youtubeMusicPageVisible()) stopMediaService("ytmusic");
     applySidebarPageVisibility();
     paintMediaSidebar();
     if (!anyMediaPageVisible() && S.view === "music") setView("library");
     render();
   } else if (act === "toggle-youtube-page") {
     localStorage.setItem(SHOW_YOUTUBE_KEY, String(!youtubePageVisible()));
+    if (!youtubePageVisible()) stopMediaService("youtube");
     applySidebarPageVisibility();
     paintMediaSidebar();
     if (!anyMediaPageVisible() && S.view === "music") setView("library");

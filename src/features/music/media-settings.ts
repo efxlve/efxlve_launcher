@@ -1,5 +1,5 @@
 /**
- * Media page manager: service order, visibility and the default service.
+ * Player page manager: service order, visibility and the default service.
  *
  * The popover is opened from the gear button next to the header search. The
  * first enabled service in the saved order is the tab the page opens on; the
@@ -24,7 +24,7 @@ import {
 } from "../../core/page-visibility";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
-import { paintMediaSidebar, refreshMediaShell } from "./music-view";
+import { paintMediaSidebar, refreshMediaShell, stopMediaService } from "./music-view";
 
 const VISIBILITY_KEYS: Record<MediaSource, string> = {
   spotify: SHOW_SPOTIFY_KEY,
@@ -77,6 +77,7 @@ export function toggleMediaService(source: MediaSource, enabled: boolean): void 
   } catch {
     // The session value still applies when storage is unavailable.
   }
+  if (!enabled) stopMediaService(source);
   applySidebarPageVisibility();
   paintMediaSidebar();
   refreshMediaShell();

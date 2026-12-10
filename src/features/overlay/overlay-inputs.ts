@@ -39,7 +39,7 @@ import {
   stepReplyTarget,
   submitDiscordComposer,
 } from "./overlay-discord";
-import { overlaySpotifyControl, setSpotifySearchQuery } from "./overlay-music";
+import { overlayMediaControl, setSpotifySearchQuery } from "./overlay-music";
 import {
   closeShotFilterPopover,
   hideLightbox,
@@ -115,7 +115,7 @@ const input = event.target as HTMLInputElement | null;
 function onSpotifyVolumeChange(event: Event): void {
     const input = event.target as HTMLInputElement | null;
     if (input?.id === "ov-sp-volume") {
-      void overlaySpotifyControl("volume", Number(input.value));
+      void overlayMediaControl("volume", Number(input.value));
     }
 }
 

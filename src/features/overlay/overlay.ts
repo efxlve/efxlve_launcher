@@ -101,7 +101,7 @@ import {
   togglePinnedAchievement,
 } from "./overlay-achievements";
 import { SS_DENSITY_KEY, SS_SORT_KEY } from "../../core/constants";
-import { discordPageVisible, overlayHotkeyLabel, spotifyPageVisible } from "../../core/page-visibility";
+import { anyMediaPageVisible, discordPageVisible, overlayHotkeyLabel } from "../../core/page-visibility";
 import { icon, type IconName } from "../../core/icons";
 import { applyCrosshairConfig, type CrosshairConfig, type CrosshairHotkey, type CrosshairShape } from "../../core/crosshair";
 import { esc } from "../../core/utils";
@@ -110,26 +110,27 @@ import { initialLanguage, localizeMessage, setLanguage, t } from "../../i18n";
 import {
   clearSpotifySearch,
   configureMusic,
-  cycleSpotifyRepeat,
-  cycleSpotifyShuffle,
+  cycleOverlayRepeat,
+  cycleOverlayShuffle,
   ensureSpotifyEngine,
   getOverlayMedia,
   mediaCardInnerHtml,
   mediaCardTitleHtml,
-  openSpotifyLink,
-  overlaySpotifyControl,
-  paintSpotifyProgress,
+  openOverlayMediaPage,
+  overlayMediaControl,
+  paintMediaProgress,
   playTrack,
   refreshLibrary,
   refreshMedia,
   renderMusicTab,
   resetMusicSession,
-  seekSpotifyFromPointer,
+  seekMediaFromPointer,
   selectPlaylist,
   setMusicViewMode,
-  skipSpotifyTrack,
+  setOverlaySourceChoice,
+  skipOverlayMedia,
   toggleSpotifyMiniView,
-  toggleSpotifyPlay,
+  toggleOverlayMedia,
   toggleSpotifySearch,
 } from "./overlay-music";
 import {
@@ -284,7 +285,7 @@ const TABS: { id: TabId; icon: IconName; key: string }[] = [
   { id: "perf", icon: "activity", key: "overlay.tabPerformance" },
   { id: "shots", icon: "camera", key: "overlay.tabScreenshots" },
   { id: "clip", icon: "video", key: "overlay.tabClips" },
-  { id: "music", icon: "spotify", key: "overlay.tabSpotify" },
+  { id: "music", icon: "music", key: "nav.media" },
   { id: "audio", icon: "volume-2", key: "overlay.tabAudio" },
   { id: "discord", icon: "discord", key: "overlay.tabDiscord" },
   { id: "chat", icon: "discord", key: "overlay.discordChat" },
@@ -303,7 +304,7 @@ function visibleTabs(): typeof TABS {
       (BROWSER_TAB_ENABLED || tab.id !== "browser") &&
       (HAS_NATIVE_CAPTURE || (tab.id !== "shots" && tab.id !== "clip")) &&
       (tab.id !== "audio" || IS_WINDOWS) &&
-      (tab.id !== "music" || spotifyPageVisible()) &&
+      (tab.id !== "music" || anyMediaPageVisible()) &&
       (tab.id !== "discord" || (IS_WINDOWS && discordPageVisible())),
   );
 }
@@ -634,7 +635,7 @@ function updateClock(): void {  const now = new Date();
     secEl.style.display = showClockSeconds() ? "inline" : "none";
   }
   if (sessionEl) sessionEl.textContent = formatSessionTime(Date.now() - sessionStartEpoch);
-  if (isWidgetOpen("music")) paintSpotifyProgress();
+  if (isWidgetOpen("music")) paintMediaProgress();
 }
 
 /* ---------- Views Rendering ---------- */
@@ -1074,17 +1075,17 @@ function wireEvents(): void {
       resetWidgetLayout();
       toast(t("overlay.saved"), "ok");
     } else if (action === "media-toggle" || action === "sp-toggle") {
-      toggleSpotifyPlay();
+      toggleOverlayMedia();
     } else if (action === "media-prev" || action === "sp-prev") {
-      skipSpotifyTrack(-1);
+      skipOverlayMedia(-1);
     } else if (action === "media-next" || action === "sp-next") {
-      skipSpotifyTrack(1);
+      skipOverlayMedia(1);
     } else if (action === "sp-shuffle") {
-      cycleSpotifyShuffle();
+      cycleOverlayShuffle();
     } else if (action === "sp-repeat") {
-      cycleSpotifyRepeat();
+      cycleOverlayRepeat();
     } else if (action === "sp-seek") {
-      seekSpotifyFromPointer(event.clientX);
+      seekMediaFromPointer(event.clientX);
     } else if (action === "sp-engine-start") {
       ensureSpotifyEngine(true);
     } else if (action === "sp-toggle-mini-view") {
@@ -1106,7 +1107,12 @@ function wireEvents(): void {
     } else if (action === "sp-refresh-library") {
       void refreshLibrary();
     } else if (action === "sp-open") {
-      void openSpotifyLink();
+      void openOverlayMediaPage();
+    } else if (action === "ov-source") {
+      const source = target.closest<HTMLElement>("[data-ov]")?.dataset.source;
+      if (source === "auto" || source === "spotify" || source === "ytmusic" || source === "youtube") {
+        setOverlaySourceChoice(source);
+      }
     } else if (action === "add-browser-bookmark") {
       const labelInput = document.getElementById("ov-add-bm-label") as HTMLInputElement | null;
       const urlInput = document.getElementById("ov-add-bm-url") as HTMLInputElement | null;

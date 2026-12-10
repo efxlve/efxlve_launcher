@@ -22,7 +22,7 @@ import {
   MEDIA_ORDER_KEY,
 } from "./constants";
 
-/** Media-center sources, in the default tab order. */
+/** Player sources, in the default tab order. */
 export type MediaSource = "spotify" | "ytmusic" | "youtube";
 
 export const MEDIA_SOURCES: readonly MediaSource[] = ["spotify", "ytmusic", "youtube"];

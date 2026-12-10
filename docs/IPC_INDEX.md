@@ -414,6 +414,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `launcher_delegate` | `launcherDelegate({ ... })` | `src-tauri/src/launchers.rs` |
 | `launchers_status` | `launchersStatus({ ... })` | `src-tauri/src/launchers.rs` |
 | `library_dir` | `libraryDir({ ... })` | `src-tauri/src/main.rs` |
+| `media_open_in_launcher` | `mediaOpenInLauncher({ ... })` | `src-tauri/src/youtube_host.rs` |
 | `move_notif_overlay` | `moveNotifOverlay({ ... })` | `src-tauri/src/notif_overlay.rs` |
 | `net_mtu_fix` | `netMtuFix({ ... })` | `src-tauri/src/net_diag.rs` |
 | `net_mtu_probe` | `netMtuProbe({ ... })` | `src-tauri/src/net_diag.rs` |

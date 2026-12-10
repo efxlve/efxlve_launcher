@@ -14,10 +14,10 @@ import { readPaletteHistory, rememberPaletteSearch } from "../../core/palette-hi
 import { prepareSearchText, scorePreparedSearch, type SearchText } from "../../core/search-match";
 import { emptyState, icon, type IconName } from "../../core/icons";
 import {
+  anyMediaPageVisible,
   discordPageVisible,
   notesSidebarVisible,
   screenshotsSidebarVisible,
-  spotifyPageVisible,
 } from "../../core/page-visibility";
 import { esc } from "../../core/utils";
 import { igdbImage } from "../../igdb";
@@ -91,8 +91,8 @@ function commands(): Command[] {
   if (screenshotsSidebarVisible()) {
     list.push({ label: t("ss.title"), iconName: "clapperboard", attrs: `data-view="screenshots"`, keywords: "media screenshots gallery medya ekran goruntuleri" });
   }
-  if (spotifyPageVisible()) {
-    list.push({ label: t("overlay.tabSpotify"), iconName: "spotify", attrs: `data-view="music"`, keywords: "spotify music muzik" });
+  if (anyMediaPageVisible()) {
+    list.push({ label: t("nav.media"), iconName: "music", attrs: `data-view="music"`, keywords: "player spotify youtube music muzik video oynatici" });
   }
   if (discordPageVisible()) {
     list.push({ label: t("discord.title"), iconName: "discord", attrs: `data-view="discord"`, keywords: "discord chat sohbet" });

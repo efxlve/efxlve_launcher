@@ -397,14 +397,14 @@ fn fragment_playing(view: &Webview) -> bool {
 #[tauri::command]
 pub fn youtube_page_now(app: AppHandle, service: String) -> Option<MediaPageNow> {
     let service = Service::parse(&service).ok()?;
-    // A suspended page's fragment is the last state before it went to sleep;
-    // returning it would report a stale `playing` flag.
-    if service.state().suspended.load(Ordering::SeqCst) {
-        return None;
-    }
+    let suspended = service.state().suspended.load(Ordering::SeqCst);
     let view = player(&app, service)?;
+    // A suspended page is paused, and its fragment is the pause point. Keep
+    // returning it so the mini player and the overlay can show the track and
+    // wake the renderer when the user presses play. The audio probe is skipped
+    // because a suspended renderer has no active audio.
     let mut now = fragment_now(&view)?;
-    now.audio = webview_power::is_playing_audio(&view);
+    now.audio = !suspended && webview_power::is_playing_audio(&view);
     now.url = now.url.split('#').next().unwrap_or("").to_string();
     Some(now)
 }
@@ -457,4 +457,22 @@ pub fn youtube_page_seek(app: AppHandle, service: String, ratio: f64) -> Result<
         "window.__efxlveMediaSeek && window.__efxlveMediaSeek({ratio})"
     ))
     .map_err(|error| error.to_string())
+}
+
+/// Brings the launcher forward on a service's tab (the overlay's Open Player).
+#[tauri::command]
+pub fn media_open_in_launcher(app: AppHandle, service: String) -> Result<(), String> {
+    let service = Service::parse(&service)?;
+    crate::overlay::overlay_hide(app.clone());
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+    let service = match service {
+        Service::YouTubeMusic => "ytmusic",
+        Service::YouTube => "youtube",
+    };
+    app.emit_to("main", "media-open", service)
+        .map_err(|error| error.to_string())
 }
