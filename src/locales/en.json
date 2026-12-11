@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "Pinned games",
   "sidebar.pinGame": "Pin to sidebar",
   "sidebar.unpinGame": "Unpin from sidebar",
-  "sidebar.pinLimit": "You can pin up to {count} games to the sidebar."
+  "sidebar.pinLimit": "You can pin up to {count} games to the sidebar.",
+  "apps.open": "Open",
+  "apps.searchPlaceholder": "Search apps",
+  "apps.noResults": "No apps match",
+  "apps.noResultsHint": "Try another name or clear the search."
 }

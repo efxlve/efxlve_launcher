@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "Закреплённые игры",
   "sidebar.pinGame": "Закрепить в боковой панели",
   "sidebar.unpinGame": "Открепить от боковой панели",
-  "sidebar.pinLimit": "Можно закрепить до {count} игр в боковой панели."
+  "sidebar.pinLimit": "Можно закрепить до {count} игр в боковой панели.",
+  "apps.open": "Открыть",
+  "apps.searchPlaceholder": "Поиск приложений",
+  "apps.noResults": "Нет подходящих приложений",
+  "apps.noResultsHint": "Попробуйте другое название или очистите поиск."
 }

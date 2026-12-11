@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "पिन किए गए गेम",
   "sidebar.pinGame": "साइडबार में पिन करें",
   "sidebar.unpinGame": "साइडबार से पिन हटाएँ",
-  "sidebar.pinLimit": "आप साइडबार में अधिकतम {count} गेम पिन कर सकते हैं।"
+  "sidebar.pinLimit": "आप साइडबार में अधिकतम {count} गेम पिन कर सकते हैं।",
+  "apps.open": "खोलें",
+  "apps.searchPlaceholder": "ऐप्स खोजें",
+  "apps.noResults": "कोई मिलता ऐप नहीं",
+  "apps.noResultsHint": "दूसरा नाम आज़माएँ या खोज साफ़ करें।"
 }

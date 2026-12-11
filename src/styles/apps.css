@@ -1,27 +1,94 @@
 /* ==========================================================================
    Apps: the shelf of destinations and the pin control that keeps one in the
-   sidebar. Cards use the shared card surface; the brand glyph is content, the
-   pin state is the only colour that changes.
+   sidebar. Cards use the shared surface; the brand glyph is content, the pin
+   state is the only colour that changes.
    ========================================================================== */
 
 .apps-page {
-  max-width: 1180px;
+  max-width: 1240px;
+}
+
+.apps-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 30px;
 }
 
 .apps-hint {
-  margin: 0 0 26px;
-  max-width: 62ch;
+  margin: 0;
+  max-width: 58ch;
   color: var(--text-2);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.apps-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(300px, 100%);
+  height: 38px;
+  padding: 0 10px 0 12px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  color: var(--text-3);
+  transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+}
+
+.apps-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.apps-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.apps-search input::placeholder {
+  color: var(--text-3);
+}
+
+.apps-search-reset {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.apps-search-reset:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.apps-search-reset[hidden] {
+  display: none;
 }
 
 .apps-group {
-  margin-bottom: 30px;
+  margin-bottom: 34px;
 }
 
 .apps-group-title {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -31,8 +98,8 @@
 
 .apps-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
 }
 
 .app-card {
@@ -40,7 +107,7 @@
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--surface-1);
   overflow: hidden;
   contain: layout paint;
@@ -49,6 +116,7 @@
 
 .app-card:hover {
   border-color: var(--line-strong);
+  background: var(--surface-2);
 }
 
 .app-card.is-pinned {
@@ -58,10 +126,10 @@
 .app-card-main {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   min-width: 0;
-  padding: 16px;
+  padding: 18px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -73,27 +141,30 @@
 .app-mark {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  flex: 0 0 46px;
-  border-radius: var(--r-sm);
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
   background: var(--surface-2);
   color: var(--text);
-  transition: background-color var(--ease);
+  transition: background-color var(--ease), border-color var(--ease);
 }
 
 .app-card:hover .app-mark {
+  border-color: var(--line-strong);
   background: var(--surface-3);
 }
 
 .app-card-text {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
 }
 
 .app-card-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -102,28 +173,59 @@
 }
 
 .app-card-desc {
-  margin-top: 3px;
-  font-size: 12px;
-  line-height: 1.45;
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--text-2);
 }
 
 .app-card-foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 10px;
-  min-height: 38px;
+  min-height: 42px;
   margin-top: auto;
-  padding: 5px 8px;
+  padding: 6px 10px 6px 18px;
   border-top: 1px solid var(--line);
+}
+
+.app-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.app-open:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.app-open svg {
+  color: var(--text-3);
+  transition: color var(--ease);
+}
+
+.app-card:hover .app-open svg {
+  color: var(--accent);
 }
 
 .app-pin {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: 28px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-xs);
@@ -132,12 +234,13 @@
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--ease), color var(--ease);
 }
 
 .app-pin:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -151,11 +254,25 @@
   flex: none;
 }
 
-.apps-empty {
-  margin-top: 12px;
+.apps-hide {
+  display: none !important;
 }
 
-@media (max-width: 620px) {
+.apps-empty {
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .apps-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .apps-search {
+    width: 100%;
+  }
+
   .apps-grid {
     grid-template-columns: 1fr;
   }

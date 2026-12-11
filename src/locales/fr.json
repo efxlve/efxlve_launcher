@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "Jeux épinglés",
   "sidebar.pinGame": "Épingler à la barre latérale",
   "sidebar.unpinGame": "Détacher de la barre latérale",
-  "sidebar.pinLimit": "Tu peux épingler jusqu'à {count} jeux à la barre latérale."
+  "sidebar.pinLimit": "Tu peux épingler jusqu'à {count} jeux à la barre latérale.",
+  "apps.open": "Ouvrir",
+  "apps.searchPlaceholder": "Rechercher des applications",
+  "apps.noResults": "Aucune application ne correspond",
+  "apps.noResultsHint": "Essaie un autre nom ou efface la recherche."
 }

@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "เกมที่ปักหมุด",
   "sidebar.pinGame": "ปักหมุดในแถบด้านข้าง",
   "sidebar.unpinGame": "เลิกปักหมุดจากแถบด้านข้าง",
-  "sidebar.pinLimit": "คุณปักหมุดเกมในแถบด้านข้างได้สูงสุด {count} เกม"
+  "sidebar.pinLimit": "คุณปักหมุดเกมในแถบด้านข้างได้สูงสุด {count} เกม",
+  "apps.open": "เปิด",
+  "apps.searchPlaceholder": "ค้นหาแอป",
+  "apps.noResults": "ไม่มีแอปที่ตรงกัน",
+  "apps.noResultsHint": "ลองชื่ออื่นหรือล้างการค้นหา"
 }

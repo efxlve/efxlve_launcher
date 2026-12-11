@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "Giochi fissati",
   "sidebar.pinGame": "Fissa nella barra laterale",
   "sidebar.unpinGame": "Rimuovi dalla barra laterale",
-  "sidebar.pinLimit": "Puoi fissare fino a {count} giochi nella barra laterale."
+  "sidebar.pinLimit": "Puoi fissare fino a {count} giochi nella barra laterale.",
+  "apps.open": "Apri",
+  "apps.searchPlaceholder": "Cerca app",
+  "apps.noResults": "Nessuna app corrisponde",
+  "apps.noResultsHint": "Prova un altro nome o cancella la ricerca."
 }

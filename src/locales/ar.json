@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "الألعاب المثبتة",
   "sidebar.pinGame": "تثبيت في الشريط الجانبي",
   "sidebar.unpinGame": "إزالة من الشريط الجانبي",
-  "sidebar.pinLimit": "يمكنك تثبيت حتى {count} ألعاب في الشريط الجانبي."
+  "sidebar.pinLimit": "يمكنك تثبيت حتى {count} ألعاب في الشريط الجانبي.",
+  "apps.open": "فتح",
+  "apps.searchPlaceholder": "البحث في التطبيقات",
+  "apps.noResults": "لا توجد تطبيقات مطابقة",
+  "apps.noResultsHint": "جرّب اسمًا آخر أو امسح البحث."
 }

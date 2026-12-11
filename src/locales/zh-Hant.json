@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "已釘選的遊戲",
   "sidebar.pinGame": "釘選到側邊欄",
   "sidebar.unpinGame": "從側邊欄取消釘選",
-  "sidebar.pinLimit": "側邊欄最多可釘選 {count} 個遊戲。"
+  "sidebar.pinLimit": "側邊欄最多可釘選 {count} 個遊戲。",
+  "apps.open": "開啟",
+  "apps.searchPlaceholder": "搜尋應用程式",
+  "apps.noResults": "沒有符合的應用程式",
+  "apps.noResultsHint": "試試其他名稱或清除搜尋。"
 }

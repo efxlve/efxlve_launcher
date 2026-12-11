@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "Przypięte gry",
   "sidebar.pinGame": "Przypnij do paska bocznego",
   "sidebar.unpinGame": "Odepnij od paska bocznego",
-  "sidebar.pinLimit": "Możesz przypiąć do {count} gier do paska bocznego."
+  "sidebar.pinLimit": "Możesz przypiąć do {count} gier do paska bocznego.",
+  "apps.open": "Otwórz",
+  "apps.searchPlaceholder": "Szukaj aplikacji",
+  "apps.noResults": "Brak pasujących aplikacji",
+  "apps.noResultsHint": "Spróbuj innej nazwy lub wyczyść wyszukiwanie."
 }

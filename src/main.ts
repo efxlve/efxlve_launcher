@@ -65,7 +65,7 @@ import { renderSettings } from "./features/settings/settings-view";
 import { renderTipsPage } from "./features/tips/tips-view";
 import { renderNotesPage } from "./features/notes/notes-view";
 import { renderScreenshotsPage } from "./features/screenshots/screenshots-page";
-import { renderAppsPage } from "./features/apps/apps-view";
+import { hydrateAppsPage, renderAppsPage } from "./features/apps/apps-view";
 import { closeManagePopup } from "./features/manage/manage-view";
 import { closeStorageManager } from "./features/storage/storage-view";
 import { embeddedStoreHeld, hideStore, paintStoreLoadingScreen } from "./features/store/store-view";
@@ -266,6 +266,9 @@ function render(): void {
   }
   if (mediaView && pageReplaced) {
     hydrateMusic();
+  }
+  if (S.view === "apps" && pageReplaced) {
+    hydrateAppsPage();
   }
   if (S.view === "discord" && pageReplaced) {
     hydrateDiscordPage();

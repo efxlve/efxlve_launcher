@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "Sabitlenen oyunlar",
   "sidebar.pinGame": "Kenar çubuğuna sabitle",
   "sidebar.unpinGame": "Kenar çubuğundan kaldır",
-  "sidebar.pinLimit": "Kenar çubuğuna en fazla {count} oyun sabitleyebilirsin."
+  "sidebar.pinLimit": "Kenar çubuğuna en fazla {count} oyun sabitleyebilirsin.",
+  "apps.open": "Aç",
+  "apps.searchPlaceholder": "Uygulama ara",
+  "apps.noResults": "Eşleşen uygulama yok",
+  "apps.noResultsHint": "Başka bir ad dene veya aramayı temizle."
 }

@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "고정된 게임",
   "sidebar.pinGame": "사이드바에 고정",
   "sidebar.unpinGame": "사이드바에서 고정 해제",
-  "sidebar.pinLimit": "사이드바에 최대 {count}개의 게임을 고정할 수 있습니다."
+  "sidebar.pinLimit": "사이드바에 최대 {count}개의 게임을 고정할 수 있습니다.",
+  "apps.open": "열기",
+  "apps.searchPlaceholder": "앱 검색",
+  "apps.noResults": "일치하는 앱이 없습니다",
+  "apps.noResultsHint": "다른 이름을 입력하거나 검색을 지우세요."
 }

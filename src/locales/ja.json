@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "ピン留めしたゲーム",
   "sidebar.pinGame": "サイドバーにピン留め",
   "sidebar.unpinGame": "サイドバーからピン留め解除",
-  "sidebar.pinLimit": "サイドバーにピン留めできるゲームは最大{count}件です。"
+  "sidebar.pinLimit": "サイドバーにピン留めできるゲームは最大{count}件です。",
+  "apps.open": "開く",
+  "apps.searchPlaceholder": "アプリを検索",
+  "apps.noResults": "一致するアプリがありません",
+  "apps.noResultsHint": "別の名前を試すか、検索をクリアしてください。"
 }

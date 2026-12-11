@@ -4866,5 +4866,9 @@
   "nav.pinnedGames": "已固定的游戏",
   "sidebar.pinGame": "固定到侧边栏",
   "sidebar.unpinGame": "从侧边栏取消固定",
-  "sidebar.pinLimit": "侧边栏最多可固定 {count} 个游戏。"
+  "sidebar.pinLimit": "侧边栏最多可固定 {count} 个游戏。",
+  "apps.open": "打开",
+  "apps.searchPlaceholder": "搜索应用",
+  "apps.noResults": "没有匹配的应用",
+  "apps.noResultsHint": "试试其他名称或清除搜索。"
 }
