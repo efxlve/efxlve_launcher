@@ -166,6 +166,39 @@
   box-shadow: inset 0 1px 0 rgba(255, 230, 150, 0.15), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 8px 26px rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(8px);
 }
+:root[data-surface="homestead"] .apps-group-head::after {
+  background: linear-gradient(90deg, rgba(234, 179, 8, 0.34), rgba(234, 179, 8, 0.04));
+}
+:root[data-surface="homestead"] .card.app-card:hover {
+  background: rgba(22, 36, 24, 0.95);
+  border-color: rgba(250, 204, 21, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 230, 150, 0.22), 0 0 16px rgba(234, 179, 8, 0.2), 0 10px 26px rgba(0, 0, 0, 0.8);
+}
+:root[data-surface="homestead"] .card.app-card.is-pinned {
+  border-color: rgba(234, 179, 8, 0.62);
+}
+:root[data-surface="homestead"] .card.app-card.is-pinned::before {
+  background: linear-gradient(90deg, #d97706 0%, #facc15 65%, #fef08a 100%);
+}
+:root[data-surface="homestead"] .app-mark {
+  border-radius: 5px;
+  background: rgba(9, 18, 11, 0.88);
+  border-color: rgba(234, 179, 8, 0.26);
+}
+:root[data-surface="homestead"] .app-card:hover .app-mark,
+:root[data-surface="homestead"] .app-card.is-pinned .app-mark {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(234, 179, 8, 0.16);
+  color: #fef08a;
+}
+:root[data-surface="homestead"] .app-pin {
+  border-radius: 5px;
+}
+:root[data-surface="homestead"] .app-pin.is-pinned {
+  background: rgba(234, 179, 8, 0.18);
+  border-color: rgba(250, 204, 21, 0.48);
+  color: #fef08a;
+}
 
 /* Autumn Homestead: Library Game Cards */
 :root[data-surface="homestead"] .pgrid > .pcard:not(.pcard-hovering, :focus-visible, .is-case) .pcard-art {

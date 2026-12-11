@@ -395,6 +395,49 @@
   color: #ffe08a;
   letter-spacing: 0.04em;
 }
+:root[data-surface="christmas"] .apps-group-head::after {
+  background: linear-gradient(90deg, rgba(245, 190, 73, 0.3), rgba(245, 190, 73, 0.04));
+}
+:root[data-surface="christmas"] .card.app-card:hover {
+  background: linear-gradient(180deg, rgba(19, 47, 34, 0.94) 0%, rgba(11, 29, 21, 0.96) 100%);
+  border-color: rgba(245, 190, 73, 0.54);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 214, 0.24),
+    0 10px 28px rgba(1, 8, 5, 0.72),
+    0 0 16px rgba(245, 190, 73, 0.14);
+}
+:root[data-surface="christmas"] .card.app-card.is-pinned {
+  border-color: rgba(245, 190, 73, 0.48);
+}
+:root[data-surface="christmas"] .card.app-card.is-pinned::before {
+  background: linear-gradient(90deg, #e03142 0%, #f5be49 52%, #2fb86f 100%);
+}
+:root[data-surface="christmas"] .app-mark {
+  background: rgba(7, 20, 14, 0.85);
+  border-color: rgba(245, 190, 73, 0.24);
+  color: #fbf7ef;
+  box-shadow: inset 0 1px 0 rgba(235, 249, 255, 0.14);
+}
+:root[data-surface="christmas"] .app-card:hover .app-mark {
+  border-color: rgba(245, 190, 73, 0.5);
+  color: #ffe08a;
+}
+:root[data-surface="christmas"] .app-card.is-pinned .app-mark {
+  background: linear-gradient(180deg, #e03142 0%, #9e1522 100%);
+  border-color: rgba(255, 224, 138, 0.65);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 235, 0.4), 0 3px 10px rgba(150, 19, 31, 0.42);
+}
+:root[data-surface="christmas"] .app-pin.is-pinned {
+  background: linear-gradient(135deg, rgba(201, 34, 50, 0.26), rgba(245, 190, 73, 0.18));
+  border-color: rgba(245, 190, 73, 0.52);
+  color: #ffe08a;
+}
+:root[data-surface="christmas"] .app-pin.is-pinned:hover {
+  border-color: #ffe08a;
+  background: rgba(201, 34, 50, 0.36);
+  color: #ffffff;
+}
 :root[data-surface="christmas"] :is(.empty-panel-mark, .empty-state-mark) {
   background: linear-gradient(180deg, rgba(21, 50, 37, 0.95), rgba(12, 31, 22, 0.95));
   border-color: rgba(245, 190, 73, 0.34);

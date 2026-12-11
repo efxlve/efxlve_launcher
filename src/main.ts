@@ -65,7 +65,7 @@ import { renderSettings } from "./features/settings/settings-view";
 import { renderTipsPage } from "./features/tips/tips-view";
 import { renderNotesPage } from "./features/notes/notes-view";
 import { renderScreenshotsPage } from "./features/screenshots/screenshots-page";
-import { hydrateAppsPage, renderAppsPage } from "./features/apps/apps-view";
+import { renderAppsPage } from "./features/apps/apps-view";
 import {
   hideWebApps,
   hydrateWebApp,
@@ -279,9 +279,6 @@ function render(): void {
   }
   if (mediaView && pageReplaced) {
     hydrateMusic();
-  }
-  if (S.view === "apps" && pageReplaced) {
-    hydrateAppsPage();
   }
   if (webAppView && pageReplaced) {
     hydrateWebApp();

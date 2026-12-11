@@ -164,6 +164,40 @@
   box-shadow: inset 0 1px 0 rgba(0, 162, 255, 0.15), 0 8px 24px rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(8px);
 }
+:root[data-surface="sentience"] .apps-group-head::after {
+  background: linear-gradient(90deg, rgba(0, 162, 255, 0.32), rgba(0, 162, 255, 0.04));
+}
+:root[data-surface="sentience"] .card.app-card:hover {
+  background: rgba(16, 24, 38, 0.96);
+  border-color: rgba(56, 189, 248, 0.56);
+  box-shadow: inset 0 1px 0 rgba(56, 189, 248, 0.28), 0 0 16px rgba(0, 162, 255, 0.18), 0 10px 26px rgba(0, 0, 0, 0.8);
+}
+:root[data-surface="sentience"] .card.app-card.is-pinned {
+  border-color: rgba(56, 189, 248, 0.5);
+}
+:root[data-surface="sentience"] .card.app-card.is-pinned::before {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(0, 162, 255, 0.65);
+}
+:root[data-surface="sentience"] .app-mark {
+  border-radius: 3px;
+  background: rgba(6, 9, 16, 0.9);
+  border-color: rgba(0, 162, 255, 0.24);
+}
+:root[data-surface="sentience"] .app-card:hover .app-mark,
+:root[data-surface="sentience"] .app-card.is-pinned .app-mark {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(0, 162, 255, 0.16);
+  color: #7dd3fc;
+}
+:root[data-surface="sentience"] .app-pin {
+  border-radius: 3px;
+}
+:root[data-surface="sentience"] .app-pin.is-pinned {
+  background: rgba(0, 162, 255, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
 
 /* Synthetic Soul: Library Game Cards */
 :root[data-surface="sentience"] .pgrid > .pcard:not(.pcard-hovering, :focus-visible, .is-case) .pcard-art {
@@ -436,6 +470,40 @@
   box-shadow: inset 0 1px 0 rgba(255, 234, 138, 0.25), 0 0 16px rgba(229, 169, 60, 0.35);
   background: linear-gradient(180deg, rgba(35, 29, 23, 0.96) 0%, rgba(22, 18, 14, 0.94) 100%);
 }
+:root[data-surface="sanctum"] .apps-group-head::after {
+  background: linear-gradient(90deg, rgba(229, 169, 60, 0.38), rgba(229, 169, 60, 0.04));
+}
+:root[data-surface="sanctum"] .card.app-card:hover {
+  border-color: #f5be57;
+  background: linear-gradient(180deg, rgba(35, 29, 23, 0.96) 0%, rgba(22, 18, 14, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 234, 138, 0.25), 0 0 16px rgba(229, 169, 60, 0.28), 0 10px 26px rgba(0, 0, 0, 0.85);
+}
+:root[data-surface="sanctum"] .card.app-card.is-pinned {
+  border-color: rgba(245, 190, 87, 0.62);
+}
+:root[data-surface="sanctum"] .card.app-card.is-pinned::before {
+  background: linear-gradient(90deg, #b47818 0%, #f5be57 50%, #fef08a 100%);
+  box-shadow: 0 0 8px rgba(229, 169, 60, 0.55);
+}
+:root[data-surface="sanctum"] .app-mark {
+  border-radius: 4px;
+  background: rgba(11, 9, 7, 0.9);
+  border-color: rgba(229, 169, 60, 0.28);
+}
+:root[data-surface="sanctum"] .app-card:hover .app-mark,
+:root[data-surface="sanctum"] .app-card.is-pinned .app-mark {
+  border-color: rgba(245, 190, 87, 0.62);
+  background: rgba(229, 169, 60, 0.16);
+  color: #fef08a;
+}
+:root[data-surface="sanctum"] .app-pin {
+  border-radius: 4px;
+}
+:root[data-surface="sanctum"] .app-pin.is-pinned {
+  background: rgba(229, 169, 60, 0.18);
+  border-color: rgba(245, 190, 87, 0.5);
+  color: #fef08a;
+}
 
 /* Ashen Sanctum: Library Game Cards */
 :root[data-surface="sanctum"] .pgrid > .pcard:not(.pcard-hovering, :focus-visible, .is-case) .pcard-art {
@@ -707,6 +775,40 @@
   border-color: #f97316;
   box-shadow: inset 0 1px 0 rgba(253, 186, 116, 0.25), 0 0 16px rgba(249, 115, 22, 0.35);
   background: linear-gradient(180deg, rgba(30, 39, 53, 0.96) 0%, rgba(18, 23, 33, 0.94) 100%);
+}
+:root[data-surface="resonance"] .apps-group-head::after {
+  background: linear-gradient(90deg, rgba(249, 115, 22, 0.36), rgba(249, 115, 22, 0.04));
+}
+:root[data-surface="resonance"] .card.app-card:hover {
+  border-color: #f97316;
+  background: linear-gradient(180deg, rgba(30, 39, 53, 0.96) 0%, rgba(18, 23, 33, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(253, 186, 116, 0.25), 0 0 16px rgba(249, 115, 22, 0.28), 0 10px 26px rgba(0, 0, 0, 0.85);
+}
+:root[data-surface="resonance"] .card.app-card.is-pinned {
+  border-color: rgba(251, 146, 60, 0.6);
+}
+:root[data-surface="resonance"] .card.app-card.is-pinned::before {
+  background: linear-gradient(90deg, #ea580c 0%, #f97316 60%, #fde047 100%);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.55);
+}
+:root[data-surface="resonance"] .app-mark {
+  border-radius: 4px;
+  background: rgba(8, 11, 15, 0.9);
+  border-color: rgba(249, 115, 22, 0.28);
+}
+:root[data-surface="resonance"] .app-card:hover .app-mark,
+:root[data-surface="resonance"] .app-card.is-pinned .app-mark {
+  border-color: rgba(251, 146, 60, 0.6);
+  background: rgba(249, 115, 22, 0.16);
+  color: #fed7aa;
+}
+:root[data-surface="resonance"] .app-pin {
+  border-radius: 4px;
+}
+:root[data-surface="resonance"] .app-pin.is-pinned {
+  background: rgba(249, 115, 22, 0.18);
+  border-color: rgba(251, 146, 60, 0.5);
+  color: #fed7aa;
 }
 
 /* Resonance Core: Library Game Cards */

@@ -985,9 +985,26 @@ button.gp-focused,
 .sb-account.gp-focused,
 .sb-notif.gp-focused,
 .sb-app.gp-focused,
-.sb-game.gp-focused {
+.sb-game.gp-focused,
+.app-card-open.gp-focused {
   transform: none !important;
   outline-offset: -2px !important;
+}
+
+body.fullscreen-mode .app-card {
+  min-height: 156px;
+}
+
+body.fullscreen-mode .app-pin {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+body.fullscreen-mode .app-pin:not(.is-pinned) {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
 }
 
 /* Text tabs have no box of their own; draw a rounded keycap inside the tab. */

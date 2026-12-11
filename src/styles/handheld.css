@@ -102,3 +102,15 @@ html.is-handheld .sb-toggle,
 html.is-handheld .sb-account {
   min-height: 48px;
 }
+
+html.is-handheld .app-pin {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+html.is-handheld .app-pin:not(.is-pinned) {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
