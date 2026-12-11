@@ -6,6 +6,32 @@
 
 /* --- Header --- */
 .lib-head { display: flex; align-items: center; justify-content: space-between; gap: clamp(10px, 1.4vw, 16px); margin-bottom: 18px; min-height: 48px; }
+/* Pinned under the page header while the grid scrolls. It leaves on a
+   downward scroll so covers keep the height and slides back on the first
+   upward one; the filter panel cannot reach Collections or Favorites. */
+.lib-head {
+  position: sticky;
+  top: 0;
+  z-index: 24;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, box-shadow 160ms ease;
+}
+#view.lib-head-pinned .lib-head {
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--line);
+}
+#view.lib-head-hidden .lib-head {
+  transform: translateY(calc(-100% - 2px));
+}
+/* Keyboard or gamepad focus must never land on a bar that is translated
+   off-screen. */
+#view.lib-head-hidden .lib-head:focus-within,
+#view.lib-head-hidden .lib-head:has(.gp-focused) {
+  transform: none;
+}
+/* An alphabet jump lands the card below the pinned bar, not under it. */
+#view:has(.lib-head) {
+  scroll-padding-top: 66px;
+}
 .lib-tools { display: flex; align-items: center; gap: clamp(5px, 0.7vw, 8px); flex-shrink: 0; }
 .lib-tools .btn { height: 40px; font-size: 14px; }
 .lib-tools .seg { height: 40px; }

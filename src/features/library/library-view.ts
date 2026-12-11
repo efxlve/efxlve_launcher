@@ -38,6 +38,7 @@ import { allStoresMenuCount, enabledStoreKey, pickShownCopy, singleStoreFilter, 
 import { coverSizeMenuHtml, listDensityMenuHtml, syncDensityMenu } from "./library-options";
 import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, renderActiveFilterChips, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
+import { initLibraryHeadAutoHide } from "./library-head";
 import { buildLibraryGroups, effectiveLibGroupBy, getGroupByOptions, renderGroupedLibraryItems } from "./library-groups";
 import { effectiveReleaseYear, getSortOptions, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
@@ -1264,6 +1265,7 @@ wireCardSettle();
 
 export function setupLibScrollObserver(): void {
   wireCardSettle();
+  initLibraryHeadAutoHide();
   if (S.libScrollObserver) {
     S.libScrollObserver.disconnect();
     S.libScrollObserver = null;
