@@ -104,13 +104,28 @@
     };
   };
 
+  /** The fragment this script owns, if any; a site's own hash is left alone. */
+  const ownsFragment = () => location.hash.slice(1).startsWith("efxlve-webapp=");
+  const foreignFragment = () => Boolean(location.hash) && !ownsFragment();
+
   const publish = (force) => {
     const now = Date.now();
     if (!force && now - lastPublishAt < 900) return;
     lastPublishAt = now;
+    // Never replace an auth token or a deep link in the site's own fragment.
+    if (foreignFragment()) return;
+    let snapshotValue = null;
+    try {
+      snapshotValue = snapshot();
+    } catch {
+      return;
+    }
+    // A page that has never had a media element stays untouched; only a state
+    // this script already published needs a "nothing playing" update.
+    if (!snapshotValue.hasMedia && !ownsFragment()) return;
     let raw = "";
     try {
-      raw = JSON.stringify(snapshot());
+      raw = JSON.stringify(snapshotValue);
     } catch {
       return;
     }

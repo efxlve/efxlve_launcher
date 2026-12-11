@@ -290,18 +290,27 @@ pub fn web_app_destroy_all(app: AppHandle) {
     }
 }
 
+/// The URL to hand to the system browser: the current page without the
+/// launcher's state fragment, but with any fragment the site set itself.
+fn browser_url(mut url: url::Url) -> Option<String> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    if url
+        .fragment()
+        .is_some_and(|fragment| fragment.starts_with("efxlve-webapp="))
+    {
+        url.set_fragment(None);
+    }
+    Some(url.to_string())
+}
+
 /// The page the child is actually showing, for the header's browser fallback.
 #[tauri::command]
 pub fn web_app_current_url(app: AppHandle, service: String) -> Option<String> {
     let service = WebApp::parse(&service).ok()?;
     let view = web_app(&app, service)?;
-    let mut url = view.url().ok()?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return None;
-    }
-    // The state bridge lives in the fragment; never open that in a browser.
-    url.set_fragment(None);
-    Some(url.to_string())
+    browser_url(view.url().ok()?)
 }
 
 /// One state tick published by `web_app_media.js`.
@@ -522,7 +531,7 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{media_now, WebApp, PARK_RECT};
+    use super::{browser_url, media_now, WebApp, PARK_RECT};
     use serde_json::json;
 
     #[test]
@@ -553,6 +562,18 @@ mod tests {
             assert_eq!(url.host_str(), Some(host));
         }
         assert!(PARK_RECT.0 < 0.0);
+    }
+
+    #[test]
+    fn the_browser_fallback_strips_only_the_state_fragment() {
+        let ours = "https://www.twitch.tv/somechannel#efxlve-webapp=%7B%22title%22%3A%22x%22%7D";
+        assert_eq!(
+            browser_url(ours.parse().unwrap()).as_deref(),
+            Some("https://www.twitch.tv/somechannel")
+        );
+        let site = "https://music.apple.com/us/browse#section";
+        assert_eq!(browser_url(site.parse().unwrap()).as_deref(), Some(site));
+        assert!(browser_url("about:blank".parse().unwrap()).is_none());
     }
 
     #[test]
