@@ -319,6 +319,10 @@ stays on the client. Open work:
 - Twitch and Kick: sign in, open a channel, let chat and the player run, then
   leave the page and return. Confirm the page is parked while audio continues
   and that the session survives. Kick may ask for its bot challenge once.
+- Mini player and Settings: start a track or stream in each of the three pages
+  and confirm the sidebar card shows its title/art, its transport works, the
+  other source pauses and Discord presence follows (the URL-fragment bridge).
+  Switching an app off in Settings closes its page and removes its tile and pin.
 
 ## New surfaces field pass
 
