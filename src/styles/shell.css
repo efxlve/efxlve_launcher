@@ -332,6 +332,36 @@ body.sb-resizing iframe {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
   gap: 4px;
+  /* Four wide rows (five in the rail). A full strip scrolls instead of pushing
+     the games block and the mini player out of the window. */
+  max-height: 188px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+html.sb-narrow .sb-pinned {
+  /* Five 40px rail tiles. */
+  max-height: 216px;
+}
+.sb-pinned::-webkit-scrollbar {
+  width: 4px;
+}
+.sb-pinned::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 4px;
+}
+.sb-pinned::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* Short windows give the transport priority: three rows, then scroll. */
+@media (max-height: 760px) {
+  .sb-pinned {
+    max-height: 140px;
+  }
+  html.sb-narrow .sb-pinned {
+    max-height: 128px;
+  }
 }
 .sb-app {
   position: relative;
