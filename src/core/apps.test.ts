@@ -21,6 +21,10 @@ describe("app shelf", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(views).size).toBe(views.length);
     expect(appFor("spotify")?.view).toBe("spotify");
+    expect(appFor("applemusic")?.view).toBe("applemusic");
+    expect(appFor("twitch")?.view).toBe("twitch");
+    expect(appFor("kick")?.view).toBe("kick");
+    expect(APPS.some((app) => app.group === "streaming")).toBe(true);
     expect(appFor("music")).toBeUndefined();
   });
 
@@ -50,6 +54,9 @@ describe("app shelf", () => {
     expect(appAvailable(discord)).toBe(true);
     expect(appAvailable(notes)).toBe(false);
     expect(appAvailable(screenshots)).toBe(false);
+    expect(appAvailable(appFor("applemusic")!)).toBe(true);
+    expect(appAvailable(appFor("twitch")!)).toBe(true);
+    expect(appAvailable(appFor("kick")!)).toBe(true);
 
     localStorage.setItem(SHOW_SPOTIFY_KEY, "false");
     localStorage.setItem(SHOW_YTMUSIC_KEY, "false");

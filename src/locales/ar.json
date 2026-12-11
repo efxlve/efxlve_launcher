@@ -4870,5 +4870,16 @@
   "apps.open": "فتح",
   "apps.searchPlaceholder": "البحث في التطبيقات",
   "apps.noResults": "لا توجد تطبيقات مطابقة",
-  "apps.noResultsHint": "جرّب اسمًا آخر أو امسح البحث."
+  "apps.noResultsHint": "جرّب اسمًا آخر أو امسح البحث.",
+  "apps.appleMusic": "Apple Music",
+  "apps.twitch": "Twitch",
+  "apps.kick": "Kick",
+  "apps.descAppleMusic": "مشغل Apple Music على الويب ومكتبتك",
+  "apps.descTwitch": "بث مباشر وقنوات ودردشة",
+  "apps.descKick": "بث مباشر وقنوات",
+  "apps.groupStreaming": "البث",
+  "webapp.back": "رجوع",
+  "webapp.reload": "إعادة تحميل",
+  "webapp.openBrowser": "فتح في المتصفح",
+  "webapp.desktopOnly": "يعمل هذا التطبيق في مشغل سطح المكتب."
 }

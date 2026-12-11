@@ -200,9 +200,13 @@ export function hydrateMusic(): void {
   pageSettleTimer = window.setTimeout(settlePage, 240);
 }
 
-/** Hides every embedded player when another page takes over. */
-export function hideMediaPlayers(): void {
-  paintHeaderActions();
+/**
+ * Hides every embedded player when another page takes over. A web app owns the
+ * header actions itself, so it asks the media shell not to clear them on the
+ * way in.
+ */
+export function hideMediaPlayers(keepHeaderActions = false): void {
+  if (!keepHeaderActions) paintHeaderActions();
   lastAppliedBounds = "";
   if (!playerVisible) return;
   hideSource(playerVisible);

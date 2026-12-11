@@ -12,6 +12,7 @@ mod controller;
 mod controller_bridge;
 mod discord_host;
 mod webview_power;
+mod web_apps;
 #[cfg_attr(not(debug_assertions), allow(dead_code))]
 mod discord_rpc;
 mod discord_sdk;
@@ -1198,6 +1199,7 @@ fn set_main_view_suspended(app: &tauri::AppHandle, suspended: bool) {
         crate::store_host::set_store_views_suspended(&window, suspended);
     }
     crate::youtube_host::set_idle_suspended(app, suspended);
+    crate::web_apps::set_idle_suspended(app, suspended);
     if let Some(view) = app.get_webview("main") {
         if MAIN_MEMORY_LOW.swap(suspended, std::sync::atomic::Ordering::Relaxed) != suspended {
             if suspended {
@@ -2861,6 +2863,13 @@ fn main() {
             youtube_host::youtube_search,
             youtube_host::youtube_library_items,
             youtube_host::youtube_play_media,
+            web_apps::web_app_show,
+            web_apps::web_app_hide,
+            web_apps::web_app_destroy_all,
+            web_apps::web_app_destroy,
+            web_apps::web_app_current_url,
+            web_apps::web_app_reload,
+            web_apps::web_app_back,
             youtube_pip::youtube_pip_open,
             youtube_pip::youtube_pip_current,
             youtube_pip::youtube_pip_close,

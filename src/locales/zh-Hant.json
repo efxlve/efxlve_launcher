@@ -4870,5 +4870,16 @@
   "apps.open": "開啟",
   "apps.searchPlaceholder": "搜尋應用程式",
   "apps.noResults": "沒有符合的應用程式",
-  "apps.noResultsHint": "試試其他名稱或清除搜尋。"
+  "apps.noResultsHint": "試試其他名稱或清除搜尋。",
+  "apps.appleMusic": "Apple Music",
+  "apps.twitch": "Twitch",
+  "apps.kick": "Kick",
+  "apps.descAppleMusic": "Apple Music 網頁播放器和你的資料庫",
+  "apps.descTwitch": "直播、頻道和聊天",
+  "apps.descKick": "直播和頻道",
+  "apps.groupStreaming": "直播",
+  "webapp.back": "返回",
+  "webapp.reload": "重新整理",
+  "webapp.openBrowser": "在瀏覽器中開啟",
+  "webapp.desktopOnly": "此應用程式在桌面啟動器中執行。"
 }

@@ -1,0 +1,277 @@
+/**
+ * Embedded web apps: Apple Music, Twitch and Kick.
+ *
+ * Each app is a normal page inside a native child webview. The site owns its
+ * player and its own navigation; the launcher only places the page, parks it
+ * off-screen when it leaves the view, and offers Back / Reload / Open in
+ * browser in the header. A page that is still making sound stays awake, so
+ * music and streams keep playing while the launcher is elsewhere.
+ */
+
+import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { childBounds } from "../../core/child-bounds";
+import { isTauri } from "../../core/constants";
+import { viewEl } from "../../core/dom";
+import { icon } from "../../core/icons";
+import { S } from "../../core/state";
+import { t } from "../../i18n";
+import { esc } from "../../core/utils";
+import { COVERING_ROOT_IDS } from "../store/store-view";
+import type { View } from "../../core/types";
+
+export type WebAppId = "applemusic" | "twitch" | "kick";
+
+interface WebAppDef {
+  labelKey: string;
+  url: string;
+}
+
+const WEB_APPS: Record<WebAppId, WebAppDef> = {
+  applemusic: { labelKey: "apps.appleMusic", url: "https://music.apple.com/" },
+  twitch: { labelKey: "apps.twitch", url: "https://www.twitch.tv/" },
+  kick: { labelKey: "apps.kick", url: "https://kick.com/" },
+};
+
+export function webAppForView(view: View): WebAppId | null {
+  if (view === "applemusic" || view === "twitch" || view === "kick") return view;
+  return null;
+}
+
+/** The app whose page and header actions are on screen right now. */
+let activeApp: WebAppId | null = null;
+/** The child webview currently placed in the slot. */
+let visibleApp: WebAppId | null = null;
+let lastBounds = "";
+let pageSettled = false;
+let pageSettleTimer: number | null = null;
+let slotObserver: ResizeObserver | null = null;
+let syncRaf: number | null = null;
+let settleTimer: number | null = null;
+let listenersReady = false;
+
+function onWebAppView(): boolean {
+  return webAppForView(S.view) !== null && Boolean(viewEl?.querySelector(".web-app"));
+}
+
+function coversOpen(): boolean {
+  if (COVERING_ROOT_IDS.some((id) => document.getElementById(id)?.firstElementChild)) return true;
+  return Boolean(
+    document.querySelector(
+      "#palette-root .palette, #couch-root .couch-layer, #couch-root .couch-keyboard-layer",
+    ),
+  );
+}
+
+function clearHeaderActions(): void {
+  const host = document.getElementById("page-header-actions");
+  if (!host) return;
+  if (host.childElementCount > 0) host.innerHTML = "";
+  host.classList.remove("has-actions");
+}
+
+function paintHeaderActions(): void {
+  const host = document.getElementById("page-header-actions");
+  if (!host || !activeApp) return;
+  host.innerHTML = `
+    <button type="button" class="btn ghost small" data-webapp="back" title="${esc(t("webapp.back"))}">${icon("arrow-left", 14)} <span class="webapp-action-label">${esc(t("webapp.back"))}</span></button>
+    <button type="button" class="btn ghost small" data-webapp="reload" title="${esc(t("webapp.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("webapp.reload"))}</span></button>
+    <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>`;
+  host.classList.add("has-actions");
+  host.dataset.ready = "1";
+}
+
+/* ---------- Rendering ---------- */
+
+export function renderWebApp(): string {
+  const app = webAppForView(S.view);
+  if (!app) return "";
+  const label = t(WEB_APPS[app].labelKey);
+  if (!isTauri) {
+    return `<div class="page web-app-fallback">
+      <div class="card web-app-connect">
+        <h2>${esc(label)}</h2>
+        <p class="music-note">${esc(t("webapp.desktopOnly"))}</p>
+        <a class="btn ghost" href="${esc(WEB_APPS[app].url)}" target="_blank" rel="noopener">${icon("external", 14)} ${esc(t("webapp.openBrowser"))}</a>
+      </div>
+    </div>`;
+  }
+  return `
+    <div class="web-app web-app-embedded" data-app="${app}">
+      <div class="web-app-slot" id="web-app-slot">
+        <div class="web-app-placeholder">
+          <span class="spinner"></span>
+          <span>${esc(label)}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ---------- Child placement ---------- */
+
+function hideChild(app: WebAppId): void {
+  void invoke("web_app_hide", { service: app }).catch(() => undefined);
+}
+
+function settlePage(): void {
+  if (pageSettleTimer !== null) {
+    window.clearTimeout(pageSettleTimer);
+    pageSettleTimer = null;
+  }
+  pageSettled = true;
+  if (onWebAppView()) syncWebApp();
+}
+
+/** Wires the page once the slot is on screen. */
+export function hydrateWebApp(): void {
+  if (!isTauri) {
+    // The browser preview has no native child; the fallback card owns its own
+    // open link, so do not leave a previous media page's actions behind.
+    clearHeaderActions();
+    return;
+  }
+  activeApp = webAppForView(S.view);
+  paintHeaderActions();
+  ensureListeners();
+  observeSlot();
+  pageSettled = false;
+  if (pageSettleTimer !== null) window.clearTimeout(pageSettleTimer);
+  const host = viewEl?.querySelector(".web-app");
+  if (host) host.addEventListener("animationend", settlePage, { once: true });
+  pageSettleTimer = window.setTimeout(settlePage, 240);
+}
+
+/** Hides the child and restores the header when another page takes over. */
+export function hideWebApps(): void {
+  if (!activeApp) return;
+  const app = visibleApp ?? activeApp;
+  visibleApp = null;
+  activeApp = null;
+  lastBounds = "";
+  pageSettled = false;
+  slotObserver?.disconnect();
+  slotObserver = null;
+  if (pageSettleTimer !== null) {
+    window.clearTimeout(pageSettleTimer);
+    pageSettleTimer = null;
+  }
+  if (settleTimer !== null) {
+    window.clearTimeout(settleTimer);
+    settleTimer = null;
+  }
+  if (syncRaf !== null) {
+    window.cancelAnimationFrame(syncRaf);
+    syncRaf = null;
+  }
+  hideChild(app);
+  clearHeaderActions();
+}
+
+function syncWebApp(): void {
+  if (!pageSettled) return;
+  const slot = document.getElementById("web-app-slot");
+  const app = activeApp;
+  if (!slot || !app || !onWebAppView() || coversOpen()) {
+    if (visibleApp) {
+      hideChild(visibleApp);
+      visibleApp = null;
+    }
+    lastBounds = "";
+    return;
+  }
+  const rect = slot.getBoundingClientRect();
+  if (rect.width < 50 || rect.height < 50) return;
+  if (visibleApp && visibleApp !== app) {
+    hideChild(visibleApp);
+    visibleApp = null;
+    lastBounds = "";
+  }
+  const bounds = childBounds(rect);
+  const key = `${app}|${bounds.x}|${bounds.y}|${bounds.width}|${bounds.height}`;
+  if (visibleApp === app && key === lastBounds) return;
+  visibleApp = app;
+  lastBounds = key;
+  void invoke("web_app_show", {
+    service: app,
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+  })
+    .then(() => {
+      // The reader may have switched pages while the child was being created.
+      if (!onWebAppView() || activeApp !== app) {
+        if (visibleApp === app) visibleApp = null;
+        hideChild(app);
+        return;
+      }
+      const currentSlot = document.getElementById("web-app-slot");
+      if (!currentSlot) return;
+      const currentRect = currentSlot.getBoundingClientRect();
+      if (currentRect.width < 50 || currentRect.height < 50) return;
+      const currentBounds = childBounds(currentRect);
+      const currentKey = `${app}|${currentBounds.x}|${currentBounds.y}|${currentBounds.width}|${currentBounds.height}`;
+      if (currentKey !== lastBounds) scheduleSync();
+    })
+    .catch(() => {
+      if (lastBounds === key) lastBounds = "";
+    });
+}
+
+function scheduleSync(): void {
+  if (syncRaf !== null) return;
+  syncRaf = window.requestAnimationFrame(() => {
+    syncRaf = null;
+    syncWebApp();
+  });
+  if (settleTimer !== null) window.clearTimeout(settleTimer);
+  settleTimer = window.setTimeout(() => {
+    settleTimer = null;
+    if (visibleApp) syncWebApp();
+  }, 340);
+}
+
+function observeSlot(): void {
+  const slot = document.getElementById("web-app-slot");
+  if (!slot || typeof ResizeObserver === "undefined") return;
+  slotObserver?.disconnect();
+  slotObserver = new ResizeObserver(() => {
+    if (onWebAppView()) scheduleSync();
+  });
+  slotObserver.observe(slot);
+}
+
+function ensureListeners(): void {
+  if (listenersReady) return;
+  listenersReady = true;
+  window.addEventListener("resize", () => {
+    if (visibleApp) syncWebApp();
+  });
+  const observer = new MutationObserver(() => {
+    if (onWebAppView()) syncWebApp();
+  });
+  for (const id of COVERING_ROOT_IDS) {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { childList: true });
+  }
+  for (const id of ["palette-root", "couch-root"]) {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { childList: true, subtree: true });
+  }
+  document.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-webapp]");
+    if (!button || !activeApp) return;
+    const action = button.dataset.webapp;
+    if (action === "back") {
+      void invoke("web_app_back", { service: activeApp }).catch(() => undefined);
+    } else if (action === "reload") {
+      void invoke("web_app_reload", { service: activeApp }).catch(() => undefined);
+    } else if (action === "browser") {
+      const app = activeApp;
+      void invoke<string | null>("web_app_current_url", { service: app })
+        .catch(() => null)
+        .then((url) => openUrl(url || WEB_APPS[app].url))
+        .catch(() => undefined);
+    }
+  });
+}

@@ -34,6 +34,11 @@ export function mediaSourceOfView(view: View): MediaSource | null {
   return null;
 }
 
+/** True on one of the generic embedded web app pages. */
+export function isWebAppView(view: View): boolean {
+  return view === "applemusic" || view === "twitch" || view === "kick";
+}
+
 /** The user's source order, with missing or unknown entries repaired. */
 export function mediaOrder(): MediaSource[] {
   const fallback = [...MEDIA_SOURCES];

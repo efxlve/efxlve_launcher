@@ -4870,5 +4870,16 @@
   "apps.open": "Aç",
   "apps.searchPlaceholder": "Uygulama ara",
   "apps.noResults": "Eşleşen uygulama yok",
-  "apps.noResultsHint": "Başka bir ad dene veya aramayı temizle."
+  "apps.noResultsHint": "Başka bir ad dene veya aramayı temizle.",
+  "apps.appleMusic": "Apple Music",
+  "apps.twitch": "Twitch",
+  "apps.kick": "Kick",
+  "apps.descAppleMusic": "Apple Music web oynatıcısı ve kitaplığın",
+  "apps.descTwitch": "Canlı yayınlar, kanallar ve sohbet",
+  "apps.descKick": "Canlı yayınlar ve kanallar",
+  "apps.groupStreaming": "Yayın",
+  "webapp.back": "Geri",
+  "webapp.reload": "Yenile",
+  "webapp.openBrowser": "Tarayıcıda aç",
+  "webapp.desktopOnly": "Bu uygulama masaüstü başlatıcıda çalışır."
 }

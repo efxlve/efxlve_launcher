@@ -311,6 +311,15 @@ stays on the client. Open work:
   launcher will not substitute one. The remaining Ubisoft verification is a
   live cloud-save download, which needs a signed-in account.
 
+## Web apps field pass
+
+- Apple Music: sign in and confirm playback in the embedded page on Windows
+  (WebView2) and Linux (WebKitGTK). DRM support varies by platform; the header's
+  Open in browser is the fallback.
+- Twitch and Kick: sign in, open a channel, let chat and the player run, then
+  leave the page and return. Confirm the page is parked while audio continues
+  and that the session survives. Kick may ask for its bot challenge once.
+
 ## New surfaces field pass
 
 - Download finish actions: run a real queue with **Sleep** and **Shut down**,

@@ -4870,5 +4870,16 @@
   "apps.open": "열기",
   "apps.searchPlaceholder": "앱 검색",
   "apps.noResults": "일치하는 앱이 없습니다",
-  "apps.noResultsHint": "다른 이름을 입력하거나 검색을 지우세요."
+  "apps.noResultsHint": "다른 이름을 입력하거나 검색을 지우세요.",
+  "apps.appleMusic": "Apple Music",
+  "apps.twitch": "Twitch",
+  "apps.kick": "Kick",
+  "apps.descAppleMusic": "Apple Music 웹 플레이어와 라이브러리",
+  "apps.descTwitch": "라이브 방송, 채널, 채팅",
+  "apps.descKick": "라이브 방송과 채널",
+  "apps.groupStreaming": "스트리밍",
+  "webapp.back": "뒤로",
+  "webapp.reload": "새로고침",
+  "webapp.openBrowser": "브라우저에서 열기",
+  "webapp.desktopOnly": "이 앱은 데스크톱 런처에서 실행됩니다."
 }

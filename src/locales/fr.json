@@ -4870,5 +4870,16 @@
   "apps.open": "Ouvrir",
   "apps.searchPlaceholder": "Rechercher des applications",
   "apps.noResults": "Aucune application ne correspond",
-  "apps.noResultsHint": "Essaie un autre nom ou efface la recherche."
+  "apps.noResultsHint": "Essaie un autre nom ou efface la recherche.",
+  "apps.appleMusic": "Apple Music",
+  "apps.twitch": "Twitch",
+  "apps.kick": "Kick",
+  "apps.descAppleMusic": "Lecteur web Apple Music et ta bibliothèque",
+  "apps.descTwitch": "Directs, chaînes et chat",
+  "apps.descKick": "Directs et chaînes",
+  "apps.groupStreaming": "Streaming",
+  "webapp.back": "Retour",
+  "webapp.reload": "Recharger",
+  "webapp.openBrowser": "Ouvrir dans le navigateur",
+  "webapp.desktopOnly": "Cette application s'exécute dans le launcher de bureau."
 }

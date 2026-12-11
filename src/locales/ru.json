@@ -4870,5 +4870,16 @@
   "apps.open": "Открыть",
   "apps.searchPlaceholder": "Поиск приложений",
   "apps.noResults": "Нет подходящих приложений",
-  "apps.noResultsHint": "Попробуйте другое название или очистите поиск."
+  "apps.noResultsHint": "Попробуйте другое название или очистите поиск.",
+  "apps.appleMusic": "Apple Music",
+  "apps.twitch": "Twitch",
+  "apps.kick": "Kick",
+  "apps.descAppleMusic": "Веб-плеер Apple Music и ваша медиатека",
+  "apps.descTwitch": "Прямые трансляции, каналы и чат",
+  "apps.descKick": "Прямые трансляции и каналы",
+  "apps.groupStreaming": "Стриминг",
+  "webapp.back": "Назад",
+  "webapp.reload": "Обновить",
+  "webapp.openBrowser": "Открыть в браузере",
+  "webapp.desktopOnly": "Это приложение работает в настольном лаунчере."
 }

@@ -4870,5 +4870,16 @@
   "apps.open": "開く",
   "apps.searchPlaceholder": "アプリを検索",
   "apps.noResults": "一致するアプリがありません",
-  "apps.noResultsHint": "別の名前を試すか、検索をクリアしてください。"
+  "apps.noResultsHint": "別の名前を試すか、検索をクリアしてください。",
+  "apps.appleMusic": "Apple Music",
+  "apps.twitch": "Twitch",
+  "apps.kick": "Kick",
+  "apps.descAppleMusic": "Apple MusicのWebプレイヤーとライブラリ",
+  "apps.descTwitch": "ライブ配信、チャンネル、チャット",
+  "apps.descKick": "ライブ配信とチャンネル",
+  "apps.groupStreaming": "配信",
+  "webapp.back": "戻る",
+  "webapp.reload": "再読み込み",
+  "webapp.openBrowser": "ブラウザで開く",
+  "webapp.desktopOnly": "このアプリはデスクトップランチャーで動作します。"
 }

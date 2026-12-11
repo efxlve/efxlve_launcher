@@ -13,10 +13,11 @@ import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 
-const GROUPS: readonly AppGroup[] = ["media", "social", "tools"];
+const GROUPS: readonly AppGroup[] = ["media", "streaming", "social", "tools"];
 
 const GROUP_LABELS: Record<AppGroup, string> = {
   media: "apps.groupMedia",
+  streaming: "apps.groupStreaming",
   social: "apps.groupSocial",
   tools: "apps.groupTools",
 };

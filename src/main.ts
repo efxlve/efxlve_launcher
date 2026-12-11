@@ -66,6 +66,12 @@ import { renderTipsPage } from "./features/tips/tips-view";
 import { renderNotesPage } from "./features/notes/notes-view";
 import { renderScreenshotsPage } from "./features/screenshots/screenshots-page";
 import { hydrateAppsPage, renderAppsPage } from "./features/apps/apps-view";
+import {
+  hideWebApps,
+  hydrateWebApp,
+  renderWebApp,
+  webAppForView,
+} from "./features/apps/web-app-view";
 import { closeManagePopup } from "./features/manage/manage-view";
 import { closeStorageManager } from "./features/storage/storage-view";
 import { embeddedStoreHeld, hideStore, paintStoreLoadingScreen } from "./features/store/store-view";
@@ -108,6 +114,9 @@ perfMark("main:module");
 // library. Park it before the first paint; the store view will show it again
 // when the user opens that page.
 void invoke("hide_store_view").catch(() => undefined);
+// A main-webview reload loses the frontend state; close any web app child it
+// left behind so a parked page cannot keep playing invisibly.
+void invoke("web_app_destroy_all").catch(() => undefined);
 initSidebarLayout();
 initWinbarDrag();
 initMiniPlayer();
@@ -161,7 +170,9 @@ function render(): void {
   // TV Mode is a full-screen shell state; a single place toggles its body class.
   // A media app is an embedded web player: it owns the whole content area.
   const mediaView = mediaSourceOfView(S.view) !== null;
+  const webAppView = webAppForView(S.view) !== null;
   document.body.classList.toggle("media-page", mediaView);
+  document.body.classList.toggle("web-app-page", webAppView);
   // The Discord page is an embedded web client: it owns the whole content area.
   document.body.classList.toggle("discord-page", S.view === "discord");
   syncChristmasTheme();
@@ -172,7 +183,8 @@ function render(): void {
   // Same for the embedded media players, and this must run before the early
   // returns below: the store and patched-library branches would otherwise skip
   // it and leave the web player painted over the next page.
-  if (!mediaView) hideMediaPlayers();
+  if (!mediaView) hideMediaPlayers(webAppView);
+  if (!webAppView) hideWebApps();
 
   // The Discord child is a full client renderer: it is destroyed on leave, not
   // kept warm. This must also run before the early returns below.
@@ -240,6 +252,7 @@ function render(): void {
     : S.view === "profile" ? renderProfile()
     : S.view === "accounts" ? renderAccounts()
     : S.view === "apps" ? renderAppsPage()
+    : webAppView ? renderWebApp()
     : mediaView ? renderMusic()
     : S.view === "discord" ? renderDiscordPage()
     : S.view === "notes" ? renderNotesPage()
@@ -269,6 +282,9 @@ function render(): void {
   }
   if (S.view === "apps" && pageReplaced) {
     hydrateAppsPage();
+  }
+  if (webAppView && pageReplaced) {
+    hydrateWebApp();
   }
   if (S.view === "discord" && pageReplaced) {
     hydrateDiscordPage();

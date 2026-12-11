@@ -1,0 +1,70 @@
+/* ==========================================================================
+   Embedded web apps (Apple Music, Twitch, Kick): the site fills the content
+   area while the launcher header keeps Back / Reload / Open in browser.
+   ========================================================================== */
+
+body.web-app-page #view {
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+/* The header keeps three actions; a compact window drops their labels so the
+   title and the palette button still fit. */
+html.win-compact [data-webapp] {
+  padding: 0 9px;
+}
+html.win-compact [data-webapp] .webapp-action-label {
+  display: none;
+}
+
+.web-app {
+  height: 100%;
+}
+
+.web-app-embedded {
+  display: flex;
+  flex-direction: column;
+}
+
+.web-app-slot {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  min-height: 200px;
+}
+
+.web-app-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.web-app-fallback {
+  padding: 32px;
+}
+
+.web-app-connect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 620px;
+  margin: 40px auto;
+  padding: 24px;
+}
+
+.web-app-connect h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.web-app-connect .btn {
+  margin-top: 4px;
+}

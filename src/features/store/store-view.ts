@@ -17,7 +17,7 @@ import { storeLogo } from "./store-logos";
 import { closeAllModals, render, scheduleRender } from "../../core/render";
 import { S } from "../../core/state";
 import { isOffline } from "../../core/offline";
-import { mediaSourceOfView } from "../../core/page-visibility";
+import { isWebAppView, mediaSourceOfView } from "../../core/page-visibility";
 import { toast } from "../../core/toast";
 import { EPIC_STORE_URL, epicGetPlayerProfile, launchersStatus } from "../../epic";
 import { companionBnetNeedsImport } from "../../companion";
@@ -51,6 +51,7 @@ export function embeddedContentShown(): boolean {
     ((S.view === "store" && S.storeShown) ||
       embeddedStoreHeld() ||
       mediaSourceOfView(S.view) !== null ||
+      isWebAppView(S.view) ||
       S.view === "discord")
   );
 }

@@ -11,7 +11,7 @@
  *     window header seam.
  */
 
-import { mediaSourceOfView } from "../../core/page-visibility";
+import { isWebAppView, mediaSourceOfView } from "../../core/page-visibility";
 import { S } from "../../core/state";
 import { SURFACE_APPLIED_EVENT } from "../../core/themes";
 
@@ -88,7 +88,12 @@ function isReducedEffects(): boolean {
 }
 
 function isNativeWebviewCovering(): boolean {
-  return S.view === "store" || mediaSourceOfView(S.view) !== null || S.view === "discord";
+  return (
+    S.view === "store" ||
+    mediaSourceOfView(S.view) !== null ||
+    isWebAppView(S.view) ||
+    S.view === "discord"
+  );
 }
 
 function isViewportMinimized(): boolean {

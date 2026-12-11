@@ -21,9 +21,16 @@ import { t } from "../i18n";
 import type { View } from "./types";
 
 /** Every destination that can sit on the shelf. The id is the view name. */
-export type AppId = MediaSource | "discord" | "notes" | "screenshots";
+export type AppId =
+  | MediaSource
+  | "applemusic"
+  | "twitch"
+  | "kick"
+  | "discord"
+  | "notes"
+  | "screenshots";
 
-export type AppGroup = "media" | "social" | "tools";
+export type AppGroup = "media" | "streaming" | "social" | "tools";
 
 export interface AppDef {
   id: AppId;
@@ -47,6 +54,15 @@ export const APPS: readonly AppDef[] = [
     keywords: "spotify music muzik podcast",
   },
   {
+    id: "applemusic",
+    view: "applemusic",
+    icon: "applemusic",
+    labelKey: "apps.appleMusic",
+    descKey: "apps.descAppleMusic",
+    group: "media",
+    keywords: "apple music applemusic muzik music kitaplik library",
+  },
+  {
     id: "ytmusic",
     view: "ytmusic",
     icon: "youtube-music",
@@ -63,6 +79,24 @@ export const APPS: readonly AppDef[] = [
     descKey: "apps.descYoutube",
     group: "media",
     keywords: "youtube video video izleme",
+  },
+  {
+    id: "twitch",
+    view: "twitch",
+    icon: "twitch",
+    labelKey: "apps.twitch",
+    descKey: "apps.descTwitch",
+    group: "streaming",
+    keywords: "twitch yayin stream canli live",
+  },
+  {
+    id: "kick",
+    view: "kick",
+    icon: "kick",
+    labelKey: "apps.kick",
+    descKey: "apps.descKick",
+    group: "streaming",
+    keywords: "kick yayin stream canli live",
   },
   {
     id: "discord",
@@ -108,6 +142,8 @@ export function appAvailable(app: AppDef): boolean {
   if (app.id === "discord") return discordPageVisible();
   if (app.id === "notes") return notesSidebarVisible();
   if (app.id === "screenshots") return screenshotsSidebarVisible();
+  // The web apps have no separate switch; they only exist while open.
+  if (app.id === "applemusic" || app.id === "twitch" || app.id === "kick") return true;
   return mediaPageVisible(app.id);
 }
 
