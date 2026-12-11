@@ -2,13 +2,6 @@
 
 Open work only. Delete the item when it lands.
 
-## Player
-
-- A YouTube PiP surface needs `/watch` plus player-only chrome and a two-way
-  timestamp hand-off; the overlay's transparent window cannot host a child
-  webview (`overlay/browser.rs`). System media sessions are already covered by
-  `system_media.rs`; this is the remaining separate surface.
-
 ## itch.io
 
 - OAuth sign-in waits for a registered itch.io OAuth application; the API-key

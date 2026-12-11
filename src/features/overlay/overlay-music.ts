@@ -12,7 +12,7 @@ import { icon } from "../../core/icons";
 import { anyMediaPageVisible, mediaPageVisible, visibleMediaSources, type MediaSource } from "../../core/page-visibility";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
-import { mediaPageControl, mediaPageNow, mediaPageSeek, systemMediaControl, systemMediaNow, youtubeLibrary, youtubeLibraryItems, youtubePlayMedia, youtubeSearch, type MediaPageNow, type MediaService, type SystemMediaNow, type YouTubeMediaItem } from "../music/media-client";
+import { mediaPageControl, mediaPageNow, mediaPageSeek, systemMediaControl, systemMediaNow, youtubeLibrary, youtubeLibraryItems, youtubePipOpen, youtubePlayMedia, youtubeSearch, type MediaPageNow, type MediaService, type SystemMediaNow, type YouTubeMediaItem } from "../music/media-client";
 import {
   formatTime as formatSpotifyTime,
   spotifyPageNow,
@@ -133,6 +133,7 @@ interface OverlayMediaModel {
   isAd: boolean;
   canSkipAd: boolean;
   isLive: boolean;
+  videoId?: string;
 }
 
 function sourceLabel(source: MediaSource): string {
@@ -239,6 +240,7 @@ function ytModel(service: MediaService): OverlayMediaModel | null {
     volumePercent: now.volumePercent,
     deviceName: "",
     url: now.url,
+    videoId: now.videoId,
     isAd: now.isAd,
     canSkipAd: now.canSkipAd,
     isLive: now.isLive,
@@ -948,6 +950,23 @@ export async function playYtMedia(videoId: string, playlistId: string | null): P
   window.setTimeout(() => void refreshMedia(), 1000);
 }
 
+/** Opens the current YouTube video in the small always-on-top surface. */
+export async function openMediaPip(): Promise<void> {
+  const media = getOverlayMedia();
+  if (!media.active || media.source === "spotify") return;
+  let videoId = media.videoId || "";
+  if (!videoId) {
+    try {
+      const url = new URL(media.url);
+      videoId = url.searchParams.get("v") || "";
+    } catch {
+      return;
+    }
+  }
+  if (!videoId) return;
+  await youtubePipOpen(media.source, videoId, media.positionMs).catch(() => undefined);
+}
+
 async function runYtSearch(): Promise<void> {
   const service = ytService;
   const query = ytSearchQuery.trim();
@@ -1153,9 +1172,12 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
             ${icon("volume-2", 13)}
             <input type="range" id="ov-sp-volume" min="0" max="100" value="${m.volumePercent}" />
           </div>` : `<span></span>`}
-        <button class="btn ghost small ov-sp-open-btn" data-ov="sp-open" title="${esc(openLabel)}">
-          ${icon("external", 12)} <span>${esc(openLabel)}</span>
-        </button>
+        <div class="ov-sp-extras-actions">
+          ${m.source !== "spotify" && m.url ? `<button class="btn ghost small" data-ov="media-pip" title="PiP">${icon("monitor", 12)} <span>PiP</span></button>` : ""}
+          <button class="btn ghost small ov-sp-open-btn" data-ov="sp-open" title="${esc(openLabel)}">
+            ${icon("external", 12)} <span>${esc(openLabel)}</span>
+          </button>
+        </div>
       </div>
     </div>`;
 }

@@ -119,6 +119,7 @@ import {
   mediaCardInnerHtml,
   mediaCardTitleHtml,
   openOverlayMediaPage,
+  openMediaPip,
   openYtBrowse,
   overlayMediaControl,
   paintMediaProgress,
@@ -1097,6 +1098,8 @@ function wireEvents(): void {
       cycleOverlayRepeat();
     } else if (action === "sp-seek") {
       seekMediaFromPointer(event.clientX);
+    } else if (action === "media-pip") {
+      void openMediaPip();
     } else if (action === "sys-toggle") {
       void toggleSystemMedia();
     } else if (action === "sys-prev") {

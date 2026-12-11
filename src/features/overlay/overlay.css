@@ -2900,6 +2900,19 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   gap: 4px !important;
 }
 
+.ov-sp-extras-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ov-sp-extras-actions .btn {
+  font-size: 11px !important;
+  height: 22px !important;
+  padding: 0 8px !important;
+  gap: 4px !important;
+}
+
 /* Idle player */
 .ov-sp-idle {
   color: var(--text-2);

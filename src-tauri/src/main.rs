@@ -71,6 +71,7 @@ mod spotify;
 mod spotify_host;
 mod store_host;
 mod youtube_host;
+mod youtube_pip;
 mod store_theme;
 mod system_media;
 mod vault_id;
@@ -2853,6 +2854,8 @@ fn main() {
             youtube_host::youtube_search,
             youtube_host::youtube_library_items,
             youtube_host::youtube_play_media,
+            youtube_pip::youtube_pip_open,
+            youtube_pip::youtube_pip_current,
             system_media::system_media_now,
             system_media::system_media_control,
             legendary::commands::epic_get_system_drives,

@@ -404,6 +404,8 @@ pub struct MediaPageNow {
     #[serde(default)]
     duration_ms: u64,
     #[serde(default)]
+    video_id: String,
+    #[serde(default)]
     volume_percent: u8,
     #[serde(default)]
     muted: bool,
@@ -437,6 +439,33 @@ fn fragment_now(view: &Webview) -> Option<MediaPageNow> {
 /// audio probe, so the page's own flag is the fallback there).
 fn fragment_playing(view: &Webview) -> bool {
     fragment_now(view).map(|now| now.playing).unwrap_or(false)
+}
+
+/// Current video id, position and normalized service for the PiP hand-off.
+pub(crate) fn media_url_and_position(
+    app: &AppHandle,
+    service: &str,
+) -> Option<(String, u64, String)> {
+    let service = Service::parse(service).ok()?;
+    let view = player(app, service)?;
+    let now = fragment_now(&view);
+    let video_id = now
+        .as_ref()
+        .map(|now| now.video_id.clone())
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            view.url().ok().and_then(|url| {
+                url.query_pairs()
+                    .find(|(key, _)| key == "v")
+                    .map(|(_, value)| value.into_owned())
+            })
+        })?;
+    let position = now.map(|now| now.position_ms).unwrap_or(0);
+    let label = match service {
+        Service::YouTubeMusic => "ytmusic",
+        Service::YouTube => "youtube",
+    };
+    Some((video_id, position, label.to_string()))
 }
 
 #[tauri::command]
@@ -661,7 +690,28 @@ pub fn youtube_play_media(
     playlist_id: Option<String>,
 ) -> Result<(), String> {
     let service = Service::parse(&service)?;
-    let view = player(&app, service).ok_or_else(|| "no_media_page".to_string())?;
+    open_media_at(&app, service, &video_id, playlist_id.as_deref(), 0)
+}
+
+/// Plays a video at a known second (the PiP hand-back).
+pub(crate) fn resume_media_at(
+    app: &AppHandle,
+    service: &str,
+    video_id: &str,
+    seconds: u64,
+) -> Result<(), String> {
+    let service = Service::parse(service)?;
+    open_media_at(app, service, video_id, None, seconds)
+}
+
+fn open_media_at(
+    app: &AppHandle,
+    service: Service,
+    video_id: &str,
+    playlist_id: Option<&str>,
+    start_seconds: u64,
+) -> Result<(), String> {
+    let view = player(app, service).ok_or_else(|| "no_media_page".to_string())?;
     let state = service.state();
     if state.suspended.swap(false, Ordering::SeqCst) {
         let _ = webview_power::resume(&view);
@@ -685,21 +735,26 @@ pub fn youtube_play_media(
     let mut url = url::Url::parse(base).map_err(|_| "bad_url".to_string())?;
     {
         let mut query = url.query_pairs_mut();
-        query.append_pair("v", &video_id);
-        if let Some(list) = playlist_id.as_deref().filter(|list| !list.is_empty()) {
+        query.append_pair("v", video_id);
+        if let Some(list) = playlist_id.filter(|list| !list.is_empty()) {
             query.append_pair("list", list);
+        }
+        if start_seconds > 0 {
+            query.append_pair("t", &format!("{start_seconds}s"));
         }
     }
     view.navigate(url).map_err(|error| error.to_string())?;
     // The navigation is a user action in the overlay, not a gesture inside the
     // page; press play after the player exists in case autoplay stays paused.
+    // The PiP hand-back also seeks here because YouTube sometimes ignores `t`
+    // when the page is restored from bfcache.
     let play_app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(1600)).await;
         if let Some(view) = player(&play_app, service) {
-            let _ = view.eval(
-                "window.__efxlveMediaControl && window.__efxlveMediaControl('play')",
-            );
+            let _ = view.eval(&format!(
+                "(function(){{const v=document.querySelector('video');if(v&&{start_seconds}>0){{try{{v.currentTime={start_seconds};}}catch(e){{}}}}window.__efxlveMediaControl&&window.__efxlveMediaControl('play');}})()"
+            ));
         }
     });
     Ok(())

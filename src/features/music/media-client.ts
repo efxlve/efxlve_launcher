@@ -21,6 +21,7 @@ export interface MediaPageNow {
   audio: boolean;
   positionMs: number;
   durationMs: number;
+  videoId: string;
   volumePercent: number;
   muted: boolean;
   rate: number;
@@ -166,3 +167,19 @@ export const systemMediaControl = (
   action: "toggle" | "play" | "pause" | "next" | "previous" | "seek",
   value?: number,
 ) => invoke<void>("system_media_control", { action, value: value ?? null });
+
+/** Opens the small always-on-top YouTube player at the current second. */
+export const youtubePipOpen = (
+  service: MediaService,
+  videoId: string,
+  positionMs: number,
+) =>
+  invoke<void>("youtube_pip_open", {
+    service,
+    videoId,
+    positionMs: Math.max(0, Math.round(positionMs)),
+  });
+
+/** Opens PiP for the child page's current video. */
+export const youtubePipCurrent = (service: MediaService) =>
+  invoke<void>("youtube_pip_current", { service });

@@ -127,6 +127,29 @@
       video && Number.isFinite(video.duration) && video.duration > 0
         ? Math.round(video.duration * 1000)
         : 0;
+    const videoId = (() => {
+      try {
+        const current = new URL(location.href).searchParams.get("v");
+        if (current) return current;
+      } catch {}
+      const link = document.querySelector(
+        'ytmusic-player-bar a[href*="watch?v="], .ytp-title-link[href*="watch?v="]',
+      );
+      if (link) {
+        try {
+          const id = new URL(link.href).searchParams.get("v");
+          if (id) return id;
+        } catch {}
+      }
+      const canonical = document.querySelector('link[rel="canonical"]');
+      if (canonical) {
+        try {
+          const id = new URL(canonical.href).searchParams.get("v");
+          if (id) return id;
+        } catch {}
+      }
+      return "";
+    })();
     return {
       title: meta.title || (video && video.title) || "",
       artist: meta.artist || "",
@@ -137,6 +160,7 @@
       ),
       positionMs: video ? Math.max(0, Math.round(video.currentTime * 1000)) : 0,
       durationMs: duration,
+      videoId,
       volumePercent: video ? Math.round(video.volume * 100) : 100,
       muted: Boolean(video && video.muted),
       rate: video ? video.playbackRate : 1,

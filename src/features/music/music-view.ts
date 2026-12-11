@@ -35,6 +35,7 @@ import {
   mediaPlayerHide,
   mediaPlayerReload,
   mediaPlayerShow,
+  youtubePipCurrent,
   type MediaService,
 } from "./media-client";
 import {
@@ -216,7 +217,7 @@ function paintHeaderActions(): void {
   if (source !== "spotify") {
     // The YouTube pages have no browser chrome; a stuck consent or error page
     // needs a reload without closing the child from the task manager.
-    host.innerHTML = `<button class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
+    host.innerHTML = `<button class="btn ghost small" data-music="player-pip" title="PiP">${icon("monitor", 14)} PiP</button><button class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
     host.classList.add("has-actions");
     host.dataset.ready = "1";
     return;
@@ -421,6 +422,15 @@ document.addEventListener("click", (event) => {
     const source = activeMediaSource();
     if (source === "spotify") void invoke("spotify_player_back").catch(() => undefined);
     else void mediaPlayerBack(source as MediaService).catch(() => undefined);
+    return;
+  }
+  if (action === "player-pip") {
+    const source = activeMediaSource();
+    if (source !== "spotify") {
+      void youtubePipCurrent(source as MediaService).catch((error) => {
+        toast(String(error).replace(/^Error: /, ""), "err");
+      });
+    }
     return;
   }
   if (action === "player-reload") {

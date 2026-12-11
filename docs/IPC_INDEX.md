@@ -646,6 +646,8 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `youtube_page_control` | `youtubePageControl({ ... })` | `src-tauri/src/youtube_host.rs` |
 | `youtube_page_now` | `youtubePageNow({ ... })` | `src-tauri/src/youtube_host.rs` |
 | `youtube_page_seek` | `youtubePageSeek({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `youtube_pip_current` | `youtubePipCurrent({ ... })` | `src-tauri/src/youtube_pip.rs` |
+| `youtube_pip_open` | `youtubePipOpen({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_play_media` | `youtubePlayMedia({ ... })` | `src-tauri/src/youtube_host.rs` |
 | `youtube_player_back` | `youtubePlayerBack({ ... })` | `src-tauri/src/youtube_host.rs` |
 | `youtube_player_destroy` | `youtubePlayerDestroy({ ... })` | `src-tauri/src/youtube_host.rs` |
