@@ -1185,7 +1185,7 @@ html.win-compact .page-search span { display: none; }
 #content { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 /* The bar only exists once the page overflows. Reserving its gutter keeps the
    cover grid from jumping sideways when a short library grows. */
-#view { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; padding: 20px 28px 40px; }
+#view { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; --view-pad-top: 20px; padding: var(--view-pad-top) 28px 40px; }
 #content.has-lib-alpha > #view { padding-right: 46px; }
 @media (max-width: 900px) {
   #content.has-lib-alpha > #view { padding-right: 28px; }

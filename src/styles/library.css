@@ -11,9 +11,11 @@
    upward one; the filter panel cannot reach Collections or Favorites. */
 .lib-head {
   position: sticky;
-  top: 0;
+  /* Cancel the view's top padding so the bar covers the scrollport edge;
+     a positive top leaves a strip of cards visible above it. */
+  top: calc(-1 * var(--view-pad-top, 20px));
   z-index: 24;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, box-shadow 160ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 #view.lib-head-pinned .lib-head {
   background: var(--bg);

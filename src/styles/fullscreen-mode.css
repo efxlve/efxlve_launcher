@@ -79,7 +79,8 @@ body.fullscreen-mode .page-header-count {
 }
 
 body.fullscreen-mode #view {
-  padding: 24px calc(28px + var(--couch-safe)) 72px;
+  --view-pad-top: 24px;
+  padding: var(--view-pad-top) calc(28px + var(--couch-safe)) 72px;
   scroll-padding-block: 120px;
 }
 
