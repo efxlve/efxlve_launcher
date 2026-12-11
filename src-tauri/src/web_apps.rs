@@ -315,20 +315,6 @@ pub fn web_app_reload(app: AppHandle, service: String) {
     }
 }
 
-/// Goes back one step in the site's own history.
-#[tauri::command]
-pub fn web_app_back(app: AppHandle, service: String) {
-    let Ok(service) = WebApp::parse(&service) else {
-        return;
-    };
-    if service.state().suspended.load(Ordering::SeqCst) {
-        return;
-    }
-    if let Some(view) = web_app(&app, service) {
-        let _ = view.eval("history.back()");
-    }
-}
-
 /// Closes the page for good; the next visit recreates it.
 #[tauri::command]
 pub fn web_app_destroy(app: AppHandle, service: String) {

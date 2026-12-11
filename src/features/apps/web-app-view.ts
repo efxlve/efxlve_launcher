@@ -74,7 +74,6 @@ function paintHeaderActions(): void {
   const host = document.getElementById("page-header-actions");
   if (!host || !activeApp) return;
   host.innerHTML = `
-    <button type="button" class="btn ghost small" data-webapp="back" title="${esc(t("webapp.back"))}">${icon("arrow-left", 14)} <span class="webapp-action-label">${esc(t("webapp.back"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="reload" title="${esc(t("webapp.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("webapp.reload"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>`;
   host.classList.add("has-actions");
@@ -262,9 +261,7 @@ function ensureListeners(): void {
     const button = (event.target as HTMLElement).closest<HTMLElement>("[data-webapp]");
     if (!button || !activeApp) return;
     const action = button.dataset.webapp;
-    if (action === "back") {
-      void invoke("web_app_back", { service: activeApp }).catch(() => undefined);
-    } else if (action === "reload") {
+    if (action === "reload") {
       void invoke("web_app_reload", { service: activeApp }).catch(() => undefined);
     } else if (action === "browser") {
       const app = activeApp;

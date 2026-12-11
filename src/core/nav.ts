@@ -15,7 +15,6 @@ import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from ".
 import { totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
 import { hasConnection } from "./offline";
-import { mediaSourceOfView } from "./page-visibility";
 import { HAS_NATIVE_CAPTURE } from "./platform";
 import { currentProfileName, globalAvatar, S } from "./state";
 import type { View } from "./types";
@@ -218,8 +217,6 @@ export function updatePageHeader(): void {
       });
     }
   }
-  const mediaSettingsBtn = document.getElementById("media-settings-btn");
-  if (mediaSettingsBtn) mediaSettingsBtn.hidden = mediaSourceOfView(S.view) === null;
   const showLibFilters = S.view === "library" && !S.currentModalAppName;
   if (!showLibFilters && S.isFilterPanelOpen) {
     S.isFilterPanelOpen = false;

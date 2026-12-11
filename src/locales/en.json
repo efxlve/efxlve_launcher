@@ -4878,7 +4878,6 @@
   "apps.descTwitch": "Live streams, channels and chat",
   "apps.descKick": "Live streams and channels",
   "apps.groupStreaming": "Streaming",
-  "webapp.back": "Back",
   "webapp.reload": "Reload",
   "webapp.openBrowser": "Open in browser",
   "webapp.desktopOnly": "This app runs in the desktop launcher."

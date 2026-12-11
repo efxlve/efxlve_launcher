@@ -71,7 +71,7 @@ import { answerRestorePreview, cancelRestorePreview } from "../cloud-backup/rest
 import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish-action";
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
-import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, youtubeMusicPageVisible, youtubePageVisible, type MediaSource } from "../../core/page-visibility";
+import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
 import { paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
@@ -125,7 +125,6 @@ import { closeCollectionGallery, toggleCollectionGame, toggleCoverGame, updateCo
 import { gameStatusOf, setGameStatus, type GameStatus } from "../library/game-status";
 import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-games";
 import { stopMediaService } from "../music/music-view";
-import { closeMediaSettings, openMediaSettings, toggleMediaService } from "../music/media-settings";
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
@@ -1807,12 +1806,6 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-mini-player") {
     localStorage.setItem(SHOW_MINI_PLAYER_KEY, String(!miniPlayerVisible()));
     render();
-  } else if (act === "open-media-settings") {
-    openMediaSettings();
-  } else if (act === "media-settings-close") {
-    closeMediaSettings();
-  } else if (act === "media-settings-toggle" && t.dataset.media) {
-    toggleMediaService(t.dataset.media as MediaSource, (t as HTMLInputElement).checked);
   } else if (act === "toggle-app-pin" && t.dataset.app) {
     toggleAppPin(t.dataset.app as AppId);
     paintPinnedApps();

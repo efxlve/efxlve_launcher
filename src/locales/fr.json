@@ -4878,7 +4878,6 @@
   "apps.descTwitch": "Directs, chaînes et chat",
   "apps.descKick": "Directs et chaînes",
   "apps.groupStreaming": "Streaming",
-  "webapp.back": "Retour",
   "webapp.reload": "Recharger",
   "webapp.openBrowser": "Ouvrir dans le navigateur",
   "webapp.desktopOnly": "Cette application s'exécute dans le launcher de bureau."

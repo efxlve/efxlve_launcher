@@ -52,7 +52,6 @@ import { closeHideAchievementsModal } from "./features/profile/hide-achievements
 import { patchLibraryGridInPlace, positionColDropdownMenu, renderEpic, setupLibScrollObserver } from "./features/library/library-view";
 import { renderAccounts } from "./features/accounts/accounts-view";
 import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/music-view";
-import { closeMediaSettings } from "./features/music/media-settings";
 import { initMiniPlayer } from "./features/music/mini-player";
 import { closeNotifPanel, renderNotificationPanel } from "./features/notifications/notifications";
 import { presenceSync, rememberViewHtml, rememberedViewHtml } from "./core/render";
@@ -214,7 +213,6 @@ function render(): void {
     // Spotify pages their child host would paint over them.
     closeNotifPanel();
     closeChangelogModal();
-    closeMediaSettings();
     closeReleaseCalendar();
     closeFeedback();
   }

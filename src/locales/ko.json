@@ -4878,7 +4878,6 @@
   "apps.descTwitch": "라이브 방송, 채널, 채팅",
   "apps.descKick": "라이브 방송과 채널",
   "apps.groupStreaming": "스트리밍",
-  "webapp.back": "뒤로",
   "webapp.reload": "새로고침",
   "webapp.openBrowser": "브라우저에서 열기",
   "webapp.desktopOnly": "이 앱은 데스크톱 런처에서 실행됩니다."
