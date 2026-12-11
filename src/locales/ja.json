@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "ゲームのスクリーンショットとクリップ",
   "apps.emptyTitle": "有効なアプリがありません",
   "apps.emptyHint": "設定 > 外観でページを再度オンにしてください。",
-  "music.servicesDesc": "メディアアプリをオフにすると、ページとオーバーレイのソースが非表示になります。オンに戻すとピン留めも戻ります。"
+  "music.servicesDesc": "メディアアプリをオフにすると、ページとオーバーレイのソースが非表示になります。オンに戻すとピン留めも戻ります。",
+  "nav.pinnedApps": "ピン留めしたアプリ",
+  "nav.pinnedGames": "ピン留めしたゲーム",
+  "sidebar.pinGame": "サイドバーにピン留め",
+  "sidebar.unpinGame": "サイドバーからピン留め解除",
+  "sidebar.pinLimit": "サイドバーにピン留めできるゲームは最大{count}件です。"
 }

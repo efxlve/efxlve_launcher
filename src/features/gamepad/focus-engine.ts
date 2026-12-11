@@ -235,7 +235,7 @@ export function getNavigableElements(): HTMLElement[] {
   // unreachable with a controller.
   const chromeSelector =
     "#couch-bar [data-gp-item], " +
-    ".sb-account, .sb-notif, .sb-item, .sb-app, #sb-toggle, " +
+    ".sb-account, .sb-notif, .sb-item, .sb-app, .sb-game, #sb-toggle, " +
     "#page-header button:not([disabled]), " +
     "#view button:not([disabled]), #view [role='button'], #view a[href], #view .switch, #view [data-act], " +
     "#view input:not([type='hidden']):not([disabled]), " +

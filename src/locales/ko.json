@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "게임 스크린샷과 클립",
   "apps.emptyTitle": "켜진 앱이 없습니다",
   "apps.emptyHint": "설정 > 모양에서 페이지를 다시 켜세요.",
-  "music.servicesDesc": "미디어 앱을 끄면 페이지와 오버레이 소스가 숨겨집니다. 다시 켜면 고정 상태도 돌아옵니다."
+  "music.servicesDesc": "미디어 앱을 끄면 페이지와 오버레이 소스가 숨겨집니다. 다시 켜면 고정 상태도 돌아옵니다.",
+  "nav.pinnedApps": "고정된 앱",
+  "nav.pinnedGames": "고정된 게임",
+  "sidebar.pinGame": "사이드바에 고정",
+  "sidebar.unpinGame": "사이드바에서 고정 해제",
+  "sidebar.pinLimit": "사이드바에 최대 {count}개의 게임을 고정할 수 있습니다."
 }

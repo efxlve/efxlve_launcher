@@ -8,6 +8,7 @@
 
 import { syncGameSceneRest } from "./game-scene";
 import { updatePageHeader, updateSidebarActive } from "./nav";
+import { syncSidebarGameActive } from "./sidebar-games";
 import { releaseLogoImages } from "./picture-cache";
 import { presenceSync, updateGamepadHud } from "./render";
 import { S } from "./state";
@@ -62,6 +63,7 @@ export function closeModal(): void {
   S.loadedScreenshots.clear();
   S.screenshotFullSrc.clear();
   updateSidebarActive();
+  syncSidebarGameActive();
   updatePageHeader();
   // Drop per-game manage state along with the drawer that owns the manage tab.
   S.activeManageSettings = null;

@@ -75,6 +75,8 @@ import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisi
 import { paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
+import { SIDEBAR_GAME_SLOTS, toggleGamePin, updateSidebarGames } from "../../core/sidebar-games";
+import { repaintGameActions } from "../drawer/drawer-view";
 import {
   clearDiscordUnread,
   closeGamePage,
@@ -1112,6 +1114,17 @@ document.addEventListener("click", (e) => {
     // A game removed from a favorites-only view must leave the grid now; on any
     // other tab the heart changes state without moving its card.
     if (libraryFiltersFavorites()) refreshLibraryResultsInPlace();
+  } else if (act === "toggle-pinned-game" && id) {
+    const result = toggleGamePin(id);
+    if (result === "limit") {
+      toast(i18nT("sidebar.pinLimit", { count: SIDEBAR_GAME_SLOTS }), "err");
+    }
+    updateSidebarGames();
+    // The game page's More menu keeps the old Pin/Unpin label until its action
+    // row is rebuilt; close it so the new sidebar row is not covered.
+    S.isGameMoreMenuOpen = false;
+    document.getElementById("game-more-menu")?.classList.remove("show");
+    repaintGameActions(id);
   } else if (act === "epic-detail" && id) {
     openEpicModal(id);
   } else if (act === "companion-open" && id) {

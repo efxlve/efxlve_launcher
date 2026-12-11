@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Capturas e clipes dos seus jogos",
   "apps.emptyTitle": "Nenhum app está ativo",
   "apps.emptyHint": "Reative páginas em Configurações > Aparência.",
-  "music.servicesDesc": "Desative um app de mídia para ocultar sua página e a fonte na sobreposição. Ao reativar, ele volta com o mesmo pin."
+  "music.servicesDesc": "Desative um app de mídia para ocultar sua página e a fonte na sobreposição. Ao reativar, ele volta com o mesmo pin.",
+  "nav.pinnedApps": "Apps fixados",
+  "nav.pinnedGames": "Jogos fixados",
+  "sidebar.pinGame": "Fixar na barra lateral",
+  "sidebar.unpinGame": "Remover da barra lateral",
+  "sidebar.pinLimit": "Você pode fixar até {count} jogos na barra lateral."
 }

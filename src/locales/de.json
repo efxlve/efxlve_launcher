@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Screenshots und Clips aus deinen Spielen",
   "apps.emptyTitle": "Keine App ist an",
   "apps.emptyHint": "Schalte Seiten in Einstellungen > Darstellung wieder ein.",
-  "music.servicesDesc": "Schalte eine Medien-App aus, um ihre Seite und ihre Overlay-Quelle auszublenden. Beim Wiedereinschalten ist sie wieder angeheftet."
+  "music.servicesDesc": "Schalte eine Medien-App aus, um ihre Seite und ihre Overlay-Quelle auszublenden. Beim Wiedereinschalten ist sie wieder angeheftet.",
+  "nav.pinnedApps": "Angeheftete Apps",
+  "nav.pinnedGames": "Angeheftete Spiele",
+  "sidebar.pinGame": "An die Seitenleiste anheften",
+  "sidebar.unpinGame": "Von der Seitenleiste lösen",
+  "sidebar.pinLimit": "Du kannst bis zu {count} Spiele an die Seitenleiste anheften."
 }

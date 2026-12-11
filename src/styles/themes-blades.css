@@ -45,7 +45,7 @@
   background: var(--bg);
   border-bottom: 1px solid rgba(155, 212, 74, 0.18);
 }
-:root[data-surface="blades"] :is(.sb-profile, .sb-pinned-block, .sb-mini) { border-color: var(--line); }
+:root[data-surface="blades"] :is(.sb-profile, .sb-pinned-block, .sb-games, .sb-mini) { border-color: var(--line); }
 :root[data-surface="blades"] .sb-item {
   position: relative;
   transition: all var(--ease);

@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Capturas y clips de tus juegos",
   "apps.emptyTitle": "No hay aplicaciones activas",
   "apps.emptyHint": "Vuelve a activar páginas en Ajustes > Apariencia.",
-  "music.servicesDesc": "Desactiva una aplicación de medios para ocultar su página y su fuente en la superposición. Al volver a activarla, conserva su fijación."
+  "music.servicesDesc": "Desactiva una aplicación de medios para ocultar su página y su fuente en la superposición. Al volver a activarla, conserva su fijación.",
+  "nav.pinnedApps": "Aplicaciones fijadas",
+  "nav.pinnedGames": "Juegos fijados",
+  "sidebar.pinGame": "Fijar en la barra lateral",
+  "sidebar.unpinGame": "Quitar de la barra lateral",
+  "sidebar.pinLimit": "Puedes fijar hasta {count} juegos en la barra lateral."
 }

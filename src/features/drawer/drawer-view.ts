@@ -14,6 +14,7 @@ import { collectionMarker, isCollectionIcon } from "../../core/collection-icons"
 import { isTauri, NO_DESC } from "../../core/constants";
 import { currentLanguage, t } from "../../i18n";
 import { modalRoot } from "../../core/dom";
+import { isGamePinned, syncSidebarGameActive } from "../../core/sidebar-games";
 
 import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, patchLibraryCardDom, xboxStoreActions } from "../../core/game-view";
 import { achGameNotificationsEnabled } from "../../core/ach-game-prefs";
@@ -545,6 +546,11 @@ function repaintCopyFacts(appName: string): void {
   );
 }
 
+/** Repaints the action row and its More menu for another module. */
+export function repaintGameActions(appName: string): void {
+  repaintDrawerActions(appName);
+}
+
 /** Repaints only the drawer action row after the copy-health answer. */
 function repaintDrawerActions(appName: string): void {
   if (S.currentModalAppName !== appName) return;
@@ -718,11 +724,16 @@ function moreMenuHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): s
   const storeItem = custom || amazon
     ? ""
     : `<button type="button" class="ctx-item" role="menuitem" data-act="epic-store-page" data-id="${esc(s.appName)}">${icon("external", 15)} <span>${storeTitle}</span></button>`;
+  const pinned = isGamePinned(s.appName);
+  const pinItem = s.installed || pinned
+    ? `<button type="button" class="ctx-item" role="menuitem" data-act="toggle-pinned-game" data-id="${esc(s.appName)}" aria-pressed="${pinned}">${icon("pin", 15)} <span>${t(pinned ? "sidebar.unpinGame" : "sidebar.pinGame")}</span></button>`
+    : "";
   return `
     <div class="gp-more-wrap">
       <button class="btn ghost lg icon-only gp-more-btn${open ? " active" : ""}" data-act="game-more-menu" data-id="${esc(s.appName)}" title="${esc(t("drawer.moreActions"))}" aria-haspopup="menu" aria-expanded="${open ? "true" : "false"}">${icon("dots", 16)}</button>
       <div id="game-more-menu" class="gp-more-menu${open ? " show" : ""}" role="menu">
         <button type="button" class="ctx-item" role="menuitem" data-act="manage-game-collections" data-id="${esc(s.appName)}">${icon("layers", 15)} <span>${t("drawer.collection")}</span></button>
+        ${pinItem}
         ${statusMenuHtml(s.appName)}
         <div class="gp-more-sep"></div>
         ${storeItem}
@@ -1684,6 +1695,7 @@ export function openEpicModal(
     void hydrateProtonDbChip(appName);
     void hydrateAntiCheatChip(appName);
   }
+  syncSidebarGameActive();
   updatePageHeader();
   updateGamepadHud(S.gamepadPolling);
   presenceSync();

@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Screenshot e clip dei tuoi giochi",
   "apps.emptyTitle": "Nessuna app attiva",
   "apps.emptyHint": "Riattiva le pagine in Impostazioni > Aspetto.",
-  "music.servicesDesc": "Disattiva un'app multimediale per nasconderne la pagina e la sorgente nell'overlay. Riattivandola, il pin torna com'era."
+  "music.servicesDesc": "Disattiva un'app multimediale per nasconderne la pagina e la sorgente nell'overlay. Riattivandola, il pin torna com'era.",
+  "nav.pinnedApps": "App fissate",
+  "nav.pinnedGames": "Giochi fissati",
+  "sidebar.pinGame": "Fissa nella barra laterale",
+  "sidebar.unpinGame": "Rimuovi dalla barra laterale",
+  "sidebar.pinLimit": "Puoi fissare fino a {count} giochi nella barra laterale."
 }

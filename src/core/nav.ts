@@ -10,6 +10,7 @@ import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
 import { closeModal, dlBadge } from "./dom";
 import { appForView } from "./apps";
+import { updateSidebarGames } from "./sidebar-games";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
 import { totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
@@ -78,6 +79,7 @@ export function updateBadge(scope: "full" | "progress" = "full"): void {
   } else {
     dlBadge.removeAttribute("title");
   }
+  if (scope === "full") updateSidebarGames();
   // The couch top bar mirrors the hidden badge and has no render of its own
   // while a download ticks.
   try {
@@ -304,6 +306,7 @@ function syncRefreshSpinners(): void {
 /** Refresh the account chip, the active sidebar item and the page header. */
 export function updateChrome(): void {
   updateSidebarActive();
+  updateSidebarGames();
   updatePageHeader();
   syncRefreshSpinners();
   const acc = document.getElementById("account");

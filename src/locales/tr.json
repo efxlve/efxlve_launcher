@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Oyunlarından ekran görüntüleri ve klipler",
   "apps.emptyTitle": "Hiçbir uygulama açık değil",
   "apps.emptyHint": "Sayfaları Ayarlar > Görünüm'den yeniden aç.",
-  "music.servicesDesc": "Bir medya uygulamasını kapatınca sayfası ve oyun içi kaynağı gizlenir. Geri açtığında sabitlenmiş hâli geri gelir."
+  "music.servicesDesc": "Bir medya uygulamasını kapatınca sayfası ve oyun içi kaynağı gizlenir. Geri açtığında sabitlenmiş hâli geri gelir.",
+  "nav.pinnedApps": "Sabitlenen uygulamalar",
+  "nav.pinnedGames": "Sabitlenen oyunlar",
+  "sidebar.pinGame": "Kenar çubuğuna sabitle",
+  "sidebar.unpinGame": "Kenar çubuğundan kaldır",
+  "sidebar.pinLimit": "Kenar çubuğuna en fazla {count} oyun sabitleyebilirsin."
 }

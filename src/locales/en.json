@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Screenshots and clips from your games",
   "apps.emptyTitle": "No apps are on",
   "apps.emptyHint": "Turn pages back on in Settings > Appearance.",
-  "music.servicesDesc": "Turn a media app off to hide its page and its overlay source. Pin it again whenever it comes back."
+  "music.servicesDesc": "Turn a media app off to hide its page and its overlay source. Pin it again whenever it comes back.",
+  "nav.pinnedApps": "Pinned apps",
+  "nav.pinnedGames": "Pinned games",
+  "sidebar.pinGame": "Pin to sidebar",
+  "sidebar.unpinGame": "Unpin from sidebar",
+  "sidebar.pinLimit": "You can pin up to {count} games to the sidebar."
 }

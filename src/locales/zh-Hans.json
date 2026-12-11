@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "游戏截图和片段",
   "apps.emptyTitle": "没有启用任何应用",
   "apps.emptyHint": "在设置 > 外观中重新启用页面。",
-  "music.servicesDesc": "关闭媒体应用会隐藏其页面和覆盖层来源。重新开启后，固定状态也会恢复。"
+  "music.servicesDesc": "关闭媒体应用会隐藏其页面和覆盖层来源。重新开启后，固定状态也会恢复。",
+  "nav.pinnedApps": "已固定的应用",
+  "nav.pinnedGames": "已固定的游戏",
+  "sidebar.pinGame": "固定到侧边栏",
+  "sidebar.unpinGame": "从侧边栏取消固定",
+  "sidebar.pinLimit": "侧边栏最多可固定 {count} 个游戏。"
 }

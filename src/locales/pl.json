@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Zrzuty ekranu i klipy z Twoich gier",
   "apps.emptyTitle": "Żadna aplikacja nie jest włączona",
   "apps.emptyHint": "Włącz strony ponownie w Ustawienia > Wygląd.",
-  "music.servicesDesc": "Wyłącz aplikację multimedialną, aby ukryć jej stronę i źródło w nakładce. Po włączeniu przypięcie wróci."
+  "music.servicesDesc": "Wyłącz aplikację multimedialną, aby ukryć jej stronę i źródło w nakładce. Po włączeniu przypięcie wróci.",
+  "nav.pinnedApps": "Przypięte aplikacje",
+  "nav.pinnedGames": "Przypięte gry",
+  "sidebar.pinGame": "Przypnij do paska bocznego",
+  "sidebar.unpinGame": "Odepnij od paska bocznego",
+  "sidebar.pinLimit": "Możesz przypiąć do {count} gier do paska bocznego."
 }

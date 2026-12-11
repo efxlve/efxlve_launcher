@@ -257,6 +257,8 @@ export const SHOW_NOTES_SIDEBAR_KEY = "efxlve-notes-sidebar";
 export const SHOW_SCREENSHOTS_SIDEBAR_KEY = "efxlve-screenshots-sidebar";
 /** App ids pinned to the sidebar strip (JSON array, pin order). */
 export const PINNED_APPS_KEY = "efxlve-pinned-apps";
+/** Game keys pinned to the sidebar (JSON array, pin order). */
+export const PINNED_GAMES_KEY = "efxlve-pinned-games";
 
 /** The Efxlve community server. The About page, the settings card and the
  *  Discord page's header all link to it. */

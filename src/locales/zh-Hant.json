@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "遊戲截圖和片段",
   "apps.emptyTitle": "沒有啟用任何應用程式",
   "apps.emptyHint": "在設定 > 外觀中重新啟用頁面。",
-  "music.servicesDesc": "關閉媒體應用程式會隱藏其頁面和覆蓋層來源。重新開啟後，釘選狀態也會恢復。"
+  "music.servicesDesc": "關閉媒體應用程式會隱藏其頁面和覆蓋層來源。重新開啟後，釘選狀態也會恢復。",
+  "nav.pinnedApps": "已釘選的應用程式",
+  "nav.pinnedGames": "已釘選的遊戲",
+  "sidebar.pinGame": "釘選到側邊欄",
+  "sidebar.unpinGame": "從側邊欄取消釘選",
+  "sidebar.pinLimit": "側邊欄最多可釘選 {count} 個遊戲。"
 }

@@ -125,7 +125,7 @@
   background: linear-gradient(180deg, rgba(8, 25, 18, 0.94) 0%, rgba(5, 16, 11, 0.96) 100%);
   border-right: 1px solid rgba(245, 190, 73, 0.22);
 }
-:root[data-surface="christmas"] :is(.sb-profile, .sb-pinned-block) {
+:root[data-surface="christmas"] :is(.sb-profile, .sb-pinned-block, .sb-games) {
   border-color: rgba(245, 190, 73, 0.16);
 }
 :root[data-surface="christmas"] .account-avatar {

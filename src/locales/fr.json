@@ -4861,5 +4861,10 @@
   "apps.descScreenshots": "Captures et clips de tes jeux",
   "apps.emptyTitle": "Aucune application active",
   "apps.emptyHint": "Réactive des pages dans Paramètres > Apparence.",
-  "music.servicesDesc": "Désactive une application média pour masquer sa page et sa source dans l'overlay. Elle retrouve son épingle quand tu la réactives."
+  "music.servicesDesc": "Désactive une application média pour masquer sa page et sa source dans l'overlay. Elle retrouve son épingle quand tu la réactives.",
+  "nav.pinnedApps": "Applications épinglées",
+  "nav.pinnedGames": "Jeux épinglés",
+  "sidebar.pinGame": "Épingler à la barre latérale",
+  "sidebar.unpinGame": "Détacher de la barre latérale",
+  "sidebar.pinLimit": "Tu peux épingler jusqu'à {count} jeux à la barre latérale."
 }

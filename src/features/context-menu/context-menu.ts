@@ -14,6 +14,7 @@ import { gameVersionsOf, sourceOfKey, summaryOf, sharedOwnerOf } from "../../cor
 import { storeVersionLabel } from "../drawer/external-versions";
 import { storeLogo } from "../store/store-logos";
 import { S } from "../../core/state";
+import { isGamePinned } from "../../core/sidebar-games";
 import { statusSubmenuHtml } from "../library/game-status";
 import { t } from "../../i18n";
 import { esc } from "../../core/utils";
@@ -65,6 +66,7 @@ export function showContextMenu(x: number, y: number, appName: string): void {
   if (!s) return;
   const installed = !!s.installed;
   const faved = S.epicFav.has(appName);
+  const pinned = isGamePinned(appName);
 
   const item = (
     act: string,
@@ -152,6 +154,7 @@ const isRiot = source === "riot";
     ${!shared && installed ? item("epic-open-folder", t("ctx.openFolder"), "folder") : ""}
     ${!shared && !isSteam && !isCustom && !isItch && installed ? item("manage-create-backup", t("ctx.backup"), "cloud") : ""}
     ${item("epic-fav", faved ? t("ctx.favRemove") : t("ctx.favAdd"), "heart")}
+    ${!shared && (installed || pinned) ? item("toggle-pinned-game", pinned ? t("sidebar.unpinGame") : t("sidebar.pinGame"), "pin") : ""}
     ${!shared ? item("manage-game-collections", t("ctx.addToCollection"), "layers") : ""}
     ${triggerHtml}
     ${!isRiot && !isAmazon && !isCustom ? item("epic-store-page", t("ctx.storePage"), "globe") : ""}

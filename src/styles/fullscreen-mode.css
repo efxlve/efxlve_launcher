@@ -984,7 +984,8 @@ button.gp-focused,
 .sb-item.gp-focused,
 .sb-account.gp-focused,
 .sb-notif.gp-focused,
-.sb-app.gp-focused {
+.sb-app.gp-focused,
+.sb-game.gp-focused {
   transform: none !important;
   outline-offset: -2px !important;
 }
