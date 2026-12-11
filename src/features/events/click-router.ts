@@ -37,6 +37,9 @@ import {
   SHOW_SPOTIFY_KEY,
   SHOW_YOUTUBE_KEY,
   SHOW_YTMUSIC_KEY,
+  SHOW_APPLE_MUSIC_KEY,
+  SHOW_TWITCH_KEY,
+  SHOW_KICK_KEY,
   SHOW_DISCORD_KEY,
   SHOW_NOTES_SIDEBAR_KEY,
   SHOW_SCREENSHOTS_SIDEBAR_KEY,
@@ -71,7 +74,7 @@ import { answerRestorePreview, cancelRestorePreview } from "../cloud-backup/rest
 import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish-action";
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
-import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
+import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
 import { paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
@@ -250,6 +253,13 @@ function openBattleNetAccountPage(): void {
 function leaveDisabledPage(): void {
   const media = mediaSourceOfView(S.view);
   if (media && !mediaPageVisible(media)) {
+    setView("apps");
+    replaceNavHistory({ view: "apps" });
+    return;
+  }
+  const webApp =
+    S.view === "applemusic" || S.view === "twitch" || S.view === "kick" ? S.view : null;
+  if (webApp && !webAppPageVisible(webApp)) {
     setView("apps");
     replaceNavHistory({ view: "apps" });
     return;
@@ -1825,6 +1835,30 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-youtube-page") {
     localStorage.setItem(SHOW_YOUTUBE_KEY, String(!youtubePageVisible()));
     if (!youtubePageVisible()) stopMediaService("youtube");
+    leaveDisabledPage();
+    paintPinnedApps();
+    render();
+  } else if (act === "toggle-applemusic-page") {
+    localStorage.setItem(SHOW_APPLE_MUSIC_KEY, String(!webAppPageVisible("applemusic")));
+    if (!webAppPageVisible("applemusic")) {
+      void invoke("web_app_destroy", { service: "applemusic" }).catch(() => undefined);
+    }
+    leaveDisabledPage();
+    paintPinnedApps();
+    render();
+  } else if (act === "toggle-twitch-page") {
+    localStorage.setItem(SHOW_TWITCH_KEY, String(!webAppPageVisible("twitch")));
+    if (!webAppPageVisible("twitch")) {
+      void invoke("web_app_destroy", { service: "twitch" }).catch(() => undefined);
+    }
+    leaveDisabledPage();
+    paintPinnedApps();
+    render();
+  } else if (act === "toggle-kick-page") {
+    localStorage.setItem(SHOW_KICK_KEY, String(!webAppPageVisible("kick")));
+    if (!webAppPageVisible("kick")) {
+      void invoke("web_app_destroy", { service: "kick" }).catch(() => undefined);
+    }
     leaveDisabledPage();
     paintPinnedApps();
     render();

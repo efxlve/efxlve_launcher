@@ -3,17 +3,30 @@
  * unit tests.
  *
  * Keeps source selection and cross-source auto-pause deterministic across
- * Spotify (embedded page + Connect receiver), YouTube Music, and YouTube.
+ * Spotify (embedded page + Connect receiver), YouTube Music, YouTube and the
+ * embedded web apps (Apple Music, Twitch, Kick).
  */
 
+import type { WebAppId } from "../../core/apps";
 import type { MediaSource } from "../../core/page-visibility";
 import type { MediaService } from "./media-client";
 
-const SOURCES: readonly MediaSource[] = ["spotify", "ytmusic", "youtube"];
+/** Every source the sidebar card can show. */
+export type MiniSource = MediaSource | WebAppId;
+
+const SOURCES: readonly MiniSource[] = [
+  "spotify",
+  "ytmusic",
+  "youtube",
+  "applemusic",
+  "twitch",
+  "kick",
+];
+const WEB_APPS: readonly WebAppId[] = ["applemusic", "twitch", "kick"];
 const YT_SERVICES: readonly MediaService[] = ["ytmusic", "youtube"];
 
 export interface MediaCandidate {
-  source: MediaSource;
+  source: MiniSource;
   live: boolean;
   title: string;
 }
@@ -23,12 +36,16 @@ export interface LiveSourceSnapshot {
   spotifyReceiverLive: boolean;
   ytmusicLive: boolean;
   youtubeLive: boolean;
+  applemusicLive: boolean;
+  twitchLive: boolean;
+  kickLive: boolean;
 }
 
 export interface AutoPauseTargets {
   pauseSpotifyPage: boolean;
   pauseSpotifyReceiver: boolean;
   pauseServices: MediaService[];
+  pauseWebApps: WebAppId[];
 }
 
 /**
@@ -38,15 +55,18 @@ export interface AutoPauseTargets {
  */
 export function selectActiveCandidate<T extends MediaCandidate>(
   all: readonly T[],
-  currentSource: MediaSource | null,
-  liveBefore: Record<MediaSource, boolean>,
-): { next: T | null; nextLiveBefore: Record<MediaSource, boolean> } {
+  currentSource: MiniSource | null,
+  liveBefore: Record<MiniSource, boolean>,
+): { next: T | null; nextLiveBefore: Record<MiniSource, boolean> } {
   const live = all.filter((entry) => entry.live);
   const newly = live.filter((entry) => !liveBefore[entry.source]);
-  const nextLiveBefore: Record<MediaSource, boolean> = {
+  const nextLiveBefore: Record<MiniSource, boolean> = {
     spotify: false,
     ytmusic: false,
     youtube: false,
+    applemusic: false,
+    twitch: false,
+    kick: false,
   };
   for (const source of SOURCES) {
     nextLiveBefore[source] = live.some((entry) => entry.source === source);
@@ -72,7 +92,7 @@ export function selectActiveCandidate<T extends MediaCandidate>(
  * and embedded Spotify page <-> librespot receiver.
  */
 export function computeAutoPauseTargets(
-  winner: MediaSource,
+  winner: MiniSource,
   state: LiveSourceSnapshot,
 ): AutoPauseTargets {
   const pauseServices: MediaService[] = [];
@@ -92,5 +112,17 @@ export function computeAutoPauseTargets(
     pauseSpotifyReceiver = true;
   }
 
-  return { pauseSpotifyPage, pauseSpotifyReceiver, pauseServices };
+  const pauseWebApps: WebAppId[] = [];
+  for (const app of WEB_APPS) {
+    if (app === winner) continue;
+    const live =
+      app === "applemusic"
+        ? state.applemusicLive
+        : app === "twitch"
+          ? state.twitchLive
+          : state.kickLive;
+    if (live) pauseWebApps.push(app);
+  }
+
+  return { pauseSpotifyPage, pauseSpotifyReceiver, pauseServices, pauseWebApps };
 }

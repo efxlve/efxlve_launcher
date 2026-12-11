@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "YouTube Musicをアプリとゲーム内オーバーレイに表示します。",
   "settings.showYoutubeTitle": "YouTubeアプリ",
   "settings.showYoutubeDesc": "YouTubeをアプリとゲーム内オーバーレイに表示します。",
+  "settings.showAppleMusicTitle": "Apple Musicアプリ",
+  "settings.showAppleMusicDesc": "Apple Musicをアプリとサイドバーに表示します。",
+  "settings.showTwitchTitle": "Twitchアプリ",
+  "settings.showTwitchDesc": "Twitchをアプリとサイドバーに表示します。",
+  "settings.showKickTitle": "Kickアプリ",
+  "settings.showKickDesc": "Kickをアプリとサイドバーに表示します。",
   "settings.showMiniPlayerTitle": "ミニプレーヤー",
   "settings.showMiniPlayerDesc": "音楽または動画の再生中にサイドバープレーヤーを表示します。",
   "settings.showDiscordTitle": "Discordアプリ",
   "settings.showDiscordDesc": "Discordをアプリとゲーム内オーバーレイに表示します。Rich Presenceは影響を受けません。",
-  "settings.pagesNote": "ページをオフにすると、ここおよびゲーム内オーバーレイで非表示になります。Discord Rich Presence は引き続き動作します。",
+  "settings.pagesNote": "オフにしたページはランチャーで非表示になります。メディアページはゲーム内オーバーレイからも消えます。Discord Rich Presenceは引き続き動作します。",
   "overlay.browserHomepageTitle": "ブラウザのホームページ",
   "overlay.browserHomepageDesc": "新しいタブを開くかホームボタンを押したときに読み込まれるアドレス。",
   "overlay.browserBookmarksTitle": "ブラウザのブックマーク",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "配信",
   "webapp.reload": "再読み込み",
   "webapp.openBrowser": "ブラウザで開く",
-  "webapp.desktopOnly": "このアプリはデスクトップランチャーで動作します。"
+  "webapp.desktopOnly": "このアプリはデスクトップランチャーで動作します。",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

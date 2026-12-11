@@ -14,7 +14,7 @@ import { coverSizeSelectHtml, listDensitySelectHtml } from "../library/library-o
 import { measuredSize } from "../../core/folder-size";
 import { imageCacheSize, IMAGE_THUMB_WIDTH } from "../../core/picture-cache";
 import { emptyState, icon, type IconName } from "../../core/icons";
-import { discordPageVisible, hotkeyLabel, isValidHotkey, DEFAULT_OVERLAY_HOTKEY, miniPlayerVisible, notesSidebarVisible, overlayBlockedGames, overlayEnabled, overlayHotkey, screenshotsSidebarVisible, spotifyPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
+import { discordPageVisible, hotkeyLabel, isValidHotkey, DEFAULT_OVERLAY_HOTKEY, miniPlayerVisible, notesSidebarVisible, overlayBlockedGames, overlayEnabled, overlayHotkey, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
 import { appGetAutostart } from "../../core/window";
 import { render } from "../../core/render";
 import { isOffline } from "../../core/offline";
@@ -1816,8 +1816,11 @@ function renderAppearance(): string {
     group(overlayRows, t("settings.appearanceOverlay")) +
     group(
       row(t("settings.showSpotifyTitle"), t("settings.showSpotifyDesc"), toggle("toggle-spotify-page", spotifyPageVisible())) +
+      row(t("settings.showAppleMusicTitle"), t("settings.showAppleMusicDesc"), toggle("toggle-applemusic-page", webAppPageVisible("applemusic"))) +
       row(t("settings.showYtMusicTitle"), t("settings.showYtMusicDesc"), toggle("toggle-ytmusic-page", youtubeMusicPageVisible())) +
       row(t("settings.showYoutubeTitle"), t("settings.showYoutubeDesc"), toggle("toggle-youtube-page", youtubePageVisible())) +
+      row(t("settings.showTwitchTitle"), t("settings.showTwitchDesc"), toggle("toggle-twitch-page", webAppPageVisible("twitch"))) +
+      row(t("settings.showKickTitle"), t("settings.showKickDesc"), toggle("toggle-kick-page", webAppPageVisible("kick"))) +
       row(t("settings.showMiniPlayerTitle"), t("settings.showMiniPlayerDesc"), toggle("toggle-mini-player", miniPlayerVisible())) +
       row(t("settings.showDiscordTitle"), t("settings.showDiscordDesc"), toggle("toggle-discord-page", discordPageVisible())),
       t("settings.secPages"),

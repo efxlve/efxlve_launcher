@@ -484,6 +484,21 @@ fn build_snapshot(app: &AppHandle) -> TaskSnapshot {
         true,
     ));
     rows.push(job(
+        "apple_music_app",
+        crate::web_apps::web_app_alive(app, "applemusic"),
+        true,
+    ));
+    rows.push(job(
+        "twitch_app",
+        crate::web_apps::web_app_alive(app, "twitch"),
+        true,
+    ));
+    rows.push(job(
+        "kick_app",
+        crate::web_apps::web_app_alive(app, "kick"),
+        true,
+    ));
+    rows.push(job(
         "overlay_browser",
         crate::overlay::browser::overlay_browser_is_open(app.clone()),
         true,
@@ -767,6 +782,9 @@ pub async fn task_manager_stop(app: AppHandle, id: String) -> Result<(), String>
         "ytmusic_player" => crate::youtube_host::youtube_player_destroy(app, "ytmusic".to_string()),
         "youtube_player" => crate::youtube_host::youtube_player_destroy(app, "youtube".to_string()),
         "youtube_pip" => crate::youtube_pip::close_window(&app),
+        "apple_music_app" => crate::web_apps::web_app_destroy(app, "applemusic".to_string()),
+        "twitch_app" => crate::web_apps::web_app_destroy(app, "twitch".to_string()),
+        "kick_app" => crate::web_apps::web_app_destroy(app, "kick".to_string()),
         "overlay_browser" => crate::overlay::browser::overlay_browser_close(app),
         _ => return Err("@t:task.notStoppable".to_string()),
     }

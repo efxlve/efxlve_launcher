@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "在应用和游戏内覆盖层中显示 YouTube Music。",
   "settings.showYoutubeTitle": "YouTube 应用",
   "settings.showYoutubeDesc": "在应用和游戏内覆盖层中显示 YouTube。",
+  "settings.showAppleMusicTitle": "Apple Music 应用",
+  "settings.showAppleMusicDesc": "在应用和侧边栏中显示 Apple Music。",
+  "settings.showTwitchTitle": "Twitch 应用",
+  "settings.showTwitchDesc": "在应用和侧边栏中显示 Twitch。",
+  "settings.showKickTitle": "Kick 应用",
+  "settings.showKickDesc": "在应用和侧边栏中显示 Kick。",
   "settings.showMiniPlayerTitle": "迷你播放器",
   "settings.showMiniPlayerDesc": "播放音乐或视频时显示侧边栏播放器。",
   "settings.showDiscordTitle": "Discord 应用",
   "settings.showDiscordDesc": "在应用和游戏内覆盖层中显示 Discord。Rich Presence 不受影响。",
-  "settings.pagesNote": "关闭页面后，其在此处及游戏内覆盖层中都将被隐藏。Discord 丰富状态仍会继续正常工作。",
+  "settings.pagesNote": "关闭的页面会在启动器中隐藏。媒体页面也会从游戏内覆盖层中移除；Discord Rich Presence 仍会继续工作。",
   "overlay.browserHomepageTitle": "浏览器主页",
   "overlay.browserHomepageDesc": "打开新标签页或点击主页按钮时加载的网址。",
   "overlay.browserBookmarksTitle": "浏览器书签",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "直播",
   "webapp.reload": "重新加载",
   "webapp.openBrowser": "在浏览器中打开",
-  "webapp.desktopOnly": "此应用在桌面启动器中运行。"
+  "webapp.desktopOnly": "此应用在桌面启动器中运行。",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

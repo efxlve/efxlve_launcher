@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { APPS, appAvailable, appFor, isAppPinned, pinnedApps, toggleAppPin } from "./apps";
+import { APPS, appAvailable, appFor, isAppPinned, isWebAppId, pinnedApps, toggleAppPin } from "./apps";
 import {
   PINNED_APPS_KEY,
+  SHOW_APPLE_MUSIC_KEY,
   SHOW_DISCORD_KEY,
+  SHOW_KICK_KEY,
   SHOW_NOTES_SIDEBAR_KEY,
   SHOW_SCREENSHOTS_SIDEBAR_KEY,
   SHOW_SPOTIFY_KEY,
+  SHOW_TWITCH_KEY,
   SHOW_YOUTUBE_KEY,
   SHOW_YTMUSIC_KEY,
 } from "./constants";
@@ -26,6 +29,15 @@ describe("app shelf", () => {
     expect(appFor("kick")?.view).toBe("kick");
     expect(APPS.some((app) => app.group === "streaming")).toBe(true);
     expect(appFor("music")).toBeUndefined();
+  });
+
+  it("recognizes exactly the three embedded web apps", () => {
+    expect(isWebAppId("applemusic")).toBe(true);
+    expect(isWebAppId("twitch")).toBe(true);
+    expect(isWebAppId("kick")).toBe(true);
+    expect(isWebAppId("spotify")).toBe(false);
+    expect(isWebAppId("youtube")).toBe(false);
+    expect(isWebAppId(null)).toBe(false);
   });
 
   it("repairs the stored pin list", () => {
@@ -69,5 +81,27 @@ describe("app shelf", () => {
     expect(appAvailable(discord)).toBe(false);
     expect(appAvailable(notes)).toBe(true);
     expect(appAvailable(screenshots)).toBe(true);
+  });
+
+  it("switches each embedded web app independently", () => {
+    const apple = appFor("applemusic")!;
+    const twitch = appFor("twitch")!;
+    const kick = appFor("kick")!;
+    expect(appAvailable(apple)).toBe(true);
+    expect(appAvailable(twitch)).toBe(true);
+    expect(appAvailable(kick)).toBe(true);
+
+    localStorage.setItem(SHOW_TWITCH_KEY, "false");
+    expect(appAvailable(apple)).toBe(true);
+    expect(appAvailable(twitch)).toBe(false);
+    expect(appAvailable(kick)).toBe(true);
+
+    localStorage.setItem(SHOW_APPLE_MUSIC_KEY, "false");
+    localStorage.setItem(SHOW_KICK_KEY, "false");
+    expect(appAvailable(apple)).toBe(false);
+    expect(appAvailable(kick)).toBe(false);
+
+    localStorage.setItem(SHOW_TWITCH_KEY, "true");
+    expect(appAvailable(twitch)).toBe(true);
   });
 });

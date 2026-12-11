@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "Muestra YouTube Music en Aplicaciones y en la superposición del juego.",
   "settings.showYoutubeTitle": "Aplicación YouTube",
   "settings.showYoutubeDesc": "Muestra YouTube en Aplicaciones y en la superposición del juego.",
+  "settings.showAppleMusicTitle": "Aplicación Apple Music",
+  "settings.showAppleMusicDesc": "Muestra Apple Music en Aplicaciones y en la barra lateral.",
+  "settings.showTwitchTitle": "Aplicación Twitch",
+  "settings.showTwitchDesc": "Muestra Twitch en Aplicaciones y en la barra lateral.",
+  "settings.showKickTitle": "Aplicación Kick",
+  "settings.showKickDesc": "Muestra Kick en Aplicaciones y en la barra lateral.",
   "settings.showMiniPlayerTitle": "Mini reproductor",
   "settings.showMiniPlayerDesc": "Muestra el reproductor lateral mientras suena música o video.",
   "settings.showDiscordTitle": "Aplicación Discord",
   "settings.showDiscordDesc": "Muestra Discord en Aplicaciones y en la superposición del juego. Rich Presence no se ve afectado.",
-  "settings.pagesNote": "Desactivar una página la oculta aquí y en el overlay en el juego. Discord Rich Presence sigue funcionando.",
+  "settings.pagesNote": "Una página desactivada se oculta en el launcher. Las páginas de medios también salen de la superposición del juego; Discord Rich Presence sigue funcionando.",
   "overlay.browserHomepageTitle": "Página de inicio del navegador",
   "overlay.browserHomepageDesc": "Dirección cargada al abrir una pestaña nueva o pulsar el botón de inicio.",
   "overlay.browserBookmarksTitle": "Marcadores del navegador",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "Directos",
   "webapp.reload": "Recargar",
   "webapp.openBrowser": "Abrir en el navegador",
-  "webapp.desktopOnly": "Esta aplicación se ejecuta en el launcher de escritorio."
+  "webapp.desktopOnly": "Esta aplicación se ejecuta en el launcher de escritorio.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

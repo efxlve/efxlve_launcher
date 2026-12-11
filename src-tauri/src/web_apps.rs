@@ -13,13 +13,16 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
-use serde_json::json;
+use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, Webview, WebviewBuilder, WebviewUrl};
 
 use crate::{child_webview, webview_power};
 
 /// Off-screen sliver while the page is suspended.
 const PARK_RECT: (f64, f64, f64, f64) = (-400.0, -400.0, 100.0, 100.0);
+
+/// Page script shared by the three web apps (`web_app_media.js`).
+const WEB_APP_MEDIA_SCRIPT: &str = include_str!("web_app_media.js");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WebApp {
@@ -38,7 +41,6 @@ impl WebApp {
         }
     }
 
-    #[cfg(test)]
     fn as_str(self) -> &'static str {
         match self {
             Self::AppleMusic => "applemusic",
@@ -140,6 +142,7 @@ async fn create_app(
     // store host). The notifications dropdown arms a click-away on this child,
     // so the app's fake host must never be followed for real.
     let builder = WebviewBuilder::new(service.label(), WebviewUrl::External(url))
+        .initialization_script(WEB_APP_MEDIA_SCRIPT)
         .on_navigation(move |target| {
             if target.host_str() != Some("efxlve.local") {
                 return true;
@@ -292,12 +295,164 @@ pub fn web_app_destroy_all(app: AppHandle) {
 pub fn web_app_current_url(app: AppHandle, service: String) -> Option<String> {
     let service = WebApp::parse(&service).ok()?;
     let view = web_app(&app, service)?;
-    let url = view.url().ok()?;
-    if matches!(url.scheme(), "http" | "https") {
-        Some(url.to_string())
-    } else {
-        None
+    let mut url = view.url().ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
     }
+    // The state bridge lives in the fragment; never open that in a browser.
+    url.set_fragment(None);
+    Some(url.to_string())
+}
+
+/// One state tick published by `web_app_media.js`.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebAppMediaNow {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub art: String,
+    pub playing: bool,
+    pub position_ms: f64,
+    pub duration_ms: f64,
+    pub is_live: bool,
+    pub volume_percent: f64,
+    pub muted: bool,
+    pub rate: f64,
+    pub url: String,
+}
+
+fn media_state(view: &Webview) -> Option<Value> {
+    let url = view.url().ok()?;
+    let fragment = url.fragment()?;
+    let value = url::form_urlencoded::parse(fragment.as_bytes())
+        .find(|(key, _)| key == "efxlve-webapp")
+        .map(|(_, value)| value)?;
+    serde_json::from_str(value.as_ref()).ok()
+}
+
+fn text_field(value: &Value, key: &str) -> String {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+fn number_field(value: &Value, key: &str) -> f64 {
+    value
+        .get(key)
+        .and_then(Value::as_f64)
+        .filter(|number| number.is_finite())
+        .unwrap_or(0.0)
+}
+
+fn bool_field(value: &Value, key: &str) -> bool {
+    value.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// One app's state inside a snapshot.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebAppMediaState {
+    pub service: &'static str,
+    pub now: WebAppMediaNow,
+}
+
+/// Turns one published fragment into a card state.
+fn media_now(value: &Value, suspended: bool) -> Option<WebAppMediaNow> {
+    // A browsing page without a media element reports no state; the mini
+    // player must not show a card for a site that is only being browsed.
+    if !bool_field(value, "hasMedia") {
+        return None;
+    }
+    let title = text_field(value, "title");
+    if title.is_empty() {
+        return None;
+    }
+    Some(WebAppMediaNow {
+        title,
+        artist: text_field(value, "artist"),
+        album: text_field(value, "album"),
+        art: text_field(value, "art"),
+        // A suspended renderer keeps its last fragment but cannot make sound;
+        // the card must not claim a frozen page is still playing.
+        playing: bool_field(value, "playing") && !suspended,
+        position_ms: number_field(value, "positionMs").max(0.0),
+        duration_ms: number_field(value, "durationMs").max(0.0),
+        is_live: bool_field(value, "isLive"),
+        volume_percent: number_field(value, "volumePercent").clamp(0.0, 100.0),
+        muted: bool_field(value, "muted"),
+        rate: number_field(value, "rate").clamp(0.25, 4.0),
+        url: text_field(value, "url"),
+    })
+}
+
+/// The current title, artwork and transport state of one web app page.
+fn app_media_state(app: &AppHandle, service: WebApp) -> Option<WebAppMediaNow> {
+    let view = web_app(app, service)?;
+    let value = media_state(&view)?;
+    media_now(&value, service.state().suspended.load(Ordering::SeqCst))
+}
+
+/// Every web app's state in one round trip; the mini player polls this once a
+/// second while something plays, so three separate commands would triple the
+/// IPC traffic for the same answer.
+#[tauri::command]
+pub fn web_app_media_snapshot(app: AppHandle) -> Vec<WebAppMediaState> {
+    [WebApp::AppleMusic, WebApp::Twitch, WebApp::Kick]
+        .into_iter()
+        .filter_map(|service| {
+            Some(WebAppMediaState {
+                service: service.as_str(),
+                now: app_media_state(&app, service)?,
+            })
+        })
+        .collect()
+}
+
+/// Sends one transport command to the page's own media element.
+#[tauri::command]
+pub fn web_app_media_control(app: AppHandle, service: String, action: String, value: Option<f64>) {
+    let Ok(service) = WebApp::parse(&service) else {
+        return;
+    };
+    let Some(view) = web_app(&app, service) else {
+        return;
+    };
+    if !matches!(
+        action.as_str(),
+        "play" | "pause" | "playpause" | "next" | "previous" | "seek" | "volume" | "mute" | "rate"
+    ) {
+        return;
+    }
+    let state = service.state();
+    // A paused page can be suspended while parked; wake it so the command lands.
+    if state.suspended.swap(false, Ordering::SeqCst) {
+        let _ = webview_power::resume(&view);
+        // The suspended sliver is 100x100. Restore the last full-size off-screen
+        // rectangle before the site lays its player out again, or the player bar
+        // reflows and can drop the stream.
+        if state.parked.load(Ordering::SeqCst) {
+            let (_, _, width, height) = state.last();
+            child_webview::park(
+                &view,
+                -width - 32.0,
+                -height - 32.0,
+                width.max(100.0),
+                height.max(100.0),
+            );
+        }
+    }
+    let action = serde_json::to_string(&action).unwrap_or_else(|_| "\"playpause\"".to_string());
+    let value = match value.filter(|number| number.is_finite()) {
+        Some(number) => number.to_string(),
+        None => "null".to_string(),
+    };
+    let _ = view.eval(&format!(
+        "window.__efxlveWebAppMediaControl && window.__efxlveWebAppMediaControl({action}, {value})"
+    ));
 }
 
 /// Reloads the current page (a stuck sign-in or a stale session).
@@ -315,6 +470,14 @@ pub fn web_app_reload(app: AppHandle, service: String) {
     }
 }
 
+/// True while the page exists (the task manager shows this).
+pub fn web_app_alive(app: &AppHandle, service: &str) -> bool {
+    WebApp::parse(service)
+        .ok()
+        .and_then(|service| web_app(app, service))
+        .is_some()
+}
+
 /// Closes the page for good; the next visit recreates it.
 #[tauri::command]
 pub fn web_app_destroy(app: AppHandle, service: String) {
@@ -329,6 +492,9 @@ pub fn web_app_destroy(app: AppHandle, service: String) {
     if let Some(view) = web_app(&app, service) {
         let _ = view.close();
     }
+    // The open page must learn that its child is gone, or the slot stays blank
+    // until the reader leaves and comes back.
+    let _ = app.emit("webapp-destroyed", json!({ "service": service.as_str() }));
 }
 
 /// Follows the main window's minimized/hidden state. An audible app keeps its
@@ -356,7 +522,8 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{WebApp, PARK_RECT};
+    use super::{media_now, WebApp, PARK_RECT};
+    use serde_json::json;
 
     #[test]
     fn services_parse_and_use_distinct_labels() {
@@ -386,5 +553,37 @@ mod tests {
             assert_eq!(url.host_str(), Some(host));
         }
         assert!(PARK_RECT.0 < 0.0);
+    }
+
+    #[test]
+    fn a_browsing_page_reports_no_media() {
+        assert!(media_now(&json!({ "hasMedia": false, "title": "Twitch" }), false).is_none());
+        assert!(media_now(&json!({ "hasMedia": true, "title": "   " }), false).is_none());
+        assert!(media_now(&json!({ "title": "Twitch" }), false).is_none());
+    }
+
+    #[test]
+    fn a_suspended_page_is_not_playing_and_the_card_is_clamped() {
+        let value = json!({
+            "hasMedia": true,
+            "title": "  Stream  ",
+            "artist": " channel ",
+            "playing": true,
+            "positionMs": -20.0,
+            "durationMs": 90_000.0,
+            "volumePercent": 140.0,
+            "rate": 9.0,
+        });
+        let now = media_now(&value, false).unwrap();
+        assert_eq!(now.title, "Stream");
+        assert_eq!(now.artist, "channel");
+        assert!(now.playing);
+        assert_eq!(now.position_ms, 0.0);
+        assert_eq!(now.duration_ms, 90_000.0);
+        assert_eq!(now.volume_percent, 100.0);
+        assert_eq!(now.rate, 4.0);
+
+        let frozen = media_now(&value, true).unwrap();
+        assert!(!frozen.playing);
     }
 }

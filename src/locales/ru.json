@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "Показывать YouTube Music в Приложениях и внутриигровом оверлее.",
   "settings.showYoutubeTitle": "Приложение YouTube",
   "settings.showYoutubeDesc": "Показывать YouTube в Приложениях и внутриигровом оверлее.",
+  "settings.showAppleMusicTitle": "Приложение Apple Music",
+  "settings.showAppleMusicDesc": "Показывать Apple Music в Приложениях и на боковой панели.",
+  "settings.showTwitchTitle": "Приложение Twitch",
+  "settings.showTwitchDesc": "Показывать Twitch в Приложениях и на боковой панели.",
+  "settings.showKickTitle": "Приложение Kick",
+  "settings.showKickDesc": "Показывать Kick в Приложениях и на боковой панели.",
   "settings.showMiniPlayerTitle": "Мини-плеер",
   "settings.showMiniPlayerDesc": "Показывает боковой плеер во время воспроизведения музыки или видео.",
   "settings.showDiscordTitle": "Приложение Discord",
   "settings.showDiscordDesc": "Показывать Discord в Приложениях и внутриигровом оверлее. Rich Presence не затрагивается.",
-  "settings.pagesNote": "Отключение страницы скрывает её здесь и во внутриигровом оверлее. Discord Rich Presence продолжает работать.",
+  "settings.pagesNote": "Отключённая страница скрывается в лаунчере. Медиастраницы также исчезают из внутриигрового оверлея; Discord Rich Presence продолжает работать.",
   "overlay.browserHomepageTitle": "Домашняя страница браузера",
   "overlay.browserHomepageDesc": "Адрес, открываемый при создании новой вкладки или нажатии кнопки «Домой».",
   "overlay.browserBookmarksTitle": "Закладки браузера",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "Стриминг",
   "webapp.reload": "Обновить",
   "webapp.openBrowser": "Открыть в браузере",
-  "webapp.desktopOnly": "Это приложение работает в настольном лаунчере."
+  "webapp.desktopOnly": "Это приложение работает в настольном лаунчере.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

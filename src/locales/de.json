@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "YouTube Music in Apps und im In-Game-Overlay anzeigen.",
   "settings.showYoutubeTitle": "YouTube-App",
   "settings.showYoutubeDesc": "YouTube in Apps und im In-Game-Overlay anzeigen.",
+  "settings.showAppleMusicTitle": "Apple-Music-App",
+  "settings.showAppleMusicDesc": "Apple Music in Apps und in der Seitenleiste anzeigen.",
+  "settings.showTwitchTitle": "Twitch-App",
+  "settings.showTwitchDesc": "Twitch in Apps und in der Seitenleiste anzeigen.",
+  "settings.showKickTitle": "Kick-App",
+  "settings.showKickDesc": "Kick in Apps und in der Seitenleiste anzeigen.",
   "settings.showMiniPlayerTitle": "Mini-Player",
   "settings.showMiniPlayerDesc": "Zeigt den Seitenleisten-Player, während Musik oder Video läuft.",
   "settings.showDiscordTitle": "Discord-App",
   "settings.showDiscordDesc": "Discord in Apps und im In-Game-Overlay anzeigen. Rich Presence bleibt unberührt.",
-  "settings.pagesNote": "Das Deaktivieren einer Seite blendet sie hier und im Overlay im Spiel aus. Discord Rich Presence funktioniert weiterhin.",
+  "settings.pagesNote": "Eine deaktivierte Seite wird im Launcher ausgeblendet. Medienseiten verschwinden auch aus dem In-Game-Overlay; Discord Rich Presence bleibt aktiv.",
   "overlay.browserHomepageTitle": "Browser-Startseite",
   "overlay.browserHomepageDesc": "Adresse, die beim Öffnen eines neuen Tabs oder Drücken der Startseite geladen wird.",
   "overlay.browserBookmarksTitle": "Browser-Lesezeichen",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "Streaming",
   "webapp.reload": "Neu laden",
   "webapp.openBrowser": "Im Browser öffnen",
-  "webapp.desktopOnly": "Diese App läuft im Desktop-Launcher."
+  "webapp.desktopOnly": "Diese App läuft im Desktop-Launcher.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

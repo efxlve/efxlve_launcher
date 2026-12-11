@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "Show YouTube Music in Apps and the in-game overlay.",
   "settings.showYoutubeTitle": "YouTube app",
   "settings.showYoutubeDesc": "Show YouTube in Apps and the in-game overlay.",
+  "settings.showAppleMusicTitle": "Apple Music app",
+  "settings.showAppleMusicDesc": "Show Apple Music in Apps and the sidebar.",
+  "settings.showTwitchTitle": "Twitch app",
+  "settings.showTwitchDesc": "Show Twitch in Apps and the sidebar.",
+  "settings.showKickTitle": "Kick app",
+  "settings.showKickDesc": "Show Kick in Apps and the sidebar.",
   "settings.showMiniPlayerTitle": "Mini player",
   "settings.showMiniPlayerDesc": "Show the sidebar player while music or video plays.",
   "settings.showDiscordTitle": "Discord app",
   "settings.showDiscordDesc": "Show Discord in Apps and the in-game overlay. Rich Presence is not affected.",
-  "settings.pagesNote": "Turning a page off hides it here and in the in-game overlay. Discord Rich Presence keeps working.",
+  "settings.pagesNote": "Turning a page off hides it in the launcher. Media pages also leave the in-game overlay; Discord Rich Presence keeps working.",
   "overlay.browserHomepageTitle": "Browser homepage",
   "overlay.browserHomepageDesc": "Address loaded when opening a new tab or pressing the home button.",
   "overlay.browserBookmarksTitle": "Browser bookmarks",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "Streaming",
   "webapp.reload": "Reload",
   "webapp.openBrowser": "Open in browser",
-  "webapp.desktopOnly": "This app runs in the desktop launcher."
+  "webapp.desktopOnly": "This app runs in the desktop launcher.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

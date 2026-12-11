@@ -2,8 +2,9 @@
  * Sidebar mini player and the playing equalizer next to the media row.
  *
  * The card follows whichever media source is actually making sound: the
- * Spotify Connect receiver, Spotify's embedded page, YouTube Music or YouTube.
- * YouTube works signed out, so the card is not gated by a Spotify session.
+ * Spotify Connect receiver, Spotify's embedded page, YouTube Music, YouTube or
+ * an embedded web app (Apple Music, Twitch, Kick). YouTube works signed out, so
+ * the card is not gated by a Spotify session.
  *
  * A source that starts playing takes the card and (unless another source is
  * already the fresh winner) pauses the others; the card's transport controls
@@ -11,9 +12,10 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { isWebAppId, type WebAppId } from "../../core/apps";
 import { isTauri } from "../../core/constants";
-import { mediaPageVisible, miniPlayerVisible, type MediaSource } from "../../core/page-visibility";
-import { icon } from "../../core/icons";
+import { mediaPageVisible, miniPlayerVisible, webAppPageVisible } from "../../core/page-visibility";
+import { icon, type IconName } from "../../core/icons";
 import { pushNavHistory } from "../../core/nav";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
@@ -23,8 +25,22 @@ import { setView } from "../store/store-view";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeNotifPanel } from "../notifications/notifications";
 import { setPresenceMedia } from "../presence/presence";
-import { computeAutoPauseTargets, selectActiveCandidate } from "./media-arbitration";
-import { mediaPageControl, mediaPageNow, mediaPageSeek, type MediaPageAction, type MediaPageNow, type MediaService } from "./media-client";
+import {
+  computeAutoPauseTargets,
+  selectActiveCandidate,
+  type MiniSource,
+} from "./media-arbitration";
+import {
+  mediaPageControl,
+  mediaPageNow,
+  mediaPageSeek,
+  webAppMediaControl,
+  webAppMediaSnapshot,
+  type MediaPageAction,
+  type MediaPageNow,
+  type MediaService,
+  type WebAppMediaNow,
+} from "./media-client";
 import {
   formatTime,
   spotifyPageNow,
@@ -37,9 +53,9 @@ import {
   type SpotifyPageNow,
 } from "./spotify-client";
 
-/** What the sidebar card shows, normalized across the four engines. */
+/** What the sidebar card shows, normalized across every engine. */
 interface MediaCard {
-  source: MediaSource;
+  source: MiniSource;
   /** Spotify only: which engine the card came from. */
   engine?: "page" | "receiver";
   title: string;
@@ -67,9 +83,21 @@ let spotifyRunning = false;
 let spotifyReceiver: NowPlaying | null = null;
 let spotifyPage: SpotifyPageNow | null = null;
 let yt: Record<MediaService, MediaPageNow | null> = { ytmusic: null, youtube: null };
+let web: Record<WebAppId, WebAppMediaNow | null> = {
+  applemusic: null,
+  twitch: null,
+  kick: null,
+};
 
 /** Per-source audio state from the previous poll (a press is a transition). */
-let liveBefore: Record<MediaSource, boolean> = { spotify: false, ytmusic: false, youtube: false };
+let liveBefore: Record<MiniSource, boolean> = {
+  spotify: false,
+  ytmusic: false,
+  youtube: false,
+  applemusic: false,
+  twitch: false,
+  kick: false,
+};
 let autoPauseAt = 0;
 
 /* ---------- Building cards ---------- */
@@ -88,6 +116,26 @@ function ytCard(service: MediaService): MediaCard | null {
     durationMs: now.durationMs,
     isAd: now.isAd,
     canSkipAd: now.canSkipAd,
+    isLive: now.isLive,
+    seekable: !now.isLive && now.durationMs > 0,
+  };
+}
+
+/** A web app card; the site itself publishes title and transport state. */
+function webCard(app: WebAppId): MediaCard | null {
+  const now = web[app];
+  if (!now || !webAppPageVisible(app) || !now.title) return null;
+  return {
+    source: app,
+    title: now.title,
+    artist: now.artist || (now.isLive ? t("music.live") : ""),
+    album: now.album,
+    art: now.art,
+    live: now.playing,
+    positionMs: now.positionMs,
+    durationMs: now.durationMs,
+    isAd: false,
+    canSkipAd: false,
     isLive: now.isLive,
     seekable: !now.isLive && now.durationMs > 0,
   };
@@ -151,17 +199,24 @@ function pickCard(all: MediaCard[]): MediaCard | null {
 }
 
 /** Pauses every other source that is still audible after a switch. */
-async function pauseOtherSources(winner: MediaSource): Promise<void> {
+async function pauseOtherSources(winner: MiniSource): Promise<void> {
   if (Date.now() - autoPauseAt < 4000) return;
+  const webLive = (app: WebAppId): boolean => Boolean(web[app]?.playing);
   const targets = computeAutoPauseTargets(winner, {
     spotifyPageLive: spotifyPageLive(),
     spotifyReceiverLive: Boolean(spotifyReceiver?.isPlaying),
     ytmusicLive: Boolean(yt.ytmusic && (yt.ytmusic.audio || yt.ytmusic.playing)),
     youtubeLive: Boolean(yt.youtube && (yt.youtube.audio || yt.youtube.playing)),
+    applemusicLive: webLive("applemusic"),
+    twitchLive: webLive("twitch"),
+    kickLive: webLive("kick"),
   });
   const tasks: Promise<unknown>[] = [];
   for (const service of targets.pauseServices) {
     tasks.push(mediaPageControl(service, "pause"));
+  }
+  for (const app of targets.pauseWebApps) {
+    tasks.push(webAppMediaControl(app, "pause"));
   }
   if (targets.pauseSpotifyPage) {
     tasks.push(invoke("spotify_page_control", { action: "playpause" }));
@@ -272,7 +327,11 @@ function setPolling(live: boolean): void {
     fastTimer = 0;
   }
   const pageExists =
-    spotifyRunning || Boolean(spotifyPage) || Boolean(yt.ytmusic) || Boolean(yt.youtube);
+    spotifyRunning ||
+    Boolean(spotifyPage) ||
+    Boolean(yt.ytmusic) ||
+    Boolean(yt.youtube) ||
+    Boolean(web.applemusic || web.twitch || web.kick);
   if (!live && pageExists && !idleTimer) {
     idleTimer = window.setInterval(() => {
       if (!document.hidden) void quickRefresh();
@@ -335,7 +394,10 @@ function syncPresence(): void {
     positionMs: card.positionMs,
     durationMs: card.durationMs,
     isLive: card.isLive,
-    kind: card.source === "youtube" ? "watching" : "listening",
+    kind:
+      card.source === "youtube" || card.source === "twitch" || card.source === "kick"
+        ? "watching"
+        : "listening",
   });
 }
 
@@ -348,22 +410,31 @@ function syncPresence(): void {
 async function quickRefresh(): Promise<void> {
   const status = await spotifyPlaybackStatus().catch(() => null);
   spotifyRunning = status?.running === true;
-  const [receiver, page, ytmusic, youtube] = await Promise.all([
+  const [receiver, page, ytmusic, youtube, webState] = await Promise.all([
     spotifyRunning ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
     spotifyPageNow().catch(() => null),
     mediaPageNow("ytmusic").catch(() => null),
     mediaPageNow("youtube").catch(() => null),
+    webAppMediaSnapshot().catch(() => []),
   ]);
   spotifyReceiver = receiver;
   spotifyPage = page;
   yt = { ytmusic, youtube };
+  web = { applemusic: null, twitch: null, kick: null };
+  for (const entry of webState) web[entry.service] = entry.now;
 
   // A page command from Spotify's own bar runs once; the id dedupes it.
   runPageCommand(page?.command);
 
-  const all = [ytCard("ytmusic"), ytCard("youtube"), spotifyPageCard(), spotifyReceiverCard()].filter(
-    (entry): entry is MediaCard => Boolean(entry),
-  );
+  const all = [
+    ytCard("ytmusic"),
+    ytCard("youtube"),
+    spotifyPageCard(),
+    spotifyReceiverCard(),
+    webCard("applemusic"),
+    webCard("twitch"),
+    webCard("kick"),
+  ].filter((entry): entry is MediaCard => Boolean(entry));
   const liveCount = all.filter((entry) => entry.live).length;
   const next = pickCard(all);
   const changed =
@@ -422,13 +493,17 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
     card = { ...card, live: action === "play" };
     paint();
   }
-  await mediaPageControl(shown.source as MediaService, message).catch(() => undefined);
+  if (isWebAppId(shown.source)) {
+    await webAppMediaControl(shown.source, message).catch(() => undefined);
+  } else {
+    await mediaPageControl(shown.source as MediaService, message).catch(() => undefined);
+  }
   window.setTimeout(() => void quickRefresh(), 400);
 }
 
 /** Presses the page's own "skip ad" while a skippable ad is running. */
 async function skipAd(): Promise<void> {
-  if (!card || card.source === "spotify") return;
+  if (!card || card.source === "spotify" || isWebAppId(card.source)) return;
   await mediaPageControl(card.source as MediaService, "skipad").catch(() => undefined);
   window.setTimeout(() => void quickRefresh(), 500);
 }
@@ -442,21 +517,36 @@ async function seekCard(shown: MediaCard, ratio: number): Promise<void> {
     }
     return;
   }
+  if (isWebAppId(shown.source)) {
+    await webAppMediaControl(shown.source, "seek", ratio).catch(() => undefined);
+    return;
+  }
   await mediaPageSeek(shown.source as MediaService, ratio).catch(() => undefined);
 }
 
 /* ---------- Painting ---------- */
 
-function sourceLabel(source: MediaSource): string {
+function sourceLabel(source: MiniSource): string {
   if (source === "spotify") return t("overlay.tabSpotify");
   if (source === "ytmusic") return t("music.youtubeMusic");
-  return t("music.youtube");
+  if (source === "youtube") return t("music.youtube");
+  if (source === "applemusic") return t("apps.appleMusic");
+  if (source === "twitch") return t("apps.twitch");
+  return t("apps.kick");
 }
 
-function sourceIcon(source: MediaSource): "spotify" | "youtube-music" | "youtube" {
+function sourceIcon(source: MiniSource): IconName {
   if (source === "spotify") return "spotify";
   if (source === "ytmusic") return "youtube-music";
-  return "youtube";
+  if (source === "youtube") return "youtube";
+  if (source === "applemusic") return "applemusic";
+  if (source === "twitch") return "twitch";
+  return "kick";
+}
+
+/** A live stream has no track to skip; Twitch and Kick own their playlist. */
+function skippable(source: MiniSource): boolean {
+  return source !== "twitch" && source !== "kick";
 }
 
 function paint(): void {
@@ -470,9 +560,12 @@ function paint(): void {
   const artist = document.getElementById("sb-mini-artist");
   const art = document.getElementById("sb-mini-art");
   const badge = document.getElementById("sb-mini-source");
+  const prev = document.querySelector<HTMLElement>('[data-mini="prev"]');
   const toggle = document.querySelector<HTMLElement>('[data-mini="toggle"]');
   const next = document.querySelector<HTMLElement>('[data-mini="next"]');
   if (!title || !artist || !art || !toggle) return;
+  const canSkip = card ? skippable(card.source) : true;
+  if (prev) prev.hidden = !canSkip;
 
   if (!card) {
     title.textContent = t("mini.nothing");
@@ -481,6 +574,7 @@ function paint(): void {
     if (badge) badge.hidden = true;
     toggle.innerHTML = icon("play", 16);
     if (next) {
+      next.hidden = false;
       next.innerHTML = icon("skip-forward", 16);
       next.title = t("music.next");
       next.setAttribute("aria-label", t("music.next"));
@@ -502,6 +596,7 @@ function paint(): void {
       // While a skippable ad runs, the next slot belongs to the skip action;
       // YouTube's own player does the same.
       const skipping = card.isAd && card.canSkipAd;
+      next.hidden = !canSkip;
       next.innerHTML = icon(skipping ? "x" : "skip-forward", 16);
       next.title = skipping ? t("music.skipAd") : t("music.next");
       next.setAttribute("aria-label", next.title);

@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "إظهار YouTube Music في التطبيقات وفي تراكب اللعبة.",
   "settings.showYoutubeTitle": "تطبيق YouTube",
   "settings.showYoutubeDesc": "إظهار YouTube في التطبيقات وفي تراكب اللعبة.",
+  "settings.showAppleMusicTitle": "تطبيق Apple Music",
+  "settings.showAppleMusicDesc": "إظهار Apple Music في التطبيقات وفي الشريط الجانبي.",
+  "settings.showTwitchTitle": "تطبيق Twitch",
+  "settings.showTwitchDesc": "إظهار Twitch في التطبيقات وفي الشريط الجانبي.",
+  "settings.showKickTitle": "تطبيق Kick",
+  "settings.showKickDesc": "إظهار Kick في التطبيقات وفي الشريط الجانبي.",
   "settings.showMiniPlayerTitle": "مشغل مصغر",
   "settings.showMiniPlayerDesc": "اعرض مشغل الشريط الجانبي أثناء تشغيل الموسيقى أو الفيديو.",
   "settings.showDiscordTitle": "تطبيق Discord",
   "settings.showDiscordDesc": "إظهار Discord في التطبيقات وفي تراكب اللعبة. لا يتأثر Rich Presence.",
-  "settings.pagesNote": "يؤدي إيقاف تشغيل الصفحة إلى إخفائها هنا وفي تراكب اللعبة. تستمر ميزة Discord Rich Presence في العمل.",
+  "settings.pagesNote": "إيقاف صفحة يخفيها في المشغّل. صفحات الوسائط تختفي أيضًا من تراكب اللعبة؛ ويستمر Discord Rich Presence في العمل.",
   "overlay.browserHomepageTitle": "الصفحة الرئيسية للمتصفح",
   "overlay.browserHomepageDesc": "العنوان الذي يتم تحميله عند فتح علامة تبويب جديدة أو الضغط على زر الصفحة الرئيسية.",
   "overlay.browserBookmarksTitle": "إشارات المتصفح المرجعية",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "البث",
   "webapp.reload": "إعادة تحميل",
   "webapp.openBrowser": "فتح في المتصفح",
-  "webapp.desktopOnly": "يعمل هذا التطبيق في مشغل سطح المكتب."
+  "webapp.desktopOnly": "يعمل هذا التطبيق في مشغل سطح المكتب.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

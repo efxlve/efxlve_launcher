@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "YouTube Music을 앱과 게임 내 오버레이에 표시합니다.",
   "settings.showYoutubeTitle": "YouTube 앱",
   "settings.showYoutubeDesc": "YouTube를 앱과 게임 내 오버레이에 표시합니다.",
+  "settings.showAppleMusicTitle": "Apple Music 앱",
+  "settings.showAppleMusicDesc": "Apple Music을 앱과 사이드바에 표시합니다.",
+  "settings.showTwitchTitle": "Twitch 앱",
+  "settings.showTwitchDesc": "Twitch를 앱과 사이드바에 표시합니다.",
+  "settings.showKickTitle": "Kick 앱",
+  "settings.showKickDesc": "Kick을 앱과 사이드바에 표시합니다.",
   "settings.showMiniPlayerTitle": "미니 플레이어",
   "settings.showMiniPlayerDesc": "음악이나 동영상이 재생되는 동안 사이드바 플레이어를 표시합니다.",
   "settings.showDiscordTitle": "Discord 앱",
   "settings.showDiscordDesc": "Discord를 앱과 게임 내 오버레이에 표시합니다. Rich Presence는 영향을 받지 않습니다.",
-  "settings.pagesNote": "페이지를 끄면 여기와 인게임 오버레이에서 숨겨집니다. Discord Rich Presence는 계속 동작합니다.",
+  "settings.pagesNote": "끈 페이지는 런처에서 숨겨집니다. 미디어 페이지는 게임 내 오버레이에서도 사라지며, Discord Rich Presence는 계속 작동합니다.",
   "overlay.browserHomepageTitle": "브라우저 홈 페이지",
   "overlay.browserHomepageDesc": "새 탭을 열거나 홈 버튼을 누를 때 로드되는 주소입니다.",
   "overlay.browserBookmarksTitle": "브라우저 북마크",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "스트리밍",
   "webapp.reload": "새로고침",
   "webapp.openBrowser": "브라우저에서 열기",
-  "webapp.desktopOnly": "이 앱은 데스크톱 런처에서 실행됩니다."
+  "webapp.desktopOnly": "이 앱은 데스크톱 런처에서 실행됩니다.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

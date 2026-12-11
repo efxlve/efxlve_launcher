@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "Mostra o YouTube Music em Apps e na sobreposição do jogo.",
   "settings.showYoutubeTitle": "App do YouTube",
   "settings.showYoutubeDesc": "Mostra o YouTube em Apps e na sobreposição do jogo.",
+  "settings.showAppleMusicTitle": "App do Apple Music",
+  "settings.showAppleMusicDesc": "Mostra o Apple Music em Apps e na barra lateral.",
+  "settings.showTwitchTitle": "App do Twitch",
+  "settings.showTwitchDesc": "Mostra o Twitch em Apps e na barra lateral.",
+  "settings.showKickTitle": "App do Kick",
+  "settings.showKickDesc": "Mostra o Kick em Apps e na barra lateral.",
   "settings.showMiniPlayerTitle": "Mini player",
   "settings.showMiniPlayerDesc": "Mostra o player lateral enquanto música ou vídeo é reproduzido.",
   "settings.showDiscordTitle": "App do Discord",
   "settings.showDiscordDesc": "Mostra o Discord em Apps e na sobreposição do jogo. O Rich Presence não é afetado.",
-  "settings.pagesNote": "Desativar uma página a oculta aqui e no overlay dentro do jogo. O Discord Rich Presence continua funcionando.",
+  "settings.pagesNote": "Uma página desativada fica oculta no launcher. As páginas de mídia também saem da sobreposição do jogo; o Discord Rich Presence continua funcionando.",
   "overlay.browserHomepageTitle": "Página inicial do navegador",
   "overlay.browserHomepageDesc": "Endereço carregado ao abrir uma nova aba ou clicar no botão Início.",
   "overlay.browserBookmarksTitle": "Favoritos do navegador",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "Transmissões",
   "webapp.reload": "Recarregar",
   "webapp.openBrowser": "Abrir no navegador",
-  "webapp.desktopOnly": "Este app roda no launcher de desktop."
+  "webapp.desktopOnly": "Este app roda no launcher de desktop.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

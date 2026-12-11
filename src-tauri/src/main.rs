@@ -2868,6 +2868,8 @@ fn main() {
             web_apps::web_app_destroy_all,
             web_apps::web_app_destroy,
             web_apps::web_app_current_url,
+            web_apps::web_app_media_snapshot,
+            web_apps::web_app_media_control,
             web_apps::web_app_reload,
             youtube_pip::youtube_pip_open,
             youtube_pip::youtube_pip_current,

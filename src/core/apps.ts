@@ -14,18 +14,26 @@ import {
   mediaPageVisible,
   notesSidebarVisible,
   screenshotsSidebarVisible,
+  webAppPageVisible,
   type MediaSource,
 } from "./page-visibility";
 import { esc } from "./utils";
 import { t } from "../i18n";
 import type { View } from "./types";
 
+/** A generic embedded web app; also the key the Rust host takes. */
+export type WebAppId = "applemusic" | "twitch" | "kick";
+
+const WEB_APP_IDS: ReadonlySet<string> = new Set<WebAppId>(["applemusic", "twitch", "kick"]);
+
+export function isWebAppId(id: string | null | undefined): id is WebAppId {
+  return typeof id === "string" && WEB_APP_IDS.has(id);
+}
+
 /** Every destination that can sit on the shelf. The id is the view name. */
 export type AppId =
   | MediaSource
-  | "applemusic"
-  | "twitch"
-  | "kick"
+  | WebAppId
   | "discord"
   | "notes"
   | "screenshots";
@@ -142,8 +150,10 @@ export function appAvailable(app: AppDef): boolean {
   if (app.id === "discord") return discordPageVisible();
   if (app.id === "notes") return notesSidebarVisible();
   if (app.id === "screenshots") return screenshotsSidebarVisible();
-  // The web apps have no separate switch; they only exist while open.
-  if (app.id === "applemusic" || app.id === "twitch" || app.id === "kick") return true;
+  // Embedded web apps carry the same switch as every other page.
+  if (app.id === "applemusic" || app.id === "twitch" || app.id === "kick") {
+    return webAppPageVisible(app.id);
+  }
   return mediaPageVisible(app.id);
 }
 

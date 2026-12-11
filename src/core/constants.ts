@@ -247,6 +247,10 @@ export const SHOW_SPOTIFY_KEY = "efxlve-show-spotify";
 /** YouTube Music / YouTube tabs of the media center: missing = visible. */
 export const SHOW_YTMUSIC_KEY = "efxlve-show-ytmusic";
 export const SHOW_YOUTUBE_KEY = "efxlve-show-youtube";
+/** Embedded web apps: missing = visible. */
+export const SHOW_APPLE_MUSIC_KEY = "efxlve-show-applemusic";
+export const SHOW_TWITCH_KEY = "efxlve-show-twitch";
+export const SHOW_KICK_KEY = "efxlve-show-kick";
 /** The user's media source order (JSON array of service ids). */
 export const MEDIA_ORDER_KEY = "efxlve-media-order";
 export const SHOW_MINI_PLAYER_KEY = "efxlve-show-mini-player";

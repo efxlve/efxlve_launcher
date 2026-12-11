@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "YouTube Music'i Uygulamalar'da ve oyun içi arayüzde göster.",
   "settings.showYoutubeTitle": "YouTube uygulaması",
   "settings.showYoutubeDesc": "YouTube'u Uygulamalar'da ve oyun içi arayüzde göster.",
+  "settings.showAppleMusicTitle": "Apple Music uygulaması",
+  "settings.showAppleMusicDesc": "Apple Music'i Uygulamalar'da ve kenar çubuğunda göster.",
+  "settings.showTwitchTitle": "Twitch uygulaması",
+  "settings.showTwitchDesc": "Twitch'i Uygulamalar'da ve kenar çubuğunda göster.",
+  "settings.showKickTitle": "Kick uygulaması",
+  "settings.showKickDesc": "Kick'i Uygulamalar'da ve kenar çubuğunda göster.",
   "settings.showMiniPlayerTitle": "Mini oynatıcı",
   "settings.showMiniPlayerDesc": "Müzik veya video çalarken kenar çubuğu oynatıcısını göster.",
   "settings.showDiscordTitle": "Discord uygulaması",
   "settings.showDiscordDesc": "Discord'u Uygulamalar'da ve oyun içi arayüzde göster. Rich Presence etkilenmez.",
-  "settings.pagesNote": "Bir sayfayı kapatınca hem burada hem oyun içi arayüzde gizlenir. Discord Rich Presence çalışmaya devam eder.",
+  "settings.pagesNote": "Bir sayfayı kapatınca launcher'da gizlenir. Medya sayfaları oyun içi arayüzden de kalkar; Discord Rich Presence çalışmaya devam eder.",
   "overlay.browserHomepageTitle": "Tarayıcı ana sayfası",
   "overlay.browserHomepageDesc": "Yeni sekme açıldığında veya ana sayfa butonuna tıklandığında yüklenecek adres.",
   "overlay.browserBookmarksTitle": "Tarayıcı yer imleri",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "Yayın",
   "webapp.reload": "Yenile",
   "webapp.openBrowser": "Tarayıcıda aç",
-  "webapp.desktopOnly": "Bu uygulama masaüstü başlatıcıda çalışır."
+  "webapp.desktopOnly": "Bu uygulama masaüstü başlatıcıda çalışır.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

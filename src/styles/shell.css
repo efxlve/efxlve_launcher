@@ -768,6 +768,12 @@ html.sb-narrow .sb-game-pin svg {
   color: var(--text);
 }
 
+/* A live stream has no track to skip; the slot collapses instead of leaving a
+   dead button next to the transport. */
+.sb-mini-btn[hidden] {
+  display: none;
+}
+
 /* While YouTube reports a skippable ad, the next slot is the skip action. */
 .sb-mini-btn.sb-mini-skip-ad {
   color: var(--accent);

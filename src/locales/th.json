@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "แสดง YouTube Music ในแอปและโอเวอร์เลย์ในเกม",
   "settings.showYoutubeTitle": "แอป YouTube",
   "settings.showYoutubeDesc": "แสดง YouTube ในแอปและโอเวอร์เลย์ในเกม",
+  "settings.showAppleMusicTitle": "แอป Apple Music",
+  "settings.showAppleMusicDesc": "แสดง Apple Music ในแอปและแถบด้านข้าง",
+  "settings.showTwitchTitle": "แอป Twitch",
+  "settings.showTwitchDesc": "แสดง Twitch ในแอปและแถบด้านข้าง",
+  "settings.showKickTitle": "แอป Kick",
+  "settings.showKickDesc": "แสดง Kick ในแอปและแถบด้านข้าง",
   "settings.showMiniPlayerTitle": "มินิเพลเยอร์",
   "settings.showMiniPlayerDesc": "แสดงเครื่องเล่นแถบด้านข้างขณะเล่นเพลงหรือวิดีโอ",
   "settings.showDiscordTitle": "แอป Discord",
   "settings.showDiscordDesc": "แสดง Discord ในแอปและโอเวอร์เลย์ในเกม Rich Presence ไม่ได้รับผลกระทบ",
-  "settings.pagesNote": "การปิดหน้าจะซ่อนหน้านั้นจากที่นี่และในโอเวอร์เลย์ในเกม แต่ Discord Rich Presence จะยังคงทำงานต่อไป",
+  "settings.pagesNote": "การปิดหน้าเพจจะซ่อนหน้านั้นในตัวเปิดเกม หน้าเพจมีเดียจะหายจากโอเวอร์เลย์ในเกมด้วย ส่วน Discord Rich Presence ยังทำงานตามปกติ",
   "overlay.browserHomepageTitle": "หน้าแรกของเบราว์เซอร์",
   "overlay.browserHomepageDesc": "ที่อยู่ที่โหลดเมื่อเปิดแท็บใหม่หรือกดปุ่มหน้าแรก",
   "overlay.browserBookmarksTitle": "บุ๊กมาร์กของเบราว์เซอร์",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "สตรีมมิ่ง",
   "webapp.reload": "โหลดใหม่",
   "webapp.openBrowser": "เปิดในเบราว์เซอร์",
-  "webapp.desktopOnly": "แอปนี้ทำงานในตัวเรียกโปรแกรมบนเดสก์ท็อป"
+  "webapp.desktopOnly": "แอปนี้ทำงานในตัวเรียกโปรแกรมบนเดสก์ท็อป",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

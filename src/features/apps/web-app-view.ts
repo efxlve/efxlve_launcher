@@ -9,18 +9,19 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { isWebAppId, type WebAppId } from "../../core/apps";
 import { childBounds } from "../../core/child-bounds";
 import { isTauri } from "../../core/constants";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
+import { webAppPageVisible } from "../../core/page-visibility";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
 import { esc } from "../../core/utils";
 import { COVERING_ROOT_IDS } from "../store/store-view";
 import type { View } from "../../core/types";
-
-export type WebAppId = "applemusic" | "twitch" | "kick";
 
 interface WebAppDef {
   labelKey: string;
@@ -49,6 +50,7 @@ let slotObserver: ResizeObserver | null = null;
 let syncRaf: number | null = null;
 let settleTimer: number | null = null;
 let listenersReady = false;
+let destroyedListening = false;
 
 function onWebAppView(): boolean {
   return webAppForView(S.view) !== null && Boolean(viewEl?.querySelector(".web-app"));
@@ -241,6 +243,23 @@ function observeSlot(): void {
 }
 
 function ensureListeners(): void {
+  if (!destroyedListening) {
+    destroyedListening = true;
+    // The task manager can close a page's child; an open page rebuilds it
+    // instead of leaving the slot empty.
+    void listen<{ service: string }>("webapp-destroyed", (event) => {
+      const service = event.payload.service;
+      if (service !== activeApp || !isWebAppId(service) || !webAppPageVisible(service)) return;
+      visibleApp = null;
+      lastBounds = "";
+      pageSettled = true;
+      // Let the native close finish; showing the same label too early can find
+      // the dying view and keep a blank slot.
+      window.setTimeout(() => {
+        if (onWebAppView()) scheduleSync();
+      }, 300);
+    }).catch(() => undefined);
+  }
   if (listenersReady) return;
   listenersReady = true;
   window.addEventListener("resize", () => {

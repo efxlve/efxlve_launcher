@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "Afficher YouTube Music dans Applications et dans l'overlay en jeu.",
   "settings.showYoutubeTitle": "Application YouTube",
   "settings.showYoutubeDesc": "Afficher YouTube dans Applications et dans l'overlay en jeu.",
+  "settings.showAppleMusicTitle": "Application Apple Music",
+  "settings.showAppleMusicDesc": "Afficher Apple Music dans Applications et dans la barre latérale.",
+  "settings.showTwitchTitle": "Application Twitch",
+  "settings.showTwitchDesc": "Afficher Twitch dans Applications et dans la barre latérale.",
+  "settings.showKickTitle": "Application Kick",
+  "settings.showKickDesc": "Afficher Kick dans Applications et dans la barre latérale.",
   "settings.showMiniPlayerTitle": "Mini-lecteur",
   "settings.showMiniPlayerDesc": "Affiche le lecteur latéral pendant la lecture de musique ou de vidéo.",
   "settings.showDiscordTitle": "Application Discord",
   "settings.showDiscordDesc": "Afficher Discord dans Applications et dans l'overlay en jeu. Rich Presence n'est pas affecté.",
-  "settings.pagesNote": "Désactiver une page la masque ici et dans l'overlay en jeu. La Rich Presence Discord continue de fonctionner.",
+  "settings.pagesNote": "Une page désactivée est masquée dans le launcher. Les pages média quittent aussi l'overlay en jeu ; Discord Rich Presence continue de fonctionner.",
   "overlay.browserHomepageTitle": "Page d'accueil du navigateur",
   "overlay.browserHomepageDesc": "Adresse chargée lors de l'ouverture d'un nouvel onglet ou d'un clic sur le bouton Accueil.",
   "overlay.browserBookmarksTitle": "Favoris du navigateur",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "Streaming",
   "webapp.reload": "Recharger",
   "webapp.openBrowser": "Ouvrir dans le navigateur",
-  "webapp.desktopOnly": "Cette application s'exécute dans le launcher de bureau."
+  "webapp.desktopOnly": "Cette application s'exécute dans le launcher de bureau.",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

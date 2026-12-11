@@ -2545,11 +2545,17 @@
   "settings.showYtMusicDesc": "YouTube Music को ऐप्स और गेम-में ओवरले में दिखाएँ।",
   "settings.showYoutubeTitle": "YouTube ऐप",
   "settings.showYoutubeDesc": "YouTube को ऐप्स और गेम-में ओवरले में दिखाएँ।",
+  "settings.showAppleMusicTitle": "Apple Music ऐप",
+  "settings.showAppleMusicDesc": "Apple Music को ऐप्स और साइडबार में दिखाएँ।",
+  "settings.showTwitchTitle": "Twitch ऐप",
+  "settings.showTwitchDesc": "Twitch को ऐप्स और साइडबार में दिखाएँ।",
+  "settings.showKickTitle": "Kick ऐप",
+  "settings.showKickDesc": "Kick को ऐप्स और साइडबार में दिखाएँ।",
   "settings.showMiniPlayerTitle": "मिनी प्लेयर",
   "settings.showMiniPlayerDesc": "संगीत या वीडियो चलने पर साइडबार प्लेयर दिखाएं।",
   "settings.showDiscordTitle": "Discord ऐप",
   "settings.showDiscordDesc": "Discord को ऐप्स और गेम-में ओवरले में दिखाएँ। Rich Presence प्रभावित नहीं होता।",
-  "settings.pagesNote": "किसी पृष्ठ को बंद करने से वह यहाँ और इन-गेम ओवरले में छिप जाता है। Discord रिच प्रेजेंस काम करता रहता है।",
+  "settings.pagesNote": "बंद किया गया पेज लॉन्चर में छिप जाता है। मीडिया पेज गेम ओवरले से भी हट जाते हैं; Discord Rich Presence काम करता रहता है।",
   "overlay.browserHomepageTitle": "ब्राउज़र होमपेज",
   "overlay.browserHomepageDesc": "नया टैब खोलते समय या होम बटन दबाते समय लोड होने वाला पता।",
   "overlay.browserBookmarksTitle": "ब्राउज़र बुकमार्क",
@@ -4880,5 +4886,8 @@
   "apps.groupStreaming": "स्ट्रीमिंग",
   "webapp.reload": "फिर लोड करें",
   "webapp.openBrowser": "ब्राउज़र में खोलें",
-  "webapp.desktopOnly": "यह ऐप डेस्कटॉप लॉन्चर में चलता है।"
+  "webapp.desktopOnly": "यह ऐप डेस्कटॉप लॉन्चर में चलता है।",
+  "task.job.apple_music_app": "Apple Music (WebView2)",
+  "task.job.twitch_app": "Twitch (WebView2)",
+  "task.job.kick_app": "Kick (WebView2)"
 }

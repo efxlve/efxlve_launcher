@@ -12,15 +12,19 @@ import {
   OVERLAY_DISABLED_KEY,
   OVERLAY_ENABLED_KEY,
   OVERLAY_HOTKEY_KEY,
+  SHOW_APPLE_MUSIC_KEY,
   SHOW_DISCORD_KEY,
+  SHOW_KICK_KEY,
   SHOW_MINI_PLAYER_KEY,
   SHOW_NOTES_SIDEBAR_KEY,
   SHOW_SCREENSHOTS_SIDEBAR_KEY,
   SHOW_SPOTIFY_KEY,
+  SHOW_TWITCH_KEY,
   SHOW_YOUTUBE_KEY,
   SHOW_YTMUSIC_KEY,
   MEDIA_ORDER_KEY,
 } from "./constants";
+import type { WebAppId } from "./apps";
 import type { View } from "./types";
 
 /** Player sources, in the default tab order. */
@@ -37,6 +41,13 @@ export function mediaSourceOfView(view: View): MediaSource | null {
 /** True on one of the generic embedded web app pages. */
 export function isWebAppView(view: View): boolean {
   return view === "applemusic" || view === "twitch" || view === "kick";
+}
+
+/** Whether an embedded web app still has a tile in the shelf. */
+export function webAppPageVisible(app: WebAppId): boolean {
+  if (app === "applemusic") return localStorage.getItem(SHOW_APPLE_MUSIC_KEY) !== "false";
+  if (app === "twitch") return localStorage.getItem(SHOW_TWITCH_KEY) !== "false";
+  return localStorage.getItem(SHOW_KICK_KEY) !== "false";
 }
 
 /** The user's source order, with missing or unknown entries repaired. */

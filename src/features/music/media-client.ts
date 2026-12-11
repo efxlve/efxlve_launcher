@@ -7,8 +7,55 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import type { WebAppId } from "../../core/apps";
 
 export type MediaService = "ytmusic" | "youtube";
+
+/** State published by the generic Apple Music / Twitch / Kick page bridge. */
+export interface WebAppMediaNow {
+  title: string;
+  artist: string;
+  album: string;
+  art: string;
+  playing: boolean;
+  positionMs: number;
+  durationMs: number;
+  isLive: boolean;
+  volumePercent: number;
+  muted: boolean;
+  rate: number;
+  url: string;
+}
+
+export type WebAppMediaAction =
+  | "play"
+  | "pause"
+  | "playpause"
+  | "next"
+  | "previous"
+  | "seek"
+  | "volume"
+  | "mute"
+  | "rate";
+
+export const webAppMediaSnapshot = () =>
+  invoke<WebAppMediaState[]>("web_app_media_snapshot");
+
+export interface WebAppMediaState {
+  service: WebAppId;
+  now: WebAppMediaNow;
+}
+
+export const webAppMediaControl = (
+  service: WebAppId,
+  action: WebAppMediaAction,
+  value?: number | null,
+) =>
+  invoke<void>("web_app_media_control", {
+    service,
+    action,
+    value: value ?? null,
+  });
 
 export interface MediaPageNow {
   title: string;
