@@ -133,14 +133,14 @@
             <button class="sb-item" data-act="open-store" data-i18n-title="nav.storeTitle" title="Mağazalar (Ctrl+1)"><i data-lucide="store"></i><span data-i18n="nav.store">Mağazalar</span></button>
             <button class="sb-item active" data-view="library" data-i18n-title="nav.libraryTitle" title="Library (Ctrl+2)"><i data-lucide="layout-grid"></i><span data-i18n="nav.library">Library</span></button>
             <button class="sb-item" data-view="downloads" data-i18n-title="nav.downloadsTitle" title="Downloads (Ctrl+3)"><i data-lucide="download"></i><span data-i18n="nav.downloads">Downloads</span><span id="dl-badge" class="sb-count hidden"></span></button>
-        <button class="sb-item is-hidden" data-view="notes" data-i18n-title="nav.notesTitle" title="Notes"><i data-lucide="notebook-pen"></i><span data-i18n="nav.notes">Notes</span></button>
-        <button class="sb-item is-hidden" data-view="screenshots" data-i18n-title="ss.title" title="Media"><i data-lucide="clapperboard"></i><span data-i18n="ss.title">Media</span></button>
-        <button class="sb-item" data-view="settings" data-i18n-title="nav.settingsTitle" title="Settings (Ctrl+,)"><i data-lucide="settings"></i><span data-i18n="nav.settings">Settings</span></button>
-        <div class="sb-divider" aria-hidden="true"></div>
-        <button class="sb-item" id="sb-media" data-view="music" data-i18n-title="nav.media" title="Player"><i class="sb-media-icon" id="sb-media-icon"><i data-lucide="music"></i></i><span id="sb-media-label" data-i18n="nav.media">Player</span><span class="sb-eq" id="sb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span></button>
-        <button class="sb-item" data-view="discord" data-app="discord" title="Discord"><i data-lucide="discord"></i><span>Discord</span><span class="sb-call-icon hidden" id="dc-call" aria-hidden="true"></span><span id="dc-badge" class="sb-count hidden"></span></button>
+            <button class="sb-item" data-view="apps" data-i18n-title="nav.appsTitle" title="Apps (Ctrl+4)"><i data-lucide="package"></i><span data-i18n="nav.apps">Apps</span></button>
+            <button class="sb-item" data-view="settings" data-i18n-title="nav.settingsTitle" title="Settings (Ctrl+,)"><i data-lucide="settings"></i><span data-i18n="nav.settings">Settings</span></button>
           </nav>
-          <div id="sb-games" class="sb-games"></div>
+          <div id="sb-pinned-block" class="sb-pinned-block" hidden>
+            <div class="sb-pinned-label" data-i18n="nav.pinned">Pinned</div>
+            <div id="sb-pinned" class="sb-pinned"></div>
+          </div>
+          <div class="sb-grow" aria-hidden="true"></div>
           <div id="sb-mini" class="sb-mini" hidden>
             <div class="sb-mini-top" data-mini="open" data-i18n-title="mini.openMedia">
               <span class="sb-mini-art" id="sb-mini-art"></span>
@@ -178,20 +178,6 @@
             </button>
             <h1 id="page-title" class="page-header-title"></h1>
             <span id="lib-heading-count" class="page-header-count" hidden></span>
-            <nav id="media-tabs" class="store-tabs logos-only media-tabs" hidden aria-label="Player" data-i18n-aria-label="nav.media">
-              <button type="button" class="tab active" data-act="media-tab" data-media="spotify" aria-current="page" data-i18n-title="overlay.tabSpotify" title="Spotify">
-                <i data-lucide="spotify"></i>
-                <span class="store-tab-label" data-i18n="overlay.tabSpotify">Spotify</span>
-              </button>
-              <button type="button" class="tab" data-act="media-tab" data-media="ytmusic" aria-current="false" data-i18n-title="music.youtubeMusic" title="YouTube Music">
-                <i data-lucide="youtube-music"></i>
-                <span class="store-tab-label" data-i18n="music.youtubeMusic">YouTube Music</span>
-              </button>
-              <button type="button" class="tab" data-act="media-tab" data-media="youtube" aria-current="false" data-i18n-title="music.youtube" title="YouTube">
-                <i data-lucide="youtube"></i>
-                <span class="store-tab-label" data-i18n="music.youtube">YouTube</span>
-              </button>
-            </nav>
             <div id="store-tabs-bar" class="store-tabs-bar" hidden>
               <button type="button" class="store-tabs-arrow" data-act="store-tabs-scroll" data-dir="-1" data-i18n-title="store.tabsPrev" title="Previous stores" aria-label="Previous stores">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>

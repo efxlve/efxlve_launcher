@@ -55,19 +55,19 @@
   border-right: 1px solid rgba(255, 255, 255, 0.86);
   box-shadow: 1px 0 0 rgba(16, 78, 130, 0.14);
 }
-:root[data-surface="gloss"] :is(.sb-profile, .sb-divider, .sb-games) { border-color: var(--line); }
+:root[data-surface="gloss"] :is(.sb-profile, .sb-pinned-block) { border-color: var(--line); }
 :root[data-surface="gloss"] :is(.sb-account:hover, .sb-account.active, .sb-notif:hover) {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(226, 244, 254, 0.78));
   box-shadow: inset 0 0 0 1px rgba(120, 190, 240, 0.55), inset 0 1px 0 #ffffff;
 }
-:root[data-surface="gloss"] .sb-game:hover {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.82) 0%, rgba(226, 244, 254, 0.65) 100%);
+:root[data-surface="gloss"] .sb-app:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(226, 244, 254, 0.65) 100%);
   color: var(--aero-heading);
 }
-:root[data-surface="gloss"] .sb-game.active {
-  background: linear-gradient(90deg, #e8f6fe 0%, rgba(217, 240, 253, 0.75) 100%);
+:root[data-surface="gloss"] .sb-app.active {
+  background: linear-gradient(180deg, #e8f6fe 0%, rgba(217, 240, 253, 0.75) 100%);
   color: var(--aero-heading);
-  box-shadow: inset 3px 0 0 #0a78c8;
+  box-shadow: inset 0 -2px 0 #0a78c8;
 }
 :root[data-surface="gloss"] .sb-item::before {
   content: "";

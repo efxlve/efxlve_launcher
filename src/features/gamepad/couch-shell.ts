@@ -9,12 +9,7 @@
  */
 
 import { icon, type IconName } from "../../core/icons";
-import {
-  anyMediaPageVisible,
-  discordPageVisible,
-  notesSidebarVisible,
-  screenshotsSidebarVisible,
-} from "../../core/page-visibility";
+import { appForView, availableApps } from "../../core/apps";
 import { S } from "../../core/state";
 import { getActiveAppIconUrl } from "../../core/app-icon";
 import { downloadBadgeCounts } from "../../core/download-badge";
@@ -70,8 +65,15 @@ function pageTitle(): string {
   const key: Record<string, string> = {
     library: "nav.library",
     downloads: "nav.downloads",
+    apps: "nav.apps",
     profile: "palette.cmdProfile",
     settings: "nav.settings",
+    spotify: "overlay.tabSpotify",
+    ytmusic: "music.youtubeMusic",
+    youtube: "music.youtube",
+    discord: "discord.title",
+    notes: "notes.title",
+    screenshots: "ss.title",
     tips: "tips.title",
   };
   return t(key[S.view] ?? "nav.library");
@@ -119,8 +121,11 @@ export function refreshCouchBar(): void {
     if (sep) sep.hidden = duplicate;
   }
 
+  const appView = appForView(S.view) !== undefined;
   el.querySelectorAll<HTMLElement>("[data-couch-view]").forEach((item) => {
-    const active = item.dataset.couchView === S.view;
+    // Apps owns every app page in the couch bar: there is no per-app tile here.
+    const active =
+      item.dataset.couchView === S.view || (appView && item.dataset.couchView === "apps");
     item.classList.toggle("active", active);
     if (active) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -248,6 +253,7 @@ function mountBar(): void {
       </button>
       ${navButton("library", "layout-grid", t("nav.library"), "library")}
       ${navButton("downloads", "download", t("nav.downloads"), "downloads", true)}
+      ${navButton("apps", "package", t("nav.apps"), "apps")}
       ${navButton("profile", "user", t("palette.cmdProfile"), "profile")}
       ${navButton("settings", "settings", t("nav.settings"), "settings")}
     </nav>
@@ -335,23 +341,23 @@ function menuPages(): string {
     menuItem({ label: t("nav.library"), iconName: "layout-grid", view: "library", gpKey: "library", active: S.view === "library" }),
     menuItem({ label: t("lib.collections"), iconName: "layers", act: "open-collections", gpKey: "collections" }),
     menuItem({ label: t("nav.downloads"), iconName: "download", view: "downloads", gpKey: "downloads", active: S.view === "downloads" }),
+    menuItem({ label: t("nav.apps"), iconName: "package", view: "apps", gpKey: "apps", active: S.view === "apps" }),
     menuItem({ label: t("palette.cmdProfile"), iconName: "user", view: "profile", gpKey: "profile", active: S.view === "profile" }),
     menuItem({ label: t("nav.settings"), iconName: "settings", view: "settings", gpKey: "settings", active: S.view === "settings" }),
     menuItem({ label: t("accounts.title"), iconName: "users", view: "accounts", gpKey: "accounts", active: S.view === "accounts" }),
     menuItem({ label: t("tips.title"), iconName: "info", view: "tips", gpKey: "tips", active: S.view === "tips" }),
     menuItem({ label: t("calendar.title"), iconName: "calendar", act: "open-release-calendar", gpKey: "calendar" }),
   ];
-  if (notesSidebarVisible()) {
-    items.push(menuItem({ label: t("notes.title"), iconName: "edit", view: "notes", gpKey: "notes", active: S.view === "notes" }));
-  }
-  if (screenshotsSidebarVisible()) {
-    items.push(menuItem({ label: t("ss.title"), iconName: "clapperboard", view: "screenshots", gpKey: "screenshots", active: S.view === "screenshots" }));
-  }
-  if (anyMediaPageVisible()) {
-    items.push(menuItem({ label: t("nav.media"), iconName: "music", view: "music", gpKey: "music", active: S.view === "music" }));
-  }
-  if (discordPageVisible()) {
-    items.push(menuItem({ label: t("discord.title"), iconName: "discord", view: "discord", gpKey: "discord", active: S.view === "discord" }));
+  for (const app of availableApps()) {
+    items.push(
+      menuItem({
+        label: t(app.labelKey),
+        iconName: app.icon,
+        view: app.view,
+        gpKey: `app:${app.id}`,
+        active: S.view === app.view,
+      }),
+    );
   }
   return items.join("");
 }

@@ -48,13 +48,6 @@ export const confirmRoot = document.getElementById("confirm-root") as HTMLElemen
 /** Theme designer & importer modal root. */
 export const themeModalRoot = document.getElementById("theme-modal-root") as HTMLElement;
 
-/** Mark the sidebar game entry that matches the open game page. */
-export function syncSidebarGameActive(): void {
-  document.querySelectorAll<HTMLElement>("#sb-games .sb-game").forEach((el) => {
-    el.classList.toggle("active", el.dataset.id === S.currentModalAppName);
-  });
-}
-
 /** Close the game page and refresh the gamepad HUD. */
 export function closeModal(): void {
   // The original-size logo data URLs only exist for the page being closed.

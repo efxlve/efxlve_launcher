@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { APPS, appAvailable, appFor, isAppPinned, pinnedApps, toggleAppPin } from "./apps";
+import {
+  PINNED_APPS_KEY,
+  SHOW_DISCORD_KEY,
+  SHOW_NOTES_SIDEBAR_KEY,
+  SHOW_SCREENSHOTS_SIDEBAR_KEY,
+  SHOW_SPOTIFY_KEY,
+  SHOW_YOUTUBE_KEY,
+  SHOW_YTMUSIC_KEY,
+} from "./constants";
+
+describe("app shelf", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("keeps one entry per app and one view per entry", () => {
+    const ids = APPS.map((app) => app.id);
+    const views = APPS.map((app) => app.view);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(views).size).toBe(views.length);
+    expect(appFor("spotify")?.view).toBe("spotify");
+    expect(appFor("music")).toBeUndefined();
+  });
+
+  it("repairs the stored pin list", () => {
+    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "spotify", "music", 42, "discord"]));
+    expect(pinnedApps()).toEqual(["spotify", "discord"]);
+    expect(isAppPinned("spotify")).toBe(true);
+    expect(isAppPinned("youtube")).toBe(false);
+  });
+
+  it("toggles a pin without disturbing the others", () => {
+    expect(toggleAppPin("ytmusic")).toBe(true);
+    expect(pinnedApps()).toEqual(["ytmusic"]);
+    expect(toggleAppPin("discord")).toBe(true);
+    expect(pinnedApps()).toEqual(["ytmusic", "discord"]);
+    expect(toggleAppPin("ytmusic")).toBe(false);
+    expect(pinnedApps()).toEqual(["discord"]);
+  });
+
+  it("follows the page switches", () => {
+    const spotify = appFor("spotify")!;
+    const discord = appFor("discord")!;
+    const notes = appFor("notes")!;
+    const screenshots = appFor("screenshots")!;
+
+    expect(appAvailable(spotify)).toBe(true);
+    expect(appAvailable(discord)).toBe(true);
+    expect(appAvailable(notes)).toBe(false);
+    expect(appAvailable(screenshots)).toBe(false);
+
+    localStorage.setItem(SHOW_SPOTIFY_KEY, "false");
+    localStorage.setItem(SHOW_YTMUSIC_KEY, "false");
+    localStorage.setItem(SHOW_YOUTUBE_KEY, "false");
+    localStorage.setItem(SHOW_DISCORD_KEY, "false");
+    localStorage.setItem(SHOW_NOTES_SIDEBAR_KEY, "true");
+    localStorage.setItem(SHOW_SCREENSHOTS_SIDEBAR_KEY, "true");
+
+    expect(appAvailable(spotify)).toBe(false);
+    expect(appAvailable(discord)).toBe(false);
+    expect(appAvailable(notes)).toBe(true);
+    expect(appAvailable(screenshots)).toBe(true);
+  });
+});

@@ -125,7 +125,7 @@
   background: linear-gradient(180deg, rgba(8, 25, 18, 0.94) 0%, rgba(5, 16, 11, 0.96) 100%);
   border-right: 1px solid rgba(245, 190, 73, 0.22);
 }
-:root[data-surface="christmas"] :is(.sb-profile, .sb-divider, .sb-games) {
+:root[data-surface="christmas"] :is(.sb-profile, .sb-pinned-block) {
   border-color: rgba(245, 190, 73, 0.16);
 }
 :root[data-surface="christmas"] .account-avatar {
@@ -161,14 +161,14 @@
   background: linear-gradient(180deg, #ffe08a 0%, #f5be49 55%, #e03142 100%);
   box-shadow: 0 0 10px rgba(245, 190, 73, 0.7);
 }
-:root[data-surface="christmas"] .sb-game:hover {
+:root[data-surface="christmas"] .sb-app:hover {
   background: rgba(245, 190, 73, 0.08);
   color: #ffe8ad;
 }
-:root[data-surface="christmas"] .sb-game.active {
-  background: linear-gradient(90deg, rgba(201, 34, 50, 0.2) 0%, transparent 100%);
+:root[data-surface="christmas"] .sb-app.active {
+  background: linear-gradient(180deg, rgba(201, 34, 50, 0.2) 0%, transparent 100%);
   color: #fffaf0;
-  box-shadow: inset 3px 0 0 #f5be49;
+  box-shadow: inset 0 -2px 0 #f5be49;
 }
 :root[data-surface="christmas"] .sb-count {
   background: linear-gradient(180deg, #e03142 0%, #b51a28 100%);

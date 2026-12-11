@@ -13,12 +13,7 @@ import { S } from "../../core/state";
 import { readPaletteHistory, rememberPaletteSearch } from "../../core/palette-history";
 import { prepareSearchText, scorePreparedSearch, type SearchText } from "../../core/search-match";
 import { emptyState, icon, type IconName } from "../../core/icons";
-import {
-  anyMediaPageVisible,
-  discordPageVisible,
-  notesSidebarVisible,
-  screenshotsSidebarVisible,
-} from "../../core/page-visibility";
+import { availableApps } from "../../core/apps";
 import { esc } from "../../core/utils";
 import { igdbImage } from "../../igdb";
 import { t } from "../../i18n";
@@ -74,6 +69,7 @@ export function isPaletteOpen(): boolean {
 function commands(): Command[] {
   const list: Command[] = [
     { label: t("nav.library"), iconName: "layout-grid", attrs: `data-view="library"`, keywords: "library kutuphane" },
+    { label: t("nav.apps"), iconName: "package", attrs: `data-view="apps"`, keywords: "apps applications uygulamalar" },
     { label: t("nav.store"), iconName: "external", attrs: `data-act="open-store"`, keywords: "store magaza epic gog" },
     { label: t("nav.downloads"), iconName: "download", attrs: `data-view="downloads"`, keywords: "downloads indirmeler queue" },
     { label: t("palette.cmdProfile"), iconName: "users", attrs: `data-view="profile"`, keywords: "profile profil" },
@@ -84,18 +80,14 @@ function commands(): Command[] {
     { label: t("calendar.title"), iconName: "calendar", attrs: `data-act="open-release-calendar"`, keywords: "release calendar takvim cikis" },
     { label: t("calendar.watchlist"), iconName: "star", attrs: `data-act="open-release-watchlist"`, keywords: "followed releases takip" },
   ];
-  // Pages the user hid from the sidebar stay out of the palette too.
-  if (notesSidebarVisible()) {
-    list.push({ label: t("notes.title"), iconName: "edit", attrs: `data-view="notes"`, keywords: "notes notlar" });
-  }
-  if (screenshotsSidebarVisible()) {
-    list.push({ label: t("ss.title"), iconName: "clapperboard", attrs: `data-view="screenshots"`, keywords: "media screenshots gallery medya ekran goruntuleri" });
-  }
-  if (anyMediaPageVisible()) {
-    list.push({ label: t("nav.media"), iconName: "music", attrs: `data-view="music"`, keywords: "player spotify youtube music muzik video oynatici" });
-  }
-  if (discordPageVisible()) {
-    list.push({ label: t("discord.title"), iconName: "discord", attrs: `data-view="discord"`, keywords: "discord chat sohbet" });
+  // Apps switched off in Settings stay out of the palette too.
+  for (const app of availableApps()) {
+    list.push({
+      label: t(app.labelKey),
+      iconName: app.icon,
+      attrs: `data-view="${app.view}"`,
+      keywords: app.keywords,
+    });
   }
   list.push(
     { label: t("palette.cmdRefresh"), iconName: "refresh", attrs: `data-act="epic-refresh"`, keywords: "refresh sync yenile" },

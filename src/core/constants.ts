@@ -247,14 +247,16 @@ export const SHOW_SPOTIFY_KEY = "efxlve-show-spotify";
 /** YouTube Music / YouTube tabs of the media center: missing = visible. */
 export const SHOW_YTMUSIC_KEY = "efxlve-show-ytmusic";
 export const SHOW_YOUTUBE_KEY = "efxlve-show-youtube";
-/** The user's media tab order (JSON array of service ids). */
+/** The user's media source order (JSON array of service ids). */
 export const MEDIA_ORDER_KEY = "efxlve-media-order";
 export const SHOW_MINI_PLAYER_KEY = "efxlve-show-mini-player";
 export const SHOW_DISCORD_KEY = "efxlve-show-discord";
-/** The Notes sidebar entry is opt-in; the page is reached from Settings. */
+/** The Notes app is opt-in; the page is reached from Settings. */
 export const SHOW_NOTES_SIDEBAR_KEY = "efxlve-notes-sidebar";
-/** The Screenshots sidebar entry: off unless the user asked for it. */
+/** The Screenshots app: off unless the user asked for it. */
 export const SHOW_SCREENSHOTS_SIDEBAR_KEY = "efxlve-screenshots-sidebar";
+/** App ids pinned to the sidebar strip (JSON array, pin order). */
+export const PINNED_APPS_KEY = "efxlve-pinned-apps";
 
 /** The Efxlve community server. The About page, the settings card and the
  *  Discord page's header all link to it. */

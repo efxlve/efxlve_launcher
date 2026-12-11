@@ -11,7 +11,7 @@ import { S } from "./state";
 import { drawSpeedCanvas } from "../features/downloads/downloads-view";
 import { positionNotifPanel } from "../features/notifications/notifications";
 import { embeddedStoreHeld, syncStoreViewSize } from "../features/store/store-view";
-import { syncStoreTabsUnderline, updateSidebarGames } from "./nav";
+import { syncStoreTabsUnderline } from "./nav";
 import { scheduleRender } from "./render";
 
 /** Start with Windows: the HKCU Run entry the installer never touches. */
@@ -41,8 +41,6 @@ export function handleWindowResize(): void {
   // makes the restored window pop from a dot to the full frame.
   if (window.innerWidth < 160 || window.innerHeight < 160) return;
   updateMaxIcon();
-  // The recently played list shows fewer rows on a small window.
-  updateSidebarGames();
   if (S.view === "downloads" && typeof drawSpeedCanvas === "function") {
     drawSpeedCanvas();
   }
@@ -89,7 +87,7 @@ export function throttledWindowResize(): void {
 window.addEventListener("resize", throttledWindowResize, { passive: true });
 
 /* ---------- Sidebar keyboard shortcuts ----------
-   Ctrl+1 Store · Ctrl+2 Library · Ctrl+3 Downloads · Ctrl+, Settings */
+   Ctrl+1 Store · Ctrl+2 Library · Ctrl+3 Downloads · Ctrl+4 Apps · Ctrl+, Settings */
 document.addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
   const t = e.target as HTMLElement | null;
@@ -98,6 +96,7 @@ document.addEventListener("keydown", (e) => {
     "1": '[data-act="open-store"]',
     "2": '[data-view="library"]',
     "3": '[data-view="downloads"]',
+    "4": '[data-view="apps"]',
     ",": '[data-view="settings"]',
   };
   const sel = targets[e.key];

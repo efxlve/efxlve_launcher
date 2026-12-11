@@ -1,9 +1,9 @@
 /**
- * Spotify / Discord page visibility.
+ * App page visibility.
  *
- * Both the launcher sidebar and the in-game overlay read these flags, so
- * turning a page off hides it everywhere. Discord Rich Presence is a separate
- * feature and is not affected.
+ * Both the launcher shell and the in-game overlay read these flags, so turning
+ * an app off hides it everywhere. Discord Rich Presence is a separate feature
+ * and is not affected.
  */
 
 import { gameTitleKey } from "../epic-model";
@@ -21,13 +21,20 @@ import {
   SHOW_YTMUSIC_KEY,
   MEDIA_ORDER_KEY,
 } from "./constants";
+import type { View } from "./types";
 
 /** Player sources, in the default tab order. */
 export type MediaSource = "spotify" | "ytmusic" | "youtube";
 
 export const MEDIA_SOURCES: readonly MediaSource[] = ["spotify", "ytmusic", "youtube"];
 
-/** The user's tab order, with missing or unknown entries repaired. */
+/** The source a media page shows, or null on every other page. */
+export function mediaSourceOfView(view: View): MediaSource | null {
+  if (view === "spotify" || view === "ytmusic" || view === "youtube") return view;
+  return null;
+}
+
+/** The user's source order, with missing or unknown entries repaired. */
 export function mediaOrder(): MediaSource[] {
   const fallback = [...MEDIA_SOURCES];
   try {
@@ -46,29 +53,6 @@ export function mediaOrder(): MediaSource[] {
   }
 }
 
-export function setMediaOrder(order: readonly MediaSource[]): void {
-  const unique = [
-    ...new Set(order.filter((source) => (MEDIA_SOURCES as readonly string[]).includes(source))),
-  ];
-  const next = [...unique, ...MEDIA_SOURCES.filter((source) => !unique.includes(source))];
-  try {
-    localStorage.setItem(MEDIA_ORDER_KEY, JSON.stringify(next));
-  } catch {
-    // Storage is best-effort; the session order still applies.
-  }
-}
-
-/** Moves one service one step in the tab order. */
-export function moveMediaOrder(source: MediaSource, direction: -1 | 1): void {
-  const order = mediaOrder();
-  const index = order.indexOf(source);
-  const target = index + direction;
-  if (index < 0 || target < 0 || target >= order.length) return;
-  const next = [...order];
-  [next[index], next[target]] = [next[target], next[index]];
-  setMediaOrder(next);
-}
-
 export function spotifyPageVisible(): boolean {
   return localStorage.getItem(SHOW_SPOTIFY_KEY) !== "false";
 }
@@ -81,27 +65,21 @@ export function youtubePageVisible(): boolean {
   return localStorage.getItem(SHOW_YOUTUBE_KEY) !== "false";
 }
 
-/** True when the source still has a tab in the media center. */
+/** True when the source still has a page in the app shelf. */
 export function mediaPageVisible(source: MediaSource): boolean {
   if (source === "spotify") return spotifyPageVisible();
   if (source === "ytmusic") return youtubeMusicPageVisible();
   return youtubePageVisible();
 }
 
-/** The media sidebar row exists while at least one service is enabled. */
+/** At least one media app is on. */
 export function anyMediaPageVisible(): boolean {
   return spotifyPageVisible() || youtubeMusicPageVisible() || youtubePageVisible();
 }
 
-/** Enabled services in the user's tab order. */
+/** Enabled services in the user's order. */
 export function visibleMediaSources(): MediaSource[] {
   return mediaOrder().filter(mediaPageVisible);
-}
-
-/** The only enabled service, or null when two or more are on. */
-export function singleMediaSource(): MediaSource | null {
-  const sources = visibleMediaSources();
-  return sources.length === 1 ? sources[0] : null;
 }
 
 /** The in-game overlay is on unless the user switched it off. */
@@ -242,34 +220,13 @@ export function discordPageVisible(): boolean {
   return localStorage.getItem(SHOW_DISCORD_KEY) !== "false";
 }
 
-/** The Notes sidebar entry: off unless the user asked for it. The page itself
+/** Notes is an opt-in app; off unless the user asked for it. The page itself
  * stays reachable from Settings > Notes either way. */
 export function notesSidebarVisible(): boolean {
   return localStorage.getItem(SHOW_NOTES_SIDEBAR_KEY) === "true";
 }
 
-/** The Screenshots sidebar entry: opt-in, like Notes. */
+/** Screenshots is an opt-in app, like Notes. */
 export function screenshotsSidebarVisible(): boolean {
   return localStorage.getItem(SHOW_SCREENSHOTS_SIDEBAR_KEY) === "true";
-}
-
-/** Shows/hides the sidebar entries (and their shared divider). */
-export function applySidebarPageVisibility(): void {
-  const media = anyMediaPageVisible();
-  const discord = discordPageVisible();
-  document
-    .querySelector<HTMLElement>('#sidebar .sb-item[data-view="music"]')
-    ?.classList.toggle("is-hidden", !media);
-  document
-    .querySelector<HTMLElement>('#sidebar .sb-item[data-app="discord"]')
-    ?.classList.toggle("is-hidden", !discord);
-  document
-    .querySelector<HTMLElement>("#sidebar .sb-divider")
-    ?.classList.toggle("is-hidden", !media && !discord);
-  document
-    .querySelector<HTMLElement>('#sidebar .sb-item[data-view="notes"]')
-    ?.classList.toggle("is-hidden", !notesSidebarVisible());
-  document
-    .querySelector<HTMLElement>('#sidebar .sb-item[data-view="screenshots"]')
-    ?.classList.toggle("is-hidden", !screenshotsSidebarVisible());
 }

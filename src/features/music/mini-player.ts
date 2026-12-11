@@ -14,6 +14,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
 import { mediaPageVisible, miniPlayerVisible, type MediaSource } from "../../core/page-visibility";
 import { icon } from "../../core/icons";
+import { pushNavHistory } from "../../core/nav";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { esc } from "../../core/utils";
@@ -24,7 +25,6 @@ import { closeNotifPanel } from "../notifications/notifications";
 import { setPresenceMedia } from "../presence/presence";
 import { computeAutoPauseTargets, selectActiveCandidate } from "./media-arbitration";
 import { mediaPageControl, mediaPageNow, mediaPageSeek, type MediaPageAction, type MediaPageNow, type MediaService } from "./media-client";
-import { setMediaSource } from "./music-view";
 import {
   formatTime,
   spotifyPageNow,
@@ -284,11 +284,11 @@ function setPolling(live: boolean): void {
   }
 }
 
-/** The sidebar card is a shortcut to the source's tab. */
+/** The sidebar card is a shortcut to the source's own app page. */
 function openCurrent(): void {
-  if (card) setMediaSource(card.source);
-  if (S.view === "music") return;
-  setView("music");
+  if (!card || S.view === card.source) return;
+  setView(card.source);
+  pushNavHistory({ view: card.source });
   render();
 }
 
@@ -462,15 +462,8 @@ function sourceIcon(source: MediaSource): "spotify" | "youtube-music" | "youtube
 function paint(): void {
   const live = Boolean(card?.live);
   const mini = document.getElementById("sb-mini");
-  // Hidden until something actually plays: the recently played list is the
-  // sidebar's priority. Settings can turn it off.
+  // Hidden until something actually plays. Settings can turn the card off.
   if (mini) mini.hidden = !card || !miniPlayerVisible();
-
-  const eq = document.getElementById("sb-eq");
-  if (eq) {
-    eq.classList.toggle("playing", live);
-    eq.classList.toggle("paused", Boolean(card) && !live);
-  }
   setPolling(live);
 
   const title = document.getElementById("sb-mini-title");

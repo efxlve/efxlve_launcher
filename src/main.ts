@@ -11,7 +11,8 @@ import "./styles/index.css";
 import { invoke } from "@tauri-apps/api/core";
 import { initSidebarLayout } from "./core/sidebar-layout";
 import { initWinbarDrag } from "./core/winbar-drag";
-import { applySidebarPageVisibility, discordPageVisible, overlayEnabled } from "./core/page-visibility";
+import { discordPageVisible, mediaSourceOfView, overlayEnabled } from "./core/page-visibility";
+import { paintPinnedApps } from "./core/apps";
 import { IS_LINUX } from "./core/platform";
 import { perfMark } from "./core/perf";
 import { applyCustomCss } from "./core/custom-css";
@@ -50,7 +51,7 @@ import { closeLibFilterPanel } from "./features/library/library-filters";
 import { closeHideAchievementsModal } from "./features/profile/hide-achievements";
 import { patchLibraryGridInPlace, positionColDropdownMenu, renderEpic, setupLibScrollObserver } from "./features/library/library-view";
 import { renderAccounts } from "./features/accounts/accounts-view";
-import { hideMediaPlayers, hydrateMusic, paintMediaSidebar, renderMusic } from "./features/music/music-view";
+import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/music-view";
 import { closeMediaSettings } from "./features/music/media-settings";
 import { initMiniPlayer } from "./features/music/mini-player";
 import { closeNotifPanel, renderNotificationPanel } from "./features/notifications/notifications";
@@ -64,6 +65,7 @@ import { renderSettings } from "./features/settings/settings-view";
 import { renderTipsPage } from "./features/tips/tips-view";
 import { renderNotesPage } from "./features/notes/notes-view";
 import { renderScreenshotsPage } from "./features/screenshots/screenshots-page";
+import { renderAppsPage } from "./features/apps/apps-view";
 import { closeManagePopup } from "./features/manage/manage-view";
 import { closeStorageManager } from "./features/storage/storage-view";
 import { embeddedStoreHeld, hideStore, paintStoreLoadingScreen } from "./features/store/store-view";
@@ -109,8 +111,7 @@ void invoke("hide_store_view").catch(() => undefined);
 initSidebarLayout();
 initWinbarDrag();
 initMiniPlayer();
-applySidebarPageVisibility();
-paintMediaSidebar();
+paintPinnedApps();
 // Windows reports a lost/restored connection; the chip follows it so the
 // launcher never claims "Online" while the cable is out.
 watchConnection(updateOfflineModeUi);
@@ -158,8 +159,9 @@ function render(): void {
   }
 
   // TV Mode is a full-screen shell state; a single place toggles its body class.
-    // The Spotify page is an embedded web player: it owns the whole content area.
-  document.body.classList.toggle("spotify-page", S.view === "music");
+  // A media app is an embedded web player: it owns the whole content area.
+  const mediaView = mediaSourceOfView(S.view) !== null;
+  document.body.classList.toggle("media-page", mediaView);
   // The Discord page is an embedded web client: it owns the whole content area.
   document.body.classList.toggle("discord-page", S.view === "discord");
   syncChristmasTheme();
@@ -170,7 +172,7 @@ function render(): void {
   // Same for the embedded media players, and this must run before the early
   // returns below: the store and patched-library branches would otherwise skip
   // it and leave the web player painted over the next page.
-  if (S.view !== "music") hideMediaPlayers();
+  if (!mediaView) hideMediaPlayers();
 
   // The Discord child is a full client renderer: it is destroyed on leave, not
   // kept warm. This must also run before the early returns below.
@@ -237,7 +239,8 @@ function render(): void {
     : S.view === "downloads" ? renderDownloads()
     : S.view === "profile" ? renderProfile()
     : S.view === "accounts" ? renderAccounts()
-    : S.view === "music" ? renderMusic()
+    : S.view === "apps" ? renderAppsPage()
+    : mediaView ? renderMusic()
     : S.view === "discord" ? renderDiscordPage()
     : S.view === "notes" ? renderNotesPage()
     : S.view === "screenshots" ? renderScreenshotsPage()
@@ -261,7 +264,7 @@ function render(): void {
       if (strip) strip.scrollLeft = libStripScroll;
     }
   }
-  if (S.view === "music" && pageReplaced) {
+  if (mediaView && pageReplaced) {
     hydrateMusic();
   }
   if (S.view === "discord" && pageReplaced) {

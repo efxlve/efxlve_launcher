@@ -1,0 +1,162 @@
+/* ==========================================================================
+   Apps: the shelf of destinations and the pin control that keeps one in the
+   sidebar. Cards use the shared card surface; the brand glyph is content, the
+   pin state is the only colour that changes.
+   ========================================================================== */
+
+.apps-page {
+  max-width: 1180px;
+}
+
+.apps-hint {
+  margin: 0 0 26px;
+  max-width: 62ch;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.apps-group {
+  margin-bottom: 30px;
+}
+
+.apps-group-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.apps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 10px;
+}
+
+.app-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  overflow: hidden;
+  contain: layout paint;
+  transition: border-color var(--ease), background-color var(--ease);
+}
+
+.app-card:hover {
+  border-color: var(--line-strong);
+}
+
+.app-card.is-pinned {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+}
+
+.app-card-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  transition: background-color var(--ease);
+}
+
+.app-card:hover .app-mark {
+  background: var(--surface-3);
+}
+
+.app-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-card-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-card-desc {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.app-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 38px;
+  margin-top: auto;
+  padding: 5px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.app-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.app-pin:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.app-pin.is-pinned {
+  color: var(--accent);
+}
+
+.app-pin svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.apps-empty {
+  margin-top: 12px;
+}
+
+@media (max-width: 620px) {
+  .apps-grid {
+    grid-template-columns: 1fr;
+  }
+}

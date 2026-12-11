@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeNavDrawer, pushNavEntry, type NavHistory } from "./nav-history";
+import { closeNavDrawer, pushNavEntry, replaceNavEntry, type NavHistory } from "./nav-history";
 
 describe("navigation history stack", () => {
   it("lands on the page under a closed game page", () => {
@@ -78,5 +78,32 @@ describe("navigation history stack", () => {
 
     expect(pushNavEntry(stack, { view: "store" })).toBeNull();
     expect(pushNavEntry(stack, { view: "store", appName: null })).toBeNull();
+  });
+
+  it("replaces a switched-off app with the shelf it came from", () => {
+    const stack: NavHistory = {
+      entries: [{ view: "library" }, { view: "spotify" }],
+      index: 1,
+    };
+
+    const replaced = replaceNavEntry(stack, { view: "apps" });
+
+    expect(replaced.entries).toEqual([
+      { view: "library" },
+      { view: "apps", appName: null, collectionId: null, settingsSection: null },
+    ]);
+    expect(replaced.index).toBe(1);
+  });
+
+  it("collapses the shelf when the replaced app was opened from it", () => {
+    const stack: NavHistory = {
+      entries: [{ view: "library" }, { view: "apps" }, { view: "spotify" }],
+      index: 2,
+    };
+
+    const replaced = replaceNavEntry(stack, { view: "apps" });
+
+    expect(replaced.entries).toEqual([{ view: "library" }, { view: "apps" }]);
+    expect(replaced.index).toBe(1);
   });
 });

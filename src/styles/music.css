@@ -11,8 +11,8 @@
   padding: 24px 8px 48px;
 }
 
-/* Embedded open.spotify.com page: edge-to-edge, no page scroll. */
-body.spotify-page #view {
+/* Embedded media app page: edge-to-edge, no page scroll. */
+body.media-page #view {
   padding: 0;
   overflow: hidden;
   scrollbar-gutter: auto;

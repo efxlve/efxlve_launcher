@@ -20,18 +20,21 @@ Direction: **Hydra / Heroic desktop layout** - fixed left sidebar, quiet cover g
 | sidebar    | window bar (drag region, 36px)          _ □ x|
 | 252px      +---------------------------------------------+
 | account    |                                             |
-| Store      |   #view (page content, max 1600px)          |
+| Stores     |   #view (page content, max 1600px)          |
 | Library    |                                             |
-| Friends    |                                             |
+| Downloads  |                                             |
+| Apps       |                                             |
 | Settings   |                                             |
 |  --------  |                                             |
-| games...   |                                             |
+| PINNED     |                                             |
+| [S] [YT]   |                                             |
 |  --------  |                                             |
-| Downloads  |                                             |
+| transport  |                                             |
+| Collapse   |                                             |
 +------------+---------------------------------------------+
 ```
 
-- `--sidebar-w: 252px`, `--winbar-h: 34px`. The sidebar has Store, Library, Friends and Settings in the primary list, Recently Played in the flexible middle, and Downloads pinned at the bottom. Account management stays on the account chip / Accounts page; there is no separate sidebar account-switcher panel. The embedded store webview is positioned from the live content box, not a hardcoded inset. The active sidebar row is a 2px left rule, not a filled pill.
+- `--sidebar-w: 252px`, `--winbar-h: 34px`. The sidebar lists places only (Stores, Library, Downloads, Apps, Settings). Apps the player pins appear as a compact icon strip under a `PINNED` label; the transport card and the collapse control sit at the bottom. The place that owns the open app stays active unless that app is pinned, in which case its own tile carries the marker. There is no recent-games list in the sidebar; recent and installed views live in the Library. Account management stays on the account chip / Accounts page. The embedded store webview is positioned from the live content box, not a hardcoded inset. The active sidebar row is a 2px left rule, not a filled pill; a pinned tile uses a 2px bottom rule because it is a square.
 - The page header owns exactly one control besides the back button, the title and the search field: the storefront tabs, visible only on the store view. Segmented pills, sliding gliders and drop shadows are not used there (see §4).
 - Pages use `.page` (padding 24px 32px) with an optional `.page-head` (title + actions on one line).
 - The game page replaces the view area (it is not a side drawer).
@@ -95,6 +98,7 @@ Defined once, reused everywhere:
 - **Support matrix** `.acc-details` - a native `<details>` inside a store card: nine feature rows (library, install, launch, achievements, playtime, cloud, store, screenshots) with a state word and a one-line note. Collapsed by default so the Accounts page stays a short list of cards; the Accounts page groups the cards under three captions (launcher-managed stores, client stores, coming soon).
 - **Settings details** `.settings-details` - a native `<details>` styled as a settings row: the summary shows the row title and a status chip, the body holds the fields. Used for keys that are set once (Integrations: Steam Web API key, SteamGridDB).
 - **Card** `.card` — surface-1, `--line` border, `--r-md`, 16px padding.
+- **Apps shelf** `.app-card` — one destination per card: a 46px brand tile marked with the app's own filled glyph, the name and a one-line description, then a footer with one pin action. The card opens the app; the pin is a separate button, never a nested button. A pinned card takes an accent border and its pin reads “Unpin”. The sidebar strip is the same icon (`core/apps.ts` is the only list), 19px on a 44px tile; it carries a 2px bottom rule when active and a small Discord unread or call badge in its corners.
 - **List row** `.row` — 48–56px, hover surface-2; the only list pattern (downloads, queue, updates, settings rows).
 - **Alphabet rail** `.lib-alpha` — a fixed 9px A–Z column on title sorts. Present buckets are buttons, empty ones stay disabled; it is not shown for year, rating or playtime sorts.
 - **Game-art backdrop** `#game-scene` — opt-in fixed layer holding the selected game's blurred wide art. With it on, the title bar and sidebar become 58% translucent with a 22px blur, and the game page loses its opaque layer; a theme's own scene yields to it. Off by default.

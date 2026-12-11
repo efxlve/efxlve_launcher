@@ -62,6 +62,24 @@ export function pushNavEntry(stack: NavHistory, item: NavHistoryItem): NavHistor
 }
 
 /**
+ * The stack after the screen at the cursor is replaced in place.
+ *
+ * Used when an app page is switched off under the reader: replacing keeps Back
+ * pointing at the page before the app instead of reopening a page that no
+ * longer exists.
+ */
+export function replaceNavEntry(stack: NavHistory, item: NavHistoryItem): NavHistory {
+  const next = normalized(item);
+  const entries = stack.entries.slice();
+  if (stack.index > 0 && sameNavEntry(entries[stack.index - 1], next)) {
+    entries.splice(stack.index, 1);
+    return { entries, index: stack.index - 1 };
+  }
+  entries[stack.index] = next;
+  return { entries, index: stack.index };
+}
+
+/**
  * The stack after the game page at the cursor closes.
  *
  * The drawer covers a page, so the cursor belongs on that page without a drawer,

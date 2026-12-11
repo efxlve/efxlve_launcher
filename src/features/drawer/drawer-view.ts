@@ -13,7 +13,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { isTauri, NO_DESC } from "../../core/constants";
 import { currentLanguage, t } from "../../i18n";
-import { modalRoot, syncSidebarGameActive } from "../../core/dom";
+import { modalRoot } from "../../core/dom";
 
 import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, patchLibraryCardDom, xboxStoreActions } from "../../core/game-view";
 import { achGameNotificationsEnabled } from "../../core/ach-game-prefs";
@@ -1684,7 +1684,6 @@ export function openEpicModal(
     void hydrateProtonDbChip(appName);
     void hydrateAntiCheatChip(appName);
   }
-  syncSidebarGameActive();
   updatePageHeader();
   updateGamepadHud(S.gamepadPolling);
   presenceSync();

@@ -49,15 +49,13 @@ function focusKeyOf(el: HTMLElement): string {
     if (input?.dataset.act) return `switch:${input.dataset.act}:${input.dataset.store || ""}`;
   }
   if (el.dataset.id) {
-    // The same game appears as a grid card, a list row and a sidebar entry;
-    // their keys must not collide or a repaint would jump between them.
-    const kind = el.classList.contains("sb-game")
-      ? "side"
-      : el.classList.contains("pcard")
-        ? "card"
-        : el.classList.contains("lrow")
-          ? "row"
-          : "id";
+    // The same game appears as a grid card and a list row; their keys must not
+    // collide or a repaint would jump between them.
+    const kind = el.classList.contains("pcard")
+      ? "card"
+      : el.classList.contains("lrow")
+        ? "row"
+        : "id";
     return `${kind}:${el.dataset.id}:${el.dataset.act || ""}`;
   }
   if (el.dataset.libItem) return `lib:${el.dataset.libItem}`;
@@ -237,7 +235,7 @@ export function getNavigableElements(): HTMLElement[] {
   // unreachable with a controller.
   const chromeSelector =
     "#couch-bar [data-gp-item], " +
-    ".sb-account, .sb-notif, .sb-item, .sb-game, #sb-toggle, " +
+    ".sb-account, .sb-notif, .sb-item, .sb-app, #sb-toggle, " +
     "#page-header button:not([disabled]), " +
     "#view button:not([disabled]), #view [role='button'], #view a[href], #view .switch, #view [data-act], " +
     "#view input:not([type='hidden']):not([disabled]), " +

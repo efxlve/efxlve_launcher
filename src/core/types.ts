@@ -6,7 +6,21 @@
  */
 
 /** Top-level application view/route. */
-export type View = "library" | "downloads" | "settings" | "profile" | "store" | "accounts" | "music" | "discord" | "notes" | "screenshots" | "tips";
+export type View =
+  | "library"
+  | "downloads"
+  | "settings"
+  | "profile"
+  | "store"
+  | "accounts"
+  | "apps"
+  | "spotify"
+  | "ytmusic"
+  | "youtube"
+  | "discord"
+  | "notes"
+  | "screenshots"
+  | "tips";
 
 /** Store or catalog provider source for a game. */
 export type GameSource = "epic" | "gog" | "steam" | "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "amazon" | "itch" | "custom";

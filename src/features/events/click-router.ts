@@ -71,7 +71,8 @@ import { answerRestorePreview, cancelRestorePreview } from "../cloud-backup/rest
 import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish-action";
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
-import { applySidebarPageVisibility, anyMediaPageVisible, discordPageVisible, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, youtubeMusicPageVisible, youtubePageVisible, type MediaSource } from "../../core/page-visibility";
+import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, youtubeMusicPageVisible, youtubePageVisible, type MediaSource } from "../../core/page-visibility";
+import { paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
 import {
@@ -79,6 +80,7 @@ import {
   closeGamePage,
   navGoBack,
   pushNavHistory,
+  replaceNavHistory,
   updateOfflineModeUi,
   updatePageHeader,
 } from "../../core/nav";
@@ -120,8 +122,8 @@ import { bootEpic } from "../auth/auth-actions";
 import { closeCollectionGallery, toggleCollectionGame, toggleCoverGame, updateColGamesListInPlace } from "../collections/collections-view";
 import { gameStatusOf, setGameStatus, type GameStatus } from "../library/game-status";
 import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-games";
-import { setMediaSource, paintMediaSidebar, stopMediaService } from "../music/music-view";
-import { closeMediaSettings, moveMediaService, openMediaSettings, toggleMediaService } from "../music/media-settings";
+import { stopMediaService } from "../music/music-view";
+import { closeMediaSettings, openMediaSettings, toggleMediaService } from "../music/media-settings";
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
@@ -238,6 +240,29 @@ function openBattleNetAccountPage(): void {
   void invoke("destroy_store_view")
     .catch(() => {})
     .then(() => openStoreUrl(BATTLENET_ACCOUNT_URL, "store"));
+}
+
+/**
+ * A page switched off in Settings must not stay on screen. Media pages fall
+ * back to the app shelf; the other app pages do the same.
+ */
+function leaveDisabledPage(): void {
+  const media = mediaSourceOfView(S.view);
+  if (media && !mediaPageVisible(media)) {
+    setView("apps");
+    replaceNavHistory({ view: "apps" });
+    return;
+  }
+  if (S.view === "discord" && !discordPageVisible()) {
+    setView("apps");
+    replaceNavHistory({ view: "apps" });
+  } else if (S.view === "notes" && !notesSidebarVisible()) {
+    setView("apps");
+    replaceNavHistory({ view: "apps" });
+  } else if (S.view === "screenshots" && !screenshotsSidebarVisible()) {
+    setView("apps");
+    replaceNavHistory({ view: "apps" });
+  }
 }
 
 document.addEventListener("click", (e) => {
@@ -1769,49 +1794,48 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-mini-player") {
     localStorage.setItem(SHOW_MINI_PLAYER_KEY, String(!miniPlayerVisible()));
     render();
-  } else if (act === "media-tab" && t.dataset.media) {
-    setMediaSource(t.dataset.media as MediaSource);
   } else if (act === "open-media-settings") {
     openMediaSettings();
   } else if (act === "media-settings-close") {
     closeMediaSettings();
   } else if (act === "media-settings-toggle" && t.dataset.media) {
     toggleMediaService(t.dataset.media as MediaSource, (t as HTMLInputElement).checked);
-  } else if (act === "media-settings-move" && t.dataset.media) {
-    moveMediaService(t.dataset.media as MediaSource, Number(t.dataset.dir) < 0 ? -1 : 1);
+  } else if (act === "toggle-app-pin" && t.dataset.app) {
+    toggleAppPin(t.dataset.app as AppId);
+    paintPinnedApps();
+    render();
   } else if (act === "toggle-spotify-page") {
     localStorage.setItem(SHOW_SPOTIFY_KEY, String(!spotifyPageVisible()));
     if (!spotifyPageVisible()) stopMediaService("spotify");
-    applySidebarPageVisibility();
-    paintMediaSidebar();
-    // A hidden page must not stay on screen.
-    if (!anyMediaPageVisible() && S.view === "music") setView("library");
+    leaveDisabledPage();
+    paintPinnedApps();
     render();
   } else if (act === "toggle-ytmusic-page") {
     localStorage.setItem(SHOW_YTMUSIC_KEY, String(!youtubeMusicPageVisible()));
     if (!youtubeMusicPageVisible()) stopMediaService("ytmusic");
-    applySidebarPageVisibility();
-    paintMediaSidebar();
-    if (!anyMediaPageVisible() && S.view === "music") setView("library");
+    leaveDisabledPage();
+    paintPinnedApps();
     render();
   } else if (act === "toggle-youtube-page") {
     localStorage.setItem(SHOW_YOUTUBE_KEY, String(!youtubePageVisible()));
     if (!youtubePageVisible()) stopMediaService("youtube");
-    applySidebarPageVisibility();
-    paintMediaSidebar();
-    if (!anyMediaPageVisible() && S.view === "music") setView("library");
+    leaveDisabledPage();
+    paintPinnedApps();
     render();
   } else if (act === "toggle-discord-page") {
     localStorage.setItem(SHOW_DISCORD_KEY, String(!discordPageVisible()));
-    applySidebarPageVisibility();
+    leaveDisabledPage();
+    paintPinnedApps();
     render();
   } else if (act === "toggle-notes-sidebar") {
     localStorage.setItem(SHOW_NOTES_SIDEBAR_KEY, String(!notesSidebarVisible()));
-    applySidebarPageVisibility();
+    leaveDisabledPage();
+    paintPinnedApps();
     render();
   } else if (act === "toggle-screenshots-sidebar") {
     localStorage.setItem(SHOW_SCREENSHOTS_SIDEBAR_KEY, String(!screenshotsSidebarVisible()));
-    applySidebarPageVisibility();
+    leaveDisabledPage();
+    paintPinnedApps();
     render();
   } else if (act === "toggle-store-visible") {
     const id = t.dataset.store;

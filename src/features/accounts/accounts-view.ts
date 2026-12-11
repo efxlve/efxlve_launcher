@@ -16,6 +16,7 @@ import { esc } from "../../core/utils";
 import { localizeMessage, t } from "../../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
+import { discordPageVisible, spotifyPageVisible } from "../../core/page-visibility";
 import { amazonDownloadActive } from "../auth/amazon-auth-actions";
 import { itchDownloadActive } from "../auth/itch-auth-actions";
 import { storeLogo } from "../store/store-logos";
@@ -209,7 +210,7 @@ function spotifyCard(): string {
           <div class="acc-store-name">Spotify</div>
           <div class="row-meta">${t("accounts.spotifyDesc")}</div>
         </div>
-        <button class="btn ghost small" data-view="music">${icon("music", 14)} ${t("accounts.openMusic")}</button>
+        ${spotifyPageVisible() ? `<button class="btn ghost small" data-view="spotify">${icon("spotify", 14)} ${t("accounts.openMusic")}</button>` : ""}
       </div>
     </section>`;
 }
@@ -245,7 +246,7 @@ function discordCard(): string {
           <div class="row-meta">${name ? esc(name) : t("accounts.discordDesc")}</div>
         </div>
         <span class="chip ${ready ? "ok" : ""}">${ready ? t("settings.connected") : t("accounts.discordIdle")}</span>
-        <button class="btn ghost small" data-view="discord">${icon("discord", 14)} ${t("accounts.openDiscord")}</button>
+        ${discordPageVisible() ? `<button class="btn ghost small" data-view="discord">${icon("discord", 14)} ${t("accounts.openDiscord")}</button>` : ""}
       </div>
     </section>`;
 }
