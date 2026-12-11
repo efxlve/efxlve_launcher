@@ -80,23 +80,41 @@ pub fn is_open(app: &AppHandle) -> bool {
 }
 
 /// Opens (or navigates) the floating PiP window for a YouTube / YT Music video.
+///
+/// Window creation is blocking on Windows. The command returns immediately and
+/// the builder runs on a worker thread, so the launcher event loop can service
+/// the new window while it is created.
 #[tauri::command]
-pub async fn youtube_pip_open(
+pub fn youtube_pip_open(
     app: AppHandle,
     service: String,
     video_id: String,
     position_ms: Option<u64>,
 ) -> Result<(), String> {
-    open_pip(app, service, video_id, position_ms).await
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = open_pip(app, service, video_id, position_ms).await {
+            eprintln!("[youtube-pip] {error}");
+        }
+    });
+    Ok(())
 }
 
 /// Opens the PiP for the Player page's current video (Player header / overlay button).
 #[tauri::command]
-pub async fn youtube_pip_current(app: AppHandle, service: String) -> Result<(), String> {
-    let (video_id, position_ms, service) =
-        crate::youtube_host::media_url_and_position(&app, &service)
-            .ok_or_else(|| "no_media_video".to_string())?;
-    open_pip(app, service, video_id, Some(position_ms)).await
+pub fn youtube_pip_current(app: AppHandle, service: String) -> Result<(), String> {
+    tauri::async_runtime::spawn(async move {
+        let result = async {
+            let (video_id, position_ms, service) =
+                crate::youtube_host::media_url_and_position(&app, &service)
+                    .ok_or_else(|| "no_media_video".to_string())?;
+            open_pip(app, service, video_id, Some(position_ms)).await
+        }
+        .await;
+        if let Err(error) = result {
+            eprintln!("[youtube-pip] {error}");
+        }
+    });
+    Ok(())
 }
 
 /// Closes the PiP window from the chrome bar or Escape key.

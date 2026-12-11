@@ -135,6 +135,13 @@
         const current = new URL(location.href).searchParams.get("v");
         if (current) return current;
       } catch {}
+      const player = document.querySelector("#movie_player");
+      if (player && typeof player.getVideoData === "function") {
+        try {
+          const id = player.getVideoData()?.video_id;
+          if (id) return id;
+        } catch {}
+      }
       const link = document.querySelector(
         'ytmusic-player-bar a[href*="watch?v="], .ytp-title-link[href*="watch?v="]',
       );
