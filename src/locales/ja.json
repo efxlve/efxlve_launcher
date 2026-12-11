@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "ランチャーはセッションをローカルに保存します。",
   "itch.emptyHint": "購入済みおよび取得済みのゲームがここに表示されます。無料ゲームと開発者によるアップロードは所有キーライブラリには含まれません。",
   "itch.lockedWhileDownloading": "アカウントを切り替える前に、実行中のitch.ioダウンロードが完了するまで待ってください。",
-  "itch.removeAccountBody": "{name}をランチャーから削除し、保存されたitch.ioセッションを忘れます。インストール済みのゲームはディスクに残ります。"
+  "itch.removeAccountBody": "{name}をランチャーから削除し、保存されたitch.ioセッションを忘れます。インストール済みのゲームはディスクに残ります。",
+  "music.pip": "PiP",
+  "music.pipReturn": "プレーヤーに戻る",
+  "music.seek": "シーク",
+  "music.like": "高評価",
+  "music.speed": "再生速度",
+  "overlay.sectionSubscriptions": "登録チャンネル",
+  "overlay.sectionHistory": "履歴",
+  "task.job.youtube_pip": "YouTube PiP ウィンドウ"
 }

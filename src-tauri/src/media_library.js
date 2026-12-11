@@ -52,25 +52,31 @@
     return (cfg && cfg.data_) || {};
   };
 
-  /** SAPISIDHASH for signed-in InnerTube calls; the page's JS needs the same. */
-  let authCache = { at: 0, value: "" };
+  /** SAPISIDHASH for signed-in InnerTube calls; invalidates on cookie change. */
+  let authCache = { at: 0, cookie: "", value: "" };
   const authorization = async () => {
     const now = Date.now();
-    if (authCache.value && now - authCache.at < 60_000) return authCache.value;
     try {
       const match = document.cookie.match(
         /(?:^|;\s*)(?:__Secure-3PAPISID|SAPISID)=([^;]+)/,
       );
-      if (!match) return "";
+      if (!match) {
+        authCache = { at: 0, cookie: "", value: "" };
+        return "";
+      }
+      const rawCookie = match[1];
+      if (authCache.value && authCache.cookie === rawCookie && now - authCache.at < 60_000) {
+        return authCache.value;
+      }
       const stamp = Math.floor(now / 1000);
       const payload = new TextEncoder().encode(
-        `${stamp} ${decodeURIComponent(match[1])} ${location.origin}`,
+        `${stamp} ${decodeURIComponent(rawCookie)} ${location.origin}`,
       );
       const digest = await crypto.subtle.digest("SHA-1", payload);
       const hash = [...new Uint8Array(digest)]
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("");
-      authCache = { at: now, value: `SAPISIDHASH ${stamp}_${hash}` };
+      authCache = { at: now, cookie: rawCookie, value: `SAPISIDHASH ${stamp}_${hash}` };
       return authCache.value;
     } catch {
       return "";
@@ -411,16 +417,61 @@
     );
   };
 
+  // Serialize bridge answers so two concurrent requests never cancel each
+  // other's intercepted navigation, and cap payload size so no WebView URL
+  // parser truncates the query string.
+  const MAX_ENCODED_BYTES = 24_000;
+  const responseQueue = [];
+  let flushingQueue = false;
+
+  const trimPayload = (payload) => {
+    let encoded = encodeURIComponent(JSON.stringify(payload));
+    if (encoded.length <= MAX_ENCODED_BYTES || !Array.isArray(payload.items)) {
+      return encoded;
+    }
+    let count = payload.items.length;
+    while (count > 1 && encoded.length > MAX_ENCODED_BYTES) {
+      count = Math.max(1, Math.floor(count * 0.75));
+      encoded = encodeURIComponent(
+        JSON.stringify({ ...payload, items: payload.items.slice(0, count) }),
+      );
+    }
+    return encoded;
+  };
+
+  const flushResponses = () => {
+    if (flushingQueue) return;
+    flushingQueue = true;
+    const step = () => {
+      const next = responseQueue.shift();
+      if (!next) {
+        flushingQueue = false;
+        window.setTimeout(() => {
+          if (!flushingQueue && responseQueue.length === 0) {
+            window.__efxlveMediaLeaving = false;
+          }
+        }, 600);
+        return;
+      }
+      // `youtube_host.rs` cancels this navigation and reads the payload. The
+      // document never leaves the page and the current video keeps playing.
+      window.__efxlveMediaLeaving = true;
+      location.href =
+        "https://efxlve.local/media-result?id=" +
+        next.id +
+        "&data=" +
+        next.encoded +
+        "&t=" +
+        Date.now();
+      window.setTimeout(step, 90);
+    };
+    step();
+  };
+
   const respond = (id, payload) => {
-    const data = encodeURIComponent(JSON.stringify(payload));
-    // `youtube_host.rs` cancels this navigation and reads the payload. The
-    // document never leaves the page and the current video keeps playing.
-    window.__efxlveMediaLeaving = true;
-    location.href =
-      "https://efxlve.local/media-result?id=" + id + "&data=" + data + "&t=" + Date.now();
-    window.setTimeout(() => {
-      window.__efxlveMediaLeaving = false;
-    }, 1500);
+    responseQueue.push({ id, encoded: trimPayload(payload) });
+    flushResponses();
+    window.setTimeout(() => pending.delete(id), 25_000);
   };
 
   window.__efxlveMediaRequest = (id, kind, arg) => {
@@ -439,7 +490,8 @@
           } else {
             const [general, lists] = await Promise.all([
               innertube("search", { query }),
-              innertube("search", { query, params: "EgIQAw%3D%3D" }).catch(() => ({})),
+              // JSON POST expects raw base64 (`EgIQAw==`), not URL-encoded.
+              innertube("search", { query, params: "EgIQAw==" }).catch(() => ({})),
             ]);
             const first = collect(general);
             const second = collect(lists);
@@ -475,13 +527,13 @@
         respond(id, {
           items: result.items,
           notice: result.notice,
-          signedIn: config().LOGGED_IN !== false,
+          signedIn: Boolean(config().LOGGED_IN),
         });
       } catch (error) {
         const message = String((error && error.message) || error);
         respond(id, {
           error: message,
-          signedIn: message === "Sign in required" ? false : config().LOGGED_IN !== false,
+          signedIn: message === "Sign in required" ? false : Boolean(config().LOGGED_IN),
         });
       }
     })();

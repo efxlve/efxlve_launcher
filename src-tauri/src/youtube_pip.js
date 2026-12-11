@@ -1,8 +1,10 @@
-// Injected into the small always-on-top YouTube PiP window.
+// Injected into the child webview of the floating YouTube / YouTube Music PiP window.
 //
-// YouTube's own chrome is hidden with CSS; a slim bar carries close and
-// "back to Player". Both actions use the same fake `efxlve.local` navigation
-// as the overlay bridge, and the host turns them into window/navigation calls.
+// The window chrome (drag strip, corner cycle, click-through, return to Player,
+// close) lives in `pip.html`. This script strips YouTube and YouTube Music page
+// chrome so the video or album artwork fills the frame, keeps the URL fragment
+// `#efxlve=...` updated with the live video id and playback second for a clean
+// return hand-off, and notifies the host bar when the track title changes.
 (() => {
   if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
   if (window.__efxlvePipBooted) {
@@ -12,6 +14,10 @@
   window.__efxlvePipBooted = true;
 
   let leaving = false;
+  let observerAttached = false;
+  let lastFragment = "";
+  let lastSentMeta = "";
+
   window.addEventListener(
     "beforeunload",
     (event) => {
@@ -28,7 +34,7 @@
   const fake = (path, params) => {
     leaving = true;
     const query = new URLSearchParams(params).toString();
-    location.href = "https://efxlve.local/" + path + "?" + query;
+    location.href = "https://efxlve.local/" + path + (query ? "?" + query : "");
     window.setTimeout(() => {
       leaving = false;
     }, 1500);
@@ -36,122 +42,178 @@
 
   const close = () => fake("pip-close", {});
 
-  const backToPlayer = () => {
-    const video = document.querySelector("video");
-    const time =
-      video && Number.isFinite(video.currentTime) ? Math.floor(video.currentTime) : 0;
-    fake("pip-return", {
-      url: location.href.split("#")[0],
-      t: String(time),
-      service: service(),
-    });
-  };
-
   const css = document.createElement("style");
   css.id = "efxlve-pip-style";
   css.textContent = `
-    html, body { overflow: hidden !important; background: #000 !important; }
+    html, body {
+      overflow: hidden !important;
+      background: #000 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    /* YouTube desktop watch chrome */
     ytd-masthead, #masthead-container, #secondary, #comments, #related,
     ytd-watch-metadata, #below, #chat, ytd-live-chat-frame, #panels,
     ytd-watch-next-secondary-results-renderer, ytd-merch-shelf-renderer,
     ytd-engagement-panel-section-list-renderer, .ytp-chrome-top,
     .ytp-gradient-top, .ytp-pause-overlay, .ytp-ad-overlay-slot,
-    .ytp-fullscreen-grid, .ytp-endscreen-content, .ytp-ce-element {
+    .ytp-fullscreen-grid, .ytp-endscreen-content, .ytp-ce-element,
+    /* YouTube Music chrome */
+    ytmusic-nav-bar, ytmusic-player-bar, ytmusic-guide-renderer,
+    #guide-wrapper, #mini-guide, #side-panel, .side-panel,
+    ytmusic-player-page #av-id, ytmusic-player-page #player-page-header,
+    .top-row-buttons {
       display: none !important;
     }
-    #columns, #primary, #primary-inner, ytd-watch-flexy {
+    #columns, #primary, #primary-inner, ytd-watch-flexy,
+    ytmusic-app, ytmusic-app-layout, ytmusic-player-page,
+    ytmusic-player-page #main-panel, ytmusic-player-page .content,
+    ytmusic-player-page #player, ytmusic-player {
       margin: 0 !important;
       padding: 0 !important;
       max-width: none !important;
-      width: 100% !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      inset: 0 !important;
+      background: #000 !important;
     }
     #movie_player, .html5-video-player {
       position: fixed !important;
       inset: 0 !important;
       width: 100vw !important;
       height: 100vh !important;
+      z-index: 10 !important;
     }
-    #movie_player video {
+    #movie_player video, #song-video video {
       width: 100% !important;
       height: 100% !important;
       object-fit: contain !important;
     }
-    #efxlve-pip-bar {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 34px;
-      z-index: 2147483647;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 0 8px;
-      background: linear-gradient(180deg, rgba(0,0,0,0.88), rgba(0,0,0,0.25));
-      color: #fff;
-      font: 12px/1.2 system-ui, sans-serif;
-      -webkit-app-region: drag;
-      pointer-events: auto;
+    /* Audio-only YouTube Music tracks display cover art when video is absent */
+    #song-image {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: #000 !important;
     }
-    #efxlve-pip-bar button {
-      -webkit-app-region: no-drag;
-      border: 0;
-      border-radius: 7px;
-      padding: 5px 9px;
-      background: rgba(255,255,255,0.14);
-      color: #fff;
-      font: inherit;
-      cursor: pointer;
-    }
-    #efxlve-pip-bar button:hover { background: rgba(255,255,255,0.24); }
-    #efxlve-pip-bar .efx-pip-close { background: rgba(239,68,68,0.75); }
-    #efxlve-pip-bar .efx-pip-label {
-      opacity: 0.7;
-      font-size: 11px;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      -webkit-app-region: drag;
+    #song-image img {
+      max-width: 100% !important;
+      max-height: 100% !important;
+      object-fit: contain !important;
     }
   `;
 
-  const mount = () => {
-    const host = document.body;
-    if (!host) return;
-    if (!document.getElementById("efxlve-pip-style")) {
-      (document.head || document.documentElement).appendChild(css);
+  const currentVideoId = () => {
+    try {
+      const fromQuery = new URL(location.href).searchParams.get("v");
+      if (fromQuery) return fromQuery;
+    } catch {
+      /* ignore */
     }
-    if (document.getElementById("efxlve-pip-bar")) return;
-    const bar = document.createElement("div");
-    bar.id = "efxlve-pip-bar";
-    const back = document.createElement("button");
-    back.type = "button";
-    back.className = "efx-pip-back";
-    back.textContent = "← Player";
-    const label = document.createElement("span");
-    label.className = "efx-pip-label";
-    label.textContent = "PiP";
-    const closeButton = document.createElement("button");
-    closeButton.type = "button";
-    closeButton.className = "efx-pip-close";
-    closeButton.textContent = "×";
-    back.addEventListener("click", backToPlayer);
-    closeButton.addEventListener("click", close);
-    bar.append(back, label, closeButton);
-    host.appendChild(bar);
+    const player = document.getElementById("movie_player");
+    try {
+      const data = player && typeof player.getVideoData === "function" ? player.getVideoData() : null;
+      if (data && data.video_id) return String(data.video_id);
+    } catch {
+      /* ignore */
+    }
+    return "";
+  };
+
+  const currentTitle = () => {
+    const metaTitle = navigator.mediaSession?.metadata?.title;
+    if (metaTitle && metaTitle.trim()) return metaTitle.trim();
+    const player = document.getElementById("movie_player");
+    try {
+      const data = player && typeof player.getVideoData === "function" ? player.getVideoData() : null;
+      if (data && data.title) return String(data.title).trim();
+    } catch {
+      /* ignore */
+    }
+    return (document.title || "")
+      .replace(/\s*-\s*YouTube(\s+Music)?\s*$/i, "")
+      .trim();
+  };
+
+  const publishState = () => {
+    const video = document.querySelector("video");
+    const posMs =
+      video && Number.isFinite(video.currentTime) && video.currentTime > 0
+        ? Math.floor(video.currentTime * 1000)
+        : 0;
+    const svc = service();
+    const title = currentTitle();
+    const videoId = currentVideoId();
+    const payload = JSON.stringify({
+      service: svc,
+      videoId,
+      positionMs: posMs,
+      title,
+    });
+    const nextHash = "#efxlve=" + encodeURIComponent(payload);
+    if (nextHash !== lastFragment) {
+      lastFragment = nextHash;
+      try {
+        history.replaceState(history.state, "", location.pathname + location.search + nextHash);
+      } catch {
+        /* ignore cross-origin history edge cases */
+      }
+    }
+    const metaKey = svc + "|" + title;
+    if (title && metaKey !== lastSentMeta) {
+      lastSentMeta = metaKey;
+      fake("pip-meta", { service: svc, title: title.slice(0, 140) });
+    }
+  };
+
+  const kickAutoplay = () => {
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const video = document.querySelector("video");
+      if (video) {
+        if (video.paused) void video.play().catch(() => undefined);
+        if (!video.paused) window.clearInterval(timer);
+      }
+      tries += 1;
+      if (tries > 12) window.clearInterval(timer);
+    }, 700);
+  };
+
+  const mount = () => {
+    const head = document.head || document.documentElement;
+    if (head && !document.getElementById("efxlve-pip-style")) {
+      head.appendChild(css);
+    }
+    if (!observerAttached && document.body) {
+      observerAttached = true;
+      new MutationObserver(() => {
+        if (!document.getElementById("efxlve-pip-style")) {
+          (document.head || document.documentElement)?.appendChild(css);
+        }
+      }).observe(document.body, { childList: true });
+    }
+    publishState();
   };
 
   document.addEventListener("DOMContentLoaded", mount);
-  document.addEventListener("yt-navigate-finish", mount);
+  document.addEventListener("yt-navigate-finish", () => {
+    mount();
+    kickAutoplay();
+  });
+  document.addEventListener("pause", publishState, true);
+  document.addEventListener("seeked", publishState, true);
+  document.addEventListener("loadedmetadata", publishState, true);
+
   window.__efxlvePipMount = mount;
   mount();
   window.setTimeout(mount, 1000);
   window.setTimeout(mount, 4000);
-  if (document.body) {
-    new MutationObserver(() => {
-      window.__efxlvePipMount?.();
-    }).observe(document.body, { childList: true });
-  }
+  window.setInterval(publishState, 1000);
+  kickAutoplay();
 
   window.addEventListener(
     "keydown",
@@ -163,16 +225,4 @@
     },
     true,
   );
-
-  // The page was opened from a user click, but autoplay can still start paused.
-  let tries = 0;
-  const autoplay = window.setInterval(() => {
-    const video = document.querySelector("video");
-    if (video) {
-      if (video.paused) void video.play().catch(() => undefined);
-      if (!video.paused) window.clearInterval(autoplay);
-    }
-    tries += 1;
-    if (tries > 12) window.clearInterval(autoplay);
-  }, 700);
 })();

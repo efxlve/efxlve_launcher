@@ -24,6 +24,9 @@
   let lastRaw = "";
   let lastPublishAt = 0;
   let lastQuality = "";
+  let isParkedQuality = false;
+  let lastPlayingAt = 0;
+  let lastUserInteractAt = 0;
 
   const visible = (el) => Boolean(el && el.getClientRects().length);
 
@@ -156,7 +159,7 @@
       album: meta.album || "",
       art: meta.art || "",
       playing: Boolean(
-        video && !video.paused && !video.ended && !video.muted && video.readyState > 1,
+        video && !video.paused && !video.ended && video.readyState > 1,
       ),
       positionMs: video ? Math.max(0, Math.round(video.currentTime * 1000)) : 0,
       durationMs: duration,
@@ -190,23 +193,43 @@
   };
 
   // --- "Are you still watching?" -------------------------------------------
-  // A long game session pauses the video behind the panel. Only the two known
-  // confirmation components are answered, and only while a video is playing.
+  // A long game session pauses the video behind the panel and opens a single-
+  // button confirmation dialog (`ytmusic-you-there-renderer` or a cancel-less
+  // `yt-confirm-dialog-renderer`). Never click generic confirmation dialogs
+  // (delete playlist, unsubscribe, sign out), which carry a visible cancel
+  // button or open right after a user click.
   const answered = new WeakSet();
 
   const answerIdlePrompt = () => {
     const video = mainVideo();
-    if (!video || video.paused) return;
-    const dialog = deepOne(
-      "yt-confirm-dialog-renderer, ytmusic-you-there-renderer",
-    );
-    if (!dialog || answered.has(dialog) || !visible(dialog)) return;
+    if (!video) return;
+    const now = Date.now();
+    if (!video.paused && !video.ended) {
+      lastPlayingAt = now;
+      return;
+    }
+    // Only auto-resume when playback stopped recently without a user gesture.
+    if (now - lastPlayingAt > 15_000 || now - lastUserInteractAt < 4_000) return;
+
+    const musicPrompt = deepOne("ytmusic-you-there-renderer");
+    let dialog = visible(musicPrompt) ? musicPrompt : null;
+    if (!dialog) {
+      const candidate = deepOne("yt-confirm-dialog-renderer");
+      if (candidate && visible(candidate)) {
+        const cancelBtn = candidate.querySelector("#cancel-button");
+        // Destructive dialogs (delete, unsubscribe, sign out) always show a
+        // cancel button; the idle "Continue watching?" prompt hides it.
+        if (!visible(cancelBtn)) dialog = candidate;
+      }
+    }
+    if (!dialog || answered.has(dialog)) return;
     const button = dialog.querySelector(
       "#confirm-button button, #confirm-button, yt-button-shape button, button",
     );
-    if (!button) return;
+    if (!button || !visible(button)) return;
     answered.add(dialog);
     button.click();
+    window.setTimeout(() => publish(true), 250);
   };
 
   // --- Transport --------------------------------------------------------------
@@ -277,15 +300,33 @@
       case "seek":
         seekRatio(value);
         break;
-      case "volume":
+      case "volume": {
+        const pct = Math.round(clamp(value, 0, 100));
+        const player = deepOne("#movie_player");
+        if (player && typeof player.setVolume === "function") {
+          try {
+            player.setVolume(pct);
+            if (pct > 0 && typeof player.unMute === "function") player.unMute();
+          } catch {}
+        }
         if (video) {
-          video.volume = clamp(value / 100, 0, 1);
+          video.volume = pct / 100;
           if (video.volume > 0) video.muted = false;
         }
         break;
-      case "mute":
-        if (video) video.muted = !video.muted;
+      }
+      case "mute": {
+        const player = deepOne("#movie_player");
+        const nextMuted = video ? !video.muted : true;
+        if (player) {
+          try {
+            if (nextMuted && typeof player.mute === "function") player.mute();
+            else if (!nextMuted && typeof player.unMute === "function") player.unMute();
+          } catch {}
+        }
+        if (video) video.muted = nextMuted;
         break;
+      }
       case "rate":
         if (video) video.playbackRate = clamp(value, 0.25, 2);
         break;
@@ -320,20 +361,37 @@
     if (!player) return;
     try {
       if (parked) {
-        lastQuality =
-          typeof player.getPlaybackQuality === "function"
-            ? player.getPlaybackQuality() || ""
-            : "";
+        // Do not overwrite `lastQuality` on a repeated park call, or the
+        // player would remember "tiny" and stay locked at 144p on return.
+        if (!isParkedQuality) {
+          const current =
+            typeof player.getPlaybackQuality === "function"
+              ? player.getPlaybackQuality() || ""
+              : "";
+          if (current && current !== "tiny" && current !== "small") {
+            lastQuality = current;
+          } else {
+            lastQuality = "";
+          }
+          isParkedQuality = true;
+        }
         if (typeof player.setPlaybackQualityRange === "function") {
           player.setPlaybackQualityRange("tiny", "small");
         }
-      } else if (typeof player.setPlaybackQuality === "function") {
-        // Restore a manual choice; "auto" (and an unknown value) reopens the
-        // range instead.
-        if (lastQuality && lastQuality !== "auto") {
-          player.setPlaybackQuality(lastQuality);
-        } else if (typeof player.setPlaybackQualityRange === "function") {
-          player.setPlaybackQualityRange("tiny", "highres");
+      } else {
+        if (!isParkedQuality) return;
+        isParkedQuality = false;
+        const restore = lastQuality;
+        lastQuality = "";
+        if (typeof player.setPlaybackQualityRange === "function") {
+          if (restore && restore !== "auto") {
+            player.setPlaybackQualityRange(restore, restore);
+          } else {
+            player.setPlaybackQualityRange("tiny", "highres");
+          }
+        }
+        if (restore && restore !== "auto" && typeof player.setPlaybackQuality === "function") {
+          player.setPlaybackQuality(restore);
         }
       }
     } catch {
@@ -347,12 +405,17 @@
     answerIdlePrompt();
     const now = Date.now();
     const video = mainVideo();
-    const playing = Boolean(video && !video.paused && !video.ended && !video.muted);
+    const playing = Boolean(video && !video.paused && !video.ended);
     if (!playing && now - lastPublishAt < 3000) return;
     publish(false);
   };
 
   const boot = () => {
+    const markInteract = () => {
+      lastUserInteractAt = Date.now();
+    };
+    document.addEventListener("pointerdown", markInteract, true);
+    document.addEventListener("keydown", markInteract, true);
     // Media events do not bubble, but they still reach a capture listener on
     // the document; they make the launcher react to a press within a frame.
     for (const event of [

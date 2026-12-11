@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "يحفظ المشغّل الجلسة محليًا.",
   "itch.emptyHint": "تظهر الألعاب المشتراة والمطالب بها هنا. الألعاب المجانية ورفعات المطوّرين ليست جزءًا من مكتبة المفاتيح المملوكة.",
   "itch.lockedWhileDownloading": "انتظر انتهاء تنزيل itch.io النشط قبل تغيير الحساب.",
-  "itch.removeAccountBody": "سيؤدي هذا إلى إزالة {name} من المشغّل ونسيان جلسة itch.io المحفوظة. تبقى الألعاب المثبتة على القرص."
+  "itch.removeAccountBody": "سيؤدي هذا إلى إزالة {name} من المشغّل ونسيان جلسة itch.io المحفوظة. تبقى الألعاب المثبتة على القرص.",
+  "music.pip": "PiP",
+  "music.pipReturn": "العودة إلى المشغّل",
+  "music.seek": "تقديم أو إرجاع",
+  "music.like": "إعجاب",
+  "music.speed": "سرعة التشغيل",
+  "overlay.sectionSubscriptions": "الاشتراكات",
+  "overlay.sectionHistory": "السجل",
+  "task.job.youtube_pip": "نافذة YouTube PiP"
 }

@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "Лаунчер хранит сеанс локально.",
   "itch.emptyHint": "Купленные и полученные игры появляются здесь. Бесплатные игры и загрузки разработчиков не входят в библиотеку собственных ключей.",
   "itch.lockedWhileDownloading": "Дождитесь завершения активной загрузки itch.io, прежде чем менять аккаунт.",
-  "itch.removeAccountBody": "{name} будет удалён из лаунчера, а сохранённый сеанс itch.io забыт. Установленные игры останутся на диске."
+  "itch.removeAccountBody": "{name} будет удалён из лаунчера, а сохранённый сеанс itch.io забыт. Установленные игры останутся на диске.",
+  "music.pip": "PiP",
+  "music.pipReturn": "Вернуться в плеер",
+  "music.seek": "Перемотка",
+  "music.like": "Нравится",
+  "music.speed": "Скорость воспроизведения",
+  "overlay.sectionSubscriptions": "Подписки",
+  "overlay.sectionHistory": "История",
+  "task.job.youtube_pip": "Окно PiP YouTube"
 }

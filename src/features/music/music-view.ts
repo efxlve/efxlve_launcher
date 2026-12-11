@@ -50,6 +50,8 @@ let engineBusy = false;
 let pollTimer: number | null = null;
 /** The source whose child webview is on screen right now. */
 let playerVisible: MediaSource | null = null;
+/** Last applied `source|x|y|width|height` sent to Rust, to avoid redundant show IPCs. */
+let lastAppliedBounds = "";
 /**
  * The tab the user picked in this visit. Cleared on leaving the page, so the
  * next visit starts on the first enabled service in the saved order.
@@ -70,6 +72,7 @@ export function setMediaSource(next: MediaSource): void {
     return;
   }
   currentSource = next;
+  lastAppliedBounds = "";
   if (playerVisible) hideSource(playerVisible);
   playerVisible = null;
   document.querySelector<HTMLElement>(".music")?.setAttribute("data-media", next);
@@ -94,7 +97,10 @@ export function refreshMediaShell(reset = false): void {
  * off-screen and would otherwise keep making sound with no tab left to reach.
  */
 export function stopMediaService(source: MediaSource): void {
-  if (playerVisible === source) playerVisible = null;
+  if (playerVisible === source) {
+    playerVisible = null;
+    lastAppliedBounds = "";
+  }
   if (currentSource === source) currentSource = null;
   if (source === "spotify") {
     void invoke("spotify_player_destroy").catch(() => undefined);
@@ -146,7 +152,8 @@ if (isTauri) {
     setMediaSource(service);
     if (S.view === "music") {
       // The overlay's library page parks the child webview even when this view
-      // was already open behind it. Re-show it instead of leaving a black slot.
+      // was already open behind it. Force a fresh show instead of leaving a black slot.
+      lastAppliedBounds = "";
       scheduleSync();
       return;
     }
@@ -217,7 +224,7 @@ function paintHeaderActions(): void {
   if (source !== "spotify") {
     // The YouTube pages have no browser chrome; a stuck consent or error page
     // needs a reload without closing the child from the task manager.
-    host.innerHTML = `<button class="btn ghost small" data-music="player-pip" title="PiP">${icon("monitor", 14)} PiP</button><button class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
+    host.innerHTML = `<button class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} ${esc(t("music.pip"))}</button><button class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
     host.classList.add("has-actions");
     host.dataset.ready = "1";
     return;
@@ -276,12 +283,14 @@ export function hydrateMusic(): void {
 export function hideMediaPlayers(): void {
   paintHeaderActions();
   currentSource = null;
+  lastAppliedBounds = "";
   if (!playerVisible) return;
   hideSource(playerVisible);
   playerVisible = null;
 }
 
 function hideSource(source: MediaSource): void {
+  if (playerVisible === source) lastAppliedBounds = "";
   if (source === "spotify") {
     void invoke("spotify_player_hide").catch(() => undefined);
     return;
@@ -297,6 +306,7 @@ function syncPlayer(): void {
       hideSource(playerVisible);
       playerVisible = null;
     }
+    lastAppliedBounds = "";
     return;
   }
   const rect = slot.getBoundingClientRect();
@@ -305,9 +315,13 @@ function syncPlayer(): void {
   if (playerVisible && playerVisible !== source) {
     hideSource(playerVisible);
     playerVisible = null;
+    lastAppliedBounds = "";
   }
-  playerVisible = source;
   const bounds = childBounds(rect);
+  const boundsKey = `${source}|${bounds.x}|${bounds.y}|${bounds.width}|${bounds.height}`;
+  if (playerVisible === source && boundsKey === lastAppliedBounds) return;
+  playerVisible = source;
+  lastAppliedBounds = boundsKey;
   if (source === "spotify") {
     void invoke("spotify_player_show", {
       x: bounds.x,
@@ -318,17 +332,32 @@ function syncPlayer(): void {
       .then(() => {
         if (!onMusicView() || activeMediaSource() !== "spotify") hideSource("spotify");
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (lastAppliedBounds === boundsKey) lastAppliedBounds = "";
+      });
     return;
   }
   void mediaPlayerShow(source as MediaService, bounds.x, bounds.y, bounds.width, bounds.height)
     .then(() => {
       // The user may have switched tabs while the page was being created; a
       // late child must not paint over the new tab.
-      if (!onMusicView() || activeMediaSource() !== source) hideSource(source);
-      else scheduleSync();
+      if (!onMusicView() || activeMediaSource() !== source) {
+        hideSource(source);
+        return;
+      }
+      // If the slot moved while the async child creation ran, schedule one
+      // catch-up pass — never loop unconditionally when bounds already match.
+      const currentSlot = document.getElementById("music-webview-slot");
+      if (!currentSlot) return;
+      const curRect = currentSlot.getBoundingClientRect();
+      if (curRect.width < 50 || curRect.height < 50) return;
+      const curBounds = childBounds(curRect);
+      const curKey = `${source}|${curBounds.x}|${curBounds.y}|${curBounds.width}|${curBounds.height}`;
+      if (curKey !== lastAppliedBounds) scheduleSync();
     })
-    .catch(() => undefined);
+    .catch(() => {
+      if (lastAppliedBounds === boundsKey) lastAppliedBounds = "";
+    });
 }
 
 /** rAF-throttled reposition: the sidebar drag/drawer moves the slot each frame. */
@@ -401,14 +430,16 @@ async function refreshStatus(): Promise<void> {
 /* ---------- Playback engine (explicit) ---------- */
 
 async function startEngine(): Promise<void> {
+  if (engineBusy) return;
   engineBusy = true;
   try {
     playback = await spotifyPlaybackStart();
     paintHeaderActions();
   } catch (error) {
     toast(String(error).replace(/^Error: /, ""), "err");
+  } finally {
+    engineBusy = false;
   }
-  engineBusy = false;
 }
 
 /* ---------- Actions ---------- */

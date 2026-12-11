@@ -95,6 +95,10 @@ struct PageState {
     suspended: AtomicBool,
     parked: AtomicBool,
     creating: AtomicBool,
+    /// True while the Player page wants this service shown on screen.
+    want_visible: AtomicBool,
+    /// Bumped on every `open_media_at` so a delayed play/seek never hits a newer track.
+    play_gen: AtomicU64,
     last_rect: Mutex<Option<(f64, f64, f64, f64)>>,
 }
 
@@ -104,6 +108,8 @@ impl PageState {
             suspended: AtomicBool::new(false),
             parked: AtomicBool::new(false),
             creating: AtomicBool::new(false),
+            want_visible: AtomicBool::new(false),
+            play_gen: AtomicU64::new(0),
             last_rect: Mutex::new(None),
         }
     }
@@ -161,6 +167,32 @@ fn set_parked_quality(view: &Webview, parked: bool) {
     let _ = view.eval(&js);
 }
 
+/// Google account chooser / 2FA popups that should navigate in place instead
+/// of being silently dropped by `NewWindowResponse::Deny`.
+fn is_google_auth_url(url: &url::Url) -> bool {
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    host == "accounts.google.com"
+        || host.ends_with(".accounts.google.com")
+        || host == "myaccount.google.com"
+}
+
+/// Formats an optional JS numeric argument, rejecting NaN and Infinity.
+fn format_js_number(value: Option<f64>) -> String {
+    match value.filter(|v| v.is_finite()) {
+        Some(v) => v.to_string(),
+        None => "null".to_string(),
+    }
+}
+
+/// Clamps a seek ratio to `[0.0, 1.0]`, falling back to `0.0` for NaN/Infinity.
+fn safe_ratio(ratio: f64) -> f64 {
+    if ratio.is_finite() {
+        ratio.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
 /// Creates the child webview at the service's home page and the given rectangle.
 async fn create_player(
     app: &AppHandle,
@@ -183,6 +215,7 @@ async fn create_player(
     // dropdown arms a click-away on this child, and the page must never follow
     // that URL for real. `/media-result` carries the overlay's library answer.
     let app_nav = app.clone();
+    let app_popup = app.clone();
     let builder = WebviewBuilder::new(service.label(), WebviewUrl::External(url))
         .initialization_script(MEDIA_EXTENSION_SCRIPT)
         .initialization_script(MEDIA_LIBRARY_SCRIPT)
@@ -222,7 +255,16 @@ async fn create_player(
             }
             false
         })
-        .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Deny);
+        .on_new_window(move |target_url, _features| {
+            // Google 2FA / account-chooser popups cannot open a child window,
+            // so route them into the same page instead of dropping sign-in.
+            if is_google_auth_url(&target_url) {
+                if let Some(view) = player(&app_popup, service) {
+                    let _ = view.navigate(target_url);
+                }
+            }
+            tauri::webview::NewWindowResponse::Deny
+        });
 
     child_webview::add_child(
         &window,
@@ -253,6 +295,7 @@ pub async fn youtube_player_show(
     let service = Service::parse(&service)?;
     let state = service.state();
     state.remember(x, y, width, height);
+    state.want_visible.store(true, Ordering::SeqCst);
     if let Some(view) = player(&app, service) {
         state.parked.store(false, Ordering::SeqCst);
         // The flag can lag behind the controller after a library request or a
@@ -268,14 +311,25 @@ pub async fn youtube_player_show(
         }
         return Ok(());
     }
-    // Two frames can ask for the same page before the first creation lands;
-    // the second call must not try to add a second child with the same label.
+    // Two frames (or a background library creation) can race on the same page;
+    // the creator checks `want_visible` as soon as creation lands.
     if state.creating.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
     let result = create_player(&app, service, x, y, width, height, true).await;
     state.creating.store(false, Ordering::SeqCst);
-    result
+    result?;
+    if !state.want_visible.load(Ordering::SeqCst) {
+        youtube_player_hide(app, match service {
+            Service::YouTubeMusic => "ytmusic".to_string(),
+            Service::YouTube => "youtube".to_string(),
+        });
+    } else if let Some(view) = player(&app, service) {
+        let (rx, ry, rw, rh) = state.last();
+        state.parked.store(false, Ordering::SeqCst);
+        let _ = child_webview::show_at(&view, rx, ry, rw.max(100.0), rh.max(100.0));
+    }
+    Ok(())
 }
 
 /// Hides the page. A page that is making sound is parked off-screen and left
@@ -286,10 +340,11 @@ pub fn youtube_player_hide(app: AppHandle, service: String) {
     let Ok(service) = Service::parse(&service) else {
         return;
     };
+    let state = service.state();
+    state.want_visible.store(false, Ordering::SeqCst);
     let Some(view) = player(&app, service) else {
         return;
     };
-    let state = service.state();
     state.parked.store(true, Ordering::SeqCst);
     if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
         if state.suspended.swap(false, Ordering::SeqCst) {
@@ -327,6 +382,51 @@ pub fn youtube_player_hide(app: AppHandle, service: String) {
     }
 }
 
+/// Suspends silent media pages when the main window hides or minimizes to the
+/// tray; pages that are actively producing audio stay awake (and YouTube drops
+/// to 144p while hidden to protect game FPS).
+pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
+    for service in [Service::YouTubeMusic, Service::YouTube] {
+        let Some(view) = player(app, service) else {
+            continue;
+        };
+        let state = service.state();
+        if suspended {
+            if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
+                if service == Service::YouTube {
+                    set_parked_quality(&view, true);
+                }
+                continue;
+            }
+            if !state.suspended.load(Ordering::SeqCst) && webview_power::suspend(&view) {
+                state.suspended.store(true, Ordering::SeqCst);
+            }
+        } else if state.want_visible.load(Ordering::SeqCst) {
+            if state.suspended.swap(false, Ordering::SeqCst) {
+                let _ = webview_power::resume(&view);
+            }
+            if service == Service::YouTube {
+                set_parked_quality(&view, false);
+            }
+        }
+    }
+}
+
+/// Pauses an existing media page without waking a destroyed one (used when PiP
+/// takes over playback so audio never doubles).
+pub(crate) fn pause_if_alive(app: &AppHandle, service: &str) {
+    let Ok(service) = Service::parse(service) else {
+        return;
+    };
+    let Some(view) = player(app, service) else {
+        return;
+    };
+    if service.state().suspended.load(Ordering::SeqCst) {
+        return;
+    }
+    let _ = view.eval("window.__efxlveMediaControl && window.__efxlveMediaControl('pause', null)");
+}
+
 /// Closes the page for good; the next visit recreates it. Used by the task
 /// manager to hand the renderer's memory back.
 #[tauri::command]
@@ -337,6 +437,8 @@ pub fn youtube_player_destroy(app: AppHandle, service: String) {
     let state = service.state();
     state.suspended.store(false, Ordering::SeqCst);
     state.parked.store(false, Ordering::SeqCst);
+    state.want_visible.store(false, Ordering::SeqCst);
+    state.play_gen.fetch_add(1, Ordering::SeqCst);
     if let Some(view) = player(&app, service) {
         let _ = view.close();
     }
@@ -514,9 +616,7 @@ pub fn youtube_page_control(
     let js = format!(
         "window.__efxlveMediaControl && window.__efxlveMediaControl({}, {})",
         serde_json::to_string(&action).unwrap_or_else(|_| "\"\"".to_string()),
-        value
-            .map(|value| value.to_string())
-            .unwrap_or_else(|| "null".to_string())
+        format_js_number(value)
     );
     view.eval(&js).map_err(|error| error.to_string())
 }
@@ -526,7 +626,7 @@ pub fn youtube_page_control(
 pub fn youtube_page_seek(app: AppHandle, service: String, ratio: f64) -> Result<(), String> {
     let service = Service::parse(&service)?;
     let view = wake_parked(&app, service).ok_or_else(|| "no_media_page".to_string())?;
-    let ratio = ratio.clamp(0.0, 1.0);
+    let ratio = safe_ratio(ratio);
     view.eval(&format!(
         "window.__efxlveMediaSeek && window.__efxlveMediaSeek({ratio})"
     ))
@@ -587,10 +687,18 @@ async fn ensure_library_page(app: &AppHandle, service: Service) -> Result<Webvie
     let result = create_player(app, service, x, y, width, height, false).await;
     state.creating.store(false, Ordering::SeqCst);
     result?;
-    // A hidden WebView2 renderer is suspended, and a suspended page cannot run
-    // the fetch that answers the request. Park the page off-screen and shown so
-    // its timers keep their normal pace; Linux keeps the widget hidden there.
     if let Some(view) = player(app, service) {
+        // The user may have switched to this Player tab while the background
+        // library request was creating the child; honor that instead of parking.
+        if state.want_visible.load(Ordering::SeqCst) {
+            let (rx, ry, rw, rh) = state.last();
+            state.parked.store(false, Ordering::SeqCst);
+            let _ = child_webview::show_at(&view, rx, ry, rw.max(100.0), rh.max(100.0));
+            return Ok(view);
+        }
+        // A hidden WebView2 renderer is suspended, and a suspended page cannot
+        // run the fetch that answers the request. Park the page off-screen and
+        // shown so its timers keep their normal pace; Linux hides it instead.
         child_webview::park(
             &view,
             -width - 32.0,
@@ -681,53 +789,39 @@ pub async fn youtube_library_items(
     .await
 }
 
-/// Plays a video from the overlay; the page stays parked off-screen.
+/// Plays a video from the overlay; keeps the page visible if the user is on
+/// the Player tab, or parked off-screen otherwise.
 #[tauri::command]
-pub fn youtube_play_media(
+pub async fn youtube_play_media(
     app: AppHandle,
     service: String,
     video_id: String,
     playlist_id: Option<String>,
 ) -> Result<(), String> {
     let service = Service::parse(&service)?;
+    let _ = ensure_library_page(&app, service).await?;
     open_media_at(&app, service, &video_id, playlist_id.as_deref(), 0)
 }
 
-/// Plays a video at a known second (the PiP hand-back).
-pub(crate) fn resume_media_at(
+/// Plays a video at a known second (the PiP hand-back). Creates the page in
+/// the background if the user closed it while PiP was open.
+pub(crate) async fn resume_media_at(
     app: &AppHandle,
     service: &str,
     video_id: &str,
     seconds: u64,
 ) -> Result<(), String> {
     let service = Service::parse(service)?;
+    let _ = ensure_library_page(app, service).await?;
     open_media_at(app, service, video_id, None, seconds)
 }
 
-fn open_media_at(
-    app: &AppHandle,
+fn watch_url(
     service: Service,
     video_id: &str,
     playlist_id: Option<&str>,
     start_seconds: u64,
-) -> Result<(), String> {
-    let view = player(app, service).ok_or_else(|| "no_media_page".to_string())?;
-    let state = service.state();
-    if state.suspended.swap(false, Ordering::SeqCst) {
-        let _ = webview_power::resume(&view);
-    }
-    state.parked.store(true, Ordering::SeqCst);
-    let (_, _, width, height) = state.last();
-    if service == Service::YouTube {
-        set_parked_quality(&view, true);
-    }
-    child_webview::park(
-        &view,
-        -width - 32.0,
-        -height - 32.0,
-        width.max(100.0),
-        height.max(100.0),
-    );
+) -> Result<url::Url, String> {
     let base = match service {
         Service::YouTubeMusic => "https://music.youtube.com/watch",
         Service::YouTube => "https://www.youtube.com/watch",
@@ -743,19 +837,107 @@ fn open_media_at(
             query.append_pair("t", &format!("{start_seconds}s"));
         }
     }
+    Ok(url)
+}
+
+fn open_media_at(
+    app: &AppHandle,
+    service: Service,
+    video_id: &str,
+    playlist_id: Option<&str>,
+    start_seconds: u64,
+) -> Result<(), String> {
+    let view = player(app, service).ok_or_else(|| "no_media_page".to_string())?;
+    let state = service.state();
+    if state.suspended.swap(false, Ordering::SeqCst) {
+        let _ = webview_power::resume(&view);
+    }
+    // Preserve visibility when the user is already viewing this Player tab;
+    // only park pages that are currently hidden/off-screen.
+    if !state.want_visible.load(Ordering::SeqCst) {
+        state.parked.store(true, Ordering::SeqCst);
+        let (_, _, width, height) = state.last();
+        if service == Service::YouTube {
+            set_parked_quality(&view, true);
+        }
+        child_webview::park(
+            &view,
+            -width - 32.0,
+            -height - 32.0,
+            width.max(100.0),
+            height.max(100.0),
+        );
+    } else {
+        let (x, y, width, height) = state.last();
+        state.parked.store(false, Ordering::SeqCst);
+        if service == Service::YouTube {
+            set_parked_quality(&view, false);
+        }
+        let _ = child_webview::show_at(&view, x, y, width.max(100.0), height.max(100.0));
+    }
+    let url = watch_url(service, video_id, playlist_id, start_seconds)?;
+    let gen = state.play_gen.fetch_add(1, Ordering::SeqCst) + 1;
     view.navigate(url).map_err(|error| error.to_string())?;
     // The navigation is a user action in the overlay, not a gesture inside the
     // page; press play after the player exists in case autoplay stays paused.
-    // The PiP hand-back also seeks here because YouTube sometimes ignores `t`
-    // when the page is restored from bfcache.
+    // The generation guard stops an older request from seeking a newer track.
     let play_app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(1600)).await;
+        if service.state().play_gen.load(Ordering::SeqCst) != gen {
+            return;
+        }
         if let Some(view) = player(&play_app, service) {
             let _ = view.eval(&format!(
-                "(function(){{const v=document.querySelector('video');if(v&&{start_seconds}>0){{try{{v.currentTime={start_seconds};}}catch(e){{}}}}window.__efxlveMediaControl&&window.__efxlveMediaControl('play');}})()"
+                "(function(){{const v=document.querySelector('video');if(v&&{start_seconds}>0){{try{{v.currentTime={start_seconds};}}catch(e){{}}}}window.__efxlveMediaControl&&window.__efxlveMediaControl('play', null);}})()"
             ));
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{format_js_number, is_google_auth_url, safe_ratio, watch_url, Service};
+
+    #[test]
+    fn finite_numbers_are_formatted_and_non_finite_become_null() {
+        assert_eq!(format_js_number(Some(42.5)), "42.5");
+        assert_eq!(format_js_number(None), "null");
+        assert_eq!(format_js_number(Some(f64::NAN)), "null");
+        assert_eq!(format_js_number(Some(f64::INFINITY)), "null");
+        assert_eq!(format_js_number(Some(f64::NEG_INFINITY)), "null");
+    }
+
+    #[test]
+    fn seek_ratio_clamps_and_handles_nan() {
+        assert_eq!(safe_ratio(-0.5), 0.0);
+        assert_eq!(safe_ratio(0.45), 0.45);
+        assert_eq!(safe_ratio(2.0), 1.0);
+        assert_eq!(safe_ratio(f64::NAN), 0.0);
+        assert_eq!(safe_ratio(f64::INFINITY), 0.0);
+    }
+
+    #[test]
+    fn google_auth_popups_are_recognised() {
+        let auth = url::Url::parse("https://accounts.google.com/v3/signin").unwrap();
+        let myacct = url::Url::parse("https://myaccount.google.com/security").unwrap();
+        let yt = url::Url::parse("https://www.youtube.com/watch?v=abc").unwrap();
+        let evil = url::Url::parse("https://accounts.google.com.evil.example/").unwrap();
+        assert!(is_google_auth_url(&auth));
+        assert!(is_google_auth_url(&myacct));
+        assert!(!is_google_auth_url(&yt));
+        assert!(!is_google_auth_url(&evil));
+    }
+
+    #[test]
+    fn watch_url_builds_youtube_and_music_queries() {
+        let yt = watch_url(Service::YouTube, "dQw4w9WgXcQ", Some("PL123"), 90).unwrap();
+        assert_eq!(
+            yt.as_str(),
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123&t=90s"
+        );
+        let ytm = watch_url(Service::YouTubeMusic, "abc123", None, 0).unwrap();
+        assert_eq!(ytm.as_str(), "https://music.youtube.com/watch?v=abc123");
+    }
 }

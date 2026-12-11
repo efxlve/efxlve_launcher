@@ -4,7 +4,13 @@
 //! browser or desktop player that is playing elsewhere. The card is read-only
 //! metadata plus the transport commands those systems expose.
 
+use base64::Engine;
 use serde::Serialize;
+
+/// 100 ns ticks between the Windows FILETIME epoch (1601-01-01) and the Unix
+/// epoch (1970-01-01).
+const WINDOWS_UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
+const MAX_ART_BYTES: usize = 512 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,17 +30,12 @@ pub struct SystemMediaNow {
 
 #[tauri::command]
 pub async fn system_media_now() -> Option<SystemMediaNow> {
-    tauri::async_runtime::spawn_blocking(platform::now)
-        .await
-        .ok()
-        .flatten()
+    platform::now().await
 }
 
 #[tauri::command]
 pub async fn system_media_control(action: String, value: Option<f64>) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || platform::control(&action, value))
-        .await
-        .map_err(|error| error.to_string())?
+    platform::control(action, value).await
 }
 
 fn is_launcher_session(app: &str) -> bool {
@@ -45,36 +46,196 @@ fn is_launcher_session(app: &str) -> bool {
         || app.contains("webview")
 }
 
+fn safe_seek_ratio(value: Option<f64>) -> f64 {
+    match value {
+        Some(v) if v.is_finite() => v.clamp(0.0, 1.0),
+        _ => 0.0,
+    }
+}
+
+/// Computes `(position_ms, duration_ms)` from WinRT 100 ns ticks, advancing
+/// `position` by `now - last_updated` while actively playing so the overlay
+/// scrub bar moves smoothly even when the player only updates SMTC on events.
+fn adjusted_position_ms(
+    start_100ns: i64,
+    end_100ns: i64,
+    pos_100ns: i64,
+    last_updated_100ns: i64,
+    now_unix_100ns: i64,
+    is_playing: bool,
+) -> (u64, u64) {
+    let duration_100ns = end_100ns.saturating_sub(start_100ns).max(0);
+    let base_100ns = pos_100ns.saturating_sub(start_100ns).max(0);
+    let elapsed_100ns = if is_playing && last_updated_100ns > WINDOWS_UNIX_EPOCH_TICKS {
+        let now_win_100ns = now_unix_100ns.saturating_add(WINDOWS_UNIX_EPOCH_TICKS);
+        now_win_100ns.saturating_sub(last_updated_100ns).max(0)
+    } else {
+        0
+    };
+    let advanced_100ns = base_100ns.saturating_add(elapsed_100ns);
+    let clamped_100ns = if duration_100ns > 0 {
+        advanced_100ns.min(duration_100ns)
+    } else {
+        advanced_100ns
+    };
+    (
+        (clamped_100ns as u64) / 10_000,
+        (duration_100ns as u64) / 10_000,
+    )
+}
+
+fn image_data_url(bytes: &[u8]) -> String {
+    if bytes.is_empty() || bytes.len() > MAX_ART_BYTES {
+        return String::new();
+    }
+    let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "image/png"
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        "image/webp"
+    } else if bytes.starts_with(b"GIF8") {
+        "image/gif"
+    } else {
+        "image/jpeg"
+    };
+    format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
+}
+
+/// Parses a `playerctl` metadata line separated by ASCII Unit Separator (`\x1f`).
+#[allow(dead_code)]
+fn parse_mpris_line(raw: &str) -> Option<(&str, &str, &str, &str, u64, u64, &str)> {
+    let fields: Vec<&str> = raw.splitn(7, '\x1f').collect();
+    if fields.len() < 7 || fields[1].trim().is_empty() {
+        return None;
+    }
+    let duration_ms = fields[4].trim().parse::<u64>().unwrap_or(0) / 1000;
+    let position_ms = fields[5].trim().parse::<u64>().unwrap_or(0) / 1000;
+    Some((
+        fields[0].trim(),
+        fields[1].trim(),
+        fields[2].trim(),
+        fields[3].trim(),
+        duration_ms,
+        position_ms,
+        fields[6].trim(),
+    ))
+}
+
 #[cfg(windows)]
 mod platform {
-    use super::{is_launcher_session, SystemMediaNow};
-    use base64::Engine;
+    use super::{
+        adjusted_position_ms, image_data_url, is_launcher_session, safe_seek_ratio,
+        SystemMediaNow, MAX_ART_BYTES,
+    };
+    use std::sync::{mpsc, OnceLock};
+    use std::time::{SystemTime, UNIX_EPOCH};
+    use tokio::sync::oneshot;
     use windows::core::Interface;
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession,
         GlobalSystemMediaTransportControlsSessionManager,
+        GlobalSystemMediaTransportControlsSessionMediaProperties,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus,
     };
     use windows::Storage::Streams::{DataReader, IRandomAccessStream};
     use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
-    fn init_apartment() {
-        // WinRT needs an initialized apartment on the blocking worker. A second
-        // call on the same thread returns S_FALSE, which is harmless.
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    enum SmtcJob {
+        Now(oneshot::Sender<Option<SystemMediaNow>>),
+        Control {
+            action: String,
+            value: Option<f64>,
+            reply: oneshot::Sender<Result<(), String>>,
+        },
+    }
+
+    struct ArtCache {
+        key: String,
+        data_url: String,
+    }
+
+    struct RankedSession {
+        session: GlobalSystemMediaTransportControlsSession,
+        props: GlobalSystemMediaTransportControlsSessionMediaProperties,
+        app: String,
+        title: String,
+        artist: String,
+        album: String,
+        status: GlobalSystemMediaTransportControlsSessionPlaybackStatus,
+    }
+
+    /// Single dedicated MTA worker thread for all WinRT SMTC calls so we never
+    /// collide with STA threads in the shared Tokio blocking pool or leak
+    /// repeated `CoInitializeEx` refcounts.
+    fn worker() -> &'static mpsc::Sender<SmtcJob> {
+        static TX: OnceLock<mpsc::Sender<SmtcJob>> = OnceLock::new();
+        TX.get_or_init(|| {
+            let (tx, rx) = mpsc::channel::<SmtcJob>();
+            std::thread::Builder::new()
+                .name("efxlve-smtc".to_string())
+                .spawn(move || {
+                    unsafe {
+                        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                    }
+                    let mut art_cache: Option<ArtCache> = None;
+                    while let Ok(job) = rx.recv() {
+                        match job {
+                            SmtcJob::Now(reply) => {
+                                let _ = reply.send(query_now(&mut art_cache));
+                            }
+                            SmtcJob::Control {
+                                action,
+                                value,
+                                reply,
+                            } => {
+                                let _ = reply.send(run_control(&action, value));
+                            }
+                        }
+                    }
+                })
+                .expect("failed to spawn SMTC worker thread");
+            tx
+        })
+    }
+
+    pub async fn now() -> Option<SystemMediaNow> {
+        let (tx, rx) = oneshot::channel();
+        worker().send(SmtcJob::Now(tx)).ok()?;
+        rx.await.ok().flatten()
+    }
+
+    pub async fn control(action: String, value: Option<f64>) -> Result<(), String> {
+        let (tx, rx) = oneshot::channel();
+        worker()
+            .send(SmtcJob::Control {
+                action,
+                value,
+                reply: tx,
+            })
+            .map_err(|_| "smtc_worker_closed".to_string())?;
+        rx.await.map_err(|_| "smtc_worker_dropped".to_string())?
+    }
+
+    fn status_score(status: GlobalSystemMediaTransportControlsSessionPlaybackStatus) -> u8 {
+        match status {
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing => 3,
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused => 2,
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus::Stopped => 1,
+            _ => 0,
         }
     }
 
-    pub fn now() -> Option<SystemMediaNow> {
-        init_apartment();
-        let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            .ok()?
-            .get()
-            .ok()?;
+    /// Selects the single best external media session using the exact same
+    /// rules for both `now()` and `control()`, so transport actions always hit
+    /// the track currently displayed in the overlay.
+    fn pick_best_session(
+        manager: &GlobalSystemMediaTransportControlsSessionManager,
+    ) -> Option<RankedSession> {
         let sessions = manager.GetSessions().ok()?;
         let count = sessions.Size().unwrap_or(0);
-        let mut best: Option<(u8, SystemMediaNow)> = None;
+        let mut best: Option<(u8, RankedSession)> = None;
         for index in 0..count {
             let Ok(session) = sessions.GetAt(index) else {
                 continue;
@@ -91,45 +252,73 @@ mod platform {
                 .ok()
                 .and_then(|info| info.PlaybackStatus().ok())
                 .unwrap_or(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Closed);
-            let score = match status {
-                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing => 3,
-                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused => 2,
-                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Stopped => 1,
-                _ => 0,
-            };
-            let Some(current) = read_session(&session, &app, status) else {
+            let score = status_score(status);
+            let Ok(props) = session
+                .TryGetMediaPropertiesAsync()
+                .and_then(|op| op.get())
+            else {
                 continue;
             };
+            let title = props
+                .Title()
+                .map(|value| value.to_string())
+                .unwrap_or_default();
+            if title.trim().is_empty() {
+                continue;
+            }
+            let artist = props
+                .Artist()
+                .map(|value| value.to_string())
+                .unwrap_or_default();
+            let album = props
+                .AlbumTitle()
+                .map(|value| value.to_string())
+                .unwrap_or_default();
             if best.as_ref().is_none_or(|(best_score, _)| score > *best_score) {
-                best = Some((score, current));
+                best = Some((
+                    score,
+                    RankedSession {
+                        session,
+                        props,
+                        app,
+                        title,
+                        artist,
+                        album,
+                        status,
+                    },
+                ));
             }
         }
-        best.map(|(_, current)| current)
+        best.map(|(_, ranked)| ranked)
     }
 
-    fn read_session(
-        session: &GlobalSystemMediaTransportControlsSession,
-        app: &str,
-        status: GlobalSystemMediaTransportControlsSessionPlaybackStatus,
-    ) -> Option<SystemMediaNow> {
-        let props = session.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
-        let title = props
-            .Title()
-            .map(|value| value.to_string())
-            .unwrap_or_default();
-        if title.trim().is_empty() {
-            return None;
-        }
-        let artist = props
-            .Artist()
-            .map(|value| value.to_string())
-            .unwrap_or_default();
-        let album = props
-            .AlbumTitle()
-            .map(|value| value.to_string())
-            .unwrap_or_default();
-        let art_url = read_art(&props);
-        let controls = session
+    fn query_now(art_cache: &mut Option<ArtCache>) -> Option<SystemMediaNow> {
+        let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            .ok()?
+            .get()
+            .ok()?;
+        let best = pick_best_session(&manager)?;
+        let is_playing =
+            best.status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+
+        let cache_key = format!(
+            "{}\x1f{}\x1f{}\x1f{}",
+            best.app, best.title, best.artist, best.album
+        );
+        let art_url = match art_cache.as_ref() {
+            Some(cached) if cached.key == cache_key => cached.data_url.clone(),
+            _ => {
+                let encoded = read_art(&best.props);
+                *art_cache = Some(ArtCache {
+                    key: cache_key,
+                    data_url: encoded.clone(),
+                });
+                encoded
+            }
+        };
+
+        let controls = best
+            .session
             .GetPlaybackInfo()
             .ok()
             .and_then(|info| info.Controls().ok());
@@ -145,23 +334,26 @@ mod platform {
             .as_ref()
             .and_then(|controls| controls.IsPreviousEnabled().ok())
             .unwrap_or(true);
-        let (position_ms, duration_ms) = timeline(session);
+        let (position_ms, duration_ms) = timeline(&best.session, is_playing);
         Some(SystemMediaNow {
-            title,
-            artist,
-            album,
+            title: best.title,
+            artist: best.artist,
+            album: best.album,
             art_url,
-            is_playing: status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing,
+            is_playing,
             position_ms,
             duration_ms,
             can_seek: can_seek && duration_ms > 0,
             can_next,
             can_previous,
-            app: app.to_string(),
+            app: best.app,
         })
     }
 
-    fn timeline(session: &GlobalSystemMediaTransportControlsSession) -> (u64, u64) {
+    fn timeline(
+        session: &GlobalSystemMediaTransportControlsSession,
+        is_playing: bool,
+    ) -> (u64, u64) {
         let Ok(timeline) = session.GetTimelineProperties() else {
             return (0, 0);
         };
@@ -174,14 +366,25 @@ mod platform {
             .Position()
             .map(|value| value.Duration)
             .unwrap_or(0);
-        let duration = (end - start).max(0) as u64 / 10_000;
-        let position = (position - start).max(0) as u64 / 10_000;
-        (position, duration)
+        let last_updated = timeline
+            .LastUpdatedTime()
+            .map(|dt| dt.UniversalTime)
+            .unwrap_or(0);
+        let now_unix_100ns = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|dur| (dur.as_nanos() / 100) as i64)
+            .unwrap_or(0);
+        adjusted_position_ms(
+            start,
+            end,
+            position,
+            last_updated,
+            now_unix_100ns,
+            is_playing,
+        )
     }
 
-    fn read_art(
-        props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties,
-    ) -> String {
+    fn read_art(props: &GlobalSystemMediaTransportControlsSessionMediaProperties) -> String {
         let Ok(reference) = props.Thumbnail() else {
             return String::new();
         };
@@ -191,7 +394,7 @@ mod platform {
         let Ok(size) = stream.Size() else {
             return String::new();
         };
-        if size == 0 || size > 512 * 1024 {
+        if size == 0 || size > MAX_ART_BYTES as u64 {
             return String::new();
         }
         let Ok(base) = stream.cast::<IRandomAccessStream>() else {
@@ -207,53 +410,16 @@ mod platform {
         if reader.ReadBytes(&mut bytes).is_err() {
             return String::new();
         }
-        let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-            "image/png"
-        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-            "image/webp"
-        } else {
-            "image/jpeg"
-        };
-        format!(
-            "data:{mime};base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(bytes)
-        )
+        image_data_url(&bytes)
     }
 
-    pub fn control(action: &str, value: Option<f64>) -> Result<(), String> {
-        init_apartment();
+    fn run_control(action: &str, value: Option<f64>) -> Result<(), String> {
         let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
             .map_err(|error| error.to_string())?
             .get()
             .map_err(|error| error.to_string())?;
-        let sessions = manager.GetSessions().map_err(|error| error.to_string())?;
-        let count = sessions.Size().map_err(|error| error.to_string())?;
-        let mut chosen = None;
-        for index in 0..count {
-            let Ok(session) = sessions.GetAt(index) else {
-                continue;
-            };
-            let app = session
-                .SourceAppUserModelId()
-                .map(|value| value.to_string())
-                .unwrap_or_default();
-            if is_launcher_session(&app) {
-                continue;
-            }
-            let playing = session
-                .GetPlaybackInfo()
-                .ok()
-                .and_then(|info| info.PlaybackStatus().ok())
-                == Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
-            if playing {
-                chosen = Some(session);
-                break;
-            }
-            if chosen.is_none() {
-                chosen = Some(session);
-            }
-        }
-        let session = chosen.ok_or_else(|| "no_system_media".to_string())?;
+        let best = pick_best_session(&manager).ok_or_else(|| "no_system_media".to_string())?;
+        let session = best.session;
         match action {
             "toggle" => session.TryTogglePlayPauseAsync(),
             "play" => session.TryPlayAsync(),
@@ -261,7 +427,7 @@ mod platform {
             "next" => session.TrySkipNextAsync(),
             "previous" => session.TrySkipPreviousAsync(),
             "seek" => {
-                let ratio = value.unwrap_or(0.0).clamp(0.0, 1.0);
+                let ratio = safe_seek_ratio(value);
                 let timeline = session
                     .GetTimelineProperties()
                     .map_err(|error| error.to_string())?;
@@ -284,8 +450,27 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use super::{is_launcher_session, SystemMediaNow};
+    use super::{
+        image_data_url, is_launcher_session, parse_mpris_line, safe_seek_ratio, SystemMediaNow,
+        MAX_ART_BYTES,
+    };
     use std::process::Command;
+    use std::sync::Mutex;
+
+    static FILE_ART_CACHE: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+    pub async fn now() -> Option<SystemMediaNow> {
+        tauri::async_runtime::spawn_blocking(query_now)
+            .await
+            .ok()
+            .flatten()
+    }
+
+    pub async fn control(action: String, value: Option<f64>) -> Result<(), String> {
+        tauri::async_runtime::spawn_blocking(move || run_control(&action, value))
+            .await
+            .map_err(|error| error.to_string())?
+    }
 
     fn run(args: &[&str]) -> Option<String> {
         let output = Command::new("playerctl").args(args).output().ok()?;
@@ -307,7 +492,39 @@ mod platform {
             .unwrap_or_default()
     }
 
-    pub fn now() -> Option<SystemMediaNow> {
+    fn resolve_art(raw: &str) -> String {
+        if raw.starts_with("http://") || raw.starts_with("https://") || raw.starts_with("data:") {
+            return raw.to_string();
+        }
+        if raw.starts_with("file://") {
+            if let Ok(guard) = FILE_ART_CACHE.lock() {
+                if let Some((cached_url, data_url)) = guard.as_ref() {
+                    if cached_url == raw {
+                        return data_url.clone();
+                    }
+                }
+            }
+            let encoded = url::Url::parse(raw)
+                .ok()
+                .and_then(|parsed| parsed.to_file_path().ok())
+                .and_then(|path| {
+                    let meta = std::fs::metadata(&path).ok()?;
+                    if meta.len() == 0 || meta.len() > MAX_ART_BYTES as u64 {
+                        return None;
+                    }
+                    std::fs::read(&path).ok()
+                })
+                .map(|bytes| image_data_url(&bytes))
+                .unwrap_or_default();
+            if let Ok(mut guard) = FILE_ART_CACHE.lock() {
+                *guard = Some((raw.to_string(), encoded.clone()));
+            }
+            return encoded;
+        }
+        String::new()
+    }
+
+    fn query_now() -> Option<SystemMediaNow> {
         let mut best: Option<(u8, SystemMediaNow)> = None;
         for player in players() {
             let Some(raw) = run(&[
@@ -315,36 +532,25 @@ mod platform {
                 player.as_str(),
                 "metadata",
                 "--format",
-                "{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{mpris:length}}\t{{position}}\t{{mpris:artUrl}}",
+                "{{status}}\x1f{{title}}\x1f{{artist}}\x1f{{album}}\x1f{{mpris:length}}\x1f{{position}}\x1f{{mpris:artUrl}}",
             ]) else {
                 continue;
             };
-            let fields: Vec<&str> = raw.splitn(7, '\t').collect();
-            if fields.len() < 7 || fields[1].trim().is_empty() {
+            let Some((status, title, artist, album, duration_ms, position_ms, art)) =
+                parse_mpris_line(&raw)
+            else {
                 continue;
-            }
-            let status = fields[0].trim();
+            };
             let score = match status {
                 "Playing" => 3,
                 "Paused" => 2,
                 _ => 1,
             };
-            let duration_ms = fields[4].trim().parse::<u64>().unwrap_or(0) / 1000;
-            let position_ms = fields[5].trim().parse::<u64>().unwrap_or(0) / 1000;
-            let art = fields[6].trim();
-            let art_url = if art.starts_with("http://")
-                || art.starts_with("https://")
-                || art.starts_with("data:")
-            {
-                art.to_string()
-            } else {
-                String::new()
-            };
             let current = SystemMediaNow {
-                title: fields[1].to_string(),
-                artist: fields[2].to_string(),
-                album: fields[3].to_string(),
-                art_url,
+                title: title.to_string(),
+                artist: artist.to_string(),
+                album: album.to_string(),
+                art_url: resolve_art(art),
                 is_playing: status == "Playing",
                 position_ms,
                 duration_ms,
@@ -360,12 +566,10 @@ mod platform {
         best.map(|(_, current)| current)
     }
 
-    fn chosen_player() -> Option<String> {
-        now().map(|current| current.app)
-    }
-
-    pub fn control(action: &str, value: Option<f64>) -> Result<(), String> {
-        let player = chosen_player().ok_or_else(|| "no_system_media".to_string())?;
+    fn run_control(action: &str, value: Option<f64>) -> Result<(), String> {
+        let player = query_now()
+            .map(|current| current.app)
+            .ok_or_else(|| "no_system_media".to_string())?;
         let result = match action {
             "seek" => {
                 let raw = run(&[
@@ -377,7 +581,7 @@ mod platform {
                 ])
                 .ok_or_else(|| "no_system_media".to_string())?;
                 let length = raw.parse::<f64>().unwrap_or(0.0) / 1_000_000.0;
-                let seconds = (length * value.unwrap_or(0.0).clamp(0.0, 1.0)).max(0.0);
+                let seconds = (length * safe_seek_ratio(value)).max(0.0);
                 let seconds_text = format!("{seconds:.3}");
                 run(&[
                     "-p",
@@ -403,18 +607,21 @@ mod platform {
 mod platform {
     use super::SystemMediaNow;
 
-    pub fn now() -> Option<SystemMediaNow> {
+    pub async fn now() -> Option<SystemMediaNow> {
         None
     }
 
-    pub fn control(_action: &str, _value: Option<f64>) -> Result<(), String> {
+    pub async fn control(_action: String, _value: Option<f64>) -> Result<(), String> {
         Err("system_media_unsupported".to_string())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_launcher_session;
+    use super::{
+        adjusted_position_ms, image_data_url, is_launcher_session, parse_mpris_line,
+        safe_seek_ratio, WINDOWS_UNIX_EPOCH_TICKS,
+    };
 
     #[test]
     fn launcher_and_webview_sessions_are_filtered() {
@@ -424,5 +631,55 @@ mod tests {
         assert!(!is_launcher_session("chrome.exe"));
         assert!(!is_launcher_session("Spotify"));
         assert!(!is_launcher_session("msedge.exe"));
+    }
+
+    #[test]
+    fn playing_timeline_advances_from_last_updated_and_clamps() {
+        let now_unix_100ns = 1_700_000_010_i64 * 10_000_000;
+        let last_updated_100ns = WINDOWS_UNIX_EPOCH_TICKS + 1_700_000_000_i64 * 10_000_000;
+        let start = 0;
+        let end = 180 * 10_000_000; // 180s
+        let pos = 30 * 10_000_000; // 30s at last update
+
+        // 10s elapsed while playing -> 40s
+        assert_eq!(
+            adjusted_position_ms(start, end, pos, last_updated_100ns, now_unix_100ns, true),
+            (40_000, 180_000)
+        );
+        // Paused does not advance
+        assert_eq!(
+            adjusted_position_ms(start, end, pos, last_updated_100ns, now_unix_100ns, false),
+            (30_000, 180_000)
+        );
+        // Never overshoots track duration
+        let far_future = 1_700_000_999_i64 * 10_000_000;
+        assert_eq!(
+            adjusted_position_ms(start, end, pos, last_updated_100ns, far_future, true),
+            (180_000, 180_000)
+        );
+    }
+
+    #[test]
+    fn mpris_parser_handles_unit_separator_and_tabs_in_titles() {
+        let raw = "Playing\x1fTrack\tWith Tab\x1fArtist\x1fAlbum\x1f215000000\x1f45000000\x1ffile:///tmp/cover.jpg";
+        let parsed = parse_mpris_line(raw).unwrap();
+        assert_eq!(parsed.0, "Playing");
+        assert_eq!(parsed.1, "Track\tWith Tab");
+        assert_eq!(parsed.4, 215_000);
+        assert_eq!(parsed.5, 45_000);
+        assert_eq!(parsed.6, "file:///tmp/cover.jpg");
+        assert!(parse_mpris_line("Playing\x1f   \x1fA\x1fB\x1f0\x1f0\x1f").is_none());
+    }
+
+    #[test]
+    fn seek_ratio_and_image_mime_detection() {
+        assert_eq!(safe_seek_ratio(Some(f64::NAN)), 0.0);
+        assert_eq!(safe_seek_ratio(Some(1.5)), 1.0);
+        assert_eq!(safe_seek_ratio(Some(-0.2)), 0.0);
+        assert_eq!(safe_seek_ratio(Some(0.5)), 0.5);
+        assert!(image_data_url(&[0x89, b'P', b'N', b'G', 1, 2]).starts_with("data:image/png;base64,"));
+        assert!(image_data_url(b"RIFF1234WEBPdata").starts_with("data:image/webp;base64,"));
+        assert!(image_data_url(&[0xFF, 0xD8, 0xFF]).starts_with("data:image/jpeg;base64,"));
+        assert!(image_data_url(&[]).is_empty());
     }
 }

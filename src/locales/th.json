@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "ตัวเรียกเกมเก็บเซสชันไว้ในเครื่อง",
   "itch.emptyHint": "เกมที่ซื้อและรับไว้จะแสดงที่นี่ เกมฟรีและไฟล์ที่นักพัฒนาอัปโหลดไม่รวมอยู่ในคลังคีย์ที่เป็นเจ้าของ",
   "itch.lockedWhileDownloading": "รอให้การดาวน์โหลด itch.io ที่ทำงานอยู่เสร็จก่อนเปลี่ยนบัญชี",
-  "itch.removeAccountBody": "การดำเนินการนี้จะลบ {name} ออกจากตัวเรียกเกมและลืมเซสชัน itch.io ที่บันทึกไว้ เกมที่ติดตั้งยังคงอยู่ในดิสก์"
+  "itch.removeAccountBody": "การดำเนินการนี้จะลบ {name} ออกจากตัวเรียกเกมและลืมเซสชัน itch.io ที่บันทึกไว้ เกมที่ติดตั้งยังคงอยู่ในดิสก์",
+  "music.pip": "PiP",
+  "music.pipReturn": "กลับไปยังตัวเล่น",
+  "music.seek": "เลื่อนตำแหน่ง",
+  "music.like": "ถูกใจ",
+  "music.speed": "ความเร็วในการเล่น",
+  "overlay.sectionSubscriptions": "การติดตาม",
+  "overlay.sectionHistory": "ประวัติ",
+  "task.job.youtube_pip": "หน้าต่าง YouTube PiP"
 }

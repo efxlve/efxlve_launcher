@@ -72,6 +72,23 @@ pub(crate) fn start(app: AppHandle) {
                 if active {
                     hide_now(&app);
                 }
+                #[cfg(windows)]
+                if crate::youtube_pip::is_open_flag() {
+                    let pip_click_down = !capturing
+                        && key_down(VK_CONTROL)
+                        && key_down(VK_SHIFT)
+                        && !key_down(VK_ALT)
+                        && key_down(VK_P);
+                    if pip_click_down != PIP_CLICK_DOWN.load(std::sync::atomic::Ordering::Relaxed) {
+                        PIP_CLICK_DOWN.store(pip_click_down, std::sync::atomic::Ordering::Relaxed);
+                        if pip_click_down {
+                            crate::youtube_pip::toggle_click_through(&app);
+                        }
+                    }
+                    gone_ticks = 0;
+                    std::thread::sleep(Duration::from_millis(20));
+                    continue;
+                }
                 gone_ticks = 0;
                 std::thread::sleep(Duration::from_millis(250));
                 continue;
@@ -80,8 +97,10 @@ pub(crate) fn start(app: AppHandle) {
             // The panel is only useful over the launcher or a running game.
             // While the launcher sits in the tray/minimized and no game is
             // active, a 20 ms keyboard/pad poll would keep waking the machine
-            // for a shortcut that has no target.
-            if should_idle(active, has_game, launcher_on_screen(&app)) {
+            // for a shortcut that has no target. Keep awake if a click-through
+            // PiP window is open so Ctrl+Shift+P always restores it.
+            let pip_active = super::browser::is_pip() || crate::youtube_pip::is_open_flag();
+            if should_idle(active || pip_active, has_game, launcher_on_screen(&app)) {
                 gone_ticks = 0;
                 std::thread::sleep(Duration::from_millis(250));
                 continue;
@@ -89,7 +108,7 @@ pub(crate) fn start(app: AppHandle) {
 
             std::thread::sleep(Duration::from_millis(20));
 
-            if active {
+            if active || pip_active {
                 if game_hwnd != 0 && !super::hud::window_alive(game_hwnd) {
                     // A dead handle can just mean the game recreated its window
                     // (fullscreen switch): re-find it by pid before counting it
@@ -116,7 +135,12 @@ pub(crate) fn start(app: AppHandle) {
                             if super::browser::is_pip() {
                                 super::browser::hide_window(&app);
                             }
-                            hide_now(&app);
+                            if crate::youtube_pip::is_open_flag() {
+                                crate::youtube_pip::close_window(&app);
+                            }
+                            if active {
+                                hide_now(&app);
+                            }
                         }
                     }
                 } else {
@@ -205,8 +229,13 @@ pub(crate) fn start(app: AppHandle) {
                     && key_down(VK_P);
                 if pip_click_down != PIP_CLICK_DOWN.load(std::sync::atomic::Ordering::Relaxed) {
                     PIP_CLICK_DOWN.store(pip_click_down, std::sync::atomic::Ordering::Relaxed);
-                    if pip_click_down && super::browser::is_pip() {
-                        super::browser::toggle_pip_click_through(&app);
+                    if pip_click_down {
+                        if super::browser::is_pip() {
+                            super::browser::toggle_pip_click_through(&app);
+                        }
+                        if crate::youtube_pip::is_open_flag() {
+                            crate::youtube_pip::toggle_click_through(&app);
+                        }
                     }
                 }
                 // The game window can move monitors; recentre every ~2 s.

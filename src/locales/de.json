@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "Der Launcher speichert die Sitzung lokal.",
   "itch.emptyHint": "Gekaufte und beanspruchte Spiele erscheinen hier. Kostenlose Spiele und Entwickler-Uploads gehören nicht zur Owned-Key-Bibliothek.",
   "itch.lockedWhileDownloading": "Warte, bis der aktive itch.io-Download abgeschlossen ist, bevor du das Konto wechselst.",
-  "itch.removeAccountBody": "Dies entfernt {name} aus dem Launcher und vergisst die gespeicherte itch.io-Sitzung. Installierte Spiele bleiben auf der Festplatte."
+  "itch.removeAccountBody": "Dies entfernt {name} aus dem Launcher und vergisst die gespeicherte itch.io-Sitzung. Installierte Spiele bleiben auf der Festplatte.",
+  "music.pip": "PiP",
+  "music.pipReturn": "Zurück zum Player",
+  "music.seek": "Spulen",
+  "music.like": "Gefällt mir",
+  "music.speed": "Wiedergabegeschwindigkeit",
+  "overlay.sectionSubscriptions": "Abos",
+  "overlay.sectionHistory": "Verlauf",
+  "task.job.youtube_pip": "YouTube-PiP-Fenster"
 }

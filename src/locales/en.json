@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "The launcher keeps the session locally.",
   "itch.emptyHint": "Purchased and claimed games appear here. Free games and developer uploads are not part of the owned-key library.",
   "itch.lockedWhileDownloading": "Wait for the active itch.io download to finish before changing accounts.",
-  "itch.removeAccountBody": "This removes {name} from the launcher and forgets the saved itch.io session. Installed games stay on disk."
+  "itch.removeAccountBody": "This removes {name} from the launcher and forgets the saved itch.io session. Installed games stay on disk.",
+  "music.pip": "PiP",
+  "music.pipReturn": "Return to Player",
+  "music.seek": "Seek",
+  "music.like": "Like",
+  "music.speed": "Playback speed",
+  "overlay.sectionSubscriptions": "Subscriptions",
+  "overlay.sectionHistory": "History",
+  "task.job.youtube_pip": "YouTube PiP window"
 }

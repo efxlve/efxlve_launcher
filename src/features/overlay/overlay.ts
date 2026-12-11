@@ -111,11 +111,13 @@ import {
   clearSpotifySearch,
   clearYtSearch,
   configureMusic,
+  cycleOverlayMediaRate,
   cycleOverlayRepeat,
   cycleOverlayShuffle,
   ensureSpotifyEngine,
   getOverlayMedia,
   goBackYtBrowse,
+  likeOverlayMedia,
   mediaCardInnerHtml,
   mediaCardTitleHtml,
   openOverlayMediaPage,
@@ -1100,6 +1102,10 @@ function wireEvents(): void {
       seekMediaFromPointer(event.clientX);
     } else if (action === "media-pip") {
       void openMediaPip();
+    } else if (action === "media-rate") {
+      void cycleOverlayMediaRate();
+    } else if (action === "media-like") {
+      void likeOverlayMedia();
     } else if (action === "sys-toggle") {
       void toggleSystemMedia();
     } else if (action === "sys-prev") {

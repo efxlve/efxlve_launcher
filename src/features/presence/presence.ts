@@ -32,6 +32,7 @@ let lastKey = "";
 
 /** The media source's track, pushed in by the sidebar mini player. */
 interface PresenceMedia {
+  source?: "spotify" | "ytmusic" | "youtube";
   title: string;
   artist: string;
   album: string;
@@ -43,6 +44,12 @@ interface PresenceMedia {
   isLive?: boolean;
   /** Discord verb: music is "Listening", YouTube is "Watching". */
   kind?: "listening" | "watching";
+}
+
+function mediaSourceLabel(entry: PresenceMedia): string {
+  if (entry.source === "ytmusic") return t("music.youtubeMusic");
+  if (entry.source === "youtube" || entry.kind === "watching") return t("music.youtube");
+  return t("overlay.tabSpotify");
 }
 
 let media: PresenceMedia | null = null;
@@ -143,11 +150,12 @@ function presenceContext(): {
         ? now - position + media.durationMs
         : 0;
     const watching = media.kind === "watching";
+    const fallbackLabel = mediaSourceLabel(media);
     return {
       details: media.title,
-      state: media.artist || media.album || (watching ? t("music.youtube") : t("overlay.tabSpotify")),
+      state: media.artist || media.album || fallbackLabel,
       image: httpsArt(media.artUrl) || LAUNCHER_ICON,
-      hover: media.album || media.artist || (watching ? t("music.youtube") : t("overlay.tabSpotify")),
+      hover: media.album || media.artist || fallbackLabel,
       small: httpsArt(media.artUrl) ? LAUNCHER_ICON : "",
       start,
       end,

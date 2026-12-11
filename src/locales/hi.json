@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "लॉन्चर सत्र को स्थानीय रूप से रखता है।",
   "itch.emptyHint": "खरीदे और दावा किए गए गेम यहाँ दिखते हैं। मुफ़्त गेम और डेवलपर अपलोड स्वामित्व वाली कुंजी लाइब्रेरी का हिस्सा नहीं हैं।",
   "itch.lockedWhileDownloading": "खाता बदलने से पहले सक्रिय itch.io डाउनलोड पूरा होने का इंतज़ार करें।",
-  "itch.removeAccountBody": "यह {name} को लॉन्चर से हटाता है और सहेजा हुआ itch.io सत्र भूल जाता है। इंस्टॉल किए गए गेम डिस्क पर रहते हैं।"
+  "itch.removeAccountBody": "यह {name} को लॉन्चर से हटाता है और सहेजा हुआ itch.io सत्र भूल जाता है। इंस्टॉल किए गए गेम डिस्क पर रहते हैं।",
+  "music.pip": "PiP",
+  "music.pipReturn": "प्लेयर पर वापस जाएँ",
+  "music.seek": "सीक करें",
+  "music.like": "पसंद करें",
+  "music.speed": "प्लेबैक गति",
+  "overlay.sectionSubscriptions": "सदस्यताएँ",
+  "overlay.sectionHistory": "इतिहास",
+  "task.job.youtube_pip": "YouTube PiP विंडो"
 }

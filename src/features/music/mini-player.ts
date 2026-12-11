@@ -22,6 +22,7 @@ import { setView } from "../store/store-view";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeNotifPanel } from "../notifications/notifications";
 import { setPresenceMedia } from "../presence/presence";
+import { computeAutoPauseTargets, selectActiveCandidate } from "./media-arbitration";
 import { mediaPageControl, mediaPageNow, mediaPageSeek, type MediaPageAction, type MediaPageNow, type MediaService } from "./media-client";
 import { setMediaSource } from "./music-view";
 import {
@@ -35,9 +36,6 @@ import {
   type NowPlaying,
   type SpotifyPageNow,
 } from "./spotify-client";
-
-const SOURCES: MediaSource[] = ["spotify", "ytmusic", "youtube"];
-const SERVICES: MediaService[] = ["ytmusic", "youtube"];
 
 /** What the sidebar card shows, normalized across the four engines. */
 interface MediaCard {
@@ -147,40 +145,28 @@ function spotifyReceiverCard(): MediaCard | null {
  * its place while it still plays.
  */
 function pickCard(all: MediaCard[]): MediaCard | null {
-  let next: MediaCard | null = null;
-  const live = all.filter((entry) => entry.live);
-  const newly = live.filter((entry) => !liveBefore[entry.source]);
-  for (const source of SOURCES) liveBefore[source] = live.some((entry) => entry.source === source);
-
-  if (newly.length) {
-    next = (card && newly.find((entry) => entry.source === card?.source)) || newly[0];
-  } else if (live.length) {
-    next = (card && live.find((entry) => entry.source === card?.source)) || live[0];
-  } else if (card) {
-    next = all.find((entry) => entry.source === card?.source && entry.title) ?? null;
-  }
-  if (!next) next = all.find((entry) => entry.title) ?? null;
+  const { next, nextLiveBefore } = selectActiveCandidate(all, card?.source ?? null, liveBefore);
+  liveBefore = nextLiveBefore;
   return next;
 }
 
 /** Pauses every other source that is still audible after a switch. */
 async function pauseOtherSources(winner: MediaSource): Promise<void> {
   if (Date.now() - autoPauseAt < 4000) return;
+  const targets = computeAutoPauseTargets(winner, {
+    spotifyPageLive: spotifyPageLive(),
+    spotifyReceiverLive: Boolean(spotifyReceiver?.isPlaying),
+    ytmusicLive: Boolean(yt.ytmusic && (yt.ytmusic.audio || yt.ytmusic.playing)),
+    youtubeLive: Boolean(yt.youtube && (yt.youtube.audio || yt.youtube.playing)),
+  });
   const tasks: Promise<unknown>[] = [];
-  if (winner === "spotify") {
-    for (const service of SERVICES) {
-      const now = yt[service];
-      if (now && (now.audio || now.playing)) tasks.push(mediaPageControl(service, "pause"));
-    }
-  } else {
-    if (spotifyPageLive()) {
-      tasks.push(invoke("spotify_page_control", { action: "playpause" }));
-    }
-    if (spotifyReceiver?.isPlaying) tasks.push(spotifyPlaybackControl("pause"));
+  for (const service of targets.pauseServices) {
+    tasks.push(mediaPageControl(service, "pause"));
   }
-  // The embedded Spotify page and the receiver playing together would double
-  // the audio even inside one source.
-  if (spotifyPageLive() && spotifyReceiver?.isPlaying) {
+  if (targets.pauseSpotifyPage) {
+    tasks.push(invoke("spotify_page_control", { action: "playpause" }));
+  }
+  if (targets.pauseSpotifyReceiver) {
     tasks.push(spotifyPlaybackControl("pause"));
   }
   if (!tasks.length) return;
@@ -328,11 +314,19 @@ function shownKey(): string {
 
 /** Discord follows whichever source is actually playing; ads are skipped. */
 function syncPresence(): void {
-  if (!card || card.isAd) return;
+  if (!card) {
+    if (lastShownKey !== "") {
+      lastShownKey = "";
+      setPresenceMedia(null);
+    }
+    return;
+  }
+  if (card.isAd) return;
   const key = shownKey();
   if (key === lastShownKey) return;
   lastShownKey = key;
   setPresenceMedia({
+    source: card.source,
     title: card.title,
     artist: card.artist,
     album: card.album,
@@ -423,8 +417,11 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
     window.setTimeout(() => void quickRefresh(), 400);
     return;
   }
-  const message: MediaPageAction =
-    action === "play" || action === "pause" ? "playpause" : action;
+  const message: MediaPageAction = action;
+  if ((action === "play" || action === "pause") && card) {
+    card = { ...card, live: action === "play" };
+    paint();
+  }
   await mediaPageControl(shown.source as MediaService, message).catch(() => undefined);
   window.setTimeout(() => void quickRefresh(), 400);
 }

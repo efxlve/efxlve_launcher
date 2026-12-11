@@ -589,6 +589,9 @@ pub fn overlay_clear_active_game(app: AppHandle, app_name: String) {
         if browser::is_pip() {
             browser::hide_window(&app);
         }
+        if crate::youtube_pip::is_open_flag() {
+            crate::youtube_pip::close_window(&app);
+        }
         let ghost = STATE.lock().map(|s| s.ghost).unwrap_or(false);
         if ghost {
             hide_now(&app);
@@ -614,6 +617,7 @@ pub(crate) fn teardown(app: &AppHandle) {
     // destroy it rather than leave its renderer parked.
     toast::shutdown(app);
     browser::close_window(app);
+    crate::youtube_pip::close_window(app);
     hud::hide();
     metrics::stop();
     let handle = app.clone();

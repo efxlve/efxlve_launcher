@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "啟動器會在本機保存工作階段。",
   "itch.emptyHint": "已購買和已領取的遊戲會顯示在這裡。免費遊戲和開發者上傳內容不屬於已擁有金鑰媒體庫。",
   "itch.lockedWhileDownloading": "變更帳戶前請等待目前的 itch.io 下載完成。",
-  "itch.removeAccountBody": "這會從啟動器移除 {name} 並忘記已儲存的 itch.io 工作階段。已安裝的遊戲仍保留在磁碟上。"
+  "itch.removeAccountBody": "這會從啟動器移除 {name} 並忘記已儲存的 itch.io 工作階段。已安裝的遊戲仍保留在磁碟上。",
+  "music.pip": "子母畫面",
+  "music.pipReturn": "返回播放器",
+  "music.seek": "調整進度",
+  "music.like": "喜歡",
+  "music.speed": "播放速度",
+  "overlay.sectionSubscriptions": "訂閱內容",
+  "overlay.sectionHistory": "觀看紀錄",
+  "task.job.youtube_pip": "YouTube 子母畫面視窗"
 }

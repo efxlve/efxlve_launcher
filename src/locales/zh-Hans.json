@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "启动器会在本地保存会话。",
   "itch.emptyHint": "已购买和已领取的游戏会显示在这里。免费游戏和开发者上传内容不属于已拥有密钥库。",
   "itch.lockedWhileDownloading": "更改账户前请等待当前 itch.io 下载完成。",
-  "itch.removeAccountBody": "这会从启动器移除 {name} 并忘记保存的 itch.io 会话。已安装的游戏仍保留在磁盘上。"
+  "itch.removeAccountBody": "这会从启动器移除 {name} 并忘记保存的 itch.io 会话。已安装的游戏仍保留在磁盘上。",
+  "music.pip": "画中画",
+  "music.pipReturn": "返回播放器",
+  "music.seek": "跳转进度",
+  "music.like": "点赞",
+  "music.speed": "播放速度",
+  "overlay.sectionSubscriptions": "订阅内容",
+  "overlay.sectionHistory": "历史记录",
+  "task.job.youtube_pip": "YouTube 画中画窗口"
 }

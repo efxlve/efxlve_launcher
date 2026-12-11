@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "런처는 세션을 로컬에 보관합니다.",
   "itch.emptyHint": "구매 및 등록한 게임이 여기에 표시됩니다. 무료 게임과 개발자 업로드는 소유 키 라이브러리에 포함되지 않습니다.",
   "itch.lockedWhileDownloading": "계정을 바꾸기 전에 진행 중인 itch.io 다운로드가 끝날 때까지 기다리세요.",
-  "itch.removeAccountBody": "{name}을(를) 런처에서 제거하고 저장된 itch.io 세션을 잊습니다. 설치된 게임은 디스크에 남습니다."
+  "itch.removeAccountBody": "{name}을(를) 런처에서 제거하고 저장된 itch.io 세션을 잊습니다. 설치된 게임은 디스크에 남습니다.",
+  "music.pip": "PiP",
+  "music.pipReturn": "플레이어로 돌아가기",
+  "music.seek": "탐색",
+  "music.like": "좋아요",
+  "music.speed": "재생 속도",
+  "overlay.sectionSubscriptions": "구독",
+  "overlay.sectionHistory": "시청 기록",
+  "task.job.youtube_pip": "YouTube PiP 창"
 }

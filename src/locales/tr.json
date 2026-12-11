@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "Launcher oturumu yerel olarak saklar.",
   "itch.emptyHint": "Satın alınan ve talep edilen oyunlar burada görünür. Ücretsiz oyunlar ve geliştirici yüklemeleri sahiplik kütüphanesine dahil değildir.",
   "itch.lockedWhileDownloading": "Hesap değiştirmeden önce aktif itch.io indirmesinin bitmesini bekle.",
-  "itch.removeAccountBody": "Bu işlem {name} hesabını launcher'dan kaldırır ve kayıtlı itch.io oturumunu unutur. Kurulu oyunlar diskte kalır."
+  "itch.removeAccountBody": "Bu işlem {name} hesabını launcher'dan kaldırır ve kayıtlı itch.io oturumunu unutur. Kurulu oyunlar diskte kalır.",
+  "music.pip": "PiP",
+  "music.pipReturn": "Oynatıcıya dön",
+  "music.seek": "Sar",
+  "music.like": "Beğen",
+  "music.speed": "Oynatma hızı",
+  "overlay.sectionSubscriptions": "Abonelikler",
+  "overlay.sectionHistory": "Geçmiş",
+  "task.job.youtube_pip": "YouTube PiP penceresi"
 }

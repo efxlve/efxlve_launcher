@@ -479,6 +479,11 @@ fn build_snapshot(app: &AppHandle) -> TaskSnapshot {
         true,
     ));
     rows.push(job(
+        "youtube_pip",
+        crate::youtube_pip::is_open(app),
+        true,
+    ));
+    rows.push(job(
         "overlay_browser",
         crate::overlay::browser::overlay_browser_is_open(app.clone()),
         true,
@@ -761,6 +766,7 @@ pub async fn task_manager_stop(app: AppHandle, id: String) -> Result<(), String>
         "spotify_player" => crate::spotify_host::spotify_player_destroy(app),
         "ytmusic_player" => crate::youtube_host::youtube_player_destroy(app, "ytmusic".to_string()),
         "youtube_player" => crate::youtube_host::youtube_player_destroy(app, "youtube".to_string()),
+        "youtube_pip" => crate::youtube_pip::close_window(&app),
         "overlay_browser" => crate::overlay::browser::overlay_browser_close(app),
         _ => return Err("@t:task.notStoppable".to_string()),
     }

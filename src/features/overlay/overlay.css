@@ -2913,6 +2913,18 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   gap: 4px !important;
 }
 
+.ov-sp-rate-btn {
+  font-variant-numeric: tabular-nums;
+  min-width: 36px;
+  justify-content: center;
+}
+
+.ov-sp-extra-icon {
+  width: 22px !important;
+  height: 22px !important;
+  padding: 0 !important;
+}
+
 /* Idle player */
 .ov-sp-idle {
   color: var(--text-2);

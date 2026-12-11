@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "Launcher przechowuje sesję lokalnie.",
   "itch.emptyHint": "Kupione i odebrane gry pojawiają się tutaj. Darmowe gry i wrzutki deweloperów nie są częścią biblioteki posiadanych kluczy.",
   "itch.lockedWhileDownloading": "Poczekaj na zakończenie aktywnego pobierania itch.io przed zmianą konta.",
-  "itch.removeAccountBody": "Spowoduje to usunięcie {name} z launchera i zapomnienie zapisanej sesji itch.io. Zainstalowane gry pozostaną na dysku."
+  "itch.removeAccountBody": "Spowoduje to usunięcie {name} z launchera i zapomnienie zapisanej sesji itch.io. Zainstalowane gry pozostaną na dysku.",
+  "music.pip": "PiP",
+  "music.pipReturn": "Wróć do odtwarzacza",
+  "music.seek": "Przewiń",
+  "music.like": "Polub",
+  "music.speed": "Prędkość odtwarzania",
+  "overlay.sectionSubscriptions": "Subskrypcje",
+  "overlay.sectionHistory": "Historia",
+  "task.job.youtube_pip": "Okno PiP YouTube"
 }

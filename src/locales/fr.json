@@ -4835,5 +4835,13 @@
   "itch.guideStep3Desc": "Le launcher conserve la session localement.",
   "itch.emptyHint": "Les jeux achetés et réclamés apparaissent ici. Les jeux gratuits et les publications de développeurs ne font pas partie de la bibliothèque de clés possédées.",
   "itch.lockedWhileDownloading": "Attendez la fin du téléchargement itch.io actif avant de changer de compte.",
-  "itch.removeAccountBody": "Cela retire {name} du launcher et oublie la session itch.io enregistrée. Les jeux installés restent sur le disque."
+  "itch.removeAccountBody": "Cela retire {name} du launcher et oublie la session itch.io enregistrée. Les jeux installés restent sur le disque.",
+  "music.pip": "PiP",
+  "music.pipReturn": "Revenir au lecteur",
+  "music.seek": "Avancer / reculer",
+  "music.like": "J’aime",
+  "music.speed": "Vitesse de lecture",
+  "overlay.sectionSubscriptions": "Abonnements",
+  "overlay.sectionHistory": "Historique",
+  "task.job.youtube_pip": "Fenêtre PiP YouTube"
 }

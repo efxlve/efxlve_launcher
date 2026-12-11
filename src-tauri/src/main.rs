@@ -1197,6 +1197,7 @@ fn set_main_view_suspended(app: &tauri::AppHandle, suspended: bool) {
     if let Some(window) = app.get_window("main") {
         crate::store_host::set_store_views_suspended(&window, suspended);
     }
+    crate::youtube_host::set_idle_suspended(app, suspended);
     if let Some(view) = app.get_webview("main") {
         if MAIN_MEMORY_LOW.swap(suspended, std::sync::atomic::Ordering::Relaxed) != suspended {
             if suspended {
@@ -2279,6 +2280,12 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Only the main launcher window owns tray-minimize, store layout
+            // and suspend lifecycle; secondary windows (`youtube-pip`,
+            // `overlay`, `overlay-browser`, `toast`) manage their own close.
+            if window.label() != "main" {
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 // The debounced writer may still be waiting out the last drag;
                 // a close that hides to the tray or exits must keep it.
@@ -2856,6 +2863,14 @@ fn main() {
             youtube_host::youtube_play_media,
             youtube_pip::youtube_pip_open,
             youtube_pip::youtube_pip_current,
+            youtube_pip::youtube_pip_close,
+            youtube_pip::youtube_pip_return,
+            youtube_pip::youtube_pip_place,
+            youtube_pip::youtube_pip_cycle_corner,
+            youtube_pip::youtube_pip_set_click_through,
+            youtube_pip::youtube_pip_set_position,
+            youtube_pip::youtube_pip_start_drag,
+            youtube_pip::youtube_pip_state,
             system_media::system_media_now,
             system_media::system_media_control,
             legendary::commands::epic_get_system_drives,
@@ -3079,8 +3094,9 @@ fn main() {
             reset_crash_streak(app_handle);
             // Best effort: drop the GOG presence before the process ends.
             tauri::async_runtime::block_on(gogdl::presence::go_offline(app_handle));
-            // Best effort: close the Spotify Connect receiver cleanly.
+            // Best effort: close the Spotify Connect receiver and any YouTube PiP cleanly.
             spotify::playback::stop();
+            youtube_pip::close_window(app_handle);
         }
     });
 }
