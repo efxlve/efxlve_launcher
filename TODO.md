@@ -323,6 +323,9 @@ stays on the client. Open work:
   and confirm the sidebar card shows its title/art, its transport works, the
   other source pauses and Discord presence follows (the URL-fragment bridge).
   Switching an app off in Settings closes its page and removes its tile and pin.
+- Overlay Player tab: with a web app playing, open Shift+Tab and confirm the
+  card shows its title/art, play/pause, seek and volume reach the page, the
+  Twitch/Kick skip buttons stay disabled, and Open Player raises the app page.
 
 ## New surfaces field pass
 

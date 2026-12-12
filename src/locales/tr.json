@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "Bu bilgisayarda bir şey çalmıyor",
   "overlay.sourceAuto": "Otomatik",
   "overlay.ytLibraryHint": "Kütüphaneyi Oynatıcı sayfasında arayın ve yönetin.",
+  "overlay.webAppHint": "Bu oynatıcıyı site yönetir. Göz atmak için uygulamayı başlatıcıda aç.",
   "overlay.openPlayer": "Oynatıcıda aç",
   "overlay.noLibrary": "Bu bölümde bir şey yok",
   "overlay.libraryError": "Kitaplık yüklenemedi",

@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "Keine Medienwiedergabe auf diesem PC",
   "overlay.sourceAuto": "Auto",
   "overlay.ytLibraryHint": "Suche und verwalte die Bibliothek auf der Player-Seite.",
+  "overlay.webAppHint": "Die Website besitzt diesen Player. Öffne die App im Launcher, um zu stöbern.",
   "overlay.openPlayer": "Player öffnen",
   "overlay.noLibrary": "Nichts in diesem Abschnitt",
   "overlay.libraryError": "Bibliothek konnte nicht geladen werden",

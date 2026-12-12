@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "На этом ПК ничего не воспроизводится",
   "overlay.sourceAuto": "Авто",
   "overlay.ytLibraryHint": "Ищите и управляйте библиотекой на странице плеера.",
+  "overlay.webAppHint": "Плеером управляет сайт. Откройте приложение в лаунчере для просмотра.",
   "overlay.openPlayer": "Открыть плеер",
   "overlay.noLibrary": "В этом разделе ничего нет",
   "overlay.libraryError": "Не удалось загрузить библиотеку",

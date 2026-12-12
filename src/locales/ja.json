@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "この PC で再生中のメディアはありません",
   "overlay.sourceAuto": "自動",
   "overlay.ytLibraryHint": "プレーヤーページでライブラリを検索・管理します。",
+  "overlay.webAppHint": "プレーヤーはサイトが管理します。閲覧するにはランチャーでアプリを開いてください。",
   "overlay.openPlayer": "プレーヤーを開く",
   "overlay.noLibrary": "このセクションには何もありません",
   "overlay.libraryError": "ライブラリを読み込めませんでした",

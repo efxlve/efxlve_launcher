@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "لا شيء قيد التشغيل على هذا الكمبيوتر",
   "overlay.sourceAuto": "تلقائي",
   "overlay.ytLibraryHint": "ابحث عن المكتبة وأدرها في صفحة المشغل.",
+  "overlay.webAppHint": "الموقع يدير هذا المشغل. افتح التطبيق في المشغّل للتصفح.",
   "overlay.openPlayer": "افتح المشغل",
   "overlay.noLibrary": "لا يوجد شيء في هذا القسم",
   "overlay.libraryError": "تعذر تحميل المكتبة",

@@ -464,6 +464,20 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
     ));
 }
 
+/// Brings the launcher forward on a web app page (the overlay's Open Player).
+#[tauri::command]
+pub fn web_app_open_in_launcher(app: AppHandle, service: String) -> Result<(), String> {
+    let service = WebApp::parse(&service)?;
+    crate::overlay::overlay_hide(app.clone());
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+    app.emit_to("main", "webapp-open", service.as_str())
+        .map_err(|error| error.to_string())
+}
+
 /// Reloads the current page (a stuck sign-in or a stale session).
 #[tauri::command]
 pub fn web_app_reload(app: AppHandle, service: String) {

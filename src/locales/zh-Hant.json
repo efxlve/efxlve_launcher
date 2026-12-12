@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "此電腦未在播放媒體",
   "overlay.sourceAuto": "自動",
   "overlay.ytLibraryHint": "在播放器頁面中搜尋和管理媒體庫。",
+  "overlay.webAppHint": "播放器由網站管理。在啟動器中開啟應用程式即可瀏覽。",
   "overlay.openPlayer": "開啟播放器",
   "overlay.noLibrary": "此區段沒有內容",
   "overlay.libraryError": "無法載入媒體庫",

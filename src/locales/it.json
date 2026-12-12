@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "Nessun contenuto in riproduzione su questo PC",
   "overlay.sourceAuto": "Auto",
   "overlay.ytLibraryHint": "Cerca e gestisci la libreria nella pagina del lettore.",
+  "overlay.webAppHint": "Il sito gestisce questo lettore. Apri l'app nel launcher per sfogliare.",
   "overlay.openPlayer": "Apri lettore",
   "overlay.noLibrary": "Niente in questa sezione",
   "overlay.libraryError": "Impossibile caricare la libreria",

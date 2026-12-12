@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "Rien n'est en cours de lecture sur ce PC",
   "overlay.sourceAuto": "Auto",
   "overlay.ytLibraryHint": "Recherchez et gérez la bibliothèque dans la page du lecteur.",
+  "overlay.webAppHint": "Le site gère ce lecteur. Ouvrez l'application dans le lanceur pour parcourir.",
   "overlay.openPlayer": "Ouvrir le lecteur",
   "overlay.noLibrary": "Rien dans cette section",
   "overlay.libraryError": "Impossible de charger la bibliothèque",

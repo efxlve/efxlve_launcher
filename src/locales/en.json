@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "Nothing playing on this PC",
   "overlay.sourceAuto": "Auto",
   "overlay.ytLibraryHint": "Search and manage the library in the Player page.",
+  "overlay.webAppHint": "The site owns this player. Open the app in the launcher to browse.",
   "overlay.openPlayer": "Open Player",
   "overlay.noLibrary": "Nothing in this section",
   "overlay.libraryError": "Couldn't load the library",

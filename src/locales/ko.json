@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "이 PC에서 재생 중인 항목 없음",
   "overlay.sourceAuto": "자동",
   "overlay.ytLibraryHint": "플레이어 페이지에서 라이브러리를 검색하고 관리하세요.",
+  "overlay.webAppHint": "플레이어는 사이트가 관리합니다. 둘러보려면 런처에서 앱을 여세요.",
   "overlay.openPlayer": "플레이어 열기",
   "overlay.noLibrary": "이 섹션에 아무것도 없습니다",
   "overlay.libraryError": "라이브러리를 불러오지 못했습니다",

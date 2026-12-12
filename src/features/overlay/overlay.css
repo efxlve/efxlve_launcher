@@ -1575,6 +1575,13 @@ body.ov-ghost .ov-widget.is-pinned :is(button, input, select, textarea, a, label
   gap: 8px;
 }
 
+/* A live web stream has no track to skip; the button stays in the row but
+   reads as unavailable instead of a dead control. */
+.ov-media-btns .icon-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
 /* --- Screenshots Widget --- */
 .ov-shots-count-pill {
   font-size: 11px;

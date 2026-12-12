@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "Nic nie jest odtwarzane na tym komputerze",
   "overlay.sourceAuto": "Auto",
   "overlay.ytLibraryHint": "Wyszukuj i zarządzaj biblioteką na stronie odtwarzacza.",
+  "overlay.webAppHint": "Odtwarzaczem zarządza strona. Otwórz aplikację w launcherze, aby przeglądać.",
   "overlay.openPlayer": "Otwórz odtwarzacz",
   "overlay.noLibrary": "Nic w tej sekcji",
   "overlay.libraryError": "Nie udało się wczytać biblioteki",

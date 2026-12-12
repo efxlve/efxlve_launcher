@@ -314,7 +314,9 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 ### M5 — Music & Discord
 
 - Music tab: the launcher's librespot receiver when it runs, SMTC (artwork,
-  transport, source picker) for every other player.
+  transport, source picker) for every other player, and the embedded Apple Music,
+  Twitch and Kick pages through their own published state (the site keeps
+  playback; the overlay mirrors transport, seek and volume).
 - Discord tab: presence toggle + RPC voice read (`rpc` scope); mute/deafen only if
   Discord grants `rpc.voice.write`.
 - Acceptance: Spotify playing on the desktop shows the correct track and responds to

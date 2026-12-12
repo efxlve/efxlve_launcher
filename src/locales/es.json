@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "No se está reproduciendo nada en este PC",
   "overlay.sourceAuto": "Auto",
   "overlay.ytLibraryHint": "Busca y gestiona la biblioteca en la página del reproductor.",
+  "overlay.webAppHint": "El sitio controla este reproductor. Abre la aplicación en el launcher para explorar.",
   "overlay.openPlayer": "Abrir reproductor",
   "overlay.noLibrary": "No hay nada en esta sección",
   "overlay.libraryError": "No se pudo cargar la biblioteca",

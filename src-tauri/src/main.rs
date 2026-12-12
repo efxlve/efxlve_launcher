@@ -2868,6 +2868,7 @@ fn main() {
             web_apps::web_app_destroy_all,
             web_apps::web_app_destroy,
             web_apps::web_app_current_url,
+            web_apps::web_app_open_in_launcher,
             web_apps::web_app_media_snapshot,
             web_apps::web_app_media_control,
             web_apps::web_app_reload,

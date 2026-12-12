@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "इस पीसी पर कुछ भी नहीं बज रहा है",
   "overlay.sourceAuto": "ऑटो",
   "overlay.ytLibraryHint": "प्लेयर पेज में लाइब्रेरी खोजें और प्रबंधित करें।",
+  "overlay.webAppHint": "प्लेयर साइट के पास है। ब्राउज़ करने के लिए ऐप को लॉन्चर में खोलें।",
   "overlay.openPlayer": "प्लेयर खोलें",
   "overlay.noLibrary": "इस सेक्शन में कुछ नहीं है",
   "overlay.libraryError": "लाइब्रेरी लोड नहीं हो सकी",

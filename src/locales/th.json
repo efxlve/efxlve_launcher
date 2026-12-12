@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "ไม่มีสื่อที่กำลังเล่นบนพีซีนี้",
   "overlay.sourceAuto": "อัตโนมัติ",
   "overlay.ytLibraryHint": "ค้นหาและจัดการคลังในหน้าเครื่องเล่น",
+  "overlay.webAppHint": "เว็บไซต์เป็นผู้ควบคุมเครื่องเล่นนี้ เปิดแอปในตัวเปิดเกมเพื่อเรียกดู",
   "overlay.openPlayer": "เปิดเครื่องเล่น",
   "overlay.noLibrary": "ไม่มีอะไรในส่วนนี้",
   "overlay.libraryError": "โหลดคลังไม่ได้",

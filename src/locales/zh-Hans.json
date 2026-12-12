@@ -2350,6 +2350,7 @@
   "overlay.noMedia": "此电脑未在播放媒体",
   "overlay.sourceAuto": "自动",
   "overlay.ytLibraryHint": "在播放器页面中搜索和管理库。",
+  "overlay.webAppHint": "播放器由网站管理。在启动器中打开应用即可浏览。",
   "overlay.openPlayer": "打开播放器",
   "overlay.noLibrary": "此部分没有内容",
   "overlay.libraryError": "无法加载库",

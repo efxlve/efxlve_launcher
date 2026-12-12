@@ -16,11 +16,13 @@ import { childBounds } from "../../core/child-bounds";
 import { isTauri } from "../../core/constants";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
+import { pushNavHistory } from "../../core/nav";
 import { webAppPageVisible } from "../../core/page-visibility";
+import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
 import { esc } from "../../core/utils";
-import { COVERING_ROOT_IDS } from "../store/store-view";
+import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import type { View } from "../../core/types";
 
 interface WebAppDef {
@@ -51,6 +53,27 @@ let syncRaf: number | null = null;
 let settleTimer: number | null = null;
 let listenersReady = false;
 let destroyedListening = false;
+
+if (isTauri) {
+  // The overlay's "Open Player" hands over a web app; the listener must exist
+  // even when no web app page was opened in this session yet.
+  void listen<string>("webapp-open", (event) => {
+    const service = event.payload;
+    if (!isWebAppId(service) || !webAppPageVisible(service)) return;
+    if (S.view === service) {
+      // A page left parked or suspended behind the overlay is forced back into
+      // the slot instead of leaving a blank frame.
+      visibleApp = null;
+      lastBounds = "";
+      pageSettled = true;
+      scheduleSync();
+      return;
+    }
+    setView(service);
+    pushNavHistory({ view: service });
+    render();
+  });
+}
 
 function onWebAppView(): boolean {
   return webAppForView(S.view) !== null && Boolean(viewEl?.querySelector(".web-app"));
