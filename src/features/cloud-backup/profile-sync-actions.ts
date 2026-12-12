@@ -5,7 +5,8 @@
  */
 
 import { relaunch } from "@tauri-apps/plugin-process";
-import { WEB_APP_URLS_KEY } from "../../core/constants";
+import { WEB_APP_URLS_KEY, CUSTOM_WEB_APPS_KEY } from "../../core/constants";
+import { normalizeCustomWebAppUrl } from "../../core/custom-web-apps";
 import { askConfirm } from "../../core/confirm-dialog";
 import { askPassword } from "../../core/password-dialog";
 import { scheduleRender } from "../../core/render";
@@ -51,13 +52,33 @@ const PROFILE_KEY = /^(efxlve|efx\.)/i;
 /** Last-page memory can hold a site's session query; it stays local. */
 const LOCAL_ONLY_KEYS = new Set([WEB_APP_URLS_KEY]);
 
+/** Keeps a synced custom-app list on clean HTTPS URLs without credentials. */
+function sanitizeCustomApps(raw: string): string {
+  try {
+    const list = JSON.parse(raw) as unknown;
+    if (!Array.isArray(list)) return raw;
+    const clean = list.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.url !== "string") return [];
+      const url = normalizeCustomWebAppUrl(rec.url);
+      return url ? [{ ...rec, url }] : [];
+    });
+    return JSON.stringify(clean);
+  } catch {
+    return raw;
+  }
+}
+
 export function collectProfileLocalStorage(): Record<string, string> {
   const out: Record<string, string> = {};
   for (let index = 0; index < localStorage.length; index += 1) {
     const key = localStorage.key(index);
     if (!key || !PROFILE_KEY.test(key) || PRIVATE_KEY.test(key) || LOCAL_ONLY_KEYS.has(key)) continue;
     const value = localStorage.getItem(key);
-    if (value !== null) out[key] = value;
+    if (value !== null) {
+      out[key] = key === CUSTOM_WEB_APPS_KEY ? sanitizeCustomApps(value) : value;
+    }
   }
   return out;
 }
@@ -70,7 +91,10 @@ function applyProfileLocalStorage(values: Record<string, string>): void {
       !PRIVATE_KEY.test(key) &&
       !LOCAL_ONLY_KEYS.has(key)
     ) {
-      localStorage.setItem(key, value);
+      localStorage.setItem(
+        key,
+        key === CUSTOM_WEB_APPS_KEY ? sanitizeCustomApps(value) : value,
+      );
     }
   }
 }
