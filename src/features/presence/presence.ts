@@ -8,7 +8,7 @@
  */
 
 import { achSummaryOf } from "../../core/game-view";
-import type { WebAppId } from "../../core/apps";
+import { appFor, appLabel, type AnyWebAppId } from "../../core/apps";
 import { summaryOf, totalLibraryGamesCount } from "../../core/selectors";
 import { S } from "../../core/state";
 import { epicGetSettings, epicPresenceClear, epicPresenceConfigure, epicPresenceUpdate } from "../../epic";
@@ -33,7 +33,7 @@ let lastKey = "";
 
 /** The media source's track, pushed in by the sidebar mini player. */
 interface PresenceMedia {
-  source?: "spotify" | "ytmusic" | "youtube" | WebAppId;
+  source?: "spotify" | "ytmusic" | "youtube" | AnyWebAppId;
   title: string;
   artist: string;
   album: string;
@@ -53,6 +53,10 @@ function mediaSourceLabel(entry: PresenceMedia): string {
   if (entry.source === "applemusic") return t("apps.appleMusic");
   if (entry.source === "twitch") return t("apps.twitch");
   if (entry.source === "kick") return t("apps.kick");
+  if (entry.source) {
+    const app = appFor(entry.source);
+    if (app) return appLabel(app);
+  }
   return t("music.youtube");
 }
 

@@ -9,7 +9,7 @@
 import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
 import { closeModal, dlBadge } from "./dom";
-import { appAvailable, appForView } from "./apps";
+import { appAvailable, appForView, appLabel } from "./apps";
 import { updateSidebarGames } from "./sidebar-games";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
 import { totalLibraryGamesCount } from "./selectors";
@@ -201,7 +201,8 @@ export function updatePageHeader(): void {
       screenshots: t("ss.title"),
       tips: t("tips.title"),
     };
-    const next = game ?? titles[S.view] ?? "";
+    const viewApp = appForView(S.view);
+    const next = game ?? titles[S.view] ?? (viewApp ? appLabel(viewApp) : "");
     if (title.textContent !== next) title.textContent = next;
   }
   syncPageGameCount();

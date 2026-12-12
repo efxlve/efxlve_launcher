@@ -101,6 +101,7 @@ pub fn apps_runtime_status(app: AppHandle) -> AppsRuntimeStatus {
             alive.push(web.to_string());
         }
     }
+    alive.extend(crate::web_apps::alive_custom_ids(&app));
     if crate::discord_host::page_alive(&app) {
         alive.push("discord".to_string());
     }

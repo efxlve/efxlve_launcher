@@ -24,6 +24,7 @@
     if (h === "twitch.tv" || h.endsWith(".twitch.tv")) return "twitch";
     if (h === "kick.com" || h.endsWith(".kick.com")) return "kick";
     if (h === "music.apple.com" || h === "beta.music.apple.com") return "applemusic";
+    if (/^https?:$/.test(location.protocol) && h) return "custom";
     return "";
   };
 
@@ -33,6 +34,7 @@
     if (svc === "twitch") return "Twitch";
     if (svc === "kick") return "Kick";
     if (svc === "applemusic") return "Apple Music";
+    if (svc === "custom") return location.hostname.replace(/^www\./, "") || "PiP";
     return "PiP";
   };
 
@@ -798,6 +800,22 @@
       );
       if (direct && direct.querySelector("video")) return direct;
     }
+    if (svc === "custom") {
+      const vid = mainMedia();
+      if (!vid || vid.tagName !== "VIDEO" || vid.clientWidth < 180 || vid.clientHeight < 100) {
+        return null;
+      }
+      let best = vid.parentElement;
+      let cur = vid.parentElement;
+      for (let i = 0; i < 4 && cur && cur !== document.body; i += 1) {
+        if (cur.querySelector("button")) {
+          best = cur;
+          if (cur.clientHeight > 0 && cur.clientHeight <= window.innerHeight * 1.1) break;
+        }
+        cur = cur.parentElement;
+      }
+      return best;
+    }
     if (svc !== "twitch" && svc !== "kick") return null;
     if (!channelFromPath() && !isVodOrClip()) return null;
     const vid = mainMedia();
@@ -822,7 +840,7 @@
     if (document.documentElement) {
       document.documentElement.setAttribute("data-efxlve-pip-service", svc);
     }
-    if (svc !== "twitch" && svc !== "kick") return;
+    if (svc !== "twitch" && svc !== "kick" && svc !== "custom") return;
     const stage = findStreamStage(svc);
     if (!stage) {
       document.documentElement?.removeAttribute("data-efxlve-pip-has-stage");
@@ -1280,7 +1298,7 @@
 
   const cssForService = (svc) => {
     if (svc === "youtube" || svc === "ytmusic") return youtubeCss + rootAlphaCss + barCss;
-    if (svc === "twitch" || svc === "kick") return streamCss + rootAlphaCss + barCss;
+    if (svc === "twitch" || svc === "kick" || svc === "custom") return streamCss + rootAlphaCss + barCss;
     if (svc === "applemusic") return appleMusicCss + rootAlphaCss + barCss;
     return rootAlphaCss + barCss;
   };

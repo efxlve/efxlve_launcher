@@ -11,9 +11,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isWebAppId, type WebAppId } from "../../core/apps";
+import { isAnyWebAppId, isWebAppId, type AnyWebAppId, type WebAppId } from "../../core/apps";
 import { childBounds } from "../../core/child-bounds";
 import { isTauri } from "../../core/constants";
+import { customWebAppById, isCustomWebAppId } from "../../core/custom-web-apps";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
 import { pushNavHistory } from "../../core/nav";
@@ -39,15 +40,29 @@ const WEB_APPS: Record<WebAppId, WebAppDef> = {
   kick: { labelKey: "apps.kick", url: "https://kick.com/" },
 };
 
-export function webAppForView(view: View): WebAppId | null {
+function webAppMeta(app: AnyWebAppId): { label: string; url: string } | null {
+  if (isWebAppId(app)) {
+    return { label: t(WEB_APPS[app].labelKey), url: WEB_APPS[app].url };
+  }
+  const custom = customWebAppById(app);
+  return custom ? { label: custom.name, url: custom.url } : null;
+}
+
+function webAppAvailable(app: AnyWebAppId): boolean {
+  if (isWebAppId(app)) return webAppPageVisible(app);
+  return Boolean(customWebAppById(app));
+}
+
+export function webAppForView(view: View): AnyWebAppId | null {
   if (view === "applemusic" || view === "twitch" || view === "kick") return view;
+  if (isCustomWebAppId(view) && customWebAppById(view)) return view;
   return null;
 }
 
 /** The app whose page and header actions are on screen right now. */
-let activeApp: WebAppId | null = null;
+let activeApp: AnyWebAppId | null = null;
 /** The child webview currently placed in the slot. */
-let visibleApp: WebAppId | null = null;
+let visibleApp: AnyWebAppId | null = null;
 let lastBounds = "";
 let pageSettled = false;
 let pageSettleTimer: number | null = null;
@@ -57,7 +72,7 @@ let settleTimer: number | null = null;
 let listenersReady = false;
 let destroyedListening = false;
 
-function persistWebAppUrl(app: WebAppId): void {
+function persistWebAppUrl(app: AnyWebAppId): void {
   if (!isTauri) return;
   void invoke<string | null>("web_app_current_url", { service: app })
     .then((url) => rememberWebAppUrl(app, url))
@@ -69,7 +84,7 @@ if (isTauri) {
   // even when no web app page was opened in this session yet.
   void listen<string>("webapp-open", (event) => {
     const service = event.payload;
-    if (!isWebAppId(service) || !webAppPageVisible(service)) return;
+    if (!isAnyWebAppId(service) || !webAppAvailable(service)) return;
     if (S.view === service) {
       // A page left parked or suspended behind the overlay is forced back into
       // the slot instead of leaving a blank frame.
@@ -101,7 +116,7 @@ if (isTauri) {
   }, 15_000);
   void listen<{ service: string; url: string }>("app-url-remember", (event) => {
     const { service, url } = event.payload;
-    if (isWebAppId(service)) rememberWebAppUrl(service, url);
+    if (isAnyWebAppId(service)) rememberWebAppUrl(service, url);
   }).catch(() => undefined);
 }
 
@@ -143,18 +158,20 @@ function paintHeaderActions(): void {
 export function renderWebApp(): string {
   const app = webAppForView(S.view);
   if (!app) return "";
-  const label = t(WEB_APPS[app].labelKey);
+  const meta = webAppMeta(app);
+  if (!meta) return "";
+  const { label, url } = meta;
   if (!isTauri) {
     return `<div class="page web-app-fallback">
       <div class="card web-app-connect">
         <h2>${esc(label)}</h2>
         <p class="music-note">${esc(t("webapp.desktopOnly"))}</p>
-        <a class="btn ghost" href="${esc(WEB_APPS[app].url)}" target="_blank" rel="noopener">${icon("external", 14)} ${esc(t("webapp.openBrowser"))}</a>
+        <a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${icon("external", 14)} ${esc(t("webapp.openBrowser"))}</a>
       </div>
     </div>`;
   }
   return `
-    <div class="web-app web-app-embedded" data-app="${app}">
+    <div class="web-app web-app-embedded" data-app="${esc(app)}">
       <div class="web-app-slot" id="web-app-slot">
         <div class="web-app-placeholder">
           <span class="spinner"></span>
@@ -166,7 +183,7 @@ export function renderWebApp(): string {
 
 /* ---------- Child placement ---------- */
 
-function hideChild(app: WebAppId): void {
+function hideChild(app: AnyWebAppId): void {
   void invoke("web_app_hide", { service: app }).catch(() => undefined);
 }
 
@@ -312,7 +329,7 @@ function ensureListeners(): void {
     // instead of leaving the slot empty.
     void listen<{ service: string }>("webapp-destroyed", (event) => {
       const service = event.payload.service;
-      if (service !== activeApp || !isWebAppId(service) || !webAppPageVisible(service)) return;
+      if (service !== activeApp || !isAnyWebAppId(service) || !webAppAvailable(service)) return;
       visibleApp = null;
       lastBounds = "";
       pageSettled = true;
@@ -347,15 +364,18 @@ function ensureListeners(): void {
       void webAppBack(activeApp).catch(() => undefined);
     } else if (action === "pip") {
       const app = activeApp;
+      const meta = webAppMeta(app);
       void youtubePipCurrent(app).catch((error) => {
         // Apple Music can open its player directly from any page, whereas
         // Twitch/Kick homepages have no stream to isolate — tell the user
         // clearly instead of loading the browse directory into tiny PiP.
-        if (app === "applemusic" && !String(error).includes("blockedAntiCheat")) {
-          const fallback = savedWebAppUrl(app) || WEB_APPS[app].url;
-          return youtubePipOpenUrl(app, fallback).catch((fallbackError) => {
-            toast(localizePipError(fallbackError), "err");
-          });
+        if ((app === "applemusic" || isCustomWebAppId(app)) && !String(error).includes("blockedAntiCheat")) {
+          const fallback = savedWebAppUrl(app) || meta?.url;
+          if (fallback) {
+            return youtubePipOpenUrl(app, fallback).catch((fallbackError) => {
+              toast(localizePipError(fallbackError), "err");
+            });
+          }
         }
         toast(localizePipError(error), "err");
       });
@@ -363,18 +383,23 @@ function ensureListeners(): void {
       void invoke("web_app_reload", { service: activeApp }).catch(() => undefined);
     } else if (action === "browser") {
       const app = activeApp;
+      const fallbackUrl = webAppMeta(app)?.url ?? "";
       void invoke<string | null>("web_app_current_url", { service: app })
         .catch(() => null)
-        .then((url) => openUrl(url || WEB_APPS[app].url))
+        .then((url) => {
+          const target = url || fallbackUrl;
+          if (target) return openUrl(target);
+        })
         .catch(() => undefined);
     } else if (action === "unload") {
       const app = activeApp;
+      const label = webAppMeta(app)?.label ?? app;
       persistWebAppUrl(app);
       visibleApp = null;
       activeApp = null;
       lastBounds = "";
       void invoke("web_app_destroy", { service: app }).catch(() => undefined);
-      toast(t("apps.unloadedToast", { app: t(WEB_APPS[app].labelKey) }), "ok");
+      toast(t("apps.unloadedToast", { app: label }), "ok");
       setView("apps");
       pushNavHistory({ view: "apps" });
       render();

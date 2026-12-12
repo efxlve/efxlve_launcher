@@ -2880,6 +2880,7 @@ fn main() {
             web_apps::web_app_reload,
             web_apps::web_app_back,
             web_apps::web_app_navigate,
+            web_apps::web_app_sync_custom,
             youtube_pip::youtube_pip_open,
             youtube_pip::youtube_pip_open_url,
             youtube_pip::youtube_pip_current,

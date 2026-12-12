@@ -7,12 +7,12 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import type { WebAppId } from "../../core/apps";
+import type { AnyWebAppId } from "../../core/apps";
 import { localizeMessage, t } from "../../i18n";
 import type { NowPlaying, SpotifyPageNow, SpotifyPlaybackStatus } from "./spotify-client";
 
 export type MediaService = "ytmusic" | "youtube";
-export type PipService = MediaService | WebAppId;
+export type PipService = MediaService | AnyWebAppId;
 
 /** State published by the generic Apple Music / Twitch / Kick page bridge. */
 export interface WebAppMediaNow {
@@ -46,12 +46,12 @@ export const webAppMediaSnapshot = () =>
   invoke<WebAppMediaState[]>("web_app_media_snapshot");
 
 export interface WebAppMediaState {
-  service: WebAppId;
+  service: AnyWebAppId;
   now: WebAppMediaNow;
 }
 
 export const webAppMediaControl = (
-  service: WebAppId,
+  service: AnyWebAppId,
   action: WebAppMediaAction,
   value?: number | null,
 ) =>
@@ -61,10 +61,10 @@ export const webAppMediaControl = (
     value: value ?? null,
   });
 
-export const webAppBack = (service: WebAppId) =>
+export const webAppBack = (service: AnyWebAppId) =>
   invoke<void>("web_app_back", { service });
 
-export const webAppNavigate = (service: WebAppId, url: string) =>
+export const webAppNavigate = (service: AnyWebAppId, url: string) =>
   invoke<void>("web_app_navigate", { service, url });
 
 export interface MediaPageNow {

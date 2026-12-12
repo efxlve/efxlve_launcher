@@ -77,6 +77,14 @@ import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
 import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
 import { paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
+import { customWebAppById, isCustomWebAppId, removeCustomWebApp } from "../../core/custom-web-apps";
+import {
+  addPresetWebApp,
+  closeCustomWebAppModal,
+  openCustomWebAppModal,
+  selectCustomWebAppIcon,
+  submitCustomWebAppForm,
+} from "../apps/custom-web-app-modal";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
 import { SIDEBAR_GAME_SLOTS, toggleGamePin, updateSidebarGames } from "../../core/sidebar-games";
@@ -1835,6 +1843,30 @@ document.addEventListener("click", (e) => {
     toggleAppPin(t.dataset.app as AppId);
     paintPinnedApps();
     render();
+  } else if (act === "open-add-webapp") {
+    openCustomWebAppModal();
+  } else if (act === "close-custom-webapp-modal") {
+    closeCustomWebAppModal();
+  } else if (act === "close-custom-webapp-backdrop") {
+    if (e.target === t) closeCustomWebAppModal();
+  } else if (act === "pick-custom-webapp-icon" && t.dataset.webappIcon) {
+    selectCustomWebAppIcon(t.dataset.webappIcon);
+  } else if (act === "add-preset-webapp" && t.dataset.slug) {
+    addPresetWebApp(t.dataset.slug);
+  } else if (act === "submit-custom-webapp") {
+    submitCustomWebAppForm();
+  } else if (act === "remove-custom-webapp" && t.dataset.app && isCustomWebAppId(t.dataset.app)) {
+    const id = t.dataset.app;
+    const found = customWebAppById(id);
+    if (removeCustomWebApp(id)) {
+      if (S.view === id) {
+        setView("apps");
+        replaceNavHistory({ view: "apps" });
+      }
+      paintPinnedApps();
+      render();
+      if (found) toast(i18nT("apps.customRemoved", { name: found.name }), "ok");
+    }
   } else if (act === "toggle-spotify-page") {
     localStorage.setItem(SHOW_SPOTIFY_KEY, String(!spotifyPageVisible()));
     if (!spotifyPageVisible()) stopMediaService("spotify");

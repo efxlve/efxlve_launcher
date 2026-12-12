@@ -8,6 +8,12 @@
  */
 
 import { PINNED_APPS_KEY } from "./constants";
+import {
+  customWebAppHost,
+  isCustomWebAppId,
+  loadCustomWebApps,
+  type CustomWebAppId,
+} from "./custom-web-apps";
 import { icon, type IconName } from "./icons";
 import {
   discordPageVisible,
@@ -21,8 +27,11 @@ import { esc } from "./utils";
 import { t } from "../i18n";
 import type { View } from "./types";
 
-/** A generic embedded web app; also the key the Rust host takes. */
+/** A built-in generic embedded web app; also the key the Rust host takes. */
 export type WebAppId = "applemusic" | "twitch" | "kick";
+
+/** Any embedded web app hosted by `web_apps.rs`: built-in or user-added custom. */
+export type AnyWebAppId = WebAppId | CustomWebAppId;
 
 const WEB_APP_IDS: ReadonlySet<string> = new Set<WebAppId>(["applemusic", "twitch", "kick"]);
 
@@ -30,15 +39,19 @@ export function isWebAppId(id: string | null | undefined): id is WebAppId {
   return typeof id === "string" && WEB_APP_IDS.has(id);
 }
 
+export function isAnyWebAppId(id: string | null | undefined): id is AnyWebAppId {
+  return isWebAppId(id) || isCustomWebAppId(id);
+}
+
 /** Every destination that can sit on the shelf. The id is the view name. */
 export type AppId =
   | MediaSource
-  | WebAppId
+  | AnyWebAppId
   | "discord"
   | "notes"
   | "screenshots";
 
-export type AppGroup = "media" | "streaming" | "social" | "tools";
+export type AppGroup = "media" | "streaming" | "social" | "tools" | "custom";
 
 export interface AppDef {
   id: AppId;
@@ -49,6 +62,11 @@ export interface AppDef {
   group: AppGroup;
   /** Palette search terms; the brand name is Latin script in every locale. */
   keywords: string;
+  /** User-added custom web app fields (absent for built-in apps). */
+  custom?: boolean;
+  customName?: string;
+  customUrl?: string;
+  customDesc?: string;
 }
 
 export const APPS: readonly AppDef[] = [
@@ -137,16 +155,52 @@ export const APPS: readonly AppDef[] = [
 
 const APP_IDS = new Set<string>(APPS.map((app) => app.id));
 
+function customAppDefs(): AppDef[] {
+  return loadCustomWebApps().map((item) => {
+    const host = customWebAppHost(item.url);
+    return {
+      id: item.id,
+      view: item.id,
+      icon: item.icon,
+      labelKey: "",
+      descKey: "",
+      group: "custom",
+      keywords: `${item.name.toLowerCase()} ${host} web app`,
+      custom: true,
+      customName: item.name,
+      customUrl: item.url,
+      customDesc: item.description || host || item.url,
+    };
+  });
+}
+
+/** Built-in shelf plus every user-added Custom Web App. */
+export function allApps(): AppDef[] {
+  return [...APPS, ...customAppDefs()];
+}
+
+/** Display title for any built-in or custom app. */
+export function appLabel(app: AppDef): string {
+  return app.custom && app.customName ? app.customName : t(app.labelKey);
+}
+
+/** Display description for any built-in or custom app. */
+export function appDesc(app: AppDef): string {
+  return app.custom ? (app.customDesc || app.customUrl || "") : t(app.descKey);
+}
+
 export function appFor(id: string | null | undefined): AppDef | undefined {
-  return id ? APPS.find((app) => app.id === id) : undefined;
+  if (!id) return undefined;
+  return APPS.find((app) => app.id === id) ?? customAppDefs().find((app) => app.id === id);
 }
 
 export function appForView(view: View): AppDef | undefined {
-  return APPS.find((app) => app.view === view);
+  return APPS.find((app) => app.view === view) ?? customAppDefs().find((app) => app.view === view);
 }
 
 /** Whether Settings leaves this app switched on. */
 export function appAvailable(app: AppDef): boolean {
+  if (app.custom || isCustomWebAppId(app.id)) return true;
   if (app.id === "discord") return discordPageVisible();
   if (app.id === "notes") return notesSidebarVisible();
   if (app.id === "screenshots") return screenshotsSidebarVisible();
@@ -158,10 +212,16 @@ export function appAvailable(app: AppDef): boolean {
 }
 
 export function availableApps(): AppDef[] {
-  return APPS.filter(appAvailable);
+  return allApps().filter(appAvailable);
 }
 
 /* ---------- Pins ---------- */
+
+function validAppIds(): Set<string> {
+  const ids = new Set<string>(APP_IDS);
+  for (const app of loadCustomWebApps()) ids.add(app.id);
+  return ids;
+}
 
 /** Pinned app ids in the order they were pinned, repaired against the shelf. */
 export function pinnedApps(): AppId[] {
@@ -170,8 +230,9 @@ export function pinnedApps(): AppId[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
+    const known = validAppIds();
     const valid = parsed.filter(
-      (entry): entry is AppId => typeof entry === "string" && APP_IDS.has(entry),
+      (entry): entry is AppId => typeof entry === "string" && known.has(entry),
     );
     return [...new Set(valid)];
   } catch {
@@ -183,18 +244,36 @@ export function isAppPinned(id: AppId): boolean {
   return pinnedApps().includes(id);
 }
 
+function savePinnedApps(next: AppId[]): void {
+  try {
+    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(next));
+  } catch {
+    // Storage is best-effort; the session list still applies.
+  }
+}
+
 /** Adds or removes one pin and returns the new state. */
 export function toggleAppPin(id: AppId): boolean {
   const current = pinnedApps();
   const next = current.includes(id)
     ? current.filter((entry) => entry !== id)
     : [...current, id];
-  try {
-    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(next));
-  } catch {
-    // Storage is best-effort; the session list still applies.
-  }
+  savePinnedApps(next);
   return next.includes(id);
+}
+
+/** Moves a pinned app before/after another pinned app in the sidebar strip. */
+export function reorderPinnedApps(fromId: AppId, toId: AppId): boolean {
+  if (fromId === toId) return false;
+  const current = pinnedApps();
+  const fromIdx = current.indexOf(fromId);
+  const toIdx = current.indexOf(toId);
+  if (fromIdx < 0 || toIdx < 0) return false;
+  const next = [...current];
+  const [moved] = next.splice(fromIdx, 1);
+  next.splice(toIdx, 0, moved);
+  savePinnedApps(next);
+  return true;
 }
 
 /**
@@ -212,12 +291,15 @@ export function paintPinnedApps(): void {
     .map((id) => {
       const app = appFor(id);
       if (!app) return "";
-      const label = esc(t(app.labelKey));
+      const label = esc(appLabel(app));
+      const i18nAttrs = app.custom
+        ? ""
+        : ` data-i18n-title="${app.labelKey}" data-i18n-aria-label="${app.labelKey}"`;
       const badge =
         app.id === "discord"
           ? `<span class="sb-call-icon hidden" id="dc-call" aria-hidden="true"></span><span id="dc-badge" class="sb-count hidden"></span>`
           : "";
-      return `<button type="button" class="sb-app" data-view="${app.view}" data-app="${app.id}" data-i18n-title="${app.labelKey}" data-i18n-aria-label="${app.labelKey}" title="${label}" aria-label="${label}">${icon(app.icon, 19)}${badge}</button>`;
+      return `<button type="button" class="sb-app" draggable="true" data-view="${esc(app.view)}" data-app="${esc(app.id)}"${i18nAttrs} title="${label}" aria-label="${label}">${icon(app.icon, 19)}${badge}<span class="sb-app-dot hidden" aria-hidden="true"></span></button>`;
     })
     .join("");
   if (block) block.hidden = pins.length === 0;

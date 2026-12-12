@@ -13,6 +13,7 @@ import { initSidebarLayout } from "./core/sidebar-layout";
 import { initWinbarDrag } from "./core/winbar-drag";
 import { discordPageVisible, mediaSourceOfView, overlayEnabled } from "./core/page-visibility";
 import { paintPinnedApps } from "./core/apps";
+import { syncCustomWebAppsToBackend } from "./core/custom-web-apps";
 import { IS_LINUX } from "./core/platform";
 import { perfMark } from "./core/perf";
 import { applyCustomCss } from "./core/custom-css";
@@ -66,6 +67,7 @@ import { renderTipsPage } from "./features/tips/tips-view";
 import { renderNotesPage } from "./features/notes/notes-view";
 import { renderScreenshotsPage } from "./features/screenshots/screenshots-page";
 import { renderAppsPage } from "./features/apps/apps-view";
+import { closeCustomWebAppModal } from "./features/apps/custom-web-app-modal";
 import {
   hideWebApps,
   hydrateWebApp,
@@ -125,6 +127,7 @@ initSidebarLayout();
 initWinbarDrag();
 initMiniPlayer();
 paintPinnedApps();
+void syncCustomWebAppsToBackend();
 void syncPipLabels();
 window.addEventListener("efxlve-lang-changed", () => {
   void syncPipLabels();
@@ -328,6 +331,7 @@ function closeAllModals(): void {
   closeUnlocksModal();
   closeInstallDialog();
   closeAddCustomGameModal();
+  closeCustomWebAppModal();
   closeManagePopup();
   closeSortNameModal();
   closeRenameGameModal();

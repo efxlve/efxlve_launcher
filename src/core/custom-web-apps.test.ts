@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  addCustomWebApp,
+  customWebAppAllowsUrl,
+  isCustomWebAppId,
+  loadCustomWebApps,
+  MAX_CUSTOM_WEB_APPS,
+  normalizeCustomWebAppUrl,
+  removeCustomWebApp,
+} from "./custom-web-apps";
+import { PINNED_APPS_KEY } from "./constants";
+
+describe("custom web apps", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("validates custom ids and normalizes https urls", () => {
+    expect(isCustomWebAppId("custom:netflix")).toBe(true);
+    expect(isCustomWebAppId("custom:prime-video")).toBe(true);
+    expect(isCustomWebAppId("custom:x")).toBe(false);
+    expect(isCustomWebAppId("custom:-bad")).toBe(false);
+    expect(isCustomWebAppId("twitch")).toBe(false);
+
+    expect(normalizeCustomWebAppUrl("netflix.com")).toBe("https://netflix.com/");
+    expect(normalizeCustomWebAppUrl("https://www.netflix.com/browse#top")).toBe("https://www.netflix.com/browse");
+    expect(normalizeCustomWebAppUrl("http://insecure.example.com")).toBeNull();
+    expect(normalizeCustomWebAppUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeCustomWebAppUrl("localhost")).toBeNull();
+  });
+
+  it("adds, deduplicates, checks same-site urls, and removes custom apps", () => {
+    const added = addCustomWebApp({
+      name: "Netflix",
+      url: "https://www.netflix.com/",
+      icon: "clapperboard",
+      slug: "netflix",
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    expect(added.app.id).toBe("custom:netflix");
+    expect(loadCustomWebApps()).toHaveLength(1);
+
+    const dup = addCustomWebApp({ name: "Netflix 2", url: "https://www.netflix.com/" });
+    expect(dup.ok).toBe(false);
+
+    expect(customWebAppAllowsUrl("custom:netflix", "https://www.netflix.com/watch/99")).toBe(true);
+    expect(customWebAppAllowsUrl("custom:netflix", "https://netflix.com/")).toBe(true);
+    expect(customWebAppAllowsUrl("custom:netflix", "https://netflix.com.evil.example/")).toBe(false);
+
+    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "custom:netflix"]));
+    expect(removeCustomWebApp("custom:netflix")).toBe(true);
+    expect(loadCustomWebApps()).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem(PINNED_APPS_KEY) ?? "[]")).toEqual(["spotify"]);
+  });
+
+  it("enforces the maximum custom web app cap", () => {
+    for (let i = 0; i < MAX_CUSTOM_WEB_APPS; i++) {
+      const res = addCustomWebApp({ name: `App ${i}`, url: `https://app${i}.example.com/` });
+      expect(res.ok).toBe(true);
+    }
+    const overflow = addCustomWebApp({ name: "Extra", url: "https://extra.example.com/" });
+    expect(overflow).toEqual({ ok: false, error: "limit" });
+  });
+});

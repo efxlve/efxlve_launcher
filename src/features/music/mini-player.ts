@@ -12,7 +12,8 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import { isWebAppId, type WebAppId } from "../../core/apps";
+import { appFor, appLabel, isAnyWebAppId, isWebAppId, type AnyWebAppId } from "../../core/apps";
+import { customWebAppById, isCustomWebAppId, type CustomWebAppId } from "../../core/custom-web-apps";
 import { isTauri } from "../../core/constants";
 import { mediaPageVisible, miniPlayerVisible, webAppPageVisible } from "../../core/page-visibility";
 import { icon, type IconName } from "../../core/icons";
@@ -94,7 +95,7 @@ let spotifyRunning = false;
 let spotifyReceiver: NowPlaying | null = null;
 let spotifyPage: SpotifyPageNow | null = null;
 let yt: Record<MediaService, MediaPageNow | null> = { ytmusic: null, youtube: null };
-let web: Record<WebAppId, WebAppMediaNow | null> = {
+let web: Record<string, WebAppMediaNow | null> = {
   applemusic: null,
   twitch: null,
   kick: null,
@@ -134,9 +135,15 @@ function ytCard(service: MediaService): MediaCard | null {
 }
 
 /** A web app card; the site itself publishes title and transport state. */
-function webCard(app: WebAppId): MediaCard | null {
+function webCard(app: AnyWebAppId): MediaCard | null {
   const now = web[app];
-  if (!now || !webAppPageVisible(app) || (!now.title && !now.audio)) return null;
+  if (!now) return null;
+  if (isWebAppId(app)) {
+    if (!webAppPageVisible(app)) return null;
+  } else if (!customWebAppById(app)) {
+    return null;
+  }
+  if (!now.title && !now.audio) return null;
   return {
     source: app,
     title: now.title || sourceLabel(app),
@@ -224,8 +231,11 @@ async function pauseOtherSources(winner: MiniSource, engine?: "page" | "receiver
     }
     return;
   }
-  const webLive = (app: WebAppId): boolean =>
+  const webLive = (app: string): boolean =>
     Boolean(web[app] && (web[app]!.audio || web[app]!.playing));
+  const customLive = Object.keys(web).filter(
+    (id): id is CustomWebAppId => isCustomWebAppId(id) && webLive(id),
+  );
   const targets = computeAutoPauseTargets(winner, {
     spotifyPageLive: spotifyPageLive(),
     spotifyReceiverLive: Boolean(spotifyReceiver?.isPlaying),
@@ -234,6 +244,7 @@ async function pauseOtherSources(winner: MiniSource, engine?: "page" | "receiver
     applemusicLive: webLive("applemusic"),
     twitchLive: webLive("twitch"),
     kickLive: webLive("kick"),
+    customLive,
   });
   const tasks: Promise<unknown>[] = [];
   for (const service of targets.pauseServices) {
@@ -359,7 +370,7 @@ function setPolling(live: boolean): void {
     Boolean(spotifyPage) ||
     Boolean(yt.ytmusic) ||
     Boolean(yt.youtube) ||
-    Boolean(web.applemusic || web.twitch || web.kick) ||
+    Object.values(web).some(Boolean) ||
     Boolean(pipState?.open);
   if (!live && pageExists && !idleTimer) {
     idleTimer = window.setInterval(() => {
@@ -424,7 +435,10 @@ function syncPresence(): void {
     durationMs: card.durationMs,
     isLive: card.isLive,
     kind:
-      card.source === "youtube" || card.source === "twitch" || card.source === "kick"
+      card.source === "youtube" ||
+      card.source === "twitch" ||
+      card.source === "kick" ||
+      isCustomWebAppId(card.source)
         ? "watching"
         : "listening",
   });
@@ -442,7 +456,7 @@ async function quickRefresh(): Promise<void> {
   let page: SpotifyPageNow | null = null;
   let ytmusic: MediaPageNow | null = null;
   let youtube: MediaPageNow | null = null;
-  let webState: { service: WebAppId; now: WebAppMediaNow }[] = [];
+  let webState: { service: AnyWebAppId; now: WebAppMediaNow }[] = [];
   let pip: PipState | null = null;
   if (batched) {
     spotifyRunning = batched.spotifyStatus?.running === true;
@@ -481,6 +495,7 @@ async function quickRefresh(): Promise<void> {
   // A page command from Spotify's own bar runs once; the id dedupes it.
   runPageCommand(page?.command);
 
+  const customWebIds = Object.keys(web).filter((id): id is CustomWebAppId => isCustomWebAppId(id));
   const all = [
     ytCard("ytmusic"),
     ytCard("youtube"),
@@ -489,6 +504,7 @@ async function quickRefresh(): Promise<void> {
     webCard("applemusic"),
     webCard("twitch"),
     webCard("kick"),
+    ...customWebIds.map((id) => webCard(id)),
   ].filter((entry): entry is MediaCard => Boolean(entry));
   const liveCount = all.filter((entry) => entry.live).length;
   const next = pickCard(all);
@@ -548,7 +564,7 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
     card = { ...card, live: action === "play" };
     paint();
   }
-  if (isWebAppId(shown.source)) {
+  if (isAnyWebAppId(shown.source)) {
     await webAppMediaControl(shown.source, message).catch(() => undefined);
   } else {
     await mediaPageControl(shown.source as MediaService, message).catch(() => undefined);
@@ -574,7 +590,7 @@ async function toggleCardPip(): Promise<void> {
 
 /** Presses the page's own "skip ad" while a skippable ad is running. */
 async function skipAd(): Promise<void> {
-  if (!card || card.source === "spotify" || isWebAppId(card.source)) return;
+  if (!card || card.source === "spotify" || isAnyWebAppId(card.source)) return;
   await mediaPageControl(card.source as MediaService, "skipad").catch(() => undefined);
   window.setTimeout(() => void quickRefresh(), 500);
 }
@@ -588,7 +604,7 @@ async function seekCard(shown: MediaCard, ratio: number): Promise<void> {
     }
     return;
   }
-  if (isWebAppId(shown.source)) {
+  if (isAnyWebAppId(shown.source)) {
     await webAppMediaControl(shown.source, "seek", ratio).catch(() => undefined);
     return;
   }
@@ -603,7 +619,9 @@ function sourceLabel(source: MiniSource): string {
   if (source === "youtube") return t("music.youtube");
   if (source === "applemusic") return t("apps.appleMusic");
   if (source === "twitch") return t("apps.twitch");
-  return t("apps.kick");
+  if (source === "kick") return t("apps.kick");
+  const custom = appFor(source);
+  return custom ? appLabel(custom) : source;
 }
 
 function sourceIcon(source: MiniSource): IconName {
@@ -612,7 +630,8 @@ function sourceIcon(source: MiniSource): IconName {
   if (source === "youtube") return "youtube";
   if (source === "applemusic") return "applemusic";
   if (source === "twitch") return "twitch";
-  return "kick";
+  if (source === "kick") return "kick";
+  return appFor(source)?.icon ?? "globe";
 }
 
 /** A live stream has no track to skip; Twitch and Kick own their playlist. */

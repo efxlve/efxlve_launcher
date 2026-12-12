@@ -13,7 +13,7 @@ import { S } from "../../core/state";
 import { readPaletteHistory, rememberPaletteSearch } from "../../core/palette-history";
 import { prepareSearchText, scorePreparedSearch, type SearchText } from "../../core/search-match";
 import { emptyState, icon, type IconName } from "../../core/icons";
-import { availableApps } from "../../core/apps";
+import { appLabel, availableApps } from "../../core/apps";
 import { esc } from "../../core/utils";
 import { igdbImage } from "../../igdb";
 import { t } from "../../i18n";
@@ -83,9 +83,9 @@ function commands(): Command[] {
   // Apps switched off in Settings stay out of the palette too.
   for (const app of availableApps()) {
     list.push({
-      label: t(app.labelKey),
+      label: appLabel(app),
       iconName: app.icon,
-      attrs: `data-view="${app.view}"`,
+      attrs: `data-view="${esc(app.view)}"`,
       keywords: app.keywords,
     });
   }

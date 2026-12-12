@@ -647,6 +647,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `web_app_open_in_launcher` | `webAppOpenInLauncher({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_reload` | `webAppReload({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_show` | `webAppShow({ ... })` | `src-tauri/src/web_apps.rs` |
+| `web_app_sync_custom` | `webAppSyncCustom({ ... })` | `src-tauri/src/web_apps.rs` |
 | `xbox_gamepass_catalog` | `xboxGamepassCatalog({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_gamepass_detail` | `xboxGamepassDetail({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_install` | `xboxInstall({ ... })` | `src-tauri/src/companion/mod.rs` |

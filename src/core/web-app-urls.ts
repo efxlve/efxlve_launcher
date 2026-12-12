@@ -10,13 +10,14 @@
  * the friendly filter, not the security boundary.
  */
 
-import type { WebAppId } from "./apps";
+import type { AnyWebAppId } from "./apps";
 import { WEB_APP_URLS_KEY } from "./constants";
+import { customWebAppAllowsUrl, isCustomWebAppId } from "./custom-web-apps";
 
 /** Any embedded app whose last same-site URL is restored across restarts. */
-export type RestorableAppId = WebAppId | "youtube" | "ytmusic";
+export type RestorableAppId = AnyWebAppId | "youtube" | "ytmusic";
 
-const ALLOWED_HOSTS: Record<RestorableAppId, (host: string) => boolean> = {
+const ALLOWED_HOSTS: Record<"applemusic" | "twitch" | "kick" | "youtube" | "ytmusic", (host: string) => boolean> = {
   applemusic: (host) => host === "music.apple.com" || host === "beta.music.apple.com",
   twitch: (host) =>
     host === "twitch.tv" ||
@@ -29,6 +30,7 @@ const ALLOWED_HOSTS: Record<RestorableAppId, (host: string) => boolean> = {
 /** True for an http(s) page that belongs to the app's own site. */
 export function isRestorableWebAppUrl(app: RestorableAppId, raw: string | null | undefined): boolean {
   if (!raw) return false;
+  if (isCustomWebAppId(app)) return customWebAppAllowsUrl(app, raw);
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:" && url.protocol !== "http:") return false;

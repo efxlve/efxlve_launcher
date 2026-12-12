@@ -23,7 +23,8 @@ export type View =
   | "discord"
   | "notes"
   | "screenshots"
-  | "tips";
+  | "tips"
+  | `custom:${string}`;
 
 /** Store or catalog provider source for a game. */
 export type GameSource = "epic" | "gog" | "steam" | "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "amazon" | "itch" | "custom";

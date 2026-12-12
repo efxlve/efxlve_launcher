@@ -12,15 +12,15 @@
   const host = location.hostname.replace(/^www\./, "");
   const isTwitch = host === "twitch.tv" || host.endsWith(".twitch.tv");
   const isKick = host === "kick.com" || host.endsWith(".kick.com");
-  const isApple = host === "music.apple.com" || host === "beta.music.apple.com";
-  if (!isTwitch && !isKick && !isApple) return;
+  const isApple = host === "music.apple.com" || host.endsWith(".music.apple.com");
+  if (!/^https?:$/.test(location.protocol) || !host) return;
   if (window.__efxlveWebAppMediaBooted) return;
   window.__efxlveWebAppMediaBooted = true;
 
   let lastRaw = "";
   let lastPublishAt = 0;
 
-  const siteLabel = isApple ? "Apple Music" : isTwitch ? "Twitch" : "Kick";
+  const siteLabel = isApple ? "Apple Music" : isTwitch ? "Twitch" : isKick ? "Kick" : host;
 
   const visible = (el) => Boolean(el && el.getClientRects && el.getClientRects().length);
 

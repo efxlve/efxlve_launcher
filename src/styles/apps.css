@@ -8,8 +8,17 @@
   max-width: 1240px;
 }
 
+.apps-head-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+}
+
 .apps-hint {
-  margin: 0 0 28px;
+  margin: 0;
   max-width: 60ch;
   font-size: 13.5px;
   line-height: 1.55;
@@ -178,16 +187,52 @@
   -webkit-line-clamp: 2;
 }
 
-.app-pin {
+.app-card-top-actions {
   position: absolute;
-  top: 16px;
-  inset-inline-end: 16px;
+  top: 14px;
+  inset-inline-end: 14px;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 82px);
+}
+
+.app-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--ease), background-color var(--ease), border-color var(--ease), color var(--ease);
+}
+
+.app-card:hover .app-remove-btn,
+.app-card:focus-within .app-remove-btn {
+  opacity: 1;
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+
+.app-remove-btn:hover {
+  border-color: color-mix(in srgb, var(--err, #ef4444) 55%, var(--line));
+  background: color-mix(in srgb, var(--err, #ef4444) 14%, transparent);
+  color: var(--err, #ef4444);
+}
+
+.app-pin {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 26px;
-  max-width: calc(100% - 88px);
   padding: 0 9px;
   border: 1px solid transparent;
   border-radius: var(--r-sm);
@@ -265,4 +310,144 @@
   .apps-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Custom Web App Modal */
+.webapp-modal-dialog {
+  max-width: 560px;
+}
+
+.webapp-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.webapp-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.webapp-modal-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+
+.webapp-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.webapp-preset-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+}
+
+.webapp-preset-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-3);
+}
+
+.webapp-preset-chip:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.webapp-preset-chip.is-added {
+  border-color: color-mix(in srgb, var(--ok, #22c55e) 40%, var(--line));
+  background: color-mix(in srgb, var(--ok, #22c55e) 10%, var(--surface-2));
+}
+
+.webapp-preset-ic {
+  display: inline-flex;
+  color: var(--text-2);
+  flex: none;
+}
+
+.webapp-preset-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+
+.webapp-preset-check {
+  display: inline-flex;
+  color: var(--ok, #22c55e);
+}
+
+.webapp-preset-plus {
+  display: inline-flex;
+  color: var(--text-3);
+}
+
+.webapp-modal-divider {
+  height: 1px;
+  background: var(--line);
+}
+
+.webapp-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 10px;
+}
+
+.webapp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.webapp-field label,
+.webapp-field-caption {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.webapp-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.webapp-icon-opt {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+}
+
+.webapp-icon-opt:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.webapp-icon-opt.active {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
 }

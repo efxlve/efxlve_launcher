@@ -10,7 +10,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isWebAppId, type WebAppId } from "../../core/apps";
+import { isAnyWebAppId, isWebAppId, type WebAppId } from "../../core/apps";
 import { icon, type IconName } from "../../core/icons";
 import {
   mediaPageVisible,
@@ -46,6 +46,7 @@ import {
   type PipState,
   type SystemMediaNow,
   type WebAppMediaNow,
+  type WebAppMediaState,
 } from "../music/media-client";
 import {
   formatTime as formatSpotifyTime,
@@ -587,7 +588,7 @@ export async function refreshMedia(): Promise<void> {
   let page: SpotifyPageNow | null = null;
   let ytmusic: MediaPageNow | null = null;
   let youtube: MediaPageNow | null = null;
-  let webState: { service: WebAppId; now: WebAppMediaNow }[] = [];
+  let webState: WebAppMediaState[] = [];
   let pip: PipState | null = null;
 
   if (batched) {
@@ -624,9 +625,11 @@ export async function refreshMedia(): Promise<void> {
   pipState = pip;
   web = { applemusic: null, twitch: null, kick: null };
   for (const entry of webState) {
-    web[entry.service] = entry.now;
-    if ((entry.service === "twitch" || entry.service === "kick") && entry.now.url) {
-      rememberStreamRecent(entry.service, entry.now.url, entry.now.artist || undefined);
+    if (isWebAppId(entry.service)) {
+      web[entry.service] = entry.now;
+      if ((entry.service === "twitch" || entry.service === "kick") && entry.now.url) {
+        rememberStreamRecent(entry.service, entry.now.url, entry.now.artist || undefined);
+      }
     }
   }
 
@@ -1357,7 +1360,7 @@ export async function openMediaPip(): Promise<void> {
     window.setTimeout(() => void refreshMedia(), 400);
     return;
   }
-  if (isWebAppId(service)) {
+  if (isAnyWebAppId(service)) {
     if (media.url) {
       await youtubePipOpenUrl(service, media.url, media.positionMs).catch(() => undefined);
     } else {

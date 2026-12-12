@@ -10,14 +10,17 @@
 //! webview cannot host a second window, and dropping an OAuth popup would break
 //! sign-in.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, Webview, WebviewBuilder, WebviewUrl};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{child_webview, webview_power};
+
+const MAX_CUSTOM_WEB_APPS: usize = 16;
 
 /// Off-screen sliver while the page is suspended.
 const PARK_RECT: (f64, f64, f64, f64) = (-400.0, -400.0, 100.0, 100.0);
@@ -146,6 +149,218 @@ static APPLE_MUSIC_STATE: AppState = AppState::new();
 static TWITCH_STATE: AppState = AppState::new();
 static KICK_STATE: AppState = AppState::new();
 
+/// Validates a custom web app id (`custom:<slug>`, 2–32 lowercase ASCII alnum/hyphen).
+pub(crate) fn is_custom_app_id(raw: &str) -> bool {
+    let Some(slug) = raw.strip_prefix("custom:") else {
+        return false;
+    };
+    if slug.len() < 2 || slug.len() > 32 {
+        return false;
+    }
+    let bytes = slug.as_bytes();
+    if !bytes[0].is_ascii_alphanumeric() || !bytes[bytes.len() - 1].is_ascii_alphanumeric() {
+        return false;
+    }
+    bytes
+        .iter()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+}
+
+#[derive(Clone)]
+struct CustomEntry {
+    id: String,
+    label: String,
+    home_url: String,
+    root_host: String,
+    state: Arc<AppState>,
+}
+
+impl CustomEntry {
+    fn allows_url(&self, url: &url::Url) -> bool {
+        if !matches!(url.scheme(), "http" | "https") {
+            return false;
+        }
+        let Some(host) = url.host_str().map(|h| h.to_ascii_lowercase()) else {
+            return false;
+        };
+        let normalized = host.strip_prefix("www.").unwrap_or(&host);
+        normalized == self.root_host || normalized.ends_with(&format!(".{}", self.root_host))
+    }
+}
+
+static CUSTOM_APPS: Mutex<Option<HashMap<String, CustomEntry>>> = Mutex::new(None);
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomWebAppInput {
+    pub id: String,
+    pub url: String,
+}
+
+#[derive(Clone)]
+enum ServiceTarget {
+    BuiltIn(WebApp),
+    Custom(CustomEntry),
+}
+
+impl ServiceTarget {
+    fn resolve(raw: &str) -> Result<Self, String> {
+        if let Ok(built) = WebApp::parse(raw) {
+            return Ok(Self::BuiltIn(built));
+        }
+        if is_custom_app_id(raw) {
+            if let Ok(guard) = CUSTOM_APPS.lock() {
+                if let Some(entry) = guard.as_ref().and_then(|map| map.get(raw)) {
+                    return Ok(Self::Custom(entry.clone()));
+                }
+            }
+        }
+        Err("bad_web_app".to_string())
+    }
+
+    fn all_targets() -> Vec<Self> {
+        let mut out = vec![
+            Self::BuiltIn(WebApp::AppleMusic),
+            Self::BuiltIn(WebApp::Twitch),
+            Self::BuiltIn(WebApp::Kick),
+        ];
+        if let Ok(guard) = CUSTOM_APPS.lock() {
+            if let Some(map) = guard.as_ref() {
+                out.extend(map.values().cloned().map(Self::Custom));
+            }
+        }
+        out
+    }
+
+    fn id(&self) -> String {
+        match self {
+            Self::BuiltIn(w) => w.as_str().to_string(),
+            Self::Custom(c) => c.id.clone(),
+        }
+    }
+
+    fn label(&self) -> String {
+        match self {
+            Self::BuiltIn(w) => w.label().to_string(),
+            Self::Custom(c) => c.label.clone(),
+        }
+    }
+
+    fn home_url(&self) -> String {
+        match self {
+            Self::BuiltIn(w) => w.home_url().to_string(),
+            Self::Custom(c) => c.home_url.clone(),
+        }
+    }
+
+    fn allows_url(&self, url: &url::Url) -> bool {
+        match self {
+            Self::BuiltIn(w) => w.allows_url(url),
+            Self::Custom(c) => c.allows_url(url),
+        }
+    }
+
+    fn state(&self) -> &AppState {
+        match self {
+            Self::BuiltIn(w) => w.state(),
+            Self::Custom(c) => &c.state,
+        }
+    }
+}
+
+/// Syncs user-defined custom web apps from the frontend into the Rust host
+/// registry so they can be hosted, navigated and opened in PiP safely.
+#[tauri::command]
+pub fn web_app_sync_custom(app: AppHandle, apps: Vec<CustomWebAppInput>) {
+    let mut removed_labels: Vec<String> = Vec::new();
+    let mut removed_ids: Vec<String> = Vec::new();
+    {
+        let mut guard = CUSTOM_APPS.lock().unwrap_or_else(|e| e.into_inner());
+        let old_map = guard.take().unwrap_or_default();
+        let mut next_map: HashMap<String, CustomEntry> = HashMap::new();
+        for item in apps.into_iter().take(MAX_CUSTOM_WEB_APPS) {
+            if !is_custom_app_id(&item.id) {
+                continue;
+            }
+            let Ok(parsed) = url::Url::parse(item.url.trim()) else {
+                continue;
+            };
+            if parsed.scheme() != "https" {
+                continue;
+            }
+            let Some(host) = parsed.host_str().map(|h| h.to_ascii_lowercase()) else {
+                continue;
+            };
+            let root_host = host.strip_prefix("www.").unwrap_or(&host).to_string();
+            if root_host.is_empty() || !root_host.contains('.') {
+                continue;
+            }
+            let slug = item.id.strip_prefix("custom:").unwrap_or("app");
+            let label = format!("webapp-custom-{slug}");
+            let state = old_map
+                .get(&item.id)
+                .map(|old| Arc::clone(&old.state))
+                .unwrap_or_else(|| Arc::new(AppState::new()));
+            next_map.insert(
+                item.id.clone(),
+                CustomEntry {
+                    id: item.id,
+                    label,
+                    home_url: parsed.to_string(),
+                    root_host,
+                    state,
+                },
+            );
+        }
+        for (old_id, old_entry) in old_map {
+            if !next_map.contains_key(&old_id) {
+                removed_labels.push(old_entry.label);
+                removed_ids.push(old_id);
+            }
+        }
+        *guard = Some(next_map);
+    }
+    if let Some(window) = app.get_window("main") {
+        for label in removed_labels {
+            if let Some(view) = window.webviews().into_iter().find(|v| v.label() == label) {
+                let _ = view.close();
+            }
+        }
+    }
+    for id in removed_ids {
+        crate::youtube_pip::close_if_service(&app, &id);
+    }
+}
+
+/// True when `url` matches any registered custom web app's allowed host.
+pub(crate) fn allows_any_custom_url(url: &url::Url) -> bool {
+    let Ok(guard) = CUSTOM_APPS.lock() else {
+        return false;
+    };
+    guard
+        .as_ref()
+        .map(|map| map.values().any(|entry| entry.allows_url(url)))
+        .unwrap_or(false)
+}
+
+/// Returns the ids of custom web apps whose child webview is currently alive.
+pub(crate) fn alive_custom_ids(app: &AppHandle) -> Vec<String> {
+    let Some(window) = app.get_window("main") else {
+        return Vec::new();
+    };
+    let views = window.webviews();
+    let Ok(guard) = CUSTOM_APPS.lock() else {
+        return Vec::new();
+    };
+    let Some(map) = guard.as_ref() else {
+        return Vec::new();
+    };
+    map.values()
+        .filter(|entry| views.iter().any(|v| v.label() == entry.label))
+        .map(|entry| entry.id.clone())
+        .collect()
+}
+
 /// OAuth and identity provider popups that require a real popup window so
 /// `window.opener.postMessage` can complete sign-in back to the embedded app.
 fn is_oauth_popup_url(url: &url::Url) -> bool {
@@ -166,16 +381,20 @@ fn is_oauth_popup_url(url: &url::Url) -> bool {
         || host.ends_with(".hcaptcha.com")
 }
 
-fn web_app(app: &AppHandle, service: WebApp) -> Option<Webview> {
+fn web_app_by_label(app: &AppHandle, label: &str) -> Option<Webview> {
     app.get_window("main")?
         .webviews()
         .into_iter()
-        .find(|view| view.label() == service.label())
+        .find(|view| view.label() == label)
+}
+
+fn web_app_target(app: &AppHandle, target: &ServiceTarget) -> Option<Webview> {
+    web_app_by_label(app, &target.label())
 }
 
 async fn create_app(
     app: &AppHandle,
-    service: WebApp,
+    service: ServiceTarget,
     x: f64,
     y: f64,
     width: f64,
@@ -195,6 +414,7 @@ async fn create_app(
     };
     let app_nav = app.clone();
     let app_popup = app.clone();
+    let popup_service = service.clone();
     // Never pass `additional_browser_args` to a child webview builder (see the
     // store host). The notifications dropdown arms a click-away on this child,
     // so the app's fake host must never be followed for real.
@@ -228,10 +448,9 @@ async fn create_app(
                 return tauri::webview::NewWindowResponse::Allow;
             }
             // Same-site popups stay inside the embedded tab; third-party external
-            // links (streamer donation/sponsor/social links) open in the default
-            // browser so the user is never stranded without an address bar.
-            if service.allows_url(&target_url) {
-                if let Some(view) = web_app(&app_popup, service) {
+            // links open in the default browser so the user is never stranded.
+            if popup_service.allows_url(&target_url) {
+                if let Some(view) = web_app_target(&app_popup, &popup_service) {
                     let _ = view.navigate(target_url);
                 }
             } else {
@@ -256,11 +475,11 @@ async fn create_app(
     Ok(())
 }
 
-fn hide_service(app: &AppHandle, service: WebApp) {
+fn hide_service(app: &AppHandle, service: &ServiceTarget) {
     let state = service.state();
     state.want_visible.store(false, Ordering::SeqCst);
     state.touch();
-    let Some(view) = web_app(app, service) else {
+    let Some(view) = web_app_target(app, service) else {
         return;
     };
     state.parked.store(true, Ordering::SeqCst);
@@ -303,13 +522,13 @@ pub async fn web_app_show(
     height: f64,
     url: Option<String>,
 ) -> Result<(), String> {
-    let service = WebApp::parse(&service)?;
+    let service = ServiceTarget::resolve(&service)?;
     let start = url.and_then(|raw| raw.parse::<url::Url>().ok());
     let state = service.state();
     state.remember(x, y, width, height);
     state.want_visible.store(true, Ordering::SeqCst);
     state.touch();
-    if let Some(view) = web_app(&app, service) {
+    if let Some(view) = web_app_target(&app, &service) {
         state.parked.store(false, Ordering::SeqCst);
         if state.suspended.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
@@ -321,11 +540,9 @@ pub async fn web_app_show(
         return Ok(());
     }
     if state.creating.swap(true, Ordering::SeqCst) {
-        // Wait briefly for the in-flight creation to finish so callers do not
-        // race ahead while the child webview does not exist yet.
         for _ in 0..40 {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-            if let Some(view) = web_app(&app, service) {
+            if let Some(view) = web_app_target(&app, &service) {
                 if state.want_visible.load(Ordering::SeqCst) {
                     let (rx, ry, rw, rh) = state.last();
                     state.parked.store(false, Ordering::SeqCst);
@@ -339,12 +556,12 @@ pub async fn web_app_show(
         }
         return Ok(());
     }
-    let result = create_app(&app, service, x, y, width, height, true, start).await;
+    let result = create_app(&app, service.clone(), x, y, width, height, true, start).await;
     state.creating.store(false, Ordering::SeqCst);
     result?;
     if !state.want_visible.load(Ordering::SeqCst) {
-        hide_service(&app, service);
-    } else if let Some(view) = web_app(&app, service) {
+        hide_service(&app, &service);
+    } else if let Some(view) = web_app_target(&app, &service) {
         let (rx, ry, rw, rh) = state.last();
         state.parked.store(false, Ordering::SeqCst);
         let _ = child_webview::show_at(&view, rx, ry, rw.max(100.0), rh.max(100.0));
@@ -356,8 +573,8 @@ pub async fn web_app_show(
 /// and kept awake; every other page is suspended for the next visit.
 #[tauri::command]
 pub fn web_app_hide(app: AppHandle, service: String) {
-    if let Ok(service) = WebApp::parse(&service) {
-        hide_service(&app, service);
+    if let Ok(service) = ServiceTarget::resolve(&service) {
+        hide_service(&app, &service);
     }
 }
 
@@ -365,14 +582,21 @@ pub fn web_app_hide(app: AppHandle, service: String) {
 /// state, so a parked page must not keep playing invisibly behind the shell.
 #[tauri::command]
 pub fn web_app_destroy_all(app: AppHandle) {
-    for service in [WebApp::AppleMusic, WebApp::Twitch, WebApp::Kick] {
+    for service in ServiceTarget::all_targets() {
         let state = service.state();
         state.suspended.store(false, Ordering::SeqCst);
         state.parked.store(false, Ordering::SeqCst);
         state.creating.store(false, Ordering::SeqCst);
         state.want_visible.store(false, Ordering::SeqCst);
-        if let Some(view) = web_app(&app, service) {
+        if let Some(view) = web_app_target(&app, &service) {
             let _ = view.close();
+        }
+    }
+    if let Some(window) = app.get_window("main") {
+        for view in window.webviews() {
+            if view.label().starts_with("webapp-custom-") {
+                let _ = view.close();
+            }
         }
     }
 }
@@ -395,8 +619,8 @@ fn browser_url(mut url: url::Url) -> Option<String> {
 /// The page the child is actually showing, for the header's browser fallback.
 #[tauri::command]
 pub fn web_app_current_url(app: AppHandle, service: String) -> Option<String> {
-    let service = WebApp::parse(&service).ok()?;
-    let view = web_app(&app, service)?;
+    let service = ServiceTarget::resolve(&service).ok()?;
+    let view = web_app_target(&app, &service)?;
     browser_url(view.url().ok()?)
 }
 
@@ -436,7 +660,7 @@ fn fragment_playing(view: &Webview) -> bool {
 
 /// Validates that `url` belongs to one of the embedded web app origins.
 pub(crate) fn allows_service_url(service: &str, url: &url::Url) -> bool {
-    WebApp::parse(service)
+    ServiceTarget::resolve(service)
         .map(|app| app.allows_url(url))
         .unwrap_or(false)
 }
@@ -506,10 +730,10 @@ pub(crate) struct WebAppWatchSnapshot {
 
 /// Pauses an existing web app tab without waking a destroyed or suspended one.
 pub(crate) fn pause_if_alive(app: &AppHandle, service: &str) {
-    let Ok(service) = WebApp::parse(service) else {
+    let Ok(service) = ServiceTarget::resolve(service) else {
         return;
     };
-    let Some(view) = web_app(app, service) else {
+    let Some(view) = web_app_target(app, &service) else {
         return;
     };
     if service.state().suspended.load(Ordering::SeqCst) {
@@ -522,8 +746,8 @@ pub(crate) fn pause_if_alive(app: &AppHandle, service: &str) {
 
 /// Current clean page URL and playback position for PiP hand-off.
 pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(String, u64)> {
-    let parsed = WebApp::parse(service).ok()?;
-    let view = web_app(app, parsed)?;
+    let parsed = ServiceTarget::resolve(service).ok()?;
+    let view = web_app_target(app, &parsed)?;
     let raw_url = view.url().ok()?;
     let clean = browser_url(raw_url)?;
     let parsed_clean = url::Url::parse(&clean).ok()?;
@@ -536,9 +760,7 @@ pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(
         .map(|val| bool_field(val, "hasMedia"))
         .unwrap_or(false)
         || webview_power::is_playing_audio(&view);
-    // Reject Twitch/Kick browse homepages that have no active stream/video so
-    // PiP never opens a cramped homepage directory grid.
-    if matches!(parsed, WebApp::Twitch | WebApp::Kick)
+    if matches!(parsed, ServiceTarget::BuiltIn(WebApp::Twitch | WebApp::Kick))
         && !is_watch_web_app_url(service, &parsed_clean)
         && !has_media
     {
@@ -553,10 +775,11 @@ pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(
 /// Lightweight snapshot of a web app tab for the PiP follower loop.
 pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWatchSnapshot> {
     let parsed = WebApp::parse(service).ok()?;
-    if parsed.state().suspended.load(Ordering::SeqCst) {
+    let target = ServiceTarget::BuiltIn(parsed);
+    if target.state().suspended.load(Ordering::SeqCst) {
         return None;
     }
-    let view = web_app(app, parsed)?;
+    let view = web_app_target(app, &target)?;
     let raw_url = view.url().ok()?;
     let clean = browser_url(raw_url)?;
     let parsed_clean = url::Url::parse(&clean).ok()?;
@@ -614,13 +837,13 @@ pub(crate) async fn resume_media_url(
     target_url: &str,
     seconds: u64,
 ) -> Result<(), String> {
-    let parsed = WebApp::parse(service)?;
+    let parsed = ServiceTarget::resolve(service)?;
     let url = url::Url::parse(target_url).map_err(|_| "bad_url".to_string())?;
     if !parsed.allows_url(&url) {
         return Err("bad_url".to_string());
     }
     let state = parsed.state();
-    if let Some(view) = web_app(app, parsed) {
+    if let Some(view) = web_app_target(app, &parsed) {
         if state.suspended.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
@@ -649,9 +872,10 @@ pub(crate) async fn resume_media_url(
             view.navigate(url).map_err(|error| error.to_string())?;
         }
         let play_app = app.clone();
+        let play_target = parsed.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-            if let Some(view) = web_app(&play_app, parsed) {
+            if let Some(view) = web_app_target(&play_app, &play_target) {
                 let js = format!(
                     "(function(){{let tries=0;const iv=setInterval(()=>{{tries+=1;if(tries>20){{clearInterval(iv);return;}}try{{const mk=window.MusicKit&&window.MusicKit.getInstance&&window.MusicKit.getInstance();if(mk&&mk.nowPlayingItem){{if({seconds}>0&&typeof mk.seekToTime==='function')void mk.seekToTime({seconds});void mk.play&&mk.play();clearInterval(iv);return;}}}}catch(e){{}}const m=document.querySelector('video,audio');if(!m||m.readyState<1)return;if({seconds}>0&&Number.isFinite(m.duration)&&m.duration>{seconds}){{try{{m.currentTime={seconds};}}catch(e){{}}}}window.__efxlveWebAppMediaControl&&window.__efxlveWebAppMediaControl('play',null);clearInterval(iv);}},350);}})()"
                 );
@@ -662,9 +886,9 @@ pub(crate) async fn resume_media_url(
     }
     let (x, y, width, height) = state.last();
     let visible = state.want_visible.load(Ordering::SeqCst);
-    create_app(app, parsed, x, y, width, height, visible, Some(url)).await?;
+    create_app(app, parsed.clone(), x, y, width, height, visible, Some(url)).await?;
     if !visible {
-        if let Some(view) = web_app(app, parsed) {
+        if let Some(view) = web_app_target(app, &parsed) {
             state.parked.store(true, Ordering::SeqCst);
             child_webview::park(
                 &view,
@@ -703,7 +927,7 @@ fn bool_field(value: &Value, key: &str) -> bool {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebAppMediaState {
-    pub service: &'static str,
+    pub service: String,
     pub now: WebAppMediaNow,
 }
 
@@ -738,30 +962,30 @@ fn media_now(value: &Value, suspended: bool, audio: bool) -> Option<WebAppMediaN
 }
 
 /// The current title, artwork and transport state of one web app page.
-fn app_media_state(app: &AppHandle, service: WebApp) -> Option<WebAppMediaNow> {
-    if crate::youtube_pip::owns_service(app, service.as_str()) {
-        if let Some(pip_now) = crate::youtube_pip::live_web_app_now(app, service.as_str()) {
+fn app_media_state(app: &AppHandle, service: &ServiceTarget) -> Option<WebAppMediaNow> {
+    let id = service.id();
+    if crate::youtube_pip::owns_service(app, &id) {
+        if let Some(pip_now) = crate::youtube_pip::live_web_app_now(app, &id) {
             return Some(pip_now);
         }
     }
-    let view = web_app(app, service)?;
+    let view = web_app_target(app, service)?;
     let value = media_state(&view)?;
     let suspended = service.state().suspended.load(Ordering::SeqCst);
     let audio = !suspended && webview_power::is_playing_audio(&view);
     media_now(&value, suspended, audio)
 }
 
-/// Every web app's state in one round trip; the mini player polls this once a
-/// second while something plays, so three separate commands would triple the
-/// IPC traffic for the same answer.
+/// Every web app's state in one round trip (built-in + custom web apps).
 #[tauri::command]
 pub fn web_app_media_snapshot(app: AppHandle) -> Vec<WebAppMediaState> {
-    [WebApp::AppleMusic, WebApp::Twitch, WebApp::Kick]
+    ServiceTarget::all_targets()
         .into_iter()
         .filter_map(|service| {
+            let now = app_media_state(&app, &service)?;
             Some(WebAppMediaState {
-                service: service.as_str(),
-                now: app_media_state(&app, service)?,
+                service: service.id(),
+                now,
             })
         })
         .collect()
@@ -770,7 +994,7 @@ pub fn web_app_media_snapshot(app: AppHandle) -> Vec<WebAppMediaState> {
 /// Sends one transport command to the page's own media element.
 #[tauri::command]
 pub fn web_app_media_control(app: AppHandle, service: String, action: String, value: Option<f64>) {
-    let Ok(service) = WebApp::parse(&service) else {
+    let Ok(service) = ServiceTarget::resolve(&service) else {
         return;
     };
     if !matches!(
@@ -779,9 +1003,8 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
     ) {
         return;
     }
-    if crate::youtube_pip::owns_service(&app, service.as_str()) {
-        // Web app volume arrives as 0..1 while PiP control accepts 0..100 for
-        // volume and 0..1 for seek.
+    let id = service.id();
+    if crate::youtube_pip::owns_service(&app, &id) {
         let mapped = if action == "volume" {
             value.map(|v| (v * 100.0).clamp(0.0, 100.0))
         } else {
@@ -790,16 +1013,12 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
         let _ = crate::youtube_pip::control_pip(&app, &action, mapped);
         return;
     }
-    let Some(view) = web_app(&app, service) else {
+    let Some(view) = web_app_target(&app, &service) else {
         return;
     };
     let state = service.state();
-    // A paused page can be suspended while parked; wake it so the command lands.
     if state.suspended.swap(false, Ordering::SeqCst) {
         let _ = webview_power::resume(&view);
-        // The suspended sliver is 100x100. Restore the last full-size off-screen
-        // rectangle before the site lays its player out again, or the player bar
-        // reflows and can drop the stream.
         if state.parked.load(Ordering::SeqCst) {
             let (_, _, width, height) = state.last();
             child_webview::park(
@@ -824,27 +1043,27 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
 /// Brings the launcher forward on a web app page (the overlay's Open Player).
 #[tauri::command]
 pub fn web_app_open_in_launcher(app: AppHandle, service: String) -> Result<(), String> {
-    let service = WebApp::parse(&service)?;
+    let service = ServiceTarget::resolve(&service)?;
     crate::overlay::overlay_hide(app.clone());
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
-    app.emit_to("main", "webapp-open", service.as_str())
+    app.emit_to("main", "webapp-open", service.id())
         .map_err(|error| error.to_string())
 }
 
 /// Goes back one step in the embedded web app's own history.
 #[tauri::command]
 pub fn web_app_back(app: AppHandle, service: String) {
-    let Ok(service) = WebApp::parse(&service) else {
+    let Ok(service) = ServiceTarget::resolve(&service) else {
         return;
     };
     if service.state().suspended.load(Ordering::SeqCst) {
         return;
     }
-    if let Some(view) = web_app(&app, service) {
+    if let Some(view) = web_app_target(&app, &service) {
         let _ = view.eval("history.back()");
     }
 }
@@ -857,24 +1076,25 @@ pub async fn web_app_navigate(
     service: String,
     url: String,
 ) -> Result<(), String> {
-    let parsed = WebApp::parse(&service)?;
+    let parsed = ServiceTarget::resolve(&service)?;
     let target = url::Url::parse(&url).map_err(|_| "bad_url".to_string())?;
     if !parsed.allows_url(&target) {
         return Err("bad_url".to_string());
     }
-    if crate::youtube_pip::should_follow_service(&app, parsed.as_str()) {
-        return crate::youtube_pip::follow_url(&app, parsed.as_str(), target.as_str()).await;
+    let id = parsed.id();
+    if crate::youtube_pip::should_follow_service(&app, &id) {
+        return crate::youtube_pip::follow_url(&app, &id, target.as_str()).await;
     }
-    resume_media_url(&app, parsed.as_str(), target.as_str(), 0).await
+    resume_media_url(&app, &id, target.as_str(), 0).await
 }
 
 /// Reloads the current page (a stuck sign-in or a stale session).
 #[tauri::command]
 pub fn web_app_reload(app: AppHandle, service: String) {
-    let Ok(service) = WebApp::parse(&service) else {
+    let Ok(service) = ServiceTarget::resolve(&service) else {
         return;
     };
-    if let Some(view) = web_app(&app, service) {
+    if let Some(view) = web_app_target(&app, &service) {
         let state = service.state();
         if state.suspended.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
@@ -885,16 +1105,16 @@ pub fn web_app_reload(app: AppHandle, service: String) {
 
 /// True while the page exists (the task manager shows this).
 pub fn web_app_alive(app: &AppHandle, service: &str) -> bool {
-    WebApp::parse(service)
+    ServiceTarget::resolve(service)
         .ok()
-        .and_then(|service| web_app(app, service))
+        .and_then(|service| web_app_target(app, &service))
         .is_some()
 }
 
 /// Closes the page for good; the next visit recreates it.
 #[tauri::command]
 pub fn web_app_destroy(app: AppHandle, service: String) {
-    let Ok(service) = WebApp::parse(&service) else {
+    let Ok(service) = ServiceTarget::resolve(&service) else {
         return;
     };
     let state = service.state();
@@ -902,12 +1122,10 @@ pub fn web_app_destroy(app: AppHandle, service: String) {
     state.parked.store(false, Ordering::SeqCst);
     state.creating.store(false, Ordering::SeqCst);
     state.want_visible.store(false, Ordering::SeqCst);
-    if let Some(view) = web_app(&app, service) {
+    if let Some(view) = web_app_target(&app, &service) {
         let _ = view.close();
     }
-    // The open page must learn that its child is gone, or the slot stays blank
-    // until the reader leaves and comes back.
-    let _ = app.emit("webapp-destroyed", json!({ "service": service.as_str() }));
+    let _ = app.emit("webapp-destroyed", json!({ "service": service.id() }));
 }
 
 /// Closes hidden, silent web app renderers idle past `max_idle_secs`, emitting
@@ -920,14 +1138,13 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    for service in [WebApp::AppleMusic, WebApp::Twitch, WebApp::Kick] {
-        let Some(view) = web_app(app, service) else {
+    for service in ServiceTarget::all_targets() {
+        let Some(view) = web_app_target(app, &service) else {
             continue;
         };
         let state = service.state();
-        if state.want_visible.load(Ordering::SeqCst)
-            || crate::youtube_pip::owns_service(app, service.as_str())
-        {
+        let id = service.id();
+        if state.want_visible.load(Ordering::SeqCst) || crate::youtube_pip::owns_service(app, &id) {
             state.touch();
             continue;
         }
@@ -941,13 +1158,13 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
             continue;
         }
         if now.saturating_sub(last) >= max_idle_secs {
-            if let Some(clean_url) = web_app_current_url(app.clone(), service.as_str().to_string()) {
+            if let Some(clean_url) = web_app_current_url(app.clone(), id.clone()) {
                 let _ = app.emit(
                     "app-url-remember",
-                    json!({ "service": service.as_str(), "url": clean_url }),
+                    json!({ "service": id, "url": clean_url }),
                 );
             }
-            web_app_destroy(app.clone(), service.as_str().to_string());
+            web_app_destroy(app.clone(), id);
         }
     }
 }
@@ -955,8 +1172,8 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
 /// Follows the main window's minimized/hidden state. An audible app keeps its
 /// renderer; an idle one is suspended until it is shown again.
 pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
-    for service in [WebApp::AppleMusic, WebApp::Twitch, WebApp::Kick] {
-        let Some(view) = web_app(app, service) else {
+    for service in ServiceTarget::all_targets() {
+        let Some(view) = web_app_target(app, &service) else {
             continue;
         };
         let state = service.state();
@@ -977,7 +1194,11 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{browser_url, is_watch_web_app_url, media_now, WebApp, PARK_RECT};
+    use super::{
+        browser_url, is_custom_app_id, is_watch_web_app_url, media_now, AppState, CustomEntry,
+        WebApp, PARK_RECT,
+    };
+    use std::sync::Arc;
     use serde_json::json;
 
     #[test]
@@ -1088,5 +1309,32 @@ mod tests {
         assert!(!is_watch_web_app_url("kick", &parse("https://kick.com/browse")));
 
         assert!(is_watch_web_app_url("applemusic", &parse("https://music.apple.com/us/album/x")));
+    }
+
+    #[test]
+    fn custom_web_app_ids_and_hosts_are_validated() {
+        assert!(is_custom_app_id("custom:netflix"));
+        assert!(is_custom_app_id("custom:prime-video"));
+        assert!(is_custom_app_id("custom:x1"));
+        assert!(!is_custom_app_id("custom:x"));
+        assert!(!is_custom_app_id("custom:-bad"));
+        assert!(!is_custom_app_id("custom:bad-"));
+        assert!(!is_custom_app_id("custom:BadUpper"));
+        assert!(!is_custom_app_id("custom:a/b"));
+        assert!(!is_custom_app_id("twitch"));
+
+        let entry = CustomEntry {
+            id: "custom:netflix".to_string(),
+            label: "webapp-custom-netflix".to_string(),
+            home_url: "https://www.netflix.com/".to_string(),
+            root_host: "netflix.com".to_string(),
+            state: Arc::new(AppState::new()),
+        };
+        let parse = |raw: &str| raw.parse::<url::Url>().unwrap();
+        assert!(entry.allows_url(&parse("https://www.netflix.com/watch/123")));
+        assert!(entry.allows_url(&parse("https://netflix.com/browse")));
+        assert!(entry.allows_url(&parse("https://help.netflix.com/en")));
+        assert!(!entry.allows_url(&parse("https://netflix.com.evil.example/")));
+        assert!(!entry.allows_url(&parse("javascript:alert(1)")));
     }
 }

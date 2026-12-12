@@ -7,14 +7,15 @@
  * embedded web apps (Apple Music, Twitch, Kick).
  */
 
-import type { WebAppId } from "../../core/apps";
+import type { AnyWebAppId, WebAppId } from "../../core/apps";
+import type { CustomWebAppId } from "../../core/custom-web-apps";
 import type { MediaSource } from "../../core/page-visibility";
 import type { MediaService } from "./media-client";
 
 /** Every source the sidebar card can show. */
-export type MiniSource = MediaSource | WebAppId;
+export type MiniSource = MediaSource | AnyWebAppId;
 
-const SOURCES: readonly MiniSource[] = [
+const SOURCES: readonly (MediaSource | WebAppId)[] = [
   "spotify",
   "ytmusic",
   "youtube",
@@ -39,13 +40,14 @@ export interface LiveSourceSnapshot {
   applemusicLive: boolean;
   twitchLive: boolean;
   kickLive: boolean;
+  customLive?: readonly CustomWebAppId[];
 }
 
 export interface AutoPauseTargets {
   pauseSpotifyPage: boolean;
   pauseSpotifyReceiver: boolean;
   pauseServices: MediaService[];
-  pauseWebApps: WebAppId[];
+  pauseWebApps: AnyWebAppId[];
 }
 
 /**
@@ -70,6 +72,11 @@ export function selectActiveCandidate<T extends MediaCandidate>(
   };
   for (const source of SOURCES) {
     nextLiveBefore[source] = live.some((entry) => entry.source === source);
+  }
+  for (const entry of live) {
+    if (!(entry.source in nextLiveBefore)) {
+      nextLiveBefore[entry.source] = true;
+    }
   }
 
   let next: T | null = null;
@@ -112,7 +119,7 @@ export function computeAutoPauseTargets(
     pauseSpotifyReceiver = true;
   }
 
-  const pauseWebApps: WebAppId[] = [];
+  const pauseWebApps: AnyWebAppId[] = [];
   for (const app of WEB_APPS) {
     if (app === winner) continue;
     const live =
@@ -122,6 +129,9 @@ export function computeAutoPauseTargets(
           ? state.twitchLive
           : state.kickLive;
     if (live) pauseWebApps.push(app);
+  }
+  for (const customId of state.customLive ?? []) {
+    if (customId !== winner) pauseWebApps.push(customId);
   }
 
   return { pauseSpotifyPage, pauseSpotifyReceiver, pauseServices, pauseWebApps };

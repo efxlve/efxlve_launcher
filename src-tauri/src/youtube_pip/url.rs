@@ -7,7 +7,7 @@ pub(crate) fn is_youtube_service(service: &str) -> bool {
 }
 
 pub(crate) fn is_web_app_service(service: &str) -> bool {
-    matches!(service, "twitch" | "kick" | "applemusic")
+    matches!(service, "twitch" | "kick" | "applemusic") || crate::web_apps::is_custom_app_id(service)
 }
 
 pub(crate) fn is_supported_service(service: &str) -> bool {
@@ -55,7 +55,7 @@ pub(crate) fn is_allowed_pip_navigation(url: &url::Url) -> bool {
     if !matches!(url.scheme(), "http" | "https") {
         return false;
     }
-    if infer_service_from_url(url).is_some() {
+    if infer_service_from_url(url).is_some() || crate::web_apps::allows_any_custom_url(url) {
         return true;
     }
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
