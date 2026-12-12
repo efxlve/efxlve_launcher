@@ -8,6 +8,7 @@
 mod accounts;
 pub(crate) use signin::{accept_library as accept_bnet_library, watch_script as bnet_watch_script};
 mod battlenet;
+mod client_diet;
 mod covers;
 mod ea;
 mod ea_content;
@@ -20,6 +21,7 @@ mod ea_lsx;
 mod ea_machine;
 mod ea_vault;
 mod launch;
+pub(crate) use client_diet::{client_running, note_launch as note_client_launch};
 pub(crate) use launch::{client_installed, client_path};
 pub(crate) use ubi_direct::save_path_for_product as ubi_save_path_for_product;
 mod pcsign;
@@ -649,6 +651,9 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     if !accounts::is_store(&store) || id.is_empty() {
         return Err("Unknown game".into());
     }
+    // Note the client's state before the hand-off, so the exit watcher never
+    // quits a client the player already had open.
+    client_diet::note_launch(&store);
     let Some(game) = discover(&store).into_iter().find(|g| g.id == id) else {
         return launch::open_client(&store);
     };
@@ -1737,16 +1742,10 @@ fn is_close_after_play_store(store: &str) -> bool {
 /// Quits a store client by image name. The clients expose no quit command, so
 /// this is a forced tree kill; it only runs when the user opted in.
 fn close_client(store: &str) {
-    let images: &[&str] = match store {
-        "ea" => &["EADesktop.exe"],
-        "ubisoft" => &["UbisoftConnect.exe"],
-        "battlenet" => &["Battle.net.exe"],
-        "riot" => &["RiotClientServices.exe", "RiotClient.exe"],
-        "epic" => &["EpicGamesLauncher.exe"],
-        "gog" => &["GalaxyClient.exe"],
-        "amazon" => &["Amazon Games.exe", "AmazonGames.exe"],
-        _ => return,
-    };
+    let images = client_diet::client_images(store);
+    if images.is_empty() {
+        return;
+    }
     for image in images {
         let mut cmd = std::process::Command::new("taskkill");
         cmd.args(["/IM", image, "/T", "/F"]);
@@ -1763,9 +1762,14 @@ fn close_client(store: &str) {
 /// games directly, so their launches end here too instead of in a companion
 /// watcher.
 pub(crate) fn close_client_if_enabled(store: &str) {
-    if close_after_play_enabled(store) {
-        close_client(store);
+    if !close_after_play_enabled(store) {
+        return;
     }
+    // The player may already have had this client open before the launch.
+    if client_diet::started_by_launch(store) == Some(false) {
+        return;
+    }
+    close_client(store);
 }
 
 /// Client behavior toggles for the Integrations page.
@@ -2317,6 +2321,9 @@ pub async fn companion_game_action(
 ) -> Result<bool, String> {
     if !accounts::is_store(&store) || id.is_empty() {
         return Err("Unknown game".into());
+    }
+    if action == "launch" {
+        client_diet::note_launch(&store);
     }
     let Some(game) = discover(&store).into_iter().find(|g| g.id == id) else {
         return Err("Unknown game".into());

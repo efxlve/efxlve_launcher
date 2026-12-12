@@ -107,10 +107,7 @@ fn client_launch_uri(game: &ubi_installs::InstalledGame) -> String {
 
 fn launch_via_client(game: &ubi_installs::InstalledGame) -> Result<(), String> {
     if !crate::companion::client_installed("ubisoft") {
-        return Err(
-            "Ubisoft Connect is not installed; install it from the Accounts page to start this game"
-                .to_string(),
-        );
+        return Err("@t:accounts.clientMissing".to_string());
     }
     crate::companion::launch::open_game(&client_launch_uri(game), "")
 }

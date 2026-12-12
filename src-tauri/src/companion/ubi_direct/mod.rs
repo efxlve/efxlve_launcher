@@ -58,15 +58,7 @@ pub(crate) struct UbiDirectProbe {
 /// Whether Ubisoft Connect is running. The client owns the live session; the
 /// launcher must not rotate it while the client is using it.
 pub(crate) fn ubisoft_client_running() -> bool {
-    use sysinfo::{ProcessesToUpdate, System};
-    let mut system = System::new();
-    system.refresh_processes(ProcessesToUpdate::All, true);
-    system.processes().values().any(|process| {
-        process
-            .name()
-            .to_string_lossy()
-            .eq_ignore_ascii_case("UbisoftConnect.exe")
-    })
+    crate::companion::client_running("ubisoft")
 }
 
 /// The stored ticket is usually already scoped to the launcher app id. Try it
@@ -294,6 +286,9 @@ async fn install_game_once(
 /// Start a game the launcher installed. A title that imports a Uplay loader is
 /// handed to Ubisoft Connect; the launcher never answers that loader itself.
 pub(crate) async fn launch_game(product_id: u32) -> Result<(), String> {
+    // Note the client before either branch runs, so the exit watcher never quits
+    // a client the player already had open.
+    crate::companion::note_client_launch("ubisoft");
     launch::launch(product_id).await
 }
 
