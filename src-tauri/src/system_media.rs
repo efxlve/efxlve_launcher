@@ -130,7 +130,7 @@ mod platform {
         SystemMediaNow, MAX_ART_BYTES,
     };
     use std::sync::{mpsc, OnceLock};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
     use tokio::sync::oneshot;
     use windows::core::Interface;
     use windows::Media::Control::{
@@ -203,7 +203,11 @@ mod platform {
     pub async fn now() -> Option<SystemMediaNow> {
         let (tx, rx) = oneshot::channel();
         worker().send(SmtcJob::Now(tx)).ok()?;
-        rx.await.ok().flatten()
+        tokio::time::timeout(Duration::from_secs(2), rx)
+            .await
+            .ok()?
+            .ok()
+            .flatten()
     }
 
     pub async fn control(action: String, value: Option<f64>) -> Result<(), String> {
@@ -215,7 +219,10 @@ mod platform {
                 reply: tx,
             })
             .map_err(|_| "smtc_worker_closed".to_string())?;
-        rx.await.map_err(|_| "smtc_worker_dropped".to_string())?
+        tokio::time::timeout(Duration::from_secs(2), rx)
+            .await
+            .map_err(|_| "smtc_timeout".to_string())?
+            .map_err(|_| "smtc_worker_dropped".to_string())?
     }
 
     fn status_score(status: GlobalSystemMediaTransportControlsSessionPlaybackStatus) -> u8 {
@@ -456,20 +463,29 @@ mod platform {
     };
     use std::process::Command;
     use std::sync::Mutex;
+    use std::time::Duration;
 
     static FILE_ART_CACHE: Mutex<Option<(String, String)>> = Mutex::new(None);
 
     pub async fn now() -> Option<SystemMediaNow> {
-        tauri::async_runtime::spawn_blocking(query_now)
-            .await
-            .ok()
-            .flatten()
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            tauri::async_runtime::spawn_blocking(query_now),
+        )
+        .await
+        .ok()?
+        .ok()
+        .flatten()
     }
 
     pub async fn control(action: String, value: Option<f64>) -> Result<(), String> {
-        tauri::async_runtime::spawn_blocking(move || run_control(&action, value))
-            .await
-            .map_err(|error| error.to_string())?
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            tauri::async_runtime::spawn_blocking(move || run_control(&action, value)),
+        )
+        .await
+        .map_err(|_| "system_media_timeout".to_string())?
+        .map_err(|error| error.to_string())?
     }
 
     fn run(args: &[&str]) -> Option<String> {

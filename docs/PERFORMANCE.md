@@ -66,6 +66,7 @@ the window is hidden.
 | Web app media poll | One label-indexed `window.webviews()` snapshot serves the whole snapshot pass | Seven per-app scans (O(n²) with every open tab) became one; the 1 s poll stays flat as the shelf grows |
 | Stream recents | The same head channel is not rewritten to localStorage | Twitch/Kick playback no longer fires a synchronous write and storage event every second |
 | Last-page memory | Writes only when the remembered URL changed | The 15 s restore poll no longer rewrites unchanged JSON |
+| External media card | SMTC/MPRIS queries and controls time out after 2 s | A player that stops answering its media session cannot freeze the overlay card |
 | Effects | Global reduced-effects class: no animation, no transition, no backdrop blur; focus ring preserved; spinner exempt | Removes continuous compositing on weak GPUs without moving or hiding controls |
 | Neon Grid game page | The scrolling sheet is transparent over the body scene, and the near-opaque panels drop their backdrop blur | The fixed background and every card blur were redone on each scroll frame; both now paint once, and a fixed scene plane no longer covers the scrollbar |
 | Theme gallery | Starts with 48 cards; a sentinel appends the next batch 600 px before it, and search re-batches its matches | Opening Appearance parsed and laid out all 250 preview mockups before the first paint |
