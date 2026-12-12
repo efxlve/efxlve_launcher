@@ -121,6 +121,9 @@ export function rememberWebAppUrl(app: RestorableAppId, raw: string | null): voi
   if (!clean || !isRestorableWebAppUrl(app, clean)) return;
   try {
     const store = readStore();
+    // The 15-second page-save poll usually carries the same page; do not
+    // rewrite localStorage and fire storage events for it.
+    if (store[app] === clean) return;
     store[app] = clean;
     localStorage.setItem(WEB_APP_URLS_KEY, JSON.stringify(store));
   } catch {
