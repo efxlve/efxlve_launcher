@@ -56,7 +56,7 @@ const LOCAL_ONLY_KEYS = new Set([WEB_APP_URLS_KEY]);
 function sanitizeCustomApps(raw: string): string {
   try {
     const list = JSON.parse(raw) as unknown;
-    if (!Array.isArray(list)) return raw;
+    if (!Array.isArray(list)) return "[]";
     const clean = list.flatMap((item) => {
       if (!item || typeof item !== "object") return [];
       const rec = item as Record<string, unknown>;
@@ -66,7 +66,7 @@ function sanitizeCustomApps(raw: string): string {
     });
     return JSON.stringify(clean);
   } catch {
-    return raw;
+    return "[]";
   }
 }
 
