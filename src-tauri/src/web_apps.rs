@@ -519,7 +519,7 @@ pub(crate) fn alive_extra_ids(app: &AppHandle) -> Vec<String> {
 
 /// OAuth and identity provider popups that require a real popup window so
 /// `window.opener.postMessage` can complete sign-in back to the embedded app.
-fn is_oauth_popup_url(url: &url::Url) -> bool {
+pub(crate) fn is_oauth_popup_url(url: &url::Url) -> bool {
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
     host == "accounts.google.com"
         || host.ends_with(".accounts.google.com")

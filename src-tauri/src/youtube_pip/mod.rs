@@ -734,7 +734,17 @@ async fn open_pip_target(
         .visible(false)
         .initialization_script(PIP_SCRIPT)
         .on_navigation(move |target| handle_pip_navigation(&nav_app, target))
-        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .on_new_window(|target, _| {
+            // Sign-in needs a real popup so the provider can hand the session
+            // back through `window.opener`; keep every other popup denied.
+            if crate::youtube_host::is_google_auth_url(&target)
+                || crate::web_apps::is_oauth_popup_url(&target)
+            {
+                tauri::webview::NewWindowResponse::Allow
+            } else {
+                tauri::webview::NewWindowResponse::Deny
+            }
+        })
         .build()
         .map_err(|error| error.to_string())?;
 

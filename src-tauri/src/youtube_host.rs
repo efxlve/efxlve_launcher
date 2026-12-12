@@ -201,7 +201,7 @@ fn set_parked_quality(view: &Webview, parked: bool) {
 
 /// Google account chooser / 2FA popups that should navigate in place instead
 /// of being silently dropped by `NewWindowResponse::Deny`.
-fn is_google_auth_url(url: &url::Url) -> bool {
+pub(crate) fn is_google_auth_url(url: &url::Url) -> bool {
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
     host == "accounts.google.com"
         || host.ends_with(".accounts.google.com")
