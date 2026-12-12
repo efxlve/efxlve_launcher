@@ -165,8 +165,49 @@ pub fn show_at(view: &Webview, x: f64, y: f64, width: f64, height: f64) -> Resul
     {
         view.set_bounds(rect_of(x, y, width, height, 1.0, 1.0))
             .map_err(|error| error.to_string())?;
-        view.show().map_err(|error| error.to_string())
+        view.show().map_err(|error| error.to_string())?;
+        #[cfg(windows)]
+        raise_child(view);
+        Ok(())
     }
+}
+
+/// Raises the child above its sibling host webview. A child added to a
+/// `WebviewWindow` can otherwise sit behind the chrome and paint black.
+#[cfg(windows)]
+fn raise_child(view: &Webview) {
+    use windows::Win32::Foundation::HWND;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowPos(
+            hwnd: *mut core::ffi::c_void,
+            insert_after: *mut core::ffi::c_void,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            flags: u32,
+        ) -> i32;
+    }
+
+    let _ = view.with_webview(|platform| {
+        let controller = platform.controller();
+        let mut host = HWND::default();
+        if unsafe { controller.ParentWindow(&mut host) }.is_ok() && !host.0.is_null() {
+            unsafe {
+                SetWindowPos(
+                    host.0 as *mut core::ffi::c_void,
+                    core::ptr::null_mut(), // HWND_TOP
+                    0,
+                    0,
+                    0,
+                    0,
+                    0x0001 | 0x0002 | 0x0010, // NOSIZE | NOMOVE | NOACTIVATE
+                );
+            }
+        }
+    });
 }
 
 /// Hides a child webview.

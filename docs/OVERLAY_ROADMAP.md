@@ -424,8 +424,9 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 - The player survives the panel close (ghost mode included) and exits PiP when the
   browser is reopened from the panel. Closing it returns focus to the game. It is
   interactive, not click-through: a video needs play/pause.
-- A click-through button makes the PiP page ignore mouse input; Ctrl+Shift+P (or
-  leaving PiP) restores it, so the bar cannot trap the pointer.
+- Ctrl+Shift+P makes the PiP page ignore mouse input; the bar keeps a visible
+  "Click-through (Ctrl+Shift+P to turn off)" hint, and the same shortcut (or
+  leaving PiP) restores the mouse, so the window can never trap the pointer.
 - A background tab's hover button sends that tab straight to the corner player
   (`overlay_browser_pip_tab`); the active tab uses the chrome's PiP toggle, which is
   why its per-tab button is hidden.

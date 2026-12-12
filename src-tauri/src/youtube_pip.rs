@@ -239,6 +239,7 @@ pub fn youtube_pip_state() -> serde_json::Value {
         "open": IS_OPEN.load(Ordering::Relaxed),
         "service": service,
         "title": title,
+        "clickThrough": PIP_CLICK_THROUGH.load(Ordering::Relaxed),
     })
 }
 
@@ -376,6 +377,22 @@ async fn open_pip(
         let _ = host.show();
         let _ = host.set_always_on_top(true);
         let _ = host.set_focus();
+        // A hidden window that was not fully destroyed can still have a child
+        // parked or behind the host chrome; place it again after the host shows.
+        if let Some(page) = app.get_webview(PAGE_LABEL) {
+            let scale = host.scale_factor().unwrap_or(1.0).max(0.1);
+            let (width, height) = host
+                .inner_size()
+                .map(|size| (size.width as f64 / scale, size.height as f64 / scale))
+                .unwrap_or((480.0, 298.0));
+            let _ = crate::child_webview::show_at(
+                &page,
+                0.0,
+                BAR_HEIGHT,
+                width,
+                (height - BAR_HEIGHT).max(100.0),
+            );
+        }
         emit_meta(&app, &service, "");
         schedule_script(app);
         return Ok(());
@@ -529,6 +546,9 @@ fn build_pip_url(
     {
         let mut query = url.query_pairs_mut();
         query.append_pair("v", video_id);
+        // A fresh child page has no user activation of its own; the hint lets
+        // YouTube start the watch page instead of opening on a black frame.
+        query.append_pair("autoplay", "1");
         if let Some(seconds) = position_ms.map(|value| value / 1000).filter(|value| *value > 0) {
             query.append_pair("t", &format!("{seconds}s"));
         }
@@ -700,10 +720,13 @@ fn corner_position(
 unsafe fn set_pip_click_through_hwnd(hwnd: isize, on: bool) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        // The PiP is an opaque window. A layered style without per-pixel
+        // attributes is unnecessary here and can black out the child webview,
+        // so click-through only adds the transparent/no-activate bits.
         let next = if on {
-            ex | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE
+            (ex & !WS_EX_LAYERED) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
         } else {
-            (ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) | WS_EX_LAYERED
+            ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED)
         };
         if next != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
@@ -774,9 +797,15 @@ mod tests {
     #[test]
     fn pip_url_validates_service_and_video() {
         let yt = build_pip_url("youtube", "dQw4w9WgXcQ", Some(45_900)).unwrap();
-        assert_eq!(yt.as_str(), "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=45s");
+        assert_eq!(
+            yt.as_str(),
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&autoplay=1&t=45s"
+        );
         let ytm = build_pip_url("ytmusic", "abc123", Some(0)).unwrap();
-        assert_eq!(ytm.as_str(), "https://music.youtube.com/watch?v=abc123");
+        assert_eq!(
+            ytm.as_str(),
+            "https://music.youtube.com/watch?v=abc123&autoplay=1"
+        );
         assert!(build_pip_url("spotify", "abc123", None).is_err());
         assert!(build_pip_url("youtube", "   ", None).is_err());
     }

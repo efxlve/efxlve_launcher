@@ -4146,6 +4146,22 @@ body.ov-browser-pip .ov-browser-pipbar {
   text-overflow: ellipsis;
 }
 
+/* Click-through leaves the bar painted but unable to receive the mouse; spell
+   out the one shortcut that brings it back instead of leaving a dead X. */
+.ov-browser-pip-hint {
+  flex-shrink: 0;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.ov-browser-pip-hint[hidden] {
+  display: none;
+}
+
 .ov-browser-pip-btn {
   width: 22px;
   height: 22px;

@@ -21,6 +21,7 @@ import "./overlay.css";
 interface PipMeta {
   service?: string;
   title?: string;
+  clickThrough?: boolean;
 }
 
 let currentService = "youtube";
@@ -70,10 +71,17 @@ function applyTooltips(): void {
     btn.title = label;
     btn.setAttribute("aria-label", label);
   };
-  setTip("click-through", t("overlay.browserPipClickThrough"));
   setTip("corner", t("overlay.browserPipCorner"));
   setTip("return", t("music.pipReturn"));
   setTip("close", t("common.close"));
+}
+
+/** Click-through leaves the bar painted but unable to receive clicks. */
+function applyClickThrough(on: boolean): void {
+  const hint = document.getElementById("pip-hint");
+  if (!hint) return;
+  hint.hidden = !on;
+  hint.textContent = on ? t("overlay.browserPipClickThrough") : "";
 }
 
 function wire(): void {
@@ -84,9 +92,7 @@ function wire(): void {
     const el = event.target as HTMLElement | null;
     const act = el?.closest<HTMLElement>("[data-pip]")?.dataset.pip;
     if (!act) return;
-    if (act === "click-through") {
-      void invoke("youtube_pip_set_click_through", { enabled: true }).catch(() => undefined);
-    } else if (act === "corner") {
+    if (act === "corner") {
       void invoke("youtube_pip_cycle_corner").catch(() => undefined);
     } else if (act === "return") {
       void invoke("youtube_pip_return").catch(() => undefined);
@@ -160,6 +166,10 @@ function wire(): void {
     if (typeof event.payload?.title === "string") currentTitle = event.payload.title;
     paintMeta();
   }).catch(() => undefined);
+
+  void listen<{ enabled: boolean }>("youtube-pip-click-through", (event) => {
+    applyClickThrough(event.payload?.enabled === true);
+  }).catch(() => undefined);
 }
 
 async function boot(): Promise<void> {
@@ -169,6 +179,7 @@ async function boot(): Promise<void> {
   const state = await invoke<PipMeta>("youtube_pip_state").catch(() => null);
   if (state?.service) currentService = state.service;
   if (typeof state?.title === "string") currentTitle = state.title;
+  applyClickThrough(state?.clickThrough === true);
   paintMeta();
   syncBounds();
 }
