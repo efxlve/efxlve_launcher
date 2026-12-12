@@ -1729,6 +1729,8 @@
   "lib.logoutEpic": "Cerrar sesión de Epic",
   "lib.logoutHint": "Si hay problemas de sesión, cerrar sesión y volver a entrar con un código lo corrige.",
   "lib.gameCount": "{count} juegos",
+  "lib.clientsOpen": "Clientes de tienda activos en segundo plano",
+  "lib.noClient": "Ningún cliente de tienda abierto",
   "lib.hidden": "Juego oculto",
   "lib.hideGamesTip": "Ocultar juegos",
   "lib.hideListTitle": "Ocultar juegos",

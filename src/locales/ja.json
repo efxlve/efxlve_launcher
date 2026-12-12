@@ -1729,6 +1729,8 @@
   "lib.logoutEpic": "Epic からサインアウト",
   "lib.logoutHint": "セッションの問題は、サインアウトしてコードで再度サインインすると解消します。",
   "lib.gameCount": "{count} 本",
+  "lib.clientsOpen": "バックグラウンドで動作中のストアクライアント",
+  "lib.noClient": "ストアクライアントは起動していません",
   "lib.hidden": "ゲームを非表示にしました",
   "lib.hideGamesTip": "ゲームを非表示",
   "lib.hideListTitle": "ゲームを非表示",

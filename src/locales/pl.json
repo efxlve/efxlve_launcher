@@ -1729,6 +1729,8 @@
   "lib.logoutEpic": "Wyloguj się z Epic",
   "lib.logoutHint": "Przy problemach z sesją wylogowanie i ponowne logowanie kodem to naprawia.",
   "lib.gameCount": "{count} gier",
+  "lib.clientsOpen": "Klienci sklepów działający w tle",
+  "lib.noClient": "Brak otwartego klienta sklepu",
   "lib.hidden": "Gra ukryta",
   "lib.hideGamesTip": "Ukryj gry",
   "lib.hideListTitle": "Ukryj gry",

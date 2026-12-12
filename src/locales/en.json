@@ -1867,6 +1867,8 @@
   "lib.logoutEpic": "Sign out of Epic",
   "lib.logoutHint": "On session issues, signing out and signing back in with a code fixes it.",
   "lib.gameCount": "{count} Games",
+  "lib.clientsOpen": "Store clients running in the background",
+  "lib.noClient": "No store client open",
   "lib.hidden": "Game hidden",
   "lib.hideGamesTip": "Hide games",
   "lib.hideListTitle": "Hide games",

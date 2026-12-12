@@ -9,6 +9,7 @@
 import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
 import { closeModal, dlBadge } from "./dom";
+import { paintClientDiet } from "./client-diet";
 import { appAvailable, appForView, appLabel } from "./apps";
 import { updateSidebarGames } from "./sidebar-games";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
@@ -58,6 +59,7 @@ function syncPageGameCount(): void {
   const label = t("lib.gameCount", { count: visible });
   if (el.textContent !== label) el.textContent = label;
   el.hidden = !show;
+  paintClientDiet(show);
 }
 
 /**

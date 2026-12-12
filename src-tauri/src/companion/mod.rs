@@ -640,6 +640,17 @@ pub fn companion_open_client(store: String) -> Result<(), String> {
     launch::open_client(&store)
 }
 
+/// Store clients running right now, in the order the diet lists them. The
+/// library header shows this so a launch never leaves a client running unseen.
+#[tauri::command]
+pub fn companion_running_clients() -> Vec<String> {
+    ["ubisoft", "ea", "battlenet", "epic", "gog", "riot", "amazon"]
+        .into_iter()
+        .filter(|store| client_diet::client_running(store))
+        .map(str::to_string)
+        .collect()
+}
+
 /// Direct EA launch/install is experimental and starts off; only an explicit
 /// `true` turns it on. `None` is the untouched setting from an older profile.
 fn ea_direct_enabled(value: Option<bool>) -> bool {

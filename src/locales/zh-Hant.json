@@ -1729,6 +1729,8 @@
   "lib.logoutEpic": "登出 Epic",
   "lib.logoutHint": "遇到工作階段問題時，登出後用代碼重新登入即可修復。",
   "lib.gameCount": "{count} 個遊戲",
+  "lib.clientsOpen": "背景執行的商店用戶端",
+  "lib.noClient": "沒有開啟的商店用戶端",
   "lib.hidden": "已隱藏遊戲",
   "lib.hideGamesTip": "隱藏遊戲",
   "lib.hideListTitle": "隱藏遊戲",

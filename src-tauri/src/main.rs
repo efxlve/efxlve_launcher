@@ -2603,6 +2603,7 @@ fn main() {
             companion::xbox_login_open,
             companion::xbox_login_hide,
             companion::companion_open_client,
+            companion::companion_running_clients,
             companion::companion_launch,
             companion::ubi_direct_probe,
             companion::ubi_direct_status,

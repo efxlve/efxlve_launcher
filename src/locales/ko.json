@@ -1729,6 +1729,8 @@
   "lib.logoutEpic": "Epic에서 로그아웃",
   "lib.logoutHint": "세션 문제는 로그아웃한 뒤 코드로 다시 로그인하면 해결됩니다.",
   "lib.gameCount": "게임 {count}개",
+  "lib.clientsOpen": "백그라운드에서 실행 중인 스토어 클라이언트",
+  "lib.noClient": "실행 중인 스토어 클라이언트 없음",
   "lib.hidden": "게임을 숨겼습니다",
   "lib.hideGamesTip": "게임 숨기기",
   "lib.hideListTitle": "게임 숨기기",

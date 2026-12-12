@@ -1867,6 +1867,8 @@
   "lib.logoutEpic": "Epic'ten çıkış yap",
   "lib.logoutHint": "Oturum sorunlarında çıkış yapıp kod ile tekrar giriş yapmak çözer.",
   "lib.gameCount": "{count} Oyun",
+  "lib.clientsOpen": "Arka planda açık mağaza istemcileri",
+  "lib.noClient": "Açık mağaza istemcisi yok",
   "lib.hidden": "Oyun gizlendi",
   "lib.hideGamesTip": "Oyunları gizle",
   "lib.hideListTitle": "Oyunları gizle",

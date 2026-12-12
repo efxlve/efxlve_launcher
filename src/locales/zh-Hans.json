@@ -1729,6 +1729,8 @@
   "lib.logoutEpic": "退出 Epic",
   "lib.logoutHint": "遇到会话问题时，退出后用代码重新登录即可修复。",
   "lib.gameCount": "{count} 个游戏",
+  "lib.clientsOpen": "后台运行的商店客户端",
+  "lib.noClient": "没有打开的商店客户端",
   "lib.hidden": "已隐藏游戏",
   "lib.hideGamesTip": "隐藏游戏",
   "lib.hideListTitle": "隐藏游戏",

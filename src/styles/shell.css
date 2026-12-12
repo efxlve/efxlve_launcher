@@ -1065,6 +1065,10 @@ html.sb-narrow .sb-toggle-label {
 #page-header .icon-btn:disabled { opacity: 0.3; cursor: default; }
 .page-header-title { min-width: 0; margin: 0 0 0 4px; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .page-header-count { margin-left: 10px; margin-right: auto; font-size: 15px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Store clients found running; sits at the right edge of the header. */
+.page-header-clients { margin-left: 10px; max-width: 320px; font-size: 13px; font-weight: 500; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.page-header-clients.is-idle { opacity: 0.7; }
+.page-header-clients[hidden] { display: none; }
 /* --- Store switcher: segmented control, one tab per storefront --- */
 .store-tabs-bar {
   display: inline-flex;
