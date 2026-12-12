@@ -14,7 +14,7 @@ import { t } from "../../i18n";
 import { toast } from "../../core/toast";
 import { LAUNCHER_SCOPE, cachedNotes, deleteNote, loadNotes, noteGuideUrls, notesFontSize, saveNote, setNotesFontSize, sortNotes, storeNoteImage, type Note } from "./notes-client";
 import { notePreview, renderMarkdownLite, toggleChecklist } from "./markdown";
-import { MAX_NOTE_IMAGES, clipboardImage, compressPastedImage, noteImageSrc } from "./note-image";
+import { MAX_NOTE_IMAGES, clipboardImage, compressPastedImage, noteImageSrc, removeNoteImageAt } from "./note-image";
 
 let scope = LAUNCHER_SCOPE;
 let loadedOnce = false;
@@ -291,14 +291,10 @@ export function handleOverlayNotesAction(act: string | undefined, el: HTMLElemen
       return true;
     case "ov-note-image-remove": {
       const index = Number(el.dataset.index);
-      if (!Number.isFinite(index) || index < 0 || index >= draftImages.length) return true;
-      draftImages.splice(index, 1);
-      draftBody = draftBody
-        .replace(new RegExp(`!\\[[^\\]]*\\]\\(note-image:${index}\\)\\n?`), "")
-        .replace(/note-image:(\d+)/g, (_match, value: string) => {
-          const at = Number(value);
-          return `note-image:${at > index ? at - 1 : at}`;
-        });
+      const next = removeNoteImageAt(draftBody, draftImages, index);
+      if (next.images.length === draftImages.length) return true;
+      draftBody = next.body;
+      draftImages = next.images;
       queueSave();
       renderOverlayNotes();
       return true;
@@ -362,7 +358,7 @@ async function replaceDraftImage(index: number, file: File): Promise<void> {
     return;
   }
   if (index < 0 || index >= draftImages.length) return;
-  draftImages[index] = dataUrl;
+  draftImages[index] = await storeNoteImage(dataUrl).catch(() => dataUrl);
   queueSave();
   renderOverlayNotes();
 }

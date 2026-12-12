@@ -28,7 +28,7 @@ import {
   type Note,
 } from "./notes-client";
 import { notePreview, renderMarkdownLite, scopeTail, toggleChecklist } from "./markdown";
-import { MAX_NOTE_IMAGES, clipboardImage, compressPastedImage } from "./note-image";
+import { MAX_NOTE_IMAGES, clipboardImage, compressPastedImage, noteImageSrc, removeNoteImageAt } from "./note-image";
 
 /** The swatches the editor offers; empty is the neutral surface color. */
 const NOTE_COLORS = ["", "blue", "green", "yellow", "red", "purple"];
@@ -197,7 +197,23 @@ function editorHtml(): string {
             ${TOOLS.map((tool) => `<button type="button" class="notes-tool-btn" data-act="notes-tool" data-md="${tool.kind}" title="${esc(t(tool.titleKey))}">${esc(tool.label)}</button>`).join("")}
             <button type="button" class="btn ghost small notes-tool-done" data-act="notes-mode">${icon("eye", 12)} ${esc(t("notes.preview"))}</button>
           </div>
-          <textarea id="notes-body" class="notes-body" spellcheck="false" placeholder="${esc(t("notes.bodyPlaceholder"))}">${esc(draftBody)}</textarea>`
+          <textarea id="notes-body" class="notes-body" spellcheck="false" placeholder="${esc(t("notes.bodyPlaceholder"))}">${esc(draftBody)}</textarea>
+          ${
+            draftImages.length
+              ? `<div class="notes-draft-images">${draftImages
+                  .map(
+                    (src, index) => `<div class="notes-draft-image">
+                      <img src="${esc(noteImageSrc(src))}" alt="" />
+                      <div class="notes-draft-image-actions">
+                        <button type="button" data-act="notes-image-replace" data-index="${index}" title="${esc(t("notes.imageReplace"))}" aria-label="${esc(t("notes.imageReplace"))}">${icon("refresh", 11)}</button>
+                        <button type="button" data-act="notes-image-remove" data-index="${index}" title="${esc(t("notes.imageRemove"))}" aria-label="${esc(t("notes.imageRemove"))}">${icon("x", 11)}</button>
+                      </div>
+                      <input type="file" accept="image/*" data-note-image-input="${index}" hidden />
+                    </div>`,
+                  )
+                  .join("")}</div>`
+              : ""
+          }`
     }
     ${
       linkedGuides.length > 0
@@ -492,6 +508,26 @@ export function handleNotesAction(act: string | undefined, el: HTMLElement): boo
     case "notes-tool":
       applyTool(el.dataset.md ?? "");
       return true;
+    case "notes-image-remove": {
+      const index = Number(el.dataset.index);
+      const next = removeNoteImageAt(draftBody, draftImages, index);
+      if (next.images.length === draftImages.length) return true;
+      draftBody = next.body;
+      draftImages = next.images;
+      const textarea = document.getElementById("notes-body") as HTMLTextAreaElement | null;
+      if (textarea) textarea.value = draftBody;
+      queueSave();
+      render();
+      return true;
+    }
+    case "notes-image-replace": {
+      const index = Number(el.dataset.index);
+      if (!Number.isInteger(index)) return true;
+      document
+        .querySelector<HTMLInputElement>(`[data-note-image-input="${index}"]`)
+        ?.click();
+      return true;
+    }
     case "notes-color":
       draftColor = el.dataset.color ?? "";
       queueSave();
@@ -533,6 +569,18 @@ async function insertLauncherImage(file: File): Promise<void> {
   if (editorMode === "preview") render();
 }
 
+async function replaceLauncherImage(index: number, file: File): Promise<void> {
+  const dataUrl = await compressPastedImage(file);
+  if (!dataUrl) {
+    toast(t("notes.imageTooLarge"), "err");
+    return;
+  }
+  if (!Number.isInteger(index) || index < 0 || index >= draftImages.length) return;
+  draftImages[index] = await storeNoteImage(dataUrl).catch(() => dataUrl);
+  queueSave();
+  render();
+}
+
 /** Input wiring, once: search, title, body and the preview checkboxes. */
 function wireNotesView(): void {
   if (wired) return;
@@ -562,6 +610,15 @@ function wireNotesView(): void {
       draftBody = (target as HTMLTextAreaElement).value;
       queueSave();
     }
+  });
+
+  document.addEventListener("change", (event) => {
+    const input = event.target as HTMLInputElement | null;
+    if (!(input instanceof HTMLInputElement) || !input.matches("[data-note-image-input]")) return;
+    const index = Number(input.dataset.noteImageInput);
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) void replaceLauncherImage(index, file);
   });
 
   document.addEventListener("paste", (event) => {

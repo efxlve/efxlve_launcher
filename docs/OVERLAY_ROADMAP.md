@@ -410,9 +410,9 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
   already come from the markdown subset and are clickable in the preview.
 - Up to three images per note. The note keeps paths, not data URLs; an older notes file
   with data URLs migrates once on read. The markdown export strips the markers.
-- The editor lists the pasted images with replace and remove actions; removing one
-  renumbers the markers that follow it.
-- Open: an image remove/replace action in the launcher editor (the overlay has one).
+- The launcher Notes editor and the overlay widget both list the pasted images with
+  replace and remove actions; removing one renumbers the markers that follow it.
+  `removeNoteImageAt` in `note-image.ts` is the one implementation of that edit.
 
 ### M13 — Picture-in-picture guide player (built)
 

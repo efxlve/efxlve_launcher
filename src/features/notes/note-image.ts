@@ -70,3 +70,25 @@ export function clipboardImage(event: ClipboardEvent): File | null {
   const item = Array.from(items).find((entry) => entry.type.startsWith("image/"));
   return item?.getAsFile() ?? null;
 }
+
+/**
+ * Drops one image and its marker, then renumbers the markers that follow it.
+ * Shared by the launcher editor and the overlay widget so both remove alike.
+ */
+export function removeNoteImageAt(
+  body: string,
+  images: readonly string[],
+  index: number,
+): { body: string; images: string[] } {
+  if (!Number.isInteger(index) || index < 0 || index >= images.length) {
+    return { body, images: [...images] };
+  }
+  const nextImages = images.filter((_, at) => at !== index);
+  const nextBody = body
+    .replace(new RegExp(`!\\[[^\\]]*\\]\\(note-image:${index}\\)\\n?`, "g"), "")
+    .replace(/note-image:(\d+)/g, (_match, value: string) => {
+      const at = Number(value);
+      return `note-image:${at > index ? at - 1 : at}`;
+    });
+  return { body: nextBody, images: nextImages };
+}
