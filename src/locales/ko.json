@@ -4898,5 +4898,8 @@
   "overlay.pipOpacity": "PiP 투명도 전환",
   "music.pipNoVideo": "PIP 모드를 시작하려면 먼저 동영상이나 라이브 스트림을 열어주세요.",
   "pip.blockedAntiCheat": "안티치트 보호 게임이 실행 중일 때는 PIP 모드가 차단됩니다.",
-  "overlay.pipAutoFollow": "PiP에서 새 동영상/스트림 자동 따라가기"
+  "overlay.pipAutoFollow": "PiP에서 새 동영상/스트림 자동 따라가기",
+  "pip.unlock": "잠금 해제",
+  "pip.opacity": "불투명도",
+  "pip.browseAppleMusic": "Apple Music 보기 전환"
 }

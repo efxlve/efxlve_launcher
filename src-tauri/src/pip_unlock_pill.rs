@@ -9,7 +9,32 @@
 
 #![allow(clashing_extern_declarations)]
 
+use std::sync::Mutex;
 use tauri::AppHandle;
+
+static LABEL: Mutex<String> = Mutex::new(String::new());
+
+/// Updates the pill text to match the active launcher locale (e.g. "Kilidi Aç").
+pub(crate) fn set_label(text: &str) {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    if let Ok(mut slot) = LABEL.lock() {
+        *slot = trimmed.chars().take(28).collect();
+    }
+    #[cfg(windows)]
+    imp::invalidate();
+}
+
+fn current_label() -> String {
+    LABEL
+        .lock()
+        .ok()
+        .map(|s| s.clone())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Unlock".to_string())
+}
 
 /// Computes the physical screen rect `(x, y, width, height)` for the centered
 /// top Unlock pill over a PiP window rect `(left, top, right, bottom)`.
@@ -24,7 +49,9 @@ pub(crate) fn pill_rect_for_pip(
         return None;
     }
     let scale = scale.max(0.5);
-    let pill_w = ((94.0 * scale).round() as i32).min(width.max(48));
+    let label_chars = current_label().chars().count() as f64;
+    let logical_w = (50.0 + label_chars * 7.2).clamp(94.0, 196.0);
+    let pill_w = ((logical_w * scale).round() as i32).min(width.max(48));
     let pill_h = ((26.0 * scale).round() as i32).min(height.max(20));
     let x = left + (width - pill_w) / 2;
     let y = top + ((8.0 * scale).round() as i32).min((height - pill_h).max(0));
@@ -88,6 +115,15 @@ pub(crate) fn is_visible() -> bool {
     false
 }
 
+/// Tears down the native Unlock pill window cleanly on application exit.
+#[cfg(windows)]
+pub(crate) fn shutdown() {
+    imp::shutdown();
+}
+
+#[cfg(not(windows))]
+pub(crate) fn shutdown() {}
+
 #[cfg(windows)]
 mod imp {
     use std::ffi::c_void;
@@ -120,6 +156,7 @@ mod imp {
     const WM_APP: u32 = 0x8000;
     const WM_APP_SHOW: u32 = WM_APP + 1;
     const WM_APP_HIDE: u32 = WM_APP + 2;
+    const WM_CLOSE: u32 = 0x0010;
     const WM_DESTROY: u32 = 0x0002;
     const WM_PAINT: u32 = 0x000F;
     const WM_ERASEBKGND: u32 = 0x0014;
@@ -346,6 +383,26 @@ mod imp {
 
     pub fn is_visible() -> bool {
         VISIBLE.load(Ordering::Relaxed)
+    }
+
+    pub fn invalidate() {
+        let hwnd = HWND.load(Ordering::Relaxed);
+        if hwnd != 0 && VISIBLE.load(Ordering::Relaxed) {
+            unsafe {
+                InvalidateRect(hwnd, std::ptr::null(), 0);
+            }
+        }
+    }
+
+    pub fn shutdown() {
+        VISIBLE.store(false, Ordering::Relaxed);
+        HOVERED.store(false, Ordering::Relaxed);
+        let hwnd = HWND.swap(0, Ordering::SeqCst);
+        if hwnd != 0 {
+            unsafe {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+        }
     }
 
     pub fn is_cursor_inside(cx: i32, cy: i32) -> bool {
@@ -579,7 +636,7 @@ mod imp {
             body_top,
         );
 
-        // Crisp "Unlock" label.
+        // Crisp localized unlock label.
         let face: Vec<u16> = "Segoe UI\0".encode_utf16().collect();
         let font_h = -((12.0 * scale).round().max(10.0) as i32);
         let font = CreateFontW(
@@ -601,7 +658,8 @@ mod imp {
         let prev_font = if font != 0 { SelectObject(hdc, font) } else { 0 };
         SetBkMode(hdc, TRANSPARENT_BK);
         SetTextColor(hdc, fg_color);
-        let label: Vec<u16> = "Unlock".encode_utf16().collect();
+        let label_text = super::current_label();
+        let label: Vec<u16> = label_text.encode_utf16().collect();
         let mut text_rect = Rect {
             left: ix + body_w + (6.0 * scale).round() as i32,
             top: 0,

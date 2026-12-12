@@ -4898,5 +4898,8 @@
   "overlay.pipOpacity": "切换画中画透明度",
   "music.pipNoVideo": "请先打开一个视频或直播，再启动画中画。",
   "pip.blockedAntiCheat": "运行受反作弊保护的游戏时，画中画功能会被禁用。",
-  "overlay.pipAutoFollow": "在画中画中自动跟随新视频/直播"
+  "overlay.pipAutoFollow": "在画中画中自动跟随新视频/直播",
+  "pip.unlock": "解锁",
+  "pip.opacity": "不透明度",
+  "pip.browseAppleMusic": "切换 Apple Music 浏览/紧凑视图"
 }

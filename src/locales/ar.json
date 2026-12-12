@@ -4898,5 +4898,8 @@
   "overlay.pipOpacity": "تبديل شفافية صورة داخل صورة",
   "music.pipNoVideo": "افتح فيديو أو بثاً مباشراً أولاً لبدء وضع صورة داخل صورة.",
   "pip.blockedAntiCheat": "تم حظر وضع صورة داخل صورة أثناء تشغيل لعبة محمية بنظام مكافحة الغش.",
-  "overlay.pipAutoFollow": "متابعة مقاطع الفيديو/البث الجديدة تلقائياً في PiP"
+  "overlay.pipAutoFollow": "متابعة مقاطع الفيديو/البث الجديدة تلقائياً في PiP",
+  "pip.unlock": "فتح القفل",
+  "pip.opacity": "الشفافية",
+  "pip.browseAppleMusic": "تبديل عرض Apple Music الكامل/المضغوط"
 }

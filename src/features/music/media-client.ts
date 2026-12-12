@@ -300,4 +300,17 @@ export const youtubePipSetClickThrough = (enabled: boolean) =>
 export const youtubePipSetAutoFollow = (enabled: boolean) =>
   invoke<boolean>("youtube_pip_set_auto_follow", { enabled });
 
+/** Sends localized PiP toolbar and floating Unlock pill labels to Rust. */
+export const syncPipLabels = () =>
+  invoke<void>("youtube_pip_set_labels", {
+    labels: {
+      unlock: t("pip.unlock"),
+      opacity: t("pip.opacity"),
+      clickThrough: t("overlay.browserPipClickThrough"),
+      autoFollow: t("overlay.pipAutoFollow"),
+      close: t("common.close"),
+      browse: t("pip.browseAppleMusic"),
+    },
+  }).catch(() => undefined);
+
 export const youtubePipState = () => invoke<PipState>("youtube_pip_state");

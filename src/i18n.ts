@@ -192,4 +192,9 @@ export async function setLanguage(lang: string): Promise<void> {
   }
   applyDir(lang);
   applyStaticTranslations();
+  try {
+    window.dispatchEvent(new CustomEvent("efxlve-lang-changed", { detail: lang }));
+  } catch {
+    /* non-DOM unit tests */
+  }
 }

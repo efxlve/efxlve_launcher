@@ -4898,5 +4898,8 @@
   "overlay.pipOpacity": "PiP पारदर्शिता बदलें",
   "music.pipNoVideo": "पिक्चर-इन-पिक्चर शुरू करने के लिए पहले कोई वीडियो या लाइव स्ट्रीम खोलें।",
   "pip.blockedAntiCheat": "एंटी-चीट सुरक्षित गेम चलने के दौरान पिक्चर-इन-पिक्चर ब्लॉक रहता है।",
-  "overlay.pipAutoFollow": "PiP में नए वीडियो/स्ट्रीम को अपने आप फ़ॉलो करें"
+  "overlay.pipAutoFollow": "PiP में नए वीडियो/स्ट्रीम को अपने आप फ़ॉलो करें",
+  "pip.unlock": "अनलॉक",
+  "pip.opacity": "अपारदर्शिता",
+  "pip.browseAppleMusic": "Apple Music ब्राउज़/कॉम्पैक्ट दृश्य बदलें"
 }

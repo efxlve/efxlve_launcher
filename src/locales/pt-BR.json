@@ -4898,5 +4898,8 @@
   "overlay.pipOpacity": "Alternar opacidade do PiP",
   "music.pipNoVideo": "Abra um vídeo ou transmissão ao vivo primeiro para iniciar o Picture-in-Picture.",
   "pip.blockedAntiCheat": "O Picture-in-Picture fica bloqueado enquanto um jogo com anti-cheat estiver rodando.",
-  "overlay.pipAutoFollow": "Seguir automaticamente novos vídeos/streams no PiP"
+  "overlay.pipAutoFollow": "Seguir automaticamente novos vídeos/streams no PiP",
+  "pip.unlock": "Desbloquear",
+  "pip.opacity": "Opacidade",
+  "pip.browseAppleMusic": "Alternar visualização completa/compacta do Apple Music"
 }

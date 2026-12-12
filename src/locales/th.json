@@ -4898,5 +4898,8 @@
   "overlay.pipOpacity": "สลับความโปร่งใส PiP",
   "music.pipNoVideo": "เปิดวิดีโอหรือไลฟ์สตรีมก่อนเพื่อเริ่มโหมดภาพซ้อนภาพ",
   "pip.blockedAntiCheat": "โหมดภาพซ้อนภาพถูกบล็อกขณะเล่นเกมที่มีระบบป้องกันการโกง",
-  "overlay.pipAutoFollow": "ติดตามวิดีโอ/สตรีมใหม่ใน PiP อัตโนมัติ"
+  "overlay.pipAutoFollow": "ติดตามวิดีโอ/สตรีมใหม่ใน PiP อัตโนมัติ",
+  "pip.unlock": "ปลดล็อก",
+  "pip.opacity": "ความทึบ",
+  "pip.browseAppleMusic": "สลับมุมมองเต็ม/กะทัดรัดของ Apple Music"
 }

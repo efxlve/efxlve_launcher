@@ -278,10 +278,10 @@
 
   const snapshot = () => {
     const mk = musicKit();
-    const el = mainMedia();
-    const meta = metadata();
-
+    // Skip expensive Shadow DOM walks on Apple Music whenever MusicKit already
+    // owns playback metadata and transport state.
     if (mk && mk.nowPlayingItem) {
+      const meta = metadata();
       const itemDur = mk.nowPlayingItem.attributes?.durationInMillis || 0;
       const curDur =
         Number.isFinite(mk.currentPlaybackDuration) && mk.currentPlaybackDuration > 0
@@ -291,8 +291,8 @@
         Number.isFinite(mk.currentPlaybackTime) && mk.currentPlaybackTime > 0
           ? Math.round(mk.currentPlaybackTime * 1000)
           : 0;
-      const vol = Number.isFinite(mk.volume) ? mk.volume : el ? el.volume : 1;
-      const muted = Boolean(mk.mute || (el && el.muted));
+      const vol = Number.isFinite(mk.volume) ? mk.volume : 1;
+      const muted = Boolean(mk.mute);
       return {
         hasMedia: true,
         title: meta.title || siteLabel,
@@ -309,6 +309,9 @@
         url: location.href.split("#")[0],
       };
     }
+
+    const el = mainMedia();
+    const meta = metadata();
 
     const sessionPlaying =
       navigator.mediaSession && navigator.mediaSession.playbackState === "playing";
@@ -387,9 +390,20 @@
     return false;
   };
 
+  const clickPlayPauseFallback = () => {
+    if (isTwitch) {
+      document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
+      return;
+    }
+    if (isKick) {
+      document
+        .querySelector('.vjs-play-control, [data-testid="play-pause-button"], button[aria-label*="Play" i], button[aria-label*="Pause" i]')
+        ?.click();
+    }
+  };
+
   const control = (action, value) => {
     const mk = musicKit();
-    const el = mainMedia();
     const number = Number(value);
 
     if (mk && mk.nowPlayingItem) {
@@ -440,29 +454,26 @@
       }
     }
 
+    const el = mainMedia();
+
     switch (action) {
       case "play":
         if (el && el.play) {
-          el.play().catch(() => {
-            if (isTwitch) {
-              document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
-            }
-          });
-        } else if (isTwitch) {
-          document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
+          el.play().catch(clickPlayPauseFallback);
+        } else {
+          clickPlayPauseFallback();
         }
         break;
       case "pause":
         if (el && el.pause) el.pause();
         break;
       case "playpause":
-        if (!el) break;
+        if (!el) {
+          clickPlayPauseFallback();
+          break;
+        }
         if (el.paused) {
-          el.play().catch(() => {
-            if (isTwitch) {
-              document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
-            }
-          });
+          el.play().catch(clickPlayPauseFallback);
         } else {
           el.pause();
         }

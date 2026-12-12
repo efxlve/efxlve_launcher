@@ -4898,5 +4898,8 @@
   "overlay.pipOpacity": "PiP saydamlığını değiştir",
   "music.pipNoVideo": "Picture-in-Picture başlatmak için önce bir video veya canlı yayın aç.",
   "pip.blockedAntiCheat": "Anti-cheat korumalı bir oyun çalışırken Picture-in-Picture engellenir.",
-  "overlay.pipAutoFollow": "PiP'te yeni video/yayınları otomatik takip et"
+  "overlay.pipAutoFollow": "PiP'te yeni video/yayınları otomatik takip et",
+  "pip.unlock": "Kilidi Aç",
+  "pip.opacity": "Saydamlık",
+  "pip.browseAppleMusic": "Apple Music tam/kompakt görünümü değiştir"
 }

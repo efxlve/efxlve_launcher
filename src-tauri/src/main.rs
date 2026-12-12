@@ -2888,6 +2888,7 @@ fn main() {
             youtube_pip::youtube_pip_cycle_opacity,
             youtube_pip::youtube_pip_set_click_through,
             youtube_pip::youtube_pip_set_auto_follow,
+            youtube_pip::youtube_pip_set_labels,
             youtube_pip::youtube_pip_state,
             system_media::system_media_now,
             system_media::system_media_control,
@@ -3115,6 +3116,7 @@ fn main() {
             // Best effort: close the Spotify Connect receiver and any YouTube PiP cleanly.
             spotify::playback::stop();
             youtube_pip::close_window(app_handle);
+            pip_unlock_pill::shutdown();
         }
     });
 }

@@ -53,6 +53,7 @@ import { patchLibraryGridInPlace, positionColDropdownMenu, renderEpic, setupLibS
 import { renderAccounts } from "./features/accounts/accounts-view";
 import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/music-view";
 import { initMiniPlayer } from "./features/music/mini-player";
+import { syncPipLabels } from "./features/music/media-client";
 import { closeNotifPanel, renderNotificationPanel } from "./features/notifications/notifications";
 import { presenceSync, rememberViewHtml, rememberedViewHtml } from "./core/render";
 import { renderProfile } from "./features/profile/profile-view";
@@ -124,6 +125,10 @@ initSidebarLayout();
 initWinbarDrag();
 initMiniPlayer();
 paintPinnedApps();
+void syncPipLabels();
+window.addEventListener("efxlve-lang-changed", () => {
+  void syncPipLabels();
+});
 // Windows reports a lost/restored connection; the chip follows it so the
 // launcher never claims "Online" while the cable is out.
 watchConnection(updateOfflineModeUi);

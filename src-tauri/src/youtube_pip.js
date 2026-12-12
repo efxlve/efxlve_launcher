@@ -39,10 +39,20 @@
   let leaving = false;
   let lastFragment = "";
   let clickThrough = false;
+  let canClickThrough = true;
+  let autoFollow = true;
   let opacityPercent = 100;
   let userInteracted = false;
   let barHovered = false;
   let hoverHideTimer = 0;
+  let amBrowseMode = false;
+  let labels = {
+    opacity: "Opacity",
+    clickThrough: "Click-through (Ctrl+Shift+P)",
+    autoFollow: "Auto-follow new videos/streams",
+    close: "Close",
+    browse: "Browse Apple Music",
+  };
 
   window.addEventListener(
     "beforeunload",
@@ -349,9 +359,10 @@
   const buildSnapshot = () => {
     const svc = detectService();
     const videoId = currentVideoId();
-    const meta = currentMetadata(svc, videoId);
     const mk = musicKit();
-    const el = mainMedia();
+    const meta = currentMetadata(svc, videoId);
+    // Avoid expensive recursive Shadow DOM traversal when MusicKit owns playback.
+    const el = mk && mk.nowPlayingItem ? null : mainMedia();
 
     let playing = false;
     let positionMs = 0;
@@ -412,10 +423,146 @@
     };
   };
 
+  const formatClock = (ms) => {
+    const secs = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  };
+
+  let amEls = null;
+
+  const ensureAppleCard = () => {
+    if (detectService() !== "applemusic" || !document.body) return null;
+    if (amEls && amEls.root && amEls.root.isConnected) return amEls;
+
+    const root = document.createElement("div");
+    root.id = "efxlve-am-card";
+
+    const bg = document.createElement("div");
+    bg.className = "efxlve-am-bg";
+
+    const inner = document.createElement("div");
+    inner.className = "efxlve-am-inner";
+
+    const top = document.createElement("div");
+    top.className = "efxlve-am-top";
+
+    const art = document.createElement("img");
+    art.className = "efxlve-am-art";
+    art.alt = "";
+
+    const metaWrap = document.createElement("div");
+    metaWrap.className = "efxlve-am-meta";
+    const title = document.createElement("div");
+    title.className = "efxlve-am-title";
+    const artist = document.createElement("div");
+    artist.className = "efxlve-am-artist";
+    const album = document.createElement("div");
+    album.className = "efxlve-am-album";
+    metaWrap.append(title, artist, album);
+    top.append(art, metaWrap);
+
+    const progWrap = document.createElement("div");
+    progWrap.className = "efxlve-am-progress-wrap";
+    const bar = document.createElement("div");
+    bar.className = "efxlve-am-bar";
+    const fill = document.createElement("div");
+    fill.className = "efxlve-am-fill";
+    bar.appendChild(fill);
+    const times = document.createElement("div");
+    times.className = "efxlve-am-times";
+    const elapsed = document.createElement("span");
+    const total = document.createElement("span");
+    times.append(elapsed, total);
+    progWrap.append(bar, times);
+
+    bar.addEventListener("pointerdown", (event) => {
+      const rect = bar.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      window.__efxlvePipSeek?.(ratio);
+    });
+
+    const controls = document.createElement("div");
+    controls.className = "efxlve-am-controls";
+    const prevBtn = makeButton("am-prev", "Previous", [
+      ["polygon", { points: "19 20 9 12 19 4 19 20", fill: "currentColor", stroke: "none" }],
+      ["line", { x1: "5", y1: "19", x2: "5", y2: "5" }],
+    ]);
+    const playBtn = makeButton("am-toggle", "Play / Pause", [
+      ["polygon", { points: "6 4 20 12 6 20 6 4", fill: "currentColor", stroke: "none" }],
+    ]);
+    playBtn.className = "efxlve-am-play";
+    const nextBtn = makeButton("am-next", "Next", [
+      ["polygon", { points: "5 4 15 12 5 20 5 4", fill: "currentColor", stroke: "none" }],
+      ["line", { x1: "19", y1: "5", x2: "19", y2: "19" }],
+    ]);
+    prevBtn.addEventListener("click", () => window.__efxlvePipControl?.("previous", null));
+    playBtn.addEventListener("click", () => window.__efxlvePipControl?.("playpause", null));
+    nextBtn.addEventListener("click", () => window.__efxlvePipControl?.("next", null));
+    controls.append(prevBtn, playBtn, nextBtn);
+
+    inner.append(top, progWrap, controls);
+    root.append(bg, inner);
+    document.body.appendChild(root);
+
+    amEls = { root, bg, art, title, artist, album, fill, elapsed, total, playBtn, lastPlaying: null, lastArt: "" };
+    return amEls;
+  };
+
+  const paintAppleCard = (snap) => {
+    if (detectService() !== "applemusic") return;
+    const mk = musicKit();
+    const hasTrack = Boolean(mk && mk.nowPlayingItem && snap.title && snap.title !== "Apple Music");
+    const showCompact = hasTrack && !amBrowseMode;
+    document.documentElement?.setAttribute("data-efxlve-am-compact", showCompact ? "1" : "0");
+    if (!showCompact) {
+      if (amEls && amEls.root) amEls.root.hidden = true;
+      return;
+    }
+    const ui = ensureAppleCard();
+    if (!ui) return;
+    ui.root.hidden = false;
+    ui.title.textContent = snap.title || "Apple Music";
+    ui.artist.textContent = snap.artist || "";
+    ui.album.textContent = snap.album || "";
+    if (snap.art !== ui.lastArt) {
+      ui.lastArt = snap.art || "";
+      if (snap.art) {
+        ui.art.src = snap.art;
+        ui.art.hidden = false;
+        ui.bg.style.backgroundImage = 'url("' + snap.art.replace(/"/g, '\\"') + '")';
+      } else {
+        ui.art.hidden = true;
+        ui.bg.style.backgroundImage = "none";
+      }
+    }
+    const pct = snap.durationMs > 0 ? Math.max(0, Math.min(100, (snap.positionMs / snap.durationMs) * 100)) : 0;
+    ui.fill.style.width = pct.toFixed(2) + "%";
+    ui.elapsed.textContent = formatClock(snap.positionMs);
+    ui.total.textContent = snap.durationMs > 0 ? formatClock(snap.durationMs) : "--:--";
+    if (ui.lastPlaying !== snap.playing) {
+      ui.lastPlaying = snap.playing;
+      while (ui.playBtn.firstChild) ui.playBtn.removeChild(ui.playBtn.firstChild);
+      ui.playBtn.appendChild(
+        makeIcon(
+          snap.playing
+            ? [
+                ["rect", { x: "6", y: "4", width: "4", height: "16", fill: "currentColor", stroke: "none" }],
+                ["rect", { x: "14", y: "4", width: "4", height: "16", fill: "currentColor", stroke: "none" }],
+              ]
+            : [["polygon", { points: "6 4 20 12 6 20 6 4", fill: "currentColor", stroke: "none" }]],
+        ),
+      );
+    }
+  };
+
   const publishState = () => {
     const svc = detectService();
     if (!svc || !document.body) return;
     const snap = buildSnapshot();
+    paintAppleCard(snap);
     const titleEl = document.getElementById("efxlve-pip-title");
     if (titleEl && snap.title) {
       titleEl.textContent =
@@ -476,7 +623,6 @@
   window.__efxlvePipControl = (action, value) => {
     const svc = detectService();
     const mk = musicKit();
-    const el = mainMedia();
     const num = Number(value);
 
     if (mk && mk.nowPlayingItem) {
@@ -520,6 +666,8 @@
         /* fall back to media element */
       }
     }
+
+    const el = mainMedia();
 
     const ytPlayer =
       svc === "youtube" || svc === "ytmusic"
@@ -988,6 +1136,146 @@
       padding-top: 0 !important;
       box-sizing: border-box !important;
     }
+    html[data-efxlve-am-compact="1"],
+    html[data-efxlve-am-compact="1"] body {
+      overflow: hidden !important;
+    }
+    #efxlve-am-card {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 2147483500 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: center !important;
+      background: #10121a !important;
+      color: #f4f6fb !important;
+      font: 500 13px system-ui, -apple-system, "Segoe UI", sans-serif !important;
+      overflow: hidden !important;
+      user-select: none !important;
+    }
+    #efxlve-am-card[hidden] {
+      display: none !important;
+    }
+    #efxlve-am-card .efxlve-am-bg {
+      position: absolute !important;
+      inset: -24px !important;
+      background-size: cover !important;
+      background-position: center !important;
+      filter: blur(28px) saturate(1.3) brightness(0.42) !important;
+      transform: scale(1.08) !important;
+      pointer-events: none !important;
+    }
+    #efxlve-am-card .efxlve-am-inner {
+      position: relative !important;
+      z-index: 1 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 12px !important;
+      padding: 28px 18px 16px !important;
+      height: 100% !important;
+      box-sizing: border-box !important;
+      justify-content: space-between !important;
+    }
+    #efxlve-am-card .efxlve-am-top {
+      display: flex !important;
+      align-items: center !important;
+      gap: 14px !important;
+      min-width: 0 !important;
+      flex: 1 1 auto !important;
+    }
+    #efxlve-am-card .efxlve-am-art {
+      width: 84px !important;
+      height: 84px !important;
+      border-radius: 10px !important;
+      object-fit: cover !important;
+      flex: 0 0 auto !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
+      background: rgba(255, 255, 255, 0.08) !important;
+    }
+    #efxlve-am-card .efxlve-am-meta {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 3px !important;
+      min-width: 0 !important;
+      flex: 1 1 auto !important;
+    }
+    #efxlve-am-card .efxlve-am-title {
+      font-size: 15px !important;
+      font-weight: 700 !important;
+      color: #fff !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+    #efxlve-am-card .efxlve-am-artist {
+      font-size: 12.5px !important;
+      color: rgba(255, 255, 255, 0.82) !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+    #efxlve-am-card .efxlve-am-album {
+      font-size: 11px !important;
+      color: rgba(255, 255, 255, 0.55) !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+    #efxlve-am-card .efxlve-am-progress-wrap {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 4px !important;
+    }
+    #efxlve-am-card .efxlve-am-bar {
+      height: 5px !important;
+      border-radius: 999px !important;
+      background: rgba(255, 255, 255, 0.18) !important;
+      cursor: pointer !important;
+      overflow: hidden !important;
+    }
+    #efxlve-am-card .efxlve-am-fill {
+      height: 100% !important;
+      width: 0% !important;
+      border-radius: 999px !important;
+      background: #fa243c !important;
+    }
+    #efxlve-am-card .efxlve-am-times {
+      display: flex !important;
+      justify-content: space-between !important;
+      font-size: 10px !important;
+      font-variant-numeric: tabular-nums !important;
+      color: rgba(255, 255, 255, 0.65) !important;
+    }
+    #efxlve-am-card .efxlve-am-controls {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 14px !important;
+    }
+    #efxlve-am-card .efxlve-am-controls button {
+      width: 32px !important;
+      height: 32px !important;
+      border: 0 !important;
+      border-radius: 999px !important;
+      background: rgba(255, 255, 255, 0.12) !important;
+      color: #fff !important;
+      display: grid !important;
+      place-items: center !important;
+      cursor: pointer !important;
+      transition: background 120ms ease, transform 120ms ease !important;
+    }
+    #efxlve-am-card .efxlve-am-controls button:hover {
+      background: rgba(255, 255, 255, 0.22) !important;
+    }
+    #efxlve-am-card .efxlve-am-controls button.efxlve-am-play {
+      width: 38px !important;
+      height: 38px !important;
+      background: #fa243c !important;
+    }
+    #efxlve-am-card .efxlve-am-controls button.efxlve-am-play:hover {
+      background: #ff3b52 !important;
+      transform: scale(1.05) !important;
+    }
   `;
 
   const cssForService = (svc) => {
@@ -1146,11 +1434,34 @@
     syncLockedAttr();
     const hint = document.getElementById("efxlve-pip-hint");
     const lockBtn = document.querySelector('#efxlve-pip-bar [data-pip="click-through"]');
+    const followBtn = document.querySelector('#efxlve-pip-bar [data-pip="auto-follow"]');
     const opBtn = document.querySelector('#efxlve-pip-bar [data-pip="opacity"]');
-    if (lockBtn) lockBtn.setAttribute("data-active", clickThrough ? "1" : "0");
+    const browseBtn = document.querySelector('#efxlve-pip-bar [data-pip="am-browse"]');
+    const closeBtn = document.querySelector('#efxlve-pip-bar [data-pip="close"]');
+    if (lockBtn) {
+      lockBtn.hidden = !canClickThrough;
+      lockBtn.setAttribute("data-active", clickThrough ? "1" : "0");
+      lockBtn.title = labels.clickThrough;
+      lockBtn.setAttribute("aria-label", labels.clickThrough);
+    }
+    if (followBtn) {
+      followBtn.setAttribute("data-active", autoFollow ? "1" : "0");
+      followBtn.title = labels.autoFollow;
+      followBtn.setAttribute("aria-label", labels.autoFollow);
+    }
     if (opBtn) {
       opBtn.setAttribute("data-active", opacityPercent < 100 ? "1" : "0");
-      opBtn.title = "Opacity (" + opacityPercent + "%)";
+      opBtn.title = labels.opacity + " (" + opacityPercent + "%)";
+      opBtn.setAttribute("aria-label", opBtn.title);
+    }
+    if (browseBtn) {
+      browseBtn.setAttribute("data-active", amBrowseMode ? "1" : "0");
+      browseBtn.title = labels.browse;
+      browseBtn.setAttribute("aria-label", labels.browse);
+    }
+    if (closeBtn) {
+      closeBtn.title = labels.close;
+      closeBtn.setAttribute("aria-label", labels.close);
     }
     if (!hint) return;
     if (opacityPercent < 100) {
@@ -1160,6 +1471,20 @@
       hint.hidden = true;
       hint.textContent = "";
     }
+  };
+
+  window.__efxlvePipConfig = (cfg) => {
+    if (!cfg || typeof cfg !== "object") return;
+    if (typeof cfg.canClickThrough === "boolean") canClickThrough = cfg.canClickThrough;
+    if (typeof cfg.autoFollow === "boolean") autoFollow = cfg.autoFollow;
+    if (cfg.labels && typeof cfg.labels === "object") {
+      if (typeof cfg.labels.opacity === "string" && cfg.labels.opacity) labels.opacity = cfg.labels.opacity;
+      if (typeof cfg.labels.clickThrough === "string" && cfg.labels.clickThrough) labels.clickThrough = cfg.labels.clickThrough;
+      if (typeof cfg.labels.autoFollow === "string" && cfg.labels.autoFollow) labels.autoFollow = cfg.labels.autoFollow;
+      if (typeof cfg.labels.close === "string" && cfg.labels.close) labels.close = cfg.labels.close;
+      if (typeof cfg.labels.browse === "string" && cfg.labels.browse) labels.browse = cfg.labels.browse;
+    }
+    paintStatusBadges();
   };
 
   window.__efxlvePipClickThrough = (on) => {
@@ -1221,20 +1546,34 @@
     hint.id = "efxlve-pip-hint";
     hint.hidden = true;
 
-    const opacityBtn = makeButton("opacity", "Opacity (100%)", [
+    const opacityBtn = makeButton("opacity", labels.opacity + " (100%)", [
       ["circle", { cx: "12", cy: "12", r: "9" }],
       ["path", { d: "M12 3a9 9 0 0 1 0 18z", fill: "currentColor", stroke: "none" }],
     ]);
-    const clickThroughBtn = makeButton("click-through", "Click-through (Ctrl+Shift+P)", [
+    const followBtn = makeButton("auto-follow", labels.autoFollow, [
+      ["path", { d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" }],
+      ["path", { d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" }],
+    ]);
+    const clickThroughBtn = makeButton("click-through", labels.clickThrough, [
       ["rect", { x: "5", y: "11", width: "14", height: "10", rx: "2" }],
       ["path", { d: "M8 11V7a4 4 0 0 1 8 0v4" }],
     ]);
-    const closeBtn = makeButton("close", "Close", [
+    const closeBtn = makeButton("close", labels.close, [
       ["line", { x1: "18", y1: "6", x2: "6", y2: "18" }],
       ["line", { x1: "6", y1: "6", x2: "18", y2: "18" }],
     ]);
 
-    bar.append(titleWrap, hint, opacityBtn, clickThroughBtn, closeBtn);
+    if (svc === "applemusic") {
+      const browseBtn = makeButton("am-browse", labels.browse, [
+        ["rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }],
+        ["rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }],
+        ["rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }],
+        ["rect", { x: "14", y: "14", width: "7", height: "7", rx: "1" }],
+      ]);
+      bar.append(titleWrap, hint, browseBtn, followBtn, opacityBtn, clickThroughBtn, closeBtn);
+    } else {
+      bar.append(titleWrap, hint, followBtn, opacityBtn, clickThroughBtn, closeBtn);
+    }
     document.body.appendChild(bar);
     bar.addEventListener("mouseenter", () => {
       barHovered = true;
@@ -1253,15 +1592,15 @@
         if (!act) return;
         event.preventDefault();
         event.stopPropagation();
-        if (act === "return") {
+        if (act === "am-browse") {
+          amBrowseMode = !amBrowseMode;
+          paintStatusBadges();
           publishState();
-          fake("pip-return", {
-            service: detectService(),
-            videoId: currentVideoId(),
-            url: location.href.split("#")[0],
-            positionMs: String(currentPositionMs()),
-          });
           return;
+        }
+        if (act === "auto-follow") {
+          autoFollow = !autoFollow;
+          paintStatusBadges();
         }
         if (act === "opacity") {
           opacityPercent = opacityPercent === 100 ? 80 : opacityPercent === 80 ? 55 : 100;
@@ -1302,9 +1641,9 @@
 
   const onPointerActivity = (event) => {
     if (clickThrough) return;
-    if (detectService() === "applemusic") {
-      if (barHovered || (typeof event.clientY === "number" && event.clientY <= 56)) {
-        revealBarBriefly(2200);
+    if (detectService() === "applemusic" && amBrowseMode) {
+      if (barHovered || (typeof event.clientY === "number" && event.clientY <= 36)) {
+        revealBarBriefly(1800);
       } else {
         clearHoverTimer();
         setHoverVisible(false);
@@ -1377,10 +1716,32 @@
   window.setTimeout(mount, 3500);
   window.setInterval(mount, 1000);
 
+  const hasOpenSitePopup = () => {
+    const active = document.activeElement;
+    if (
+      active &&
+      (active.tagName === "INPUT" ||
+        active.tagName === "TEXTAREA" ||
+        active.isContentEditable)
+    ) {
+      return true;
+    }
+    for (const node of document.querySelectorAll(
+      '.ytp-settings-menu, .ytp-popup, [role="menu"], [role="dialog"]',
+    )) {
+      if (node.id === "efxlve-pip-bar" || node.id === "efxlve-am-card") continue;
+      if (visible(node) && getComputedStyle(node).display !== "none") return true;
+    }
+    return false;
+  };
+
   window.addEventListener(
     "keydown",
     (event) => {
       if (event.key === "Escape") {
+        // Let Escape dismiss YouTube quality/captions menus or focused inputs
+        // instead of closing the whole PiP window unexpectedly.
+        if (hasOpenSitePopup()) return;
         event.preventDefault();
         fake("pip-close", {});
       }
