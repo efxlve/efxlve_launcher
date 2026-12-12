@@ -425,8 +425,10 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
   interactive, not click-through: a video needs play/pause.
 - A click-through button makes the PiP page ignore mouse input; Ctrl+Shift+P (or
   leaving PiP) restores it, so the bar cannot trap the pointer.
-- Open: a direct "send this tab to PiP" action and a field pass on multi-monitor and
-  DPI setups.
+- A background tab's hover button sends that tab straight to the corner player
+  (`overlay_browser_pip_tab`); the active tab uses the chrome's PiP toggle, which is
+  why its per-tab button is hidden.
+- Open: a field pass on multi-monitor and DPI setups.
 
 ---
 
@@ -437,7 +439,7 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 | Anti-cheat reactions to an external overlay | Low (no injection) | Per-game opt-out + blocklist; never inject/hook; document the model |
 | Transparent WebView2 + click-through limitation | Solved for the panel | `WS_EX_LAYERED` + `WS_EX_TRANSPARENT` + the `WM_NCHITTEST` subclass + child-window flags, proven by the toast and reused by ghost mode (`overlay/ghost.rs`). The layered bit is set before the first show; toggling it on a visible window can drop per-pixel alpha. |
 | Ghost HUD leaves inert controls visible | Medium | Pinned cards keep their body markup, so the generic ghost rule hides every button, input and link; the pinned music card additionally drops its source picker, library and volume/open row and keeps the cover, title and timeline. Per-widget ghost opacity is the follow-up. |
-| Crosshair hotkey collides with a game binding | Medium | `Ctrl+Shift+X` is fixed for v1; a configurable combination is on the M10 open list. |
+| Crosshair hotkey collides with a game binding | Medium | Six allowlisted presets plus a per-game crosshair profile cover the common conflicts; an arbitrary chord recorder is the follow-up. |
 | Exclusive fullscreen renders no overlay | Medium | Detect and inform; recommend borderless; not a v1 blocker |
 | Focus stealing pauses some games | Medium | v1 takes focus (Game Bar model); per-game note; later explore `WS_EX_NOACTIVATE` + keyboard hook |
 | ETW consumer complexity (FPS) | Medium | M0 spike; PresentMon service fallback |
