@@ -22,7 +22,6 @@
 
   let leaving = false;
   let lastFragment = "";
-  let lastSentMeta = "";
   let clickThrough = false;
   let userInteracted = false;
 
@@ -90,7 +89,7 @@
   };
 
   const publishState = () => {
-    if (!isPlayerHost()) return;
+    if (!isPlayerHost() || !document.body) return;
     const posMs = currentPositionMs();
     const svc = service();
     const title = currentTitle();
@@ -112,15 +111,6 @@
     }
     const titleEl = document.getElementById("efxlve-pip-title");
     if (titleEl && title) titleEl.textContent = title;
-    const metaKey = svc + "|" + videoId + "|" + title;
-    if ((title || videoId) && metaKey !== lastSentMeta) {
-      lastSentMeta = metaKey;
-      fake("pip-meta", {
-        service: svc,
-        videoId,
-        title: title.slice(0, 140),
-      });
-    }
   };
 
   const kickAutoplay = () => {
@@ -484,7 +474,6 @@
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest("#efxlve-pip-bar")) userInteracted = true;
   }, true);
-  document.addEventListener("DOMContentLoaded", mount);
   document.addEventListener("yt-navigate-finish", () => {
     userInteracted = false;
     mount();
@@ -495,11 +484,30 @@
   document.addEventListener("loadedmetadata", publishState, true);
 
   window.__efxlvePipMount = mount;
-  mount();
+  // At document_start, only attach the stylesheet; wait until DOMContentLoaded
+  // (or an existing body) before mutating the DOM or history state so initial
+  // document loading is never disturbed.
+  try {
+    ensureStyle();
+  } catch {
+    /* retry on DOMContentLoaded */
+  }
+  if (document.readyState !== "loading" && document.body) {
+    mount();
+    kickAutoplay();
+  } else {
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        mount();
+        kickAutoplay();
+      },
+      { once: true },
+    );
+  }
   window.setTimeout(mount, 1000);
   window.setTimeout(mount, 4000);
   window.setInterval(mount, 1000);
-  kickAutoplay();
 
   window.addEventListener(
     "keydown",

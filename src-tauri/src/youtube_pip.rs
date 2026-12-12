@@ -169,15 +169,29 @@ pub fn youtube_pip_set_click_through(app: AppHandle, enabled: bool) -> bool {
 
 /// Returns current PiP state (kept for diagnostics and older clients).
 #[tauri::command]
-pub fn youtube_pip_state() -> serde_json::Value {
-    let service = CURRENT_SERVICE
+pub fn youtube_pip_state(app: AppHandle) -> serde_json::Value {
+    let fallback_service = CURRENT_SERVICE
         .lock()
         .map(|slot| slot.clone())
         .unwrap_or_else(|_| "youtube".to_string());
-    let title = CURRENT_TITLE
+    let fallback_title = CURRENT_TITLE
         .lock()
         .map(|slot| slot.clone())
         .unwrap_or_default();
+    let live = app
+        .get_webview(WINDOW_LABEL)
+        .and_then(|view| view.url().ok())
+        .and_then(|url| parse_pip_fragment(&url));
+    let service = live
+        .as_ref()
+        .map(|f| f.service.as_str())
+        .filter(|s| *s == "youtube" || *s == "ytmusic")
+        .map(str::to_string)
+        .unwrap_or(fallback_service);
+    let title = live
+        .map(|f| f.title)
+        .filter(|t| !t.is_empty())
+        .unwrap_or(fallback_title);
     serde_json::json!({
         "open": IS_OPEN.load(Ordering::Relaxed),
         "service": service,
@@ -400,15 +414,20 @@ fn follow_pip(
     // async SPA autoplay) so opening a video there never doubles audio.
     schedule_handoff_pause(app.clone(), service.clone(), trimmed.clone(), pip_gen);
 
-    let same_target = CURRENT_SERVICE
+    let fallback_service = CURRENT_SERVICE
         .lock()
-        .map(|s| *s == service)
-        .unwrap_or(false)
-        && CURRENT_VIDEO
-            .lock()
-            .map(|v| *v == trimmed)
-            .unwrap_or(false);
-    if same_target && playlist_id.is_none() {
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    let fallback_video = CURRENT_VIDEO
+        .lock()
+        .map(|v| v.clone())
+        .unwrap_or_default();
+    let (live_service, live_video, _) = app
+        .get_webview(WINDOW_LABEL)
+        .and_then(|view| view.url().ok())
+        .map(|u| parse_pip_return(&u, &fallback_service, &fallback_video))
+        .unwrap_or((fallback_service, fallback_video, 0));
+    if live_service == service && live_video == trimmed && playlist_id.is_none() {
         return Ok(());
     }
 
@@ -732,6 +751,15 @@ struct PipFragment {
     video_id: String,
     #[serde(default)]
     position_ms: u64,
+    #[serde(default)]
+    title: String,
+}
+
+fn parse_pip_fragment(url: &url::Url) -> Option<PipFragment> {
+    let frag = url.fragment()?;
+    url::form_urlencoded::parse(frag.as_bytes())
+        .find(|(key, _)| key == "efxlve")
+        .and_then(|(_, value)| serde_json::from_str::<PipFragment>(&value).ok())
 }
 
 fn parse_pip_return(
@@ -739,11 +767,7 @@ fn parse_pip_return(
     fallback_service: &str,
     fallback_video: &str,
 ) -> (String, String, u64) {
-    let fragment = url.fragment().and_then(|frag| {
-        url::form_urlencoded::parse(frag.as_bytes())
-            .find(|(key, _)| key == "efxlve")
-            .and_then(|(_, value)| serde_json::from_str::<PipFragment>(&value).ok())
-    });
+    let fragment = parse_pip_fragment(url);
 
     let query_video = url
         .query_pairs()
@@ -1058,10 +1082,16 @@ mod tests {
 
     #[test]
     fn pip_script_is_trusted_types_safe_and_sizes_video_container() {
-        for forbidden in ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"] {
+        for forbidden in [
+            "innerHTML",
+            "outerHTML",
+            "insertAdjacentHTML",
+            "document.write",
+            "pip-meta",
+        ] {
             assert!(
                 !PIP_SCRIPT.contains(forbidden),
-                "youtube_pip.js must not use `{forbidden}` (blocked by YouTube Trusted Types CSP)"
+                "youtube_pip.js must not use `{forbidden}`"
             );
         }
         assert!(PIP_SCRIPT.contains(".html5-video-container"));
