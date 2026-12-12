@@ -8,6 +8,7 @@ import {
   migratePromotedCustomApps,
   normalizeCustomWebAppUrl,
   removeCustomWebApp,
+  updateCustomWebApp,
 } from "./custom-web-apps";
 import { PINNED_APPS_KEY, WEB_APP_URLS_KEY } from "./constants";
 
@@ -52,6 +53,21 @@ describe("custom web apps", () => {
     expect(customWebAppAllowsUrl("custom:netflix", "https://www.netflix.com/watch/99")).toBe(true);
     expect(customWebAppAllowsUrl("custom:netflix", "https://netflix.com/")).toBe(true);
     expect(customWebAppAllowsUrl("custom:netflix", "https://netflix.com.evil.example/")).toBe(false);
+
+    const updated = updateCustomWebApp("custom:netflix", {
+      name: "Netflix B",
+      url: "https://www.netflix.com/latest",
+      icon: "video",
+    });
+    expect(updated.ok).toBe(true);
+    if (updated.ok) {
+      expect(updated.app.id).toBe("custom:netflix");
+      expect(updated.app.name).toBe("Netflix B");
+      expect(updated.app.url).toBe("https://www.netflix.com/latest");
+    }
+    expect(updateCustomWebApp("custom:netflix", { name: "X", url: "http://bad.test" }).ok).toBe(
+      false,
+    );
 
     localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "custom:netflix"]));
     expect(removeCustomWebApp("custom:netflix")).toBe(true);

@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "現在單一側邊欄播放器會跟隨 Spotify、YouTube Music、YouTube 和內嵌網頁應用程式，並在新來源開始時暫停其他來源。",
   "changelog.release107.fixed1": "內嵌應用程式會記住上次的頻道或專輯，隱藏的空閒分頁會自動釋放記憶體。",
   "apps.removeWebAppConfirm": "這會從目前設定檔中移除此網頁應用程式及其儲存的頁面。",
+  "apps.editWebApp": "編輯網頁應用程式",
+  "apps.customUpdated": "{name} 已更新。",
   "accounts.itchDesc": "透過 itch 官方 butler 守護程序管理的 itch.io 遊戲。",
   "accounts.itchShort": "來自 itch.io 的獨立遊戲、工具和遊戲創作活動作品。",
   "accounts.note.itch": "itch.io 沒有雲端存檔或成就。啟動器會記錄遊玩時間，並可以備份遊戲資料夾。",

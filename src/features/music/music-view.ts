@@ -33,6 +33,7 @@ import { toast } from "../../core/toast";
 import { t } from "../../i18n";
 import { esc } from "../../core/utils";
 import { rememberWebAppUrl, savedWebAppUrl } from "../../core/web-app-urls";
+import { clearPinnedAppRuntime } from "../apps/pinned-strip";
 import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import {
   localizePipError,
@@ -122,6 +123,7 @@ if (isTauri) {
   // Auto-recover if Task Manager or the idle reaper destroyed an open media tab.
   void listen<{ service: string }>("media-destroyed", (event) => {
     const service = event.payload.service;
+    clearPinnedAppRuntime(service);
     if (service !== activeMediaSource() || !onMediaView()) return;
     playerVisible = null;
     lastAppliedBounds = "";

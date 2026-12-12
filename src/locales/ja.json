@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "サイドバーの単一プレーヤーがSpotify、YouTube Music、YouTube、埋め込みWebアプリを追従し、新しいソースの開始時に他を一時停止します。",
   "changelog.release107.fixed1": "埋め込みアプリは最後のチャンネルやアルバムを記憶し、非表示のアイドルタブはメモリを自動解放します。",
   "apps.removeWebAppConfirm": "このWebアプリと保存されたページをこのプロファイルから削除します。",
+  "apps.editWebApp": "Webアプリを編集",
+  "apps.customUpdated": "{name}を更新しました。",
   "accounts.itchDesc": "itch.ioのゲームをitch公式のbutlerデーモン経由で管理します。",
   "accounts.itchShort": "itch.ioのインディーゲーム、ツール、ゲームジャム作品。",
   "accounts.note.itch": "itch.ioにはクラウドセーブや実績がありません。ランチャーはプレイ時間を記録し、ゲームフォルダをバックアップできます。",

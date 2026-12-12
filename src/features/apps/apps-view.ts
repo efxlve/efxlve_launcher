@@ -124,6 +124,9 @@ function card(app: AppDef, atPinLimit: boolean): string {
   const unloadBtn = canUnload
     ? `<button type="button" class="app-quick-btn app-unload-btn" data-act="app-card-unload" data-app="${esc(app.id)}" title="${esc(t("apps.unloadTab"))}" aria-label="${esc(t("apps.unloadTab"))}" hidden>${icon("x", 12)}</button>`
     : "";
+  const editBtn = app.custom
+    ? `<button type="button" class="app-quick-btn" data-act="edit-custom-webapp" data-app="${esc(app.id)}" title="${esc(t("apps.editWebApp"))}" aria-label="${esc(t("apps.editWebApp"))}">${icon("edit", 12)}</button>`
+    : "";
   const removeBtn = app.custom
     ? `<button type="button" class="app-remove-btn" data-act="remove-custom-webapp" data-app="${esc(app.id)}" title="${esc(t("apps.removeWebApp"))}" aria-label="${esc(t("apps.removeWebApp"))}">${icon("trash", 12)}</button>`
     : "";
@@ -152,6 +155,7 @@ function card(app: AppDef, atPinLimit: boolean): string {
       <div class="app-card-top-actions">
         ${unloadBtn}
         ${pipBtn}
+        ${editBtn}
         ${removeBtn}
         <button
           type="button"

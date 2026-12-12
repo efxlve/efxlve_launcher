@@ -7,10 +7,13 @@
 import { paintPinnedApps } from "../../core/apps";
 import {
   addCustomWebApp,
+  customWebAppById,
   CUSTOM_WEB_APP_ICONS,
   CUSTOM_WEB_APP_PRESETS,
   loadCustomWebApps,
   MAX_CUSTOM_WEB_APPS,
+  updateCustomWebApp,
+  type CustomWebAppId,
 } from "../../core/custom-web-apps";
 import { icon, type IconName } from "../../core/icons";
 import { render } from "../../core/render";
@@ -21,6 +24,7 @@ import { t } from "../../i18n";
 const ROOT_ID = "options-root";
 
 let isOpen = false;
+let editingId: CustomWebAppId | null = null;
 let selectedIcon: IconName = "globe";
 let escapeWired = false;
 
@@ -49,7 +53,19 @@ export function closeCustomWebAppModal(): void {
 export function openCustomWebAppModal(): void {
   wireEscape();
   isOpen = true;
+  editingId = null;
   selectedIcon = "globe";
+  paintModal();
+}
+
+/** Opens the same form with an existing app's values. */
+export function openEditCustomWebApp(id: CustomWebAppId): void {
+  const app = customWebAppById(id);
+  if (!app) return;
+  wireEscape();
+  isOpen = true;
+  editingId = app.id;
+  selectedIcon = app.icon;
   paintModal();
 }
 
@@ -96,18 +112,23 @@ export function addPresetWebApp(slug: string): void {
 export function submitCustomWebAppForm(): void {
   const nameInput = document.getElementById("custom-webapp-name") as HTMLInputElement | null;
   const urlInput = document.getElementById("custom-webapp-url") as HTMLInputElement | null;
-  const result = addCustomWebApp({
+  const input = {
     name: nameInput?.value ?? "",
     url: urlInput?.value ?? "",
     icon: selectedIcon,
-  });
+  };
+  const editing = editingId;
+  const result = editing ? updateCustomWebApp(editing, input) : addCustomWebApp(input);
   if (!result.ok) {
     showAddError(result.error);
     if (result.error === "name") nameInput?.focus();
     else if (result.error === "url" || result.error === "duplicate") urlInput?.focus();
     return;
   }
-  toast(t("apps.customAdded", { name: result.app.name }), "ok");
+  toast(
+    t(editing ? "apps.customUpdated" : "apps.customAdded", { name: result.app.name }),
+    "ok",
+  );
   closeCustomWebAppModal();
   paintPinnedApps();
   render();
@@ -118,7 +139,9 @@ function paintModal(): void {
   if (!root || !isOpen) return;
   const existing = loadCustomWebApps();
   const existingUrls = new Set(existing.map((item) => item.url));
+  const editing = editingId ? customWebAppById(editingId) : undefined;
   const atLimit = existing.length >= MAX_CUSTOM_WEB_APPS;
+  const blocked = !editing && atLimit;
 
   const presetsHtml = CUSTOM_WEB_APP_PRESETS.map((preset) => {
     const added = existingUrls.has(preset.url);
@@ -128,7 +151,7 @@ function paintModal(): void {
         class="webapp-preset-chip${added ? " is-added" : ""}"
         data-act="add-preset-webapp"
         data-slug="${esc(preset.slug)}"
-        ${added || atLimit ? "disabled" : ""}
+        ${added || blocked ? "disabled" : ""}
         title="${esc(t(preset.descKey))}"
       >
         <span class="webapp-preset-ic">${icon(preset.icon, 15)}</span>
@@ -145,6 +168,7 @@ function paintModal(): void {
         class="webapp-icon-opt${active ? " active" : ""}"
         data-act="pick-custom-webapp-icon"
         data-webapp-icon="${esc(name)}"
+        aria-label="${esc(name)}"
         aria-pressed="${active ? "true" : "false"}"
         title="${esc(name)}"
       >${icon(name, 16)}</button>`;
@@ -157,8 +181,12 @@ function paintModal(): void {
           <div class="playtime-header-title">
             <span class="playtime-header-icon">${icon("globe", 18)}</span>
             <div style="min-width:0">
-              <h2 id="custom-webapp-title">${esc(t("apps.addWebAppTitle"))}</h2>
-              <div class="playtime-header-sub">${esc(t("apps.addWebAppSub", { count: existing.length, max: MAX_CUSTOM_WEB_APPS }))}</div>
+              <h2 id="custom-webapp-title">${esc(t(editing ? "apps.editWebApp" : "apps.addWebAppTitle"))}</h2>
+              <div class="playtime-header-sub">${esc(
+                editing
+                  ? editing.url
+                  : t("apps.addWebAppSub", { count: existing.length, max: MAX_CUSTOM_WEB_APPS }),
+              )}</div>
             </div>
           </div>
           <button type="button" class="icon-btn" data-act="close-custom-webapp-modal" title="${esc(t("common.close"))}" aria-label="${esc(t("common.close"))}">
@@ -166,11 +194,15 @@ function paintModal(): void {
           </button>
         </div>
         <div class="playtime-body webapp-modal-body">
-          <div class="webapp-modal-section">
+          ${
+            editing
+              ? ""
+              : `<div class="webapp-modal-section">
             <div class="webapp-modal-label">${esc(t("apps.presetsLabel"))}</div>
             <div class="webapp-preset-grid">${presetsHtml}</div>
           </div>
-          <div class="webapp-modal-divider"></div>
+          <div class="webapp-modal-divider"></div>`
+          }
           <div class="webapp-modal-section">
             <div class="webapp-modal-label">${esc(t("apps.customFormLabel"))}</div>
             <div class="webapp-form-row">
@@ -182,9 +214,10 @@ function paintModal(): void {
                   class="input"
                   maxlength="40"
                   placeholder="${esc(t("apps.customNamePlaceholder"))}"
+                  value="${esc(editing?.name ?? "")}"
                   autocomplete="off"
                   spellcheck="false"
-                  ${atLimit ? "disabled" : ""}
+                  ${blocked ? "disabled" : ""}
                 />
               </div>
               <div class="webapp-field">
@@ -194,9 +227,10 @@ function paintModal(): void {
                   type="url"
                   class="input"
                   placeholder="https://example.com"
+                  value="${esc(editing?.url ?? "")}"
                   autocomplete="off"
                   spellcheck="false"
-                  ${atLimit ? "disabled" : ""}
+                  ${blocked ? "disabled" : ""}
                 />
               </div>
             </div>
@@ -208,7 +242,7 @@ function paintModal(): void {
         </div>
         <div class="playtime-footer">
           <button type="button" class="btn ghost" data-act="close-custom-webapp-modal">${esc(t("common.cancel"))}</button>
-          <button type="button" class="btn primary" data-act="submit-custom-webapp" ${atLimit ? "disabled" : ""}>${icon("plus", 14)}<span>${esc(t("apps.addWebApp"))}</span></button>
+          <button type="button" class="btn primary" data-act="submit-custom-webapp" ${blocked ? "disabled" : ""}>${icon(editing ? "check" : "plus", 14)}<span>${esc(t(editing ? "common.save" : "apps.addWebApp"))}</span></button>
         </div>
       </div>
     </div>`;
@@ -223,5 +257,5 @@ function paintModal(): void {
   };
   nameInput?.addEventListener("keydown", onEnter);
   urlInput?.addEventListener("keydown", onEnter);
-  if (!atLimit) nameInput?.focus();
+  if (!blocked) nameInput?.focus();
 }

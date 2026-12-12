@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "Ein einziger Seitenleisten-Player folgt jetzt Spotify, YouTube Music, YouTube und eingebetteten Web-Apps und pausiert die anderen, wenn eine neue Quelle startet.",
   "changelog.release107.fixed1": "Eingebettete Apps merken sich ihren letzten Kanal oder ihr letztes Album; versteckte, inaktive Tabs geben Speicher automatisch frei.",
   "apps.removeWebAppConfirm": "Dadurch werden die Web-App und ihre gespeicherte Seite aus diesem Profil entfernt.",
+  "apps.editWebApp": "Web-App bearbeiten",
+  "apps.customUpdated": "{name} aktualisiert.",
   "accounts.itchDesc": "itch.io-Spiele, verwaltet über itch's offiziellen butler-Daemon.",
   "accounts.itchShort": "Indie-Spiele, Tools und Game-Jam-Builds von itch.io.",
   "accounts.note.itch": "itch.io bietet keine Cloud-Speicherstände oder Erfolge. Der Launcher zeichnet die Spielzeit auf und kann den Spielordner sichern.",

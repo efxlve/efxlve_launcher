@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "مشغّل واحد في الشريط الجانبي يتبع الآن Spotify وYouTube Music وYouTube وتطبيقات الويب المضمّنة، ويوقف الآخرين عند بدء مصدر جديد.",
   "changelog.release107.fixed1": "تتذكر التطبيقات المضمّنة آخر قناة أو ألبوم، وتحرر علامات التبويب المخفية الخاملة الذاكرة تلقائيًا.",
   "apps.removeWebAppConfirm": "سيؤدي هذا إلى إزالة تطبيق الويب وصفحته المحفوظة من هذا الملف الشخصي.",
+  "apps.editWebApp": "تعديل تطبيق الويب",
+  "apps.customUpdated": "تم تحديث {name}.",
   "accounts.itchDesc": "ألعاب itch.io، تُدار عبر خادم butler الرسمي من itch.",
   "accounts.itchShort": "ألعاب مستقلة وأدوات وإصدارات جيم جام من itch.io.",
   "accounts.note.itch": "لا توفر itch.io حفظًا سحابيًا أو إنجازات. يسجل المشغّل وقت اللعب ويمكنه نسخ مجلد اللعبة احتياطيًا.",

@@ -96,6 +96,14 @@ export function initPinnedStripDrag(): void {
 }
 
 /** Patches the live status micro-dot on every pinned sidebar app icon in place. */
+/** Forgets a destroyed app's stale dot until the next runtime snapshot. */
+export function clearPinnedAppRuntime(id: string): void {
+  lastDotState.playing.delete(id);
+  lastDotState.alive.delete(id);
+  if (lastDotState.pipService === id) lastDotState.pipService = null;
+  reapplyPinnedAppDots();
+}
+
 export function paintPinnedAppDots(state: {
   playing: ReadonlySet<string>;
   alive?: ReadonlySet<string>;
@@ -166,6 +174,7 @@ export function showAppContextMenu(x: number, y: number, appId: AppId): void {
   );
   if (app.custom) {
     items.push(
+      `<button type="button" class="ctx-item" role="menuitem" data-act="edit-custom-webapp" data-app="${esc(app.id)}">${icon("edit", 15)}<span>${esc(t("apps.editWebApp"))}</span></button>`,
       `<button type="button" class="ctx-item danger" role="menuitem" data-act="remove-custom-webapp" data-app="${esc(app.id)}">${icon("trash", 15)}<span>${esc(t("apps.removeWebApp"))}</span></button>`,
     );
   }

@@ -82,6 +82,7 @@ import {
   addPresetWebApp,
   closeCustomWebAppModal,
   openCustomWebAppModal,
+  openEditCustomWebApp,
   selectCustomWebAppIcon,
   submitCustomWebAppForm,
 } from "../apps/custom-web-app-modal";
@@ -1878,6 +1879,8 @@ document.addEventListener("click", (e) => {
     addPresetWebApp(t.dataset.slug);
   } else if (act === "submit-custom-webapp") {
     submitCustomWebAppForm();
+  } else if (act === "edit-custom-webapp" && t.dataset.app && isCustomWebAppId(t.dataset.app)) {
+    openEditCustomWebApp(t.dataset.app);
   } else if (act === "remove-custom-webapp" && t.dataset.app && isCustomWebAppId(t.dataset.app)) {
     const id = t.dataset.app;
     const found = customWebAppById(id);

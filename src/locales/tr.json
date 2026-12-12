@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "Tek bir kenar çubuğu oynatıcısı artık Spotify, YouTube Music, YouTube ve gömülü web uygulamalarını takip ediyor; yeni bir kaynak başlayınca diğerlerini duraklatıyor.",
   "changelog.release107.fixed1": "Gömülü uygulamalar son kanal veya albümlerini hatırlıyor; gizli ve boştaki sekmeler belleği otomatik olarak serbest bırakıyor.",
   "apps.removeWebAppConfirm": "Bu, web uygulamasını ve kayıtlı sayfasını bu profilden kaldırır.",
+  "apps.editWebApp": "Web uygulamasını düzenle",
+  "apps.customUpdated": "{name} güncellendi.",
   "accounts.itchDesc": "itch.io oyunları, itch.io'nun resmi butler servisi üzerinden yönetilir.",
   "accounts.itchShort": "itch.io'dan bağımsız oyunlar, araçlar ve game jam sürümleri.",
   "accounts.note.itch": "itch.io'da bulut kayıt veya başarım yoktur. Launcher oynama süresini kaydeder ve oyun klasörünü yedekleyebilir.",

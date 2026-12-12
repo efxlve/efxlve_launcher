@@ -362,6 +362,51 @@ export function addCustomWebApp(input: {
   return { ok: true, app };
 }
 
+/** Updates the editable fields of an existing custom web app in place. */
+export function updateCustomWebApp(
+  id: CustomWebAppId,
+  input: { name: string; url: string; icon?: IconName; description?: string },
+): AddCustomWebAppResult {
+  const existing = loadCustomWebApps();
+  const index = existing.findIndex((item) => item.id === id);
+  if (index < 0) return { ok: false, error: "url" };
+  const name = input.name.trim().slice(0, 40);
+  if (!name) return { ok: false, error: "name" };
+  const url = normalizeCustomWebAppUrl(input.url);
+  if (!url) return { ok: false, error: "url" };
+  if (existing.some((item) => item.id !== id && item.url === url)) {
+    return { ok: false, error: "duplicate" };
+  }
+  const previous = existing[index];
+  const app: CustomWebApp = {
+    ...previous,
+    name,
+    url,
+    icon: sanitizeIcon(input.icon),
+    description:
+      input.description !== undefined
+        ? input.description.trim().slice(0, 120) || undefined
+        : previous.description,
+  };
+  existing[index] = app;
+  saveCustomWebApps(existing);
+  if (previous.url !== url) {
+    // The saved last page belongs to the old URL; a same-host edit would
+    // otherwise reopen the previous page instead of the new home.
+    try {
+      const raw = localStorage.getItem(WEB_APP_URLS_KEY);
+      const store = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+      if (store && typeof store === "object" && !Array.isArray(store)) {
+        delete store[id];
+        localStorage.setItem(WEB_APP_URLS_KEY, JSON.stringify(store));
+      }
+    } catch {
+      // Best effort; the host validation still rejects a foreign old page.
+    }
+  }
+  return { ok: true, app };
+}
+
 /** Removes a custom web app, unpins it if pinned, and tears down its child webview. */
 export function removeCustomWebApp(id: CustomWebAppId): boolean {
   const existing = loadCustomWebApps();

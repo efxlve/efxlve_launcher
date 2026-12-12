@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "Un unico player della barra laterale segue ora Spotify, YouTube Music, YouTube e le app web integrate, mettendo in pausa le altre quando parte una nuova sorgente.",
   "changelog.release107.fixed1": "Le app integrate ricordano l'ultimo canale o album e le schede nascoste inattive liberano automaticamente la memoria.",
   "apps.removeWebAppConfirm": "Ciò rimuove l'app web e la pagina salvata da questo profilo.",
+  "apps.editWebApp": "Modifica app web",
+  "apps.customUpdated": "{name} aggiornata.",
   "accounts.itchDesc": "Giochi itch.io, gestiti tramite il daemon butler ufficiale di itch.",
   "accounts.itchShort": "Giochi indie, strumenti e build dei game jam da itch.io.",
   "accounts.note.itch": "itch.io non ha salvataggi cloud né obiettivi. Il launcher registra il tempo di gioco e può eseguire il backup della cartella del gioco.",

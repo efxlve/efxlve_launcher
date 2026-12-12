@@ -412,8 +412,7 @@ impl ServiceTarget {
 /// registry so they can be hosted, navigated and opened in PiP safely.
 #[tauri::command]
 pub fn web_app_sync_custom(app: AppHandle, apps: Vec<CustomWebAppInput>) {
-    let mut removed_labels: Vec<String> = Vec::new();
-    let mut removed_ids: Vec<String> = Vec::new();
+    let mut close_targets: Vec<(String, String)> = Vec::new();
     {
         let mut guard = CUSTOM_APPS.lock().unwrap_or_else(|e| e.into_inner());
         let old_map = guard.take().unwrap_or_default();
@@ -440,10 +439,15 @@ pub fn web_app_sync_custom(app: AppHandle, apps: Vec<CustomWebAppInput>) {
             }
             let slug = item.id.strip_prefix("custom:").unwrap_or("app");
             let label = format!("webapp-custom-{slug}");
-            let state = old_map
-                .get(&item.id)
+            let previous = old_map.get(&item.id);
+            let state = previous
                 .map(|old| Arc::clone(&old.state))
                 .unwrap_or_else(|| Arc::new(AppState::new()));
+            // An edited URL must not leave the old page on screen. Close it and
+            // let the frontend rebuild the slot from the new registry entry.
+            if previous.is_some_and(|old| old.home_url != parsed.as_str()) {
+                close_targets.push((label.clone(), item.id.clone()));
+            }
             next_map.insert(
                 item.id.clone(),
                 CustomEntry {
@@ -457,21 +461,21 @@ pub fn web_app_sync_custom(app: AppHandle, apps: Vec<CustomWebAppInput>) {
         }
         for (old_id, old_entry) in old_map {
             if !next_map.contains_key(&old_id) {
-                removed_labels.push(old_entry.label);
-                removed_ids.push(old_id);
+                close_targets.push((old_entry.label, old_id));
             }
         }
         *guard = Some(next_map);
     }
     if let Some(window) = app.get_window("main") {
-        for label in removed_labels {
+        for (label, _) in &close_targets {
             if let Some(view) = window.webviews().into_iter().find(|v| v.label() == label) {
                 let _ = view.close();
             }
         }
     }
-    for id in removed_ids {
+    for (_, id) in close_targets {
         crate::youtube_pip::close_if_service(&app, &id);
+        let _ = app.emit("webapp-destroyed", json!({ "service": id }));
     }
 }
 

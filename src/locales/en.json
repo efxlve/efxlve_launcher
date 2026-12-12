@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "One sidebar player now follows Spotify, YouTube Music, YouTube and embedded web apps, pausing the others when a new source starts.",
   "changelog.release107.fixed1": "Embedded apps remember their last channel or album, and hidden idle tabs release memory automatically.",
   "apps.removeWebAppConfirm": "This removes the web app and its saved page from this profile.",
+  "apps.editWebApp": "Edit web app",
+  "apps.customUpdated": "{name} updated.",
   "accounts.itchDesc": "itch.io games, managed through itch's official butler daemon.",
   "accounts.itchShort": "Indie games, tools and game-jam builds from itch.io.",
   "accounts.note.itch": "itch.io has no cloud saves or achievements. The launcher records playtime and can back up the game folder.",

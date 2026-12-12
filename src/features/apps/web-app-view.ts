@@ -19,6 +19,7 @@ import { customWebAppById, isCustomWebAppId } from "../../core/custom-web-apps";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
 import { pushNavHistory } from "../../core/nav";
+import { clearPinnedAppRuntime } from "./pinned-strip";
 import { webAppPageVisible } from "../../core/page-visibility";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
@@ -341,7 +342,9 @@ function ensureListeners(): void {
     // instead of leaving the slot empty.
     void listen<{ service: string }>("webapp-destroyed", (event) => {
       const service = event.payload.service;
-      if (service !== activeApp || !isAnyWebAppId(service) || !webAppAvailable(service)) return;
+      if (!isAnyWebAppId(service)) return;
+      clearPinnedAppRuntime(service);
+      if (service !== activeApp || !webAppAvailable(service)) return;
       visibleApp = null;
       lastBounds = "";
       pageSettled = true;

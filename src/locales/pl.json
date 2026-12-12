@@ -4802,6 +4802,8 @@
   "changelog.release107.improved1": "Jeden odtwarzacz na pasku bocznym śledzi teraz Spotify, YouTube Music, YouTube i osadzone aplikacje internetowe, wstrzymując pozostałe po uruchomieniu nowego źródła.",
   "changelog.release107.fixed1": "Osadzone aplikacje pamiętają ostatni kanał lub album, a ukryte nieaktywne karty automatycznie zwalniają pamięć.",
   "apps.removeWebAppConfirm": "Spowoduje to usunięcie aplikacji internetowej i zapisanej strony z tego profilu.",
+  "apps.editWebApp": "Edytuj aplikację internetową",
+  "apps.customUpdated": "Zaktualizowano {name}.",
   "accounts.itchDesc": "Gry itch.io zarządzane przez oficjalnego demona butler itch.",
   "accounts.itchShort": "Gry niezależne, narzędzia i buildy z game jamów z itch.io.",
   "accounts.note.itch": "itch.io nie ma zapisów w chmurze ani osiągnięć. Launcher zapisuje czas gry i może wykonać kopię folderu gry.",
