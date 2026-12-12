@@ -511,12 +511,13 @@ pub(crate) fn alive_custom_ids(app: &AppHandle) -> Vec<String> {
 /// Returns alive built-in apps beyond the legacy three plus any alive custom web apps
 /// (used by Task Manager so every open embedded app is inspectable and stoppable).
 pub(crate) fn alive_extra_ids(app: &AppHandle) -> Vec<String> {
+    let views = webview_index(app);
     let mut out = Vec::new();
     for item in WebApp::ALL {
         if matches!(item, WebApp::AppleMusic | WebApp::Twitch | WebApp::Kick) {
             continue;
         }
-        if web_app_alive(app, item.as_str()) {
+        if views.contains_key(item.label()) {
             out.push(item.as_str().to_string());
         }
     }
@@ -557,6 +558,20 @@ fn web_app_by_label(app: &AppHandle, label: &str) -> Option<Webview> {
 
 fn web_app_target(app: &AppHandle, target: &ServiceTarget) -> Option<Webview> {
     web_app_by_label(app, &target.label())
+}
+
+/// One label-indexed snapshot of the main window's children.
+///
+/// A media poll asks about every registered app; resolving each label by
+/// walking `window.webviews()` would scan the same list once per app.
+fn webview_index(app: &AppHandle) -> HashMap<String, Webview> {
+    let mut map = HashMap::new();
+    if let Some(window) = app.get_window("main") {
+        for view in window.webviews() {
+            map.insert(view.label().to_string(), view);
+        }
+    }
+    map
 }
 
 async fn create_app(
@@ -1146,27 +1161,32 @@ fn media_now(value: &Value, suspended: bool, audio: bool) -> Option<WebAppMediaN
 }
 
 /// The current title, artwork and transport state of one web app page.
-fn app_media_state(app: &AppHandle, service: &ServiceTarget) -> Option<WebAppMediaNow> {
+fn app_media_state(
+    app: &AppHandle,
+    service: &ServiceTarget,
+    views: &HashMap<String, Webview>,
+) -> Option<WebAppMediaNow> {
     let id = service.id();
     if crate::youtube_pip::owns_service(app, &id) {
         if let Some(pip_now) = crate::youtube_pip::live_web_app_now(app, &id) {
             return Some(pip_now);
         }
     }
-    let view = web_app_target(app, service)?;
-    let value = media_state(&view)?;
+    let view = views.get(&service.label())?;
+    let value = media_state(view)?;
     let suspended = service.state().suspended.load(Ordering::SeqCst);
-    let audio = !suspended && webview_power::is_playing_audio(&view);
+    let audio = !suspended && webview_power::is_playing_audio(view);
     media_now(&value, suspended, audio)
 }
 
 /// Every web app's state in one round trip (built-in + custom web apps).
 #[tauri::command]
 pub fn web_app_media_snapshot(app: AppHandle) -> Vec<WebAppMediaState> {
+    let views = webview_index(&app);
     ServiceTarget::all_targets()
         .into_iter()
         .filter_map(|service| {
-            let now = app_media_state(&app, &service)?;
+            let now = app_media_state(&app, &service, &views)?;
             Some(WebAppMediaState {
                 service: service.id(),
                 now,
@@ -1373,8 +1393,9 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    let views = webview_index(app);
     for service in ServiceTarget::all_targets() {
-        let Some(view) = web_app_target(app, &service) else {
+        let Some(view) = views.get(&service.label()) else {
             continue;
         };
         let state = service.state();
@@ -1383,7 +1404,7 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
             state.touch();
             continue;
         }
-        if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
+        if webview_power::is_playing_audio(view) || fragment_playing(view) {
             state.touch();
             continue;
         }
@@ -1407,21 +1428,22 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
 /// Follows the main window's minimized/hidden state. An audible app keeps its
 /// renderer; an idle one is suspended until it is shown again.
 pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
+    let views = webview_index(app);
     for service in ServiceTarget::all_targets() {
-        let Some(view) = web_app_target(app, &service) else {
+        let Some(view) = views.get(&service.label()) else {
             continue;
         };
         let state = service.state();
         if suspended {
-            if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
+            if webview_power::is_playing_audio(view) || fragment_playing(view) {
                 continue;
             }
-            if !state.suspended.load(Ordering::SeqCst) && webview_power::suspend(&view) {
+            if !state.suspended.load(Ordering::SeqCst) && webview_power::suspend(view) {
                 state.suspended.store(true, Ordering::SeqCst);
             }
         } else if state.want_visible.load(Ordering::SeqCst) {
             if state.suspended.swap(false, Ordering::SeqCst) {
-                let _ = webview_power::resume(&view);
+                let _ = webview_power::resume(view);
             }
         }
     }
