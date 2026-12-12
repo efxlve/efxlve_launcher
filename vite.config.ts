@@ -28,7 +28,6 @@ export default defineConfig({
         // The overlay's browser window (chrome bar over a native page webview).
         browser: "browser.html",
         // Floating YouTube / YouTube Music picture-in-picture window.
-        pip: "pip.html",
         // The achievement toast: the same card component as the Settings preview.
         toast: "toast.html",
       },

@@ -1,24 +1,23 @@
 //! Small always-on-top YouTube / YouTube Music picture-in-picture window.
 //!
-//! Uses the same host-chrome + native-child-webview architecture as
-//! `overlay/browser.rs`: the outer borderless window runs `pip.html` (a slim
-//! 28 px drag bar with click-through, 4-corner cycle, return-to-Player and
-//! close buttons), while the YouTube / YouTube Music watch page lives in a
-//! child webview sized to `#pip-frame`. That gives real OS window dragging,
-//! Win32 click-through (`Ctrl+Shift+P` to restore), game-monitor placement,
-//! and clean teardown on anti-cheat or game exit.
+//! The window's main webview is the YouTube watch page itself; the 28 px
+//! control bar is injected by `youtube_pip.js` into that page. There is no
+//! host-webview/child-webview pair, so the video cannot be hidden behind a
+//! chrome layer (the old layout left the picture black).
+//!
+//! Bar actions travel through cancelled `efxlve.local` navigations: close,
+//! return, corner and drag are all handled here without exposing Tauri IPC to
+//! the remote page.
 
 #![allow(clashing_extern_declarations)]
 
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const WINDOW_LABEL: &str = "youtube-pip";
-const PAGE_LABEL: &str = "youtube-pip-page";
 const PIP_SCRIPT: &str = include_str!("youtube_pip.js");
-const BAR_HEIGHT: f64 = 28.0;
 
 static IS_OPEN: AtomicBool = AtomicBool::new(false);
 /// 0 top-right, 1 bottom-right, 2 bottom-left, 3 top-left.
@@ -127,64 +126,13 @@ pub fn youtube_pip_close(app: AppHandle) {
 /// closes the floating PiP window.
 #[tauri::command]
 pub async fn youtube_pip_return(app: AppHandle) -> Result<(), String> {
-    let fallback_service = CURRENT_SERVICE
-        .lock()
-        .map(|slot| slot.clone())
-        .unwrap_or_else(|_| "youtube".to_string());
-    let fallback_video = CURRENT_VIDEO
-        .lock()
-        .map(|slot| slot.clone())
-        .unwrap_or_default();
-
-    let (service, video_id, seconds) = app
-        .get_webview(PAGE_LABEL)
-        .and_then(|page| page.url().ok())
-        .map(|url| parse_pip_return(&url, &fallback_service, &fallback_video))
-        .unwrap_or((fallback_service, fallback_video, 0));
-
-    close_window(&app);
-
-    if !video_id.is_empty() {
-        crate::youtube_host::resume_media_at(&app, &service, &video_id, seconds).await?;
-    }
-    Ok(())
-}
-
-/// Resizes/places the inner YouTube child webview inside `#pip-frame`.
-#[tauri::command]
-pub fn youtube_pip_place(
-    app: AppHandle,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-) -> Result<(), String> {
-    if !IS_OPEN.load(Ordering::Relaxed) {
-        return Ok(());
-    }
-    if let Some(page) = app.get_webview(PAGE_LABEL) {
-        let _ = crate::child_webview::show_at(&page, x, y, width.max(100.0), height.max(100.0));
-    }
-    Ok(())
+    return_from_pip(app).await
 }
 
 /// Moves the PiP window to the next corner clockwise and remembers that corner.
 #[tauri::command]
 pub fn youtube_pip_cycle_corner(app: AppHandle) -> bool {
-    let next = (PIP_CORNER.load(Ordering::Relaxed) + 1) % 4;
-    PIP_CORNER.store(next, Ordering::Relaxed);
-    let Some(window) = app.get_window(WINDOW_LABEL) else {
-        return false;
-    };
-    let scale = window.scale_factor().unwrap_or(1.0).max(0.1);
-    let (width, height) = window
-        .inner_size()
-        .map(|size| (size.width as f64 / scale, size.height as f64 / scale))
-        .unwrap_or((480.0, 298.0));
-    let (left, top, monitor_w, monitor_h) = active_monitor_logical(&app, scale);
-    let (x, y) = corner_position(next, left, top, monitor_w, monitor_h, width, height, 16.0);
-    let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(x, y)));
-    true
+    cycle_corner(&app)
 }
 
 /// Enables or disables click-through on the floating PiP window.
@@ -193,38 +141,7 @@ pub fn youtube_pip_set_click_through(app: AppHandle, enabled: bool) -> bool {
     set_click_through(&app, enabled)
 }
 
-/// Moves the PiP window in physical pixels during chrome drag fallback.
-#[tauri::command]
-pub fn youtube_pip_set_position(app: AppHandle, x: i32, y: i32) {
-    if let Some(window) = app.get_window(WINDOW_LABEL) {
-        #[cfg(windows)]
-        if let Ok(raw) = window.hwnd() {
-            unsafe {
-                SetWindowPos(
-                    raw.0 as *mut core::ffi::c_void,
-                    core::ptr::null_mut(),
-                    x,
-                    y,
-                    0,
-                    0,
-                    0x0001 | 0x0010, // SWP_NOSIZE | SWP_NOACTIVATE
-                );
-            }
-        }
-        let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
-    }
-}
-
-/// Initiates native window drag from the chrome bar.
-#[tauri::command]
-pub fn youtube_pip_start_drag(app: AppHandle) -> Result<(), String> {
-    let Some(window) = app.get_window(WINDOW_LABEL) else {
-        return Ok(());
-    };
-    window.start_dragging().map_err(|error| error.to_string())
-}
-
-/// Returns current PiP state for `pip.html` on boot.
+/// Returns current PiP state (kept for diagnostics and older clients).
 #[tauri::command]
 pub fn youtube_pip_state() -> serde_json::Value {
     let service = CURRENT_SERVICE
@@ -266,11 +183,13 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
     #[cfg(not(windows))]
     let _ = &window;
     PIP_CLICK_THROUGH.store(on, Ordering::Relaxed);
-    let _ = app.emit_to(
-        WINDOW_LABEL,
-        "youtube-pip-click-through",
-        serde_json::json!({ "enabled": on }),
-    );
+    // The bar paints a short Ctrl+Shift+P hint; the whole page is click-through,
+    // so the shortcut is the way back.
+    if let Some(view) = app.get_webview(WINDOW_LABEL) {
+        let _ = view.eval(&format!(
+            "window.__efxlvePipClickThrough && window.__efxlvePipClickThrough({on})"
+        ));
+    }
     true
 }
 
@@ -289,8 +208,8 @@ pub fn close_window(app: &AppHandle) {
     IS_OPEN.store(false, Ordering::SeqCst);
 
     // Silence audio immediately before the async window destroy runs.
-    if let Some(page) = app.get_webview(PAGE_LABEL) {
-        let _ = page.eval("document.querySelectorAll('video,audio').forEach(m=>{try{m.pause();}catch(e){}})");
+    if let Some(view) = app.get_webview(WINDOW_LABEL) {
+        let _ = view.eval("document.querySelectorAll('video,audio').forEach(m=>{try{m.pause();}catch(e){}})");
     }
     if let Some(window) = app.get_window(WINDOW_LABEL) {
         #[cfg(windows)]
@@ -346,17 +265,10 @@ async fn open_pip(
     if let Some(host) = app.get_window(WINDOW_LABEL) {
         IS_OPEN.store(true, Ordering::SeqCst);
         set_click_through(&app, false);
-        if let Some(page) = app.get_webview(PAGE_LABEL) {
-            let _ = crate::webview_power::resume(&page);
-            page.navigate(url).map_err(|error| error.to_string())?;
-            let _ = page.eval(PIP_SCRIPT);
-        } else {
-            let scale = host.scale_factor().unwrap_or(1.0).max(0.1);
-            let (width, height) = host
-                .inner_size()
-                .map(|size| (size.width as f64 / scale, size.height as f64 / scale))
-                .unwrap_or((480.0, 298.0));
-            create_pip_child(&app, &host, url, width, (height - BAR_HEIGHT).max(100.0)).await?;
+        if let Some(view) = app.get_webview(WINDOW_LABEL) {
+            let _ = crate::webview_power::resume(&view);
+            view.navigate(url).map_err(|error| error.to_string())?;
+            let _ = view.eval(PIP_SCRIPT);
         }
         #[cfg(windows)]
         if let Ok(raw) = host.hwnd() {
@@ -377,29 +289,17 @@ async fn open_pip(
         let _ = host.show();
         let _ = host.set_always_on_top(true);
         let _ = host.set_focus();
-        // A hidden window that was not fully destroyed can still have a child
-        // parked or behind the host chrome; place it again after the host shows.
-        if let Some(page) = app.get_webview(PAGE_LABEL) {
-            let scale = host.scale_factor().unwrap_or(1.0).max(0.1);
-            let (width, height) = host
-                .inner_size()
-                .map(|size| (size.width as f64 / scale, size.height as f64 / scale))
-                .unwrap_or((480.0, 298.0));
-            let _ = crate::child_webview::show_at(
-                &page,
-                0.0,
-                BAR_HEIGHT,
-                width,
-                (height - BAR_HEIGHT).max(100.0),
-            );
+        if let Some(view) = app.get_webview(WINDOW_LABEL) {
+            let _ = view.eval(PIP_SCRIPT);
+            let _ = view.eval("window.__efxlvePipClickThrough && window.__efxlvePipClickThrough(false)");
         }
-        emit_meta(&app, &service, "");
         schedule_script(app);
         return Ok(());
     }
 
     let (x, y, width, height) = pip_placement(&app);
-    let window = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::App("pip.html".into()))
+    let nav_app = app.clone();
+    let window = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::External(url))
         .title("Efxlve PiP")
         .inner_size(width, height)
         .min_inner_size(280.0, 186.0)
@@ -408,13 +308,12 @@ async fn open_pip(
         .resizable(true)
         .always_on_top(true)
         .skip_taskbar(true)
-        .background_color(tauri::webview::Color(13, 14, 20, 255))
+        .background_color(tauri::webview::Color(0, 0, 0, 255))
+        .initialization_script(PIP_SCRIPT)
+        .on_navigation(move |target| handle_pip_navigation(&nav_app, target))
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build()
         .map_err(|error| error.to_string())?;
-
-    if let Some(host_webview) = app.get_webview(WINDOW_LABEL) {
-        crate::child_webview::prepare_main(&host_webview);
-    }
 
     // Keep state accurate if the window is closed externally (e.g. Alt+F4).
     window.on_window_event(|event| {
@@ -426,97 +325,97 @@ async fn open_pip(
         }
     });
 
-    let host = app
-        .get_window(WINDOW_LABEL)
-        .ok_or_else(|| "pip_window_missing".to_string())?;
-    create_pip_child(&app, &host, url, width, (height - BAR_HEIGHT).max(100.0)).await?;
-    // The host webview can be painted above a freshly added child; place it
-    // once more after creation so the video surface is visible, not black.
-    if let Some(page) = app.get_webview(PAGE_LABEL) {
-        let _ = crate::child_webview::show_at(
-            &page,
-            0.0,
-            BAR_HEIGHT,
-            width.max(100.0),
-            (height - BAR_HEIGHT).max(100.0),
-        );
-    }
     IS_OPEN.store(true, Ordering::SeqCst);
-    emit_meta(&app, &service, "");
     schedule_script(app);
     Ok(())
 }
 
-async fn create_pip_child(
-    app: &AppHandle,
-    host: &tauri::Window,
-    url: url::Url,
-    width: f64,
-    height: f64,
-) -> Result<(), String> {
-    let nav_app = app.clone();
-    // Never pass `additional_browser_args` to a child webview builder: it
-    // silently breaks child webview rendering on WebView2.
-    let builder = WebviewBuilder::new(PAGE_LABEL, WebviewUrl::External(url))
-        .background_color(tauri::webview::Color(0, 0, 0, 255))
-        .initialization_script(PIP_SCRIPT)
-        .on_navigation(move |target| {
-            if target.host_str() != Some("efxlve.local") {
-                return true;
-            }
-            if target.path() == "/pip-close" {
-                close_window(&nav_app);
-                return false;
-            }
-            if target.path() == "/pip-meta" {
-                let mut svc = String::new();
-                let mut title = String::new();
-                for (key, value) in target.query_pairs() {
-                    match key.as_ref() {
-                        "service" => svc = value.into_owned(),
-                        "title" => title = value.into_owned(),
-                        _ => {}
-                    }
+/// Handles the bar's cancelled `efxlve.local` navigations.
+fn handle_pip_navigation(app: &AppHandle, target: &url::Url) -> bool {
+    if target.host_str() != Some("efxlve.local") {
+        return true;
+    }
+    match target.path() {
+        "/pip-close" => close_window(app),
+        "/pip-corner" => {
+            cycle_corner(app);
+        }
+        "/pip-return" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = return_from_pip(app).await {
+                    eprintln!("[youtube-pip] {error}");
                 }
-                if svc == "youtube" || svc == "ytmusic" {
-                    if let Ok(mut slot) = CURRENT_SERVICE.lock() {
-                        *slot = svc.clone();
-                    }
-                } else {
-                    svc = CURRENT_SERVICE
-                        .lock()
-                        .map(|slot| slot.clone())
-                        .unwrap_or_else(|_| "youtube".to_string());
-                }
-                if let Ok(mut slot) = CURRENT_TITLE.lock() {
-                    *slot = title.clone();
-                }
-                emit_meta(&nav_app, &svc, &title);
-                return false;
+            });
+        }
+        "/pip-drag" => {
+            if let Some(window) = app.get_window(WINDOW_LABEL) {
+                let _ = window.start_dragging();
             }
-            false
-        })
-        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
-
-    crate::child_webview::add_child(
-        host,
-        builder,
-        0.0,
-        BAR_HEIGHT,
-        width.max(100.0),
-        height.max(100.0),
-        true,
-    )
-    .await
-    .map(|_| ())
+        }
+        "/pip-meta" => {
+            let mut service = String::new();
+            let mut title = String::new();
+            for (key, value) in target.query_pairs() {
+                match key.as_ref() {
+                    "service" => service = value.into_owned(),
+                    "title" => title = value.into_owned(),
+                    _ => {}
+                }
+            }
+            if service == "youtube" || service == "ytmusic" {
+                if let Ok(mut slot) = CURRENT_SERVICE.lock() {
+                    *slot = service;
+                }
+            }
+            if let Ok(mut slot) = CURRENT_TITLE.lock() {
+                *slot = title;
+            }
+        }
+        _ => {}
+    }
+    false
 }
 
-fn emit_meta(app: &AppHandle, service: &str, title: &str) {
-    let _ = app.emit_to(
-        WINDOW_LABEL,
-        "youtube-pip-meta",
-        serde_json::json!({ "service": service, "title": title }),
-    );
+async fn return_from_pip(app: AppHandle) -> Result<(), String> {
+    let fallback_service = CURRENT_SERVICE
+        .lock()
+        .map(|slot| slot.clone())
+        .unwrap_or_else(|_| "youtube".to_string());
+    let fallback_video = CURRENT_VIDEO
+        .lock()
+        .map(|slot| slot.clone())
+        .unwrap_or_default();
+
+    let (service, video_id, seconds) = app
+        .get_webview(WINDOW_LABEL)
+        .and_then(|page| page.url().ok())
+        .map(|url| parse_pip_return(&url, &fallback_service, &fallback_video))
+        .unwrap_or((fallback_service, fallback_video, 0));
+
+    close_window(&app);
+
+    if !video_id.is_empty() {
+        crate::youtube_host::resume_media_at(&app, &service, &video_id, seconds).await?;
+    }
+    Ok(())
+}
+
+fn cycle_corner(app: &AppHandle) -> bool {
+    let next = (PIP_CORNER.load(Ordering::Relaxed) + 1) % 4;
+    PIP_CORNER.store(next, Ordering::Relaxed);
+    let Some(window) = app.get_window(WINDOW_LABEL) else {
+        return false;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0).max(0.1);
+    let (width, height) = window
+        .inner_size()
+        .map(|size| (size.width as f64 / scale, size.height as f64 / scale))
+        .unwrap_or((480.0, 298.0));
+    let (left, top, monitor_w, monitor_h) = active_monitor_logical(app, scale);
+    let (x, y) = corner_position(next, left, top, monitor_w, monitor_h, width, height, 16.0);
+    let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(x, y)));
+    true
 }
 
 /// Initialization scripts can beat YouTube's SPA boot; re-run the small
@@ -528,8 +427,8 @@ fn schedule_script(app: AppHandle) {
             if !IS_OPEN.load(Ordering::Relaxed) {
                 return;
             }
-            if let Some(page) = app.get_webview(PAGE_LABEL) {
-                let _ = page.eval(PIP_SCRIPT);
+            if let Some(view) = app.get_webview(WINDOW_LABEL) {
+                let _ = view.eval(PIP_SCRIPT);
             }
         }
     });
@@ -557,8 +456,8 @@ fn build_pip_url(
     {
         let mut query = url.query_pairs_mut();
         query.append_pair("v", video_id);
-        // A fresh child page has no user activation of its own; the hint lets
-        // YouTube start the watch page instead of opening on a black frame.
+        // A fresh page has no user activation of its own; the hint lets
+        // YouTube start instead of opening on a black frame.
         query.append_pair("autoplay", "1");
         if let Some(seconds) = position_ms.map(|value| value / 1000).filter(|value| *value > 0) {
             query.append_pair("t", &format!("{seconds}s"));
@@ -689,7 +588,7 @@ fn pip_placement(app: &AppHandle) -> (f64, f64, f64, f64) {
         .max(0.1);
     let (left, top, monitor_w, monitor_h) = active_monitor_logical(app, fallback_scale);
     let width = (monitor_w * 0.36).clamp(320.0, 520.0).round();
-    let height = (width * 9.0 / 16.0 + BAR_HEIGHT).round();
+    let height = (width * 9.0 / 16.0 + 28.0).round();
     let (x, y) = corner_position(
         PIP_CORNER.load(Ordering::Relaxed),
         left,
@@ -731,9 +630,8 @@ fn corner_position(
 unsafe fn set_pip_click_through_hwnd(hwnd: isize, on: bool) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        // The PiP is an opaque window. A layered style without per-pixel
-        // attributes is unnecessary here and can black out the child webview,
-        // so click-through only adds the transparent/no-activate bits.
+        // The PiP is opaque; a layered style without per-pixel attributes can
+        // black out the page, so click-through only adds the transparent bits.
         let next = if on {
             (ex & !WS_EX_LAYERED) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
         } else {

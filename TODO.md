@@ -223,13 +223,12 @@ browser reopens at full size. Then test the per-tab button on a second tab.
 ## YouTube PiP field pass
 
 The Player header's PiP button opens the floating YouTube / YouTube Music window
-(`src-tauri/src/youtube_pip.rs`, `pip.html`,
-`src/features/overlay/youtube-pip-window.ts`). Validate: the video (or album art)
-fills the frame instead of staying black, the bar drags and snaps corners, Return
-restores the video at the same second, and Close/Escape tear the window down.
-Press Ctrl+Shift+P to make the page click-through; the bar must show the
-"Ctrl+Shift+P to turn off" hint, and the same shortcut must restore the mouse so
-Close works again.
+(`src-tauri/src/youtube_pip.rs`, `src-tauri/src/youtube_pip.js`). Validate: the
+video (or album art) fills the frame instead of staying black, the injected bar
+drags and snaps corners, Return restores the video at the same second, and
+Close/Escape tear the window down. Press Ctrl+Shift+P to make the page
+click-through; the bar must show the Ctrl+Shift+P hint, and the same shortcut
+must restore the mouse so Close works again.
 
 ## Ubisoft direct install
 

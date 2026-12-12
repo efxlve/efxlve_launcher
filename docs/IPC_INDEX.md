@@ -659,11 +659,8 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `youtube_pip_current` | `youtubePipCurrent({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_cycle_corner` | `youtubePipCycleCorner({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_open` | `youtubePipOpen({ ... })` | `src-tauri/src/youtube_pip.rs` |
-| `youtube_pip_place` | `youtubePipPlace({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_return` | `youtubePipReturn({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_set_click_through` | `youtubePipSetClickThrough({ ... })` | `src-tauri/src/youtube_pip.rs` |
-| `youtube_pip_set_position` | `youtubePipSetPosition({ ... })` | `src-tauri/src/youtube_pip.rs` |
-| `youtube_pip_start_drag` | `youtubePipStartDrag({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_state` | `youtubePipState({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_play_media` | `youtubePlayMedia({ ... })` | `src-tauri/src/youtube_host.rs` |
 | `youtube_player_back` | `youtubePlayerBack({ ... })` | `src-tauri/src/youtube_host.rs` |

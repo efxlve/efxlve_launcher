@@ -1,10 +1,11 @@
-// Injected into the child webview of the floating YouTube / YouTube Music PiP window.
+// Injected into the floating YouTube / YouTube Music PiP window.
 //
-// The window chrome (drag strip, corner cycle, click-through, return to Player,
-// close) lives in `pip.html`. This script strips YouTube and YouTube Music page
-// chrome so the video or album artwork fills the frame, keeps the URL fragment
-// `#efxlve=...` updated with the live video id and playback second for a clean
-// return hand-off, and notifies the host bar when the track title changes.
+// The window itself loads the watch page, so the video is the window's main
+// webview and cannot be hidden behind a host chrome layer (the old host+child
+// design left the video black behind `pip.html`). This script injects the
+// 28 px control bar into the page, strips the site chrome, keeps the URL
+// fragment updated for the return hand-off, and wires the bar actions through
+// cancelled `efxlve.local` navigations handled by `youtube_pip.rs`.
 (() => {
   if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
   if (window.__efxlvePipBooted) {
@@ -14,9 +15,9 @@
   window.__efxlvePipBooted = true;
 
   let leaving = false;
-  let observerAttached = false;
   let lastFragment = "";
   let lastSentMeta = "";
+  let clickThrough = false;
 
   window.addEventListener(
     "beforeunload",
@@ -39,73 +40,6 @@
       leaving = false;
     }, 1500);
   };
-
-  const close = () => fake("pip-close", {});
-
-  const css = document.createElement("style");
-  css.id = "efxlve-pip-style";
-  css.textContent = `
-    html, body {
-      overflow: hidden !important;
-      background: #000 !important;
-      margin: 0 !important;
-      padding: 0 !important;
-    }
-    /* YouTube desktop watch chrome */
-    ytd-masthead, #masthead-container, #secondary, #comments, #related,
-    ytd-watch-metadata, #below, #chat, ytd-live-chat-frame, #panels,
-    ytd-watch-next-secondary-results-renderer, ytd-merch-shelf-renderer,
-    ytd-engagement-panel-section-list-renderer, .ytp-chrome-top,
-    .ytp-gradient-top, .ytp-pause-overlay, .ytp-ad-overlay-slot,
-    .ytp-fullscreen-grid, .ytp-endscreen-content, .ytp-ce-element,
-    /* YouTube Music chrome */
-    ytmusic-nav-bar, ytmusic-player-bar, ytmusic-guide-renderer,
-    #guide-wrapper, #mini-guide, #side-panel, .side-panel,
-    ytmusic-player-page #av-id, ytmusic-player-page #player-page-header,
-    .top-row-buttons {
-      display: none !important;
-    }
-    #columns, #primary, #primary-inner, ytd-watch-flexy,
-    ytmusic-app, ytmusic-app-layout, ytmusic-player-page,
-    ytmusic-player-page #main-panel, ytmusic-player-page .content,
-    ytmusic-player-page #player, ytmusic-player {
-      margin: 0 !important;
-      padding: 0 !important;
-      max-width: none !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      inset: 0 !important;
-      background: #000 !important;
-    }
-    #movie_player, .html5-video-player {
-      position: fixed !important;
-      inset: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      z-index: 10 !important;
-    }
-    #movie_player video, #song-video video {
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: contain !important;
-    }
-    /* Audio-only YouTube Music tracks display cover art when video is absent */
-    #song-image {
-      position: fixed !important;
-      inset: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      background: #000 !important;
-    }
-    #song-image img {
-      max-width: 100% !important;
-      max-height: 100% !important;
-      object-fit: contain !important;
-    }
-  `;
 
   const currentVideoId = () => {
     try {
@@ -163,6 +97,8 @@
         /* ignore cross-origin history edge cases */
       }
     }
+    const titleEl = document.getElementById("efxlve-pip-title");
+    if (titleEl && title) titleEl.textContent = title;
     const metaKey = svc + "|" + title;
     if (title && metaKey !== lastSentMeta) {
       lastSentMeta = metaKey;
@@ -183,19 +119,189 @@
     }, 700);
   };
 
-  const mount = () => {
+  const style = document.createElement("style");
+  style.id = "efxlve-pip-style";
+  style.textContent = `
+    html, body {
+      overflow: hidden !important;
+      background: #000 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    /* The injected bar owns the top 28 px; the player starts below it. */
+    ytd-masthead, #masthead-container, #secondary, #comments, #related,
+    ytd-watch-metadata, #below, #chat, ytd-live-chat-frame, #panels,
+    ytd-watch-next-secondary-results-renderer, ytd-merch-shelf-renderer,
+    ytd-engagement-panel-section-list-renderer, .ytp-chrome-top,
+    .ytp-gradient-top, .ytp-pause-overlay, .ytp-ad-overlay-slot,
+    .ytp-fullscreen-grid, .ytp-endscreen-content, .ytp-ce-element,
+    ytmusic-nav-bar, ytmusic-player-bar, ytmusic-guide-renderer,
+    #guide-wrapper, #mini-guide, #side-panel, .side-panel,
+    ytmusic-player-page #av-id, ytmusic-player-page #player-page-header,
+    .top-row-buttons {
+      display: none !important;
+    }
+    #columns, #primary, #primary-inner, ytd-watch-flexy,
+    ytmusic-app, ytmusic-app-layout, ytmusic-player-page,
+    ytmusic-player-page #main-panel, ytmusic-player-page .content,
+    ytmusic-player-page #player, ytmusic-player {
+      margin: 0 !important;
+      padding: 0 !important;
+      max-width: none !important;
+      width: 100vw !important;
+      height: calc(100vh - 28px) !important;
+      margin-top: 28px !important;
+      background: #000 !important;
+    }
+    #movie_player, .html5-video-player {
+      position: fixed !important;
+      top: 28px !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: calc(100vh - 28px) !important;
+      z-index: 10 !important;
+    }
+    #movie_player video, #song-video video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain !important;
+    }
+    #song-image {
+      position: fixed !important;
+      top: 28px !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: calc(100vh - 28px) !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: #000 !important;
+    }
+    #song-image img {
+      max-width: 100% !important;
+      max-height: 100% !important;
+      object-fit: contain !important;
+    }
+    #efxlve-pip-bar {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      height: 28px !important;
+      z-index: 2147483647 !important;
+      display: flex !important;
+      align-items: center !important;
+      gap: 4px !important;
+      padding: 0 4px 0 10px !important;
+      background: #13141c !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+      color: #c8ccd6 !important;
+      font: 11px system-ui, -apple-system, "Segoe UI", sans-serif !important;
+      user-select: none !important;
+    }
+    #efxlve-pip-bar .efxlve-pip-title {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      overflow: hidden !important;
+      white-space: nowrap !important;
+      text-overflow: ellipsis !important;
+    }
+    #efxlve-pip-bar .efxlve-pip-title span {
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+    #efxlve-pip-bar .efxlve-pip-hint {
+      flex: 0 0 auto !important;
+      font-size: 10px !important;
+      color: #f5c451 !important;
+    }
+    #efxlve-pip-bar .efxlve-pip-hint[hidden] {
+      display: none !important;
+    }
+    #efxlve-pip-bar button {
+      width: 22px !important;
+      height: 22px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 4px !important;
+      background: transparent !important;
+      color: #8b90a0 !important;
+      display: grid !important;
+      place-items: center !important;
+      cursor: pointer !important;
+    }
+    #efxlve-pip-bar button:hover {
+      background: #242633 !important;
+      color: #fff !important;
+    }
+    #efxlve-pip-bar svg {
+      pointer-events: none !important;
+    }
+  `;
+
+  const icon = (body) =>
+    `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+  const applyClickThrough = (on) => {
+    clickThrough = on === true;
+    const hint = document.getElementById("efxlve-pip-hint");
+    if (!hint) return;
+    hint.hidden = !clickThrough;
+    hint.textContent = clickThrough ? "Ctrl+Shift+P" : "";
+  };
+  window.__efxlvePipClickThrough = applyClickThrough;
+
+  const ensureBar = () => {
     const head = document.head || document.documentElement;
     if (head && !document.getElementById("efxlve-pip-style")) {
-      head.appendChild(css);
+      head.appendChild(style);
     }
-    if (!observerAttached && document.body) {
-      observerAttached = true;
-      new MutationObserver(() => {
-        if (!document.getElementById("efxlve-pip-style")) {
-          (document.head || document.documentElement)?.appendChild(css);
-        }
-      }).observe(document.body, { childList: true });
+    if (!document.body || document.getElementById("efxlve-pip-bar")) {
+      applyClickThrough(clickThrough);
+      return;
     }
+    const bar = document.createElement("div");
+    bar.id = "efxlve-pip-bar";
+    bar.innerHTML = `
+      <span class="efxlve-pip-title">
+        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0033"/><path d="M10 9l6 3-6 3z" fill="#fff"/></svg>
+        <span id="efxlve-pip-title">${service() === "ytmusic" ? "YouTube Music" : "YouTube"}</span>
+      </span>
+      <span class="efxlve-pip-hint" id="efxlve-pip-hint" hidden></span>
+      <button type="button" data-pip="corner" title="Corner" aria-label="Corner">${icon('<polyline points="9 3 3 3 3 9"></polyline><polyline points="15 21 21 21 21 15"></polyline><line x1="3" y1="3" x2="10" y2="10"></line><line x1="21" y1="21" x2="14" y2="14"></line>')}</button>
+      <button type="button" data-pip="return" title="Return" aria-label="Return">${icon('<polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>')}</button>
+      <button type="button" data-pip="close" title="Close" aria-label="Close">${icon('<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>')}</button>
+    `;
+    document.body.appendChild(bar);
+    bar.addEventListener(
+      "click",
+      (event) => {
+        const act = event.target.closest?.("[data-pip]")?.dataset.pip;
+        if (!act) return;
+        event.preventDefault();
+        event.stopPropagation();
+        fake("pip-" + act, {});
+      },
+      true,
+    );
+    bar.addEventListener(
+      "mousedown",
+      (event) => {
+        if (event.button !== 0 || event.target.closest?.("button")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        fake("pip-drag", {});
+      },
+      true,
+    );
+    applyClickThrough(clickThrough);
+  };
+
+  const mount = () => {
+    ensureBar();
     publishState();
   };
 
@@ -212,7 +318,10 @@
   mount();
   window.setTimeout(mount, 1000);
   window.setTimeout(mount, 4000);
-  window.setInterval(publishState, 1000);
+  window.setInterval(() => {
+    ensureBar();
+    publishState();
+  }, 1000);
   kickAutoplay();
 
   window.addEventListener(
@@ -220,7 +329,7 @@
     (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        close();
+        fake("pip-close", {});
       }
     },
     true,
