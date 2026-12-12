@@ -1,84 +1,61 @@
-//! Launch a directly-installed Ubisoft game without the Connect client.
+//! Start a game the launcher installed.
 //!
-//! The installer already put the game in a folder the launcher owns. This
-//! module seeds the registry keys Ubisoft titles read and starts the executable
-//! from that folder. A title whose DRM needs the Uplay loader is rejected with a
-//! clear message instead of a silent crash; the compatibility shim is a separate
-//! opt-in step.
+//! The install already wrote Ubisoft's own records, so the Connect client sees
+//! the game as installed. A title that imports a Uplay loader is started by that
+//! client, because the loader is the game's licence check and the launcher does
+//! not answer it. A title without a loader starts on its own, which keeps the
+//! client closed for the games that do not need it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::companion::ubi_installs;
 
-use super::shim;
+use super::loader;
 
-pub(crate) async fn launch(product_id: u32, shim_enabled: bool) -> Result<(), String> {
+pub(crate) async fn launch(product_id: u32) -> Result<(), String> {
     let game = ubi_installs::find(product_id)
         .ok_or_else(|| format!("product {product_id} is not installed by the launcher"))?;
+    let install_dir = PathBuf::from(&game.install_dir);
+    if !install_dir.is_dir() {
+        return Err(format!(
+            "install folder is missing: {}",
+            install_dir.display()
+        ));
+    }
+    // A folder the removed compatibility shim touched still keeps the official
+    // loader as `<name>.efxlve-orig`. Put it back before anything reads it.
+    loader::restore_originals(&install_dir);
+
     if game.client_launch {
         return launch_via_client(&game);
     }
-    let install_dir = PathBuf::from(&game.install_dir);
-    if !install_dir.is_dir() {
-        return Err(format!("install folder is missing: {}", install_dir.display()));
-    }
-    // Anti-cheat and Connect-only DRM titles must never see the shim. The
-    // install folder scan covers titles whose store name is unfamiliar.
-    if crate::overlay::anti_cheat::game_has_anti_cheat(&game.name, Some(&game.install_dir)) {
-        return Err(format!(
-            "{} uses an anti-cheat service; keep it on Ubisoft Connect. The direct launcher will not bypass it.",
-            game.name
-        ));
-    }
+
     let exe = resolve_exe(&install_dir, &game.exe)?;
     seed_registry(product_id, &install_dir);
     seed_game_registry(&game, &install_dir);
 
-    let detected_loader = match shim::detect(&exe)? {
+    let detected = match loader::detect(&exe) {
         Some(loader) => Some(loader),
         None if exe.parent() != Some(install_dir.as_path()) => {
-            shim::detect_in_dir(&install_dir, true)?
+            loader::detect_in_dir(&install_dir, true)
         }
         None => None,
     };
-
-    if shim_enabled {
-        let account = shim_account(&game).await;
-        if let Some(loader) = &detected_loader {
-            if let Some(exe_dir) = exe.parent() {
-                shim::deploy_loader_to_dir(exe_dir, loader, &account).await?;
-            }
-            println!("[ubi-direct] deployed {} for {}", loader.name, game.name);
-            // The shim keeps saves beside its config. Carry the Connect slots
-            // over before the first direct start, without overwriting a direct
-            // save that is already newer.
-            match super::saves::migrate_connect_saves(
-                product_id,
-                game.uplay_id,
-                &install_dir,
-                exe.parent(),
-            ) {
-                Ok(0) => {}
-                Ok(count) => println!(
-                    "[ubi-direct] imported {count} Connect save slot(s) for {}",
-                    game.name
-                ),
-                Err(error) => println!("[ubi-direct] save import skipped: {error}"),
-            }
-            if exe.parent() != Some(install_dir.as_path()) {
-                if install_dir.join(&loader.name).is_file() {
-                    shim::deploy_loader_to_dir(&install_dir, loader, &account).await?;
-                } else {
-                    shim::write_account_config(&install_dir, &account, loader.family)?;
-                }
-            }
-        }
-    } else if let Some(loader) = detected_loader {
-        return Err(format!(
-            "{} imports {}; enable the Uplay compatibility shim in Settings -> Integrations to launch it without Ubisoft Connect",
+    if let Some(loader) = detected {
+        println!(
+            "[ubi-direct] {} imports {}; Ubisoft Connect starts it",
             game.name, loader.name
-        ));
+        );
+        return launch_via_client(&game);
+    }
+    // An anti-cheat title needs the client even when it imports no loader.
+    if crate::overlay::anti_cheat::game_has_anti_cheat(&game.name, Some(&game.install_dir)) {
+        println!(
+            "[ubi-direct] {} uses an anti-cheat service; Ubisoft Connect starts it",
+            game.name
+        );
+        return launch_via_client(&game);
     }
 
     let mut command = Command::new(&exe);
@@ -131,87 +108,11 @@ fn client_launch_uri(game: &ubi_installs::InstalledGame) -> String {
 fn launch_via_client(game: &ubi_installs::InstalledGame) -> Result<(), String> {
     if !crate::companion::client_installed("ubisoft") {
         return Err(
-            "Ubisoft Connect is not installed; install it or switch this game back to direct launch"
+            "Ubisoft Connect is not installed; install it from the Accounts page to start this game"
                 .to_string(),
         );
     }
     crate::companion::launch::open_game(&client_launch_uri(game), "")
-}
-
-async fn shim_account(game: &ubi_installs::InstalledGame) -> shim::ShimAccount {
-    let mut account_id = String::new();
-    let mut name = String::new();
-    let mut ticket = game.ticket.clone();
-    if let Ok((mut demux, session)) = super::connect().await {
-        account_id = session.user_id.clone();
-        name = session.name.clone();
-        if game.uplay_id != 0 {
-            if let Ok(Some(fresh)) = demux.uplay_ticket(game.uplay_id).await {
-                ticket = fresh;
-            }
-        }
-    }
-    if account_id.is_empty() {
-        account_id = format!("efxlve-{}", game.product_id);
-    }
-    if name.is_empty() {
-        name = "Player".to_string();
-    }
-    if ticket.is_empty() {
-        // The shim only needs a non-null value here; ownership was already
-        // checked against Demux before the launch path was reached.
-        ticket = "efxlve".to_string();
-    }
-    let handle: String = name
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect();
-    let handle = if handle.is_empty() {
-        "player".to_string()
-    } else {
-        handle.to_lowercase()
-    };
-    let mut response = crate::companion::ubi_achievements::achievements_for(
-        &game.product_id.to_string(),
-        &game.name,
-        "en",
-    );
-    if response.achievements.is_empty() && game.uplay_id != 0 && game.uplay_id != game.product_id {
-        response = crate::companion::ubi_achievements::achievements_for(
-            &game.uplay_id.to_string(),
-            &game.name,
-            "en",
-        );
-    }
-    let achievements = response
-        .achievements
-        .into_iter()
-        .filter_map(|item| {
-            let id = item.name.parse::<u32>().ok()?;
-            Some(shim::ShimAchievement {
-                id,
-                name: item.display_name,
-                description: item.description,
-                achieved: item.unlocked,
-            })
-        })
-        .collect();
-    let chunk_ids = if !game.chunk_ids.is_empty() {
-        game.chunk_ids.clone()
-    } else {
-        super::manifest::read_local_install(Path::new(&game.install_dir))
-            .map(|(manifest, _)| manifest.chunk_ids)
-            .unwrap_or_default()
-    };
-    shim::ShimAccount {
-        product_id: game.product_id,
-        account_id,
-        name,
-        email: format!("{handle}@efxlve.local"),
-        ticket,
-        chunk_ids,
-        achievements,
-    }
 }
 
 fn resolve_exe(install_dir: &Path, recorded: &str) -> Result<PathBuf, String> {
@@ -287,17 +188,7 @@ pub(crate) fn seed_registry(product_id: u32, install_dir: &Path) {
         for key in keys {
             for (name, data) in [("InstallDir", value.as_str()), ("Language", "en-US")] {
                 let mut command = Command::new("reg");
-                command.args([
-                    "add",
-                    &key,
-                    "/v",
-                    name,
-                    "/t",
-                    "REG_SZ",
-                    "/d",
-                    data,
-                    "/f",
-                ]);
+                command.args(["add", &key, "/v", name, "/t", "REG_SZ", "/d", data, "/f"]);
                 command.creation_flags(CREATE_NO_WINDOW);
                 let _ = command.status();
             }
@@ -323,17 +214,7 @@ pub(crate) fn seed_game_registry(game: &ubi_installs::InstalledGame, install_dir
         let data = install_dir.display().to_string();
         for key in registry_key_variants(&key) {
             let mut command = Command::new("reg");
-            command.args([
-                "add",
-                &key,
-                "/v",
-                &value_name,
-                "/t",
-                "REG_SZ",
-                "/d",
-                &data,
-                "/f",
-            ]);
+            command.args(["add", &key, "/v", &value_name, "/t", "REG_SZ", "/d", &data, "/f"]);
             command.creation_flags(CREATE_NO_WINDOW);
             let _ = command.status();
         }
@@ -365,7 +246,10 @@ fn wow64_key(key: &str) -> Option<String> {
     }
     let prefix = "HKLM\\SOFTWARE\\";
     if upper.starts_with(prefix) {
-        Some(format!("HKLM\\SOFTWARE\\Wow6432Node\\{}", &key[prefix.len()..]))
+        Some(format!(
+            "HKLM\\SOFTWARE\\Wow6432Node\\{}",
+            &key[prefix.len()..]
+        ))
     } else {
         None
     }
@@ -418,10 +302,7 @@ mod tests {
         std::fs::write(&game, vec![0u8; 32]).unwrap();
         std::fs::write(&helper, vec![0u8; 8]).unwrap();
 
-        assert_eq!(
-            resolve_exe(&root, r"bin\game.exe").unwrap(),
-            game
-        );
+        assert_eq!(resolve_exe(&root, r"bin\game.exe").unwrap(), game);
         assert_eq!(resolve_exe(&root, "").unwrap(), game);
         let _ = std::fs::remove_dir_all(&root);
     }

@@ -13,11 +13,11 @@ mod cloud_saves;
 mod codec;
 pub(crate) mod install;
 mod launch;
+mod loader;
 mod manage;
 pub(crate) mod manifest;
 mod relocate;
 pub(crate) mod saves;
-mod shim;
 pub(crate) mod verify;
 pub(crate) mod wire;
 
@@ -281,6 +281,9 @@ async fn install_game_once(
     install_dir: std::path::PathBuf,
 ) -> Result<install::InstallSummary, String> {
     use tauri::Emitter;
+    // A folder the removed shim touched keeps the official loader as
+    // `<name>.efxlve-orig`; restore it so the manifest check sees its own file.
+    loader::restore_originals(&install_dir);
     let (mut demux, _) = connect().await?;
     install::install(&mut demux, product_id, &install_dir, move |progress| {
         let _ = app.emit("ubi-direct-progress", progress);
@@ -288,9 +291,10 @@ async fn install_game_once(
     .await
 }
 
-/// Start a game the launcher installed, without Ubisoft Connect.
-pub(crate) async fn launch_game(product_id: u32, shim_enabled: bool) -> Result<(), String> {
-    launch::launch(product_id, shim_enabled).await
+/// Start a game the launcher installed. A title that imports a Uplay loader is
+/// handed to Ubisoft Connect; the launcher never answers that loader itself.
+pub(crate) async fn launch_game(product_id: u32) -> Result<(), String> {
+    launch::launch(product_id).await
 }
 
 /// Remove a direct install and, when asked, its folder. Never touches a folder
@@ -368,6 +372,7 @@ pub(crate) async fn verify_game(
     let mut record = crate::companion::ubi_installs::find(product_id)
         .ok_or_else(|| format!("product {product_id} is not installed by the launcher"))?;
     let directory = std::path::PathBuf::from(&record.install_dir);
+    loader::restore_originals(&directory);
     let (manifest, latest_id) = match connect().await {
         Ok((mut demux, _)) => {
             let prepared = install::prepare(&mut demux, product_id).await?;
@@ -599,9 +604,7 @@ mod tests {
             .expect("the game must be installed by the launcher first");
         let exe = std::path::Path::new(&installed.install_dir).join(&installed.exe);
         println!("exe={}", exe.display());
-        let loader = shim::detect(&exe).expect("loader detection");
-        println!("loader={loader:?}");
-        launch_game(product_id, true).await.expect("direct launch");
+        launch_game(product_id).await.expect("direct launch");
     }
 
     #[test]
@@ -623,7 +626,7 @@ mod tests {
             );
         }
         if response.total_achievements == 0 {
-            println!("no achievement schema is cached for this title; the shim will record unlocks only after one exists");
+            println!("no achievement schema is cached for this title yet");
             return;
         }
         assert!(response.total_achievements > 0);
@@ -734,7 +737,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "launches Anno 1404 from the moved install"]
     async fn live_launch_anno_from_the_moved_install() {
-        launch_game(16232, true).await.expect("direct launch");
+        launch_game(16232).await.expect("direct launch");
         println!("Anno 1404 launched from the moved install");
     }
 

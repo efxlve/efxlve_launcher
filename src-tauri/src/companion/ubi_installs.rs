@@ -30,15 +30,14 @@ pub(crate) struct InstalledGame {
     /// Command-line arguments from `start_game` in the product config.
     #[serde(default)]
     pub launch_args: String,
-    /// The Ubisoft `uplay_id` the compatibility shim reports to the game.
+    /// The Ubisoft `uplay_id` the client launches the product under.
     #[serde(default)]
     pub uplay_id: u32,
-    /// Last `uplay_pc_ticket` fetched at install time. Used when a launch is
-    /// offline; a fresh one is fetched on every online launch.
+    /// Last `uplay_pc_ticket` fetched at install time.
     #[serde(default)]
     pub ticket: String,
-    /// Hand this title to the official client instead of the local shim.
-    /// Needed for Connect-only DRM, online and anti-cheat titles.
+    /// Force this title through the official client even when it imports no
+    /// Uplay loader.
     #[serde(default)]
     pub client_launch: bool,
     /// CDN manifest id the installed files came from. Compared with the latest
@@ -46,7 +45,7 @@ pub(crate) struct InstalledGame {
     /// written before update checks; the next verify fills it.
     #[serde(default)]
     pub manifest: String,
-    /// Manifest chunk ids reported to the Uplay compatibility shim.
+    /// Manifest chunk ids recorded for this install.
     #[serde(default)]
     pub chunk_ids: Vec<u32>,
 }

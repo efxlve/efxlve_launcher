@@ -163,12 +163,12 @@ newest non-empty account folder wins, so a save the Steam client wrote is found
 before a title guess.
 
 Ubisoft titles do not follow the Epic layout. The resolver checks, in order:
-the direct install's `<install>\Saves` folder written by the compatibility shim,
-the official client's `savegames\<account>\<uplay_id>` (then `<product_id>`)
-under `%LOCALAPPDATA%\Ubisoft Game Launcher` and the launcher folder in Program
-Files, and `Documents\My Games\<title>` (then `Documents\Ubisoft\<title>`). A
-folder that already holds files wins over an empty one, so progress recorded by
-the official client is backed up before the shim folder has ever been written.
+`<install>\Saves` from an earlier launcher-managed install, the official client's
+`savegames\<account>\<uplay_id>` (then `<product_id>`) under
+`%LOCALAPPDATA%\Ubisoft Game Launcher` and the launcher folder in Program Files,
+and `Documents\My Games\<title>` (then `Documents\Ubisoft\<title>`). A folder
+that already holds files wins over an empty one, so progress recorded by the
+official client is backed up before the local folder has ever been written.
 The Manage panel shows the same resolved folder with an Open button.
 
 Restore resolves a destination the same way: custom path, then the original

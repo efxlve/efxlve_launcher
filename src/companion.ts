@@ -238,7 +238,7 @@ export const ubiDirectVerify = (installPath: string, repair = true) =>
 export const ubiDirectLaunchMode = (installPath: string) =>
   invoke<boolean | null>("ubi_direct_launch_mode", { installPath });
 
-/** Switch one direct install between the local shim and Ubisoft Connect. */
+/** Force one direct install through Ubisoft Connect instead of starting it directly. */
 export const ubiDirectSetClientLaunch = (installPath: string, enabled: boolean) =>
   invoke<void>("ubi_direct_set_client_launch", { installPath, enabled });
 

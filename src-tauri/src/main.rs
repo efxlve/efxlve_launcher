@@ -398,14 +398,9 @@ pub struct EpicSettings {
     /// Base folder for EA installs (empty = `<home>/Games/EA`).
     #[serde(default)]
     pub ea_install_dir: Option<String>,
-    /// Deploy the MIT-licensed Uplay compatibility shim when launching a game
-    /// the launcher installed. On by default: without it, R1/R2 titles expect
-    /// the Connect client to be running.
-    #[serde(default)]
-    pub ubi_direct_shim: Option<bool>,
-    /// Install and launch eligible Ubisoft games without Ubisoft Connect.
-    /// Experimental and off by default; online, anti-cheat and Connect-only
-    /// titles remain client-only.
+    /// Install eligible Ubisoft games from Ubisoft's CDN. A title that imports a
+    /// Uplay loader still starts through Ubisoft Connect.
+    /// Experimental and off by default.
     #[serde(default)]
     pub ubi_direct_enabled: Option<bool>,
     /// Base folder for Ubisoft direct installs (empty = `<home>/Games/Ubisoft`).

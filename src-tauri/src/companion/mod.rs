@@ -703,16 +703,15 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
             }
         }
     }
-    // A game the launcher installed from Ubisoft's CDN has its own executable
-    // and no client protocol. Start it directly; the client stays out of the
-    // path.
+    // A game the launcher installed from Ubisoft's CDN has its own install
+    // record. Launch through it: a title without a Uplay loader starts on its
+    // own, and one that imports a loader is handed to the client.
     if store == "ubisoft" && !game.install_path.is_empty() {
         if let Some(installed) = ubi_installs::load()
             .into_iter()
             .find(|row| row.install_dir.eq_ignore_ascii_case(&game.install_path))
         {
-            let shim = crate::load_settings(&app).ubi_direct_shim.unwrap_or(true);
-            let launched = ubi_direct::launch_game(installed.product_id, shim).await;
+            let launched = ubi_direct::launch_game(installed.product_id).await;
             if launched.is_ok() {
                 track_direct_ubi_session(&app, &installed, Some(&game.id));
                 schedule_update_check(&app, installed.product_id);
@@ -887,11 +886,10 @@ fn track_direct_ubi_session(
     );
 }
 
-/// Start a game the launcher installed, without Ubisoft Connect.
+/// Start a game the launcher installed. A loader title goes to Ubisoft Connect.
 #[tauri::command]
 pub async fn ubi_direct_launch(app: tauri::AppHandle, product_id: u32) -> Result<(), String> {
-    let shim = crate::load_settings(&app).ubi_direct_shim.unwrap_or(true);
-    let launched = ubi_direct::launch_game(product_id, shim).await;
+    let launched = ubi_direct::launch_game(product_id).await;
     if launched.is_ok() {
         if let Some(installed) = ubi_installs::find(product_id) {
             track_direct_ubi_session(&app, &installed, None);
@@ -2328,8 +2326,7 @@ pub async fn companion_game_action(
             .into_iter()
             .find(|row| row.install_dir.eq_ignore_ascii_case(&game.install_path))
         {
-            let shim = crate::load_settings(&app).ubi_direct_shim.unwrap_or(true);
-            let launched = ubi_direct::launch_game(installed.product_id, shim).await;
+            let launched = ubi_direct::launch_game(installed.product_id).await;
             if launched.is_ok() {
                 track_direct_ubi_session(&app, &installed, Some(&game.id));
                 schedule_update_check(&app, installed.product_id);

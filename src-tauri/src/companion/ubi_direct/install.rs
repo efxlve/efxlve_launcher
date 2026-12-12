@@ -554,12 +554,6 @@ where
             }
             continue;
         }
-        if super::verify::shim_replaced(&out_path) {
-            skipped_files += 1;
-            done_bytes += file.size;
-            continue;
-        }
-
         let file_key = file.name.replace('/', "\\").to_ascii_lowercase();
         let prev_file = prev_files.get(&file_key).copied();
         let old_path = out_path.with_extension("efxlve-old");

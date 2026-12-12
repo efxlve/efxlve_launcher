@@ -17,7 +17,7 @@ use serde::Serialize;
 
 use crate::companion::ubi_installs;
 
-use super::{install, manifest, shim};
+use super::{install, loader, manifest};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -226,19 +226,16 @@ pub(crate) fn release(product_id: u32) -> Result<usize, String> {
     let game = ubi_installs::find(product_id)
         .ok_or_else(|| format!("product {product_id} is not installed by the launcher"))?;
     let root = Path::new(&game.install_dir);
-    let mut directories = vec![root.to_path_buf()];
-    if let Ok(exe) = manifest::safe_install_path(root, &game.exe) {
-        if let Some(parent) = exe.parent() {
-            if !directories.iter().any(|dir| dir == parent) {
-                directories.push(parent.to_path_buf());
-            }
-        }
-    }
+    let exe = manifest::safe_install_path(root, &game.exe).ok();
+    let directories = loader::candidate_dirs(root, exe.as_deref());
     let restored = directories
         .iter()
-        .map(|directory| shim::restore_originals(directory))
+        .map(|directory| loader::restore_originals(directory))
         .sum();
-    if directories.iter().any(|directory| shim::has_originals(directory)) {
+    if directories
+        .iter()
+        .any(|directory| loader::has_originals(directory))
+    {
         return Err(
             "could not restore every official loader; close the game and try again".to_string(),
         );
@@ -367,7 +364,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("uplay_r1_loader.dll"), b"shim").unwrap();
         std::fs::write(root.join("uplay_r1_loader.dll.efxlve-orig"), b"official").unwrap();
-        assert_eq!(shim::restore_originals(&root), 1);
+        assert_eq!(loader::restore_originals(&root), 1);
         assert_eq!(
             std::fs::read(root.join("uplay_r1_loader.dll")).unwrap(),
             b"official"
