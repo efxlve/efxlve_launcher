@@ -120,6 +120,8 @@ struct PageState {
     want_visible: AtomicBool,
     /// Bumped on every `open_media_at` so a delayed play/seek never hits a newer track.
     play_gen: AtomicU64,
+    /// Unix epoch seconds when the tab was last shown or heard making audio.
+    last_active: AtomicU64,
     last_rect: Mutex<Option<(f64, f64, f64, f64)>>,
 }
 
@@ -131,8 +133,17 @@ impl PageState {
             creating: AtomicBool::new(false),
             want_visible: AtomicBool::new(false),
             play_gen: AtomicU64::new(0),
+            last_active: AtomicU64::new(0),
             last_rect: Mutex::new(None),
         }
+    }
+
+    fn touch(&self) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        self.last_active.store(now, Ordering::Relaxed);
     }
 
     fn remember(&self, x: f64, y: f64, width: f64, height: f64) {
@@ -323,6 +334,7 @@ pub async fn youtube_player_show(
     let state = service.state();
     state.remember(x, y, width, height);
     state.want_visible.store(true, Ordering::SeqCst);
+    state.touch();
     if let Some(view) = player(&app, service) {
         state.parked.store(false, Ordering::SeqCst);
         // The flag can lag behind the controller after a library request or a
@@ -369,6 +381,7 @@ pub fn youtube_player_hide(app: AppHandle, service: String) {
     };
     let state = service.state();
     state.want_visible.store(false, Ordering::SeqCst);
+    state.touch();
     let Some(view) = player(&app, service) else {
         return;
     };
@@ -489,6 +502,48 @@ pub fn youtube_current_url(app: AppHandle, service: String) -> Option<String> {
         url.set_fragment(None);
     }
     Some(url.to_string())
+}
+
+/// Closes hidden, silent YouTube / YT Music webviews that have been idle longer
+/// than `max_idle_secs`, emitting their last clean URL so the next visit resumes.
+pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
+    if max_idle_secs == 0 {
+        return;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    for service in [Service::YouTubeMusic, Service::YouTube] {
+        let Some(view) = player(app, service) else {
+            continue;
+        };
+        let state = service.state();
+        if state.want_visible.load(Ordering::SeqCst)
+            || crate::youtube_pip::owns_service(app, service.as_str())
+        {
+            state.touch();
+            continue;
+        }
+        if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
+            state.touch();
+            continue;
+        }
+        let last = state.last_active.load(Ordering::Relaxed);
+        if last == 0 {
+            state.touch();
+            continue;
+        }
+        if now.saturating_sub(last) >= max_idle_secs {
+            if let Some(clean_url) = youtube_current_url(app.clone(), service.as_str().to_string()) {
+                let _ = app.emit(
+                    "app-url-remember",
+                    serde_json::json!({ "service": service.as_str(), "url": clean_url }),
+                );
+            }
+            youtube_player_destroy(app.clone(), service.as_str().to_string());
+        }
+    }
 }
 
 /// True while the page exists (the task manager shows this).

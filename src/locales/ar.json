@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "متابعة مقاطع الفيديو/البث الجديدة تلقائياً في PiP",
   "pip.unlock": "فتح القفل",
   "pip.opacity": "الشفافية",
-  "pip.browseAppleMusic": "تبديل عرض Apple Music الكامل/المضغوط"
+  "pip.browseAppleMusic": "تبديل عرض Apple Music الكامل/المضغوط",
+  "apps.unloadTab": "إغلاق التبويب في الخلفية لتحرير الذاكرة",
+  "apps.unloadTabShort": "إغلاق",
+  "apps.unloadedToast": "تم إغلاق {app} لتحرير الذاكرة."
 }

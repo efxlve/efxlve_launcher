@@ -9,6 +9,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { WebAppId } from "../../core/apps";
 import { localizeMessage, t } from "../../i18n";
+import type { NowPlaying, SpotifyPageNow, SpotifyPlaybackStatus } from "./spotify-client";
 
 export type MediaService = "ytmusic" | "youtube";
 export type PipService = MediaService | WebAppId;
@@ -314,3 +315,46 @@ export const syncPipLabels = () =>
   }).catch(() => undefined);
 
 export const youtubePipState = () => invoke<PipState>("youtube_pip_state");
+
+/** Batched media snapshot returned by Rust in a single IPC round-trip. */
+export interface MediaAllSnapshot {
+  spotifyStatus: SpotifyPlaybackStatus;
+  spotifyNow: NowPlaying | null;
+  spotifyPage: SpotifyPageNow | null;
+  ytmusic: MediaPageNow | null;
+  youtube: MediaPageNow | null;
+  webApps: WebAppMediaState[];
+  pip: PipState;
+}
+
+export interface AppTrackSummary {
+  title: string;
+  artist: string;
+  playing: boolean;
+  isLive: boolean;
+}
+
+export interface AppsRuntimeStatus {
+  alive: string[];
+  playing: string[];
+  pipService: string | null;
+  tracks: Record<string, AppTrackSummary>;
+}
+
+export const mediaAllSnapshot = () =>
+  invoke<MediaAllSnapshot | null>("media_all_snapshot");
+
+export const appsRuntimeStatus = () =>
+  invoke<AppsRuntimeStatus>("apps_runtime_status");
+
+export const mediaPauseOthers = (winner: string, winnerEngine?: string | null) =>
+  invoke<boolean>("media_pause_others", {
+    winner,
+    winnerEngine: winnerEngine ?? null,
+  });
+
+export const appsSetIdleDiscardMins = (mins: number) =>
+  invoke<number>("apps_set_idle_discard_mins", { mins });
+
+export const appsGetIdleDiscardMins = () =>
+  invoke<number>("apps_get_idle_discard_mins");

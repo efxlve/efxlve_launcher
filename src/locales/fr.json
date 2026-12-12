@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "Suivre automatiquement les nouvelles vidéos/streams en PiP",
   "pip.unlock": "Déverrouiller",
   "pip.opacity": "Opacité",
-  "pip.browseAppleMusic": "Basculer la vue complète/compacte d'Apple Music"
+  "pip.browseAppleMusic": "Basculer la vue complète/compacte d'Apple Music",
+  "apps.unloadTab": "Fermer l'onglet en arrière-plan pour libérer de la mémoire",
+  "apps.unloadTabShort": "Fermer",
+  "apps.unloadedToast": "{app} a été fermé pour libérer de la mémoire."
 }

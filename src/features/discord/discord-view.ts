@@ -79,9 +79,10 @@ function paintHeaderActions(): void {
     return;
   }
   host.innerHTML =
-    `<button class="page-action-btn" data-act="open-external-url" data-url="${DISCORD_INVITE_URL}" title="${esc(t("settings.discordJoin"))}">${icon("discord", 14)}<span>${esc(t("settings.discordJoin"))}</span></button>` +
-    `<button class="page-action-btn" data-view="settings" data-settings-section="social" title="${esc(t("overlay.tabSettings"))}">${icon("settings", 14)}<span>${esc(t("overlay.tabSettings"))}</span></button>` +
-    `<button class="page-action-btn" data-discord-act="reload" title="${esc(t("discord.reload"))}">${icon("refresh", 14)}<span>${esc(t("discord.reload"))}</span></button>`;
+    `<button type="button" class="btn ghost small" data-act="open-external-url" data-url="${DISCORD_INVITE_URL}" title="${esc(t("settings.discordJoin"))}">${icon("discord", 14)} <span class="webapp-action-label">${esc(t("settings.discordJoin"))}</span></button>` +
+    `<button type="button" class="btn ghost small" data-view="settings" data-settings-section="social" title="${esc(t("overlay.tabSettings"))}">${icon("settings", 14)} <span class="webapp-action-label">${esc(t("overlay.tabSettings"))}</span></button>` +
+    `<button type="button" class="btn ghost small" data-discord-act="reload" title="${esc(t("discord.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("discord.reload"))}</span></button>` +
+    `<button type="button" class="btn ghost small" data-discord-act="unload" title="${esc(t("apps.unloadTab"))}">${icon("x", 14)} <span class="webapp-action-label">${esc(t("apps.unloadTabShort"))}</span></button>`;
   host.classList.add("has-actions");
 }
 
@@ -247,6 +248,15 @@ document.addEventListener("click", (event) => {
     // reports a paint (or stalls again).
     paintLoadingNote(false);
     void invoke("discord_view_reload").catch(() => undefined);
+  } else if (action === "unload") {
+    hydrated = false;
+    viewVisible = false;
+    paintHeaderActions();
+    void invoke("discord_view_destroy", { keepAlive: false, destroy: true }).catch(() => undefined);
+    toast(t("apps.unloadedToast", { app: t("discord.title") }), "ok");
+    setView("apps");
+    pushNavHistory({ view: "apps" });
+    render();
   }
 });
 

@@ -10,7 +10,7 @@
 //! webview cannot host a second window, and dropping an OAuth popup would break
 //! sign-in.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -103,6 +103,7 @@ struct AppState {
     parked: AtomicBool,
     creating: AtomicBool,
     want_visible: AtomicBool,
+    last_active: AtomicU64,
     last_rect: Mutex<Option<(f64, f64, f64, f64)>>,
 }
 
@@ -113,8 +114,17 @@ impl AppState {
             parked: AtomicBool::new(false),
             creating: AtomicBool::new(false),
             want_visible: AtomicBool::new(false),
+            last_active: AtomicU64::new(0),
             last_rect: Mutex::new(None),
         }
+    }
+
+    fn touch(&self) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        self.last_active.store(now, Ordering::Relaxed);
     }
 
     fn remember(&self, x: f64, y: f64, width: f64, height: f64) {
@@ -249,6 +259,7 @@ async fn create_app(
 fn hide_service(app: &AppHandle, service: WebApp) {
     let state = service.state();
     state.want_visible.store(false, Ordering::SeqCst);
+    state.touch();
     let Some(view) = web_app(app, service) else {
         return;
     };
@@ -297,6 +308,7 @@ pub async fn web_app_show(
     let state = service.state();
     state.remember(x, y, width, height);
     state.want_visible.store(true, Ordering::SeqCst);
+    state.touch();
     if let Some(view) = web_app(&app, service) {
         state.parked.store(false, Ordering::SeqCst);
         if state.suspended.swap(false, Ordering::SeqCst) {
@@ -896,6 +908,48 @@ pub fn web_app_destroy(app: AppHandle, service: String) {
     // The open page must learn that its child is gone, or the slot stays blank
     // until the reader leaves and comes back.
     let _ = app.emit("webapp-destroyed", json!({ "service": service.as_str() }));
+}
+
+/// Closes hidden, silent web app renderers idle past `max_idle_secs`, emitting
+/// their clean URL back to the frontend first so the next visit resumes cleanly.
+pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
+    if max_idle_secs == 0 {
+        return;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    for service in [WebApp::AppleMusic, WebApp::Twitch, WebApp::Kick] {
+        let Some(view) = web_app(app, service) else {
+            continue;
+        };
+        let state = service.state();
+        if state.want_visible.load(Ordering::SeqCst)
+            || crate::youtube_pip::owns_service(app, service.as_str())
+        {
+            state.touch();
+            continue;
+        }
+        if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
+            state.touch();
+            continue;
+        }
+        let last = state.last_active.load(Ordering::Relaxed);
+        if last == 0 {
+            state.touch();
+            continue;
+        }
+        if now.saturating_sub(last) >= max_idle_secs {
+            if let Some(clean_url) = web_app_current_url(app.clone(), service.as_str().to_string()) {
+                let _ = app.emit(
+                    "app-url-remember",
+                    json!({ "service": service.as_str(), "url": clean_url }),
+                );
+            }
+            web_app_destroy(app.clone(), service.as_str().to_string());
+        }
+    }
 }
 
 /// Follows the main window's minimized/hidden state. An audible app keeps its

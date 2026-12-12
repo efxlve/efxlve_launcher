@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "ติดตามวิดีโอ/สตรีมใหม่ใน PiP อัตโนมัติ",
   "pip.unlock": "ปลดล็อก",
   "pip.opacity": "ความทึบ",
-  "pip.browseAppleMusic": "สลับมุมมองเต็ม/กะทัดรัดของ Apple Music"
+  "pip.browseAppleMusic": "สลับมุมมองเต็ม/กะทัดรัดของ Apple Music",
+  "apps.unloadTab": "ปิดแท็บเบื้องหลังเพื่อคืนหน่วยความจำ",
+  "apps.unloadTabShort": "ปิด",
+  "apps.unloadedToast": "ปิด {app} แล้วเพื่อคืนหน่วยความจำ"
 }

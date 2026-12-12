@@ -37,6 +37,9 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `app_set_tray_labels` | `appSetTrayLabels({ ... })` | `src-tauri/src/main.rs` |
 | `app_start_drag` | `appStartDrag({ ... })` | `src-tauri/src/main.rs` |
 | `app_toggle_maximize` | `appToggleMaximize({ ... })` | `src-tauri/src/main.rs` |
+| `apps_get_idle_discard_mins` | `appsGetIdleDiscardMins({ ... })` | `src-tauri/src/media_bus.rs` |
+| `apps_runtime_status` | `appsRuntimeStatus({ ... })` | `src-tauri/src/media_bus.rs` |
+| `apps_set_idle_discard_mins` | `appsSetIdleDiscardMins({ ... })` | `src-tauri/src/media_bus.rs` |
 | `archive_cancel` | `archiveCancel({ ... })` | `src-tauri/src/media_archive/commands.rs` |
 | `archive_default_target` | `archiveDefaultTarget({ ... })` | `src-tauri/src/media_archive/commands.rs` |
 | `archive_discs` | `archiveDiscs({ ... })` | `src-tauri/src/media_archive/commands.rs` |
@@ -414,7 +417,9 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `launcher_delegate` | `launcherDelegate({ ... })` | `src-tauri/src/launchers.rs` |
 | `launchers_status` | `launchersStatus({ ... })` | `src-tauri/src/launchers.rs` |
 | `library_dir` | `libraryDir({ ... })` | `src-tauri/src/main.rs` |
+| `media_all_snapshot` | `mediaAllSnapshot({ ... })` | `src-tauri/src/media_bus.rs` |
 | `media_open_in_launcher` | `mediaOpenInLauncher({ ... })` | `src-tauri/src/youtube_host.rs` |
+| `media_pause_others` | `mediaPauseOthers({ ... })` | `src-tauri/src/media_bus.rs` |
 | `move_notif_overlay` | `moveNotifOverlay({ ... })` | `src-tauri/src/notif_overlay.rs` |
 | `net_mtu_fix` | `netMtuFix({ ... })` | `src-tauri/src/net_diag.rs` |
 | `net_mtu_probe` | `netMtuProbe({ ... })` | `src-tauri/src/net_diag.rs` |

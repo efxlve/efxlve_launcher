@@ -99,6 +99,10 @@ if (isTauri) {
   window.setInterval(() => {
     if (!document.hidden && visibleApp) persistWebAppUrl(visibleApp);
   }, 15_000);
+  void listen<{ service: string; url: string }>("app-url-remember", (event) => {
+    const { service, url } = event.payload;
+    if (isWebAppId(service)) rememberWebAppUrl(service, url);
+  }).catch(() => undefined);
 }
 
 function onWebAppView(): boolean {
@@ -128,7 +132,8 @@ function paintHeaderActions(): void {
     <button type="button" class="btn ghost small" data-webapp="back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>
     <button type="button" class="btn ghost small" data-webapp="pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="reload" title="${esc(t("webapp.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("webapp.reload"))}</span></button>
-    <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>`;
+    <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>
+    <button type="button" class="btn ghost small" data-webapp="unload" title="${esc(t("apps.unloadTab"))}">${icon("x", 14)} <span class="webapp-action-label">${esc(t("apps.unloadTabShort"))}</span></button>`;
   host.classList.add("has-actions");
   host.dataset.ready = "1";
 }
@@ -362,6 +367,17 @@ function ensureListeners(): void {
         .catch(() => null)
         .then((url) => openUrl(url || WEB_APPS[app].url))
         .catch(() => undefined);
+    } else if (action === "unload") {
+      const app = activeApp;
+      persistWebAppUrl(app);
+      visibleApp = null;
+      activeApp = null;
+      lastBounds = "";
+      void invoke("web_app_destroy", { service: app }).catch(() => undefined);
+      toast(t("apps.unloadedToast", { app: t(WEB_APPS[app].labelKey) }), "ok");
+      setView("apps");
+      pushNavHistory({ view: "apps" });
+      render();
     }
   });
 }

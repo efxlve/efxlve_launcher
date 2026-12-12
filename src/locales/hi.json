@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "PiP में नए वीडियो/स्ट्रीम को अपने आप फ़ॉलो करें",
   "pip.unlock": "अनलॉक",
   "pip.opacity": "अपारदर्शिता",
-  "pip.browseAppleMusic": "Apple Music ब्राउज़/कॉम्पैक्ट दृश्य बदलें"
+  "pip.browseAppleMusic": "Apple Music ब्राउज़/कॉम्पैक्ट दृश्य बदलें",
+  "apps.unloadTab": "मेमोरी खाली करने के लिए बैकग्राउंड टैब बंद करें",
+  "apps.unloadTabShort": "बंद करें",
+  "apps.unloadedToast": "मेमोरी खाली करने के लिए {app} बंद कर दिया गया।"
 }

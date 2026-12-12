@@ -9,12 +9,12 @@ body.web-app-page #view {
   scrollbar-gutter: auto;
 }
 
-/* The header keeps three actions; a compact window drops their labels so the
-   title and the palette button still fit. */
-html.win-compact [data-webapp] {
+/* The header keeps consistent app actions; a compact window drops their labels
+   so the title and palette button still fit across all embedded apps. */
+html.win-compact :is([data-webapp], [data-music], [data-discord-act], #page-header-actions .btn) {
   padding: 0 9px;
 }
-html.win-compact [data-webapp] .webapp-action-label {
+html.win-compact :is([data-webapp], [data-music], [data-discord-act], #page-header-actions .btn) .webapp-action-label {
   display: none;
 }
 

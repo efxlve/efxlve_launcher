@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "PiP에서 새 동영상/스트림 자동 따라가기",
   "pip.unlock": "잠금 해제",
   "pip.opacity": "불투명도",
-  "pip.browseAppleMusic": "Apple Music 보기 전환"
+  "pip.browseAppleMusic": "Apple Music 보기 전환",
+  "apps.unloadTab": "메모리를 확보하기 위해 백그라운드 탭 닫기",
+  "apps.unloadTabShort": "닫기",
+  "apps.unloadedToast": "메모리를 확보하기 위해 {app}을(를) 닫았습니다."
 }

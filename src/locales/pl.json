@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "Automatycznie śledź nowe filmy/transmisje w PiP",
   "pip.unlock": "Odblokuj",
   "pip.opacity": "Przezroczystość",
-  "pip.browseAppleMusic": "Przełącz widok pełny/kompaktowy Apple Music"
+  "pip.browseAppleMusic": "Przełącz widok pełny/kompaktowy Apple Music",
+  "apps.unloadTab": "Zamknij kartę w tle, aby zwolnić pamięć",
+  "apps.unloadTabShort": "Zamknij",
+  "apps.unloadedToast": "Zamknięto {app}, aby zwolnić pamięć."
 }

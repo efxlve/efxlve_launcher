@@ -21,9 +21,11 @@ import {
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 import {
+  mediaAllSnapshot,
   mediaPageControl,
   mediaPageNow,
   mediaPageSeek,
+  mediaPauseOthers,
   systemMediaControl,
   systemMediaNow,
   webAppMediaControl,
@@ -518,6 +520,14 @@ export function setOverlaySourceChoice(choice: "auto" | OverlaySource): void {
 /** Pauses every audible launcher source except the one the overlay shows. */
 async function pauseOtherOverlaySources(winner: OverlayMediaModel): Promise<void> {
   if (Date.now() - autoPauseAt < 4000) return;
+  const handled = await mediaPauseOthers(winner.source, winner.engine ?? null).catch(() => null);
+  if (handled !== null) {
+    if (handled) {
+      autoPauseAt = Date.now();
+      window.setTimeout(() => void refreshMedia(), 600);
+    }
+    return;
+  }
   const tasks: Promise<unknown>[] = [];
   const pageLive = Boolean(spotifyPage?.audio || spotifyPage?.playing);
   const receiverLive = Boolean(spotifyEngineOn && spotifyNow?.isPlaying);
@@ -572,21 +582,42 @@ export async function refreshMedia(): Promise<void> {
   if (overlaySourceChoice !== "auto" && !sourceAvailable(overlaySourceChoice)) {
     overlaySourceChoice = "auto";
   }
-  const status = await spotifyPlaybackStatus().catch(() => null);
-  spotifyEngineOn = status?.running === true;
-  spotifyPaired = status?.paired === true;
-  if (!spotifyEngineOn && spotifyPaired && musicOpen() && mediaPageVisible("spotify")) {
-    ensureSpotifyEngine();
-  }
+  const batched = await mediaAllSnapshot().catch(() => null);
+  let receiver: NowPlaying | null = null;
+  let page: SpotifyPageNow | null = null;
+  let ytmusic: MediaPageNow | null = null;
+  let youtube: MediaPageNow | null = null;
+  let webState: { service: WebAppId; now: WebAppMediaNow }[] = [];
+  let pip: PipState | null = null;
 
-  const [receiver, page, ytmusic, youtube, webState, pip] = await Promise.all([
-    spotifyEngineOn ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
-    spotifyPageNow().catch(() => null),
-    mediaPageNow("ytmusic").catch(() => null),
-    mediaPageNow("youtube").catch(() => null),
-    webAppMediaSnapshot().catch(() => []),
-    youtubePipState().catch(() => null),
-  ]);
+  if (batched) {
+    spotifyEngineOn = batched.spotifyStatus?.running === true;
+    spotifyPaired = batched.spotifyStatus?.paired === true;
+    if (!spotifyEngineOn && spotifyPaired && musicOpen() && mediaPageVisible("spotify")) {
+      ensureSpotifyEngine();
+    }
+    receiver = batched.spotifyNow;
+    page = batched.spotifyPage;
+    ytmusic = batched.ytmusic;
+    youtube = batched.youtube;
+    webState = batched.webApps ?? [];
+    pip = batched.pip;
+  } else {
+    const status = await spotifyPlaybackStatus().catch(() => null);
+    spotifyEngineOn = status?.running === true;
+    spotifyPaired = status?.paired === true;
+    if (!spotifyEngineOn && spotifyPaired && musicOpen() && mediaPageVisible("spotify")) {
+      ensureSpotifyEngine();
+    }
+    [receiver, page, ytmusic, youtube, webState, pip] = await Promise.all([
+      spotifyEngineOn ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
+      spotifyPageNow().catch(() => null),
+      mediaPageNow("ytmusic").catch(() => null),
+      mediaPageNow("youtube").catch(() => null),
+      webAppMediaSnapshot().catch(() => []),
+      youtubePipState().catch(() => null),
+    ]);
+  }
   spotifyNow = receiver;
   spotifyPage = page;
   yt = { ytmusic, youtube };

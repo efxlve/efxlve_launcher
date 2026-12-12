@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "Neuen Videos/Streams im Bild-in-Bild automatisch folgen",
   "pip.unlock": "Entsperren",
   "pip.opacity": "Deckkraft",
-  "pip.browseAppleMusic": "Apple Music Voll-/Kompaktansicht umschalten"
+  "pip.browseAppleMusic": "Apple Music Voll-/Kompaktansicht umschalten",
+  "apps.unloadTab": "Hintergrund-Tab schließen, um Arbeitsspeicher freizugeben",
+  "apps.unloadTabShort": "Schließen",
+  "apps.unloadedToast": "{app} wurde geschlossen, um Speicher freizugeben."
 }

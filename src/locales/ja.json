@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "PiPで新しい動画/配信を自動追従",
   "pip.unlock": "ロック解除",
   "pip.opacity": "不透明度",
-  "pip.browseAppleMusic": "Apple Musicの表示切替"
+  "pip.browseAppleMusic": "Apple Musicの表示切替",
+  "apps.unloadTab": "メモリを解放するためバックグラウンドタブを閉じる",
+  "apps.unloadTabShort": "終了",
+  "apps.unloadedToast": "メモリを解放するため{app}を閉じました。"
 }

@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "PiP'te yeni video/yayınları otomatik takip et",
   "pip.unlock": "Kilidi Aç",
   "pip.opacity": "Saydamlık",
-  "pip.browseAppleMusic": "Apple Music tam/kompakt görünümü değiştir"
+  "pip.browseAppleMusic": "Apple Music tam/kompakt görünümü değiştir",
+  "apps.unloadTab": "Belleği boşaltmak için arka plan sekmesini kapat",
+  "apps.unloadTabShort": "Kapat",
+  "apps.unloadedToast": "{app} belleği boşaltmak için kapatıldı."
 }

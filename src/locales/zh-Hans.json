@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "在画中画中自动跟随新视频/直播",
   "pip.unlock": "解锁",
   "pip.opacity": "不透明度",
-  "pip.browseAppleMusic": "切换 Apple Music 浏览/紧凑视图"
+  "pip.browseAppleMusic": "切换 Apple Music 浏览/紧凑视图",
+  "apps.unloadTab": "关闭后台标签页以释放内存",
+  "apps.unloadTabShort": "关闭",
+  "apps.unloadedToast": "已关闭 {app} 以释放内存。"
 }

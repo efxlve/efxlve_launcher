@@ -74,6 +74,7 @@ mod store_host;
 mod youtube_host;
 mod pip_unlock_pill;
 mod youtube_pip;
+mod media_bus;
 mod store_theme;
 mod system_media;
 mod vault_id;
@@ -2098,6 +2099,7 @@ fn main() {
                 heartbeat::init(dir);
                 perf::start_session();
             }
+            media_bus::start_idle_reaper(app.handle().clone());
             // A crash during a GOG transfer can leave a plaintext token file.
             gogdl::paths::cleanup_runtime_auth(app.handle());
             // A legendary transfer cannot be adopted by a new launcher
@@ -2890,6 +2892,11 @@ fn main() {
             youtube_pip::youtube_pip_set_auto_follow,
             youtube_pip::youtube_pip_set_labels,
             youtube_pip::youtube_pip_state,
+            media_bus::media_all_snapshot,
+            media_bus::apps_runtime_status,
+            media_bus::media_pause_others,
+            media_bus::apps_set_idle_discard_mins,
+            media_bus::apps_get_idle_discard_mins,
             system_media::system_media_now,
             system_media::system_media_control,
             legendary::commands::epic_get_system_drives,

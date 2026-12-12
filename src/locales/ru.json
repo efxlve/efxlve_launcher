@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "Автоматически переключать PiP на новые видео/стримы",
   "pip.unlock": "Разблокировать",
   "pip.opacity": "Прозрачность",
-  "pip.browseAppleMusic": "Переключить полный/компактный вид Apple Music"
+  "pip.browseAppleMusic": "Переключить полный/компактный вид Apple Music",
+  "apps.unloadTab": "Закрыть фоновую вкладку, чтобы освободить память",
+  "apps.unloadTabShort": "Закрыть",
+  "apps.unloadedToast": "Вкладка {app} закрыта для освобождения памяти."
 }

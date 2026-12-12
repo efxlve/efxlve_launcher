@@ -14,6 +14,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { childBounds } from "../../core/child-bounds";
 import { isTauri } from "../../core/constants";
 import { viewEl } from "../../core/dom";
@@ -40,6 +41,7 @@ import {
   mediaPlayerHide,
   mediaPlayerReload,
   mediaPlayerShow,
+  spotifyCurrentUrl,
   youtubePipCurrent,
   type MediaService,
 } from "./media-client";
@@ -116,6 +118,24 @@ if (isTauri) {
         .catch(() => undefined);
     }
   });
+  // Auto-recover if Task Manager or the idle reaper destroyed an open media tab.
+  void listen<{ service: string }>("media-destroyed", (event) => {
+    const service = event.payload.service;
+    if (service !== activeMediaSource() || !onMediaView()) return;
+    playerVisible = null;
+    lastAppliedBounds = "";
+    pageSettled = true;
+    window.setTimeout(() => {
+      if (onMediaView()) scheduleSync();
+    }, 300);
+  }).catch(() => undefined);
+  // Save the URL right before the background idle reaper unloads a YouTube tab.
+  void listen<{ service: string; url: string }>("app-url-remember", (event) => {
+    const { service, url } = event.payload;
+    if (service === "youtube" || service === "ytmusic") {
+      rememberWebAppUrl(service, url);
+    }
+  }).catch(() => undefined);
 }
 
 function onMediaView(): boolean {
@@ -134,6 +154,18 @@ function coversOpen(): boolean {
 
 /* ---------- Rendering ---------- */
 
+function mediaLabel(source: MediaSource): string {
+  if (source === "spotify") return t("overlay.tabSpotify");
+  if (source === "ytmusic") return t("music.youtubeMusic");
+  return t("music.youtube");
+}
+
+function mediaHomeUrl(source: MediaSource): string {
+  if (source === "spotify") return "https://open.spotify.com/";
+  if (source === "ytmusic") return "https://music.youtube.com/";
+  return "https://www.youtube.com/";
+}
+
 export function renderMusic(): string {
   if (!isTauri) {
     return `<div class="music music-embedded"><div class="card music-connect"><h2>${esc(t("music.title"))}</h2><p class="music-note">${esc(t("music.desktopOnly"))}</p></div></div>`;
@@ -141,11 +173,16 @@ export function renderMusic(): string {
   const active = activeMediaSource();
   return `
     <div class="music music-embedded" data-media="${active}">
-      <div class="music-webview-slot" id="music-webview-slot"></div>
+      <div class="music-webview-slot" id="music-webview-slot">
+        <div class="web-app-placeholder">
+          <span class="spinner"></span>
+          <span>${esc(mediaLabel(active))}</span>
+        </div>
+      </div>
     </div>`;
 }
 
-/** Header row: Spotify's engine actions, or a reload for the embedded pages. */
+/** Header row: unified app chrome across Spotify, YouTube Music and YouTube. */
 function paintHeaderActions(): void {
   const host = document.getElementById("page-header-actions");
   if (!host) return;
@@ -156,24 +193,28 @@ function paintHeaderActions(): void {
     return;
   }
   const source = activeMediaSource();
+  const browserBtn = `<button type="button" class="btn ghost small" data-music="player-browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>`;
+  const unloadBtn = `<button type="button" class="btn ghost small" data-music="player-unload" title="${esc(t("apps.unloadTab"))}">${icon("x", 14)} <span class="webapp-action-label">${esc(t("apps.unloadTabShort"))}</span></button>`;
   if (source !== "spotify") {
-    // The YouTube pages have no browser chrome; Back, PiP and Reload live in
-    // the launcher header alongside the web app controls.
-    host.innerHTML = `<button type="button" class="btn ghost small" data-music="player-back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button><button type="button" class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} ${esc(t("music.pip"))}</button><button type="button" class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
+    host.innerHTML =
+      `<button type="button" class="btn ghost small" data-music="player-back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>` +
+      `<button type="button" class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>` +
+      `<button type="button" class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("music.reload"))}</span></button>` +
+      browserBtn +
+      unloadBtn;
     host.classList.add("has-actions");
     host.dataset.ready = "1";
     return;
   }
   const pairBtn = !playback.paired
-    ? `<button class="btn ghost small" data-music="player-pair" title="${esc(t("music.playbackPairingToast"))}">${icon("music", 14)} ${esc(t("accounts.openMusic"))}</button>`
+    ? `<button type="button" class="btn ghost small" data-music="player-pair" title="${esc(t("music.playbackPairingToast"))}">${icon("music", 14)} <span class="webapp-action-label">${esc(t("accounts.openMusic"))}</span></button>`
     : "";
   const startBtn = playback.paired && !playback.running
-    ? `<button class="btn ghost small" data-music="player-start">${icon("play", 14)} ${esc(t("music.startEngine"))}</button>`
+    ? `<button type="button" class="btn ghost small" data-music="player-start">${icon("play", 14)} <span class="webapp-action-label">${esc(t("music.startEngine"))}</span></button>`
     : "";
-  // Back and Reload live in the player's own bar now (spotify_extension.js
-  // injects them there); only the pairing hint stays in the launcher header.
-  host.innerHTML = pairBtn + startBtn;
-  host.classList.toggle("has-actions", Boolean(pairBtn || startBtn));
+  host.innerHTML = pairBtn + startBtn + browserBtn + unloadBtn;
+  host.classList.add("has-actions");
+  host.dataset.ready = "1";
 }
 
 /* ---------- Embedded player placement ---------- */
@@ -221,6 +262,21 @@ export function hydrateMusic(): void {
 export function hideMediaPlayers(keepHeaderActions = false): void {
   if (!keepHeaderActions) paintHeaderActions();
   lastAppliedBounds = "";
+  pageSettled = false;
+  slotObserver?.disconnect();
+  slotObserver = null;
+  if (pageSettleTimer !== null) {
+    window.clearTimeout(pageSettleTimer);
+    pageSettleTimer = null;
+  }
+  if (settleTimer !== null) {
+    window.clearTimeout(settleTimer);
+    settleTimer = null;
+  }
+  if (syncRaf !== null) {
+    window.cancelAnimationFrame(syncRaf);
+    syncRaf = null;
+  }
   if (!playerVisible) return;
   hideSource(playerVisible);
   playerVisible = null;
@@ -338,7 +394,7 @@ let settleTimer: number | null = null;
 function ensurePolling(): void {
   if (pollTimer !== null) return;
   pollTimer = window.setInterval(() => {
-    if (document.hidden || !onMediaView()) return;
+    if (document.hidden || !onMediaView() || activeMediaSource() !== "spotify") return;
     void refreshStatus();
   }, 2500);
   window.addEventListener("resize", () => {
@@ -410,6 +466,29 @@ document.addEventListener("click", (event) => {
     const source = activeMediaSource();
     if (source === "spotify") void invoke("spotify_player_reload").catch(() => undefined);
     else void mediaPlayerReload(source as MediaService).catch(() => undefined);
+    return;
+  }
+  if (action === "player-browser") {
+    const source = activeMediaSource();
+    const urlPromise =
+      source === "spotify"
+        ? spotifyCurrentUrl().catch(() => null)
+        : mediaCurrentUrl(source as MediaService).catch(() => null);
+    void urlPromise.then((url) => openUrl(url || mediaHomeUrl(source))).catch(() => undefined);
+    return;
+  }
+  if (action === "player-unload") {
+    const source = activeMediaSource();
+    if (source === "youtube" || source === "ytmusic") {
+      void mediaCurrentUrl(source)
+        .then((url) => rememberWebAppUrl(source, url))
+        .catch(() => undefined);
+    }
+    stopMediaService(source);
+    toast(t("apps.unloadedToast", { app: mediaLabel(source) }), "ok");
+    setView("apps");
+    pushNavHistory({ view: "apps" });
+    render();
     return;
   }
   if (action === "player-pair") {

@@ -31,9 +31,11 @@ import {
   type MiniSource,
 } from "./media-arbitration";
 import {
+  mediaAllSnapshot,
   mediaPageControl,
   mediaPageNow,
   mediaPageSeek,
+  mediaPauseOthers,
   webAppMediaControl,
   webAppMediaSnapshot,
   youtubePipCurrent,
@@ -47,6 +49,7 @@ import {
   type PipState,
   type WebAppMediaNow,
 } from "./media-client";
+import { rememberStreamRecent } from "../overlay/overlay-music-webapps";
 import {
   formatTime,
   spotifyPageNow,
@@ -211,8 +214,16 @@ function pickCard(all: MediaCard[]): MediaCard | null {
 }
 
 /** Pauses every other source that is still audible after a switch. */
-async function pauseOtherSources(winner: MiniSource): Promise<void> {
+async function pauseOtherSources(winner: MiniSource, engine?: "page" | "receiver"): Promise<void> {
   if (Date.now() - autoPauseAt < 4000) return;
+  const handled = await mediaPauseOthers(winner, engine ?? null).catch(() => null);
+  if (handled !== null) {
+    if (handled) {
+      autoPauseAt = Date.now();
+      window.setTimeout(() => void quickRefresh(), 600);
+    }
+    return;
+  }
   const webLive = (app: WebAppId): boolean =>
     Boolean(web[app] && (web[app]!.audio || web[app]!.playing));
   const targets = computeAutoPauseTargets(winner, {
@@ -426,22 +437,46 @@ function syncPresence(): void {
  * the sidebar and Discord. Runs once a second only while something plays.
  */
 async function quickRefresh(): Promise<void> {
-  const status = await spotifyPlaybackStatus().catch(() => null);
-  spotifyRunning = status?.running === true;
-  const [receiver, page, ytmusic, youtube, webState, pip] = await Promise.all([
-    spotifyRunning ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
-    spotifyPageNow().catch(() => null),
-    mediaPageNow("ytmusic").catch(() => null),
-    mediaPageNow("youtube").catch(() => null),
-    webAppMediaSnapshot().catch(() => []),
-    youtubePipState().catch(() => null),
-  ]);
+  const batched = await mediaAllSnapshot().catch(() => null);
+  let receiver: NowPlaying | null = null;
+  let page: SpotifyPageNow | null = null;
+  let ytmusic: MediaPageNow | null = null;
+  let youtube: MediaPageNow | null = null;
+  let webState: { service: WebAppId; now: WebAppMediaNow }[] = [];
+  let pip: PipState | null = null;
+  if (batched) {
+    spotifyRunning = batched.spotifyStatus?.running === true;
+    receiver = batched.spotifyNow;
+    page = batched.spotifyPage;
+    ytmusic = batched.ytmusic;
+    youtube = batched.youtube;
+    webState = batched.webApps ?? [];
+    pip = batched.pip;
+  } else {
+    const status = await spotifyPlaybackStatus().catch(() => null);
+    spotifyRunning = status?.running === true;
+    [receiver, page, ytmusic, youtube, webState, pip] = await Promise.all([
+      spotifyRunning ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
+      spotifyPageNow().catch(() => null),
+      mediaPageNow("ytmusic").catch(() => null),
+      mediaPageNow("youtube").catch(() => null),
+      webAppMediaSnapshot().catch(() => []),
+      youtubePipState().catch(() => null),
+    ]);
+  }
   spotifyReceiver = receiver;
   spotifyPage = page;
   yt = { ytmusic, youtube };
   pipState = pip;
   web = { applemusic: null, twitch: null, kick: null };
-  for (const entry of webState) web[entry.service] = entry.now;
+  for (const entry of webState) {
+    web[entry.service] = entry.now;
+    // Also record streams watched inside the main launcher so the Shift+Tab
+    // overlay's "Recent channels" list is populated before entering a game.
+    if ((entry.service === "twitch" || entry.service === "kick") && entry.now.url) {
+      rememberStreamRecent(entry.service, entry.now.url, entry.now.artist || undefined);
+    }
+  }
 
   // A page command from Spotify's own bar runs once; the id dedupes it.
   runPageCommand(page?.command);
@@ -466,7 +501,7 @@ async function quickRefresh(): Promise<void> {
   }
 
   if (liveCount > 1 || (spotifyPageLive() && spotifyReceiver?.isPlaying)) {
-    if (card) void pauseOtherSources(card.source);
+    if (card) void pauseOtherSources(card.source, card.engine);
   }
 
   paint();

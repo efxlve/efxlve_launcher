@@ -4901,5 +4901,8 @@
   "overlay.pipAutoFollow": "Auto-follow new videos/streams in PiP",
   "pip.unlock": "Unlock",
   "pip.opacity": "Opacity",
-  "pip.browseAppleMusic": "Toggle Apple Music browse view"
+  "pip.browseAppleMusic": "Toggle Apple Music browse view",
+  "apps.unloadTab": "Close background tab to free memory",
+  "apps.unloadTabShort": "Unload",
+  "apps.unloadedToast": "{app} was closed to free memory."
 }

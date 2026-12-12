@@ -16,7 +16,7 @@
 //! of in the browser; it only claims the link when the embedded page already
 //! has a Spotify session (`sp_dc` cookie), so callers can fall back otherwise.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
 use tauri_plugin_opener::OpenerExt;
@@ -47,6 +47,15 @@ static SUSPENDED: AtomicBool = AtomicBool::new(false);
 static PARKED: AtomicBool = AtomicBool::new(false);
 static CREATING: AtomicBool = AtomicBool::new(false);
 static WANT_VISIBLE: AtomicBool = AtomicBool::new(false);
+static LAST_ACTIVE: AtomicU64 = AtomicU64::new(0);
+
+fn touch_active() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    LAST_ACTIVE.store(now, Ordering::Relaxed);
+}
 
 fn is_spotify_auth_popup(url: &url::Url) -> bool {
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
@@ -198,6 +207,7 @@ pub async fn spotify_player_show(
 ) -> Result<(), String> {
     remember_rect(x, y, width, height);
     WANT_VISIBLE.store(true, Ordering::SeqCst);
+    touch_active();
     if let Some(view) = player(&app) {
         PARKED.store(false, Ordering::SeqCst);
         if SUSPENDED.swap(false, Ordering::SeqCst) {
@@ -237,6 +247,7 @@ pub async fn spotify_player_show(
 #[tauri::command]
 pub fn spotify_player_hide(app: AppHandle) {
     WANT_VISIBLE.store(false, Ordering::SeqCst);
+    touch_active();
     let Some(view) = player(&app) else {
         return;
     };
@@ -322,6 +333,36 @@ pub fn spotify_current_url(app: AppHandle) -> Option<String> {
     Some(url.to_string())
 }
 
+/// Closes a hidden, silent Spotify web renderer that has been idle past
+/// `max_idle_secs` to hand its WebView2 memory back to the OS.
+pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
+    if max_idle_secs == 0 {
+        return;
+    }
+    let Some(view) = player(app) else {
+        return;
+    };
+    if WANT_VISIBLE.load(Ordering::SeqCst)
+        || webview_power::is_playing_audio(&view)
+        || fragment_playing(&view)
+    {
+        touch_active();
+        return;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let last = LAST_ACTIVE.load(Ordering::Relaxed);
+    if last == 0 {
+        touch_active();
+        return;
+    }
+    if now.saturating_sub(last) >= max_idle_secs {
+        spotify_player_destroy(app.clone());
+    }
+}
+
 /// True while the player page exists (the task manager shows this).
 pub fn player_alive(app: &AppHandle) -> bool {
     player(app).is_some()
@@ -368,20 +409,20 @@ pub fn spotify_page_seek(app: AppHandle, ratio: f64) {
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpotifyPageNow {
-    title: String,
-    artist: String,
-    album: String,
-    art: String,
-    playing: bool,
+    pub(crate) title: String,
+    pub(crate) artist: String,
+    pub(crate) album: String,
+    pub(crate) art: String,
+    pub(crate) playing: bool,
     /// The renderer itself is producing sound. Spotify's web player keeps its
     /// Media Session paused while protected playback runs in WebView2, so the
     /// `playing` flag alone hides the sidebar player during real playback.
     #[serde(default)]
-    audio: bool,
-    position_ms: u32,
-    duration_ms: u32,
+    pub(crate) audio: bool,
+    pub(crate) position_ms: u32,
+    pub(crate) duration_ms: u32,
     /// A button press waiting for the launcher (its `id` runs each press once).
-    command: Option<PageCommand>,
+    pub(crate) command: Option<PageCommand>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
