@@ -11,15 +11,16 @@
 
 #![allow(clashing_extern_declarations)]
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const WINDOW_LABEL: &str = "youtube-pip";
 const PIP_SCRIPT: &str = include_str!("youtube_pip.js");
 
 static IS_OPEN: AtomicBool = AtomicBool::new(false);
+static WINDOW_GEN: AtomicU64 = AtomicU64::new(0);
 /// 0 top-right, 1 bottom-right, 2 bottom-left, 3 top-left.
 static PIP_CORNER: AtomicUsize = AtomicUsize::new(0);
 static PIP_CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
@@ -43,6 +44,10 @@ const WS_EX_NOACTIVATE: isize = 0x0800_0000;
 const WM_NCHITTEST: u32 = 0x0084;
 #[cfg(windows)]
 const HTTRANSPARENT: isize = -1;
+#[cfg(windows)]
+const LWA_ALPHA: u32 = 0x0000_0002;
+#[cfg(windows)]
+const SWP_FRAMECHANGED_NOACTIVATE: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
 
 #[cfg(windows)]
 #[link(name = "user32")]
@@ -50,6 +55,7 @@ extern "system" {
     fn ShowWindow(hwnd: *mut core::ffi::c_void, cmd: i32) -> i32;
     fn GetWindowLongPtrW(hwnd: isize, index: i32) -> isize;
     fn SetWindowLongPtrW(hwnd: isize, index: i32, value: isize) -> isize;
+    fn SetLayeredWindowAttributes(hwnd: isize, key: u32, alpha: u8, flags: u32) -> i32;
     fn CallWindowProcW(prev: isize, hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn DefWindowProcW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn EnumChildWindows(
@@ -90,6 +96,7 @@ pub fn youtube_pip_open(
     video_id: String,
     position_ms: Option<u64>,
 ) -> Result<(), String> {
+    let _ = build_pip_url(&service, &video_id, position_ms)?;
     tauri::async_runtime::spawn(async move {
         if let Err(error) = open_pip(app, service, video_id, position_ms).await {
             eprintln!("[youtube-pip] {error}");
@@ -101,15 +108,12 @@ pub fn youtube_pip_open(
 /// Opens the PiP for the Player page's current video (Player header / overlay button).
 #[tauri::command]
 pub fn youtube_pip_current(app: AppHandle, service: String) -> Result<(), String> {
+    let (video_id, position_ms, service) =
+        crate::youtube_host::media_url_and_position(&app, &service)
+            .ok_or_else(|| "no_media_video".to_string())?;
+    let _ = build_pip_url(&service, &video_id, Some(position_ms))?;
     tauri::async_runtime::spawn(async move {
-        let result = async {
-            let (video_id, position_ms, service) =
-                crate::youtube_host::media_url_and_position(&app, &service)
-                    .ok_or_else(|| "no_media_video".to_string())?;
-            open_pip(app, service, video_id, Some(position_ms)).await
-        }
-        .await;
-        if let Err(error) = result {
+        if let Err(error) = open_pip(app, service, video_id, Some(position_ms)).await {
             eprintln!("[youtube-pip] {error}");
         }
     });
@@ -126,7 +130,7 @@ pub fn youtube_pip_close(app: AppHandle) {
 /// closes the floating PiP window.
 #[tauri::command]
 pub async fn youtube_pip_return(app: AppHandle) -> Result<(), String> {
-    return_from_pip(app).await
+    return_from_pip(app, None).await
 }
 
 /// Moves the PiP window to the next corner clockwise and remembers that corner.
@@ -206,6 +210,7 @@ pub fn close_window(app: &AppHandle) {
     }
     PIP_CLICK_THROUGH.store(false, Ordering::Relaxed);
     IS_OPEN.store(false, Ordering::SeqCst);
+    let close_gen = WINDOW_GEN.load(Ordering::SeqCst);
 
     // Silence audio immediately before the async window destroy runs.
     if let Some(view) = app.get_webview(WINDOW_LABEL) {
@@ -232,9 +237,14 @@ pub fn close_window(app: &AppHandle) {
     }
 
     // `destroy` waits for the event loop; run it off-thread so callers inside
-    // command handlers or navigation callbacks can never deadlock.
+    // command handlers or navigation callbacks can never deadlock. The
+    // generation check stops a stale close from tearing down a freshly reopened
+    // window.
     let handle = app.clone();
     std::thread::spawn(move || {
+        if WINDOW_GEN.load(Ordering::SeqCst) != close_gen || IS_OPEN.load(Ordering::SeqCst) {
+            return;
+        }
         if let Some(window) = handle.get_window(WINDOW_LABEL) {
             let _ = window.destroy();
         }
@@ -248,6 +258,7 @@ async fn open_pip(
     position_ms: Option<u64>,
 ) -> Result<(), String> {
     let url = build_pip_url(&service, &video_id, position_ms)?;
+    WINDOW_GEN.fetch_add(1, Ordering::SeqCst);
 
     // Stop the main Player tab first so opening PiP never doubles audio.
     crate::youtube_host::pause_if_alive(&app, &service);
@@ -341,9 +352,10 @@ fn handle_pip_navigation(app: &AppHandle, target: &url::Url) -> bool {
             cycle_corner(app);
         }
         "/pip-return" => {
+            let hint = parse_pip_return_query(target);
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = return_from_pip(app).await {
+                if let Err(error) = return_from_pip(app, Some(hint)).await {
                     eprintln!("[youtube-pip] {error}");
                 }
             });
@@ -377,7 +389,32 @@ fn handle_pip_navigation(app: &AppHandle, target: &url::Url) -> bool {
     false
 }
 
-async fn return_from_pip(app: AppHandle) -> Result<(), String> {
+type ReturnHint = (Option<String>, Option<String>, Option<u64>);
+
+fn parse_pip_return_query(target: &url::Url) -> ReturnHint {
+    let mut service = None;
+    let mut video_id = None;
+    let mut position_ms = None;
+    for (key, value) in target.query_pairs() {
+        match key.as_ref() {
+            "service" if value == "youtube" || value == "ytmusic" => {
+                service = Some(value.into_owned());
+            }
+            "videoId" if !value.trim().is_empty() => {
+                video_id = Some(value.trim().to_string());
+            }
+            "positionMs" => {
+                if let Ok(ms) = value.parse::<u64>() {
+                    position_ms = Some(ms);
+                }
+            }
+            _ => {}
+        }
+    }
+    (service, video_id, position_ms)
+}
+
+async fn return_from_pip(app: AppHandle, hint: Option<ReturnHint>) -> Result<(), String> {
     let fallback_service = CURRENT_SERVICE
         .lock()
         .map(|slot| slot.clone())
@@ -387,16 +424,32 @@ async fn return_from_pip(app: AppHandle) -> Result<(), String> {
         .map(|slot| slot.clone())
         .unwrap_or_default();
 
-    let (service, video_id, seconds) = app
+    let (page_service, page_video, page_seconds) = app
         .get_webview(WINDOW_LABEL)
         .and_then(|page| page.url().ok())
         .map(|url| parse_pip_return(&url, &fallback_service, &fallback_video))
         .unwrap_or((fallback_service, fallback_video, 0));
 
+    let (service, video_id, seconds) = match hint {
+        Some((h_service, h_video, h_pos_ms)) => (
+            h_service.unwrap_or(page_service),
+            h_video.unwrap_or(page_video),
+            h_pos_ms.map(|ms| ms / 1000).unwrap_or(page_seconds),
+        ),
+        None => (page_service, page_video, page_seconds),
+    };
+
     close_window(&app);
 
     if !video_id.is_empty() {
         crate::youtube_host::resume_media_at(&app, &service, &video_id, seconds).await?;
+        let game_active = crate::overlay::STATE
+            .lock()
+            .map(|state| state.game_hwnd != 0)
+            .unwrap_or(false);
+        if !game_active {
+            let _ = app.emit_to("main", "media-open", service.as_str());
+        }
     }
     Ok(())
 }
@@ -630,15 +683,28 @@ fn corner_position(
 unsafe fn set_pip_click_through_hwnd(hwnd: isize, on: bool) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        // The PiP is opaque; a layered style without per-pixel attributes can
-        // black out the page, so click-through only adds the transparent bits.
+        // Cross-process click-through on Windows requires WS_EX_LAYERED with
+        // WS_EX_TRANSPARENT. Setting LWA_ALPHA = 255 keeps the opaque page
+        // visible instead of blanking it out.
         let next = if on {
-            (ex & !WS_EX_LAYERED) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
+            ex | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
         } else {
             ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED)
         };
         if next != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+            if on {
+                SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+            }
+            SetWindowPos(
+                hwnd as *mut core::ffi::c_void,
+                core::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_FRAMECHANGED_NOACTIVATE,
+            );
         }
         if on {
             let proc = pip_click_proc as *const () as isize;
@@ -693,7 +759,9 @@ unsafe extern "system" fn unmark_pip_child(hwnd: isize, _param: isize) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_pip_url, corner_position, parse_pip_return};
+    use super::{
+        build_pip_url, corner_position, parse_pip_return, parse_pip_return_query, PIP_SCRIPT,
+    };
 
     #[test]
     fn pip_corners_step_clockwise() {
@@ -739,5 +807,33 @@ mod tests {
             parse_pip_return(&plain, "ytmusic", "fallback"),
             ("youtube".to_string(), "onlyQuery".to_string(), 0)
         );
+    }
+
+    #[test]
+    fn pip_return_query_reads_bar_handoff_params() {
+        let url = url::Url::parse(
+            "https://efxlve.local/pip-return?service=youtube&videoId=abc123&positionMs=42900",
+        )
+        .unwrap();
+        assert_eq!(
+            parse_pip_return_query(&url),
+            (Some("youtube".to_string()), Some("abc123".to_string()), Some(42_900))
+        );
+
+        let empty = url::Url::parse("https://efxlve.local/pip-return?service=other&videoId=").unwrap();
+        assert_eq!(parse_pip_return_query(&empty), (None, None, None));
+    }
+
+    #[test]
+    fn pip_script_is_trusted_types_safe_and_sizes_video_container() {
+        for forbidden in ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"] {
+            assert!(
+                !PIP_SCRIPT.contains(forbidden),
+                "youtube_pip.js must not use `{forbidden}` (blocked by YouTube Trusted Types CSP)"
+            );
+        }
+        assert!(PIP_SCRIPT.contains(".html5-video-container"));
+        assert!(PIP_SCRIPT.contains("top: 0 !important"));
+        assert!(PIP_SCRIPT.contains("left: 0 !important"));
     }
 }
