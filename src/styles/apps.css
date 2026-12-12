@@ -78,6 +78,10 @@
   cursor: pointer;
 }
 
+.apps-search-clear[hidden] {
+  display: none;
+}
+
 .apps-search-clear:hover {
   background: var(--surface-3);
   color: var(--text);
@@ -539,6 +543,12 @@
 
 .apps-empty {
   margin-top: 8px;
+}
+
+.apps-empty[hidden],
+.card.app-card[hidden],
+.apps-group[hidden] {
+  display: none;
 }
 
 .apps-empty-actions {
