@@ -9,6 +9,8 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 import {
   configureMusic,
   getOverlayMedia,
+  mediaCardInnerHtml,
+  mediaCardTitleHtml,
   refreshMedia,
   renderMusicTab,
   resetMusicSession,
@@ -213,5 +215,34 @@ describe("overlay web app media", () => {
     expect(
       view.querySelector('[data-ov="ov-source"][data-source="twitch"]')?.classList.contains("active"),
     ).toBe(true);
+  });
+
+  it("renders the Home media card for a live web app", async () => {
+    await refreshMedia();
+    expect(mediaCardTitleHtml()).toContain(t("apps.twitch"));
+    const inner = mediaCardInnerHtml();
+    document.body.insertAdjacentHTML("beforeend", `<div id="home-card">${inner}</div>`);
+    const card = document.getElementById("home-card")!;
+    expect(card.textContent).toContain("Test Stream");
+    expect(card.textContent).toContain(t("apps.twitch"));
+    expect(card.textContent).toContain(t("music.live"));
+    expect(card.querySelector<HTMLButtonElement>('[data-ov="media-prev"]')?.disabled).toBe(true);
+    expect(card.querySelector<HTMLButtonElement>('[data-ov="media-next"]')?.disabled).toBe(true);
+  });
+
+  it("leaves Apple Music's Home track buttons enabled", async () => {
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "web_app_media_snapshot") {
+        return [{ service: "applemusic", now: APPLE_MUSIC }];
+      }
+      if (command === "spotify_playback_status") return { running: false, paired: false };
+      return null;
+    });
+    await refreshMedia();
+    expect(mediaCardTitleHtml()).toContain(t("apps.appleMusic"));
+    document.body.insertAdjacentHTML("beforeend", `<div id="home-card">${mediaCardInnerHtml()}</div>`);
+    const card = document.getElementById("home-card")!;
+    expect(card.querySelector<HTMLButtonElement>('[data-ov="media-prev"]')?.disabled).toBe(false);
+    expect(card.querySelector<HTMLButtonElement>('[data-ov="media-next"]')?.disabled).toBe(false);
   });
 });

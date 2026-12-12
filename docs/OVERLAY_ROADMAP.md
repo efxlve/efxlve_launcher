@@ -345,7 +345,9 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
   WebView2 renderer, drops the scrim/bar/unpinned cards, and the game keeps focus.
   `overlay_set_pinned` tells Rust whether any pinned card is on screen; the hotkey and
   the close button both use it. A dead game window or a service stop tears the ghost
-  down for real.
+  down for real. The generic ghost rule drops every control; the pinned music card
+  keeps only its cover, title and timeline, with the source picker, library and
+  volume/open row hidden.
 - Open work: a field pass on a borderless game and exclusive fullscreen, plus
   multi-monitor setups.
 
@@ -434,7 +436,7 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 |---|---|---|
 | Anti-cheat reactions to an external overlay | Low (no injection) | Per-game opt-out + blocklist; never inject/hook; document the model |
 | Transparent WebView2 + click-through limitation | Solved for the panel | `WS_EX_LAYERED` + `WS_EX_TRANSPARENT` + the `WM_NCHITTEST` subclass + child-window flags, proven by the toast and reused by ghost mode (`overlay/ghost.rs`). The layered bit is set before the first show; toggling it on a visible window can drop per-pixel alpha. |
-| Ghost HUD leaves inert controls visible | Medium | Pinned cards keep their body markup, so a music transport or a filter chip still paints while clicks go to the game. Hide those controls in ghost mode; per-widget ghost opacity is the follow-up. |
+| Ghost HUD leaves inert controls visible | Medium | Pinned cards keep their body markup, so the generic ghost rule hides every button, input and link; the pinned music card additionally drops its source picker, library and volume/open row and keeps the cover, title and timeline. Per-widget ghost opacity is the follow-up. |
 | Crosshair hotkey collides with a game binding | Medium | `Ctrl+Shift+X` is fixed for v1; a configurable combination is on the M10 open list. |
 | Exclusive fullscreen renders no overlay | Medium | Detect and inform; recommend borderless; not a v1 blocker |
 | Focus stealing pauses some games | Medium | v1 takes focus (Game Bar model); per-game note; later explore `WS_EX_NOACTIVATE` + keyboard hook |
