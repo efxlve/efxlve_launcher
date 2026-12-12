@@ -623,43 +623,6 @@ pub(crate) fn parse_ownership_token(payload: &[u8]) -> Option<String> {
     (success && !token.is_empty()).then_some(token)
 }
 
-pub(crate) fn uplay_ticket_request(
-    request_id: u32,
-    uplay_id: u32,
-    ticket: &str,
-    session_id: &str,
-) -> Vec<u8> {
-    let mut body = Vec::new();
-    push_varint_field(&mut body, 1, u64::from(uplay_id));
-    let mut req = Vec::new();
-    push_varint_field(&mut req, 1, u64::from(request_id));
-    push_bytes(&mut req, 14, &body);
-    push_ownership_auth(&mut req, ticket, session_id);
-    let mut upstream = Vec::new();
-    push_bytes(&mut upstream, 1, &req);
-    upstream
-}
-
-pub(crate) fn parse_uplay_ticket(payload: &[u8]) -> Option<String> {
-    let body = service_body(payload, 13);
-    let mut success = false;
-    let mut ticket = String::new();
-    for_each_field(
-        &body,
-        |field, bytes| {
-            if field == 2 {
-                ticket = String::from_utf8_lossy(bytes).to_string();
-            }
-        },
-        |field, value| {
-            if field == 1 {
-                success = value != 0;
-            }
-        },
-    );
-    (success && !ticket.is_empty()).then_some(ticket)
-}
-
 pub(crate) fn download_initialize_request(request_id: u32, ownership_token: &str) -> Vec<u8> {
     let mut init = Vec::new();
     push_string(&mut init, 5, ownership_token);
@@ -1117,19 +1080,6 @@ mod tests {
         assert_eq!(
             parse_ownership_token(&downstream).as_deref(),
             Some("ownership-token")
-        );
-
-        // GetUplayPCTicketRsp is Rsp field 13.
-        let mut ticket = Vec::new();
-        push_bool(&mut ticket, 1, true);
-        push_string(&mut ticket, 2, "uplay-ticket");
-        let mut rsp = Vec::new();
-        push_bytes(&mut rsp, 13, &ticket);
-        let mut downstream = Vec::new();
-        push_bytes(&mut downstream, 1, &rsp);
-        assert_eq!(
-            parse_uplay_ticket(&downstream).as_deref(),
-            Some("uplay-ticket")
         );
     }
 

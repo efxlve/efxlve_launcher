@@ -367,7 +367,6 @@ pub(crate) struct Prepared {
     pub launch_args: String,
     pub install_reg: String,
     pub uplay_id: u32,
-    pub ticket: String,
 }
 
 /// Fetch the product row and its manifest, and keep the download-service
@@ -416,15 +415,6 @@ pub(crate) async fn prepare(
     let manifest = manifest::fetch_manifest(url).await?;
     let exe = resolve_executable(&manifest, &spec.exe);
     let layout = detect_layout(demux, &mut download, product_id, &manifest.files).await;
-    let ticket = if uplay_id != 0 {
-        demux
-            .uplay_ticket(uplay_id)
-            .await
-            .unwrap_or_default()
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
     Ok(Prepared {
         manifest,
         manifest_id,
@@ -436,7 +426,6 @@ pub(crate) async fn prepare(
         launch_args: spec.arguments,
         install_reg,
         uplay_id,
-        ticket,
     })
 }
 
@@ -497,7 +486,6 @@ where
         launch_args,
         install_reg,
         uplay_id,
-        ticket,
     } = prepared;
 
     let total_bytes = manifest.total_bytes();
@@ -792,10 +780,8 @@ where
         working_dir,
         launch_args,
         uplay_id,
-        ticket,
         client_launch,
         manifest: manifest_id,
-        chunk_ids: manifest.chunk_ids.clone(),
     });
     Ok(InstallSummary {
         product_id,

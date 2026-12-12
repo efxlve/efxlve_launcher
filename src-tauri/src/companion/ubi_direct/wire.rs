@@ -372,20 +372,6 @@ impl Demux {
             .ok_or_else(|| format!("no ownership token for product {product_id}"))
     }
 
-    /// The real `uplay_pc` ticket the game's DRM expects, when the account still
-    /// owns the product. A missing ticket is not fatal for offline single-player.
-    pub(crate) async fn uplay_ticket(&mut self, uplay_id: u32) -> Result<Option<String>, String> {
-        let connection_id = self.ownership_connection().await?;
-        self.ownership_initialize(connection_id).await?;
-        let payload = self
-            .service_call(
-                connection_id,
-                &codec::uplay_ticket_request(2, uplay_id, &self.ticket, &self.session_id),
-            )
-            .await?;
-        Ok(codec::parse_uplay_ticket(&payload))
-    }
-
     /// Read the account's earned achievements from `ach_frontend`. This works
     /// for a game the client has not installed, because the service reads the
     /// account, not the local spool.

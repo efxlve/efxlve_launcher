@@ -33,9 +33,6 @@ pub(crate) struct InstalledGame {
     /// The Ubisoft `uplay_id` the client launches the product under.
     #[serde(default)]
     pub uplay_id: u32,
-    /// Last `uplay_pc_ticket` fetched at install time.
-    #[serde(default)]
-    pub ticket: String,
     /// Force this title through the official client even when it imports no
     /// Uplay loader.
     #[serde(default)]
@@ -45,9 +42,6 @@ pub(crate) struct InstalledGame {
     /// written before update checks; the next verify fills it.
     #[serde(default)]
     pub manifest: String,
-    /// Manifest chunk ids recorded for this install.
-    #[serde(default)]
-    pub chunk_ids: Vec<u32>,
 }
 
 fn path() -> PathBuf {
