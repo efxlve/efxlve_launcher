@@ -140,7 +140,7 @@ Full Screen Mode turns the normal pages into a console surface. A controller top
 
 The in-game overlay opens from the launcher header or the tray on every platform, and with Shift+Tab over a game on Windows. It brings performance telemetry with 1% / 0.1% frame-time lows, a frametime graph, temperatures, power, a per-app audio mixer, captures, notes, achievements, the Player (Spotify, YouTube Music and YouTube), Discord and a picture-in-picture guide player. Pinned widgets stay over the game as a click-through HUD when the panel closes.
 
-The Apps shelf keeps Spotify, Apple Music, YouTube Music, YouTube, Twitch, Kick and Discord as separate apps, with Notes and the screenshot gallery alongside them. Pin an app and it stays in the sidebar's icon strip, one click away. Games can be pinned too: pinned games and recently played games share five sidebar slots, so five pins turn the recent list off. YouTube Music and YouTube run the normal web pages inside the launcher, so they play signed out and keep playing in the background while the launcher stays minimized. Apple Music, Twitch and Kick use the same embedded-page model, keep their own Reload and Open in browser controls, and reopen the channel, album or stream you left the next time you visit; the sidebar mini player follows whichever of the six sources is playing.
+The Apps shelf keeps Spotify, Apple Music, YouTube Music, YouTube, Twitch, Kick, Netflix, Prime Video, Disney+, SoundCloud, WhatsApp, X, Reddit, GeForce NOW and Discord as separate apps, with user-added web apps, Notes and the screenshot gallery alongside them. Pin an app and it stays in the sidebar's icon strip, one click away. Games can be pinned too: pinned games and recently played games share five sidebar slots, so five pins turn the recent list off. YouTube Music and YouTube run the normal web pages inside the launcher, so they play signed out and keep playing in the background while the launcher stays minimized. Apple Music, Twitch and Kick use the same embedded-page model, keep their own Reload and Open in browser controls, and reopen the channel, album or stream you left the next time you visit; the sidebar mini player follows whichever embedded source is playing.
 
 Native Windows surfaces — screen capture, clips, the FPS/HUD layer, the controller bridge and taskbar badges — are Windows-only. The gallery still reads existing screenshots on Linux and macOS.
 
@@ -193,7 +193,7 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 | Steam | Yes | Through Steam | Through Steam | Yes | Yes | Yes | Through Steam |
 | Xbox | Yes | Through Xbox | Through Xbox | Yes | Yes | Yes | Through Xbox |
 | EA | Yes | Through EA App / experimental direct | Through EA App / experimental direct | Yes | Yes | Yes | Through EA App |
-| Ubisoft | Yes | Through Ubisoft Connect / experimental direct | Through Ubisoft Connect / experimental direct | Yes | Yes | Yes | Through Ubisoft |
+| Ubisoft | Yes | Launcher or Ubisoft Connect (experimental) | Through Ubisoft Connect | Yes | Yes | Yes | Through Ubisoft |
 | Battle.net | Yes | Through Battle.net | Through Battle.net | Yes | No feed | Local | Through Battle.net |
 | Riot | Yes | Through Riot Client | Through Riot Client | No | No feed | Local | Through Riot |
 
@@ -205,7 +205,7 @@ Epic and GOG cloud saves are managed directly in the launcher; no store client i
 
 `Launch` says `Through …` when the launcher hands the game to that store's client; `Yes` means the launcher starts the game itself.
 
-The EA and Ubisoft direct modes are experimental and off by default. Online play, anti-cheat and store cloud saves still require the official client.
+The Ubisoft direct install is experimental and off by default. It downloads and verifies the game files from Ubisoft's CDN, then hands the launch to Ubisoft Connect: that client answers the Uplay loader inside the game, and it owns the licence check, online play and cloud saves. A title that ships without a loader starts directly.
 
 ---
 

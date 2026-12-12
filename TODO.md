@@ -223,7 +223,7 @@ browser reopens at full size. Then test the per-tab button on a second tab.
 ## YouTube PiP field pass
 
 The Player header's PiP button opens the floating YouTube / YouTube Music window
-(`src-tauri/src/youtube_pip.rs`, `src-tauri/src/youtube_pip.js`). Validate: the
+(`src-tauri/src/youtube_pip/`, `src-tauri/src/youtube_pip.js`). Validate: the
 video (or album art) fills the frame instead of staying black, the injected bar
 drags and snaps corners, Return restores the video at the same second, and
 Close/Escape tear the window down. Press Ctrl+Shift+P to make the page
@@ -232,95 +232,49 @@ must restore the mouse so Close works again.
 
 ## Ubisoft direct install
 
-`src-tauri/src/companion/ubi_direct/` now owns the Demux ownership/manifest
-query, the CDN download with resume/reconnect, per-slice verify/repair, the MIT
-Uplay R1/R2 shim and the direct launch. Rayman Origins (R1 x86) and
-Anno 1404 History Edition (R1 x64, adopted from a client install) both launch
-without the Connect process; Rayman's verify pass reports 201/201 files clean.
-The install dialog follows the **Settings > Integrations** switch. The library
-is built from the PC entitlement list; a store claim the client cannot install
-is not imported as an owned game. Assassin's Creed Chronicles China
-installs (3.6 GB) but crashes at startup with both tested R1 shims
-(0xc0000005); PCGamingWiki lists it as requiring Ubisoft Connect DRM, so it
-stays on the client. Open work:
+`src-tauri/src/companion/ubi_direct/` owns the Demux ownership/manifest query,
+the CDN download with resume/reconnect, per-slice verify/repair, the install
+record, adopt/move/release and the launch. The launcher installs its own copy
+from Ubisoft's CDN and never supplies a loader. A title that imports a Uplay
+loader (`uplay_r1_loader*`, `upc_r2_loader*`, `ubiorbitapi_r2_loader*`) is
+started by Ubisoft Connect, which answers that loader and owns the licence
+check. A title that imports no loader starts directly, so the client stays
+closed for it. Anti-cheat and Connect-only DRM titles always go to the client:
+BattlEye, Denuvo and their licences are not bypassed.
 
-- R2 (`upc_r2_loader`) is implemented and unit-tested. A live loader check on
-  the installed Rainbow Six Siege found `upc_r2_loader64.dll`, so R2 detection
-  is validated on a real target. Siege is an online/BattlEye title, so direct
-  launch stays refused and the client is required. A live manifest inventory
-  found `uplay_r1_loader*` in the installed single-player candidates (Far Cry
-  3/4, Watch Dogs 1/2, AC Unity, AC China/India/Russia, Splinter Cell, The Crew
-  2, Rayman). Ghost Recon Future Soldier also imports
-  `ubiorbitapi_r2_loader.dll`; For Honor and Rainbow Six Siege are the online R2
-  titles. The online ones are not used for shim launch validation.
-- The install button follows one **Settings > Integrations** switch instead of a
-  per-game direct/client chooser. The direct dialog shows the compressed
-  download and disk sizes, the default base is `<home>/Games/Ubisoft`, and
-  Settings > Downloads can change that base. Anti-cheat titles are handed to
-  Ubisoft Connect before a useless download.
+- The install dialog follows one **Settings > Integrations** switch. It shows the
+  compressed download and disk sizes, the default base is
+  `<home>/Games/Ubisoft`, and Settings > Downloads can change that base.
 - An existing Connect install can be adopted from Manage without moving or
   re-downloading it, moved to a library folder (the record and both registry
   families are updated), and released back with its official loaders restored.
   Adoption falls back to the local `uplay_install.manifest`/`state` when the
-  session is offline, so a signed-out user can still leave the client. A
-  successful online install or adopt also writes `efxlve_install.json` beside
-  the game; re-adopt and verify can then run entirely offline. Anno
-  1404 History Edition was adopted, moved to `C:\Users\Efe\Games\Ubisoft`, and
-  launched directly with no Connect process. Online titles (R6, For Honor)
-  still need the client if they are played again.
+  session is offline. A successful online install or adopt also writes
+  `efxlve_install.json` beside the game, so re-adopt and verify run offline.
+- A launch writes Connect's own install-state keys and the game's install-path
+  registry value first, so the client finds the folder before it starts the game.
+  `uplay://launch/<uplay|product id>/0` is the only launch path for a loader
+  title.
 - A CDN edge that drops a slice body no longer aborts a multi-gigabyte install:
   the installer re-signs the remaining slice window and continues, and a run
   aborts only after repeated failures at the same point.
 - Update checking compares the recorded CDN manifest id with the manifest
-  ownership reports now, and Manage offers Check for updates. Applying an
-  update or repair stages modified files as `.efxlve-old`, copies intact 1 MiB
-  slices locally, and downloads only changed or missing slices from the CDN. A
-  launch also checks in the background once the game is already starting and
-  raises a toast when a newer manifest exists.
-- The R1 shim records unlocks in `upc.json` and preserves earned IDs across
-  launches. When no achievement schema is cached locally in Ubisoft Connect or
-  `<app_data>/ubi-achievements`, a signed-in ownership response supplies the
-  product configuration's `achievements:` spec and `ubi_achievements` downloads
-  the archive from `https://static3.cdn.ubi.com/orbit/uplay_launcher_3_0/assets/<spec>`
-  into `<app_data>/ubi-achievements`. This also runs before a game is installed:
-  Watch Dogs 2 resolves its owned base product and shows 56 locked achievements
-  from the downloaded archive. A title the account only has as a store claim is
-  not imported into the library at all. If an older cache still carries one,
-  the drawer keeps an explicit "open it once in Ubisoft Connect" state instead
-  of claiming the game has no achievements. Earned timestamps come from the
-  local spool first; when it has no record,
-  `ach_frontend` answers the account's own progress over Demux, so a game
-  played on another PC still shows its unlocked achievements. Without a
-  session, `upc.json` still seeds
-  fallback slots (`1..=64`) and only surfaces unlocked fallback entries until a
-  named schema archive is available.
-- Ubisoft saves are local folders. `companion/ubi_direct/saves.rs` resolves the
-  shim, Connect and user profile layouts (`Documents`, `Saved Games`,
-  `%APPDATA%\Ubisoft`, `%LOCALAPPDATA%\Ubisoft`, `%PUBLIC%\Documents`, including
-  edition-suffixed store titles) for the existing cloud providers; the
-  scan folds punctuation and accepts the short store spelling
-  (`Watch_Dogs 2`, `Rainbow Six - Siege`). The first direct launch imports
-  classic Connect slots (`548` header) into `Saves/<uplay|product id>`, never
-  overwriting a direct save; newer Connect slots (`36` header) use a different
-  payload and stay with the client. Manage also offers **Import Connect saves**
-  for a direct install, so the copy can run before the first launch, and
-  **Ubisoft Connect Cloud** reads the slot filenames from
-  `/v1/profiles/<id>/entities?name=upcCloudSaveUplayId_<uplay id>` and asks
-  `cloudsave_service` for each filename (`1`, `3`, ...), writing the signed S3
-  object into the client's `<account>/<uplay id>` folder without overwriting a
-  local slot; classic slots are then copied into a direct install. A live
-  Rainbow Six Siege download returned `1.save` (86,051 bytes), `3.save`
-  (29,492) and `4.save` (73,868), all with the 36-byte header the client uses.
-  The bundled Ludusavi index now resolves save folders for titles outside those
-  layouts; an explicit custom path still wins.
-- Online/anti-cheat titles (R6/BattlEye) and Connect-only DRM titles stay on the
-  client. This is closed by design: BattlEye, Denuvo and their licenses are not
-  bypassed. Direct adopt and launch both check the title and install folder
-  before the shim is deployed and refuse the title with a clear message.
-- Orbit R2 (`ubiorbitapi_r2_loader`) titles need the Connect client. This is
-  also closed by design: no compatible open-source R2 loader exists, so the
-  launcher will not substitute one. The remaining Ubisoft verification is a
-  live cloud-save download, which needs a signed-in account.
+  ownership reports; Manage offers Check for updates. Applying an update or
+  repair stages modified files as `.efxlve-old`, copies intact 1 MiB slices
+  locally and downloads only changed or missing slices. A launch also checks in
+  the background once the game is already starting and raises a toast when a
+  newer manifest exists.
+- Achievement schemas come from the product configuration's `achievements:` spec
+  and `https://static3.cdn.ubi.com/orbit/uplay_launcher_3_0/assets/<spec>`;
+  earned progress reads the local spool first and, when the game was played on
+  another PC, the account's own progress over Demux. A store claim the client
+  cannot install is not imported as an owned game.
+- Ubisoft saves are local folders; the resolver's order is in
+  `docs/CLOUD_SAVES.md`. Manage offers **Import Connect saves** for a launcher
+  install, and **Ubisoft Connect Cloud** writes a signed slot into the client's
+  `<account>/<uplay id>` folder without overwriting a local one.
+- Open: a live cloud-save download round trip on a signed-in account, and hiding
+  the Connect window while the launcher hands it a launch.
 
 ## Web apps field pass
 
@@ -330,13 +284,20 @@ stays on the client. Open work:
 - Twitch and Kick: sign in, open a channel, let chat and the player run, then
   leave the page and return. Confirm the page is parked while audio continues
   and that the session survives. Kick may ask for its bot challenge once.
-- Mini player and Settings: start a track or stream in each of the three pages
-  and confirm the sidebar card shows its title/art, its transport works, the
-  other source pauses and Discord presence follows (the URL-fragment bridge).
-  Switching an app off in Settings closes its page and removes its tile and pin.
+- Promoted apps: open Netflix, Prime Video, Disney+, SoundCloud, WhatsApp, X,
+  Reddit and GeForce NOW, sign in where required, and confirm the page paints,
+  the header controls work and the app survives a leave/return cycle.
+- Mini player and Settings: start a track or stream in each app and confirm the
+  sidebar card shows its title/art, its transport works, the other source pauses
+  and Discord presence follows (the URL-fragment bridge). Switching an app off
+  in Settings closes its page and removes its tile and pin.
 - Overlay Player tab: with a web app playing, open Shift+Tab and confirm the
   card shows its title/art, play/pause, seek and volume reach the page, the
   Twitch/Kick skip buttons stay disabled, and Open Player raises the app page.
+- PiP across services: open YouTube, YouTube Music, Twitch, Kick, Apple Music
+  and a Netflix/Prime/Disney watch page in PiP; confirm a browse page is refused
+  with the clear "no video" message, Return lands on the same page/second, and
+  click-through/unlock works on a second monitor and at 125/150% DPI.
 - Last-page restore: leave a Twitch channel and an Apple Music album, restart
   the launcher, and confirm each app reopens the same page. A sign-in or
   external URL in storage must fall back to the app's home page. Stop the page
