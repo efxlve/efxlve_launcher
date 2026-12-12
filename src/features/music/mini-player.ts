@@ -291,7 +291,7 @@ export function initMiniPlayer(): void {
   if (prev) prev.innerHTML = icon("skip-back", 16);
   if (toggle) toggle.innerHTML = icon("play", 16);
   if (next) next.innerHTML = icon("skip-forward", 16);
-  if (pip) pip.innerHTML = icon("monitor", 14);
+  if (pip) pip.innerHTML = icon("monitor", 13);
 
   document.addEventListener("click", (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mini]")?.dataset.mini;

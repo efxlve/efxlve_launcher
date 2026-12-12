@@ -332,17 +332,13 @@ body.sb-resizing iframe {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
   gap: 4px;
-  /* Four wide rows (five in the rail). A full strip scrolls instead of pushing
-     the games block and the mini player out of the window. */
+  /* Up to 10 pinned apps (two 5-wide rows). Scroll fallback only kicks in if
+     narrowed below five columns. */
   max-height: 188px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
-}
-html.sb-narrow .sb-pinned {
-  /* Five 40px rail tiles. */
-  max-height: 216px;
 }
 .sb-pinned::-webkit-scrollbar {
   width: 4px;
@@ -358,9 +354,6 @@ html.sb-narrow .sb-pinned {
 @media (max-height: 760px) {
   .sb-pinned {
     max-height: 140px;
-  }
-  html.sb-narrow .sb-pinned {
-    max-height: 128px;
   }
 }
 .sb-app {
@@ -441,18 +434,54 @@ html.sb-narrow .sb-pinned {
   height: 12px;
 }
 html.sb-narrow .sb-pinned-block {
-  padding: 10px 8px 2px;
+  margin-top: 10px;
+  padding: 8px 6px 2px;
 }
 html.sb-narrow .sb-pinned-label {
   display: none;
 }
 html.sb-narrow .sb-pinned {
-  grid-template-columns: 1fr;
+  /* Compact 2x5 micro-grid fits all 10 pinned apps with no scrollbar. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  max-height: none;
+  overflow-y: visible;
+  scrollbar-width: none;
+}
+html.sb-narrow .sb-pinned::-webkit-scrollbar {
+  display: none;
 }
 html.sb-narrow .sb-app {
-  height: 40px;
+  height: 28px;
   aspect-ratio: auto;
   max-height: none;
+  border-radius: var(--r-xs);
+}
+html.sb-narrow .sb-app svg {
+  width: 15px;
+  height: 15px;
+}
+html.sb-narrow .sb-app-dot {
+  left: 2px;
+  bottom: 2px;
+  width: 5px;
+  height: 5px;
+}
+html.sb-narrow .sb-app .sb-count {
+  top: 1px;
+  right: 1px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 2px;
+  font-size: 8px;
+}
+html.sb-narrow .sb-app .sb-call-icon {
+  right: 1px;
+  bottom: 1px;
+}
+html.sb-narrow .sb-app .sb-call-icon svg {
+  width: 10px;
+  height: 10px;
 }
 
 /* Pinned and recent games share five rows. The block is the flexible part of
@@ -588,6 +617,8 @@ html.sb-narrow .sb-app {
   height: 13px;
 }
 html.sb-narrow .sb-games {
+  margin-top: 10px;
+  padding-top: 8px;
   scrollbar-width: none;
 }
 html.sb-narrow .sb-games::-webkit-scrollbar {
@@ -603,18 +634,7 @@ html.sb-narrow .sb-game-title {
   transition: opacity 120ms ease, transform 120ms ease;
 }
 html.sb-narrow .sb-game-pin {
-  position: absolute;
-  right: 2px;
-  top: 50%;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  flex: none;
-  transform: translateY(-50%);
-}
-html.sb-narrow .sb-game-pin svg {
-  width: 11px;
-  height: 11px;
+  display: none;
 }
 
 /* Sidebar mini player (above the collapse button) */
@@ -623,6 +643,7 @@ html.sb-narrow .sb-game-pin svg {
   min-height: 0;
 }
 .sb-mini {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -646,10 +667,18 @@ html.sb-narrow .sb-game-pin svg {
   }
 }
 
+.sb-mini-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
 .sb-mini-top {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
   min-width: 0;
   padding: 2px;
   margin: -2px;
@@ -842,6 +871,20 @@ html.sb-narrow .sb-game-pin svg {
   color: var(--accent);
 }
 
+.sb-mini-btn.sb-mini-pip {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin: -2px -2px 0 0;
+  border-radius: var(--r-xs);
+  color: var(--text-3);
+}
+
+.sb-mini-btn.sb-mini-pip:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
 .sb-mini-btn.sb-mini-pip.active {
   background: var(--accent-tint);
   color: var(--accent);
@@ -865,13 +908,21 @@ html.sb-narrow .sb-game-pin svg {
   transform: scale(1.05);
 }
 
-/* Collapsed rail: cover + transport only, stacked. */
+/* Collapsed rail: cover + single play/pause toggle so games and the expand
+   button keep their room. */
 html.sb-narrow .sb-mini {
-  margin: 10px 6px 4px;
-  padding: 8px 0 6px;
+  margin: 8px 12px 4px;
+  padding: 5px 0 6px;
+  gap: 6px;
+  align-items: center;
+}
+
+html.sb-narrow .sb-mini-head {
+  justify-content: center;
 }
 
 html.sb-narrow .sb-mini-top {
+  flex: 0 0 auto;
   justify-content: center;
   margin: 0;
   padding: 0;
@@ -879,18 +930,25 @@ html.sb-narrow .sb-mini-top {
 
 html.sb-narrow .sb-mini-text,
 html.sb-narrow .sb-mini-progress,
-html.sb-narrow .sb-mini-times {
+html.sb-narrow .sb-mini-times,
+html.sb-narrow .sb-mini-btn.sb-mini-pip,
+html.sb-narrow .sb-mini-btn[data-mini="prev"],
+html.sb-narrow .sb-mini-btn[data-mini="next"] {
   display: none;
 }
 
 html.sb-narrow .sb-mini-art {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
 }
 
 html.sb-narrow .sb-mini-controls {
-  flex-direction: column;
-  gap: 4px;
+  padding-top: 0;
+}
+
+html.sb-narrow .sb-mini-play {
+  width: 32px;
+  height: 32px;
 }
 
 .sb-toggle {
