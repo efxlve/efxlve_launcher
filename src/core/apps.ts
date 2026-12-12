@@ -79,6 +79,21 @@ export function isAnyWebAppId(id: string | null | undefined): id is AnyWebAppId 
   return isWebAppId(id) || isCustomWebAppId(id);
 }
 
+const PIP_CAPABLE_BUILTINS: ReadonlySet<string> = new Set<string>([
+  "youtube",
+  "twitch",
+  "kick",
+  "netflix",
+  "primevideo",
+  "disneyplus",
+]);
+
+/** True when the app is a video/streaming destination that supports floating PiP. */
+export function isPipCapableApp(id: string | null | undefined): boolean {
+  if (!id) return false;
+  return PIP_CAPABLE_BUILTINS.has(id) || isCustomWebAppId(id);
+}
+
 /** Every destination that can sit on the shelf. The id is the view name. */
 export type AppId =
   | MediaSource

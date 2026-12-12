@@ -6,6 +6,7 @@
  * `configureYtLibrary`; never imports `overlay-music.ts`.
  */
 
+import { isPipCapableApp } from "../../core/apps";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
@@ -301,6 +302,7 @@ function ytRowHtml(item: YouTubeMediaItem): string {
         15,
       )}</span>`;
   if (playable) {
+    const canPip = isPipCapableApp(ytService);
     return `<div class="ov-sp-row ov-yt-playable-row">
       <button type="button" class="ov-yt-row-main" data-ov="yt-play" data-video="${esc(
         item.videoId || "",
@@ -311,9 +313,9 @@ function ytRowHtml(item: YouTubeMediaItem): string {
           <span class="ov-sp-row-sub">${esc(subtitle)}</span>
         </span>
       </button>
-      <button type="button" class="icon-btn small ov-sp-row-pip" data-ov="yt-pip" data-video="${esc(
+      ${canPip ? `<button type="button" class="icon-btn small ov-sp-row-pip" data-ov="yt-pip" data-video="${esc(
         item.videoId || "",
-      )}" data-list="${esc(listId)}" title="${esc(t("overlay.watchInPip"))}">${icon("monitor", 12)}</button>
+      )}" data-list="${esc(listId)}" title="${esc(t("overlay.watchInPip"))}">${icon("monitor", 12)}</button>` : ""}
       <button type="button" class="icon-btn small ov-sp-row-arrow" data-ov="yt-play" data-video="${esc(
         item.videoId || "",
       )}" data-list="${esc(listId)}" title="${esc(t("music.playPause"))}">${icon("play", 13)}</button>
@@ -439,10 +441,10 @@ export async function playYtMedia(videoId: string, playlistId: string | null): P
   window.setTimeout(() => void deps?.refreshMedia(), 1000);
 }
 
-/** Opens a YouTube / YouTube Music search or library video directly in PiP. */
+/** Opens a YouTube search or library video directly in PiP. */
 export async function openYtRowPip(videoId: string, playlistId: string | null): Promise<void> {
   const service = ytService;
-  if (!service || !videoId) return;
+  if (!service || !videoId || !isPipCapableApp(service)) return;
   if (playlistId) {
     const base =
       service === "ytmusic"

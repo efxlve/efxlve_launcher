@@ -81,8 +81,8 @@ function paintHeaderActions(): void {
   host.innerHTML =
     `<button type="button" class="btn ghost small" data-act="open-external-url" data-url="${DISCORD_INVITE_URL}" title="${esc(t("settings.discordJoin"))}">${icon("discord", 14)} <span class="webapp-action-label">${esc(t("settings.discordJoin"))}</span></button>` +
     `<button type="button" class="btn ghost small" data-view="settings" data-settings-section="social" title="${esc(t("overlay.tabSettings"))}">${icon("settings", 14)} <span class="webapp-action-label">${esc(t("overlay.tabSettings"))}</span></button>` +
-    `<button type="button" class="btn ghost small" data-discord-act="reload" title="${esc(t("discord.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("discord.reload"))}</span></button>` +
-    `<button type="button" class="btn ghost small" data-discord-act="unload" title="${esc(t("apps.unloadTab"))}">${icon("x", 14)} <span class="webapp-action-label">${esc(t("apps.unloadTabShort"))}</span></button>`;
+    `<button type="button" class="btn ghost small icon-only" data-discord-act="reload" title="${esc(t("discord.reload"))}" aria-label="${esc(t("discord.reload"))}">${icon("refresh", 14)}</button>` +
+    `<button type="button" class="btn ghost small icon-only" data-discord-act="unload" title="${esc(t("apps.unloadTab"))}" aria-label="${esc(t("apps.unloadTab"))}">${icon("x", 14)}</button>`;
   host.classList.add("has-actions");
 }
 

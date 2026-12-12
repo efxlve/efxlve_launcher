@@ -142,6 +142,7 @@ describe("overlay web app media", () => {
     expect(view.querySelector<HTMLButtonElement>('[data-ov="media-prev"]')?.disabled).toBe(false);
     expect(view.querySelector<HTMLButtonElement>('[data-ov="media-next"]')?.disabled).toBe(false);
     expect(view.querySelector('[data-ov="media-like"]')).toBeNull();
+    expect(view.querySelector('[data-ov="media-pip"]')).toBeNull();
   });
 
   it("routes play, seek and volume to the page bridge", async () => {

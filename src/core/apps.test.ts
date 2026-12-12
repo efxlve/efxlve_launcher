@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { APPS, appAvailable, appFor, isAppPinned, isWebAppId, MAX_PINNED_APPS, pinnedApps, reorderPinnedApps, toggleAppPin } from "./apps";
+import {
+  APPS,
+  appAvailable,
+  appFor,
+  isAppPinned,
+  isPipCapableApp,
+  isWebAppId,
+  MAX_PINNED_APPS,
+  pinnedApps,
+  reorderPinnedApps,
+  toggleAppPin,
+} from "./apps";
 import {
   PINNED_APPS_KEY,
   SHOW_APPLE_MUSIC_KEY,
@@ -50,6 +61,29 @@ describe("app shelf", () => {
     expect(isWebAppId("spotify")).toBe(false);
     expect(isWebAppId("youtube")).toBe(false);
     expect(isWebAppId(null)).toBe(false);
+  });
+
+  it("enables PiP only for video, streaming and custom web apps", () => {
+    for (const id of ["youtube", "twitch", "kick", "netflix", "primevideo", "disneyplus", "custom:demo"]) {
+      expect(isPipCapableApp(id)).toBe(true);
+    }
+    for (const id of [
+      "spotify",
+      "ytmusic",
+      "applemusic",
+      "soundcloud",
+      "discord",
+      "whatsapp",
+      "x",
+      "reddit",
+      "geforcenow",
+      "notes",
+      "screenshots",
+      null,
+      undefined,
+    ]) {
+      expect(isPipCapableApp(id)).toBe(false);
+    }
   });
 
   it("repairs the stored pin list", () => {

@@ -15,6 +15,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { isPipCapableApp } from "../../core/apps";
 import { childBounds } from "../../core/child-bounds";
 import { isTauri } from "../../core/constants";
 import { viewEl } from "../../core/dom";
@@ -194,13 +195,17 @@ function paintHeaderActions(): void {
   }
   const source = activeMediaSource();
   const browserBtn = `<button type="button" class="btn ghost small" data-music="player-browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>`;
-  const unloadBtn = `<button type="button" class="btn ghost small" data-music="player-unload" title="${esc(t("apps.unloadTab"))}">${icon("x", 14)} <span class="webapp-action-label">${esc(t("apps.unloadTabShort"))}</span></button>`;
+  const reloadBtn = `<button type="button" class="btn ghost small icon-only" data-music="player-reload" title="${esc(t("music.reload"))}" aria-label="${esc(t("music.reload"))}">${icon("refresh", 14)}</button>`;
+  const unloadBtn = `<button type="button" class="btn ghost small icon-only" data-music="player-unload" title="${esc(t("apps.unloadTab"))}" aria-label="${esc(t("apps.unloadTab"))}">${icon("x", 14)}</button>`;
   if (source !== "spotify") {
+    const pipBtn = isPipCapableApp(source)
+      ? `<button type="button" class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>`
+      : "";
     host.innerHTML =
-      `<button type="button" class="btn ghost small" data-music="player-back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>` +
-      `<button type="button" class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>` +
-      `<button type="button" class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("music.reload"))}</span></button>` +
+      `<button type="button" class="btn ghost small icon-only" data-music="player-back" title="${esc(t("music.back"))}" aria-label="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>` +
+      pipBtn +
       browserBtn +
+      reloadBtn +
       unloadBtn;
     host.classList.add("has-actions");
     host.dataset.ready = "1";
@@ -212,7 +217,7 @@ function paintHeaderActions(): void {
   const startBtn = playback.paired && !playback.running
     ? `<button type="button" class="btn ghost small" data-music="player-start">${icon("play", 14)} <span class="webapp-action-label">${esc(t("music.startEngine"))}</span></button>`
     : "";
-  host.innerHTML = pairBtn + startBtn + browserBtn + unloadBtn;
+  host.innerHTML = pairBtn + startBtn + browserBtn + reloadBtn + unloadBtn;
   host.classList.add("has-actions");
   host.dataset.ready = "1";
 }
@@ -455,7 +460,7 @@ document.addEventListener("click", (event) => {
   }
   if (action === "player-pip") {
     const source = activeMediaSource();
-    if (source !== "spotify") {
+    if (isPipCapableApp(source)) {
       void youtubePipCurrent(source as MediaService).catch((error) => {
         toast(localizePipError(error), "err");
       });

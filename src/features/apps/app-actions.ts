@@ -9,6 +9,7 @@ import {
   appFor,
   appLabel,
   isAnyWebAppId,
+  isPipCapableApp as isCorePipCapableApp,
   type AppId,
 } from "../../core/apps";
 import { APP_IDLE_DISCARD_KEY, isTauri } from "../../core/constants";
@@ -88,8 +89,7 @@ export function syncAppIdleDiscardOnBoot(): void {
 
 /** True when the app supports the floating always-on-top Picture-in-Picture window. */
 export function isPipCapableApp(id: AppId): id is PipService {
-  if (id === "whatsapp" || id === "geforcenow") return false;
-  return id === "youtube" || id === "ytmusic" || isAnyWebAppId(id);
+  return isCorePipCapableApp(id);
 }
 
 /** True when the app owns an embedded child webview that can be unloaded to free RAM. */
@@ -140,10 +140,7 @@ export async function openAppInPip(id: AppId): Promise<void> {
     await youtubePipCurrent(id);
   } catch (error) {
     const msg = String(error);
-    if (
-      (id === "applemusic" || id === "soundcloud" || isCustomWebAppId(id)) &&
-      !msg.includes("blockedAntiCheat")
-    ) {
+    if (isCustomWebAppId(id) && !msg.includes("blockedAntiCheat")) {
       const fallback = (isAnyWebAppId(id) ? savedWebAppUrl(id) : null) || (await appBrowserUrl(id));
       if (fallback) {
         try {

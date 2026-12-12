@@ -11,7 +11,7 @@ body.web-app-page #view {
 
 /* The header keeps consistent app actions; a compact window drops their labels
    so the title and palette button still fit across all embedded apps. */
-html.win-compact :is([data-webapp], [data-music], [data-discord-act], #page-header-actions .btn) {
+html.win-compact :is([data-webapp], [data-music], [data-discord-act], #page-header-actions .btn):not(.icon-only) {
   padding: 0 9px;
 }
 html.win-compact :is([data-webapp], [data-music], [data-discord-act], #page-header-actions .btn) .webapp-action-label {

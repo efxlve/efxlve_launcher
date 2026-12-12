@@ -8,7 +8,7 @@
  * corner PiP without leaving the game.
  */
 
-import { isWebAppId, type AnyWebAppId, type WebAppId } from "../../core/apps";
+import { isPipCapableApp, isWebAppId, type AnyWebAppId, type WebAppId } from "../../core/apps";
 import { customWebAppById, isCustomWebAppId } from "../../core/custom-web-apps";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
@@ -320,7 +320,7 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
 
   if (service !== "applemusic" && service !== "twitch" && service !== "kick") {
     const pipTarget = lastUrl || home;
-    const canPip = service !== "whatsapp" && service !== "geforcenow";
+    const canPip = isPipCapableApp(service);
     return `<div class="ov-sp-library ov-webapp-pane">
       <div class="ov-empty-block">
         <div class="ov-empty-icon">${icon(iconName, 28)}</div>
@@ -328,7 +328,7 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
         <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
         <div class="ov-webapp-pane-actions">
           ${canPip && pipTarget ? `<button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="${esc(service)}" data-url="${esc(pipTarget)}">${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span></button>` : ""}
-          <button type="button" class="btn ghost small" data-ov="sp-open">
+          <button type="button" class="btn ${canPip && pipTarget ? "ghost" : "primary"} small" data-ov="sp-open">
             ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
           </button>
         </div>
@@ -337,7 +337,6 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
   }
 
   if (service === "applemusic") {
-    const pipTarget = lastUrl || DEFAULT_HOME.applemusic;
     const queue = (browseCache.get("applemusic")?.items ?? []).filter((it) => it.kind === "track");
     const queueHtml = queue.length
       ? `<div class="ov-sp-panes">
@@ -361,9 +360,6 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
           </div>
         </div>
         <div class="ov-webapp-footer">
-          <button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="applemusic" data-url="${esc(pipTarget)}">
-            ${icon("monitor", 12)} <span>${esc(t("music.pip"))}</span>
-          </button>
           <button type="button" class="btn ghost small" data-ov="sp-open">
             ${icon("external", 12)} <span>${esc(t("overlay.openPlayer"))}</span>
           </button>
@@ -373,10 +369,7 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
           <div class="ov-empty-title">${esc(label)}</div>
           <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
           <div class="ov-webapp-pane-actions">
-            <button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="applemusic" data-url="${esc(pipTarget)}">
-              ${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span>
-            </button>
-            <button type="button" class="btn ghost small" data-ov="sp-open">
+            <button type="button" class="btn primary small" data-ov="sp-open">
               ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
             </button>
           </div>

@@ -579,7 +579,7 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
 /** Opens or returns PiP for the active sidebar card (all 5 non-Spotify sources). */
 async function toggleCardPip(): Promise<void> {
   const shown = card;
-  if (!shown || shown.source === "spotify") return;
+  if (!shown || !isPipCapableApp(shown.source)) return;
   const service = shown.source as PipService;
   if (pipState?.open && pipState.service === service) {
     await youtubePipReturn().catch(() => undefined);

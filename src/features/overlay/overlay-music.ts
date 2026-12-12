@@ -10,7 +10,13 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isAnyWebAppId, isWebAppId, OVERLAY_MEDIA_WEB_APPS, type AnyWebAppId } from "../../core/apps";
+import {
+  isAnyWebAppId,
+  isPipCapableApp,
+  isWebAppId,
+  OVERLAY_MEDIA_WEB_APPS,
+  type AnyWebAppId,
+} from "../../core/apps";
 import { customWebAppById, isCustomWebAppId, loadCustomWebApps } from "../../core/custom-web-apps";
 import { icon, type IconName } from "../../core/icons";
 import {
@@ -744,7 +750,7 @@ export function mediaCardInnerHtml(): string {
     const state = m.isAd ? t("music.ad") : m.isLive ? t("music.live") : "";
     const skipping = m.source !== "spotify" && m.isAd && m.canSkipAd;
     const canSkip = canSkipTracks(m.source);
-    const canPip = m.source !== "spotify";
+    const canPip = isPipCapableApp(m.source);
     const pipActive = Boolean(canPip && pipState?.open && pipState.service === m.source);
     return `
       <div class="ov-media-top">
@@ -1016,7 +1022,7 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
   const skipping = m.source !== "spotify" && m.isAd && m.canSkipAd;
   const canSkip = canSkipTracks(m.source);
   const embedded = isAnyWebAppId(m.source);
-  const canPip = m.source !== "spotify" && m.source !== "whatsapp" && m.source !== "geforcenow";
+  const canPip = isPipCapableApp(m.source);
   const pipActive = Boolean(canPip && pipState?.open && pipState.service === m.source);
   const canRate =
     !m.isLive &&
@@ -1426,10 +1432,10 @@ export async function likeOverlayMedia(): Promise<void> {
   await mediaPageControl(m.source as MediaService, "like").catch(() => undefined);
 }
 
-/** Opens (or returns from) the floating PiP window for all 5 non-Spotify services. */
+/** Opens (or returns from) the floating PiP window for PiP-capable video services. */
 export async function openMediaPip(): Promise<void> {
   const media = getOverlayMedia();
-  if (!media.active || media.source === "spotify") return;
+  if (!media.active || !isPipCapableApp(media.source)) return;
   const service = media.source as PipService;
   if (pipState?.open && pipState.service === service) {
     await youtubePipReturn().catch(() => undefined);

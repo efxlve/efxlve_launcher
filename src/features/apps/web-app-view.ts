@@ -156,11 +156,11 @@ function paintHeaderActions(): void {
     ? `<button type="button" class="btn ghost small" data-webapp="pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>`
     : "";
   host.innerHTML = `
-    <button type="button" class="btn ghost small" data-webapp="back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>
+    <button type="button" class="btn ghost small icon-only" data-webapp="back" title="${esc(t("music.back"))}" aria-label="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>
     ${pipBtn}
-    <button type="button" class="btn ghost small" data-webapp="reload" title="${esc(t("webapp.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("webapp.reload"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>
-    <button type="button" class="btn ghost small" data-webapp="unload" title="${esc(t("apps.unloadTab"))}">${icon("x", 14)} <span class="webapp-action-label">${esc(t("apps.unloadTabShort"))}</span></button>`;
+    <button type="button" class="btn ghost small icon-only" data-webapp="reload" title="${esc(t("webapp.reload"))}" aria-label="${esc(t("webapp.reload"))}">${icon("refresh", 14)}</button>
+    <button type="button" class="btn ghost small icon-only" data-webapp="unload" title="${esc(t("apps.unloadTab"))}" aria-label="${esc(t("apps.unloadTab"))}">${icon("x", 14)}</button>`;
   host.classList.add("has-actions");
   host.dataset.ready = "1";
 }
