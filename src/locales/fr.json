@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Intensité du réticule sur le jeu.",
   "overlay.crosshairHotkeyTitle": "Raccourci d'activation",
   "overlay.crosshairHotkeyDesc": "Activez ou désactivez le réticule sans ouvrir le panneau.",
+  "overlay.crosshairHotkeyInvalid": "Utilisez une touche comme K, F8 ou PageUp avec Ctrl, Alt ou Shift (les touches F peuvent être seules).",
   "overlay.audioPresetsTitle": "Préréglages de mixage",
   "overlay.audioPresetEmpty": "Aucun préréglage",
   "overlay.audioPresetSave": "Enregistrer le mixage",

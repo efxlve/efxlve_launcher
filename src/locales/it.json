@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Quanto intensamente il mirino viene disegnato sul gioco.",
   "overlay.crosshairHotkeyTitle": "Scorciatoia di attivazione",
   "overlay.crosshairHotkeyDesc": "Attiva o disattiva il mirino senza aprire il pannello.",
+  "overlay.crosshairHotkeyInvalid": "Usa un tasto come K, F8 o PageUp con Ctrl, Alt o Shift (i tasti F possono essere da soli).",
   "overlay.audioPresetsTitle": "Preset di mixaggio",
   "overlay.audioPresetEmpty": "Nessun preset",
   "overlay.audioPresetSave": "Salva mix",

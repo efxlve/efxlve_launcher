@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "مدى قوة رسم التصويب فوق اللعبة.",
   "overlay.crosshairHotkeyTitle": "مفتاح التبديل",
   "overlay.crosshairHotkeyDesc": "شغّل التصويب أو أوقفه دون فتح اللوحة.",
+  "overlay.crosshairHotkeyInvalid": "استخدم مفتاحًا مثل K أو F8 أو PageUp مع Ctrl أو Alt أو Shift (يمكن استخدام مفاتيح F وحدها).",
   "overlay.audioPresetsTitle": "إعدادات المزج المسبقة",
   "overlay.audioPresetEmpty": "لا توجد إعدادات",
   "overlay.audioPresetSave": "حفظ المزج",

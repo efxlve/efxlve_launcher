@@ -374,9 +374,10 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 
 - A small layered, click-through window at the centre of the game monitor
   (`src-tauri/src/overlay/crosshair.rs`). Shapes: dot, cross, circle and T; colour,
-  size, centre gap, thickness and opacity. The Settings tab picks one of six allowlisted
-  toggle combinations (Ctrl+Shift+X by default), and the listener reads the saved choice
-  on every tick. No injection and no game files are touched.
+  size, centre gap, thickness and opacity. The Settings tab offers six presets in a
+  datalist and accepts any validated Ctrl/Alt/Shift + key combination (bare
+  F1–F24 also works), and the listener reads the saved choice on every tick. No
+  injection and no game files are touched.
 - The shape is software-rendered into a premultiplied BGRA DIB and pushed with
   `UpdateLayeredWindow`; the dark outline keeps the reticle readable on bright scenes.
   The window hides on game exit and service stop, and follows the game monitor every
@@ -439,7 +440,7 @@ Left rail with Steam-like sections; content on the right; footer with hotkey hin
 | Anti-cheat reactions to an external overlay | Low (no injection) | Per-game opt-out + blocklist; never inject/hook; document the model |
 | Transparent WebView2 + click-through limitation | Solved for the panel | `WS_EX_LAYERED` + `WS_EX_TRANSPARENT` + the `WM_NCHITTEST` subclass + child-window flags, proven by the toast and reused by ghost mode (`overlay/ghost.rs`). The layered bit is set before the first show; toggling it on a visible window can drop per-pixel alpha. |
 | Ghost HUD leaves inert controls visible | Medium | Pinned cards keep their body markup, so the generic ghost rule hides every button, input and link; the pinned music card additionally drops its source picker, library and volume/open row and keeps the cover, title and timeline. Per-widget ghost opacity is the follow-up. |
-| Crosshair hotkey collides with a game binding | Medium | Six allowlisted presets plus a per-game crosshair profile cover the common conflicts; an arbitrary chord recorder is the follow-up. |
+| Crosshair hotkey collides with a game binding | Medium | Six presets plus a free-form validated combination and a per-game crosshair profile cover the common conflicts; pick a chord the game does not use. |
 | Exclusive fullscreen renders no overlay | Medium | Detect and inform; recommend borderless; not a v1 blocker |
 | Focus stealing pauses some games | Medium | v1 takes focus (Game Bar model); per-game note; later explore `WS_EX_NOACTIVATE` + keyboard hook |
 | ETW consumer complexity (FPS) | Medium | M0 spike; PresentMon service fallback |

@@ -117,6 +117,16 @@ const HOTKEY_KEYS = new Set([
 
 export const DEFAULT_OVERLAY_HOTKEY = "shift+tab";
 
+/** True for one key name in the shared hotkey vocabulary. */
+export function isValidHotkeyKey(key: string): boolean {
+  const normalized = key.toLowerCase();
+  return (
+    HOTKEY_KEYS.has(normalized) ||
+    /^[a-z0-9]$/.test(normalized) ||
+    /^f([1-9]|1[0-9]|2[0-4])$/.test(normalized)
+  );
+}
+
 /** True for a spec the backend also accepts: a modifier plus one key. */
 export function isValidHotkey(spec: string): boolean {
   const parts = spec.toLowerCase().split("+").filter(Boolean);
@@ -124,7 +134,7 @@ export function isValidHotkey(spec: string): boolean {
   const key = parts[parts.length - 1];
   const modifiers = parts.slice(0, -1);
   if (!modifiers.length || modifiers.some((mod) => !(HOTKEY_MODIFIERS as readonly string[]).includes(mod))) return false;
-  return HOTKEY_KEYS.has(key) || /^[a-z0-9]$/.test(key) || /^f([1-9]|1[0-9]|2[0-4])$/.test(key);
+  return isValidHotkeyKey(key);
 }
 
 export function overlayHotkey(): string {

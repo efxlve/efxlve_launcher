@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "गेम पर क्रॉसहेयर कितनी मजबूती से बनता है।",
   "overlay.crosshairHotkeyTitle": "टॉगल हॉटकी",
   "overlay.crosshairHotkeyDesc": "पैनल खोले बिना क्रॉसहेयर चालू या बंद करें।",
+  "overlay.crosshairHotkeyInvalid": "Ctrl, Alt या Shift के साथ K, F8 या PageUp जैसी कुंजी इस्तेमाल करें (F कुंजियाँ अकेली हो सकती हैं)।",
   "overlay.audioPresetsTitle": "मिक्स प्रीसेट",
   "overlay.audioPresetEmpty": "कोई प्रीसेट नहीं",
   "overlay.audioPresetSave": "मिक्स सहेजें",

@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "ความเข้มของเป้าเล็งที่วาดเหนือเกม",
   "overlay.crosshairHotkeyTitle": "ปุ่มลัดเปิด/ปิด",
   "overlay.crosshairHotkeyDesc": "เปิดหรือปิดเป้าเล็งโดยไม่ต้องเปิดแผง",
+  "overlay.crosshairHotkeyInvalid": "ใช้ปุ่มเช่น K, F8 หรือ PageUp ร่วมกับ Ctrl, Alt หรือ Shift (ปุ่ม F ใช้เดี่ยวได้)",
   "overlay.audioPresetsTitle": "พรีเซ็ตมิกซ์",
   "overlay.audioPresetEmpty": "ไม่มีพรีเซ็ต",
   "overlay.audioPresetSave": "บันทึกมิกซ์",

@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "How strongly the crosshair paints over the game.",
   "overlay.crosshairHotkeyTitle": "Toggle hotkey",
   "overlay.crosshairHotkeyDesc": "Turn the crosshair on or off without opening the panel.",
+  "overlay.crosshairHotkeyInvalid": "Use a key like K, F8 or PageUp with Ctrl, Alt or Shift (F-keys may stand alone).",
   "overlay.audioPresetsTitle": "Mix presets",
   "overlay.audioPresetEmpty": "No presets",
   "overlay.audioPresetSave": "Save mix",

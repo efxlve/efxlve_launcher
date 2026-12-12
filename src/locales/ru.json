@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Насколько ярко прицел рисуется поверх игры.",
   "overlay.crosshairHotkeyTitle": "Горячая клавиша",
   "overlay.crosshairHotkeyDesc": "Включайте и выключайте прицел, не открывая панель.",
+  "overlay.crosshairHotkeyInvalid": "Используйте клавишу вроде K, F8 или PageUp с Ctrl, Alt или Shift (F-клавиши могут быть отдельно).",
   "overlay.audioPresetsTitle": "Пресеты микса",
   "overlay.audioPresetEmpty": "Нет пресетов",
   "overlay.audioPresetSave": "Сохранить микс",

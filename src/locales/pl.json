@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Jak mocno celownik jest rysowany nad grą.",
   "overlay.crosshairHotkeyTitle": "Skrót przełączania",
   "overlay.crosshairHotkeyDesc": "Włącz lub wyłącz celownik bez otwierania panelu.",
+  "overlay.crosshairHotkeyInvalid": "Użyj klawisza takiego jak K, F8 lub PageUp z Ctrl, Alt lub Shift (klawisze F mogą być same).",
   "overlay.audioPresetsTitle": "Presety miksu",
   "overlay.audioPresetEmpty": "Brak presetów",
   "overlay.audioPresetSave": "Zapisz miks",

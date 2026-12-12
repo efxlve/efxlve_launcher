@@ -594,9 +594,19 @@ export function renderSettingsView(settingsDeps: SettingsDeps): void {
               <div class="ov-setting-name">${esc(t("overlay.crosshairHotkeyTitle"))}</div>
               <div class="ov-setting-desc">${esc(t("overlay.crosshairHotkeyDesc"))}</div>
             </div>
-            <select class="input select small" data-crosshair-hotkey style="min-width:130px">
-              ${CROSSHAIR_HOTKEYS.map((hotkey) => `<option value="${hotkey}" ${crosshair.hotkey === hotkey ? "selected" : ""}>${hotkey}</option>`).join("")}
-            </select>
+            <input
+              class="input small"
+              data-crosshair-hotkey
+              list="ov-crosshair-hotkey-presets"
+              value="${esc(crosshair.hotkey)}"
+              placeholder="Ctrl+Shift+X"
+              aria-label="${esc(t("overlay.crosshairHotkeyTitle"))}"
+              spellcheck="false"
+              style="width:150px"
+            />
+            <datalist id="ov-crosshair-hotkey-presets">
+              ${CROSSHAIR_HOTKEYS.map((hotkey) => `<option value="${hotkey}"></option>`).join("")}
+            </datalist>
           </div>
         </div>
       </section>` : ""}

@@ -9,7 +9,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { HOMEPAGE_STORAGE_KEY } from "./browser-shared";
 import { OVERLAY_OPACITY_KEY } from "../../core/constants";
-import { type CrosshairConfig, type CrosshairHotkey } from "../../core/crosshair";
+import { toast } from "../../core/toast";
+import { t } from "../../i18n";
+import {
+  isValidCrosshairHotkey,
+  normalizeCrosshairHotkey,
+  type CrosshairConfig,
+} from "../../core/crosshair";
 import {
   activeCrosshair,
   commitCrosshair,
@@ -93,10 +99,15 @@ const input = event.target as HTMLInputElement | null;
       return;
     }
     if (input.dataset.crosshairHotkey !== undefined) {
-      commitCrosshair(
-        { ...activeCrosshair(contextAppName()), hotkey: input.value as CrosshairHotkey },
-        true,
-      );
+      const raw = input.value.trim();
+      if (!isValidCrosshairHotkey(raw)) {
+        input.value = activeCrosshair(contextAppName()).hotkey;
+        toast(t("overlay.crosshairHotkeyInvalid"), "err");
+        return;
+      }
+      const hotkey = normalizeCrosshairHotkey(raw);
+      input.value = hotkey;
+      commitCrosshair({ ...activeCrosshair(contextAppName()), hotkey }, true);
       return;
     }
     const toggle = input.dataset.ovToggle;

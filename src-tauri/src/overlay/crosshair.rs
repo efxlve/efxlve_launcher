@@ -29,7 +29,7 @@ pub struct CrosshairConfig {
     pub thickness: f32,
     /// 0.1 to 1.0.
     pub opacity: f32,
-    /// "Ctrl+Shift+X", "Ctrl+Shift+C", "Ctrl+Alt+X", "Ctrl+Alt+C", "F8" or "F9".
+    /// "Ctrl+Shift+X" (default), "F8", or any Ctrl/Alt/Shift + key spec.
     #[serde(default = "default_hotkey")]
     pub hotkey: String,
 }
@@ -90,7 +90,7 @@ pub fn set_visible(visible: bool) {
 }
 
 /// Ctrl+Shift+X by default: flips the runtime visibility without touching the
-/// saved setting. The Settings tab can pick another allowlisted combination.
+/// saved setting. The Settings tab accepts any valid combination.
 pub fn toggle() {
     let enabled = config_state().lock().map(|config| config.enabled).unwrap_or(false);
     if enabled {
@@ -104,16 +104,47 @@ extern "system" {
     fn GetAsyncKeyState(vkey: i32) -> i16;
 }
 
+/// Parses "ctrl+alt+k", "shift+f9" or a bare "F8". The frontend accepts the
+/// same vocabulary; the F-key exception keeps the old bare F8/F9 presets.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn parse_hotkey(value: &str) -> Option<(bool, bool, bool, i32)> {
+    let normalized = value.trim().to_ascii_lowercase();
+    let parts: Vec<&str> = normalized
+        .split('+')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    let (key, modifiers) = parts.split_last()?;
+    let mut seen = 0u8;
+    for modifier in modifiers {
+        let bit = match *modifier {
+            "ctrl" | "control" => 0b001,
+            "shift" => 0b010,
+            "alt" => 0b100,
+            _ => return None,
+        };
+        if seen & bit != 0 {
+            return None;
+        }
+        seen |= bit;
+    }
+    let ctrl = seen & 0b001 != 0;
+    let shift = seen & 0b010 != 0;
+    let alt = seen & 0b100 != 0;
+    let vk = super::vk_for_key(key)?;
+    let function_key = key
+        .strip_prefix('f')
+        .and_then(|number| number.parse::<u32>().ok())
+        .is_some_and(|number| (1..=24).contains(&number));
+    if !ctrl && !shift && !alt && !function_key {
+        return None;
+    }
+    Some((ctrl, shift, alt, vk))
+}
+
 #[cfg(windows)]
 fn hotkey_keys(value: &str) -> (bool, bool, bool, i32) {
-    match value {
-        "Ctrl+Shift+C" => (true, true, false, 0x43),
-        "Ctrl+Alt+X" => (true, false, true, 0x58),
-        "Ctrl+Alt+C" => (true, false, true, 0x43),
-        "F8" => (false, false, false, 0x77),
-        "F9" => (false, false, false, 0x78),
-        _ => (true, true, false, 0x58),
-    }
+    parse_hotkey(value).unwrap_or((true, true, false, 0x58))
 }
 
 /// True while the configured combination is held. The hotkey thread polls this
@@ -193,11 +224,10 @@ fn sanitize(mut config: CrosshairConfig) -> CrosshairConfig {
     config.gap = clamp(config.gap, 0.0, 16.0, 4.0);
     config.thickness = clamp(config.thickness, 1.0, 5.0, 2.0);
     config.opacity = clamp(config.opacity, 0.1, 1.0, 0.9);
-    config.hotkey = match config.hotkey.as_str() {
-        "Ctrl+Shift+X" | "Ctrl+Shift+C" | "Ctrl+Alt+X" | "Ctrl+Alt+C" | "F8" | "F9" => {
-            config.hotkey
-        }
-        _ => default_hotkey(),
+    config.hotkey = if parse_hotkey(&config.hotkey).is_some() {
+        config.hotkey
+    } else {
+        default_hotkey()
     };
     config
 }
@@ -624,7 +654,7 @@ mod imp {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_color, render_pixels, sanitize, CrosshairConfig};
+    use super::{normalize_color, parse_hotkey, render_pixels, sanitize, CrosshairConfig};
 
     fn config(shape: &str) -> CrosshairConfig {
         CrosshairConfig {
@@ -647,6 +677,20 @@ mod tests {
         let mut value = config("cross");
         value.hotkey = "F9".to_string();
         assert_eq!(sanitize(value).hotkey, "F9");
+        let mut value = config("cross");
+        value.hotkey = "ctrl+alt+k".to_string();
+        assert_eq!(sanitize(value).hotkey, "ctrl+alt+k");
+    }
+
+    #[test]
+    fn custom_hotkeys_use_the_shared_key_vocabulary() {
+        assert_eq!(parse_hotkey("Ctrl+Alt+K"), Some((true, false, true, 0x4B)));
+        assert_eq!(parse_hotkey("shift+F9"), Some((false, true, false, 0x78)));
+        assert_eq!(parse_hotkey("F8"), Some((false, false, false, 0x77)));
+        assert_eq!(parse_hotkey("Ctrl+PageUp"), Some((true, false, false, 0x21)));
+        assert!(parse_hotkey("K").is_none());
+        assert!(parse_hotkey("Ctrl+Q+Z").is_none());
+        assert!(parse_hotkey("Ctrl+Ctrl+K").is_none());
     }
 
     #[test]

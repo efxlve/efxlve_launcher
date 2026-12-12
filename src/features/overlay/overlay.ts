@@ -104,7 +104,7 @@ import {
 import { SS_DENSITY_KEY, SS_SORT_KEY } from "../../core/constants";
 import { anyMediaPageVisible, discordPageVisible, overlayHotkeyLabel } from "../../core/page-visibility";
 import { icon, type IconName } from "../../core/icons";
-import { applyCrosshairConfig, type CrosshairConfig, type CrosshairHotkey, type CrosshairShape } from "../../core/crosshair";
+import { applyCrosshairConfig, type CrosshairConfig, type CrosshairShape } from "../../core/crosshair";
 import { esc } from "../../core/utils";
 import { type AchievementNotificationOptions } from "../../steam";
 import { initialLanguage, localizeMessage, setLanguage, t } from "../../i18n";

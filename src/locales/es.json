@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Intensidad con la que se dibuja sobre el juego.",
   "overlay.crosshairHotkeyTitle": "Atajo de activación",
   "overlay.crosshairHotkeyDesc": "Activa o desactiva el punto de mira sin abrir el panel.",
+  "overlay.crosshairHotkeyInvalid": "Usa una tecla como K, F8 o PageUp con Ctrl, Alt o Shift (las teclas F pueden ir solas).",
   "overlay.audioPresetsTitle": "Ajustes de mezcla",
   "overlay.audioPresetEmpty": "Sin ajustes",
   "overlay.audioPresetSave": "Guardar mezcla",

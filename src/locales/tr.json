@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Nişangahın oyunun üzerine ne kadar güçlü çizileceği.",
   "overlay.crosshairHotkeyTitle": "Açma/kapama kısayolu",
   "overlay.crosshairHotkeyDesc": "Paneli açmadan nişangahı aç veya kapat.",
+  "overlay.crosshairHotkeyInvalid": "Ctrl, Alt veya Shift ile birlikte K, F8 ya da PageUp gibi bir tuş kullanın (F tuşları tek başına olabilir).",
   "overlay.audioPresetsTitle": "Miks ön ayarları",
   "overlay.audioPresetEmpty": "Ön ayar yok",
   "overlay.audioPresetSave": "Miksi kaydet",

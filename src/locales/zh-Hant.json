@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "準星覆蓋遊戲的強度。",
   "overlay.crosshairHotkeyTitle": "切換熱鍵",
   "overlay.crosshairHotkeyDesc": "無需開啟面板即可開關準星。",
+  "overlay.crosshairHotkeyInvalid": "請使用 Ctrl、Alt 或 Shift 加 K、F8 或 PageUp 等按鍵（F 鍵可單獨使用）。",
   "overlay.audioPresetsTitle": "混音預設",
   "overlay.audioPresetEmpty": "沒有預設",
   "overlay.audioPresetSave": "儲存混音",

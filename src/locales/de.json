@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Wie stark das Fadenkreuz über dem Spiel liegt.",
   "overlay.crosshairHotkeyTitle": "Umschalttaste",
   "overlay.crosshairHotkeyDesc": "Fadenkreuz ohne Öffnen des Panels ein- oder ausschalten.",
+  "overlay.crosshairHotkeyInvalid": "Verwende eine Taste wie K, F8 oder PageUp mit Ctrl, Alt oder Shift (F-Tasten dürfen allein stehen).",
   "overlay.audioPresetsTitle": "Mischungs-Presets",
   "overlay.audioPresetEmpty": "Keine Presets",
   "overlay.audioPresetSave": "Mix speichern",

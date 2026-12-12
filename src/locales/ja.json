@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "ゲーム上にクロスヘアを描く強さ。",
   "overlay.crosshairHotkeyTitle": "切り替えホットキー",
   "overlay.crosshairHotkeyDesc": "パネルを開かずにクロスヘアをオン/オフします。",
+  "overlay.crosshairHotkeyInvalid": "Ctrl、Alt、Shift と K、F8、PageUp などのキーを組み合わせてください（Fキーは単独でも可）。",
   "overlay.audioPresetsTitle": "ミックスプリセット",
   "overlay.audioPresetEmpty": "プリセットなし",
   "overlay.audioPresetSave": "ミックスを保存",

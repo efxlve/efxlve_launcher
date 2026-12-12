@@ -2300,6 +2300,7 @@
   "overlay.crosshairOpacityDesc": "Intensidade com que a mira aparece sobre o jogo.",
   "overlay.crosshairHotkeyTitle": "Atalho de ativação",
   "overlay.crosshairHotkeyDesc": "Ative ou desative a mira sem abrir o painel.",
+  "overlay.crosshairHotkeyInvalid": "Use uma tecla como K, F8 ou PageUp com Ctrl, Alt ou Shift (teclas F podem ficar sozinhas).",
   "overlay.audioPresetsTitle": "Predefinições de mixagem",
   "overlay.audioPresetEmpty": "Sem predefinições",
   "overlay.audioPresetSave": "Salvar mixagem",

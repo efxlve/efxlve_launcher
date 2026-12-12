@@ -183,9 +183,10 @@ that starts or stops while the tab is open.
 
 The Settings tab now draws a native, click-through crosshair over the game
 (`src-tauri/src/overlay/crosshair.rs`). Validate on a borderless game: the
-reticle sits at the monitor centre, the configured hotkey toggles it, the outline
-stays readable on bright scenes, and it disappears when the game exits. Then do
-the field pass on exclusive fullscreen and validate the per-game profile.
+reticle sits at the monitor centre, the configured hotkey (including a custom
+combination) toggles it, the outline stays readable on bright scenes, and it
+disappears when the game exits. Then do the field pass on exclusive fullscreen
+and validate the per-game profile.
 
 ## Achievement pins field pass
 
