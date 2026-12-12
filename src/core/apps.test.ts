@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { APPS, appAvailable, appFor, isAppPinned, isWebAppId, pinnedApps, reorderPinnedApps, toggleAppPin } from "./apps";
+import { APPS, appAvailable, appFor, isAppPinned, isWebAppId, MAX_PINNED_APPS, pinnedApps, reorderPinnedApps, toggleAppPin } from "./apps";
 import {
   PINNED_APPS_KEY,
   SHOW_APPLE_MUSIC_KEY,
@@ -59,13 +59,23 @@ describe("app shelf", () => {
     expect(isAppPinned("youtube")).toBe(false);
   });
 
-  it("toggles a pin without disturbing the others", () => {
-    expect(toggleAppPin("ytmusic")).toBe(true);
+  it("toggles a pin without disturbing the others and enforces the 10-app limit", () => {
+    expect(toggleAppPin("ytmusic")).toBe("pinned");
     expect(pinnedApps()).toEqual(["ytmusic"]);
-    expect(toggleAppPin("discord")).toBe(true);
+    expect(toggleAppPin("discord")).toBe("pinned");
     expect(pinnedApps()).toEqual(["ytmusic", "discord"]);
-    expect(toggleAppPin("ytmusic")).toBe(false);
+    expect(toggleAppPin("ytmusic")).toBe("unpinned");
     expect(pinnedApps()).toEqual(["discord"]);
+
+    localStorage.clear();
+    for (let i = 0; i < MAX_PINNED_APPS; i++) {
+      expect(toggleAppPin(APPS[i].id)).toBe("pinned");
+    }
+    expect(pinnedApps()).toHaveLength(MAX_PINNED_APPS);
+    expect(toggleAppPin(APPS[MAX_PINNED_APPS].id)).toBe("limit");
+    expect(pinnedApps()).toHaveLength(MAX_PINNED_APPS);
+    expect(toggleAppPin(APPS[0].id)).toBe("unpinned");
+    expect(pinnedApps()).toHaveLength(MAX_PINNED_APPS - 1);
   });
 
   it("reorders pinned apps cleanly", () => {

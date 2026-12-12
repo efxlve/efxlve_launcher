@@ -325,13 +325,16 @@ export function availableApps(): AppDef[] {
 
 /* ---------- Pins ---------- */
 
+/** Maximum pinned apps in the sidebar strip (two clean rows of five icons). */
+export const MAX_PINNED_APPS = 10;
+
 function validAppIds(): Set<string> {
   const ids = new Set<string>(APP_IDS);
   for (const app of loadCustomWebApps()) ids.add(app.id);
   return ids;
 }
 
-/** Pinned app ids in the order they were pinned, repaired against the shelf. */
+/** Pinned app ids in the order they were pinned, repaired and capped to the sidebar limit. */
 export function pinnedApps(): AppId[] {
   try {
     const raw = localStorage.getItem(PINNED_APPS_KEY);
@@ -342,7 +345,7 @@ export function pinnedApps(): AppId[] {
     const valid = parsed.filter(
       (entry): entry is AppId => typeof entry === "string" && known.has(entry),
     );
-    return [...new Set(valid)];
+    return [...new Set(valid)].slice(0, MAX_PINNED_APPS);
   } catch {
     return [];
   }
@@ -354,20 +357,26 @@ export function isAppPinned(id: AppId): boolean {
 
 function savePinnedApps(next: AppId[]): void {
   try {
-    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(next));
+    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(next.slice(0, MAX_PINNED_APPS)));
   } catch {
     // Storage is best-effort; the session list still applies.
   }
 }
 
-/** Adds or removes one pin and returns the new state. */
-export function toggleAppPin(id: AppId): boolean {
+export type PinToggleResult = "pinned" | "unpinned" | "limit";
+
+/** Adds or removes one pin, refusing additions past `MAX_PINNED_APPS`. */
+export function toggleAppPin(id: AppId): PinToggleResult {
   const current = pinnedApps();
-  const next = current.includes(id)
-    ? current.filter((entry) => entry !== id)
-    : [...current, id];
-  savePinnedApps(next);
-  return next.includes(id);
+  if (current.includes(id)) {
+    savePinnedApps(current.filter((entry) => entry !== id));
+    return "unpinned";
+  }
+  if (current.length >= MAX_PINNED_APPS) {
+    return "limit";
+  }
+  savePinnedApps([...current, id]);
+  return "pinned";
 }
 
 /** Moves a pinned app before/after another pinned app in the sidebar strip. */

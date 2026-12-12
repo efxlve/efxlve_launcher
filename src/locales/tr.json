@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "Bulutta Xbox Game Pass oyunları oyna",
   "apps.presetSteamDb": "Steam fiyatları, oyuncu sayıları ve yama notları",
   "apps.presetHltb": "Oyun bitirme süreleri ve liste takibi",
-  "apps.groupMusic": "Müzik"
+  "apps.groupMusic": "Müzik",
+  "apps.pinLimit": "En fazla {count} uygulama sabitleyebilirsiniz"
 }

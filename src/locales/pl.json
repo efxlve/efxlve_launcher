@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "Graj w gry Xbox Game Pass w chmurze",
   "apps.presetSteamDb": "Ceny Steam, liczba graczy i aktualizacje",
   "apps.presetHltb": "Czasy ukończenia gier i lista do zagrania",
-  "apps.groupMusic": "Muzyka"
+  "apps.groupMusic": "Muzyka",
+  "apps.pinLimit": "Możesz przypiąć maksymalnie {count} aplikacji"
 }

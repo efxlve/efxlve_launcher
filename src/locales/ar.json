@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "العب ألعاب Xbox Game Pass عبر السحابة",
   "apps.presetSteamDb": "أسعار Steam وعدد اللاعبين وملاحظات التحديث",
   "apps.presetHltb": "تتبّع مدة إنهاء الألعاب وقائمة الانتظار",
-  "apps.groupMusic": "الموسيقى"
+  "apps.groupMusic": "الموسيقى",
+  "apps.pinLimit": "يمكنك تثبيت {count} تطبيقات كحد أقصى"
 }

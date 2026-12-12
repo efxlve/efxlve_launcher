@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "クラウドでXbox Game Passをプレイ",
   "apps.presetSteamDb": "Steam価格・プレイヤー数・パッチ情報",
   "apps.presetHltb": "クリア時間と積みゲー管理",
-  "apps.groupMusic": "音楽"
+  "apps.groupMusic": "音楽",
+  "apps.pinLimit": "ピン留めできるアプリは最大 {count} 個です"
 }

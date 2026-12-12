@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "Jouez aux titres Xbox Game Pass dans le cloud",
   "apps.presetSteamDb": "Prix Steam, nombre de joueurs et notes de patch",
   "apps.presetHltb": "Suivez la durée des jeux et votre backlog",
-  "apps.groupMusic": "Musique"
+  "apps.groupMusic": "Musique",
+  "apps.pinLimit": "Vous pouvez épingler au maximum {count} apps"
 }

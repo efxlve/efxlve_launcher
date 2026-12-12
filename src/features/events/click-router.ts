@@ -76,7 +76,7 @@ import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
 import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, webAppVisibilityKey, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
-import { isWebAppId, paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
+import { isWebAppId, MAX_PINNED_APPS, paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
 import { customWebAppById, isCustomWebAppId, removeCustomWebApp } from "../../core/custom-web-apps";
 import {
   addPresetWebApp,
@@ -1845,7 +1845,10 @@ document.addEventListener("click", (e) => {
     localStorage.setItem(SHOW_MINI_PLAYER_KEY, String(!miniPlayerVisible()));
     render();
   } else if (act === "toggle-app-pin" && t.dataset.app) {
-    toggleAppPin(t.dataset.app as AppId);
+    const result = toggleAppPin(t.dataset.app as AppId);
+    if (result === "limit") {
+      toast(i18nT("apps.pinLimit", { count: MAX_PINNED_APPS }), "err");
+    }
     paintPinnedApps();
     render();
   } else if (act === "toggle-apps-manage") {

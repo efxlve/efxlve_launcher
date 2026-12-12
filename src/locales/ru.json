@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "Облачный запуск игр Xbox Game Pass",
   "apps.presetSteamDb": "Цены Steam, онлайн игроков и патчи",
   "apps.presetHltb": "Время прохождения игр и бэклог",
-  "apps.groupMusic": "Музыка"
+  "apps.groupMusic": "Музыка",
+  "apps.pinLimit": "Можно закрепить не более {count} приложений"
 }

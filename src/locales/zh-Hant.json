@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "在雲端遊玩 Xbox Game Pass 遊戲",
   "apps.presetSteamDb": "Steam 價格、線上人數與更新日誌",
   "apps.presetHltb": "查詢遊戲通關時間與待玩清單",
-  "apps.groupMusic": "音樂"
+  "apps.groupMusic": "音樂",
+  "apps.pinLimit": "最多只能釘選 {count} 個應用程式"
 }

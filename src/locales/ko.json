@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "클라우드로 Xbox Game Pass 게임 플레이",
   "apps.presetSteamDb": "Steam 가격, 동접자 수 및 패치 노트",
   "apps.presetHltb": "게임 플레이 타임 및 백로그 추적",
-  "apps.groupMusic": "음악"
+  "apps.groupMusic": "음악",
+  "apps.pinLimit": "앱은 최대 {count}개까지 고정할 수 있습니다"
 }

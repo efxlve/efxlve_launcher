@@ -12,6 +12,8 @@ import {
   appLabel,
   isAppPinned,
   isWebAppId,
+  MAX_PINNED_APPS,
+  pinnedApps,
   type AppDef,
   type AppGroup,
   type AppId,
@@ -106,11 +108,12 @@ function manageDrawerHtml(): string {
     </section>`;
 }
 
-function card(app: AppDef): string {
+function card(app: AppDef, atPinLimit: boolean): string {
   const pinned = isAppPinned(app.id);
   const label = appLabel(app);
   const description = appDesc(app);
   const pinLabel = pinned ? t("apps.unpin") : t("apps.pin");
+  const pinTitle = !pinned && atPinLimit ? t("apps.pinLimit", { count: MAX_PINNED_APPS }) : pinLabel;
   const canPip = isPipCapableApp(app.id);
   const canUnload = isUnloadableApp(app.id);
   const searchIndex = `${label} ${description} ${app.keywords} ${app.customUrl ?? ""}`.toLowerCase();
@@ -155,8 +158,8 @@ function card(app: AppDef): string {
           class="app-pin${pinned ? " is-pinned" : ""}"
           data-act="toggle-app-pin"
           data-app="${esc(app.id)}"
-          title="${esc(pinLabel)}"
-          aria-label="${esc(pinLabel)}"
+          title="${esc(pinTitle)}"
+          aria-label="${esc(pinTitle)}"
           aria-pressed="${pinned ? "true" : "false"}"
         >${icon("pin", 12)}<span>${esc(pinLabel)}</span></button>
       </div>
@@ -165,6 +168,7 @@ function card(app: AppDef): string {
 
 export function renderAppsPage(): string {
   const available = allApps().filter(appAvailable);
+  const atPinLimit = pinnedApps().length >= MAX_PINNED_APPS;
   const groups = GROUPS.map((group) => {
     const apps = available.filter((app) => app.group === group);
     if (!apps.length) return "";
@@ -174,7 +178,7 @@ export function renderAppsPage(): string {
         <div class="apps-group-head">
           <h2 class="section-title apps-group-title">${esc(title)}</h2>
         </div>
-        <div class="apps-grid">${apps.map(card).join("")}</div>
+        <div class="apps-grid">${apps.map((app) => card(app, atPinLimit)).join("")}</div>
       </section>`;
   }).join("");
 

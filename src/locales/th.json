@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "เล่นเกม Xbox Game Pass บนคลาวด์",
   "apps.presetSteamDb": "ราคา Steam จำนวนผู้เล่น และบันทึกแพตช์",
   "apps.presetHltb": "ดูเวลาในการเล่นจบและติดตามรายการเกม",
-  "apps.groupMusic": "เพลง"
+  "apps.groupMusic": "เพลง",
+  "apps.pinLimit": "คุณสามารถปักหมุดแอปได้สูงสุด {count} รายการ"
 }

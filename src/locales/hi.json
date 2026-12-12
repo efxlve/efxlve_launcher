@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "क्लाउड पर Xbox Game Pass गेम्स खेलें",
   "apps.presetSteamDb": "Steam कीमतें, खिलाड़ी संख्या और पैच नोट्स",
   "apps.presetHltb": "गेम पूरा करने का समय और बैकलॉग ट्रैक करें",
-  "apps.groupMusic": "संगीत"
+  "apps.groupMusic": "संगीत",
+  "apps.pinLimit": "आप अधिकतम {count} ऐप्स पिन कर सकते हैं"
 }

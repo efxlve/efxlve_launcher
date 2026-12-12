@@ -4960,5 +4960,6 @@
   "apps.presetXboxCloud": "Play Xbox Game Pass titles in the cloud",
   "apps.presetSteamDb": "Steam prices, player counts and patch notes",
   "apps.presetHltb": "Track completion times and backlogs",
-  "apps.groupMusic": "Music"
+  "apps.groupMusic": "Music",
+  "apps.pinLimit": "You can pin at most {count} apps"
 }
