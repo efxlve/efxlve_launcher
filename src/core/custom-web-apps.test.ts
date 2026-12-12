@@ -5,10 +5,11 @@ import {
   isCustomWebAppId,
   loadCustomWebApps,
   MAX_CUSTOM_WEB_APPS,
+  migratePromotedCustomApps,
   normalizeCustomWebAppUrl,
   removeCustomWebApp,
 } from "./custom-web-apps";
-import { PINNED_APPS_KEY } from "./constants";
+import { PINNED_APPS_KEY, WEB_APP_URLS_KEY } from "./constants";
 
 describe("custom web apps", () => {
   beforeEach(() => {
@@ -61,5 +62,23 @@ describe("custom web apps", () => {
     }
     const overflow = addCustomWebApp({ name: "Extra", url: "https://extra.example.com/" });
     expect(overflow).toEqual({ ok: false, error: "limit" });
+  });
+
+  it("migrates previously added preset custom apps to built-ins without duplicates", () => {
+    addCustomWebApp({ name: "Netflix", url: "https://www.netflix.com/", slug: "netflix" });
+    addCustomWebApp({ name: "My Wiki", url: "https://wiki.example.com/", slug: "mywiki" });
+    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "custom:netflix"]));
+    localStorage.setItem(
+      WEB_APP_URLS_KEY,
+      JSON.stringify({ "custom:netflix": "https://www.netflix.com/watch/123" }),
+    );
+
+    migratePromotedCustomApps();
+
+    expect(loadCustomWebApps().map((a) => a.id)).toEqual(["custom:mywiki"]);
+    expect(JSON.parse(localStorage.getItem(PINNED_APPS_KEY) ?? "[]")).toEqual(["spotify", "netflix"]);
+    expect(JSON.parse(localStorage.getItem(WEB_APP_URLS_KEY) ?? "{}")).toEqual({
+      netflix: "https://www.netflix.com/watch/123",
+    });
   });
 });

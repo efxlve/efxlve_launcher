@@ -8,14 +8,13 @@
  */
 
 import type { AnyWebAppId, WebAppId } from "../../core/apps";
-import type { CustomWebAppId } from "../../core/custom-web-apps";
 import type { MediaSource } from "../../core/page-visibility";
 import type { MediaService } from "./media-client";
 
 /** Every source the sidebar card can show. */
 export type MiniSource = MediaSource | AnyWebAppId;
 
-const SOURCES: readonly (MediaSource | WebAppId)[] = [
+const SOURCES: readonly (MediaSource | "applemusic" | "twitch" | "kick")[] = [
   "spotify",
   "ytmusic",
   "youtube",
@@ -23,7 +22,7 @@ const SOURCES: readonly (MediaSource | WebAppId)[] = [
   "twitch",
   "kick",
 ];
-const WEB_APPS: readonly WebAppId[] = ["applemusic", "twitch", "kick"];
+const CORE_WEB_APPS: readonly ("applemusic" | "twitch" | "kick")[] = ["applemusic", "twitch", "kick"];
 const YT_SERVICES: readonly MediaService[] = ["ytmusic", "youtube"];
 
 export interface MediaCandidate {
@@ -40,7 +39,7 @@ export interface LiveSourceSnapshot {
   applemusicLive: boolean;
   twitchLive: boolean;
   kickLive: boolean;
-  customLive?: readonly CustomWebAppId[];
+  extraWebLive?: readonly AnyWebAppId[];
 }
 
 export interface AutoPauseTargets {
@@ -58,11 +57,11 @@ export interface AutoPauseTargets {
 export function selectActiveCandidate<T extends MediaCandidate>(
   all: readonly T[],
   currentSource: MiniSource | null,
-  liveBefore: Record<MiniSource, boolean>,
-): { next: T | null; nextLiveBefore: Record<MiniSource, boolean> } {
+  liveBefore: Partial<Record<MiniSource, boolean>>,
+): { next: T | null; nextLiveBefore: Partial<Record<MiniSource, boolean>> } {
   const live = all.filter((entry) => entry.live);
   const newly = live.filter((entry) => !liveBefore[entry.source]);
-  const nextLiveBefore: Record<MiniSource, boolean> = {
+  const nextLiveBefore: Partial<Record<MiniSource, boolean>> = {
     spotify: false,
     ytmusic: false,
     youtube: false,
@@ -120,7 +119,7 @@ export function computeAutoPauseTargets(
   }
 
   const pauseWebApps: AnyWebAppId[] = [];
-  for (const app of WEB_APPS) {
+  for (const app of CORE_WEB_APPS) {
     if (app === winner) continue;
     const live =
       app === "applemusic"
@@ -130,8 +129,8 @@ export function computeAutoPauseTargets(
           : state.kickLive;
     if (live) pauseWebApps.push(app);
   }
-  for (const customId of state.customLive ?? []) {
-    if (customId !== winner) pauseWebApps.push(customId);
+  for (const extraId of state.extraWebLive ?? []) {
+    if (extraId !== winner && !pauseWebApps.includes(extraId)) pauseWebApps.push(extraId);
   }
 
   return { pauseSpotifyPage, pauseSpotifyReceiver, pauseServices, pauseWebApps };

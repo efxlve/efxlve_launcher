@@ -196,8 +196,8 @@ function row(title: string, desc: string | null, control: string, stacked = fals
 }
 
 /** A toggle switch bound to a data-act handler. */
-function toggle(act: string, checked: boolean): string {
-  return `<label class="switch"><input type="checkbox" data-act="${act}" ${checked ? "checked" : ""} /><span class="track"></span></label>`;
+function toggle(act: string, checked: boolean, extraAttrs = ""): string {
+  return `<label class="switch"><input type="checkbox" data-act="${act}"${extraAttrs ? ` ${extraAttrs}` : ""} ${checked ? "checked" : ""} /><span class="track"></span></label>`;
 }
 
 function group(rows: string, title = "", note = ""): string {
@@ -1831,6 +1831,14 @@ function renderAppearance(): string {
       row(t("settings.showYoutubeTitle"), t("settings.showYoutubeDesc"), toggle("toggle-youtube-page", youtubePageVisible())) +
       row(t("settings.showTwitchTitle"), t("settings.showTwitchDesc"), toggle("toggle-twitch-page", webAppPageVisible("twitch"))) +
       row(t("settings.showKickTitle"), t("settings.showKickDesc"), toggle("toggle-kick-page", webAppPageVisible("kick"))) +
+      row(t("apps.netflix"), t("apps.presetNetflix"), toggle("toggle-webapp-page", webAppPageVisible("netflix"), 'data-app="netflix"')) +
+      row(t("apps.primeVideo"), t("apps.presetPrimeVideo"), toggle("toggle-webapp-page", webAppPageVisible("primevideo"), 'data-app="primevideo"')) +
+      row(t("apps.disneyPlus"), t("apps.presetDisneyPlus"), toggle("toggle-webapp-page", webAppPageVisible("disneyplus"), 'data-app="disneyplus"')) +
+      row(t("apps.soundcloud"), t("apps.presetSoundCloud"), toggle("toggle-webapp-page", webAppPageVisible("soundcloud"), 'data-app="soundcloud"')) +
+      row(t("apps.whatsapp"), t("apps.presetWhatsApp"), toggle("toggle-webapp-page", webAppPageVisible("whatsapp"), 'data-app="whatsapp"')) +
+      row(t("apps.x"), t("apps.presetX"), toggle("toggle-webapp-page", webAppPageVisible("x"), 'data-app="x"')) +
+      row(t("apps.reddit"), t("apps.presetReddit"), toggle("toggle-webapp-page", webAppPageVisible("reddit"), 'data-app="reddit"')) +
+      row(t("apps.geforceNow"), t("apps.presetGeForceNow"), toggle("toggle-webapp-page", webAppPageVisible("geforcenow"), 'data-app="geforcenow"')) +
       row(t("settings.showMiniPlayerTitle"), t("settings.showMiniPlayerDesc"), toggle("toggle-mini-player", miniPlayerVisible())) +
       row(t("settings.showDiscordTitle"), t("settings.showDiscordDesc"), toggle("toggle-discord-page", discordPageVisible())) +
       row(t("notes.sidebarTitle"), t("notes.sidebarDesc"), toggle("toggle-notes-sidebar", notesSidebarVisible())) +

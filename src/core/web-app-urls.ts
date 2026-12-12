@@ -10,19 +10,36 @@
  * the friendly filter, not the security boundary.
  */
 
-import type { AnyWebAppId } from "./apps";
+import type { AnyWebAppId, WebAppId } from "./apps";
 import { WEB_APP_URLS_KEY } from "./constants";
 import { customWebAppAllowsUrl, isCustomWebAppId } from "./custom-web-apps";
 
 /** Any embedded app whose last same-site URL is restored across restarts. */
 export type RestorableAppId = AnyWebAppId | "youtube" | "ytmusic";
 
-const ALLOWED_HOSTS: Record<"applemusic" | "twitch" | "kick" | "youtube" | "ytmusic", (host: string) => boolean> = {
+const matchesDomain = (host: string, domain: string): boolean =>
+  host === domain || host.endsWith(`.${domain}`);
+
+const ALLOWED_HOSTS: Record<WebAppId | "youtube" | "ytmusic", (host: string) => boolean> = {
   applemusic: (host) => host === "music.apple.com" || host === "beta.music.apple.com",
   twitch: (host) =>
     host === "twitch.tv" ||
     (host.endsWith(".twitch.tv") && !host.startsWith("passport.") && !host.startsWith("id.")),
   kick: (host) => host === "kick.com" || host === "www.kick.com",
+  netflix: (host) => matchesDomain(host, "netflix.com"),
+  primevideo: (host) =>
+    matchesDomain(host, "primevideo.com") ||
+    matchesDomain(host, "amazon.com") ||
+    matchesDomain(host, "amazon.com.tr"),
+  disneyplus: (host) => matchesDomain(host, "disneyplus.com") || matchesDomain(host, "disney.com"),
+  soundcloud: (host) => matchesDomain(host, "soundcloud.com"),
+  whatsapp: (host) => matchesDomain(host, "whatsapp.com"),
+  x: (host) => matchesDomain(host, "x.com") || matchesDomain(host, "twitter.com"),
+  reddit: (host) => matchesDomain(host, "reddit.com"),
+  geforcenow: (host) =>
+    matchesDomain(host, "geforcenow.com") ||
+    matchesDomain(host, "nvidia.com") ||
+    matchesDomain(host, "gameplus.com.tr"),
   youtube: (host) => host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com",
   ytmusic: (host) => host === "music.youtube.com",
 };

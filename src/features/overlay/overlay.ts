@@ -1208,6 +1208,11 @@ function wireEvents(): void {
     } else if (action === "webapp-am-queue") {
       const idx = Number(target.closest<HTMLElement>("[data-ov]")?.dataset.index ?? "-1");
       if (Number.isFinite(idx) && idx >= 0) void playAppleMusicQueueIndex(idx);
+    } else if (action === "webapp-chat") {
+      const url = target.closest<HTMLElement>("[data-ov]")?.dataset.url;
+      if (url) {
+        void invoke("overlay_browser_open", { url }).catch(() => undefined);
+      }
     } else if (action === "webapp-recent-del") {
       const btn = target.closest<HTMLElement>("[data-ov]");
       const service = btn?.dataset.service;

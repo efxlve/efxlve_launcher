@@ -20,7 +20,29 @@
   let lastRaw = "";
   let lastPublishAt = 0;
 
-  const siteLabel = isApple ? "Apple Music" : isTwitch ? "Twitch" : isKick ? "Kick" : host;
+  const siteLabel = isApple
+    ? "Apple Music"
+    : isTwitch
+      ? "Twitch"
+      : isKick
+        ? "Kick"
+        : host.endsWith("netflix.com")
+          ? "Netflix"
+          : host.endsWith("primevideo.com")
+            ? "Prime Video"
+            : host.endsWith("disneyplus.com")
+              ? "Disney+"
+              : host.endsWith("soundcloud.com")
+                ? "SoundCloud"
+                : host.endsWith("whatsapp.com")
+                  ? "WhatsApp"
+                  : host === "x.com" || host.endsWith(".x.com") || host.endsWith("twitter.com")
+                    ? "X"
+                    : host.endsWith("reddit.com")
+                      ? "Reddit"
+                      : host.endsWith("geforcenow.com")
+                        ? "GeForce NOW"
+                        : host;
 
   const visible = (el) => Boolean(el && el.getClientRects && el.getClientRects().length);
 
@@ -338,9 +360,13 @@
     };
   };
 
-  /** The fragment this script owns, if any; a site's own hash is left alone. */
+  /** The fragment this script owns; leave SPA routes and OAuth hashes untouched. */
   const ownsFragment = () => location.hash.slice(1).startsWith("efxlve-webapp=");
-  const foreignFragment = () => Boolean(location.hash) && !ownsFragment();
+  const foreignFragment = () => {
+    const h = location.hash.slice(1);
+    if (!h || h.startsWith("efxlve-webapp=")) return false;
+    return h.startsWith("/") || /(?:^|&)(?:access_token|id_token|code|state|error)=/i.test(h);
+  };
 
   const publish = (force) => {
     if (!document.body) return;

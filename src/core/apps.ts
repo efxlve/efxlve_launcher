@@ -28,12 +28,48 @@ import { t } from "../i18n";
 import type { View } from "./types";
 
 /** A built-in generic embedded web app; also the key the Rust host takes. */
-export type WebAppId = "applemusic" | "twitch" | "kick";
+export type WebAppId =
+  | "applemusic"
+  | "twitch"
+  | "kick"
+  | "netflix"
+  | "primevideo"
+  | "disneyplus"
+  | "soundcloud"
+  | "whatsapp"
+  | "x"
+  | "reddit"
+  | "geforcenow";
+
+export const BUILTIN_WEB_APP_IDS: readonly WebAppId[] = [
+  "applemusic",
+  "twitch",
+  "kick",
+  "netflix",
+  "primevideo",
+  "disneyplus",
+  "soundcloud",
+  "whatsapp",
+  "x",
+  "reddit",
+  "geforcenow",
+];
+
+/** Built-in web apps that appear permanently in the in-game Overlay media source bar. */
+export const OVERLAY_MEDIA_WEB_APPS: readonly WebAppId[] = [
+  "applemusic",
+  "soundcloud",
+  "twitch",
+  "kick",
+  "netflix",
+  "primevideo",
+  "disneyplus",
+];
 
 /** Any embedded web app hosted by `web_apps.rs`: built-in or user-added custom. */
 export type AnyWebAppId = WebAppId | CustomWebAppId;
 
-const WEB_APP_IDS: ReadonlySet<string> = new Set<WebAppId>(["applemusic", "twitch", "kick"]);
+const WEB_APP_IDS: ReadonlySet<string> = new Set<WebAppId>(BUILTIN_WEB_APP_IDS);
 
 export function isWebAppId(id: string | null | undefined): id is WebAppId {
   return typeof id === "string" && WEB_APP_IDS.has(id);
@@ -107,6 +143,15 @@ export const APPS: readonly AppDef[] = [
     keywords: "youtube video video izleme",
   },
   {
+    id: "soundcloud",
+    view: "soundcloud",
+    icon: "soundcloud",
+    labelKey: "apps.soundcloud",
+    descKey: "apps.presetSoundCloud",
+    group: "media",
+    keywords: "soundcloud music muzik indie mix remix",
+  },
+  {
     id: "twitch",
     view: "twitch",
     icon: "twitch",
@@ -125,6 +170,42 @@ export const APPS: readonly AppDef[] = [
     keywords: "kick yayin stream canli live",
   },
   {
+    id: "netflix",
+    view: "netflix",
+    icon: "netflix",
+    labelKey: "apps.netflix",
+    descKey: "apps.presetNetflix",
+    group: "streaming",
+    keywords: "netflix film dizi movie series stream",
+  },
+  {
+    id: "primevideo",
+    view: "primevideo",
+    icon: "primevideo",
+    labelKey: "apps.primeVideo",
+    descKey: "apps.presetPrimeVideo",
+    group: "streaming",
+    keywords: "prime video amazon film dizi movie series",
+  },
+  {
+    id: "disneyplus",
+    view: "disneyplus",
+    icon: "disneyplus",
+    labelKey: "apps.disneyPlus",
+    descKey: "apps.presetDisneyPlus",
+    group: "streaming",
+    keywords: "disney plus marvel pixar star wars film dizi",
+  },
+  {
+    id: "geforcenow",
+    view: "geforcenow",
+    icon: "geforcenow",
+    labelKey: "apps.geforceNow",
+    descKey: "apps.presetGeForceNow",
+    group: "streaming",
+    keywords: "geforce now nvidia gfn cloud gaming bulut oyun gameplus",
+  },
+  {
     id: "discord",
     view: "discord",
     icon: "discord",
@@ -132,6 +213,33 @@ export const APPS: readonly AppDef[] = [
     descKey: "apps.descDiscord",
     group: "social",
     keywords: "discord chat sohbet voice sesli",
+  },
+  {
+    id: "whatsapp",
+    view: "whatsapp",
+    icon: "whatsapp",
+    labelKey: "apps.whatsapp",
+    descKey: "apps.presetWhatsApp",
+    group: "social",
+    keywords: "whatsapp web chat mesaj sohbet",
+  },
+  {
+    id: "x",
+    view: "x",
+    icon: "twitter",
+    labelKey: "apps.x",
+    descKey: "apps.presetX",
+    group: "social",
+    keywords: "x twitter timeline haber post sosyal",
+  },
+  {
+    id: "reddit",
+    view: "reddit",
+    icon: "reddit",
+    labelKey: "apps.reddit",
+    descKey: "apps.presetReddit",
+    group: "social",
+    keywords: "reddit forum community topluluk rehber guide",
   },
   {
     id: "notes",
@@ -205,7 +313,7 @@ export function appAvailable(app: AppDef): boolean {
   if (app.id === "notes") return notesSidebarVisible();
   if (app.id === "screenshots") return screenshotsSidebarVisible();
   // Embedded web apps carry the same switch as every other page.
-  if (app.id === "applemusic" || app.id === "twitch" || app.id === "kick") {
+  if (isWebAppId(app.id)) {
     return webAppPageVisible(app.id);
   }
   return mediaPageVisible(app.id);

@@ -7,7 +7,7 @@ pub(crate) fn is_youtube_service(service: &str) -> bool {
 }
 
 pub(crate) fn is_web_app_service(service: &str) -> bool {
-    matches!(service, "twitch" | "kick" | "applemusic") || crate::web_apps::is_custom_app_id(service)
+    crate::web_apps::is_builtin_web_app(service) || crate::web_apps::is_custom_app_id(service)
 }
 
 pub(crate) fn is_supported_service(service: &str) -> bool {
@@ -40,14 +40,30 @@ pub(crate) fn infer_service_from_url(url: &url::Url) -> Option<&'static str> {
         Some("kick")
     } else if host == "music.apple.com" || host == "beta.music.apple.com" {
         Some("applemusic")
+    } else if host == "netflix.com" || host.ends_with(".netflix.com") {
+        Some("netflix")
+    } else if host == "primevideo.com" || host.ends_with(".primevideo.com") {
+        Some("primevideo")
+    } else if host == "disneyplus.com" || host.ends_with(".disneyplus.com") {
+        Some("disneyplus")
+    } else if host == "soundcloud.com" || host.ends_with(".soundcloud.com") {
+        Some("soundcloud")
+    } else if host == "whatsapp.com" || host.ends_with(".whatsapp.com") {
+        Some("whatsapp")
+    } else if host == "x.com" || host.ends_with(".x.com") || host == "twitter.com" || host.ends_with(".twitter.com") {
+        Some("x")
+    } else if host == "reddit.com" || host.ends_with(".reddit.com") {
+        Some("reddit")
+    } else if host == "geforcenow.com" || host.ends_with(".geforcenow.com") {
+        Some("geforcenow")
     } else {
         None
     }
 }
 
-/// Hosts allowed to navigate inside the PiP window (the five supported
-/// services plus their sign-in/consent/player domains). Clicking any unrelated
-/// third-party link opens in the default browser instead of stranding PiP.
+/// Hosts allowed to navigate inside the PiP window (all supported services plus
+/// their sign-in/consent/player domains). Clicking any unrelated third-party
+/// link opens in the default browser instead of stranding PiP.
 pub(crate) fn is_allowed_pip_navigation(url: &url::Url) -> bool {
     if matches!(url.scheme(), "about" | "blob" | "data") {
         return true;
@@ -55,7 +71,10 @@ pub(crate) fn is_allowed_pip_navigation(url: &url::Url) -> bool {
     if !matches!(url.scheme(), "http" | "https") {
         return false;
     }
-    if infer_service_from_url(url).is_some() || crate::web_apps::allows_any_custom_url(url) {
+    if infer_service_from_url(url).is_some()
+        || crate::web_apps::allows_any_builtin_url(url)
+        || crate::web_apps::allows_any_custom_url(url)
+    {
         return true;
     }
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();

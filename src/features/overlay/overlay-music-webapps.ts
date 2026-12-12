@@ -36,6 +36,14 @@ const DEFAULT_HOME: Record<WebAppId, string> = {
   applemusic: "https://music.apple.com/",
   twitch: "https://www.twitch.tv/",
   kick: "https://kick.com/",
+  netflix: "https://www.netflix.com/",
+  primevideo: "https://www.primevideo.com/",
+  disneyplus: "https://www.disneyplus.com/",
+  soundcloud: "https://soundcloud.com/",
+  whatsapp: "https://web.whatsapp.com/",
+  x: "https://x.com/",
+  reddit: "https://www.reddit.com/",
+  geforcenow: "https://play.geforcenow.com/",
 };
 
 const NON_CHANNEL_SEGMENTS = new Set([
@@ -109,7 +117,7 @@ export async function ensureWebAppBrowse(
   service: AnyWebAppId,
   force = false,
 ): Promise<void> {
-  if (!isWebAppId(service)) return;
+  if (service !== "applemusic" && service !== "twitch" && service !== "kick") return;
   const cached = browseCache.get(service);
   if (cached?.loading) return;
   if (!force && cached && Date.now() - cached.fetchedAt < BROWSE_TTL_MS) return;
@@ -185,6 +193,23 @@ export function labelFromStreamUrl(service: "twitch" | "kick", rawUrl: string): 
     return segs[0];
   } catch {
     return sourceLabel(service);
+  }
+}
+
+/** Builds a clean popout live-chat URL for a Twitch or Kick channel URL. */
+export function streamChatUrl(service: "twitch" | "kick", rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname.toLowerCase().startsWith("clips.")) return null;
+    const segs = parsed.pathname.split("/").filter(Boolean);
+    const handle = segs[0] ?? "";
+    if (!handle || NON_CHANNEL_SEGMENTS.has(handle.toLowerCase())) return null;
+    if (service === "twitch") {
+      return `https://www.twitch.tv/popout/${encodeURIComponent(handle)}/chat?darkpopout`;
+    }
+    return `https://kick.com/${encodeURIComponent(handle)}/chatroom`;
+  } catch {
+    return null;
   }
 }
 
@@ -293,15 +318,16 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
   const iconName = sourceIcon(service);
   const label = sourceLabel(service);
 
-  if (isCustomWebAppId(service)) {
+  if (service !== "applemusic" && service !== "twitch" && service !== "kick") {
     const pipTarget = lastUrl || home;
+    const canPip = service !== "whatsapp" && service !== "geforcenow";
     return `<div class="ov-sp-library ov-webapp-pane">
       <div class="ov-empty-block">
         <div class="ov-empty-icon">${icon(iconName, 28)}</div>
         <div class="ov-empty-title">${esc(label)}</div>
         <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
         <div class="ov-webapp-pane-actions">
-          ${pipTarget ? `<button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="${esc(service)}" data-url="${esc(pipTarget)}">${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span></button>` : ""}
+          ${canPip && pipTarget ? `<button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="${esc(service)}" data-url="${esc(pipTarget)}">${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span></button>` : ""}
           <button type="button" class="btn ghost small" data-ov="sp-open">
             ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
           </button>
@@ -380,6 +406,7 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
                 ${ch.viewers ? `<span class="ov-webapp-viewers tabular-nums"><span class="ov-webapp-live-dot"></span>${esc(ch.viewers)}</span>` : ""}
               </button>
               <button type="button" class="icon-btn small ov-sp-row-pip" data-ov="webapp-recent-pip" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(t("music.pip"))}">${icon("monitor", 12)}</button>
+              ${streamChatUrl(service, ch.url!) ? `<button type="button" class="icon-btn small" data-ov="webapp-chat" data-url="${esc(streamChatUrl(service, ch.url!)!)}" title="${esc(t("overlay.streamChat"))}">${icon("users", 12)}</button>` : ""}
               <button type="button" class="icon-btn small" data-ov="webapp-recent-play" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(t("music.playPause"))}">${icon("play", 12)}</button>
             </div>`,
           )
@@ -402,6 +429,7 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
                 </span>
               </button>
               <button type="button" class="icon-btn small ov-sp-row-pip" data-ov="webapp-recent-pip" data-service="${service}" data-url="${esc(item.url)}" title="${esc(t("music.pip"))}">${icon("monitor", 12)}</button>
+              ${streamChatUrl(service, item.url) ? `<button type="button" class="icon-btn small" data-ov="webapp-chat" data-url="${esc(streamChatUrl(service, item.url)!)}" title="${esc(t("overlay.streamChat"))}">${icon("users", 12)}</button>` : ""}
               <button type="button" class="icon-btn small" data-ov="webapp-recent-play" data-service="${service}" data-url="${esc(item.url)}" title="${esc(t("music.playPause"))}">${icon("play", 12)}</button>
               <button type="button" class="icon-btn small" data-ov="webapp-recent-del" data-service="${service}" data-url="${esc(item.url)}" title="${esc(t("common.clear"))}">${icon("x", 11)}</button>
             </div>`,
@@ -419,6 +447,13 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
   const resumeBtn = lastUrl && lastUrl !== DEFAULT_HOME[service]
     ? `<button type="button" class="btn ghost small" data-ov="webapp-open-pip" data-service="${service}" data-url="${esc(lastUrl)}">
         ${icon("monitor", 12)} <span>${esc(labelFromStreamUrl(service, lastUrl))} · ${esc(t("music.pip"))}</span>
+      </button>`
+    : "";
+
+  const activeChatUrl = lastUrl ? streamChatUrl(service, lastUrl) : null;
+  const chatBtn = activeChatUrl
+    ? `<button type="button" class="btn ghost small" data-ov="webapp-chat" data-url="${esc(activeChatUrl)}" title="${esc(t("overlay.streamChat"))}">
+        ${icon("users", 12)} <span>${esc(t("overlay.streamChat"))}</span>
       </button>`
     : "";
 
@@ -451,6 +486,7 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
     </div>
     <div class="ov-webapp-footer">
       ${resumeBtn}
+      ${chatBtn}
       <button type="button" class="btn ghost small" data-ov="sp-open">
         ${icon("external", 12)} <span>${esc(t("overlay.openPlayer"))}</span>
       </button>

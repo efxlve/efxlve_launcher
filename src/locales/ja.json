@@ -4942,5 +4942,22 @@
   "overlay.upNext": "次に再生",
   "presence.apps": "アプリを閲覧中",
   "presence.appsState": "Efxlve Launcher",
-  "presence.usingApp": "{app} を使用中"
+  "presence.usingApp": "{app} を使用中",
+  "apps.netflix": "Netflix",
+  "apps.primeVideo": "Prime Video",
+  "apps.disneyPlus": "Disney+",
+  "apps.soundcloud": "SoundCloud",
+  "apps.whatsapp": "WhatsApp Web",
+  "apps.x": "X",
+  "apps.reddit": "Reddit",
+  "apps.geforceNow": "GeForce NOW",
+  "overlay.streamChat": "ライブチャット",
+  "apps.presetCrunchyroll": "PiP対応のアニメ配信",
+  "apps.presetMax": "HBO・映画・ドラマ配信",
+  "apps.presetTidal": "HiFi・ロスレス音楽ストリーミング",
+  "apps.presetDeezer": "音楽・プレイリスト・ポッドキャスト",
+  "apps.presetTelegram": "ランチャー内で高速メッセージとチャンネル",
+  "apps.presetXboxCloud": "クラウドでXbox Game Passをプレイ",
+  "apps.presetSteamDb": "Steam価格・プレイヤー数・パッチ情報",
+  "apps.presetHltb": "クリア時間と積みゲー管理"
 }

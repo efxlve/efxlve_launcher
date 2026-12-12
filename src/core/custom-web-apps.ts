@@ -1,6 +1,6 @@
 /**
- * User-defined Custom Web Apps (Netflix, Prime Video, SoundCloud, WhatsApp Web,
- * or any HTTPS web app).
+ * User-defined Custom Web Apps (Crunchyroll, Max, Tidal, Deezer, Telegram Web,
+ * Xbox Cloud Gaming, SteamDB, HowLongToBeat, or any HTTPS web app).
  *
  * Stored under `efxlve-custom-web-apps` (automatically included in profile
  * sync) and mirrored to the Rust host via `web_app_sync_custom` so every custom
@@ -9,7 +9,12 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import { CUSTOM_WEB_APPS_KEY, isTauri, PINNED_APPS_KEY } from "./constants";
+import {
+  CUSTOM_WEB_APPS_KEY,
+  isTauri,
+  PINNED_APPS_KEY,
+  WEB_APP_URLS_KEY,
+} from "./constants";
 import type { IconName } from "./icons";
 
 export type CustomWebAppId = `custom:${string}`;
@@ -44,7 +49,7 @@ export const CUSTOM_WEB_APP_ICONS: readonly IconName[] = [
   "sparkles",
   "monitor",
   "mail",
-  "edit",
+  "clock",
   "star",
   "rocket",
   "terminal",
@@ -53,62 +58,74 @@ export const CUSTOM_WEB_APP_ICONS: readonly IconName[] = [
 
 const ALLOWED_ICON_SET = new Set<string>(CUSTOM_WEB_APP_ICONS);
 
+/** Apps that were previously quick presets and are now first-class built-in Apps. */
+const PROMOTED_BUILTINS: ReadonlyArray<{ customId: CustomWebAppId; builtinId: string; host: string }> = [
+  { customId: "custom:netflix", builtinId: "netflix", host: "netflix.com" },
+  { customId: "custom:primevideo", builtinId: "primevideo", host: "primevideo.com" },
+  { customId: "custom:disneyplus", builtinId: "disneyplus", host: "disneyplus.com" },
+  { customId: "custom:soundcloud", builtinId: "soundcloud", host: "soundcloud.com" },
+  { customId: "custom:whatsapp", builtinId: "whatsapp", host: "web.whatsapp.com" },
+  { customId: "custom:x", builtinId: "x", host: "x.com" },
+  { customId: "custom:reddit", builtinId: "reddit", host: "reddit.com" },
+  { customId: "custom:geforcenow", builtinId: "geforcenow", host: "play.geforcenow.com" },
+];
+
 export const CUSTOM_WEB_APP_PRESETS: readonly CustomWebAppPreset[] = [
   {
-    slug: "netflix",
-    name: "Netflix",
-    url: "https://www.netflix.com/",
-    icon: "clapperboard",
-    descKey: "apps.presetNetflix",
-  },
-  {
-    slug: "primevideo",
-    name: "Prime Video",
-    url: "https://www.primevideo.com/",
+    slug: "crunchyroll",
+    name: "Crunchyroll",
+    url: "https://www.crunchyroll.com/",
     icon: "video",
-    descKey: "apps.presetPrimeVideo",
+    descKey: "apps.presetCrunchyroll",
   },
   {
-    slug: "disneyplus",
-    name: "Disney+",
-    url: "https://www.disneyplus.com/",
-    icon: "sparkles",
-    descKey: "apps.presetDisneyPlus",
+    slug: "max",
+    name: "Max",
+    url: "https://www.max.com/",
+    icon: "clapperboard",
+    descKey: "apps.presetMax",
   },
   {
-    slug: "soundcloud",
-    name: "SoundCloud",
-    url: "https://soundcloud.com/",
+    slug: "tidal",
+    name: "Tidal",
+    url: "https://listen.tidal.com/",
     icon: "music",
-    descKey: "apps.presetSoundCloud",
+    descKey: "apps.presetTidal",
   },
   {
-    slug: "whatsapp",
-    name: "WhatsApp Web",
-    url: "https://web.whatsapp.com/",
+    slug: "deezer",
+    name: "Deezer",
+    url: "https://www.deezer.com/",
+    icon: "headphones",
+    descKey: "apps.presetDeezer",
+  },
+  {
+    slug: "telegram",
+    name: "Telegram Web",
+    url: "https://web.telegram.org/",
     icon: "users",
-    descKey: "apps.presetWhatsApp",
+    descKey: "apps.presetTelegram",
   },
   {
-    slug: "x",
-    name: "X",
-    url: "https://x.com/",
-    icon: "twitter",
-    descKey: "apps.presetX",
-  },
-  {
-    slug: "reddit",
-    name: "Reddit",
-    url: "https://www.reddit.com/",
-    icon: "globe",
-    descKey: "apps.presetReddit",
-  },
-  {
-    slug: "geforcenow",
-    name: "GeForce NOW",
-    url: "https://play.geforcenow.com/",
+    slug: "xboxcloud",
+    name: "Xbox Cloud Gaming",
+    url: "https://www.xbox.com/play",
     icon: "gamepad-2",
-    descKey: "apps.presetGeForceNow",
+    descKey: "apps.presetXboxCloud",
+  },
+  {
+    slug: "steamdb",
+    name: "SteamDB",
+    url: "https://steamdb.info/",
+    icon: "globe",
+    descKey: "apps.presetSteamDb",
+  },
+  {
+    slug: "hltb",
+    name: "HowLongToBeat",
+    url: "https://howlongtobeat.com/",
+    icon: "clock",
+    descKey: "apps.presetHltb",
   },
 ];
 
@@ -146,6 +163,69 @@ export function customWebAppHost(rawUrl: string): string {
 
 function sanitizeIcon(raw: unknown): IconName {
   return typeof raw === "string" && ALLOWED_ICON_SET.has(raw) ? (raw as IconName) : "globe";
+}
+
+/**
+ * Migrates any previously added preset custom web app (e.g. `custom:netflix`)
+ * to its promoted built-in id (`netflix`), carrying over pins and saved URLs so
+ * upgrading users never see duplicate cards on the Apps shelf.
+ */
+export function migratePromotedCustomApps(): void {
+  try {
+    const raw = localStorage.getItem(CUSTOM_WEB_APPS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed) || parsed.length === 0) return;
+
+    const migratedIds = new Map<string, string>();
+    const kept: unknown[] = [];
+
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      const id = typeof rec.id === "string" ? rec.id : "";
+      const url = typeof rec.url === "string" ? rec.url : "";
+      const host = customWebAppHost(url);
+      const match = PROMOTED_BUILTINS.find(
+        (entry) => entry.customId === id || (host && host === entry.host),
+      );
+      if (match) {
+        if (id) migratedIds.set(id, match.builtinId);
+      } else {
+        kept.push(item);
+      }
+    }
+
+    if (migratedIds.size === 0) return;
+    localStorage.setItem(CUSTOM_WEB_APPS_KEY, JSON.stringify(kept));
+
+    // Migrate pins from `custom:<id>` -> `<builtinId>`.
+    const rawPins = localStorage.getItem(PINNED_APPS_KEY);
+    if (rawPins) {
+      const pins = JSON.parse(rawPins) as unknown;
+      if (Array.isArray(pins)) {
+        const nextPins = [...new Set(pins.map((p) => (typeof p === "string" ? (migratedIds.get(p) ?? p) : p)))];
+        localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(nextPins));
+      }
+    }
+
+    // Migrate saved URLs from `custom:<id>` -> `<builtinId>`.
+    const rawUrls = localStorage.getItem(WEB_APP_URLS_KEY);
+    if (rawUrls) {
+      const urls = JSON.parse(rawUrls) as Record<string, unknown>;
+      if (urls && typeof urls === "object" && !Array.isArray(urls)) {
+        for (const [oldId, newId] of migratedIds.entries()) {
+          if (typeof urls[oldId] === "string" && !urls[newId]) {
+            urls[newId] = urls[oldId];
+          }
+          delete urls[oldId];
+        }
+        localStorage.setItem(WEB_APP_URLS_KEY, JSON.stringify(urls));
+      }
+    }
+  } catch {
+    // Migration is best-effort.
+  }
 }
 
 /** Reads every valid custom web app saved by the user. */

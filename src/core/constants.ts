@@ -251,6 +251,14 @@ export const SHOW_YOUTUBE_KEY = "efxlve-show-youtube";
 export const SHOW_APPLE_MUSIC_KEY = "efxlve-show-applemusic";
 export const SHOW_TWITCH_KEY = "efxlve-show-twitch";
 export const SHOW_KICK_KEY = "efxlve-show-kick";
+export const SHOW_NETFLIX_KEY = "efxlve-show-netflix";
+export const SHOW_PRIME_VIDEO_KEY = "efxlve-show-primevideo";
+export const SHOW_DISNEY_PLUS_KEY = "efxlve-show-disneyplus";
+export const SHOW_SOUNDCLOUD_KEY = "efxlve-show-soundcloud";
+export const SHOW_WHATSAPP_KEY = "efxlve-show-whatsapp";
+export const SHOW_X_KEY = "efxlve-show-x";
+export const SHOW_REDDIT_KEY = "efxlve-show-reddit";
+export const SHOW_GEFORCE_NOW_KEY = "efxlve-show-geforcenow";
 /** Last same-site page per embedded web app (JSON object, fragment stripped). */
 export const WEB_APP_URLS_KEY = "efxlve-webapp-urls";
 /** User-added custom web apps (JSON array of CustomWebApp). */

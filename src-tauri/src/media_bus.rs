@@ -96,9 +96,9 @@ pub fn apps_runtime_status(app: AppHandle) -> AppsRuntimeStatus {
     if crate::youtube_host::player_alive(&app, "youtube") {
         alive.push("youtube".to_string());
     }
-    for web in ["applemusic", "twitch", "kick"] {
+    for web in crate::web_apps::builtin_ids() {
         if crate::web_apps::web_app_alive(&app, web) {
-            alive.push(web.to_string());
+            alive.push((*web).to_string());
         }
     }
     alive.extend(crate::web_apps::alive_custom_ids(&app));

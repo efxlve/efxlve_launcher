@@ -75,8 +75,8 @@ import { answerRestorePreview, cancelRestorePreview } from "../cloud-backup/rest
 import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish-action";
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
-import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
-import { paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
+import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, webAppVisibilityKey, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
+import { isWebAppId, paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
 import { customWebAppById, isCustomWebAppId, removeCustomWebApp } from "../../core/custom-web-apps";
 import {
   addPresetWebApp,
@@ -273,8 +273,7 @@ function leaveDisabledPage(): void {
     replaceNavHistory({ view: "apps" });
     return;
   }
-  const webApp =
-    S.view === "applemusic" || S.view === "twitch" || S.view === "kick" ? S.view : null;
+  const webApp = isWebAppId(S.view) ? S.view : null;
   if (webApp && !webAppPageVisible(webApp)) {
     setView("apps");
     replaceNavHistory({ view: "apps" });
@@ -1908,6 +1907,16 @@ document.addEventListener("click", (e) => {
     if (!youtubePageVisible()) {
       stopMediaService("youtube");
       void youtubePipCloseService("youtube").catch(() => undefined);
+    }
+    leaveDisabledPage();
+    paintPinnedApps();
+    render();
+  } else if (act === "toggle-webapp-page" && isWebAppId(t.dataset.app)) {
+    const app = t.dataset.app;
+    localStorage.setItem(webAppVisibilityKey(app), String(!webAppPageVisible(app)));
+    if (!webAppPageVisible(app)) {
+      destroyWebApp(app);
+      void youtubePipCloseService(app).catch(() => undefined);
     }
     leaveDisabledPage();
     paintPinnedApps();

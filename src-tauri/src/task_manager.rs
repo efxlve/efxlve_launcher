@@ -498,6 +498,9 @@ fn build_snapshot(app: &AppHandle) -> TaskSnapshot {
         crate::web_apps::web_app_alive(app, "kick"),
         true,
     ));
+    for extra in crate::web_apps::alive_extra_ids(app) {
+        rows.push(job(&format!("webapp:{extra}"), true, true));
+    }
     rows.push(job(
         "overlay_browser",
         crate::overlay::browser::overlay_browser_is_open(app.clone()),
@@ -786,6 +789,9 @@ pub async fn task_manager_stop(app: AppHandle, id: String) -> Result<(), String>
         "twitch_app" => crate::web_apps::web_app_destroy(app, "twitch".to_string()),
         "kick_app" => crate::web_apps::web_app_destroy(app, "kick".to_string()),
         "overlay_browser" => crate::overlay::browser::overlay_browser_close(app),
+        id if id.starts_with("webapp:") => {
+            crate::web_apps::web_app_destroy(app, id[7..].to_string());
+        }
         _ => return Err("@t:task.notStoppable".to_string()),
     }
     Ok(())

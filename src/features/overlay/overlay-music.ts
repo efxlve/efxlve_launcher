@@ -10,8 +10,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isAnyWebAppId, isWebAppId, type AnyWebAppId, type WebAppId } from "../../core/apps";
-import { customWebAppById, isCustomWebAppId, loadCustomWebApps, type CustomWebAppId } from "../../core/custom-web-apps";
+import { isAnyWebAppId, isWebAppId, OVERLAY_MEDIA_WEB_APPS, type AnyWebAppId } from "../../core/apps";
+import { customWebAppById, isCustomWebAppId, loadCustomWebApps } from "../../core/custom-web-apps";
 import { icon, type IconName } from "../../core/icons";
 import {
   mediaPageVisible,
@@ -202,12 +202,7 @@ let systemNow: SystemMediaNow | null = null;
 let systemFetchedAt = 0;
 let yt: Record<MediaService, MediaPageNow | null> = { ytmusic: null, youtube: null };
 /** Embedded web apps publish their own state through `web_app_media_snapshot`. */
-const WEB_APP_IDS: readonly WebAppId[] = ["applemusic", "twitch", "kick"];
-let web: Record<string, WebAppMediaNow | null> = {
-  applemusic: null,
-  twitch: null,
-  kick: null,
-};
+let web: Record<string, WebAppMediaNow | null> = {};
 /** The source the overlay is showing right now. */
 let overlayNow: OverlayMediaModel | null = null;
 let pipState: PipState | null = null;
@@ -280,9 +275,14 @@ function sourceAvailable(source: OverlaySource): boolean {
   return isWebAppId(source) ? webAppPageVisible(source) : mediaPageVisible(source);
 }
 
-/** All enabled media & streaming services, plus user-added Custom Web Apps, in pill order. */
+/** All enabled media & streaming services, plus active social/custom web apps, in pill order. */
 function overlaySources(): OverlaySource[] {
-  const apps = WEB_APP_IDS.filter((app) => webAppPageVisible(app));
+  const apps: OverlaySource[] = OVERLAY_MEDIA_WEB_APPS.filter((app) => webAppPageVisible(app));
+  for (const extra of Object.keys(web)) {
+    if (isWebAppId(extra) && !apps.includes(extra) && webAppPageVisible(extra) && web[extra]) {
+      apps.push(extra);
+    }
+  }
   const custom = loadCustomWebApps().map((item) => item.id);
   return [...visibleMediaSources(), ...apps, ...custom];
 }
@@ -403,9 +403,9 @@ function webAppModel(app: AnyWebAppId): OverlayMediaModel | null {
   };
 }
 
-/** A live stream has no track to skip; Apple Music keeps its own next/previous. */
+/** A live stream or video site has no track to skip; music apps keep next/previous. */
 function canSkipTracks(source: OverlaySource): boolean {
-  return !isAnyWebAppId(source) || source === "applemusic";
+  return !isAnyWebAppId(source) || source === "applemusic" || source === "soundcloud";
 }
 
 function isYtSource(source: OverlaySource): source is MediaService {
@@ -556,9 +556,9 @@ async function pauseOtherOverlaySources(winner: OverlayMediaModel): Promise<void
     const now = yt[service];
     if (now && (now.audio || now.playing)) tasks.push(mediaPageControl(service, "pause"));
   }
-  const winnerApp = isWebAppId(winner.source) ? winner.source : null;
-  for (const app of WEB_APP_IDS) {
-    if (app === winnerApp) continue;
+  const winnerApp = isAnyWebAppId(winner.source) ? winner.source : null;
+  for (const app of Object.keys(web)) {
+    if (!isAnyWebAppId(app) || app === winnerApp) continue;
     if (web[app] && (web[app]!.audio || web[app]!.playing)) {
       tasks.push(webAppMediaControl(app, "pause"));
     }
@@ -631,7 +631,7 @@ export async function refreshMedia(): Promise<void> {
   spotifyPage = page;
   yt = { ytmusic, youtube };
   pipState = pip;
-  web = { applemusic: null, twitch: null, kick: null };
+  web = {};
   for (const entry of webState) {
     if (isAnyWebAppId(entry.service)) {
       web[entry.service] = entry.now;
@@ -641,16 +641,13 @@ export async function refreshMedia(): Promise<void> {
     }
   }
 
-  const customWebIds = Object.keys(web).filter((id): id is CustomWebAppId => isCustomWebAppId(id));
+  const activeWebIds = Object.keys(web).filter((id): id is AnyWebAppId => isAnyWebAppId(id));
   const all = [
     ytModel("ytmusic"),
     ytModel("youtube"),
     spotifyPageModel(),
     spotifyReceiverModel(),
-    webAppModel("applemusic"),
-    webAppModel("twitch"),
-    webAppModel("kick"),
-    ...customWebIds.map((id) => webAppModel(id)),
+    ...activeWebIds.map((id) => webAppModel(id)),
   ].filter((entry): entry is OverlayMediaModel => Boolean(entry));
   const next = pickOverlayMedia(all);
   const liveCount = all.filter((entry) => entry.isPlaying).length;
@@ -913,13 +910,17 @@ function updateSourceScrollArrows(tabs: HTMLElement): void {
   const leftBtn = bar.querySelector<HTMLButtonElement>('[data-ov="ov-source-scroll-left"]');
   const rightBtn = bar.querySelector<HTMLButtonElement>('[data-ov="ov-source-scroll-right"]');
   const overflow = tabs.scrollWidth - tabs.clientWidth > 6;
+  const canLeft = overflow && tabs.scrollLeft > 2;
+  const canRight = overflow && tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2;
+  tabs.classList.toggle("can-scroll-left", canLeft);
+  tabs.classList.toggle("can-scroll-right", canRight);
   if (leftBtn) {
     leftBtn.hidden = !overflow;
-    leftBtn.disabled = tabs.scrollLeft <= 2;
+    leftBtn.disabled = !canLeft;
   }
   if (rightBtn) {
     rightBtn.hidden = !overflow;
-    rightBtn.disabled = tabs.scrollLeft + tabs.clientWidth >= tabs.scrollWidth - 2;
+    rightBtn.disabled = !canRight;
   }
 }
 
@@ -1015,13 +1016,18 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
   const skipping = m.source !== "spotify" && m.isAd && m.canSkipAd;
   const canSkip = canSkipTracks(m.source);
   const embedded = isAnyWebAppId(m.source);
-  const canPip = m.source !== "spotify";
+  const canPip = m.source !== "spotify" && m.source !== "whatsapp" && m.source !== "geforcenow";
   const pipActive = Boolean(canPip && pipState?.open && pipState.service === m.source);
   const canRate =
     !m.isLive &&
     (m.source === "youtube" ||
       m.source === "twitch" ||
       m.source === "kick" ||
+      m.source === "netflix" ||
+      m.source === "primevideo" ||
+      m.source === "disneyplus" ||
+      m.source === "x" ||
+      m.source === "reddit" ||
       isCustomWebAppId(m.source));
   const placeholder = m.isSpotify
     ? `<div class="ov-sp-art ov-sp-art-spotify" id="ov-sp-art">${spotifyLogoSvg(32)}</div>`
@@ -1366,7 +1372,17 @@ export async function overlayMediaControl(
 export async function cycleOverlayMediaRate(): Promise<void> {
   const m = getOverlayMedia();
   if (!m.active || m.isLive) return;
-  if (m.source !== "youtube" && m.source !== "twitch" && m.source !== "kick" && !isCustomWebAppId(m.source)) return;
+  if (
+    m.source !== "youtube" &&
+    m.source !== "twitch" &&
+    m.source !== "kick" &&
+    m.source !== "netflix" &&
+    m.source !== "primevideo" &&
+    m.source !== "disneyplus" &&
+    m.source !== "x" &&
+    m.source !== "reddit" &&
+    !isCustomWebAppId(m.source)
+  ) return;
   const idx = PLAYBACK_RATES.findIndex((candidate) => Math.abs(candidate - m.rate) < 0.05);
   const next = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
   overlayNow = overlayNow ? { ...overlayNow, rate: next } : null;

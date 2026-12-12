@@ -14,7 +14,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import type { WebAppId } from "../../core/apps";
+import { appFor, appLabel, type WebAppId } from "../../core/apps";
 import { TM_GROUPS_KEY, TM_PREFS_KEY, isTauri } from "../../core/constants";
 import { askConfirm } from "../../core/confirm-dialog";
 import { icon, type IconName } from "../../core/icons";
@@ -226,7 +226,12 @@ function taskJobIcon(id: string): IconName {
     case "screenshots": return "camera";
     case "store_page": return "package";
     case "overlay_browser": return "globe";
-    default: return "server";
+    default: {
+      if (id.startsWith("webapp:")) {
+        return appFor(id.slice(7))?.icon ?? "globe";
+      }
+      return "server";
+    }
   }
 }
 
@@ -628,7 +633,8 @@ function processTableHtml(): string {
 /** One background job: mark, name, live dot, and the stop action when stopping
  * is safe. Jobs are threads, so they carry no CPU or memory of their own. */
 function jobRowHtml(row: TaskRow): string {
-  const name = t(`task.job.${row.id}`);
+  const webAppDef = row.id.startsWith("webapp:") ? appFor(row.id.slice(7)) : undefined;
+  const name = webAppDef ? appLabel(webAppDef) : t(`task.job.${row.id}`);
   return `
     <div class="tm-job${row.running ? " is-running" : ""}" data-task="${esc(row.id)}" data-search="${esc(`${name} ${row.id}`)}">
       <div class="tm-job-head">
@@ -680,8 +686,15 @@ function jobsGridHtml(): string {
     return { ...group, cards };
   }).filter((group) => group.cards.length);
   const rest = jobs.filter((row) => !used.has(row.id));
-  if (rest.length) {
-    groups.push({ key: "more", labelKey: "task.jobsOptional", ids: [], cards: rest });
+  const extraPages = rest.filter((row) => row.id.startsWith("webapp:"));
+  const otherRest = rest.filter((row) => !row.id.startsWith("webapp:"));
+  if (extraPages.length) {
+    const pagesGroup = groups.find((g) => g.key === "pages");
+    if (pagesGroup) pagesGroup.cards.push(...extraPages);
+    else groups.push({ key: "pages", labelKey: "task.jobsPages", ids: [], cards: extraPages });
+  }
+  if (otherRest.length) {
+    groups.push({ key: "more", labelKey: "task.jobsOptional", ids: [], cards: otherRest });
   }
   return `<div class="tm-jobs-wrap">${groups
     .map(

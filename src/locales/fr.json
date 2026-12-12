@@ -4942,5 +4942,22 @@
   "overlay.upNext": "À suivre",
   "presence.apps": "Parcourt les Apps",
   "presence.appsState": "Efxlve Launcher",
-  "presence.usingApp": "Utilise {app}"
+  "presence.usingApp": "Utilise {app}",
+  "apps.netflix": "Netflix",
+  "apps.primeVideo": "Prime Video",
+  "apps.disneyPlus": "Disney+",
+  "apps.soundcloud": "SoundCloud",
+  "apps.whatsapp": "WhatsApp Web",
+  "apps.x": "X",
+  "apps.reddit": "Reddit",
+  "apps.geforceNow": "GeForce NOW",
+  "overlay.streamChat": "Chat en direct",
+  "apps.presetCrunchyroll": "Streaming d'anime avec prise en charge PiP",
+  "apps.presetMax": "Streaming HBO, films et séries",
+  "apps.presetTidal": "Streaming musical HiFi et sans perte",
+  "apps.presetDeezer": "Musique en streaming, playlists et podcasts",
+  "apps.presetTelegram": "Messagerie rapide et chaînes dans le launcher",
+  "apps.presetXboxCloud": "Jouez aux titres Xbox Game Pass dans le cloud",
+  "apps.presetSteamDb": "Prix Steam, nombre de joueurs et notes de patch",
+  "apps.presetHltb": "Suivez la durée des jeux et votre backlog"
 }

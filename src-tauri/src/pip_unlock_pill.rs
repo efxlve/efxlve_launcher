@@ -477,6 +477,84 @@ mod imp {
         }
     }
 
+    use std::cell::RefCell;
+
+    struct PillGdiCache {
+        scale_centis: i32,
+        hovered: bool,
+        bg_brush: isize,
+        border_pen: isize,
+        icon_pen: isize,
+        font: isize,
+    }
+
+    impl PillGdiCache {
+        unsafe fn new(scale_centis: i32, hovered: bool) -> Self {
+            let scale = (scale_centis as f64 / 100.0).max(0.5);
+            // COLORREF is 0x00BBGGRR.
+            let bg_color = if hovered { 0x00172532 } else { 0x001A1210 };
+            let border_color = if hovered { 0x0065D2FF } else { 0x004BB6E6 };
+            let fg_color = if hovered { 0x00FFFFFF } else { 0x0051C4F5 };
+
+            let bg_brush = CreateSolidBrush(bg_color);
+            let border_pen = CreatePen(PS_SOLID, (1.0 * scale).round().max(1.0) as i32, border_color);
+            let icon_pen = CreatePen(PS_SOLID, (1.4 * scale).round().max(1.0) as i32, fg_color);
+            let face: Vec<u16> = "Segoe UI\0".encode_utf16().collect();
+            let font_h = -((12.0 * scale).round().max(10.0) as i32);
+            let font = CreateFontW(
+                font_h,
+                0,
+                0,
+                0,
+                600,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                CLEARTYPE_QUALITY,
+                0,
+                face.as_ptr(),
+            );
+            Self {
+                scale_centis,
+                hovered,
+                bg_brush,
+                border_pen,
+                icon_pen,
+                font,
+            }
+        }
+
+        unsafe fn destroy(self) {
+            if self.font != 0 {
+                DeleteObject(self.font);
+            }
+            if self.icon_pen != 0 {
+                DeleteObject(self.icon_pen);
+            }
+            if self.border_pen != 0 {
+                DeleteObject(self.border_pen);
+            }
+            if self.bg_brush != 0 {
+                DeleteObject(self.bg_brush);
+            }
+        }
+    }
+
+    thread_local! {
+        static GDI_CACHE: RefCell<Option<PillGdiCache>> = const { RefCell::new(None) };
+    }
+
+    unsafe fn clear_gdi_cache() {
+        GDI_CACHE.with(|cell| {
+            if let Some(old) = cell.borrow_mut().take() {
+                old.destroy();
+            }
+        });
+    }
+
     unsafe extern "system" fn wnd_proc(
         hwnd: isize,
         msg: u32,
@@ -567,6 +645,7 @@ mod imp {
                 0
             }
             WM_DESTROY => {
+                clear_gdi_cache();
                 PostQuitMessage(0);
                 0
             }
@@ -580,26 +659,35 @@ mod imp {
         if w <= 0 || h <= 0 {
             return;
         }
-        let scale = BOUNDS
+        let scale_centis = BOUNDS
             .lock()
-            .map(|b| (b.scale_centis as f64 / 100.0).max(0.5))
-            .unwrap_or(1.0);
+            .map(|b| b.scale_centis.max(50))
+            .unwrap_or(100);
+        let scale = (scale_centis as f64 / 100.0).max(0.5);
         let hovered = HOVERED.load(Ordering::Relaxed);
-
-        // COLORREF is 0x00BBGGRR.
-        let bg_color = if hovered { 0x00172532 } else { 0x001A1210 };
-        let border_color = if hovered { 0x0065D2FF } else { 0x004BB6E6 };
         let fg_color = if hovered { 0x00FFFFFF } else { 0x0051C4F5 };
 
-        let bg_brush = CreateSolidBrush(bg_color);
-        let pen_w = (1.0 * scale).round().max(1.0) as i32;
-        let border_pen = CreatePen(PS_SOLID, pen_w, border_color);
+        let (bg_brush, border_pen, icon_pen, font) = GDI_CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            let stale = slot
+                .as_ref()
+                .map(|c| c.scale_centis != scale_centis || c.hovered != hovered)
+                .unwrap_or(true);
+            if stale {
+                if let Some(old) = slot.take() {
+                    old.destroy();
+                }
+                *slot = Some(PillGdiCache::new(scale_centis, hovered));
+            }
+            let c = slot.as_ref().unwrap();
+            (c.bg_brush, c.border_pen, c.icon_pen, c.font)
+        });
+
         let prev_brush = SelectObject(hdc, bg_brush);
         let prev_pen = SelectObject(hdc, border_pen);
         RoundRect(hdc, 0, 0, w, h, h, h);
 
         // Unlocked padlock glyph on the left of the pill.
-        let icon_pen = CreatePen(PS_SOLID, (1.4 * scale).round().max(1.0) as i32, fg_color);
         let null_brush = GetStockObject(NULL_BRUSH);
         SelectObject(hdc, icon_pen);
         SelectObject(hdc, null_brush);
@@ -637,24 +725,6 @@ mod imp {
         );
 
         // Crisp localized unlock label.
-        let face: Vec<u16> = "Segoe UI\0".encode_utf16().collect();
-        let font_h = -((12.0 * scale).round().max(10.0) as i32);
-        let font = CreateFontW(
-            font_h,
-            0,
-            0,
-            0,
-            600,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            CLEARTYPE_QUALITY,
-            0,
-            face.as_ptr(),
-        );
         let prev_font = if font != 0 { SelectObject(hdc, font) } else { 0 };
         SetBkMode(hdc, TRANSPARENT_BK);
         SetTextColor(hdc, fg_color);
@@ -677,14 +747,8 @@ mod imp {
         if prev_font != 0 {
             SelectObject(hdc, prev_font);
         }
-        if font != 0 {
-            DeleteObject(font);
-        }
         SelectObject(hdc, prev_pen);
         SelectObject(hdc, prev_brush);
-        DeleteObject(icon_pen);
-        DeleteObject(border_pen);
-        DeleteObject(bg_brush);
     }
 }
 

@@ -11,6 +11,7 @@ import {
   appDesc,
   appLabel,
   isAppPinned,
+  isWebAppId,
   type AppDef,
   type AppGroup,
   type AppId,
@@ -39,11 +40,8 @@ const GROUP_LABELS: Record<AppGroup, string> = {
 
 const MANAGE_ACTIONS: Partial<Record<AppId, string>> = {
   spotify: "toggle-spotify-page",
-  applemusic: "toggle-applemusic-page",
   ytmusic: "toggle-ytmusic-page",
   youtube: "toggle-youtube-page",
-  twitch: "toggle-twitch-page",
-  kick: "toggle-kick-page",
   discord: "toggle-discord-page",
   notes: "toggle-notes-sidebar",
   screenshots: "toggle-screenshots-sidebar",
@@ -71,21 +69,24 @@ export function clearAppsSearch(): void {
 function manageDrawerHtml(): string {
   if (!manageOpen) return "";
   const items = APPS.map((app) => {
-    const act = MANAGE_ACTIONS[app.id];
+    const isWeb = isWebAppId(app.id);
+    const act = isWeb ? "toggle-webapp-page" : MANAGE_ACTIONS[app.id];
     if (!act) return "";
     const enabled = appAvailable(app);
+    const appAttr = isWeb ? ` data-app="${esc(app.id)}"` : "";
     return `
       <div class="apps-manage-item">
         <span class="apps-manage-ic" aria-hidden="true">${icon(app.icon, 16)}</span>
         <span class="apps-manage-name">${esc(appLabel(app))}</span>
-        <button
-          type="button"
-          class="switch${enabled ? " on" : ""}"
-          data-act="${act}"
-          role="switch"
-          aria-checked="${enabled ? "true" : "false"}"
-          aria-label="${esc(appLabel(app))}"
-        ></button>
+        <label class="switch">
+          <input
+            type="checkbox"
+            data-act="${act}"${appAttr}
+            ${enabled ? "checked" : ""}
+            aria-label="${esc(appLabel(app))}"
+          />
+          <span class="track"></span>
+        </label>
       </div>`;
   }).join("");
 

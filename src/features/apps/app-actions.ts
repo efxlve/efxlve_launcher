@@ -41,6 +41,14 @@ const BUILTIN_HOME_URLS: Partial<Record<AppId, string>> = {
   youtube: "https://www.youtube.com/",
   twitch: "https://www.twitch.tv/",
   kick: "https://kick.com/",
+  netflix: "https://www.netflix.com/",
+  primevideo: "https://www.primevideo.com/",
+  disneyplus: "https://www.disneyplus.com/",
+  soundcloud: "https://soundcloud.com/",
+  whatsapp: "https://web.whatsapp.com/",
+  x: "https://x.com/",
+  reddit: "https://www.reddit.com/",
+  geforcenow: "https://play.geforcenow.com/",
   discord: "https://discord.com/app",
 };
 
@@ -80,6 +88,7 @@ export function syncAppIdleDiscardOnBoot(): void {
 
 /** True when the app supports the floating always-on-top Picture-in-Picture window. */
 export function isPipCapableApp(id: AppId): id is PipService {
+  if (id === "whatsapp" || id === "geforcenow") return false;
   return id === "youtube" || id === "ytmusic" || isAnyWebAppId(id);
 }
 
@@ -131,7 +140,10 @@ export async function openAppInPip(id: AppId): Promise<void> {
     await youtubePipCurrent(id);
   } catch (error) {
     const msg = String(error);
-    if ((id === "applemusic" || isCustomWebAppId(id)) && !msg.includes("blockedAntiCheat")) {
+    if (
+      (id === "applemusic" || id === "soundcloud" || isCustomWebAppId(id)) &&
+      !msg.includes("blockedAntiCheat")
+    ) {
       const fallback = (isAnyWebAppId(id) ? savedWebAppUrl(id) : null) || (await appBrowserUrl(id));
       if (fallback) {
         try {

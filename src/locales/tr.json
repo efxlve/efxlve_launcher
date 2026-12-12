@@ -4942,5 +4942,22 @@
   "overlay.upNext": "Sıradaki",
   "presence.apps": "Uygulamalara göz atıyor",
   "presence.appsState": "Efxlve Launcher",
-  "presence.usingApp": "{app} kullanıyor"
+  "presence.usingApp": "{app} kullanıyor",
+  "apps.netflix": "Netflix",
+  "apps.primeVideo": "Prime Video",
+  "apps.disneyPlus": "Disney+",
+  "apps.soundcloud": "SoundCloud",
+  "apps.whatsapp": "WhatsApp Web",
+  "apps.x": "X",
+  "apps.reddit": "Reddit",
+  "apps.geforceNow": "GeForce NOW",
+  "overlay.streamChat": "Canlı sohbet",
+  "apps.presetCrunchyroll": "PiP destekli anime yayını",
+  "apps.presetMax": "HBO, film ve dizi yayını",
+  "apps.presetTidal": "HiFi ve kayıpsız müzik yayını",
+  "apps.presetDeezer": "Müzik, çalma listeleri ve podcastler",
+  "apps.presetTelegram": "Launcher içinde hızlı mesajlaşma ve kanallar",
+  "apps.presetXboxCloud": "Bulutta Xbox Game Pass oyunları oyna",
+  "apps.presetSteamDb": "Steam fiyatları, oyuncu sayıları ve yama notları",
+  "apps.presetHltb": "Oyun bitirme süreleri ve liste takibi"
 }

@@ -679,12 +679,16 @@ async fn open_pip_target(
         slot.clear();
     }
 
-    let initial_keys = [
+    let initial_keys = vec![
         ("youtube", if service == "youtube" { video_id.clone() } else { watch_key_for_service(&app, "youtube") }),
         ("ytmusic", if service == "ytmusic" { video_id.clone() } else { watch_key_for_service(&app, "ytmusic") }),
         ("twitch", if service == "twitch" { clean_url.clone() } else { watch_key_for_service(&app, "twitch") }),
         ("kick", if service == "kick" { clean_url.clone() } else { watch_key_for_service(&app, "kick") }),
         ("applemusic", watch_key_for_service(&app, "applemusic")),
+        ("netflix", if service == "netflix" { clean_url.clone() } else { watch_key_for_service(&app, "netflix") }),
+        ("primevideo", if service == "primevideo" { clean_url.clone() } else { watch_key_for_service(&app, "primevideo") }),
+        ("disneyplus", if service == "disneyplus" { clean_url.clone() } else { watch_key_for_service(&app, "disneyplus") }),
+        ("soundcloud", watch_key_for_service(&app, "soundcloud")),
     ];
 
     let handoff_key = if is_youtube_service(&service) {

@@ -3176,6 +3176,21 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   scroll-behavior: smooth;
 }
 
+.ov-sp-source-bar .ov-sp-tabs.can-scroll-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+}
+
+.ov-sp-source-bar .ov-sp-tabs.can-scroll-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+}
+
+.ov-sp-source-bar .ov-sp-tabs.can-scroll-left.can-scroll-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+
 .ov-sp-scroll-btn {
   display: inline-flex;
   align-items: center;

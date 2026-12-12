@@ -12,6 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { isAnyWebAppId, isWebAppId, type AnyWebAppId, type WebAppId } from "../../core/apps";
+import { isPipCapableApp } from "./app-actions";
 import { childBounds } from "../../core/child-bounds";
 import { isTauri } from "../../core/constants";
 import { customWebAppById, isCustomWebAppId } from "../../core/custom-web-apps";
@@ -38,6 +39,14 @@ const WEB_APPS: Record<WebAppId, WebAppDef> = {
   applemusic: { labelKey: "apps.appleMusic", url: "https://music.apple.com/" },
   twitch: { labelKey: "apps.twitch", url: "https://www.twitch.tv/" },
   kick: { labelKey: "apps.kick", url: "https://kick.com/" },
+  netflix: { labelKey: "apps.netflix", url: "https://www.netflix.com/" },
+  primevideo: { labelKey: "apps.primeVideo", url: "https://www.primevideo.com/" },
+  disneyplus: { labelKey: "apps.disneyPlus", url: "https://www.disneyplus.com/" },
+  soundcloud: { labelKey: "apps.soundcloud", url: "https://soundcloud.com/" },
+  whatsapp: { labelKey: "apps.whatsapp", url: "https://web.whatsapp.com/" },
+  x: { labelKey: "apps.x", url: "https://x.com/" },
+  reddit: { labelKey: "apps.reddit", url: "https://www.reddit.com/" },
+  geforcenow: { labelKey: "apps.geforceNow", url: "https://play.geforcenow.com/" },
 };
 
 function webAppMeta(app: AnyWebAppId): { label: string; url: string } | null {
@@ -54,7 +63,7 @@ function webAppAvailable(app: AnyWebAppId): boolean {
 }
 
 export function webAppForView(view: View): AnyWebAppId | null {
-  if (view === "applemusic" || view === "twitch" || view === "kick") return view;
+  if (isWebAppId(view)) return view;
   if (isCustomWebAppId(view) && customWebAppById(view)) return view;
   return null;
 }
@@ -143,9 +152,12 @@ function clearHeaderActions(): void {
 function paintHeaderActions(): void {
   const host = document.getElementById("page-header-actions");
   if (!host || !activeApp) return;
+  const pipBtn = isPipCapableApp(activeApp)
+    ? `<button type="button" class="btn ghost small" data-webapp="pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>`
+    : "";
   host.innerHTML = `
     <button type="button" class="btn ghost small" data-webapp="back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>
-    <button type="button" class="btn ghost small" data-webapp="pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>
+    ${pipBtn}
     <button type="button" class="btn ghost small" data-webapp="reload" title="${esc(t("webapp.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("webapp.reload"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="unload" title="${esc(t("apps.unloadTab"))}">${icon("x", 14)} <span class="webapp-action-label">${esc(t("apps.unloadTabShort"))}</span></button>`;
@@ -369,7 +381,10 @@ function ensureListeners(): void {
         // Apple Music can open its player directly from any page, whereas
         // Twitch/Kick homepages have no stream to isolate — tell the user
         // clearly instead of loading the browse directory into tiny PiP.
-        if ((app === "applemusic" || isCustomWebAppId(app)) && !String(error).includes("blockedAntiCheat")) {
+        if (
+          (app === "applemusic" || app === "soundcloud" || isCustomWebAppId(app)) &&
+          !String(error).includes("blockedAntiCheat")
+        ) {
           const fallback = savedWebAppUrl(app) || meta?.url;
           if (fallback) {
             return youtubePipOpenUrl(app, fallback).catch((fallbackError) => {

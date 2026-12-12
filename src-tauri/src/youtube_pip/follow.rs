@@ -199,7 +199,7 @@ pub(crate) fn detect_player_video_change(
     }
     let active = match service {
         "ytmusic" => on_watch_url || playing,
-        "applemusic" => playing,
+        "applemusic" | "soundcloud" => playing,
         _ => on_watch_url,
     };
     if !active {
@@ -215,9 +215,9 @@ pub(crate) fn detect_player_video_change(
 pub(crate) fn watch_player_changes(
     app: AppHandle,
     pip_gen: u64,
-    initial: [(&'static str, String); 5],
+    initial: Vec<(&'static str, String)>,
 ) {
-    let mut tracked: Vec<(&'static str, String)> = initial.into_iter().collect();
+    let mut tracked = initial;
     tauri::async_runtime::spawn(async move {
         let mut tick: u64 = 0;
         loop {

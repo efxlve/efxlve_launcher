@@ -16,20 +16,14 @@ export function sourceLabel(source: OverlaySource): string {
   if (source === "spotify") return t("overlay.tabSpotify");
   if (source === "ytmusic") return t("music.youtubeMusic");
   if (source === "youtube") return t("music.youtube");
-  if (source === "applemusic") return t("apps.appleMusic");
-  if (source === "twitch") return t("apps.twitch");
-  if (source === "kick") return t("apps.kick");
-  const custom = appFor(source);
-  return custom ? appLabel(custom) : source;
+  const def = appFor(source);
+  return def ? appLabel(def) : source;
 }
 
 export function sourceIcon(source: OverlaySource): IconName {
   if (source === "spotify") return "spotify";
   if (source === "ytmusic") return "youtube-music";
   if (source === "youtube") return "youtube";
-  if (source === "applemusic") return "applemusic";
-  if (source === "twitch") return "twitch";
-  if (source === "kick") return "kick";
   return appFor(source)?.icon ?? "globe";
 }
 

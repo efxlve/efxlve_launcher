@@ -1203,6 +1203,7 @@ fn set_main_view_suspended(app: &tauri::AppHandle, suspended: bool) {
     crate::youtube_host::set_idle_suspended(app, suspended);
     crate::spotify_host::set_idle_suspended(app, suspended);
     crate::web_apps::set_idle_suspended(app, suspended);
+    crate::discord_host::set_idle_suspended(app, suspended);
     if let Some(view) = app.get_webview("main") {
         if MAIN_MEMORY_LOW.swap(suspended, std::sync::atomic::Ordering::Relaxed) != suspended {
             if suspended {

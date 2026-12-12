@@ -711,6 +711,38 @@ fn park_loading(view: &tauri::Webview, width: f64, height: f64) {
     child_webview::park(view, -10_000.0, -10_000.0, width.max(900.0), height.max(600.0));
 }
 
+/// Suspends the idle Discord child when the launcher minimizes to the tray or
+/// taskbar (never interrupting an active voice call or incoming ring), and
+/// resumes it cleanly when the main window returns while Discord is visible.
+pub fn set_idle_suspended(app: &AppHandle, suspended: bool) {
+    if suspended {
+        if !page_alive(app)
+            || !PAINTED.load(Ordering::SeqCst)
+            || IN_CALL.load(Ordering::SeqCst)
+            || CALL_RINGING.load(Ordering::SeqCst)
+            || SUSPENDED.load(Ordering::SeqCst)
+        {
+            return;
+        }
+        if let Some(v) = view(app) {
+            if webview_power::is_playing_audio(&v) {
+                return;
+            }
+        }
+        suspend_page(app);
+    } else if WANT_VISIBLE.load(Ordering::SeqCst) && SUSPENDED.swap(false, Ordering::SeqCst) {
+        if let Some(v) = view(app) {
+            let _ = webview_power::resume(&v);
+            if let Ok(guard) = LAST_RECT.lock() {
+                if let Some((x, y, width, height)) = *guard {
+                    PARKED.store(false, Ordering::SeqCst);
+                    child_webview::show_at(&v, x, y, width.max(100.0), height.max(100.0));
+                }
+            }
+        }
+    }
+}
+
 /// Parks a finished page at the off-screen sliver and asks WebView2 to suspend
 /// it. A page that never painted is left alone: suspending a half-loaded
 /// document only makes its first paint impossible.

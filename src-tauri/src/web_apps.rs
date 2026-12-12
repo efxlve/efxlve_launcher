@@ -29,18 +29,79 @@ const PARK_RECT: (f64, f64, f64, f64) = (-400.0, -400.0, 100.0, 100.0);
 const WEB_APP_MEDIA_SCRIPT: &str = include_str!("web_app_media.js");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(usize)]
 enum WebApp {
-    AppleMusic,
-    Twitch,
-    Kick,
+    AppleMusic = 0,
+    Twitch = 1,
+    Kick = 2,
+    Netflix = 3,
+    PrimeVideo = 4,
+    DisneyPlus = 5,
+    SoundCloud = 6,
+    WhatsApp = 7,
+    X = 8,
+    Reddit = 9,
+    GeForceNow = 10,
+}
+
+const BUILTIN_IDS: [&str; 11] = [
+    "applemusic",
+    "twitch",
+    "kick",
+    "netflix",
+    "primevideo",
+    "disneyplus",
+    "soundcloud",
+    "whatsapp",
+    "x",
+    "reddit",
+    "geforcenow",
+];
+
+pub(crate) fn builtin_ids() -> &'static [&'static str] {
+    &BUILTIN_IDS
+}
+
+pub(crate) fn is_builtin_web_app(raw: &str) -> bool {
+    WebApp::parse(raw).is_ok()
+}
+
+pub(crate) fn allows_any_builtin_url(url: &url::Url) -> bool {
+    WebApp::ALL.iter().any(|app| app.allows_url(url))
+}
+
+fn host_matches(host: &str, domain: &str) -> bool {
+    host == domain || host.ends_with(&format!(".{domain}"))
 }
 
 impl WebApp {
+    const ALL: [Self; 11] = [
+        Self::AppleMusic,
+        Self::Twitch,
+        Self::Kick,
+        Self::Netflix,
+        Self::PrimeVideo,
+        Self::DisneyPlus,
+        Self::SoundCloud,
+        Self::WhatsApp,
+        Self::X,
+        Self::Reddit,
+        Self::GeForceNow,
+    ];
+
     fn parse(raw: &str) -> Result<Self, String> {
         match raw {
             "applemusic" => Ok(Self::AppleMusic),
             "twitch" => Ok(Self::Twitch),
             "kick" => Ok(Self::Kick),
+            "netflix" => Ok(Self::Netflix),
+            "primevideo" => Ok(Self::PrimeVideo),
+            "disneyplus" => Ok(Self::DisneyPlus),
+            "soundcloud" => Ok(Self::SoundCloud),
+            "whatsapp" => Ok(Self::WhatsApp),
+            "x" => Ok(Self::X),
+            "reddit" => Ok(Self::Reddit),
+            "geforcenow" => Ok(Self::GeForceNow),
             _ => Err("bad_web_app".to_string()),
         }
     }
@@ -50,6 +111,14 @@ impl WebApp {
             Self::AppleMusic => "applemusic",
             Self::Twitch => "twitch",
             Self::Kick => "kick",
+            Self::Netflix => "netflix",
+            Self::PrimeVideo => "primevideo",
+            Self::DisneyPlus => "disneyplus",
+            Self::SoundCloud => "soundcloud",
+            Self::WhatsApp => "whatsapp",
+            Self::X => "x",
+            Self::Reddit => "reddit",
+            Self::GeForceNow => "geforcenow",
         }
     }
 
@@ -58,6 +127,14 @@ impl WebApp {
             Self::AppleMusic => "webapp-applemusic",
             Self::Twitch => "webapp-twitch",
             Self::Kick => "webapp-kick",
+            Self::Netflix => "webapp-netflix",
+            Self::PrimeVideo => "webapp-primevideo",
+            Self::DisneyPlus => "webapp-disneyplus",
+            Self::SoundCloud => "webapp-soundcloud",
+            Self::WhatsApp => "webapp-whatsapp",
+            Self::X => "webapp-x",
+            Self::Reddit => "webapp-reddit",
+            Self::GeForceNow => "webapp-geforcenow",
         }
     }
 
@@ -66,12 +143,19 @@ impl WebApp {
             Self::AppleMusic => "https://music.apple.com/",
             Self::Twitch => "https://www.twitch.tv/",
             Self::Kick => "https://kick.com/",
+            Self::Netflix => "https://www.netflix.com/",
+            Self::PrimeVideo => "https://www.primevideo.com/",
+            Self::DisneyPlus => "https://www.disneyplus.com/",
+            Self::SoundCloud => "https://soundcloud.com/",
+            Self::WhatsApp => "https://web.whatsapp.com/",
+            Self::X => "https://x.com/",
+            Self::Reddit => "https://www.reddit.com/",
+            Self::GeForceNow => "https://play.geforcenow.com/",
         }
     }
 
-    /// A saved page is only restored on the app's own site. The frontend filters
-    /// too, but this is the boundary that protects the child from a forged
-    /// storage value.
+    /// A saved page is only restored on the app's own site (including regional
+    /// login/streaming subdomains for Prime Video, Disney+ and GeForce NOW).
     fn allows_url(self, url: &url::Url) -> bool {
         if !matches!(url.scheme(), "http" | "https") {
             return false;
@@ -88,15 +172,38 @@ impl WebApp {
                         && !host.starts_with("id."))
             }
             Self::Kick => host == "kick.com" || host == "www.kick.com",
+            Self::Netflix => host_matches(&host, "netflix.com"),
+            Self::PrimeVideo => {
+                host_matches(&host, "primevideo.com")
+                    || host_matches(&host, "amazon.com")
+                    || host_matches(&host, "amazon.com.tr")
+                    || host_matches(&host, "amazon.de")
+                    || host_matches(&host, "amazon.co.uk")
+                    || host_matches(&host, "amazon.fr")
+                    || host_matches(&host, "amazon.it")
+                    || host_matches(&host, "amazon.es")
+                    || host_matches(&host, "amazon.co.jp")
+            }
+            Self::DisneyPlus => {
+                host_matches(&host, "disneyplus.com")
+                    || host_matches(&host, "disney.com")
+                    || host_matches(&host, "go.com")
+            }
+            Self::SoundCloud => host_matches(&host, "soundcloud.com"),
+            Self::WhatsApp => host_matches(&host, "whatsapp.com"),
+            Self::X => host_matches(&host, "x.com") || host_matches(&host, "twitter.com"),
+            Self::Reddit => host_matches(&host, "reddit.com"),
+            Self::GeForceNow => {
+                host_matches(&host, "geforcenow.com")
+                    || host_matches(&host, "nvidia.com")
+                    || host_matches(&host, "gameplus.com.tr")
+                    || host_matches(&host, "abya.com")
+            }
         }
     }
 
     fn state(self) -> &'static AppState {
-        match self {
-            Self::AppleMusic => &APPLE_MUSIC_STATE,
-            Self::Twitch => &TWITCH_STATE,
-            Self::Kick => &KICK_STATE,
-        }
+        &BUILTIN_STATES[self as usize]
     }
 }
 
@@ -145,9 +252,19 @@ impl AppState {
     }
 }
 
-static APPLE_MUSIC_STATE: AppState = AppState::new();
-static TWITCH_STATE: AppState = AppState::new();
-static KICK_STATE: AppState = AppState::new();
+static BUILTIN_STATES: [AppState; 11] = [
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+];
 
 /// Validates a custom web app id (`custom:<slug>`, 2–32 lowercase ASCII alnum/hyphen).
 pub(crate) fn is_custom_app_id(raw: &str) -> bool {
@@ -246,11 +363,7 @@ impl ServiceTarget {
     }
 
     fn all_targets() -> Vec<Self> {
-        let mut out = vec![
-            Self::BuiltIn(WebApp::AppleMusic),
-            Self::BuiltIn(WebApp::Twitch),
-            Self::BuiltIn(WebApp::Kick),
-        ];
+        let mut out: Vec<Self> = WebApp::ALL.into_iter().map(Self::BuiltIn).collect();
         if let Ok(guard) = CUSTOM_APPS.lock() {
             if let Some(map) = guard.as_ref() {
                 out.extend(map.values().cloned().map(Self::Custom));
@@ -388,6 +501,22 @@ pub(crate) fn alive_custom_ids(app: &AppHandle) -> Vec<String> {
         .collect()
 }
 
+/// Returns alive built-in apps beyond the legacy three plus any alive custom web apps
+/// (used by Task Manager so every open embedded app is inspectable and stoppable).
+pub(crate) fn alive_extra_ids(app: &AppHandle) -> Vec<String> {
+    let mut out = Vec::new();
+    for item in WebApp::ALL {
+        if matches!(item, WebApp::AppleMusic | WebApp::Twitch | WebApp::Kick) {
+            continue;
+        }
+        if web_app_alive(app, item.as_str()) {
+            out.push(item.as_str().to_string());
+        }
+    }
+    out.extend(alive_custom_ids(app));
+    out
+}
+
 /// OAuth and identity provider popups that require a real popup window so
 /// `window.opener.postMessage` can complete sign-in back to the embedded app.
 fn is_oauth_popup_url(url: &url::Url) -> bool {
@@ -400,9 +529,13 @@ fn is_oauth_popup_url(url: &url::Url) -> bool {
         || host == "id.twitch.tv"
         || host == "passport.twitch.tv"
         || host == "auth.kick.com"
+        || host == "login.nvidia.com"
+        || host == "accounts.nvidia.com"
+        || host == "registerdisney.go.com"
         || host == "www.facebook.com"
         || host == "m.facebook.com"
         || host == "login.live.com"
+        || host == "login.microsoftonline.com"
         || host == "challenges.cloudflare.com"
         || host == "hcaptcha.com"
         || host.ends_with(".hcaptcha.com")
@@ -706,7 +839,17 @@ pub(crate) fn is_watch_web_app_url(service: &str, url: &url::Url) -> bool {
         return false;
     }
     match app {
-        WebApp::AppleMusic => true,
+        WebApp::AppleMusic | WebApp::SoundCloud => true,
+        WebApp::Netflix => url.path().starts_with("/watch"),
+        WebApp::PrimeVideo => {
+            let p = url.path().to_ascii_lowercase();
+            p.contains("/detail/") || p.contains("/watch") || p.contains("/gp/video/")
+        }
+        WebApp::DisneyPlus => {
+            let p = url.path().to_ascii_lowercase();
+            p.contains("/play/") || p.contains("/video/")
+        }
+        WebApp::WhatsApp | WebApp::X | WebApp::Reddit | WebApp::GeForceNow => true,
         WebApp::Twitch | WebApp::Kick => {
             if url
                 .host_str()
@@ -829,7 +972,7 @@ pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWat
         .unwrap_or(0);
     let on_watch_url = is_watch_web_app_url(service, &parsed_clean);
     let key = match parsed {
-        WebApp::AppleMusic => {
+        WebApp::AppleMusic | WebApp::SoundCloud => {
             let title = state_val
                 .as_ref()
                 .map(|v| text_field(v, "title"))
@@ -844,7 +987,7 @@ pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWat
                 String::new()
             }
         }
-        WebApp::Twitch | WebApp::Kick => {
+        _ => {
             if on_watch_url {
                 clean.clone()
             } else {
@@ -1391,6 +1534,17 @@ mod tests {
         assert!(!is_watch_web_app_url("kick", &parse("https://kick.com/browse")));
 
         assert!(is_watch_web_app_url("applemusic", &parse("https://music.apple.com/us/album/x")));
+        assert!(is_watch_web_app_url("netflix", &parse("https://www.netflix.com/watch/80057281")));
+        assert!(!is_watch_web_app_url("netflix", &parse("https://www.netflix.com/browse")));
+        assert!(is_watch_web_app_url("primevideo", &parse("https://www.primevideo.com/detail/xyz")));
+        assert!(is_watch_web_app_url("disneyplus", &parse("https://www.disneyplus.com/play/abc")));
+        assert!(WebApp::PrimeVideo.allows_url(&parse("https://www.amazon.com.tr/ap/signin")));
+        assert!(WebApp::GeForceNow.allows_url(&parse("https://play.geforcenow.com/")));
+        assert!(WebApp::GeForceNow.allows_url(&parse("https://gameplus.com.tr/giris")));
+        assert!(WebApp::X.allows_url(&parse("https://x.com/home")));
+        assert!(WebApp::WhatsApp.allows_url(&parse("https://web.whatsapp.com/")));
+        assert!(WebApp::Reddit.allows_url(&parse("https://www.reddit.com/r/gaming")));
+        assert!(WebApp::SoundCloud.allows_url(&parse("https://soundcloud.com/discover")));
     }
 
     #[test]

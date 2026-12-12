@@ -10,7 +10,7 @@ function item(source: MediaCandidate["source"], live: boolean, title = "Track"):
   return { source, live, title };
 }
 
-const quiet = (): Record<MediaCandidate["source"], boolean> => ({
+const quiet = (): Partial<Record<MediaCandidate["source"], boolean>> => ({
   spotify: false,
   ytmusic: false,
   youtube: false,

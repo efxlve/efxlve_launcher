@@ -31,10 +31,22 @@ describe("app shelf", () => {
     expect(appFor("music")).toBeUndefined();
   });
 
-  it("recognizes exactly the three embedded web apps", () => {
-    expect(isWebAppId("applemusic")).toBe(true);
-    expect(isWebAppId("twitch")).toBe(true);
-    expect(isWebAppId("kick")).toBe(true);
+  it("recognizes all built-in embedded web apps", () => {
+    for (const id of [
+      "applemusic",
+      "twitch",
+      "kick",
+      "netflix",
+      "primevideo",
+      "disneyplus",
+      "soundcloud",
+      "whatsapp",
+      "x",
+      "reddit",
+      "geforcenow",
+    ]) {
+      expect(isWebAppId(id)).toBe(true);
+    }
     expect(isWebAppId("spotify")).toBe(false);
     expect(isWebAppId("youtube")).toBe(false);
     expect(isWebAppId(null)).toBe(false);

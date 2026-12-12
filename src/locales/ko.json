@@ -4942,5 +4942,22 @@
   "overlay.upNext": "다음 재생",
   "presence.apps": "앱 탐색 중",
   "presence.appsState": "Efxlve Launcher",
-  "presence.usingApp": "{app} 사용 중"
+  "presence.usingApp": "{app} 사용 중",
+  "apps.netflix": "Netflix",
+  "apps.primeVideo": "Prime Video",
+  "apps.disneyPlus": "Disney+",
+  "apps.soundcloud": "SoundCloud",
+  "apps.whatsapp": "WhatsApp Web",
+  "apps.x": "X",
+  "apps.reddit": "Reddit",
+  "apps.geforceNow": "GeForce NOW",
+  "overlay.streamChat": "실시간 채팅",
+  "apps.presetCrunchyroll": "PiP 지원 애니메이션 스트리밍",
+  "apps.presetMax": "HBO, 영화 및 시리즈 스트리밍",
+  "apps.presetTidal": "HiFi 및 무손실 음악 스트리밍",
+  "apps.presetDeezer": "음악, 재생목록 및 팟캐스트",
+  "apps.presetTelegram": "런처 내 빠른 메시징 및 채널",
+  "apps.presetXboxCloud": "클라우드로 Xbox Game Pass 게임 플레이",
+  "apps.presetSteamDb": "Steam 가격, 동접자 수 및 패치 노트",
+  "apps.presetHltb": "게임 플레이 타임 및 백로그 추적"
 }

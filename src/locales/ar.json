@@ -4942,5 +4942,22 @@
   "overlay.upNext": "التالي",
   "presence.apps": "يتصفح التطبيقات",
   "presence.appsState": "Efxlve Launcher",
-  "presence.usingApp": "يستخدم {app}"
+  "presence.usingApp": "يستخدم {app}",
+  "apps.netflix": "Netflix",
+  "apps.primeVideo": "Prime Video",
+  "apps.disneyPlus": "Disney+",
+  "apps.soundcloud": "SoundCloud",
+  "apps.whatsapp": "WhatsApp Web",
+  "apps.x": "X",
+  "apps.reddit": "Reddit",
+  "apps.geforceNow": "GeForce NOW",
+  "overlay.streamChat": "الدردشة المباشرة",
+  "apps.presetCrunchyroll": "بث الأنمي مع دعم صورة داخل صورة",
+  "apps.presetMax": "بث HBO والأفلام والمسلسلات",
+  "apps.presetTidal": "بث موسيقى HiFi عالية الدقة بدون فقدان",
+  "apps.presetDeezer": "بث الموسيقى وقوائم التشغيل والبودكاست",
+  "apps.presetTelegram": "مراسلة سريعة وقنوات داخل المشغّل",
+  "apps.presetXboxCloud": "العب ألعاب Xbox Game Pass عبر السحابة",
+  "apps.presetSteamDb": "أسعار Steam وعدد اللاعبين وملاحظات التحديث",
+  "apps.presetHltb": "تتبّع مدة إنهاء الألعاب وقائمة الانتظار"
 }
