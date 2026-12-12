@@ -170,7 +170,7 @@ let web: Record<WebAppId, WebAppMediaNow | null> = {
 /** The source the overlay is showing right now. */
 let overlayNow: OverlayMediaModel | null = null;
 /** Auto follows the audible source; a value pins the overlay to one service. */
-let overlaySourceChoice: "auto" | MediaSource = "auto";
+let overlaySourceChoice: "auto" | OverlaySource = "auto";
 /** Interpolation reference for the overlay progress bar. */
 let mediaBaseMs = 0;
 let mediaBaseAt = 0;
@@ -217,7 +217,8 @@ function formatRate(rate: number): string {
 }
 
 /** True while this service is the one actually making sound. */
-function sourcePlaying(source: MediaSource): boolean {
+function sourcePlaying(source: OverlaySource): boolean {
+  if (isWebAppId(source)) return Boolean(web[source]?.playing);
   if (source === "spotify") {
     return Boolean(
       spotifyPage?.audio ||
@@ -227,6 +228,19 @@ function sourcePlaying(source: MediaSource): boolean {
   }
   const now = yt[source];
   return Boolean(now && (now.audio || now.playing));
+}
+
+/** The page switch that hides a source, shared by pills and idle cards. */
+function sourceAvailable(source: OverlaySource): boolean {
+  return isWebAppId(source) ? webAppPageVisible(source) : mediaPageVisible(source);
+}
+
+/** Media pages plus the web apps that have a track, in pill order. */
+function overlaySources(): OverlaySource[] {
+  const apps = WEB_APP_IDS.filter(
+    (app) => webAppPageVisible(app) && (web[app] !== null || overlaySourceChoice === app),
+  );
+  return [...visibleMediaSources(), ...apps];
 }
 
 /** "MSEdge!App" / "chrome.exe" / "chromium.instance123" -> a short label. */
@@ -243,22 +257,20 @@ function externalMedia(m: OverlayMediaModel): SystemMediaNow | null {
   return !m.isPlaying && systemNow.isPlaying ? systemNow : null;
 }
 
-function idleSource(): MediaSource {
+function idleSource(): OverlaySource {
   if (overlaySourceChoice !== "auto") return overlaySourceChoice;
-  return visibleMediaSources()[0] ?? "spotify";
+  return overlaySources()[0] ?? "spotify";
 }
 
-function idleOverlayModel(source: MediaSource): OverlayMediaModel {
+function idleOverlayModel(source: OverlaySource): OverlayMediaModel {
   return {
     active: false,
     source,
     isSpotify: source === "spotify",
     sourceLabel:
-      overlaySourceChoice !== "auto"
+      overlaySourceChoice !== "auto" || overlaySources().length === 1
         ? sourceLabel(source)
-        : visibleMediaSources().length === 1
-          ? sourceLabel(source)
-          : t("nav.media"),
+        : t("nav.media"),
     title: t("overlay.noMedia"),
     artist: t("overlay.idleHint"),
     album: "",
@@ -272,7 +284,7 @@ function idleOverlayModel(source: MediaSource): OverlayMediaModel {
     repeat: "off",
     volumePercent: null,
     deviceName: "",
-    url: "spotify:",
+    url: source === "spotify" ? "spotify:" : "",
     isAd: false,
     canSkipAd: false,
     isLive: false,
@@ -453,8 +465,8 @@ function pickOverlayMedia(all: OverlayMediaModel[]): OverlayMediaModel | null {
 }
 
 /** Pins the overlay player to one service, or returns it to Auto. */
-export function setOverlaySourceChoice(choice: "auto" | MediaSource): void {
-  if (choice !== "auto" && !mediaPageVisible(choice)) return;
+export function setOverlaySourceChoice(choice: "auto" | OverlaySource): void {
+  if (choice !== "auto" && !sourceAvailable(choice)) return;
   overlaySourceChoice = choice;
   if (choice !== "auto" && overlayNow && overlayNow.source !== choice) {
     overlayNow = null;
@@ -517,7 +529,7 @@ export function ensureSpotifyEngine(force = false): void {
 
 /** The audible source in the overlay, or the idle / external SMTC state. */
 export async function refreshMedia(): Promise<void> {
-  if (overlaySourceChoice !== "auto" && !mediaPageVisible(overlaySourceChoice)) {
+  if (overlaySourceChoice !== "auto" && !sourceAvailable(overlaySourceChoice)) {
     overlaySourceChoice = "auto";
   }
   const status = await spotifyPlaybackStatus().catch(() => null);
@@ -592,7 +604,7 @@ export async function refreshMedia(): Promise<void> {
 
 function patchSourcePills(): void {
   document.querySelectorAll<HTMLElement>('.ov-sp-source-bar [data-ov="ov-source"]').forEach((btn) => {
-    const value = btn.dataset.source as "auto" | MediaSource | undefined;
+    const value = btn.dataset.source as "auto" | OverlaySource | undefined;
     if (!value || value === "auto") return;
     btn.classList.toggle("playing", sourcePlaying(value));
   });
@@ -769,11 +781,11 @@ function webAppLibraryHintHtml(media: OverlayMediaModel): string {
 }
 
 function sourceTabsHtml(): string {
-  const sources = visibleMediaSources();
+  const sources = overlaySources();
   if (sources.length < 2) return "";
   const active = overlaySourceChoice;
   const pill = (
-    value: "auto" | MediaSource,
+    value: "auto" | OverlaySource,
     label: string,
     iconName: IconName,
   ) => {

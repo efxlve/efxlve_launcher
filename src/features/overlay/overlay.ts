@@ -12,6 +12,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { isWebAppId } from "../../core/apps";
 import {
   BOOKMARKS_STORAGE_KEY,
   DEFAULT_BOOKMARKS,
@@ -1138,7 +1139,13 @@ function wireEvents(): void {
       void openOverlayMediaPage();
     } else if (action === "ov-source") {
       const source = target.closest<HTMLElement>("[data-ov]")?.dataset.source;
-      if (source === "auto" || source === "spotify" || source === "ytmusic" || source === "youtube") {
+      if (
+        source === "auto" ||
+        source === "spotify" ||
+        source === "ytmusic" ||
+        source === "youtube" ||
+        isWebAppId(source)
+      ) {
         setOverlaySourceChoice(source);
       }
     } else if (action === "yt-section") {

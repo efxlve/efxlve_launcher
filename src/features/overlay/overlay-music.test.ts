@@ -11,7 +11,10 @@ import {
   getOverlayMedia,
   refreshMedia,
   renderMusicTab,
+  resetMusicSession,
+  setOverlaySourceChoice,
 } from "./overlay-music";
+import { SHOW_TWITCH_KEY } from "../../core/constants";
 
 const TWITCH = {
   title: "Test Stream",
@@ -55,6 +58,7 @@ function configure(): void {
 beforeEach(() => {
   localStorage.clear();
   document.body.innerHTML = '<div id="ov-widget-music"></div><div id="ov-music-view"></div>';
+  resetMusicSession();
   tauri.invoke.mockReset();
   tauri.invoke.mockImplementation(async (command: string) => {
     if (command === "web_app_media_snapshot") {
@@ -139,5 +143,75 @@ describe("overlay web app media", () => {
     tauri.invoke.mockClear();
     skipOverlayMedia(1);
     expect(tauri.invoke).not.toHaveBeenCalledWith("web_app_media_control", expect.anything());
+  });
+
+  it("keeps a pinned web app while a media page plays", async () => {
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "web_app_media_snapshot") {
+        return [{ service: "twitch", now: TWITCH }];
+      }
+      if (command === "spotify_playback_status") return { running: false, paired: false };
+      if (command === "spotify_page_now") {
+        return {
+          title: "Spotify Track",
+          artist: "Spotify Artist",
+          album: "",
+          art: "",
+          playing: true,
+          audio: true,
+          positionMs: 1000,
+          durationMs: 180_000,
+          videoId: "",
+          volumePercent: 100,
+          muted: false,
+          rate: 1,
+          isLive: false,
+          isAd: false,
+          canSkipAd: false,
+          url: "spotify:",
+        };
+      }
+      return null;
+    });
+    await refreshMedia();
+    setOverlaySourceChoice("twitch");
+    await refreshMedia();
+    renderMusicTab();
+    const view = document.getElementById("ov-music-view")!;
+    expect(getOverlayMedia().source).toBe("twitch");
+    expect(
+      view.querySelector('[data-ov="ov-source"][data-source="twitch"]')?.classList.contains("active"),
+    ).toBe(true);
+    expect(
+      view.querySelector('[data-ov="ov-source"][data-source="spotify"]')?.classList.contains("playing"),
+    ).toBe(true);
+  });
+
+  it("drops a hidden web app from the source pills", async () => {
+    localStorage.setItem(SHOW_TWITCH_KEY, "false");
+    await refreshMedia();
+    renderMusicTab();
+    const view = document.getElementById("ov-music-view")!;
+    expect(view.querySelector('[data-ov="ov-source"][data-source="twitch"]')).toBeNull();
+    expect(getOverlayMedia().source).not.toBe("twitch");
+  });
+
+  it("shows the site hint for a pinned web app with no track", async () => {
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "web_app_media_snapshot") return [];
+      if (command === "spotify_playback_status") return { running: false, paired: false };
+      return null;
+    });
+    await refreshMedia();
+    setOverlaySourceChoice("twitch");
+    await refreshMedia();
+    renderMusicTab();
+    const view = document.getElementById("ov-music-view")!;
+    expect(getOverlayMedia().source).toBe("twitch");
+    expect(getOverlayMedia().active).toBe(false);
+    expect(view.textContent).toContain(t("overlay.webAppHint"));
+    expect(
+      view.querySelector('[data-ov="ov-source"][data-source="twitch"]')?.classList.contains("active"),
+    ).toBe(true);
   });
 });
