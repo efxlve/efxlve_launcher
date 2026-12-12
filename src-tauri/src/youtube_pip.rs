@@ -430,6 +430,17 @@ async fn open_pip(
         .get_window(WINDOW_LABEL)
         .ok_or_else(|| "pip_window_missing".to_string())?;
     create_pip_child(&app, &host, url, width, (height - BAR_HEIGHT).max(100.0)).await?;
+    // The host webview can be painted above a freshly added child; place it
+    // once more after creation so the video surface is visible, not black.
+    if let Some(page) = app.get_webview(PAGE_LABEL) {
+        let _ = crate::child_webview::show_at(
+            &page,
+            0.0,
+            BAR_HEIGHT,
+            width.max(100.0),
+            (height - BAR_HEIGHT).max(100.0),
+        );
+    }
     IS_OPEN.store(true, Ordering::SeqCst);
     emit_meta(&app, &service, "");
     schedule_script(app);
