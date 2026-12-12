@@ -759,11 +759,12 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
 /// Native Ubisoft probe: owned base games and their manifest ids straight from
 /// Demux, with no Ubisoft Connect process involved. This is the first step of
 /// the direct install path; it changes nothing on disk.
-/// Direct Ubisoft install/launch is experimental and starts off; only an
-/// explicit `true` turns it on. `None` is an untouched setting from an older
-/// profile.
+/// Direct install is the default when Ubisoft Connect is present: the launcher
+/// downloads and the client starts the game. Without the client the install is
+/// handed over, because Connect sets up what a launch needs. `None` is an
+/// untouched setting from an older profile.
 fn ubi_direct_enabled(value: Option<bool>) -> bool {
-    value.unwrap_or(false)
+    value.unwrap_or_else(|| crate::companion::client_installed("ubisoft"))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2754,8 +2755,13 @@ mod tests {
     }
 
     #[test]
-    fn direct_ubisoft_installs_are_off_by_default() {
-        assert!(!ubi_direct_enabled(None));
+    fn direct_ubisoft_installs_follow_the_client_and_the_explicit_setting() {
+        // An untouched profile downloads here only when Connect can start the
+        // game; without the client the install stays with the store.
+        assert_eq!(
+            ubi_direct_enabled(None),
+            crate::companion::client_installed("ubisoft")
+        );
         assert!(ubi_direct_enabled(Some(true)));
         assert!(!ubi_direct_enabled(Some(false)));
     }

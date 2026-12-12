@@ -205,7 +205,7 @@ Epic and GOG cloud saves are managed directly in the launcher; no store client i
 
 `Launch` says `Through …` when the launcher hands the game to that store's client; `Yes` means the launcher starts the game itself.
 
-The Ubisoft direct install is experimental and off by default. It downloads and verifies the game files from Ubisoft's CDN, then hands the launch to Ubisoft Connect: that client answers the Uplay loader inside the game, and it owns the licence check, online play and cloud saves. A title that ships without a loader starts directly.
+The Ubisoft direct install is experimental and on by default once Ubisoft Connect is installed: the launcher downloads and verifies the game files from Ubisoft's CDN, then hands the launch to Ubisoft Connect, which answers the Uplay loader inside the game and owns the licence check, online play and cloud saves. A title that ships without a loader starts directly. Without the installed client the download stays with Connect.
 
 ---
 

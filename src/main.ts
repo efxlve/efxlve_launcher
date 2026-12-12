@@ -85,6 +85,7 @@ import { applyCrosshairConfig, loadCrosshair, setCrosshairVisible } from "./core
 import { applyGameScene, initGameSceneHover } from "./core/game-scene";
 import { initChristmasTheme, syncChristmasTheme } from "./features/christmas/christmas-scene";
 import { LIBRARY_RESULTS_EVENT, isSteamDeckDevice } from "./core/constants";
+import { ubiDirectStatus } from "./companion";
 
 applySurface(S.surface, false);
 // Wallpapers live in IndexedDB. Repaint once they are in the synchronous cache,
@@ -102,6 +103,14 @@ void achievementGetNotificationOptions()
   .then((options) => {
     S.achievementNotificationOptions = options;
     syncAchievementCardTheme();
+  })
+  .catch(() => undefined);
+// The install button chooses between the launcher's CDN download and the store
+// client, so this flag must be known before the first click instead of only
+// after Settings > Integrations has been opened.
+void ubiDirectStatus()
+  .then((status) => {
+    S.ubiDirectEnabled = status.enabled;
   })
   .catch(() => undefined);
 applyReduceEffects(S.reduceEffects);
