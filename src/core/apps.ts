@@ -87,7 +87,7 @@ export type AppId =
   | "notes"
   | "screenshots";
 
-export type AppGroup = "media" | "streaming" | "social" | "tools" | "custom";
+export type AppGroup = "music" | "media" | "streaming" | "social" | "custom" | "tools";
 
 export interface AppDef {
   id: AppId;
@@ -112,7 +112,7 @@ export const APPS: readonly AppDef[] = [
     icon: "spotify",
     labelKey: "overlay.tabSpotify",
     descKey: "apps.descSpotify",
-    group: "media",
+    group: "music",
     keywords: "spotify music muzik podcast",
   },
   {
@@ -121,7 +121,7 @@ export const APPS: readonly AppDef[] = [
     icon: "applemusic",
     labelKey: "apps.appleMusic",
     descKey: "apps.descAppleMusic",
-    group: "media",
+    group: "music",
     keywords: "apple music applemusic muzik music kitaplik library",
   },
   {
@@ -130,8 +130,17 @@ export const APPS: readonly AppDef[] = [
     icon: "youtube-music",
     labelKey: "music.youtubeMusic",
     descKey: "apps.descYtMusic",
-    group: "media",
+    group: "music",
     keywords: "youtube music yt muzik playlist calma listesi",
+  },
+  {
+    id: "soundcloud",
+    view: "soundcloud",
+    icon: "soundcloud",
+    labelKey: "apps.soundcloud",
+    descKey: "apps.presetSoundCloud",
+    group: "music",
+    keywords: "soundcloud music muzik indie mix remix",
   },
   {
     id: "youtube",
@@ -143,13 +152,31 @@ export const APPS: readonly AppDef[] = [
     keywords: "youtube video video izleme",
   },
   {
-    id: "soundcloud",
-    view: "soundcloud",
-    icon: "soundcloud",
-    labelKey: "apps.soundcloud",
-    descKey: "apps.presetSoundCloud",
+    id: "netflix",
+    view: "netflix",
+    icon: "netflix",
+    labelKey: "apps.netflix",
+    descKey: "apps.presetNetflix",
     group: "media",
-    keywords: "soundcloud music muzik indie mix remix",
+    keywords: "netflix film dizi movie series stream",
+  },
+  {
+    id: "primevideo",
+    view: "primevideo",
+    icon: "primevideo",
+    labelKey: "apps.primeVideo",
+    descKey: "apps.presetPrimeVideo",
+    group: "media",
+    keywords: "prime video amazon film dizi movie series",
+  },
+  {
+    id: "disneyplus",
+    view: "disneyplus",
+    icon: "disneyplus",
+    labelKey: "apps.disneyPlus",
+    descKey: "apps.presetDisneyPlus",
+    group: "media",
+    keywords: "disney plus marvel pixar star wars film dizi",
   },
   {
     id: "twitch",
@@ -168,33 +195,6 @@ export const APPS: readonly AppDef[] = [
     descKey: "apps.descKick",
     group: "streaming",
     keywords: "kick yayin stream canli live",
-  },
-  {
-    id: "netflix",
-    view: "netflix",
-    icon: "netflix",
-    labelKey: "apps.netflix",
-    descKey: "apps.presetNetflix",
-    group: "streaming",
-    keywords: "netflix film dizi movie series stream",
-  },
-  {
-    id: "primevideo",
-    view: "primevideo",
-    icon: "primevideo",
-    labelKey: "apps.primeVideo",
-    descKey: "apps.presetPrimeVideo",
-    group: "streaming",
-    keywords: "prime video amazon film dizi movie series",
-  },
-  {
-    id: "disneyplus",
-    view: "disneyplus",
-    icon: "disneyplus",
-    labelKey: "apps.disneyPlus",
-    descKey: "apps.presetDisneyPlus",
-    group: "streaming",
-    keywords: "disney plus marvel pixar star wars film dizi",
   },
   {
     id: "geforcenow",

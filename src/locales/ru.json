@@ -4959,5 +4959,6 @@
   "apps.presetTelegram": "Быстрые сообщения и каналы в лаунчере",
   "apps.presetXboxCloud": "Облачный запуск игр Xbox Game Pass",
   "apps.presetSteamDb": "Цены Steam, онлайн игроков и патчи",
-  "apps.presetHltb": "Время прохождения игр и бэклог"
+  "apps.presetHltb": "Время прохождения игр и бэклог",
+  "apps.groupMusic": "Музыка"
 }

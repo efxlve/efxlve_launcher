@@ -4959,5 +4959,6 @@
   "apps.presetTelegram": "مراسلة سريعة وقنوات داخل المشغّل",
   "apps.presetXboxCloud": "العب ألعاب Xbox Game Pass عبر السحابة",
   "apps.presetSteamDb": "أسعار Steam وعدد اللاعبين وملاحظات التحديث",
-  "apps.presetHltb": "تتبّع مدة إنهاء الألعاب وقائمة الانتظار"
+  "apps.presetHltb": "تتبّع مدة إنهاء الألعاب وقائمة الانتظار",
+  "apps.groupMusic": "الموسيقى"
 }

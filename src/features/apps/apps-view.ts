@@ -28,9 +28,10 @@ import {
 import { isPipCapableApp, isUnloadableApp } from "./app-actions";
 import { paintPinnedAppDots } from "./pinned-strip";
 
-const GROUPS: readonly AppGroup[] = ["media", "streaming", "social", "custom", "tools"];
+const GROUPS: readonly AppGroup[] = ["music", "media", "streaming", "social", "custom", "tools"];
 
 const GROUP_LABELS: Record<AppGroup, string> = {
+  music: "apps.groupMusic",
   media: "apps.groupMedia",
   streaming: "apps.groupStreaming",
   social: "apps.groupSocial",

@@ -4959,5 +4959,6 @@
   "apps.presetTelegram": "Szybkie wiadomości i kanały w launcherze",
   "apps.presetXboxCloud": "Graj w gry Xbox Game Pass w chmurze",
   "apps.presetSteamDb": "Ceny Steam, liczba graczy i aktualizacje",
-  "apps.presetHltb": "Czasy ukończenia gier i lista do zagrania"
+  "apps.presetHltb": "Czasy ukończenia gier i lista do zagrania",
+  "apps.groupMusic": "Muzyka"
 }
