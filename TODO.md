@@ -328,7 +328,8 @@ stays on the client. Open work:
   Twitch/Kick skip buttons stay disabled, and Open Player raises the app page.
 - Last-page restore: leave a Twitch channel and an Apple Music album, restart
   the launcher, and confirm each app reopens the same page. A sign-in or
-  external URL in storage must fall back to the app's home page.
+  external URL in storage must fall back to the app's home page. Stop the page
+  from the Task Manager and reopen it; it should return to the same page.
 
 ## New surfaces field pass
 

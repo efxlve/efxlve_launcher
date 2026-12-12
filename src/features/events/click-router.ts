@@ -8,6 +8,7 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { rememberWebAppUrl } from "../../core/web-app-urls";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   AUTO_BACKUP_KEY,
@@ -75,7 +76,7 @@ import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
 import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
-import { paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
+import { paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
 import { SIDEBAR_GAME_SLOTS, toggleGamePin, updateSidebarGames } from "../../core/sidebar-games";
@@ -274,6 +275,19 @@ function leaveDisabledPage(): void {
     setView("apps");
     replaceNavHistory({ view: "apps" });
   }
+}
+
+/** Keeps the last page, then closes the child when its Settings switch goes off. */
+function destroyWebApp(service: WebAppId): void {
+  void invoke<string | null>("web_app_current_url", { service })
+    .then((url) => rememberWebAppUrl(service, url))
+    .catch(() => undefined)
+    .finally(() => {
+      // A quick off/on toggle must not close the page the reader just re-enabled.
+      if (!webAppPageVisible(service)) {
+        void invoke("web_app_destroy", { service }).catch(() => undefined);
+      }
+    });
 }
 
 document.addEventListener("click", (e) => {
@@ -1840,25 +1854,19 @@ document.addEventListener("click", (e) => {
     render();
   } else if (act === "toggle-applemusic-page") {
     localStorage.setItem(SHOW_APPLE_MUSIC_KEY, String(!webAppPageVisible("applemusic")));
-    if (!webAppPageVisible("applemusic")) {
-      void invoke("web_app_destroy", { service: "applemusic" }).catch(() => undefined);
-    }
+    if (!webAppPageVisible("applemusic")) destroyWebApp("applemusic");
     leaveDisabledPage();
     paintPinnedApps();
     render();
   } else if (act === "toggle-twitch-page") {
     localStorage.setItem(SHOW_TWITCH_KEY, String(!webAppPageVisible("twitch")));
-    if (!webAppPageVisible("twitch")) {
-      void invoke("web_app_destroy", { service: "twitch" }).catch(() => undefined);
-    }
+    if (!webAppPageVisible("twitch")) destroyWebApp("twitch");
     leaveDisabledPage();
     paintPinnedApps();
     render();
   } else if (act === "toggle-kick-page") {
     localStorage.setItem(SHOW_KICK_KEY, String(!webAppPageVisible("kick")));
-    if (!webAppPageVisible("kick")) {
-      void invoke("web_app_destroy", { service: "kick" }).catch(() => undefined);
-    }
+    if (!webAppPageVisible("kick")) destroyWebApp("kick");
     leaveDisabledPage();
     paintPinnedApps();
     render();

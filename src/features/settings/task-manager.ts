@@ -14,6 +14,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import type { WebAppId } from "../../core/apps";
 import { TM_GROUPS_KEY, TM_PREFS_KEY, isTauri } from "../../core/constants";
 import { askConfirm } from "../../core/confirm-dialog";
 import { icon, type IconName } from "../../core/icons";
@@ -21,6 +22,7 @@ import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc } from "../../core/utils";
+import { rememberWebAppUrl } from "../../core/web-app-urls";
 import { localizeMessage, t } from "../../i18n";
 
 /* ---------- Wire types ---------- */
@@ -227,6 +229,13 @@ function taskJobIcon(id: string): IconName {
     default: return "server";
   }
 }
+
+/** Job ids that own a web app page, mapped to the page's service key. */
+const WEB_APP_JOBS: Record<string, WebAppId> = {
+  apple_music_app: "applemusic",
+  twitch_app: "twitch",
+  kick_app: "kick",
+};
 
 function formatTaskMb(mb: number): string {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
@@ -1347,7 +1356,15 @@ export function handleTaskAction(act: string | undefined, el: HTMLElement, targe
 
     case "task-stop": {
       const id = el.dataset.id ?? "";
-      void invoke("task_manager_stop", { id })
+      const app = WEB_APP_JOBS[id];
+      const stop = () => invoke("task_manager_stop", { id });
+      const stopped = app
+        ? invoke<string | null>("web_app_current_url", { service: app })
+            .then((url) => rememberWebAppUrl(app, url))
+            .catch(() => undefined)
+            .then(stop)
+        : stop();
+      void stopped
         .then(() => {
           toast(t("task.stoppedToast", { name: t(`task.job.${id}`) }), "ok");
           void refreshTasks(false).then(() => patchTaskRows());
