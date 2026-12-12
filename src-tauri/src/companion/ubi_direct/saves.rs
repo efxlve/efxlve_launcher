@@ -1,6 +1,6 @@
 //! Where a Ubisoft title keeps its saves.
 //!
-//! Three layouts matter: the compatibility shim writes under
+//! Three layouts matter: an earlier launcher-managed install wrote under
 //! `<install>\Saves`, the official client keeps saves below
 //! `Ubisoft Game Launcher\savegames\<account>\<uplay_id>`, and older titles
 //! write beside the user's documents. The Manage panel and the cloud backup
@@ -108,11 +108,11 @@ pub(crate) fn cloud_destination(
         .join(folder_id.to_string())
 }
 
-/// Copy the Connect save slots into the folder the compatibility shim reads.
+/// Copy the Connect save slots into a launcher-managed install's folder.
 ///
-/// Classic Connect slots use the same 552-byte format as the shim; only the
-/// folder differs (`savegames/<account>/<uplay id>` vs
-/// `<install>/Saves/<app id>`). Existing direct saves always win, so a second
+/// Classic Connect slots keep the same 552-byte format in both layouts; only
+/// the folder differs (`savegames/<account>/<uplay id>` vs
+/// `<install>/Saves/<app id>`). Existing local saves always win, so a second
 /// launch never rolls progress back.
 pub(crate) fn migrate_connect_saves(
     product_id: u32,

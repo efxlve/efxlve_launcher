@@ -1579,8 +1579,9 @@ fn prune_local_dir(dir: &Path, keep: u32) {
     }
 }
 
-/// Ubisoft titles keep saves where the compatibility shim or the official
-/// client put them, not in a folder named after the launcher's app key.
+/// Ubisoft titles keep saves where the official client or an earlier
+/// launcher-managed install put them, not in a folder named after the
+/// launcher's app key.
 fn ubisoft_save_path(app_name: &str) -> Option<String> {
     let product_id: u32 = app_name.strip_prefix("ubisoft::")?.parse().ok()?;
     crate::companion::ubi_save_path_for_product(product_id)
