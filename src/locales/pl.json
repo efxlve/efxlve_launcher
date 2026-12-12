@@ -4929,5 +4929,13 @@
   "apps.presetWhatsApp": "Czat i wiadomości głosowe w launcherze",
   "apps.presetX": "Oś czasu, posty i wiadomości o grach",
   "apps.presetReddit": "Społeczności, dyskusje i poradniki do gier",
-  "apps.presetGeForceNow": "Granie w chmurze prosto w launcherze"
+  "apps.presetGeForceNow": "Granie w chmurze prosto w launcherze",
+  "apps.manageApps": "Zarządzaj aplikacjami",
+  "apps.manageAppsDesc": "Wybierz, które wbudowane aplikacje są widoczne na półce i w nakładce.",
+  "apps.statusPlaying": "Odtwarzanie",
+  "apps.statusRunning": "Uruchomiona",
+  "apps.statusInCall": "W rozmowie",
+  "settings.appIdleDiscardTitle": "Automatyczne zwalnianie bezczynnych aplikacji",
+  "settings.appIdleDiscardDesc": "Automatycznie zwalnia pamięć ukrytych, cichych kart po okresie bezczynności.",
+  "settings.appIdleMinutes": "{count} min"
 }

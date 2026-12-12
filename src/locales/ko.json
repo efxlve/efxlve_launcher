@@ -4929,5 +4929,13 @@
   "apps.presetWhatsApp": "런처 안에서 채팅 및 음성 메시지",
   "apps.presetX": "타임라인, 게시물 및 게임 뉴스",
   "apps.presetReddit": "커뮤니티, 토론 및 게임 가이드",
-  "apps.presetGeForceNow": "런처 안에서 바로 즐기는 클라우드 게이밍"
+  "apps.presetGeForceNow": "런처 안에서 바로 즐기는 클라우드 게이밍",
+  "apps.manageApps": "앱 관리",
+  "apps.manageAppsDesc": "앱 선반과 오버레이에 표시할 기본 앱을 선택합니다.",
+  "apps.statusPlaying": "재생 중",
+  "apps.statusRunning": "실행 중",
+  "apps.statusInCall": "통화 중",
+  "settings.appIdleDiscardTitle": "유휴 앱 자동 언로드",
+  "settings.appIdleDiscardDesc": "숨겨진 무음 앱 탭이 일정 시간 유휴 상태이면 자동으로 메모리를 해제합니다.",
+  "settings.appIdleMinutes": "{count}분"
 }

@@ -4929,5 +4929,13 @@
   "apps.presetWhatsApp": "Chat e messaggi vocali nel launcher",
   "apps.presetX": "Timeline, post e notizie gaming",
   "apps.presetReddit": "Community, discussioni e guide ai giochi",
-  "apps.presetGeForceNow": "Cloud gaming direttamente nel launcher"
+  "apps.presetGeForceNow": "Cloud gaming direttamente nel launcher",
+  "apps.manageApps": "Gestisci app",
+  "apps.manageAppsDesc": "Scegli quali app integrate mostrare nello scaffale e nell'overlay.",
+  "apps.statusPlaying": "In riproduzione",
+  "apps.statusRunning": "In esecuzione",
+  "apps.statusInCall": "In chiamata",
+  "settings.appIdleDiscardTitle": "Scarica automaticamente le app inattive",
+  "settings.appIdleDiscardDesc": "Libera automaticamente la memoria delle schede nascoste e silenziose dopo inattività.",
+  "settings.appIdleMinutes": "{count} min"
 }

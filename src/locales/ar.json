@@ -4929,5 +4929,13 @@
   "apps.presetWhatsApp": "محادثات ورسائل صوتية داخل المشغّل",
   "apps.presetX": "الخط الزمني والمنشورات وأخبار الألعاب",
   "apps.presetReddit": "المجتمعات والنقاشات وأدلة الألعاب",
-  "apps.presetGeForceNow": "اللعب السحابي مباشرة داخل المشغّل"
+  "apps.presetGeForceNow": "اللعب السحابي مباشرة داخل المشغّل",
+  "apps.manageApps": "إدارة التطبيقات",
+  "apps.manageAppsDesc": "اختر التطبيقات المدمجة التي تظهر في الرف وفي الواجهة العائمة.",
+  "apps.statusPlaying": "قيد التشغيل",
+  "apps.statusRunning": "نشط",
+  "apps.statusInCall": "في مكالمة",
+  "settings.appIdleDiscardTitle": "تفريغ التطبيقات الخاملة تلقائيًا",
+  "settings.appIdleDiscardDesc": "تحرير ذاكرة علامات تبويب التطبيقات المخفية والصامتة تلقائيًا بعد فترة خمول.",
+  "settings.appIdleMinutes": "{count} د"
 }

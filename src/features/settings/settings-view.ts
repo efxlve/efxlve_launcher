@@ -114,6 +114,7 @@ import { handleCompatAction, loadCompatView, renderCompatSection } from "./compa
 import { keepDiscordOpen } from "../discord/discord-view";
 import { pcCheckResultHtml } from "./pc-check";
 import { storeLogo } from "../store/store-logos";
+import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../apps/app-actions";
 import { suggestStoreSiteIcon } from "../store/store-icon";
 import { MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate, visibleStoreCount } from "../store/store-view";
 import { companionGetClientSettings, eaDefaultInstallDir, eaDirectStatus, eaInstallDir, ubiDefaultInstallDir, ubiDirectProbe, ubiDirectStatus, ubiInstallDir } from "../../companion";
@@ -1808,6 +1809,15 @@ function renderAppearance(): string {
         )
       : "");
 
+  const appIdleMins = savedAppIdleDiscardMins();
+  const appIdleSelect = `<select class="settings-select" data-act="change-app-idle-discard" aria-label="${esc(t("settings.appIdleDiscardTitle"))}">
+    ${APP_IDLE_DISCARD_OPTIONS.map((mins) =>
+      `<option value="${mins}" ${appIdleMins === mins ? "selected" : ""}>${esc(
+        mins === 0 ? t("settings.storeIdleNever") : t("settings.appIdleMinutes", { count: mins }),
+      )}</option>`,
+    ).join("")}
+  </select>`;
+
   return (
     group(interfaceRows, t("settings.appearanceInterface")) +
     group(coverRows, t("settings.appearanceLibraryCovers")) +
@@ -1822,7 +1832,10 @@ function renderAppearance(): string {
       row(t("settings.showTwitchTitle"), t("settings.showTwitchDesc"), toggle("toggle-twitch-page", webAppPageVisible("twitch"))) +
       row(t("settings.showKickTitle"), t("settings.showKickDesc"), toggle("toggle-kick-page", webAppPageVisible("kick"))) +
       row(t("settings.showMiniPlayerTitle"), t("settings.showMiniPlayerDesc"), toggle("toggle-mini-player", miniPlayerVisible())) +
-      row(t("settings.showDiscordTitle"), t("settings.showDiscordDesc"), toggle("toggle-discord-page", discordPageVisible())),
+      row(t("settings.showDiscordTitle"), t("settings.showDiscordDesc"), toggle("toggle-discord-page", discordPageVisible())) +
+      row(t("notes.sidebarTitle"), t("notes.sidebarDesc"), toggle("toggle-notes-sidebar", notesSidebarVisible())) +
+      row(t("ss.sidebarTitle"), t("ss.sidebarDesc"), toggle("toggle-screenshots-sidebar", screenshotsSidebarVisible())) +
+      row(t("settings.appIdleDiscardTitle"), t("settings.appIdleDiscardDesc"), appIdleSelect),
       t("settings.secPages"),
       infoBox("settings.pagesNote"),
     ) +

@@ -66,8 +66,10 @@ import { renderSettings } from "./features/settings/settings-view";
 import { renderTipsPage } from "./features/tips/tips-view";
 import { renderNotesPage } from "./features/notes/notes-view";
 import { renderScreenshotsPage } from "./features/screenshots/screenshots-page";
-import { renderAppsPage } from "./features/apps/apps-view";
+import { hydrateAppsPage, leaveAppsPage, renderAppsPage } from "./features/apps/apps-view";
 import { closeCustomWebAppModal } from "./features/apps/custom-web-app-modal";
+import { initPinnedStripDrag } from "./features/apps/pinned-strip";
+import { syncAppIdleDiscardOnBoot } from "./features/apps/app-actions";
 import {
   hideWebApps,
   hydrateWebApp,
@@ -127,7 +129,9 @@ initSidebarLayout();
 initWinbarDrag();
 initMiniPlayer();
 paintPinnedApps();
+initPinnedStripDrag();
 void syncCustomWebAppsToBackend();
+syncAppIdleDiscardOnBoot();
 void syncPipLabels();
 window.addEventListener("efxlve-lang-changed", () => {
   void syncPipLabels();
@@ -200,6 +204,7 @@ function render(): void {
   // The Discord child is a full client renderer: it is destroyed on leave, not
   // kept warm. This must also run before the early returns below.
   if (S.view !== "discord") destroyDiscordPage();
+  if (S.view !== "apps") leaveAppsPage();
   if (S.view !== "library") {
     hideLibraryAlphaRail();
     if (S.isFilterPanelOpen) closeLibFilterPanel();
@@ -295,6 +300,9 @@ function render(): void {
   }
   if (S.view === "discord" && pageReplaced) {
     hydrateDiscordPage();
+  }
+  if (S.view === "apps") {
+    hydrateAppsPage();
   }
   if (S.view === "downloads") {
     startSpeedChartTimer();

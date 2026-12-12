@@ -51,6 +51,7 @@ import {
   type WebAppMediaNow,
 } from "./media-client";
 import { rememberStreamRecent } from "../overlay/overlay-music-webapps";
+import { paintPinnedAppDots } from "../apps/pinned-strip";
 import {
   formatTime,
   spotifyPageNow,
@@ -645,6 +646,19 @@ function paint(): void {
   // Hidden until something actually plays. Settings can turn the card off.
   if (mini) mini.hidden = !card || !miniPlayerVisible();
   setPolling(live);
+
+  // Keep pinned sidebar app dots in sync on every screen.
+  const playingIds = new Set<string>();
+  if (spotifyPageLive() || spotifyReceiver?.isPlaying) playingIds.add("spotify");
+  if (yt.ytmusic && (yt.ytmusic.audio || yt.ytmusic.playing)) playingIds.add("ytmusic");
+  if (yt.youtube && (yt.youtube.audio || yt.youtube.playing)) playingIds.add("youtube");
+  for (const [id, now] of Object.entries(web)) {
+    if (now && (now.audio || now.playing)) playingIds.add(id);
+  }
+  paintPinnedAppDots({
+    playing: playingIds,
+    pipService: pipState?.open ? String(pipState.service || "") || null : null,
+  });
 
   const title = document.getElementById("sb-mini-title");
   const artist = document.getElementById("sb-mini-artist");

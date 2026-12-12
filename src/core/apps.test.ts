@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { APPS, appAvailable, appFor, isAppPinned, isWebAppId, pinnedApps, toggleAppPin } from "./apps";
+import { APPS, appAvailable, appFor, isAppPinned, isWebAppId, pinnedApps, reorderPinnedApps, toggleAppPin } from "./apps";
 import {
   PINNED_APPS_KEY,
   SHOW_APPLE_MUSIC_KEY,
@@ -54,6 +54,13 @@ describe("app shelf", () => {
     expect(pinnedApps()).toEqual(["ytmusic", "discord"]);
     expect(toggleAppPin("ytmusic")).toBe(false);
     expect(pinnedApps()).toEqual(["discord"]);
+  });
+
+  it("reorders pinned apps cleanly", () => {
+    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "youtube", "twitch", "discord"]));
+    expect(reorderPinnedApps("discord", "youtube")).toBe(true);
+    expect(pinnedApps()).toEqual(["spotify", "discord", "youtube", "twitch"]);
+    expect(reorderPinnedApps("spotify", "spotify")).toBe(false);
   });
 
   it("follows the page switches", () => {

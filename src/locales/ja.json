@@ -4929,5 +4929,13 @@
   "apps.presetWhatsApp": "ランチャー内でチャットやボイスメッセージ",
   "apps.presetX": "タイムライン、投稿、ゲームニュース",
   "apps.presetReddit": "コミュニティ、議論、ゲーム攻略",
-  "apps.presetGeForceNow": "ランチャー内でクラウドゲーミング"
+  "apps.presetGeForceNow": "ランチャー内でクラウドゲーミング",
+  "apps.manageApps": "アプリを管理",
+  "apps.manageAppsDesc": "シェルフやオーバーレイに表示する内蔵アプリを選択します。",
+  "apps.statusPlaying": "再生中",
+  "apps.statusRunning": "起動中",
+  "apps.statusInCall": "通話中",
+  "settings.appIdleDiscardTitle": "アイドル状態のアプリを自動解放",
+  "settings.appIdleDiscardDesc": "一定時間操作がない非表示・無音のアプリタブを閉じてメモリを解放します。",
+  "settings.appIdleMinutes": "{count} 分"
 }

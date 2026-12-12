@@ -4929,5 +4929,13 @@
   "apps.presetWhatsApp": "Чаты и голосовые сообщения в лаунчере",
   "apps.presetX": "Лента, посты и игровые новости",
   "apps.presetReddit": "Сообщества, обсуждения и гайды по играм",
-  "apps.presetGeForceNow": "Облачный гейминг прямо в лаунчере"
+  "apps.presetGeForceNow": "Облачный гейминг прямо в лаунчере",
+  "apps.manageApps": "Управление приложениями",
+  "apps.manageAppsDesc": "Выберите, какие встроенные приложения отображаются на полке и в оверлее.",
+  "apps.statusPlaying": "Воспроизводится",
+  "apps.statusRunning": "Запущено",
+  "apps.statusInCall": "В звонке",
+  "settings.appIdleDiscardTitle": "Автовыгрузка неактивных приложений",
+  "settings.appIdleDiscardDesc": "Автоматически освобождает память скрытых беззвучных вкладок после простоя.",
+  "settings.appIdleMinutes": "{count} мин"
 }

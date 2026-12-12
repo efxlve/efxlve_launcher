@@ -85,6 +85,12 @@ import {
   selectCustomWebAppIcon,
   submitCustomWebAppForm,
 } from "../apps/custom-web-app-modal";
+import { openAppInBrowser, openAppInPip, unloadAppTab } from "../apps/app-actions";
+import {
+  clearAppsSearch,
+  refreshAppsRuntime,
+  toggleAppsManageDrawer,
+} from "../apps/apps-view";
 import { epicPlay, epicStop, refreshEpicInstalled } from "../../core/epic-actions";
 import { toggleFav } from "../../core/game-view";
 import { SIDEBAR_GAME_SLOTS, toggleGamePin, updateSidebarGames } from "../../core/sidebar-games";
@@ -1843,6 +1849,21 @@ document.addEventListener("click", (e) => {
     toggleAppPin(t.dataset.app as AppId);
     paintPinnedApps();
     render();
+  } else if (act === "toggle-apps-manage") {
+    toggleAppsManageDrawer();
+    render();
+  } else if (act === "clear-apps-search") {
+    clearAppsSearch();
+  } else if (act === "app-card-pip" && t.dataset.app) {
+    void openAppInPip(t.dataset.app as AppId).then(() => {
+      if (S.view === "apps") void refreshAppsRuntime();
+    });
+  } else if (act === "app-card-unload" && t.dataset.app) {
+    void unloadAppTab(t.dataset.app as AppId).then(() => {
+      if (S.view === "apps") void refreshAppsRuntime();
+    });
+  } else if (act === "app-open-browser" && t.dataset.app) {
+    void openAppInBrowser(t.dataset.app as AppId);
   } else if (act === "open-add-webapp") {
     openCustomWebAppModal();
   } else if (act === "close-custom-webapp-modal") {

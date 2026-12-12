@@ -4929,5 +4929,13 @@
   "apps.presetWhatsApp": "Launcher içinde sohbet ve sesli mesajlar",
   "apps.presetX": "Akış, gönderiler ve oyun haberleri",
   "apps.presetReddit": "Topluluklar, tartışmalar ve oyun rehberleri",
-  "apps.presetGeForceNow": "Doğrudan launcher içinde bulut oyun deneyimi"
+  "apps.presetGeForceNow": "Doğrudan launcher içinde bulut oyun deneyimi",
+  "apps.manageApps": "Uygulamaları yönet",
+  "apps.manageAppsDesc": "Uygulamalar rafında ve arayüzde hangi yerleşik uygulamaların görüneceğini seçin.",
+  "apps.statusPlaying": "Çalıyor",
+  "apps.statusRunning": "Çalışıyor",
+  "apps.statusInCall": "Aramada",
+  "settings.appIdleDiscardTitle": "Boştaki uygulamaları otomatik kapat",
+  "settings.appIdleDiscardDesc": "Gizli ve sessiz uygulama sekmelerini belirli bir süre sonra otomatik kapatarak bellek boşaltır.",
+  "settings.appIdleMinutes": "{count} dk"
 }

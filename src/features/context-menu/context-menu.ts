@@ -7,6 +7,8 @@
  */
 
 import { ctxRoot } from "../../core/dom";
+import type { AppId } from "../../core/apps";
+import { showAppContextMenu } from "../apps/pinned-strip";
 import { icon } from "../../core/icons";
 import { isCollectionPinned } from "../../core/collection-pins";
 import { IS_WINDOWS } from "../../core/platform";
@@ -276,6 +278,11 @@ export function initContextMenu(): void {
       const colTab = (e.target as HTMLElement).closest<HTMLElement>(".lib-col-tab, .col-gallery-card");
       if (colTab?.dataset.colId) {
         showCollectionTabMenu(e.clientX, e.clientY, colTab.dataset.colId);
+        return;
+      }
+      const appTile = (e.target as HTMLElement).closest<HTMLElement>("#sb-pinned .sb-app[data-app], .app-card[data-app]");
+      if (appTile?.dataset.app) {
+        showAppContextMenu(e.clientX, e.clientY, appTile.dataset.app as AppId);
         return;
       }
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-act="epic-detail"][data-id], [data-lib-item]');

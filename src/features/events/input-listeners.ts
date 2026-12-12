@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { setStoreIdleTimeout, setStoreWarmLimit } from "../store/store-view";
+import { setAppIdleDiscardMins } from "../apps/app-actions";
 import { summaryOf } from "../../core/selectors";
 import { clearOverlayBlock, overlayBlockedGames, setOverlayAntiCheatOverride } from "../../core/page-visibility";
 /**
@@ -1223,6 +1224,12 @@ document.addEventListener("change", (e) => {
   if (act === "change-store-idle-timeout") {
     const timeout = parseInt((t as HTMLSelectElement).value, 10);
     setStoreIdleTimeout(timeout);
+    render();
+    return;
+  }
+  if (act === "change-app-idle-discard") {
+    const mins = parseInt((t as HTMLSelectElement).value, 10);
+    if (Number.isFinite(mins)) setAppIdleDiscardMins(mins);
     render();
     return;
   }
