@@ -814,6 +814,11 @@ html.sb-narrow .sb-game-pin svg {
   color: var(--accent);
 }
 
+.sb-mini-btn.sb-mini-pip.active {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
 .sb-mini-btn:active {
   transform: scale(0.94);
 }

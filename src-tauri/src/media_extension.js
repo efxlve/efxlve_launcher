@@ -116,12 +116,18 @@
       ),
     );
 
-  const liveBadge = () =>
-    Boolean(
-      document.querySelector(
-        ".ytp-live-badge:not([disabled]), .ytp-live .ytp-live-badge",
-      ),
+  const liveBadge = () => {
+    const player = deepOne("#movie_player");
+    if (player && typeof player.getVideoData === "function") {
+      try {
+        if (player.getVideoData()?.isLive) return true;
+      } catch {}
+    }
+    const badge = deepOne(
+      "#movie_player.ytp-live .ytp-live-badge, .html5-video-player.ytp-live .ytp-live-badge",
     );
+    return visible(badge);
+  };
 
   const snapshot = () => {
     const video = mainVideo();
@@ -163,11 +169,14 @@
       }
       return "";
     })();
+    const art =
+      meta.art ||
+      (videoId && !isMusic ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : "");
     return {
       title: meta.title || (video && video.title) || "",
       artist: meta.artist || "",
       album: meta.album || "",
-      art: meta.art || "",
+      art,
       playing: Boolean(
         video && !video.paused && !video.ended && video.readyState > 1,
       ),
@@ -177,7 +186,9 @@
       volumePercent: video ? Math.round(video.volume * 100) : 100,
       muted: Boolean(video && video.muted),
       rate: video ? video.playbackRate : 1,
-      isLive: Boolean(video && !Number.isFinite(video.duration)) || liveBadge(),
+      isLive:
+        Boolean(video && video.readyState > 0 && video.duration === Infinity) ||
+        liveBadge(),
       isAd: adShowing(),
       canSkipAd: Boolean(skipButton()),
       url: location.href.split("#")[0],

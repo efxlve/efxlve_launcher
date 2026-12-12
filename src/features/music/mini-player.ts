@@ -36,9 +36,15 @@ import {
   mediaPageSeek,
   webAppMediaControl,
   webAppMediaSnapshot,
+  youtubePipCurrent,
+  youtubePipOpenUrl,
+  youtubePipReturn,
+  youtubePipState,
   type MediaPageAction,
   type MediaPageNow,
   type MediaService,
+  type PipService,
+  type PipState,
   type WebAppMediaNow,
 } from "./media-client";
 import {
@@ -69,9 +75,11 @@ interface MediaCard {
   canSkipAd: boolean;
   isLive: boolean;
   seekable: boolean;
+  url: string;
 }
 
 let card: MediaCard | null = null;
+let pipState: PipState | null = null;
 /** Interpolation reference for the card's progress bar. */
 let baseMs = 0;
 let baseAt = 0;
@@ -118,26 +126,28 @@ function ytCard(service: MediaService): MediaCard | null {
     canSkipAd: now.canSkipAd,
     isLive: now.isLive,
     seekable: !now.isLive && now.durationMs > 0,
+    url: now.url,
   };
 }
 
 /** A web app card; the site itself publishes title and transport state. */
 function webCard(app: WebAppId): MediaCard | null {
   const now = web[app];
-  if (!now || !webAppPageVisible(app) || !now.title) return null;
+  if (!now || !webAppPageVisible(app) || (!now.title && !now.audio)) return null;
   return {
     source: app,
-    title: now.title,
+    title: now.title || sourceLabel(app),
     artist: now.artist || (now.isLive ? t("music.live") : ""),
     album: now.album,
     art: now.art,
-    live: now.playing,
+    live: Boolean(now.audio || now.playing),
     positionMs: now.positionMs,
     durationMs: now.durationMs,
     isAd: false,
     canSkipAd: false,
     isLive: now.isLive,
     seekable: !now.isLive && now.durationMs > 0,
+    url: now.url,
   };
 }
 
@@ -163,6 +173,7 @@ function spotifyPageCard(): MediaCard | null {
     canSkipAd: false,
     isLive: false,
     seekable: spotifyPage.durationMs > 0,
+    url: "spotify:",
   };
 }
 
@@ -182,6 +193,7 @@ function spotifyReceiverCard(): MediaCard | null {
     canSkipAd: false,
     isLive: false,
     seekable: spotifyReceiver.durationMs > 0,
+    url: spotifyReceiver.url,
   };
 }
 
@@ -201,7 +213,8 @@ function pickCard(all: MediaCard[]): MediaCard | null {
 /** Pauses every other source that is still audible after a switch. */
 async function pauseOtherSources(winner: MiniSource): Promise<void> {
   if (Date.now() - autoPauseAt < 4000) return;
-  const webLive = (app: WebAppId): boolean => Boolean(web[app]?.playing);
+  const webLive = (app: WebAppId): boolean =>
+    Boolean(web[app] && (web[app]!.audio || web[app]!.playing));
   const targets = computeAutoPauseTargets(winner, {
     spotifyPageLive: spotifyPageLive(),
     spotifyReceiverLive: Boolean(spotifyReceiver?.isPlaying),
@@ -243,11 +256,13 @@ export function initMiniPlayer(): void {
   const prev = mini.querySelector<HTMLElement>('[data-mini="prev"]');
   const toggle = mini.querySelector<HTMLElement>('[data-mini="toggle"]');
   const next = mini.querySelector<HTMLElement>('[data-mini="next"]');
+  const pip = mini.querySelector<HTMLElement>('[data-mini="pip"]');
   // The tooltips and labels live as `data-i18n-*` attributes on the static
   // markup, so a language change refreshes them; nothing here sets them once.
   if (prev) prev.innerHTML = icon("skip-back", 16);
   if (toggle) toggle.innerHTML = icon("play", 16);
   if (next) next.innerHTML = icon("skip-forward", 16);
+  if (pip) pip.innerHTML = icon("monitor", 14);
 
   document.addEventListener("click", (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mini]")?.dataset.mini;
@@ -260,6 +275,8 @@ export function initMiniPlayer(): void {
     } else if (action === "next") {
       if (card?.isAd && card.canSkipAd) void skipAd();
       else if (card) void control("next");
+    } else if (action === "pip") {
+      void toggleCardPip();
     } else if (action === "open") {
       openCurrent();
     }
@@ -331,7 +348,8 @@ function setPolling(live: boolean): void {
     Boolean(spotifyPage) ||
     Boolean(yt.ytmusic) ||
     Boolean(yt.youtube) ||
-    Boolean(web.applemusic || web.twitch || web.kick);
+    Boolean(web.applemusic || web.twitch || web.kick) ||
+    Boolean(pipState?.open);
   if (!live && pageExists && !idleTimer) {
     idleTimer = window.setInterval(() => {
       if (!document.hidden) void quickRefresh();
@@ -410,16 +428,18 @@ function syncPresence(): void {
 async function quickRefresh(): Promise<void> {
   const status = await spotifyPlaybackStatus().catch(() => null);
   spotifyRunning = status?.running === true;
-  const [receiver, page, ytmusic, youtube, webState] = await Promise.all([
+  const [receiver, page, ytmusic, youtube, webState, pip] = await Promise.all([
     spotifyRunning ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
     spotifyPageNow().catch(() => null),
     mediaPageNow("ytmusic").catch(() => null),
     mediaPageNow("youtube").catch(() => null),
     webAppMediaSnapshot().catch(() => []),
+    youtubePipState().catch(() => null),
   ]);
   spotifyReceiver = receiver;
   spotifyPage = page;
   yt = { ytmusic, youtube };
+  pipState = pip;
   web = { applemusic: null, twitch: null, kick: null };
   for (const entry of webState) web[entry.service] = entry.now;
 
@@ -501,6 +521,22 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
   window.setTimeout(() => void quickRefresh(), 400);
 }
 
+/** Opens or returns PiP for the active sidebar card (all 5 non-Spotify sources). */
+async function toggleCardPip(): Promise<void> {
+  const shown = card;
+  if (!shown || shown.source === "spotify") return;
+  const service = shown.source as PipService;
+  if (pipState?.open && pipState.service === service) {
+    await youtubePipReturn().catch(() => undefined);
+    window.setTimeout(() => void quickRefresh(), 500);
+    return;
+  }
+  await youtubePipCurrent(service)
+    .catch(() => (shown.url ? youtubePipOpenUrl(service, shown.url, shown.positionMs) : undefined))
+    .catch(() => undefined);
+  window.setTimeout(() => void quickRefresh(), 600);
+}
+
 /** Presses the page's own "skip ad" while a skippable ad is running. */
 async function skipAd(): Promise<void> {
   if (!card || card.source === "spotify" || isWebAppId(card.source)) return;
@@ -563,9 +599,19 @@ function paint(): void {
   const prev = document.querySelector<HTMLElement>('[data-mini="prev"]');
   const toggle = document.querySelector<HTMLElement>('[data-mini="toggle"]');
   const next = document.querySelector<HTMLElement>('[data-mini="next"]');
+  const pip = document.querySelector<HTMLElement>('[data-mini="pip"]');
   if (!title || !artist || !art || !toggle) return;
   const canSkip = card ? skippable(card.source) : true;
+  const canPip = Boolean(card && card.source !== "spotify");
+  const pipActive = Boolean(canPip && pipState?.open && pipState.service === card?.source);
   if (prev) prev.hidden = !canSkip;
+  if (pip) {
+    pip.hidden = !canPip;
+    pip.classList.toggle("active", pipActive);
+    const pipTitle = pipActive ? t("music.pipReturn") : t("music.pip");
+    pip.title = pipTitle;
+    pip.setAttribute("aria-label", pipTitle);
+  }
 
   if (!card) {
     title.textContent = t("mini.nothing");

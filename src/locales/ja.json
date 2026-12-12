@@ -4851,7 +4851,7 @@
   "music.speed": "再生速度",
   "overlay.sectionSubscriptions": "登録チャンネル",
   "overlay.sectionHistory": "履歴",
-  "task.job.youtube_pip": "YouTube PiP ウィンドウ",
+  "task.job.youtube_pip": "メディア PiP ウィンドウ",
   "nav.apps": "アプリ",
   "nav.appsTitle": "アプリ (Ctrl+4)",
   "nav.pinned": "ピン留め",
@@ -4891,5 +4891,9 @@
   "webapp.desktopOnly": "このアプリはデスクトップランチャーで動作します。",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
-  "task.job.kick_app": "Kick (WebView2)"
+  "task.job.kick_app": "Kick (WebView2)",
+  "overlay.channelPlaceholder": "チャンネル名または配信URL",
+  "overlay.watchInPip": "PiPで見る",
+  "overlay.recentChannels": "最近のチャンネル",
+  "overlay.pipOpacity": "PiPの透明度を切り替え"
 }

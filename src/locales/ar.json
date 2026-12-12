@@ -4851,7 +4851,7 @@
   "music.speed": "سرعة التشغيل",
   "overlay.sectionSubscriptions": "الاشتراكات",
   "overlay.sectionHistory": "السجل",
-  "task.job.youtube_pip": "نافذة YouTube PiP",
+  "task.job.youtube_pip": "نافذة PiP للوسائط",
   "nav.apps": "التطبيقات",
   "nav.appsTitle": "التطبيقات (Ctrl+4)",
   "nav.pinned": "المثبتة",
@@ -4891,5 +4891,9 @@
   "webapp.desktopOnly": "يعمل هذا التطبيق في مشغل سطح المكتب.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
-  "task.job.kick_app": "Kick (WebView2)"
+  "task.job.kick_app": "Kick (WebView2)",
+  "overlay.channelPlaceholder": "اسم القناة أو رابط البث",
+  "overlay.watchInPip": "مشاهدة في صورة داخل صورة",
+  "overlay.recentChannels": "القنوات الأخيرة",
+  "overlay.pipOpacity": "تبديل شفافية صورة داخل صورة"
 }

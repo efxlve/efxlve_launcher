@@ -22,7 +22,9 @@ import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
 import { esc } from "../../core/utils";
+import { toast } from "../../core/toast";
 import { rememberWebAppUrl, savedWebAppUrl } from "../../core/web-app-urls";
+import { webAppBack, youtubePipCurrent, youtubePipOpenUrl } from "../music/media-client";
 import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import type { View } from "../../core/types";
 
@@ -110,6 +112,8 @@ function paintHeaderActions(): void {
   const host = document.getElementById("page-header-actions");
   if (!host || !activeApp) return;
   host.innerHTML = `
+    <button type="button" class="btn ghost small" data-webapp="back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>
+    <button type="button" class="btn ghost small" data-webapp="pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="reload" title="${esc(t("webapp.reload"))}">${icon("refresh", 14)} <span class="webapp-action-label">${esc(t("webapp.reload"))}</span></button>
     <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>`;
   host.classList.add("has-actions");
@@ -322,7 +326,17 @@ function ensureListeners(): void {
     const button = (event.target as HTMLElement).closest<HTMLElement>("[data-webapp]");
     if (!button || !activeApp) return;
     const action = button.dataset.webapp;
-    if (action === "reload") {
+    if (action === "back") {
+      void webAppBack(activeApp).catch(() => undefined);
+    } else if (action === "pip") {
+      const app = activeApp;
+      void youtubePipCurrent(app).catch(() => {
+        const fallback = savedWebAppUrl(app) || WEB_APPS[app].url;
+        return youtubePipOpenUrl(app, fallback).catch((error) => {
+          toast(String(error).replace(/^Error: /, ""), "err");
+        });
+      });
+    } else if (action === "reload") {
       void invoke("web_app_reload", { service: activeApp }).catch(() => undefined);
     } else if (action === "browser") {
       const app = activeApp;

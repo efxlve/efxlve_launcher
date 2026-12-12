@@ -222,7 +222,7 @@ fn hide_service(app: &AppHandle, service: WebApp) {
         return;
     };
     state.parked.store(true, Ordering::SeqCst);
-    if webview_power::is_playing_audio(&view) {
+    if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
         if state.suspended.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
@@ -350,6 +350,7 @@ pub struct WebAppMediaNow {
     pub album: String,
     pub art: String,
     pub playing: bool,
+    pub audio: bool,
     pub position_ms: f64,
     pub duration_ms: f64,
     pub is_live: bool,
@@ -366,6 +367,242 @@ fn media_state(view: &Webview) -> Option<Value> {
         .find(|(key, _)| key == "efxlve-webapp")
         .map(|(_, value)| value)?;
     serde_json::from_str(value.as_ref()).ok()
+}
+
+fn fragment_playing(view: &Webview) -> bool {
+    media_state(view)
+        .map(|value| bool_field(&value, "playing"))
+        .unwrap_or(false)
+}
+
+/// Validates that `url` belongs to one of the embedded web app origins.
+pub(crate) fn allows_service_url(service: &str, url: &url::Url) -> bool {
+    WebApp::parse(service)
+        .map(|app| app.allows_url(url))
+        .unwrap_or(false)
+}
+
+/// True when a Twitch or Kick URL points at a concrete channel, VOD or clip
+/// rather than a browsing directory / home feed.
+pub(crate) fn is_watch_web_app_url(service: &str, url: &url::Url) -> bool {
+    let Ok(app) = WebApp::parse(service) else {
+        return false;
+    };
+    if !app.allows_url(url) {
+        return false;
+    }
+    match app {
+        WebApp::AppleMusic => true,
+        WebApp::Twitch | WebApp::Kick => {
+            if url
+                .host_str()
+                .map(|h| h.eq_ignore_ascii_case("clips.twitch.tv"))
+                .unwrap_or(false)
+            {
+                return url.path().trim_matches('/').len() > 1;
+            }
+            let first = url
+                .path()
+                .split('/')
+                .find(|seg| !seg.is_empty())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if first.is_empty() {
+                return false;
+            }
+            !matches!(
+                first.as_str(),
+                "directory"
+                    | "search"
+                    | "settings"
+                    | "subscriptions"
+                    | "inventory"
+                    | "drops"
+                    | "wallet"
+                    | "downloads"
+                    | "jobs"
+                    | "turbo"
+                    | "following"
+                    | "browse"
+                    | "categories"
+                    | "transactions"
+                    | "dashboard"
+                    | "terms-of-service"
+                    | "privacy-policy"
+                    | "community-guidelines"
+            )
+        }
+    }
+}
+
+/// Snapshot of a web app tab's current media URL, used by the PiP watcher to
+/// follow newly opened streams/tracks across Twitch, Kick and Apple Music.
+pub(crate) struct WebAppWatchSnapshot {
+    pub key: String,
+    pub url: String,
+    pub position_ms: u64,
+    pub playing: bool,
+    pub on_watch_url: bool,
+}
+
+/// Pauses an existing web app tab without waking a destroyed or suspended one.
+pub(crate) fn pause_if_alive(app: &AppHandle, service: &str) {
+    let Ok(service) = WebApp::parse(service) else {
+        return;
+    };
+    let Some(view) = web_app(app, service) else {
+        return;
+    };
+    if service.state().suspended.load(Ordering::SeqCst) {
+        return;
+    }
+    let _ = view.eval(
+        "window.__efxlveWebAppMediaControl && window.__efxlveWebAppMediaControl('pause', null)",
+    );
+}
+
+/// Current clean page URL and playback position for PiP hand-off.
+pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(String, u64)> {
+    let parsed = WebApp::parse(service).ok()?;
+    let view = web_app(app, parsed)?;
+    let raw_url = view.url().ok()?;
+    let clean = browser_url(raw_url)?;
+    let parsed_clean = url::Url::parse(&clean).ok()?;
+    if !parsed.allows_url(&parsed_clean) {
+        return None;
+    }
+    let pos_ms = media_state(&view)
+        .map(|val| number_field(&val, "positionMs").max(0.0).round() as u64)
+        .unwrap_or(0);
+    Some((clean, pos_ms))
+}
+
+/// Lightweight snapshot of a web app tab for the PiP follower loop.
+pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWatchSnapshot> {
+    let parsed = WebApp::parse(service).ok()?;
+    if parsed.state().suspended.load(Ordering::SeqCst) {
+        return None;
+    }
+    let view = web_app(app, parsed)?;
+    let raw_url = view.url().ok()?;
+    let clean = browser_url(raw_url)?;
+    let parsed_clean = url::Url::parse(&clean).ok()?;
+    if !parsed.allows_url(&parsed_clean) {
+        return None;
+    }
+    let state_val = media_state(&view);
+    let playing = state_val
+        .as_ref()
+        .map(|v| bool_field(v, "playing"))
+        .unwrap_or(false)
+        || webview_power::is_playing_audio(&view);
+    let position_ms = state_val
+        .as_ref()
+        .map(|v| number_field(v, "positionMs").max(0.0).round() as u64)
+        .unwrap_or(0);
+    let on_watch_url = is_watch_web_app_url(service, &parsed_clean);
+    let key = match parsed {
+        WebApp::AppleMusic => {
+            let title = state_val
+                .as_ref()
+                .map(|v| text_field(v, "title"))
+                .unwrap_or_default();
+            let artist = state_val
+                .as_ref()
+                .map(|v| text_field(v, "artist"))
+                .unwrap_or_default();
+            if !title.is_empty() {
+                format!("{title}|{artist}")
+            } else {
+                String::new()
+            }
+        }
+        WebApp::Twitch | WebApp::Kick => {
+            if on_watch_url {
+                clean.clone()
+            } else {
+                String::new()
+            }
+        }
+    };
+    Some(WebAppWatchSnapshot {
+        key,
+        url: clean,
+        position_ms,
+        playing,
+        on_watch_url,
+    })
+}
+
+/// Hands a URL back to the embedded web app tab (PiP Return).
+pub(crate) async fn resume_media_url(
+    app: &AppHandle,
+    service: &str,
+    target_url: &str,
+    seconds: u64,
+) -> Result<(), String> {
+    let parsed = WebApp::parse(service)?;
+    let url = url::Url::parse(target_url).map_err(|_| "bad_url".to_string())?;
+    if !parsed.allows_url(&url) {
+        return Err("bad_url".to_string());
+    }
+    let state = parsed.state();
+    if let Some(view) = web_app(app, parsed) {
+        if state.suspended.swap(false, Ordering::SeqCst) {
+            let _ = webview_power::resume(&view);
+        }
+        if !state.want_visible.load(Ordering::SeqCst) {
+            state.parked.store(true, Ordering::SeqCst);
+            let (_, _, width, height) = state.last();
+            child_webview::park(
+                &view,
+                -width - 32.0,
+                -height - 32.0,
+                width.max(100.0),
+                height.max(100.0),
+            );
+        } else {
+            let (x, y, width, height) = state.last();
+            state.parked.store(false, Ordering::SeqCst);
+            let _ = child_webview::show_at(&view, x, y, width.max(100.0), height.max(100.0));
+        }
+        let same_url = view
+            .url()
+            .ok()
+            .and_then(browser_url)
+            .map(|cur| cur == url.as_str())
+            .unwrap_or(false);
+        if !same_url {
+            view.navigate(url).map_err(|error| error.to_string())?;
+        }
+        let play_app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+            if let Some(view) = web_app(&play_app, parsed) {
+                let js = format!(
+                    "(function(){{const m=document.querySelector('video,audio');if(m&&{seconds}>0&&Number.isFinite(m.duration)&&m.duration>0){{try{{m.currentTime={seconds};}}catch(e){{}}}}window.__efxlveWebAppMediaControl&&window.__efxlveWebAppMediaControl('play',null);}})()"
+                );
+                let _ = view.eval(&js);
+            }
+        });
+        return Ok(());
+    }
+    let (x, y, width, height) = state.last();
+    let visible = state.want_visible.load(Ordering::SeqCst);
+    create_app(app, parsed, x, y, width, height, visible, Some(url)).await?;
+    if !visible {
+        if let Some(view) = web_app(app, parsed) {
+            state.parked.store(true, Ordering::SeqCst);
+            child_webview::park(
+                &view,
+                -width - 32.0,
+                -height - 32.0,
+                width.max(100.0),
+                height.max(100.0),
+            );
+        }
+    }
+    Ok(())
 }
 
 fn text_field(value: &Value, key: &str) -> String {
@@ -398,10 +635,10 @@ pub struct WebAppMediaState {
 }
 
 /// Turns one published fragment into a card state.
-fn media_now(value: &Value, suspended: bool) -> Option<WebAppMediaNow> {
+fn media_now(value: &Value, suspended: bool, audio: bool) -> Option<WebAppMediaNow> {
     // A browsing page without a media element reports no state; the mini
     // player must not show a card for a site that is only being browsed.
-    if !bool_field(value, "hasMedia") {
+    if !bool_field(value, "hasMedia") && !audio {
         return None;
     }
     let title = text_field(value, "title");
@@ -415,7 +652,8 @@ fn media_now(value: &Value, suspended: bool) -> Option<WebAppMediaNow> {
         art: text_field(value, "art"),
         // A suspended renderer keeps its last fragment but cannot make sound;
         // the card must not claim a frozen page is still playing.
-        playing: bool_field(value, "playing") && !suspended,
+        playing: (bool_field(value, "playing") || audio) && !suspended,
+        audio: audio && !suspended,
         position_ms: number_field(value, "positionMs").max(0.0),
         duration_ms: number_field(value, "durationMs").max(0.0),
         is_live: bool_field(value, "isLive"),
@@ -428,9 +666,16 @@ fn media_now(value: &Value, suspended: bool) -> Option<WebAppMediaNow> {
 
 /// The current title, artwork and transport state of one web app page.
 fn app_media_state(app: &AppHandle, service: WebApp) -> Option<WebAppMediaNow> {
+    if crate::youtube_pip::owns_service(app, service.as_str()) {
+        if let Some(pip_now) = crate::youtube_pip::live_web_app_now(app, service.as_str()) {
+            return Some(pip_now);
+        }
+    }
     let view = web_app(app, service)?;
     let value = media_state(&view)?;
-    media_now(&value, service.state().suspended.load(Ordering::SeqCst))
+    let suspended = service.state().suspended.load(Ordering::SeqCst);
+    let audio = !suspended && webview_power::is_playing_audio(&view);
+    media_now(&value, suspended, audio)
 }
 
 /// Every web app's state in one round trip; the mini player polls this once a
@@ -455,15 +700,26 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
     let Ok(service) = WebApp::parse(&service) else {
         return;
     };
-    let Some(view) = web_app(&app, service) else {
-        return;
-    };
     if !matches!(
         action.as_str(),
         "play" | "pause" | "playpause" | "next" | "previous" | "seek" | "volume" | "mute" | "rate"
     ) {
         return;
     }
+    if crate::youtube_pip::owns_service(&app, service.as_str()) {
+        // Web app volume arrives as 0..1 while PiP control accepts 0..100 for
+        // volume and 0..1 for seek.
+        let mapped = if action == "volume" {
+            value.map(|v| (v * 100.0).clamp(0.0, 100.0))
+        } else {
+            value
+        };
+        let _ = crate::youtube_pip::control_pip(&app, &action, mapped);
+        return;
+    }
+    let Some(view) = web_app(&app, service) else {
+        return;
+    };
     let state = service.state();
     // A paused page can be suspended while parked; wake it so the command lands.
     if state.suspended.swap(false, Ordering::SeqCst) {
@@ -504,6 +760,39 @@ pub fn web_app_open_in_launcher(app: AppHandle, service: String) -> Result<(), S
     }
     app.emit_to("main", "webapp-open", service.as_str())
         .map_err(|error| error.to_string())
+}
+
+/// Goes back one step in the embedded web app's own history.
+#[tauri::command]
+pub fn web_app_back(app: AppHandle, service: String) {
+    let Ok(service) = WebApp::parse(&service) else {
+        return;
+    };
+    if service.state().suspended.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(view) = web_app(&app, service) {
+        let _ = view.eval("history.back()");
+    }
+}
+
+/// Navigates an embedded web app (or opens it in PiP when PiP is active) to a
+/// validated same-site URL (e.g. a Twitch or Kick channel entered in overlay).
+#[tauri::command]
+pub async fn web_app_navigate(
+    app: AppHandle,
+    service: String,
+    url: String,
+) -> Result<(), String> {
+    let parsed = WebApp::parse(&service)?;
+    let target = url::Url::parse(&url).map_err(|_| "bad_url".to_string())?;
+    if !parsed.allows_url(&target) {
+        return Err("bad_url".to_string());
+    }
+    if crate::youtube_pip::is_open(&app) {
+        return crate::youtube_pip::follow_url(&app, parsed.as_str(), target.as_str()).await;
+    }
+    resume_media_url(&app, parsed.as_str(), target.as_str(), 0).await
 }
 
 /// Reloads the current page (a stuck sign-in or a stale session).
@@ -557,7 +846,7 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
         };
         let state = service.state();
         if suspended {
-            if webview_power::is_playing_audio(&view) {
+            if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
                 continue;
             }
             if !state.suspended.load(Ordering::SeqCst) && webview_power::suspend(&view) {
@@ -573,7 +862,7 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{browser_url, media_now, WebApp, PARK_RECT};
+    use super::{browser_url, is_watch_web_app_url, media_now, WebApp, PARK_RECT};
     use serde_json::json;
 
     #[test]
@@ -637,9 +926,9 @@ mod tests {
 
     #[test]
     fn a_browsing_page_reports_no_media() {
-        assert!(media_now(&json!({ "hasMedia": false, "title": "Twitch" }), false).is_none());
-        assert!(media_now(&json!({ "hasMedia": true, "title": "   " }), false).is_none());
-        assert!(media_now(&json!({ "title": "Twitch" }), false).is_none());
+        assert!(media_now(&json!({ "hasMedia": false, "title": "Twitch" }), false, false).is_none());
+        assert!(media_now(&json!({ "hasMedia": true, "title": "   " }), false, false).is_none());
+        assert!(media_now(&json!({ "title": "Twitch" }), false, false).is_none());
     }
 
     #[test]
@@ -654,16 +943,35 @@ mod tests {
             "volumePercent": 140.0,
             "rate": 9.0,
         });
-        let now = media_now(&value, false).unwrap();
+        let now = media_now(&value, false, true).unwrap();
         assert_eq!(now.title, "Stream");
         assert_eq!(now.artist, "channel");
         assert!(now.playing);
+        assert!(now.audio);
         assert_eq!(now.position_ms, 0.0);
         assert_eq!(now.duration_ms, 90_000.0);
         assert_eq!(now.volume_percent, 100.0);
         assert_eq!(now.rate, 4.0);
 
-        let frozen = media_now(&value, true).unwrap();
+        let frozen = media_now(&value, true, true).unwrap();
         assert!(!frozen.playing);
+        assert!(!frozen.audio);
+    }
+
+    #[test]
+    fn watch_url_distinguishes_channels_from_directories() {
+        let parse = |raw: &str| raw.parse::<url::Url>().unwrap();
+        assert!(is_watch_web_app_url("twitch", &parse("https://www.twitch.tv/elraenn")));
+        assert!(is_watch_web_app_url("twitch", &parse("https://www.twitch.tv/videos/123456")));
+        assert!(is_watch_web_app_url("twitch", &parse("https://clips.twitch.tv/NiceClip")));
+        assert!(!is_watch_web_app_url("twitch", &parse("https://www.twitch.tv/")));
+        assert!(!is_watch_web_app_url("twitch", &parse("https://www.twitch.tv/directory/gaming")));
+
+        assert!(is_watch_web_app_url("kick", &parse("https://kick.com/xqc")));
+        assert!(is_watch_web_app_url("kick", &parse("https://kick.com/xqc/videos/abc")));
+        assert!(!is_watch_web_app_url("kick", &parse("https://kick.com/")));
+        assert!(!is_watch_web_app_url("kick", &parse("https://kick.com/browse")));
+
+        assert!(is_watch_web_app_url("applemusic", &parse("https://music.apple.com/us/album/x")));
     }
 }

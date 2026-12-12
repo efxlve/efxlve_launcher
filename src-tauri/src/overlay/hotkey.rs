@@ -135,11 +135,17 @@ pub(crate) fn start(app: AppHandle) {
                             if super::browser::is_pip() {
                                 super::browser::hide_window(&app);
                             }
+                            // Keep media PiP running across launcher/game
+                            // window handoffs (e.g. Minecraft launcher closing
+                            // as the game starts), but unlock click-through so
+                            // it stays interactive on the desktop.
                             if crate::youtube_pip::is_open_flag() {
-                                crate::youtube_pip::close_window(&app);
+                                crate::youtube_pip::set_click_through(&app, false);
                             }
                             if active {
                                 hide_now(&app);
+                            } else if let Ok(mut s) = STATE.lock() {
+                                s.game_hwnd = 0;
                             }
                         }
                     }

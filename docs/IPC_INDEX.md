@@ -630,12 +630,14 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `upscalers_restore` | `upscalersRestore({ ... })` | `src-tauri/src/upscalers/mod.rs` |
 | `upscalers_scan_game` | `upscalersScanGame({ ... })` | `src-tauri/src/upscalers/mod.rs` |
 | `upscalers_swap` | `upscalersSwap({ ... })` | `src-tauri/src/upscalers/mod.rs` |
+| `web_app_back` | `webAppBack({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_current_url` | `webAppCurrentUrl({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_destroy` | `webAppDestroy({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_destroy_all` | `webAppDestroyAll({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_hide` | `webAppHide({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_media_control` | `webAppMediaControl({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_media_snapshot` | `webAppMediaSnapshot({ ... })` | `src-tauri/src/web_apps.rs` |
+| `web_app_navigate` | `webAppNavigate({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_open_in_launcher` | `webAppOpenInLauncher({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_reload` | `webAppReload({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_show` | `webAppShow({ ... })` | `src-tauri/src/web_apps.rs` |
@@ -658,7 +660,9 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `youtube_pip_close` | `youtubePipClose({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_current` | `youtubePipCurrent({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_cycle_corner` | `youtubePipCycleCorner({ ... })` | `src-tauri/src/youtube_pip.rs` |
+| `youtube_pip_cycle_opacity` | `youtubePipCycleOpacity({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_open` | `youtubePipOpen({ ... })` | `src-tauri/src/youtube_pip.rs` |
+| `youtube_pip_open_url` | `youtubePipOpenUrl({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_return` | `youtubePipReturn({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_set_click_through` | `youtubePipSetClickThrough({ ... })` | `src-tauri/src/youtube_pip.rs` |
 | `youtube_pip_state` | `youtubePipState({ ... })` | `src-tauri/src/youtube_pip.rs` |

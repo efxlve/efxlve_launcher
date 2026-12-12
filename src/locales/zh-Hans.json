@@ -4851,7 +4851,7 @@
   "music.speed": "播放速度",
   "overlay.sectionSubscriptions": "订阅内容",
   "overlay.sectionHistory": "历史记录",
-  "task.job.youtube_pip": "YouTube 画中画窗口",
+  "task.job.youtube_pip": "媒体画中画窗口",
   "nav.apps": "应用",
   "nav.appsTitle": "应用 (Ctrl+4)",
   "nav.pinned": "已固定",
@@ -4891,5 +4891,9 @@
   "webapp.desktopOnly": "此应用在桌面启动器中运行。",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
-  "task.job.kick_app": "Kick (WebView2)"
+  "task.job.kick_app": "Kick (WebView2)",
+  "overlay.channelPlaceholder": "频道名称或直播链接",
+  "overlay.watchInPip": "在画中画中观看",
+  "overlay.recentChannels": "最近频道",
+  "overlay.pipOpacity": "切换画中画透明度"
 }

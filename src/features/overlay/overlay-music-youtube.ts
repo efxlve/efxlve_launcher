@@ -12,6 +12,8 @@ import { t } from "../../i18n";
 import {
   youtubeLibrary,
   youtubeLibraryItems,
+  youtubePipOpen,
+  youtubePipOpenUrl,
   youtubePlayMedia,
   youtubeSearch,
   type MediaService,
@@ -298,7 +300,26 @@ function ytRowHtml(item: YouTubeMediaItem): string {
         ytService ? sourceIcon(ytService) : "music",
         15,
       )}</span>`;
-  return `<button class="ov-sp-row" data-ov="${playable ? "yt-play" : "yt-open"}" data-video="${esc(
+  if (playable) {
+    return `<div class="ov-sp-row ov-yt-playable-row">
+      <button type="button" class="ov-yt-row-main" data-ov="yt-play" data-video="${esc(
+        item.videoId || "",
+      )}" data-list="${esc(listId)}" data-title="${esc(item.title)}" data-kind="${item.kind}" title="${esc(item.title)}">
+        ${art}
+        <span class="ov-sp-row-meta">
+          <span class="ov-sp-row-name">${esc(item.title)}</span>
+          <span class="ov-sp-row-sub">${esc(subtitle)}</span>
+        </span>
+      </button>
+      <button type="button" class="icon-btn small ov-sp-row-pip" data-ov="yt-pip" data-video="${esc(
+        item.videoId || "",
+      )}" data-list="${esc(listId)}" title="${esc(t("overlay.watchInPip"))}">${icon("monitor", 12)}</button>
+      <button type="button" class="icon-btn small ov-sp-row-arrow" data-ov="yt-play" data-video="${esc(
+        item.videoId || "",
+      )}" data-list="${esc(listId)}" title="${esc(t("music.playPause"))}">${icon("play", 13)}</button>
+    </div>`;
+  }
+  return `<button class="ov-sp-row" data-ov="yt-open" data-video="${esc(
     item.videoId || "",
   )}" data-list="${esc(listId)}" data-browse="${esc(item.browseId || "")}" data-title="${esc(
     item.title,
@@ -308,7 +329,7 @@ function ytRowHtml(item: YouTubeMediaItem): string {
       <span class="ov-sp-row-name">${esc(item.title)}</span>
       <span class="ov-sp-row-sub">${esc(subtitle)}</span>
     </span>
-    <span class="ov-sp-row-arrow">${icon(playable ? "play" : "chevron-right", 14)}</span>
+    <span class="ov-sp-row-arrow">${icon("chevron-right", 14)}</span>
   </button>`;
 }
 
@@ -410,11 +431,28 @@ export function goBackYtBrowse(): void {
   deps?.renderMusicTab();
 }
 
-/** Plays a row in the embedded page; the overlay keeps browsing. */
+/** Plays a row in the embedded page (or open PiP); the overlay keeps browsing. */
 export async function playYtMedia(videoId: string, playlistId: string | null): Promise<void> {
   const service = ytService;
   if (!service || !videoId) return;
   await youtubePlayMedia(service, videoId, playlistId).catch(() => undefined);
+  window.setTimeout(() => void deps?.refreshMedia(), 1000);
+}
+
+/** Opens a YouTube / YouTube Music search or library video directly in PiP. */
+export async function openYtRowPip(videoId: string, playlistId: string | null): Promise<void> {
+  const service = ytService;
+  if (!service || !videoId) return;
+  if (playlistId) {
+    const base =
+      service === "ytmusic"
+        ? "https://music.youtube.com/watch"
+        : "https://www.youtube.com/watch";
+    const url = `${base}?v=${encodeURIComponent(videoId)}&list=${encodeURIComponent(playlistId)}`;
+    await youtubePipOpenUrl(service, url, 0).catch(() => undefined);
+  } else {
+    await youtubePipOpen(service, videoId, 0).catch(() => undefined);
+  }
   window.setTimeout(() => void deps?.refreshMedia(), 1000);
 }
 

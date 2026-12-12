@@ -4851,7 +4851,7 @@
   "music.speed": "प्लेबैक गति",
   "overlay.sectionSubscriptions": "सदस्यताएँ",
   "overlay.sectionHistory": "इतिहास",
-  "task.job.youtube_pip": "YouTube PiP विंडो",
+  "task.job.youtube_pip": "मीडिया PiP विंडो",
   "nav.apps": "ऐप्स",
   "nav.appsTitle": "ऐप्स (Ctrl+4)",
   "nav.pinned": "पिन किए गए",
@@ -4891,5 +4891,9 @@
   "webapp.desktopOnly": "यह ऐप डेस्कटॉप लॉन्चर में चलता है।",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
-  "task.job.kick_app": "Kick (WebView2)"
+  "task.job.kick_app": "Kick (WebView2)",
+  "overlay.channelPlaceholder": "चैनल का नाम या स्ट्रीम URL",
+  "overlay.watchInPip": "PiP में देखें",
+  "overlay.recentChannels": "हाल के चैनल",
+  "overlay.pipOpacity": "PiP पारदर्शिता बदलें"
 }

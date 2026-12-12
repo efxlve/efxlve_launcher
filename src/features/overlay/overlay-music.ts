@@ -28,9 +28,19 @@ import {
   systemMediaNow,
   webAppMediaControl,
   webAppMediaSnapshot,
+  youtubePipClose,
+  youtubePipCurrent,
+  youtubePipCycleCorner,
+  youtubePipCycleOpacity,
   youtubePipOpen,
+  youtubePipOpenUrl,
+  youtubePipReturn,
+  youtubePipSetClickThrough,
+  youtubePipState,
   type MediaPageNow,
   type MediaService,
+  type PipService,
+  type PipState,
   type SystemMediaNow,
   type WebAppMediaNow,
 } from "../music/media-client";
@@ -73,6 +83,7 @@ import {
   isYtSearchOpen,
   loadYtSection,
   openYtBrowse,
+  openYtRowPip,
   playYtMedia,
   refreshYtLibrary,
   resetYtLibrary,
@@ -85,6 +96,17 @@ import {
   toggleYtSearch,
   ytLibraryHtml,
 } from "./overlay-music-youtube";
+import {
+  configureWebAppPane,
+  isWebAppInputFocused,
+  launchWebAppTarget,
+  rememberStreamRecent,
+  removeStreamRecent,
+  resetWebAppPaneState,
+  setWebAppChannelDraft,
+  submitWebAppChannel,
+  webAppPaneHtml,
+} from "./overlay-music-webapps";
 import { setText } from "./overlay-view-helpers";
 
 export {
@@ -92,13 +114,16 @@ export {
   clearYtSearch,
   ensurePlaylists,
   goBackYtBrowse,
+  launchWebAppTarget,
   libraryHtml,
   libraryTabsHtml,
   openYtBrowse,
+  openYtRowPip,
   playTrack,
   playYtMedia,
   refreshLibrary,
   refreshYtLibrary,
+  removeStreamRecent,
   renderPlaylistList,
   renderTrackList,
   retryButtonHtml,
@@ -106,8 +131,10 @@ export {
   selectYtSection,
   setMusicViewMode,
   setSpotifySearchQuery,
+  setWebAppChannelDraft,
   setYtSearchFilter,
   setYtSearchQuery,
+  submitWebAppChannel,
   submitYtSearch,
   toggleSpotifySearch,
   toggleYtSearch,
@@ -142,6 +169,10 @@ export function configureMusic(next: MusicDeps): void {
       lastMediaKey = "";
     },
   });
+  configureWebAppPane({
+    renderMusicTab,
+    refreshMedia,
+  });
 }
 
 function musicOpen(): boolean {
@@ -169,6 +200,7 @@ let web: Record<WebAppId, WebAppMediaNow | null> = {
 };
 /** The source the overlay is showing right now. */
 let overlayNow: OverlayMediaModel | null = null;
+let pipState: PipState | null = null;
 /** Auto follows the audible source; a value pins the overlay to one service. */
 let overlaySourceChoice: "auto" | OverlaySource = "auto";
 /** Interpolation reference for the overlay progress bar. */
@@ -202,6 +234,7 @@ interface OverlayMediaModel {
   shuffle: boolean;
   repeat: string;
   volumePercent: number | null;
+  muted: boolean;
   deviceName: string;
   url: string;
   isAd: boolean;
@@ -218,7 +251,7 @@ function formatRate(rate: number): string {
 
 /** True while this service is the one actually making sound. */
 function sourcePlaying(source: OverlaySource): boolean {
-  if (isWebAppId(source)) return Boolean(web[source]?.playing);
+  if (isWebAppId(source)) return Boolean(web[source]?.audio || web[source]?.playing);
   if (source === "spotify") {
     return Boolean(
       spotifyPage?.audio ||
@@ -235,11 +268,9 @@ function sourceAvailable(source: OverlaySource): boolean {
   return isWebAppId(source) ? webAppPageVisible(source) : mediaPageVisible(source);
 }
 
-/** Media pages plus the web apps that have a track, in pill order. */
+/** All enabled media & streaming services, in pill order. */
 function overlaySources(): OverlaySource[] {
-  const apps = WEB_APP_IDS.filter(
-    (app) => webAppPageVisible(app) && (web[app] !== null || overlaySourceChoice === app),
-  );
+  const apps = WEB_APP_IDS.filter((app) => webAppPageVisible(app));
   return [...visibleMediaSources(), ...apps];
 }
 
@@ -283,6 +314,7 @@ function idleOverlayModel(source: OverlaySource): OverlayMediaModel {
     shuffle: false,
     repeat: "off",
     volumePercent: null,
+    muted: false,
     deviceName: "",
     url: source === "spotify" ? "spotify:" : "",
     isAd: false,
@@ -317,6 +349,7 @@ function ytModel(service: MediaService): OverlayMediaModel | null {
     shuffle: false,
     repeat: "off",
     volumePercent: now.volumePercent,
+    muted: Boolean(now.muted),
     deviceName: "",
     url: now.url,
     videoId: now.videoId,
@@ -329,17 +362,17 @@ function ytModel(service: MediaService): OverlayMediaModel | null {
 
 function webAppModel(app: WebAppId): OverlayMediaModel | null {
   const now = web[app];
-  if (!now || !now.title || !webAppPageVisible(app)) return null;
+  if (!now || (!now.title && !now.audio) || !webAppPageVisible(app)) return null;
   return {
     active: true,
     source: app,
     isSpotify: false,
     sourceLabel: sourceLabel(app),
-    title: now.title,
+    title: now.title || sourceLabel(app),
     artist: now.artist || (now.isLive ? t("music.live") : ""),
     album: now.album,
     artUrl: now.art,
-    isPlaying: now.playing,
+    isPlaying: Boolean(now.audio || now.playing),
     positionMs: now.positionMs,
     durationMs: now.durationMs,
     canSeek: !now.isLive && now.durationMs > 0,
@@ -347,6 +380,7 @@ function webAppModel(app: WebAppId): OverlayMediaModel | null {
     shuffle: false,
     repeat: "off",
     volumePercent: now.volumePercent,
+    muted: Boolean(now.muted),
     deviceName: "",
     url: now.url,
     isAd: false,
@@ -387,6 +421,7 @@ function spotifyPageModel(): OverlayMediaModel | null {
     shuffle: false,
     repeat: "off",
     volumePercent: null,
+    muted: false,
     deviceName: "",
     url: "spotify:",
     isAd: false,
@@ -418,6 +453,7 @@ function spotifyReceiverModel(): OverlayMediaModel | null {
     shuffle: spotifyNow.shuffle,
     repeat: spotifyNow.repeat,
     volumePercent: spotifyNow.volumePercent,
+    muted: spotifyNow.volumePercent === 0,
     deviceName: spotifyNow.deviceName,
     url: spotifyNow.url,
     isAd: false,
@@ -502,7 +538,9 @@ async function pauseOtherOverlaySources(winner: OverlayMediaModel): Promise<void
   const winnerApp = isWebAppId(winner.source) ? winner.source : null;
   for (const app of WEB_APP_IDS) {
     if (app === winnerApp) continue;
-    if (web[app]?.playing) tasks.push(webAppMediaControl(app, "pause"));
+    if (web[app] && (web[app]!.audio || web[app]!.playing)) {
+      tasks.push(webAppMediaControl(app, "pause"));
+    }
   }
   if (!tasks.length) return;
   autoPauseAt = Date.now();
@@ -539,18 +577,25 @@ export async function refreshMedia(): Promise<void> {
     ensureSpotifyEngine();
   }
 
-  const [receiver, page, ytmusic, youtube, webState] = await Promise.all([
+  const [receiver, page, ytmusic, youtube, webState, pip] = await Promise.all([
     spotifyEngineOn ? spotifyPlaybackNow().catch(() => null) : Promise.resolve(null),
     spotifyPageNow().catch(() => null),
     mediaPageNow("ytmusic").catch(() => null),
     mediaPageNow("youtube").catch(() => null),
     webAppMediaSnapshot().catch(() => []),
+    youtubePipState().catch(() => null),
   ]);
   spotifyNow = receiver;
   spotifyPage = page;
   yt = { ytmusic, youtube };
+  pipState = pip;
   web = { applemusic: null, twitch: null, kick: null };
-  for (const entry of webState) web[entry.service] = entry.now;
+  for (const entry of webState) {
+    web[entry.service] = entry.now;
+    if ((entry.service === "twitch" || entry.service === "kick") && entry.now.url) {
+      rememberStreamRecent(entry.service, entry.now.url, entry.now.artist || undefined);
+    }
+  }
 
   const all = [
     ytModel("ytmusic"),
@@ -579,9 +624,12 @@ export async function refreshMedia(): Promise<void> {
 
   const external = externalMedia(next ?? idleOverlayModel(idleSource()));
   const externalKey = external ? `${external.app}|${external.title}` : "nosys";
+  const pipKey = pipState?.open
+    ? `pip:${pipState.service}:${pipState.clickThrough}:${pipState.opacityPercent}`
+    : "nopip";
   const key = next
-    ? `${next.source}|${next.engine ?? ""}|${next.active}|${externalKey}`
-    : `idle|${externalKey}`;
+    ? `${next.source}|${next.engine ?? ""}|${next.active}|${pipKey}|${externalKey}`
+    : `idle|${pipKey}|${externalKey}`;
 
   overlayNow = next;
   if (next) {
@@ -589,9 +637,10 @@ export async function refreshMedia(): Promise<void> {
     mediaBaseAt = Date.now();
   }
 
-  // Keep the YouTube search input intact while the user is typing or browsing
-  // search results: wiping innerHTML on track/state changes steals input focus.
-  const preserveSearch = musicOpen() && (isYtSearchOpen() || isYtSearchFocused());
+  // Keep search and channel inputs intact while the user is typing: wiping
+  // innerHTML on track/state changes steals input focus.
+  const preserveSearch =
+    musicOpen() && (isYtSearchOpen() || isYtSearchFocused() || isWebAppInputFocused());
   if (key !== lastMediaKey && !preserveSearch) {
     lastMediaKey = key;
     if (musicOpen()) renderMusicTab();
@@ -652,6 +701,8 @@ export function mediaCardInnerHtml(): string {
     const state = m.isAd ? t("music.ad") : m.isLive ? t("music.live") : "";
     const skipping = m.source !== "spotify" && m.isAd && m.canSkipAd;
     const canSkip = canSkipTracks(m.source);
+    const canPip = m.source !== "spotify";
+    const pipActive = Boolean(canPip && pipState?.open && pipState.service === m.source);
     return `
       <div class="ov-media-top">
         ${m.artUrl
@@ -667,6 +718,7 @@ export function mediaCardInnerHtml(): string {
         <button class="icon-btn" data-ov="media-prev" title="${esc(t("music.previous"))}"${canSkip ? "" : " disabled"}>${icon("skip-back", 18)}</button>
         <button class="btn" data-ov="media-toggle" style="width:48px;justify-content:center" id="ov-media-toggle" title="${esc(t("music.playPause"))}">${icon(m.isPlaying ? "pause" : "play", 18)}</button>
         <button class="icon-btn" data-ov="media-next" title="${esc(skipping ? t("music.skipAd") : t("music.next"))}"${canSkip || skipping ? "" : " disabled"}>${icon(skipping ? "x" : "skip-forward", 18)}</button>
+        ${canPip ? `<button class="icon-btn${pipActive ? " active" : ""}" data-ov="media-pip" title="${esc(pipActive ? t("music.pipReturn") : t("music.pip"))}">${icon("monitor", 16)}</button>` : ""}
       </div>`;
   }
   return `
@@ -728,7 +780,7 @@ export function renderMusicTab(): void {
     el.innerHTML = `
       ${sourceBar}
       ${card}
-      ${webAppLibraryHintHtml(media)}`;
+      ${webAppPaneHtml(media.source, media.url)}`;
     syncWidget();
     return;
   }
@@ -767,15 +819,18 @@ function overlayLibraryHintHtml(media: OverlayMediaModel): string {
   </div>`;
 }
 
-function webAppLibraryHintHtml(media: OverlayMediaModel): string {
-  return `<div class="ov-sp-library">
-    <div class="ov-empty-block">
-      <div class="ov-empty-icon">${icon(sourceIcon(media.source), 28)}</div>
-      <div class="ov-empty-title">${esc(media.sourceLabel)}</div>
-      <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
-      <button class="btn primary small" data-ov="sp-open" style="margin-top:10px">
-        ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
-      </button>
+function pipControlStripHtml(): string {
+  if (!pipState?.open) return "";
+  const ct = Boolean(pipState.clickThrough);
+  const op = pipState.opacityPercent || 100;
+  return `<div class="ov-pip-strip" id="ov-pip-strip">
+    <span class="ov-pip-strip-label">${icon("monitor", 12)} <span>${esc(t("music.pip"))}</span></span>
+    <div class="ov-pip-strip-actions">
+      <button type="button" class="btn ghost small${op < 100 ? " active" : ""}" data-ov="pip-opacity" title="${esc(t("overlay.pipOpacity"))}">${op}%</button>
+      <button type="button" class="btn ghost small${ct ? " active" : ""}" data-ov="pip-click-through" title="${esc(t("overlay.browserPipClickThrough"))}">${icon(ct ? "lock" : "unlock", 12)}</button>
+      <button type="button" class="btn ghost small" data-ov="pip-corner" title="${esc(t("overlay.browserPipCorner"))}">${icon("maximize-2", 12)}</button>
+      <button type="button" class="btn ghost small" data-ov="pip-return" title="${esc(t("music.pipReturn"))}">${icon("external", 12)}</button>
+      <button type="button" class="btn ghost small" data-ov="pip-close" title="${esc(t("overlay.browserPipExit"))}">${icon("x", 12)}</button>
     </div>
   </div>`;
 }
@@ -846,7 +901,7 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
       <div class="ov-card ov-sp-player ov-sp-idle">
         <div class="ov-sp-player-main">
           <div class="ov-sp-art" id="ov-sp-art">
-            ${icon("music", 32)}
+            ${icon(sourceIcon(m.source), 32)}
           </div>
           <div class="ov-sp-info">
             <div class="ov-sp-title" id="ov-sp-title">${esc(t("overlay.noMedia"))}</div>
@@ -858,6 +913,7 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
             ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
           </button>
         </div>
+        ${pipControlStripHtml()}
       </div>`;
   }
 
@@ -866,6 +922,10 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
   const skipping = m.source !== "spotify" && m.isAd && m.canSkipAd;
   const canSkip = canSkipTracks(m.source);
   const embedded = isWebAppId(m.source);
+  const canPip = m.source !== "spotify";
+  const pipActive = Boolean(canPip && pipState?.open && pipState.service === m.source);
+  const canRate =
+    !m.isLive && (m.source === "youtube" || m.source === "twitch" || m.source === "kick");
   const placeholder = m.isSpotify
     ? `<div class="ov-sp-art ov-sp-art-spotify" id="ov-sp-art">${spotifyLogoSvg(32)}</div>`
     : `<div class="ov-sp-art" id="ov-sp-art">${icon(sourceIcon(m.source), 30)}</div>`;
@@ -909,18 +969,19 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
       <div class="ov-sp-extras">
         ${m.volumePercent != null ? `
           <div class="ov-sp-volume" title="${esc(t("mini.volume"))}">
-            ${icon("volume-2", 13)}
+            <button type="button" class="ov-sp-mute-btn" id="ov-sp-mute" data-ov="media-mute" title="${esc(t("mini.volume"))}">${icon(m.muted || m.volumePercent === 0 ? "volume-x" : "volume-2", 13)}</button>
             <input type="range" id="ov-sp-volume" min="0" max="100" value="${m.volumePercent}" />
           </div>` : `<span></span>`}
         <div class="ov-sp-extras-actions">
-          ${m.source === "youtube" && !m.isLive ? `<button class="btn ghost small ov-sp-rate-btn" id="ov-sp-rate" data-ov="media-rate" title="${esc(t("music.speed"))}">${esc(formatRate(m.rate))}</button>` : ""}
+          ${canRate ? `<button class="btn ghost small ov-sp-rate-btn" id="ov-sp-rate" data-ov="media-rate" title="${esc(t("music.speed"))}">${esc(formatRate(m.rate))}</button>` : ""}
           ${!embedded && m.source !== "spotify" ? `<button class="icon-btn small ov-sp-extra-icon" data-ov="media-like" title="${esc(t("music.like"))}">${icon("heart", 12)}</button>` : ""}
-          ${!embedded && m.source !== "spotify" && m.url ? `<button class="btn ghost small" data-ov="media-pip" title="${esc(t("music.pip"))}">${icon("monitor", 12)} <span>${esc(t("music.pip"))}</span></button>` : ""}
+          ${canPip ? `<button class="btn ghost small${pipActive ? " active" : ""}" data-ov="media-pip" title="${esc(pipActive ? t("music.pipReturn") : t("music.pip"))}">${icon("monitor", 12)} <span>${esc(t("music.pip"))}</span></button>` : ""}
           <button class="btn ghost small ov-sp-open-btn" data-ov="sp-open" title="${esc(openLabel)}">
             ${icon("external", 12)} <span>${esc(openLabel)}</span>
           </button>
         </div>
       </div>
+      ${pipControlStripHtml()}
     </div>`;
 }
 
@@ -1057,6 +1118,11 @@ export function patchMediaSurfaces(): void {
     if (repeatBtn) {
       repeatBtn.classList.toggle("active", m.repeat !== "off");
       repeatBtn.classList.toggle("repeat-track", m.repeat === "track");
+    }
+
+    const muteBtn = document.getElementById("ov-sp-mute");
+    if (muteBtn) {
+      muteBtn.innerHTML = icon(m.muted || m.volumePercent === 0 ? "volume-x" : "volume-2", 13);
     }
 
     const volume = document.getElementById("ov-sp-volume") as HTMLInputElement | null;
@@ -1199,15 +1265,38 @@ export async function overlayMediaControl(
   window.setTimeout(() => void refreshMedia(), 400);
 }
 
-/** Cycles playback speed (`1× -> 1.25× -> 1.5× -> 2× -> 1×`) on YouTube. */
+/** Cycles playback speed (`1× -> 1.25× -> 1.5× -> 2× -> 1×`) on non-live video sources. */
 export async function cycleOverlayMediaRate(): Promise<void> {
   const m = getOverlayMedia();
-  if (!m.active || m.source !== "youtube" || m.isLive) return;
+  if (!m.active || m.isLive) return;
+  if (m.source !== "youtube" && m.source !== "twitch" && m.source !== "kick") return;
   const idx = PLAYBACK_RATES.findIndex((candidate) => Math.abs(candidate - m.rate) < 0.05);
   const next = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
   overlayNow = overlayNow ? { ...overlayNow, rate: next } : null;
   patchMediaSurfaces();
-  await mediaPageControl("youtube", "rate", next).catch(() => undefined);
+  if (isWebAppId(m.source)) {
+    await webAppMediaControl(m.source, "rate", next).catch(() => undefined);
+  } else {
+    await mediaPageControl(m.source, "rate", next).catch(() => undefined);
+  }
+  window.setTimeout(() => void refreshMedia(), 400);
+}
+
+/** Mutes or unmutes the active overlay media source. */
+export async function toggleOverlayMediaMute(): Promise<void> {
+  const m = getOverlayMedia();
+  if (!m.active) return;
+  overlayNow = overlayNow ? { ...overlayNow, muted: !overlayNow.muted } : null;
+  patchMediaSurfaces();
+  if (isWebAppId(m.source)) {
+    await webAppMediaControl(m.source, "mute").catch(() => undefined);
+  } else if (m.source === "spotify") {
+    if (m.engine === "receiver") {
+      await spotifyPlaybackControl("volume", m.muted ? 0 : 80).catch(() => undefined);
+    }
+  } else {
+    await mediaPageControl(m.source, "mute").catch(() => undefined);
+  }
   window.setTimeout(() => void refreshMedia(), 400);
 }
 
@@ -1218,21 +1307,55 @@ export async function likeOverlayMedia(): Promise<void> {
   await mediaPageControl(m.source as MediaService, "like").catch(() => undefined);
 }
 
-/** Opens the current YouTube / YouTube Music video in the floating PiP window. */
+/** Opens (or returns from) the floating PiP window for all 5 non-Spotify services. */
 export async function openMediaPip(): Promise<void> {
   const media = getOverlayMedia();
-  if (!media.active || media.source === "spotify" || isWebAppId(media.source)) return;
+  if (!media.active || media.source === "spotify") return;
+  const service = media.source as PipService;
+  if (pipState?.open && pipState.service === service) {
+    await youtubePipReturn().catch(() => undefined);
+    window.setTimeout(() => void refreshMedia(), 400);
+    return;
+  }
+  if (isWebAppId(service)) {
+    if (media.url) {
+      await youtubePipOpenUrl(service, media.url, media.positionMs).catch(() => undefined);
+    } else {
+      await youtubePipCurrent(service).catch(() => undefined);
+    }
+    window.setTimeout(() => void refreshMedia(), 600);
+    return;
+  }
   let videoId = media.videoId || "";
-  if (!videoId) {
+  if (!videoId && media.url) {
     try {
       const url = new URL(media.url);
-      videoId = url.searchParams.get("v") || "";
+      videoId =
+        url.searchParams.get("v") ||
+        url.pathname.match(/^\/(?:shorts|live)\/([^/?#]+)/)?.[1] ||
+        "";
     } catch {
-      return;
+      /* fall through to youtubePipCurrent */
     }
   }
-  if (!videoId) return;
-  await youtubePipOpen(media.source, videoId, media.positionMs).catch(() => undefined);
+  if (videoId) {
+    await youtubePipOpen(service, videoId, media.positionMs).catch(() => undefined);
+  } else {
+    await youtubePipCurrent(service).catch(() => undefined);
+  }
+  window.setTimeout(() => void refreshMedia(), 600);
+}
+
+export async function controlOverlayPip(
+  action: "corner" | "opacity" | "click-through" | "return" | "close",
+): Promise<void> {
+  if (action === "corner") await youtubePipCycleCorner().catch(() => undefined);
+  else if (action === "opacity") await youtubePipCycleOpacity().catch(() => undefined);
+  else if (action === "click-through") {
+    await youtubePipSetClickThrough(!pipState?.clickThrough).catch(() => undefined);
+  } else if (action === "return") await youtubePipReturn().catch(() => undefined);
+  else if (action === "close") await youtubePipClose().catch(() => undefined);
+  window.setTimeout(() => void refreshMedia(), 250);
 }
 
 /** Brings the launcher forward on the active source's tab. */
@@ -1277,12 +1400,14 @@ export function resetMusicSession(): void {
   yt = { ytmusic: null, youtube: null };
   web = { applemusic: null, twitch: null, kick: null };
   overlayNow = null;
+  pipState = null;
   overlaySourceChoice = "auto";
   liveBefore = new Set();
   mediaBaseMs = 0;
   mediaBaseAt = 0;
   lastMediaKey = "";
   resetYtLibrary();
+  resetWebAppPaneState();
   resetSpotifyLibraryOnSession();
 }
 

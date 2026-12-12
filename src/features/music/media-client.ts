@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { WebAppId } from "../../core/apps";
 
 export type MediaService = "ytmusic" | "youtube";
+export type PipService = MediaService | WebAppId;
 
 /** State published by the generic Apple Music / Twitch / Kick page bridge. */
 export interface WebAppMediaNow {
@@ -18,6 +19,7 @@ export interface WebAppMediaNow {
   album: string;
   art: string;
   playing: boolean;
+  audio?: boolean;
   positionMs: number;
   durationMs: number;
   isLive: boolean;
@@ -56,6 +58,12 @@ export const webAppMediaControl = (
     action,
     value: value ?? null,
   });
+
+export const webAppBack = (service: WebAppId) =>
+  invoke<void>("web_app_back", { service });
+
+export const webAppNavigate = (service: WebAppId, url: string) =>
+  invoke<void>("web_app_navigate", { service, url });
 
 export interface MediaPageNow {
   title: string;
@@ -215,7 +223,16 @@ export const systemMediaControl = (
   value?: number,
 ) => invoke<void>("system_media_control", { action, value: value ?? null });
 
-/** Opens the small always-on-top YouTube player at the current second. */
+export interface PipState {
+  open: boolean;
+  service: PipService | string;
+  title: string;
+  url: string;
+  clickThrough: boolean;
+  opacityPercent: number;
+}
+
+/** Opens the small always-on-top YouTube / YouTube Music player at a second. */
 export const youtubePipOpen = (
   service: MediaService,
   videoId: string,
@@ -227,6 +244,31 @@ export const youtubePipOpen = (
     positionMs: Math.max(0, Math.round(positionMs)),
   });
 
-/** Opens PiP for the child page's current video. */
-export const youtubePipCurrent = (service: MediaService) =>
+/** Opens any supported service URL (YouTube, YT Music, Twitch, Kick, Apple Music) in PiP. */
+export const youtubePipOpenUrl = (
+  service: PipService,
+  url: string,
+  positionMs = 0,
+) =>
+  invoke<void>("youtube_pip_open_url", {
+    service,
+    url,
+    positionMs: Math.max(0, Math.round(positionMs)),
+  });
+
+/** Opens PiP for the active app's current video or stream. */
+export const youtubePipCurrent = (service: PipService) =>
   invoke<void>("youtube_pip_current", { service });
+
+export const youtubePipClose = () => invoke<void>("youtube_pip_close");
+
+export const youtubePipReturn = () => invoke<void>("youtube_pip_return");
+
+export const youtubePipCycleCorner = () => invoke<boolean>("youtube_pip_cycle_corner");
+
+export const youtubePipCycleOpacity = () => invoke<number>("youtube_pip_cycle_opacity");
+
+export const youtubePipSetClickThrough = (enabled: boolean) =>
+  invoke<boolean>("youtube_pip_set_click_through", { enabled });
+
+export const youtubePipState = () => invoke<PipState>("youtube_pip_state");

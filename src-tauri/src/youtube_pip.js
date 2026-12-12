@@ -1,13 +1,15 @@
-// Injected into the floating YouTube / YouTube Music PiP window.
+// Injected into the floating multi-service Picture-in-Picture window
+// (YouTube, YouTube Music, Twitch, Kick, Apple Music).
 //
-// The window itself loads the watch page, so the video is the window's main
-// webview and cannot be hidden behind a host chrome layer (the old host+child
-// design left the video black behind `pip.html`). This script injects the
-// 28 px control bar into the page using pure DOM APIs (YouTube enforces
-// Trusted Types CSP, which rejects raw HTML string assignment), strips the
-// site chrome, keeps the URL fragment updated for the return hand-off, and
-// wires the bar actions through cancelled `efxlve.local` navigations handled
-// by `youtube_pip.rs`.
+// The window itself loads the site directly, so the video is the window's main
+// webview and cannot be hidden behind a separate host chrome layer. This script
+// mounts the 28 px control bar using pure DOM APIs (zero raw HTML string
+// assignment so strict Trusted Types CSP on YouTube never rejects it), strips
+// surrounding page clutter so the player fills the frame below the bar,
+// publishes rich live state in `#efxlve=<json>` via `history.replaceState`
+// (never navigating during boot), exposes `__efxlvePipControl` /
+// `__efxlvePipSeek` for the overlay & sidebar miniplayer, and routes explicit
+// bar actions through cancelled `efxlve.local` navigations.
 (() => {
   if (window.__efxlvePipBooted) {
     window.__efxlvePipMount?.();
@@ -15,14 +17,29 @@
   }
   window.__efxlvePipBooted = true;
 
-  const isPlayerHost = () =>
-    location.hostname === "www.youtube.com" ||
-    location.hostname === "music.youtube.com" ||
-    location.hostname === "m.youtube.com";
+  const detectService = () => {
+    const h = location.hostname.toLowerCase().replace(/^www\./, "");
+    if (h === "music.youtube.com") return "ytmusic";
+    if (h === "youtube.com" || h === "m.youtube.com") return "youtube";
+    if (h === "twitch.tv" || h.endsWith(".twitch.tv")) return "twitch";
+    if (h === "kick.com" || h.endsWith(".kick.com")) return "kick";
+    if (h === "music.apple.com" || h === "beta.music.apple.com") return "applemusic";
+    return "";
+  };
+
+  const serviceLabel = (svc) => {
+    if (svc === "ytmusic") return "YouTube Music";
+    if (svc === "youtube") return "YouTube";
+    if (svc === "twitch") return "Twitch";
+    if (svc === "kick") return "Kick";
+    if (svc === "applemusic") return "Apple Music";
+    return "PiP";
+  };
 
   let leaving = false;
   let lastFragment = "";
   let clickThrough = false;
+  let opacityPercent = 100;
   let userInteracted = false;
 
   window.addEventListener(
@@ -35,9 +52,6 @@
     true,
   );
 
-  const service = () =>
-    location.hostname === "music.youtube.com" ? "ytmusic" : "youtube";
-
   const fake = (path, params) => {
     leaving = true;
     const query = new URLSearchParams(params).toString();
@@ -47,59 +61,367 @@
     }, 1500);
   };
 
-  const currentVideoId = () => {
+  const visible = (el) => Boolean(el && el.getClientRects && el.getClientRects().length);
+
+  const safeArt = (value) => {
+    if (!value) return "";
     try {
-      const fromQuery = new URL(location.href).searchParams.get("v");
-      if (fromQuery) return fromQuery;
+      const url = new URL(String(value), location.href);
+      return /^https?:$/.test(url.protocol) ? url.href : "";
     } catch {
-      /* ignore */
+      return "";
     }
+  };
+
+  const deepQueryAll = (selector, root = document, depth = 0) => {
+    const out = [];
+    if (!root || depth > 5) return out;
+    try {
+      out.push(...root.querySelectorAll(selector));
+    } catch {}
+    if (detectService() !== "applemusic") return out;
+    try {
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) {
+          out.push(...deepQueryAll(selector, el.shadowRoot, depth + 1));
+        }
+      }
+    } catch {}
+    return out;
+  };
+
+  const musicKit = () => {
+    if (detectService() !== "applemusic") return null;
+    try {
+      const mk = window.MusicKit;
+      if (mk && typeof mk.getInstance === "function") return mk.getInstance();
+    } catch {}
+    return null;
+  };
+
+  const mainMedia = () => {
+    const svc = detectService();
+    if (svc === "youtube" || svc === "ytmusic") {
+      const ytVid = document.querySelector("#movie_player video, #song-video video");
+      if (ytVid) return ytVid;
+    }
+    const nodes = deepQueryAll("video, audio").filter(
+      (el) => el.readyState > 0 || el.currentSrc || el.src,
+    );
+    if (!nodes.length) return document.querySelector("video, audio");
+    return nodes.sort((a, b) => {
+      const area = (el) => (el.clientWidth || 0) * (el.clientHeight || 0);
+      const byArea = area(b) - area(a);
+      if (byArea) return byArea;
+      return Number(!b.paused && !b.ended) - Number(!a.paused && !a.ended);
+    })[0];
+  };
+
+  const currentVideoId = () => {
+    const svc = detectService();
+    if (svc !== "youtube" && svc !== "ytmusic") return "";
+    try {
+      const parsed = new URL(location.href);
+      const fromQuery = parsed.searchParams.get("v");
+      if (fromQuery) return fromQuery;
+      const pathMatch = parsed.pathname.match(/^\/(?:shorts|live)\/([^/?#]+)/);
+      if (pathMatch && pathMatch[1]) return pathMatch[1];
+    } catch {}
     const player = document.getElementById("movie_player");
     try {
       const data = player && typeof player.getVideoData === "function" ? player.getVideoData() : null;
       if (data && data.video_id) return String(data.video_id);
-    } catch {
-      /* ignore */
+    } catch {}
+    return "";
+  };
+
+  const textOf = (selectors) => {
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      const txt = el && el.textContent ? el.textContent.trim() : "";
+      if (txt) return txt;
     }
     return "";
   };
 
+  const imgSrcOf = (selectors) => {
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      const src = el && (el.currentSrc || el.src || el.getAttribute("src"));
+      const clean = safeArt(src);
+      if (clean) return clean;
+    }
+    return "";
+  };
+
+  const NON_CHANNEL = new Set([
+    "directory",
+    "search",
+    "settings",
+    "subscriptions",
+    "inventory",
+    "drops",
+    "wallet",
+    "downloads",
+    "jobs",
+    "turbo",
+    "videos",
+    "following",
+    "browse",
+    "categories",
+    "transactions",
+    "dashboard",
+    "clips",
+  ]);
+
+  const channelFromPath = () => {
+    const seg = location.pathname.split("/").filter(Boolean)[0] || "";
+    if (!seg || NON_CHANNEL.has(seg.toLowerCase())) return "";
+    return seg;
+  };
+
+  const isVodOrClip = () => {
+    const p = location.pathname.toLowerCase();
+    if (location.hostname.toLowerCase().startsWith("clips.")) return true;
+    return (
+      p.startsWith("/videos/") ||
+      p.includes("/clip/") ||
+      p.includes("/clips/") ||
+      p.includes("/video/") ||
+      new URLSearchParams(location.search).has("clip")
+    );
+  };
+
+  const currentMetadata = (svc, videoId) => {
+    if (svc === "applemusic") {
+      const mk = musicKit();
+      if (mk && mk.nowPlayingItem && mk.nowPlayingItem.attributes) {
+        const a = mk.nowPlayingItem.attributes;
+        const artUrl = a.artwork && a.artwork.url
+          ? safeArt(String(a.artwork.url).replace(/\{w\}/g, "300").replace(/\{h\}/g, "300"))
+          : "";
+        return {
+          title: String(a.name || ""),
+          artist: String(a.artistName || ""),
+          album: String(a.albumName || ""),
+          art: artUrl,
+        };
+      }
+    }
+
+    const session = navigator.mediaSession && navigator.mediaSession.metadata;
+    if (session && (session.title || session.artist)) {
+      const art =
+        session.artwork && session.artwork.length
+          ? safeArt(session.artwork[session.artwork.length - 1].src)
+          : "";
+      const fallbackArt =
+        !art && svc === "youtube" && videoId
+          ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
+          : "";
+      return {
+        title: String(session.title || "").trim(),
+        artist: String(session.artist || "").trim(),
+        album: String(session.album || "").trim(),
+        art: art || fallbackArt,
+      };
+    }
+
+    if (svc === "youtube" || svc === "ytmusic") {
+      const player = document.getElementById("movie_player");
+      let title = "";
+      let artist = "";
+      try {
+        const data = player && typeof player.getVideoData === "function" ? player.getVideoData() : null;
+        if (data && data.title) title = String(data.title).trim();
+        if (data && data.author) artist = String(data.author).trim();
+      } catch {}
+      if (!title) {
+        const stripped = (document.title || "")
+          .replace(/\s*-\s*YouTube(\s+Music)?\s*$/i, "")
+          .trim();
+        if (stripped !== "YouTube" && stripped !== "YouTube Music") title = stripped;
+      }
+      const art =
+        svc === "youtube" && videoId
+          ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
+          : "";
+      return { title, artist, album: "", art };
+    }
+
+    if (svc === "twitch") {
+      const creator =
+        textOf([".channel-info-content h1", '[data-a-target="user-channel-header-item"] h1', "h1.tw-title"]) ||
+        channelFromPath();
+      const streamTitle = textOf([
+        '[data-a-target="stream-title"]',
+        'h2[data-a-target="stream-title"]',
+        'p[data-a-target="stream-title"]',
+      ]);
+      const category = textOf(['[data-a-target="stream-game-link"]']);
+      const art = imgSrcOf([
+        ".channel-info-content img.tw-image-avatar",
+        '[data-a-target="user-channel-header-item"] img',
+      ]);
+      const docTitle = (document.title || "").replace(/\s*[|·-]\s*Twitch\s*$/i, "").trim();
+      return {
+        title: streamTitle || (docTitle !== "Twitch" ? docTitle : "") || creator,
+        artist: creator,
+        album: category,
+        art,
+      };
+    }
+
+    if (svc === "kick") {
+      const creator =
+        textOf(['[data-testid="channel-username"]', "#channel-username"]) || channelFromPath();
+      const streamTitle = textOf(['[data-testid="stream-title"]', "#channel-content h1", "main h1"]);
+      const art = imgSrcOf([
+        'img[src*="files.kick.com/images/user/"]',
+        '[data-testid="channel-avatar"] img',
+      ]);
+      const docTitle = (document.title || "").replace(/\s*[|·-]\s*Kick\s*$/i, "").trim();
+      return {
+        title: streamTitle || (docTitle !== "Kick" ? docTitle : "") || creator,
+        artist: creator,
+        album: "",
+        art,
+      };
+    }
+
+    const cleanDoc = (document.title || "")
+      .replace(/\s*[|·-]\s*(Apple Music|YouTube|Twitch|Kick)\s*$/i, "")
+      .trim();
+    return { title: cleanDoc, artist: "", album: "", art: "" };
+  };
+
+  const detectLive = (svc, el) => {
+    if (svc === "applemusic" || svc === "ytmusic") return false;
+    if (svc === "youtube") {
+      const player = document.getElementById("movie_player");
+      try {
+        if (player && typeof player.getVideoData === "function" && player.getVideoData()?.isLive) {
+          return true;
+        }
+      } catch {}
+      const badge = document.querySelector("#movie_player.ytp-live .ytp-live-badge");
+      if (visible(badge)) return true;
+      return Boolean(el && el.readyState > 0 && el.duration === Infinity);
+    }
+    if (isVodOrClip()) return false;
+    if (el && el.readyState > 0 && el.duration === Infinity) return true;
+    if (svc === "twitch") {
+      return visible(
+        document.querySelector(
+          '[data-a-target="animated-channel-viewers-count"], .tw-channel-status-text-indicator, .live-indicator-container',
+        ),
+      );
+    }
+    if (svc === "kick") {
+      if (visible(document.querySelector('[data-testid="live-badge"], [data-testid="viewer-count"]'))) {
+        return true;
+      }
+      return Boolean(channelFromPath() && el && el.readyState > 0 && (!Number.isFinite(el.duration) || el.duration === 0));
+    }
+    return false;
+  };
+
   const currentPositionMs = () => {
-    const video = document.querySelector("#movie_player video, video");
-    return video && Number.isFinite(video.currentTime) && video.currentTime > 0
-      ? Math.floor(video.currentTime * 1000)
+    const mk = musicKit();
+    if (mk && mk.nowPlayingItem && Number.isFinite(mk.currentPlaybackTime) && mk.currentPlaybackTime > 0) {
+      return Math.floor(mk.currentPlaybackTime * 1000);
+    }
+    const el = mainMedia();
+    return el && Number.isFinite(el.currentTime) && el.currentTime > 0
+      ? Math.floor(el.currentTime * 1000)
       : 0;
   };
 
-  const currentTitle = () => {
-    const metaTitle = navigator.mediaSession?.metadata?.title;
-    if (metaTitle && metaTitle.trim()) return metaTitle.trim();
-    const player = document.getElementById("movie_player");
-    try {
-      const data = player && typeof player.getVideoData === "function" ? player.getVideoData() : null;
-      if (data && data.title) return String(data.title).trim();
-    } catch {
-      /* ignore */
+  const skipAdButton = () => {
+    const btn = document.querySelector(
+      ".ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern",
+    );
+    return visible(btn) ? btn : null;
+  };
+
+  const buildSnapshot = () => {
+    const svc = detectService();
+    const videoId = currentVideoId();
+    const meta = currentMetadata(svc, videoId);
+    const mk = musicKit();
+    const el = mainMedia();
+
+    let playing = false;
+    let positionMs = 0;
+    let durationMs = 0;
+    let volumePercent = 100;
+    let muted = false;
+    let rate = 1;
+    let isLive = false;
+
+    if (mk && mk.nowPlayingItem) {
+      playing = Boolean(mk.isPlaying);
+      positionMs = Number.isFinite(mk.currentPlaybackTime)
+        ? Math.max(0, Math.round(mk.currentPlaybackTime * 1000))
+        : 0;
+      const itemDur = mk.nowPlayingItem.attributes?.durationInMillis || 0;
+      durationMs =
+        Number.isFinite(mk.currentPlaybackDuration) && mk.currentPlaybackDuration > 0
+          ? Math.round(mk.currentPlaybackDuration * 1000)
+          : itemDur;
+      const vol = Number.isFinite(mk.volume) ? mk.volume : 1;
+      muted = Boolean(mk.mute);
+      volumePercent = Math.round((muted ? 0 : vol) * 100);
+    } else if (el) {
+      playing = Boolean(!el.paused && !el.ended && el.readyState > 1);
+      positionMs = Number.isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
+      isLive = detectLive(svc, el);
+      durationMs =
+        !isLive && Number.isFinite(el.duration) && el.duration > 0
+          ? Math.round(el.duration * 1000)
+          : 0;
+      muted = Boolean(el.muted);
+      volumePercent = Math.round((muted ? 0 : el.volume) * 100);
+      rate = Number.isFinite(el.playbackRate) && el.playbackRate > 0 ? el.playbackRate : 1;
     }
-    const stripped = (document.title || "")
-      .replace(/\s*-\s*YouTube(\s+Music)?\s*$/i, "")
-      .trim();
-    if (stripped === "YouTube" || stripped === "YouTube Music") return "";
-    return stripped;
+
+    const isAd = Boolean(
+      document.querySelector(
+        "#movie_player.ad-showing, ytmusic-player.ad-showing, .html5-video-player.ad-showing",
+      ),
+    );
+    return {
+      service: svc,
+      videoId,
+      title: meta.title || serviceLabel(svc),
+      artist: meta.artist,
+      album: meta.album,
+      art: meta.art,
+      playing,
+      positionMs,
+      durationMs,
+      volumePercent,
+      muted,
+      rate,
+      isLive,
+      isAd,
+      canSkipAd: Boolean(skipAdButton()),
+      url: location.href.split("#")[0],
+    };
   };
 
   const publishState = () => {
-    if (!isPlayerHost() || !document.body) return;
-    const posMs = currentPositionMs();
-    const svc = service();
-    const title = currentTitle();
-    const videoId = currentVideoId();
-    const payload = JSON.stringify({
-      service: svc,
-      videoId,
-      positionMs: posMs,
-      title,
-    });
+    const svc = detectService();
+    if (!svc || !document.body) return;
+    const snap = buildSnapshot();
+    const titleEl = document.getElementById("efxlve-pip-title");
+    if (titleEl && snap.title) {
+      titleEl.textContent =
+        snap.artist && (svc === "twitch" || svc === "kick") && snap.title !== snap.artist
+          ? snap.artist + " — " + snap.title
+          : snap.title;
+    }
+    const payload = JSON.stringify(snap);
     const nextHash = "#efxlve=" + encodeURIComponent(payload);
     if (nextHash !== lastFragment) {
       lastFragment = nextHash;
@@ -109,37 +431,297 @@
         /* ignore cross-origin history edge cases */
       }
     }
-    const titleEl = document.getElementById("efxlve-pip-title");
-    if (titleEl && title) titleEl.textContent = title;
+  };
+
+  // --- Transport bridge (called by overlay & sidebar miniplayer) -------------
+
+  const seekRatio = (ratio) => {
+    const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+    const mk = musicKit();
+    if (mk && mk.nowPlayingItem) {
+      const dur = Number.isFinite(mk.currentPlaybackDuration)
+        ? mk.currentPlaybackDuration
+        : (mk.nowPlayingItem.attributes?.durationInMillis || 0) / 1000;
+      if (dur > 0) {
+        try {
+          void mk.seekToTime?.(clamped * dur);
+        } catch {}
+      }
+      return;
+    }
+    const el = mainMedia();
+    if (el && Number.isFinite(el.duration) && el.duration > 0) {
+      el.currentTime = clamped * el.duration;
+    }
+  };
+
+  const clickButtonMatching = (pattern) => {
+    const btn = deepQueryAll("button, [role='button']").find((node) =>
+      pattern.test(String(node.getAttribute("aria-label") || node.getAttribute("title") || "")),
+    );
+    if (btn) {
+      btn.click();
+      return true;
+    }
+    return false;
+  };
+
+  window.__efxlvePipSeek = (ratio) => {
+    seekRatio(ratio);
+    window.setTimeout(publishState, 150);
+  };
+
+  window.__efxlvePipControl = (action, value) => {
+    const svc = detectService();
+    const mk = musicKit();
+    const el = mainMedia();
+    const num = Number(value);
+
+    if (mk && mk.nowPlayingItem) {
+      try {
+        switch (action) {
+          case "play":
+            void mk.play?.();
+            break;
+          case "pause":
+            mk.pause?.();
+            break;
+          case "playpause":
+            if (mk.isPlaying) mk.pause?.();
+            else void mk.play?.();
+            break;
+          case "next":
+            void mk.skipToNextItem?.();
+            break;
+          case "previous":
+            void mk.skipToPreviousItem?.();
+            break;
+          case "seek":
+            seekRatio(num);
+            break;
+          case "volume":
+            if (Number.isFinite(num)) {
+              const pct = Math.max(0, Math.min(100, num)) / 100;
+              mk.volume = pct;
+              if (pct > 0 && mk.mute) mk.mute = false;
+            }
+            break;
+          case "mute":
+            mk.mute = !mk.mute;
+            break;
+          default:
+            break;
+        }
+        window.setTimeout(publishState, 150);
+        return;
+      } catch {
+        /* fall back to media element */
+      }
+    }
+
+    const ytPlayer =
+      svc === "youtube" || svc === "ytmusic"
+        ? document.querySelector("#movie_player, ytmusic-player")
+        : null;
+
+    switch (action) {
+      case "play":
+        if (ytPlayer && typeof ytPlayer.playVideo === "function") {
+          try {
+            ytPlayer.playVideo();
+            break;
+          } catch {}
+        }
+        if (el && el.play) {
+          el.play().catch(() => {
+            if (svc === "twitch") {
+              document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
+            }
+          });
+        }
+        break;
+      case "pause":
+        if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+          try {
+            ytPlayer.pauseVideo();
+          } catch {}
+        }
+        if (el && el.pause) el.pause();
+        break;
+      case "playpause":
+        if (el && !el.paused) {
+          window.__efxlvePipControl("pause", null);
+        } else {
+          window.__efxlvePipControl("play", null);
+        }
+        return;
+      case "next":
+        if (svc === "youtube" || svc === "ytmusic") {
+          document.querySelector(".ytp-next-button, ytmusic-player-bar .next-button")?.click();
+        } else {
+          clickButtonMatching(/next|sonraki|suivant|nächster|siguiente/i);
+        }
+        break;
+      case "previous":
+        if (svc === "youtube" || svc === "ytmusic") {
+          document.querySelector(".ytp-prev-button, ytmusic-player-bar .previous-button")?.click();
+        } else {
+          clickButtonMatching(/previous|önceki|précédent|vorheriger|anterior/i);
+        }
+        break;
+      case "seek":
+        seekRatio(num);
+        break;
+      case "volume": {
+        if (!Number.isFinite(num)) break;
+        const pct = Math.max(0, Math.min(100, Math.round(num)));
+        if (ytPlayer && typeof ytPlayer.setVolume === "function") {
+          try {
+            ytPlayer.setVolume(pct);
+            if (pct > 0 && typeof ytPlayer.unMute === "function") ytPlayer.unMute();
+          } catch {}
+        }
+        if (el) {
+          el.volume = pct / 100;
+          el.muted = pct <= 0;
+        }
+        break;
+      }
+      case "mute": {
+        const nextMuted = el ? !el.muted : true;
+        if (ytPlayer) {
+          try {
+            if (nextMuted && typeof ytPlayer.mute === "function") ytPlayer.mute();
+            else if (!nextMuted && typeof ytPlayer.unMute === "function") ytPlayer.unMute();
+          } catch {}
+        }
+        if (el) el.muted = nextMuted;
+        break;
+      }
+      case "rate":
+        if (el && Number.isFinite(num)) {
+          el.playbackRate = Math.max(0.25, Math.min(2, num));
+        }
+        break;
+      case "skipad":
+        skipAdButton()?.click();
+        break;
+      case "like":
+        document
+          .querySelector(
+            "#segmented-like-button button, ytd-toggle-button-renderer#like-button button, ytmusic-like-button-renderer #button-shape-like button",
+          )
+          ?.click();
+        break;
+      default:
+        break;
+    }
+    window.setTimeout(publishState, 150);
+  };
+
+  // --- Twitch / Kick dynamic stage detection ---------------------------------
+  // Twitch and Kick frequently rename utility classes; locating the live player
+  // wrapper dynamically around the main <video> keeps the video + controls
+  // pinned below our 28 px bar even across site redesigns.
+
+  const clearStageMarkers = () => {
+    document.querySelectorAll("[data-efxlve-pip-stage]").forEach((el) => {
+      el.removeAttribute("data-efxlve-pip-stage");
+    });
+    document.querySelectorAll("[data-efxlve-pip-ancestor]").forEach((el) => {
+      el.removeAttribute("data-efxlve-pip-ancestor");
+    });
+  };
+
+  const findStreamStage = (svc) => {
+    if (svc === "twitch") {
+      if (!channelFromPath() && !isVodOrClip()) return null;
+      const direct = document.querySelector(
+        '[data-a-target="video-player"], .video-player__container, .video-player',
+      );
+      if (direct && direct.querySelector("video")) return direct;
+    }
+    if (svc === "kick") {
+      if (!channelFromPath() && !isVodOrClip()) return null;
+      const direct = document.querySelector(
+        '[data-testid="video-player"], #video-player, .video-js',
+      );
+      if (direct && direct.querySelector("video")) return direct;
+    }
+    if (svc !== "twitch" && svc !== "kick") return null;
+    if (!channelFromPath() && !isVodOrClip()) return null;
+    const vid = mainMedia();
+    if (!vid || vid.tagName !== "VIDEO") return null;
+    // Walk up 1–4 wrappers to include the site's native player controls overlay.
+    let best = vid.parentElement;
+    let cur = vid.parentElement;
+    for (let i = 0; i < 4 && cur && cur !== document.body; i += 1) {
+      if (cur.querySelector("button")) {
+        best = cur;
+        if (cur.clientHeight > 0 && cur.clientHeight <= window.innerHeight * 1.1) {
+          break;
+        }
+      }
+      cur = cur.parentElement;
+    }
+    return best;
+  };
+
+  const markPipStage = () => {
+    const svc = detectService();
+    if (document.documentElement) {
+      document.documentElement.setAttribute("data-efxlve-pip-service", svc);
+    }
+    if (svc !== "twitch" && svc !== "kick") return;
+    const stage = findStreamStage(svc);
+    if (!stage) {
+      document.documentElement?.removeAttribute("data-efxlve-pip-has-stage");
+      return;
+    }
+    if (stage.getAttribute("data-efxlve-pip-stage") !== "1") {
+      clearStageMarkers();
+      stage.setAttribute("data-efxlve-pip-stage", "1");
+    }
+    // Neutralize any ancestor transform/contain/overflow that would trap
+    // `position: fixed` on the player stage.
+    let parent = stage.parentElement;
+    while (parent && parent !== document.body && parent !== document.documentElement) {
+      if (parent.getAttribute("data-efxlve-pip-ancestor") !== "1") {
+        parent.setAttribute("data-efxlve-pip-ancestor", "1");
+      }
+      parent = parent.parentElement;
+    }
+    document.documentElement?.setAttribute("data-efxlve-pip-has-stage", "1");
   };
 
   const kickAutoplay = () => {
-    if (!isPlayerHost()) return;
+    const svc = detectService();
+    if (!svc) return;
     let tries = 0;
     const timer = window.setInterval(() => {
       if (userInteracted) {
         window.clearInterval(timer);
         return;
       }
-      const video = document.querySelector("#movie_player video, video");
-      if (video) {
-        if (video.paused) {
-          const player = document.getElementById("movie_player");
-          try {
-            if (player && typeof player.playVideo === "function") {
-              player.playVideo();
-            }
-          } catch {
-            /* fall back to the video element */
+      const el = mainMedia();
+      if (el) {
+        if (el.paused) {
+          if (svc === "youtube" || svc === "ytmusic") {
+            const player = document.getElementById("movie_player");
+            try {
+              if (player && typeof player.playVideo === "function") player.playVideo();
+            } catch {}
           }
-          void video.play().catch(() => undefined);
+          void el.play?.().catch(() => undefined);
         }
-        if (!video.paused) window.clearInterval(timer);
+        if (!el.paused) window.clearInterval(timer);
       }
       tries += 1;
       if (tries > 12) window.clearInterval(timer);
     }, 700);
   };
+
+  // --- Styles ----------------------------------------------------------------
 
   const barCss = `
     #efxlve-pip-bar {
@@ -152,10 +734,10 @@
       z-index: 2147483647 !important;
       display: flex !important;
       align-items: center !important;
-      gap: 4px !important;
-      padding: 0 4px 0 10px !important;
+      gap: 3px !important;
+      padding: 0 4px 0 9px !important;
       background: #13141c !important;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
       color: #c8ccd6 !important;
       font: 11px system-ui, -apple-system, "Segoe UI", sans-serif !important;
       user-select: none !important;
@@ -179,7 +761,9 @@
     #efxlve-pip-bar .efxlve-pip-hint {
       flex: 0 0 auto !important;
       font-size: 10px !important;
+      font-variant-numeric: tabular-nums !important;
       color: #f5c451 !important;
+      padding: 0 3px !important;
     }
     #efxlve-pip-bar .efxlve-pip-hint[hidden] {
       display: none !important;
@@ -195,10 +779,15 @@
       display: grid !important;
       place-items: center !important;
       cursor: pointer !important;
+      flex: 0 0 auto !important;
     }
     #efxlve-pip-bar button:hover {
       background: #242633 !important;
       color: #fff !important;
+    }
+    #efxlve-pip-bar button[data-active="1"] {
+      background: rgba(245, 196, 81, 0.16) !important;
+      color: #f5c451 !important;
     }
     #efxlve-pip-bar svg {
       pointer-events: none !important;
@@ -206,7 +795,7 @@
     }
   `;
 
-  const playerCss = `
+  const youtubeCss = `
     html, body {
       overflow: hidden !important;
       background: #000 !important;
@@ -215,7 +804,6 @@
       width: 100vw !important;
       height: 100vh !important;
     }
-    /* The injected bar owns the top 28 px; the player starts below it. */
     ytd-masthead, #masthead-container, #secondary, #comments, #related,
     ytd-watch-metadata, #below, #chat, ytd-live-chat-frame, #panels,
     ytd-watch-next-secondary-results-renderer, ytd-merch-shelf-renderer,
@@ -296,9 +884,92 @@
     }
   `;
 
+  const streamCss = `
+    html[data-efxlve-pip-has-stage="1"],
+    html[data-efxlve-pip-has-stage="1"] body {
+      overflow: hidden !important;
+      background: #000 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+    }
+    html[data-efxlve-pip-has-stage="1"] nav.top-nav,
+    html[data-efxlve-pip-has-stage="1"] [data-a-target="top-nav-container"],
+    html[data-efxlve-pip-has-stage="1"] .side-nav,
+    html[data-efxlve-pip-has-stage="1"] [data-a-target="side-nav-bar"],
+    html[data-efxlve-pip-has-stage="1"] .right-column,
+    html[data-efxlve-pip-has-stage="1"] .channel-root__right-column,
+    html[data-efxlve-pip-has-stage="1"] [data-a-target="right-column-chat-bar"],
+    html[data-efxlve-pip-has-stage="1"] .channel-info-content,
+    html[data-efxlve-pip-has-stage="1"] .channel-root__info,
+    html[data-efxlve-pip-has-stage="1"] .channel-panels,
+    html[data-efxlve-pip-has-stage="1"] .whispers-threads-box,
+    html[data-efxlve-pip-has-stage="1"] #channel-chatroom,
+    html[data-efxlve-pip-has-stage="1"] [data-testid="chatroom"],
+    html[data-efxlve-pip-has-stage="1"] #sidebar-wrapper,
+    html[data-efxlve-pip-has-stage="1"] aside {
+      display: none !important;
+    }
+    html[data-efxlve-pip-has-stage="1"] [data-efxlve-pip-ancestor="1"] {
+      transform: none !important;
+      filter: none !important;
+      perspective: none !important;
+      contain: none !important;
+      overflow: visible !important;
+      z-index: auto !important;
+    }
+    html[data-efxlve-pip-has-stage="1"] [data-efxlve-pip-stage="1"] {
+      position: fixed !important;
+      top: 28px !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: calc(100vh - 28px) !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #000 !important;
+      z-index: 2147483000 !important;
+    }
+    html[data-efxlve-pip-has-stage="1"] [data-efxlve-pip-stage="1"] video {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      object-fit: contain !important;
+    }
+    html:not([data-efxlve-pip-has-stage="1"]) body {
+      padding-top: 28px !important;
+      box-sizing: border-box !important;
+    }
+  `;
+
+  const appleMusicCss = `
+    html, body {
+      margin: 0 !important;
+      padding-top: 28px !important;
+      box-sizing: border-box !important;
+      background: #000 !important;
+    }
+  `;
+
+  const cssForService = (svc) => {
+    if (svc === "youtube" || svc === "ytmusic") return youtubeCss + barCss;
+    if (svc === "twitch" || svc === "kick") return streamCss + barCss;
+    if (svc === "applemusic") return appleMusicCss + barCss;
+    return barCss;
+  };
+
   const style = document.createElement("style");
   style.id = "efxlve-pip-style";
-  style.textContent = (isPlayerHost() ? playerCss : "") + barCss;
+
+  // --- Pure DOM Bar Builder (Trusted Types safe) -----------------------------
 
   const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -310,22 +981,52 @@
     return el;
   };
 
-  const makeLogo = () => {
+  const makeLogo = (svc) => {
     const svg = svgEl("svg", {
       width: "12",
       height: "12",
       viewBox: "0 0 24 24",
       "aria-hidden": "true",
     });
+    if (svc === "twitch") {
+      svg.appendChild(
+        svgEl("path", {
+          d: "M4 3h17v11l-4 4h-4l-3 3v-3H4V3z",
+          fill: "#9146ff",
+        }),
+      );
+      svg.appendChild(svgEl("rect", { x: "10", y: "7", width: "2", height: "5", fill: "#fff" }));
+      svg.appendChild(svgEl("rect", { x: "15", y: "7", width: "2", height: "5", fill: "#fff" }));
+      return svg;
+    }
+    if (svc === "kick") {
+      svg.appendChild(
+        svgEl("rect", { x: "2", y: "2", width: "20", height: "20", rx: "4", fill: "#53fc18" }),
+      );
+      svg.appendChild(
+        svgEl("path", { d: "M7 6h3v5l4-5h3.5L13 12l4.5 6H14l-4-5v5H7V6z", fill: "#0b0d0e" }),
+      );
+      return svg;
+    }
+    if (svc === "applemusic") {
+      svg.appendChild(
+        svgEl("rect", { x: "2", y: "2", width: "20", height: "20", rx: "5", fill: "#fa243c" }),
+      );
+      svg.appendChild(
+        svgEl("path", {
+          d: "M16 7v7.5a2 2 0 1 1-1.5-1.94V9.5l-5 1.1v5.9a2 2 0 1 1-1.5-1.94V8.5L16 7z",
+          fill: "#fff",
+        }),
+      );
+      return svg;
+    }
+    if (svc === "ytmusic") {
+      svg.appendChild(svgEl("circle", { cx: "12", cy: "12", r: "10", fill: "#ff0033" }));
+      svg.appendChild(svgEl("path", { d: "M10 8.5l6 3.5-6 3.5z", fill: "#fff" }));
+      return svg;
+    }
     svg.appendChild(
-      svgEl("rect", {
-        x: "2",
-        y: "5",
-        width: "20",
-        height: "14",
-        rx: "4",
-        fill: "#ff0033",
-      }),
+      svgEl("rect", { x: "2", y: "5", width: "20", height: "14", rx: "4", fill: "#ff0033" }),
     );
     svg.appendChild(svgEl("path", { d: "M10 9l6 3-6 3z", fill: "#fff" }));
     return svg;
@@ -359,19 +1060,43 @@
     return btn;
   };
 
-  const applyClickThrough = (on) => {
-    clickThrough = on === true;
+  const paintStatusBadges = () => {
     const hint = document.getElementById("efxlve-pip-hint");
+    const lockBtn = document.querySelector('#efxlve-pip-bar [data-pip="click-through"]');
+    const opBtn = document.querySelector('#efxlve-pip-bar [data-pip="opacity"]');
+    if (lockBtn) lockBtn.setAttribute("data-active", clickThrough ? "1" : "0");
+    if (opBtn) {
+      opBtn.setAttribute("data-active", opacityPercent < 100 ? "1" : "0");
+      opBtn.title = "Opacity (" + opacityPercent + "%)";
+    }
     if (!hint) return;
-    hint.hidden = !clickThrough;
-    hint.textContent = clickThrough ? "Ctrl+Shift+P" : "";
+    if (clickThrough) {
+      hint.hidden = false;
+      hint.textContent = "Ctrl+Shift+P";
+    } else if (opacityPercent < 100) {
+      hint.hidden = false;
+      hint.textContent = opacityPercent + "%";
+    } else {
+      hint.hidden = true;
+      hint.textContent = "";
+    }
   };
-  window.__efxlvePipClickThrough = applyClickThrough;
+
+  window.__efxlvePipClickThrough = (on) => {
+    clickThrough = on === true;
+    paintStatusBadges();
+  };
+
+  window.__efxlvePipOpacity = (pct) => {
+    const n = Number(pct);
+    opacityPercent = Number.isFinite(n) ? Math.max(30, Math.min(100, Math.round(n))) : 100;
+    paintStatusBadges();
+  };
 
   const ensureStyle = () => {
     const host = document.head || document.documentElement;
     if (!host) return;
-    const expected = (isPlayerHost() ? playerCss : "") + barCss;
+    const expected = cssForService(detectService());
     if (style.textContent !== expected) style.textContent = expected;
     if (!style.isConnected) {
       host.appendChild(style);
@@ -382,20 +1107,22 @@
 
   const ensureBar = () => {
     ensureStyle();
+    markPipStage();
     if (!document.body || document.getElementById("efxlve-pip-bar")) {
-      applyClickThrough(clickThrough);
+      paintStatusBadges();
       return;
     }
+    const svc = detectService();
     const bar = document.createElement("div");
     bar.id = "efxlve-pip-bar";
 
     const titleWrap = document.createElement("span");
     titleWrap.className = "efxlve-pip-title";
-    titleWrap.appendChild(makeLogo());
+    titleWrap.appendChild(makeLogo(svc));
 
     const titleText = document.createElement("span");
     titleText.id = "efxlve-pip-title";
-    titleText.textContent = service() === "ytmusic" ? "YouTube Music" : "YouTube";
+    titleText.textContent = serviceLabel(svc);
     titleWrap.appendChild(titleText);
 
     const hint = document.createElement("span");
@@ -403,6 +1130,14 @@
     hint.id = "efxlve-pip-hint";
     hint.hidden = true;
 
+    const opacityBtn = makeButton("opacity", "Opacity (100%)", [
+      ["circle", { cx: "12", cy: "12", r: "9" }],
+      ["path", { d: "M12 3a9 9 0 0 1 0 18z", fill: "currentColor", stroke: "none" }],
+    ]);
+    const clickThroughBtn = makeButton("click-through", "Click-through (Ctrl+Shift+P)", [
+      ["rect", { x: "5", y: "11", width: "14", height: "10", rx: "2" }],
+      ["path", { d: "M8 11V7a4 4 0 0 1 8 0v4" }],
+    ]);
     const cornerBtn = makeButton("corner", "Corner", [
       ["polyline", { points: "9 3 3 3 3 9" }],
       ["polyline", { points: "15 21 21 21 21 15" }],
@@ -420,7 +1155,7 @@
       ["line", { x1: "6", y1: "6", x2: "18", y2: "18" }],
     ]);
 
-    bar.append(titleWrap, hint, cornerBtn, returnBtn, closeBtn);
+    bar.append(titleWrap, hint, opacityBtn, clickThroughBtn, cornerBtn, returnBtn, closeBtn);
     document.body.appendChild(bar);
     bar.addEventListener(
       "click",
@@ -433,8 +1168,9 @@
         if (act === "return") {
           publishState();
           fake("pip-return", {
-            service: service(),
+            service: detectService(),
             videoId: currentVideoId(),
+            url: location.href.split("#")[0],
             positionMs: String(currentPositionMs()),
           });
           return;
@@ -454,7 +1190,7 @@
       },
       true,
     );
-    applyClickThrough(clickThrough);
+    paintStatusBadges();
   };
 
   const mount = () => {
@@ -470,23 +1206,30 @@
     }
   };
 
-  document.addEventListener("pointerdown", (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target?.closest("#efxlve-pip-bar")) userInteracted = true;
-  }, true);
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest("#efxlve-pip-bar")) userInteracted = true;
+    },
+    true,
+  );
   document.addEventListener("yt-navigate-finish", () => {
     userInteracted = false;
     mount();
     kickAutoplay();
   });
   document.addEventListener("pause", publishState, true);
+  document.addEventListener("play", publishState, true);
   document.addEventListener("seeked", publishState, true);
   document.addEventListener("loadedmetadata", publishState, true);
+  document.addEventListener("volumechange", publishState, true);
+  window.addEventListener("popstate", mount);
 
   window.__efxlvePipMount = mount;
   // At document_start, only attach the stylesheet; wait until DOMContentLoaded
-  // (or an existing body) before mutating the DOM or history state so initial
-  // document loading is never disturbed.
+  // (or an existing body) before mutating DOM or history so initial page loads
+  // are never interrupted.
   try {
     ensureStyle();
   } catch {
@@ -506,7 +1249,7 @@
     );
   }
   window.setTimeout(mount, 1000);
-  window.setTimeout(mount, 4000);
+  window.setTimeout(mount, 3500);
   window.setInterval(mount, 1000);
 
   window.addEventListener(

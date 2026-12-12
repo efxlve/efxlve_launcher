@@ -1,10 +1,10 @@
 // Published by the embedded Apple Music / Twitch / Kick pages.
 //
-// The sites already expose the two things the launcher needs: an HTML media
-// element for transport and (usually) the Media Session metadata for title,
-// artist and artwork. The state leaves through the URL fragment with
-// `history.replaceState`, so the page never navigates and never needs the
-// launcher's IPC bridge.
+// The sites already expose what the launcher needs: MusicKit on Apple Music,
+// HTML media elements on Twitch and Kick, and Media Session / live DOM
+// metadata for title, artist/channel and artwork. State leaves through the URL
+// fragment with `history.replaceState`, so the page never navigates and never
+// needs the launcher's IPC bridge.
 //
 // Everything here is defensive: a renamed selector or a site without Media
 // Session metadata loses the rich card, never the page itself.
@@ -12,7 +12,7 @@
   const host = location.hostname.replace(/^www\./, "");
   const isTwitch = host === "twitch.tv" || host.endsWith(".twitch.tv");
   const isKick = host === "kick.com" || host.endsWith(".kick.com");
-  const isApple = host === "music.apple.com";
+  const isApple = host === "music.apple.com" || host === "beta.music.apple.com";
   if (!isTwitch && !isKick && !isApple) return;
   if (window.__efxlveWebAppMediaBooted) return;
   window.__efxlveWebAppMediaBooted = true;
@@ -22,18 +22,53 @@
 
   const siteLabel = isApple ? "Apple Music" : isTwitch ? "Twitch" : "Kick";
 
+  const visible = (el) => Boolean(el && el.getClientRects && el.getClientRects().length);
+
+  /** Traverses open shadow roots (Apple Music puts controls in web components). */
+  const deepQueryAll = (selector, root = document, depth = 0) => {
+    const out = [];
+    if (!root || depth > 5) return out;
+    try {
+      out.push(...root.querySelectorAll(selector));
+    } catch {}
+    if (!isApple) return out;
+    try {
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) {
+          out.push(...deepQueryAll(selector, el.shadowRoot, depth + 1));
+        }
+      }
+    } catch {}
+    return out;
+  };
+
+  /** Apple Music exposes its player state & transport directly via MusicKit. */
+  const musicKit = () => {
+    if (!isApple) return null;
+    try {
+      const mk = window.MusicKit;
+      if (mk && typeof mk.getInstance === "function") return mk.getInstance();
+    } catch {}
+    return null;
+  };
+
+  const formatAppleArt = (raw) => {
+    if (!raw) return "";
+    return safeArt(String(raw).replace(/\{w\}/g, "300").replace(/\{h\}/g, "300"));
+  };
+
   /** The largest media element (the main player, not a sidebar preview). */
   const mainMedia = () => {
-    const nodes = [...document.querySelectorAll("video, audio")].filter(
+    const nodes = deepQueryAll("video, audio").filter(
       (el) => el.readyState > 0 || el.currentSrc || el.src,
     );
     if (!nodes.length) return null;
     return nodes.sort((a, b) => {
-      // Size first: a paused main player outranks a small autoplay preview.
+      const playingDiff = Number(!b.paused && !b.ended) - Number(!a.paused && !a.ended);
       const area = (el) => (el.clientWidth || 0) * (el.clientHeight || 0);
       const byArea = area(b) - area(a);
       if (byArea) return byArea;
-      return Number(!b.paused && !b.ended) - Number(!a.paused && !a.ended);
+      return playingDiff;
     })[0];
   };
 
@@ -47,23 +82,164 @@
     }
   };
 
+  const textOf = (selectors) => {
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      const txt = el && el.textContent ? el.textContent.trim() : "";
+      if (txt) return txt;
+    }
+    return "";
+  };
+
+  const imgSrcOf = (selectors) => {
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      const src = el && (el.currentSrc || el.src || el.getAttribute("src"));
+      const clean = safeArt(src);
+      if (clean) return clean;
+    }
+    return "";
+  };
+
+  const NON_CHANNEL_ROUTES = new Set([
+    "directory",
+    "search",
+    "settings",
+    "subscriptions",
+    "inventory",
+    "drops",
+    "wallet",
+    "downloads",
+    "jobs",
+    "turbo",
+    "videos",
+    "following",
+    "browse",
+    "categories",
+    "transactions",
+    "dashboard",
+    "clips",
+    "terms-of-service",
+    "privacy-policy",
+    "community-guidelines",
+  ]);
+
   const channel = () => {
-    const first = location.pathname.split("/").filter(Boolean)[0] || "";
-    return first && first !== "directory" && first !== "search" ? first : "";
+    const segs = location.pathname.split("/").filter(Boolean);
+    const first = segs[0] || "";
+    if (!first || NON_CHANNEL_ROUTES.has(first.toLowerCase())) return "";
+    return first;
+  };
+
+  const isVodOrClipUrl = () => {
+    const p = location.pathname.toLowerCase();
+    if (host.startsWith("clips.")) return true;
+    return (
+      p.startsWith("/videos/") ||
+      p.includes("/clip/") ||
+      p.includes("/clips/") ||
+      p.includes("/video/") ||
+      new URLSearchParams(location.search).has("clip")
+    );
+  };
+
+  const twitchMetadata = () => {
+    const streamTitle = textOf([
+      '[data-a-target="stream-title"]',
+      'h2[data-a-target="stream-title"]',
+      'p[data-a-target="stream-title"]',
+    ]);
+    const creator =
+      textOf([
+        ".channel-info-content h1",
+        '[data-a-target="user-channel-header-item"] h1',
+        "h1.tw-title",
+      ]) || channel();
+    const category = textOf(['[data-a-target="stream-game-link"]']);
+    const art = imgSrcOf([
+      ".channel-info-content img.tw-image-avatar",
+      '[data-a-target="user-channel-header-item"] img',
+      ".channel-header-info img",
+    ]);
+    const cleanDoc = String(document.title || "")
+      .replace(/\s*[|·-]\s*Twitch\s*$/i, "")
+      .trim();
+    return {
+      title: streamTitle || cleanDoc || creator || siteLabel,
+      artist: creator,
+      album: category,
+      art,
+    };
+  };
+
+  const kickMetadata = () => {
+    const creator =
+      textOf([
+        '[data-testid="channel-username"]',
+        "#channel-username",
+        "a[href^='/'] h1",
+      ]) || channel();
+    const streamTitle = textOf([
+      '[data-testid="stream-title"]',
+      "#channel-content h1",
+      "main h1",
+    ]);
+    const cleanDoc = String(document.title || "")
+      .replace(/\s*[|·-]\s*Kick\s*$/i, "")
+      .trim();
+    const art = imgSrcOf([
+      'img[src*="files.kick.com/images/user/"]',
+      '[data-testid="channel-avatar"] img',
+      "main img.rounded-full",
+    ]);
+    return {
+      title: streamTitle || cleanDoc || creator || siteLabel,
+      artist: creator,
+      album: "",
+      art,
+    };
   };
 
   const metadata = () => {
+    const mk = musicKit();
+    if (mk && mk.nowPlayingItem && mk.nowPlayingItem.attributes) {
+      const a = mk.nowPlayingItem.attributes;
+      return {
+        title: String(a.name || ""),
+        artist: String(a.artistName || ""),
+        album: String(a.albumName || ""),
+        art: formatAppleArt(a.artwork && a.artwork.url),
+      };
+    }
     const session = navigator.mediaSession && navigator.mediaSession.metadata;
     if (session && (session.title || session.artist)) {
-      const art = session.artwork && session.artwork.length
-        ? safeArt(session.artwork[session.artwork.length - 1].src)
-        : "";
+      const art =
+        session.artwork && session.artwork.length
+          ? safeArt(session.artwork[session.artwork.length - 1].src)
+          : "";
+      const siteExtra = isTwitch ? twitchMetadata() : isKick ? kickMetadata() : null;
       return {
-        title: String(session.title || ""),
-        artist: String(session.artist || ""),
-        album: String(session.album || ""),
-        art,
+        title: String(session.title || siteExtra?.title || ""),
+        artist: String(session.artist || siteExtra?.artist || ""),
+        album: String(session.album || siteExtra?.album || ""),
+        art: art || (siteExtra ? siteExtra.art : ""),
       };
+    }
+    if (isTwitch) {
+      const tm = twitchMetadata();
+      if (!tm.art) {
+        const og = document.querySelector('meta[property="og:image"]');
+        tm.art = safeArt(og ? og.content : "");
+      }
+      return tm;
+    }
+    if (isKick) {
+      const km = kickMetadata();
+      if (!km.art) {
+        const og = document.querySelector('meta[property="og:image"]');
+        km.art = safeArt(og ? og.content : "");
+      }
+      return km;
     }
     const og = document.querySelector('meta[property="og:image"]');
     const title = String(document.title || "")
@@ -71,30 +247,85 @@
       .trim();
     return {
       title: title || siteLabel,
-      artist: isTwitch || isKick ? channel() : "",
+      artist: "",
       album: "",
       art: safeArt(og ? og.content : ""),
     };
   };
 
+  const detectLive = (el) => {
+    if (isApple) return false;
+    if (isVodOrClipUrl()) return false;
+    if (el && el.readyState > 0 && el.duration === Infinity) return true;
+    if (isTwitch) {
+      const indicator = document.querySelector(
+        '[data-a-target="animated-channel-viewers-count"], .tw-channel-status-text-indicator, .live-indicator-container',
+      );
+      return visible(indicator);
+    }
+    if (isKick) {
+      const indicator = document.querySelector(
+        '[data-testid="live-badge"], [data-testid="viewer-count"]',
+      );
+      if (visible(indicator)) return true;
+      // A Kick channel page playing an HLS stream without a finite VOD duration is live.
+      if (channel() && el && el.readyState > 0 && (!Number.isFinite(el.duration) || el.duration === 0)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const snapshot = () => {
+    const mk = musicKit();
     const el = mainMedia();
     const meta = metadata();
+
+    if (mk && mk.nowPlayingItem) {
+      const itemDur = mk.nowPlayingItem.attributes?.durationInMillis || 0;
+      const curDur =
+        Number.isFinite(mk.currentPlaybackDuration) && mk.currentPlaybackDuration > 0
+          ? Math.round(mk.currentPlaybackDuration * 1000)
+          : itemDur;
+      const curPos =
+        Number.isFinite(mk.currentPlaybackTime) && mk.currentPlaybackTime > 0
+          ? Math.round(mk.currentPlaybackTime * 1000)
+          : 0;
+      const vol = Number.isFinite(mk.volume) ? mk.volume : el ? el.volume : 1;
+      const muted = Boolean(mk.mute || (el && el.muted));
+      return {
+        hasMedia: true,
+        title: meta.title || siteLabel,
+        artist: meta.artist,
+        album: meta.album,
+        art: meta.art,
+        playing: Boolean(mk.isPlaying),
+        positionMs: curPos,
+        durationMs: curDur,
+        isLive: false,
+        volumePercent: Math.round((muted ? 0 : vol) * 100),
+        muted,
+        rate: 1,
+        url: location.href.split("#")[0],
+      };
+    }
+
     const sessionPlaying =
       navigator.mediaSession && navigator.mediaSession.playbackState === "playing";
     const playing = el ? !el.paused && !el.ended : Boolean(sessionPlaying);
-    const duration = el && Number.isFinite(el.duration) ? el.duration * 1000 : 0;
-    const liveNow = Boolean(
-      el && (!Number.isFinite(el.duration) || el.duration === Infinity) && playing,
-    );
+    const liveNow = detectLive(el);
+    const duration =
+      !liveNow && el && Number.isFinite(el.duration) && el.duration > 0
+        ? Math.round(el.duration * 1000)
+        : 0;
     return {
-      hasMedia: Boolean(el),
+      hasMedia: Boolean(el || (isApple && meta.title && meta.title !== siteLabel && sessionPlaying)),
       title: meta.title,
       artist: meta.artist,
       album: meta.album,
       art: meta.art,
       playing,
-      positionMs: el && Number.isFinite(el.currentTime) ? el.currentTime * 1000 : 0,
+      positionMs: el && Number.isFinite(el.currentTime) ? Math.round(el.currentTime * 1000) : 0,
       durationMs: duration,
       isLive: liveNow,
       volumePercent: el ? Math.round((el.muted ? 0 : el.volume) * 100) : 100,
@@ -109,6 +340,7 @@
   const foreignFragment = () => Boolean(location.hash) && !ownsFragment();
 
   const publish = (force) => {
+    if (!document.body) return;
     const now = Date.now();
     if (!force && now - lastPublishAt < 900) return;
     lastPublishAt = now;
@@ -142,20 +374,98 @@
     }
   };
 
+  const clickMatchingButton = (pattern) => {
+    const button = deepQueryAll("button, [role='button']").find((node) =>
+      pattern.test(
+        String(node.getAttribute("aria-label") || node.getAttribute("title") || ""),
+      ),
+    );
+    if (button) {
+      button.click();
+      return true;
+    }
+    return false;
+  };
+
   const control = (action, value) => {
+    const mk = musicKit();
     const el = mainMedia();
     const number = Number(value);
+
+    if (mk && mk.nowPlayingItem) {
+      try {
+        switch (action) {
+          case "play":
+            void mk.play?.();
+            break;
+          case "pause":
+            mk.pause?.();
+            break;
+          case "playpause":
+            if (mk.isPlaying) mk.pause?.();
+            else void mk.play?.();
+            break;
+          case "next":
+            void mk.skipToNextItem?.();
+            break;
+          case "previous":
+            void mk.skipToPreviousItem?.();
+            break;
+          case "seek": {
+            const dur = Number.isFinite(mk.currentPlaybackDuration)
+              ? mk.currentPlaybackDuration
+              : (mk.nowPlayingItem.attributes?.durationInMillis || 0) / 1000;
+            if (Number.isFinite(number) && dur > 0) {
+              void mk.seekToTime?.(Math.max(0, Math.min(1, number)) * dur);
+            }
+            break;
+          }
+          case "volume":
+            if (Number.isFinite(number)) {
+              const clamped = Math.max(0, Math.min(1, number));
+              mk.volume = clamped;
+              if (clamped > 0 && mk.mute) mk.mute = false;
+            }
+            break;
+          case "mute":
+            mk.mute = !mk.mute;
+            break;
+          default:
+            break;
+        }
+        window.setTimeout(() => publish(true), 150);
+        return;
+      } catch {
+        /* fall back to media element / button control */
+      }
+    }
+
     switch (action) {
       case "play":
-        if (el && el.play) el.play().catch(() => {});
+        if (el && el.play) {
+          el.play().catch(() => {
+            if (isTwitch) {
+              document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
+            }
+          });
+        } else if (isTwitch) {
+          document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
+        }
         break;
       case "pause":
         if (el && el.pause) el.pause();
         break;
       case "playpause":
         if (!el) break;
-        if (el.paused) el.play().catch(() => {});
-        else el.pause();
+        if (el.paused) {
+          el.play().catch(() => {
+            if (isTwitch) {
+              document.querySelector('[data-a-target="player-play-pause-button"]')?.click();
+            }
+          });
+        } else {
+          el.pause();
+        }
         break;
       case "seek":
         if (el && Number.isFinite(number) && Number.isFinite(el.duration) && el.duration > 0) {
@@ -178,16 +488,11 @@
         break;
       case "next":
       case "previous": {
-        const pattern = action === "next"
-          ? /next|sonraki|suivant|nächster|siguiente|successivo/i
-          : /previous|önceki|précédent|vorheriger|anterior|precedente/i;
-        const button = [...document.querySelectorAll("button, [role='button']")].find(
-          (node) =>
-            pattern.test(
-              String(node.getAttribute("aria-label") || node.getAttribute("title") || ""),
-            ),
-        );
-        if (button) button.click();
+        const pattern =
+          action === "next"
+            ? /next|sonraki|suivant|nächster|siguiente|successivo/i
+            : /previous|önceki|précédent|vorheriger|anterior|precedente/i;
+        clickMatchingButton(pattern);
         break;
       }
       default:
@@ -199,19 +504,28 @@
   window.__efxlveWebAppMediaControl = control;
   window.__efxlveWebAppMediaPublish = () => publish(true);
 
-  for (const event of [
-    "play",
-    "pause",
-    "timeupdate",
-    "loadedmetadata",
-    "loadeddata",
-    "durationchange",
-    "volumechange",
-    "ratechange",
-  ]) {
-    document.addEventListener(event, () => publish(false), true);
+  const boot = () => {
+    for (const event of [
+      "play",
+      "pause",
+      "timeupdate",
+      "loadedmetadata",
+      "loadeddata",
+      "durationchange",
+      "volumechange",
+      "ratechange",
+    ]) {
+      document.addEventListener(event, () => publish(false), true);
+    }
+    document.addEventListener("visibilitychange", () => publish(true));
+    window.addEventListener("popstate", () => publish(true));
+    window.setInterval(() => publish(false), 1000);
+    publish(true);
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  } else {
+    boot();
   }
-  document.addEventListener("visibilitychange", () => publish(true));
-  window.setInterval(() => publish(false), 1000);
-  publish(true);
 })();

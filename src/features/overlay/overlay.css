@@ -2938,6 +2938,138 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   padding: 0 !important;
 }
 
+.ov-sp-mute-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  padding: 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ov-sp-mute-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ov-pip-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ov-pip-strip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.ov-pip-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ov-pip-strip-actions .btn {
+  height: 22px !important;
+  padding: 0 7px !important;
+  font-size: 10.5px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-pip-strip-actions .btn.active,
+.ov-sp-extras-actions .btn.active,
+.ov-media-btns .icon-btn.active {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: var(--accent) !important;
+}
+
+.ov-yt-playable-row,
+.ov-webapp-recent-row {
+  padding: 4px 6px;
+  gap: 4px;
+}
+
+.ov-yt-row-main,
+.ov-webapp-recent-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.ov-sp-row-pip {
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.ov-sp-row:hover .ov-sp-row-pip {
+  opacity: 1;
+}
+
+.ov-webapp-pane {
+  gap: 8px;
+}
+
+.ov-webapp-quick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ov-webapp-input-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.ov-webapp-recents {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ov-webapp-recents-head {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+  padding: 2px 6px;
+}
+
+.ov-webapp-empty {
+  padding: 12px 8px;
+}
+
+.ov-webapp-pane-actions,
+.ov-webapp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 /* Idle player */
 .ov-sp-idle {
   color: var(--text-2);

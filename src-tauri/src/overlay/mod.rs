@@ -504,8 +504,9 @@ pub fn overlay_set_active_game(
             }
         }
         // A game start is the moment the saved crosshair preference becomes
-        // visible again.
+        // visible again, and any already-open PiP snaps over the game monitor.
         crosshair::restore();
+        crate::youtube_pip::reassert_over_game(&app);
         // Anti-cheat with notifications muted: destroy any toast renderer a
         // previous game left parked, so this session has no extra WebView2.
         if anti_cheat && !notifications_allowed {
@@ -589,8 +590,11 @@ pub fn overlay_clear_active_game(app: AppHandle, app_name: String) {
         if browser::is_pip() {
             browser::hide_window(&app);
         }
+        // Keep a user-opened media PiP alive across game exits (anti-cheat
+        // teardown still closes it), but unlock click-through so it never stays
+        // unclickable over the desktop.
         if crate::youtube_pip::is_open_flag() {
-            crate::youtube_pip::close_window(&app);
+            crate::youtube_pip::set_click_through(&app, false);
         }
         let ghost = STATE.lock().map(|s| s.ghost).unwrap_or(false);
         if ghost {

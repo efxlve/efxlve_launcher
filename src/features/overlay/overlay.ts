@@ -112,18 +112,21 @@ import {
   clearSpotifySearch,
   clearYtSearch,
   configureMusic,
+  controlOverlayPip,
   cycleOverlayMediaRate,
   cycleOverlayRepeat,
   cycleOverlayShuffle,
   ensureSpotifyEngine,
   getOverlayMedia,
   goBackYtBrowse,
+  launchWebAppTarget,
   likeOverlayMedia,
   mediaCardInnerHtml,
   mediaCardTitleHtml,
   openOverlayMediaPage,
   openMediaPip,
   openYtBrowse,
+  openYtRowPip,
   overlayMediaControl,
   paintMediaProgress,
   playTrack,
@@ -131,6 +134,7 @@ import {
   refreshLibrary,
   refreshMedia,
   refreshYtLibrary,
+  removeStreamRecent,
   renderMusicTab,
   resetMusicSession,
   seekMediaFromPointer,
@@ -142,6 +146,8 @@ import {
   setYtSearchFilter,
   skipOverlayMedia,
   skipSystemMedia,
+  submitWebAppChannel,
+  toggleOverlayMediaMute,
   toggleSpotifyMiniView,
   toggleOverlayMedia,
   toggleSpotifySearch,
@@ -1103,10 +1109,22 @@ function wireEvents(): void {
       seekMediaFromPointer(event.clientX);
     } else if (action === "media-pip") {
       void openMediaPip();
+    } else if (action === "media-mute") {
+      void toggleOverlayMediaMute();
     } else if (action === "media-rate") {
       void cycleOverlayMediaRate();
     } else if (action === "media-like") {
       void likeOverlayMedia();
+    } else if (action === "pip-corner") {
+      void controlOverlayPip("corner");
+    } else if (action === "pip-opacity") {
+      void controlOverlayPip("opacity");
+    } else if (action === "pip-click-through") {
+      void controlOverlayPip("click-through");
+    } else if (action === "pip-return") {
+      void controlOverlayPip("return");
+    } else if (action === "pip-close") {
+      void controlOverlayPip("close");
     } else if (action === "sys-toggle") {
       void toggleSystemMedia();
     } else if (action === "sys-prev") {
@@ -1159,6 +1177,29 @@ function wireEvents(): void {
     } else if (action === "yt-play") {
       const row = target.closest<HTMLElement>("[data-ov]");
       if (row?.dataset.video) void playYtMedia(row.dataset.video, row.dataset.list || null);
+    } else if (action === "yt-pip") {
+      const row = target.closest<HTMLElement>("[data-ov]");
+      if (row?.dataset.video) void openYtRowPip(row.dataset.video, row.dataset.list || null);
+    } else if (action === "webapp-go-pip" || action === "webapp-go") {
+      const btn = target.closest<HTMLElement>("[data-ov]");
+      const service = btn?.dataset.service;
+      if (service === "twitch" || service === "kick") {
+        void submitWebAppChannel(service, action === "webapp-go-pip");
+      }
+    } else if (action === "webapp-open-pip" || action === "webapp-recent-pip" || action === "webapp-recent-play") {
+      const btn = target.closest<HTMLElement>("[data-ov]");
+      const service = btn?.dataset.service;
+      const url = btn?.dataset.url;
+      if (isWebAppId(service) && url) {
+        void launchWebAppTarget(service, url, action !== "webapp-recent-play");
+      }
+    } else if (action === "webapp-recent-del") {
+      const btn = target.closest<HTMLElement>("[data-ov]");
+      const service = btn?.dataset.service;
+      const url = btn?.dataset.url;
+      if ((service === "twitch" || service === "kick") && url) {
+        removeStreamRecent(service, url);
+      }
     } else if (action === "yt-back") {
       goBackYtBrowse();
     } else if (action === "yt-toggle-search") {

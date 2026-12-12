@@ -496,38 +496,38 @@ pub fn youtube_player_back(app: AppHandle, service: String) {
 #[serde(rename_all = "camelCase")]
 pub struct MediaPageNow {
     #[serde(default)]
-    title: String,
+    pub(crate) title: String,
     #[serde(default)]
-    artist: String,
+    pub(crate) artist: String,
     #[serde(default)]
-    album: String,
+    pub(crate) album: String,
     #[serde(default)]
-    art: String,
+    pub(crate) art: String,
     #[serde(default)]
-    playing: bool,
+    pub(crate) playing: bool,
     /// Filled in by the backend; the page cannot see the renderer state.
     #[serde(default)]
-    audio: bool,
+    pub(crate) audio: bool,
     #[serde(default)]
-    position_ms: u64,
+    pub(crate) position_ms: u64,
     #[serde(default)]
-    duration_ms: u64,
+    pub(crate) duration_ms: u64,
     #[serde(default)]
-    video_id: String,
+    pub(crate) video_id: String,
     #[serde(default)]
-    volume_percent: u8,
+    pub(crate) volume_percent: u8,
     #[serde(default)]
-    muted: bool,
+    pub(crate) muted: bool,
     #[serde(default = "one")]
-    rate: f64,
+    pub(crate) rate: f64,
     #[serde(default)]
-    is_live: bool,
+    pub(crate) is_live: bool,
     #[serde(default)]
-    is_ad: bool,
+    pub(crate) is_ad: bool,
     #[serde(default)]
-    can_skip_ad: bool,
+    pub(crate) can_skip_ad: bool,
     #[serde(default)]
-    url: String,
+    pub(crate) url: String,
 }
 
 fn one() -> f64 {
@@ -688,6 +688,11 @@ pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WatchSnap
 #[tauri::command]
 pub fn youtube_page_now(app: AppHandle, service: String) -> Option<MediaPageNow> {
     let service = Service::parse(&service).ok()?;
+    if crate::youtube_pip::owns_service(&app, service.as_str()) {
+        if let Some(pip_now) = crate::youtube_pip::live_media_now(&app, service.as_str()) {
+            return Some(pip_now);
+        }
+    }
     let suspended = service.state().suspended.load(Ordering::SeqCst);
     let view = player(&app, service)?;
     // A suspended page is paused, and its fragment is the pause point. Keep
@@ -727,6 +732,9 @@ pub fn youtube_page_control(
     if !allowed {
         return Err("bad_media_action".to_string());
     }
+    if crate::youtube_pip::owns_service(&app, service.as_str()) {
+        return crate::youtube_pip::control_pip(&app, &action, value);
+    }
     let view = wake_parked(&app, service).ok_or_else(|| "no_media_page".to_string())?;
     let js = format!(
         "window.__efxlveMediaControl && window.__efxlveMediaControl({}, {})",
@@ -740,8 +748,11 @@ pub fn youtube_page_control(
 #[tauri::command]
 pub fn youtube_page_seek(app: AppHandle, service: String, ratio: f64) -> Result<(), String> {
     let service = Service::parse(&service)?;
-    let view = wake_parked(&app, service).ok_or_else(|| "no_media_page".to_string())?;
     let ratio = safe_ratio(ratio);
+    if crate::youtube_pip::owns_service(&app, service.as_str()) {
+        return crate::youtube_pip::seek_pip(&app, ratio);
+    }
+    let view = wake_parked(&app, service).ok_or_else(|| "no_media_page".to_string())?;
     view.eval(&format!(
         "window.__efxlveMediaSeek && window.__efxlveMediaSeek({ratio})"
     ))

@@ -4851,7 +4851,7 @@
   "music.speed": "재생 속도",
   "overlay.sectionSubscriptions": "구독",
   "overlay.sectionHistory": "시청 기록",
-  "task.job.youtube_pip": "YouTube PiP 창",
+  "task.job.youtube_pip": "미디어 PiP 창",
   "nav.apps": "앱",
   "nav.appsTitle": "앱 (Ctrl+4)",
   "nav.pinned": "고정됨",
@@ -4891,5 +4891,9 @@
   "webapp.desktopOnly": "이 앱은 데스크톱 런처에서 실행됩니다.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
-  "task.job.kick_app": "Kick (WebView2)"
+  "task.job.kick_app": "Kick (WebView2)",
+  "overlay.channelPlaceholder": "채널 이름 또는 방송 URL",
+  "overlay.watchInPip": "PiP로 보기",
+  "overlay.recentChannels": "최근 채널",
+  "overlay.pipOpacity": "PiP 투명도 전환"
 }

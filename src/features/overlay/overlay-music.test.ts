@@ -73,18 +73,57 @@ beforeEach(() => {
 });
 
 describe("overlay web app media", () => {
-  it("shows a live Twitch stream without skip or like controls", async () => {
+  it("shows a live Twitch stream with PiP and quick-launch controls but without skip or like", async () => {
     await refreshMedia();
     renderMusicTab();
     const view = document.getElementById("ov-music-view")!;
     expect(getOverlayMedia().source).toBe("twitch");
     expect(view.textContent).toContain("Test Stream");
-    expect(view.textContent).toContain(t("overlay.webAppHint"));
+    expect(view.querySelector("#ov-webapp-channel-input")).not.toBeNull();
     expect(view.querySelector("#ov-sp-source-badge")?.textContent).toContain(t("apps.twitch"));
     expect(view.querySelector<HTMLButtonElement>('[data-ov="media-prev"]')?.disabled).toBe(true);
     expect(view.querySelector<HTMLButtonElement>('[data-ov="media-next"]')?.disabled).toBe(true);
     expect(view.querySelector('[data-ov="media-like"]')).toBeNull();
-    expect(view.querySelector('[data-ov="media-pip"]')).toBeNull();
+    expect(view.querySelector('[data-ov="media-pip"]')).not.toBeNull();
+  });
+
+  it("opens PiP directly for Twitch, Kick and Apple Music from the overlay", async () => {
+    await refreshMedia();
+    const { openMediaPip } = await import("./overlay-music");
+    tauri.invoke.mockClear();
+    await openMediaPip();
+    expect(tauri.invoke).toHaveBeenCalledWith("youtube_pip_open_url", {
+      service: "twitch",
+      url: TWITCH.url,
+      positionMs: TWITCH.positionMs,
+    });
+  });
+
+  it("shows the active PiP control strip when PiP is open", async () => {
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "web_app_media_snapshot") {
+        return [{ service: "twitch", now: TWITCH }];
+      }
+      if (command === "youtube_pip_state") {
+        return {
+          open: true,
+          service: "twitch",
+          title: "Test Stream",
+          url: TWITCH.url,
+          clickThrough: true,
+          opacityPercent: 80,
+        };
+      }
+      if (command === "spotify_playback_status") return { running: false, paired: false };
+      return null;
+    });
+    await refreshMedia();
+    renderMusicTab();
+    const view = document.getElementById("ov-music-view")!;
+    const strip = view.querySelector("#ov-pip-strip");
+    expect(strip).not.toBeNull();
+    expect(strip?.textContent).toContain("80%");
+    expect(strip?.querySelector('[data-ov="pip-click-through"]')?.classList.contains("active")).toBe(true);
   });
 
   it("keeps Apple Music's track controls and shows the site hint", async () => {
@@ -217,7 +256,7 @@ describe("overlay web app media", () => {
     ).toBe(true);
   });
 
-  it("renders the Home media card for a live web app", async () => {
+  it("renders the Home media card for a live web app with a PiP button", async () => {
     await refreshMedia();
     expect(mediaCardTitleHtml()).toContain(t("apps.twitch"));
     const inner = mediaCardInnerHtml();
@@ -228,6 +267,7 @@ describe("overlay web app media", () => {
     expect(card.textContent).toContain(t("music.live"));
     expect(card.querySelector<HTMLButtonElement>('[data-ov="media-prev"]')?.disabled).toBe(true);
     expect(card.querySelector<HTMLButtonElement>('[data-ov="media-next"]')?.disabled).toBe(true);
+    expect(card.querySelector('[data-ov="media-pip"]')).not.toBeNull();
   });
 
   it("leaves Apple Music's Home track buttons enabled", async () => {

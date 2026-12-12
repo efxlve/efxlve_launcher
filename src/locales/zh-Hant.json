@@ -4851,7 +4851,7 @@
   "music.speed": "播放速度",
   "overlay.sectionSubscriptions": "訂閱內容",
   "overlay.sectionHistory": "觀看紀錄",
-  "task.job.youtube_pip": "YouTube 子母畫面視窗",
+  "task.job.youtube_pip": "媒體子母畫面視窗",
   "nav.apps": "應用程式",
   "nav.appsTitle": "應用程式 (Ctrl+4)",
   "nav.pinned": "已釘選",
@@ -4891,5 +4891,9 @@
   "webapp.desktopOnly": "此應用程式在桌面啟動器中執行。",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
-  "task.job.kick_app": "Kick (WebView2)"
+  "task.job.kick_app": "Kick (WebView2)",
+  "overlay.channelPlaceholder": "頻道名稱或直播連結",
+  "overlay.watchInPip": "在子母畫面中觀看",
+  "overlay.recentChannels": "最近頻道",
+  "overlay.pipOpacity": "切換子母畫面透明度"
 }

@@ -144,9 +144,9 @@ function paintHeaderActions(): void {
   }
   const source = activeMediaSource();
   if (source !== "spotify") {
-    // The YouTube pages have no browser chrome; a stuck consent or error page
-    // needs a reload without closing the child from the task manager.
-    host.innerHTML = `<button class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} ${esc(t("music.pip"))}</button><button class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
+    // The YouTube pages have no browser chrome; Back, PiP and Reload live in
+    // the launcher header alongside the web app controls.
+    host.innerHTML = `<button type="button" class="btn ghost small" data-music="player-back" title="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button><button type="button" class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} ${esc(t("music.pip"))}</button><button type="button" class="btn ghost small" data-music="player-reload" title="${esc(t("music.reload"))}">${icon("refresh", 14)} ${esc(t("music.reload"))}</button>`;
     host.classList.add("has-actions");
     host.dataset.ready = "1";
     return;

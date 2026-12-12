@@ -48,7 +48,9 @@ import {
 import {
   overlayMediaControl,
   setSpotifySearchQuery,
+  setWebAppChannelDraft,
   setYtSearchQuery,
+  submitWebAppChannel,
   submitYtSearch,
   toggleYtSearch,
 } from "./overlay-music";
@@ -152,6 +154,13 @@ const target = event.target;
     }
     if (target instanceof HTMLInputElement && target.id === "ov-yt-search-input") {
       setYtSearchQuery(target.value);
+      return;
+    }
+    if (target instanceof HTMLInputElement && target.id === "ov-webapp-channel-input") {
+      const service = target.dataset.service;
+      if (service === "twitch" || service === "kick" || service === "applemusic") {
+        setWebAppChannelDraft(service, target.value);
+      }
       return;
     }
     if (target instanceof HTMLTextAreaElement && target.id === "ov-discord-reply-input") {
@@ -299,6 +308,16 @@ function onOverlayKeydown(event: KeyboardEvent): void {
         event.preventDefault();
         const addBtn = document.querySelector<HTMLButtonElement>('[data-ov="add-browser-bookmark"]');
         addBtn?.click();
+      }
+      return;
+    }
+    if (typed instanceof HTMLInputElement && typed.id === "ov-webapp-channel-input") {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const service = typed.dataset.service;
+        if (service === "twitch" || service === "kick") {
+          void submitWebAppChannel(service, true);
+        }
       }
       return;
     }

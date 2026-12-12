@@ -4851,7 +4851,7 @@
   "music.speed": "Prędkość odtwarzania",
   "overlay.sectionSubscriptions": "Subskrypcje",
   "overlay.sectionHistory": "Historia",
-  "task.job.youtube_pip": "Okno PiP YouTube",
+  "task.job.youtube_pip": "Okno PiP multimediów",
   "nav.apps": "Aplikacje",
   "nav.appsTitle": "Aplikacje (Ctrl+4)",
   "nav.pinned": "Przypięte",
@@ -4891,5 +4891,9 @@
   "webapp.desktopOnly": "Ta aplikacja działa w launcherze na komputerze.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
-  "task.job.kick_app": "Kick (WebView2)"
+  "task.job.kick_app": "Kick (WebView2)",
+  "overlay.channelPlaceholder": "Nazwa kanału lub URL transmisji",
+  "overlay.watchInPip": "Oglądaj w PiP",
+  "overlay.recentChannels": "Ostatnie kanały",
+  "overlay.pipOpacity": "Zmień przezroczystość PiP"
 }
