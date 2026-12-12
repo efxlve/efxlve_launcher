@@ -19,6 +19,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::{child_webview, webview_power};
 
@@ -44,6 +45,37 @@ static SUSPENDED: AtomicBool = AtomicBool::new(false);
 /// transport press must wake it and give it a full-size layout before the
 /// page's own buttons exist to click.
 static PARKED: AtomicBool = AtomicBool::new(false);
+static CREATING: AtomicBool = AtomicBool::new(false);
+static WANT_VISIBLE: AtomicBool = AtomicBool::new(false);
+
+fn is_spotify_auth_popup(url: &url::Url) -> bool {
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    host == "accounts.spotify.com"
+        || host == "accounts.google.com"
+        || host.ends_with(".accounts.google.com")
+        || host == "appleid.apple.com"
+        || host == "www.facebook.com"
+        || host == "m.facebook.com"
+}
+
+fn is_spotify_host(url: &url::Url) -> bool {
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    host == "open.spotify.com" || host == "spotify.com" || host.ends_with(".spotify.com")
+}
+
+fn fragment_playing(view: &tauri::Webview) -> bool {
+    let Ok(url) = view.url() else {
+        return false;
+    };
+    let Some(fragment) = url.fragment() else {
+        return false;
+    };
+    url::form_urlencoded::parse(fragment.as_bytes())
+        .find(|(key, _)| key == "efxlve")
+        .and_then(|(_, value)| serde_json::from_str::<serde_json::Value>(&value).ok())
+        .and_then(|val| val.get("playing").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false)
+}
 
 /// The last rectangle the frontend placed the page at. A parked page that is
 /// playing sound keeps that size off-screen so the player UI does not reflow.
@@ -108,21 +140,38 @@ async fn create_player(
     // dropdown arms a click-away on this child, and the page must never follow
     // that URL for real.
     let app_nav = app.clone();
+    let app_popup = app.clone();
     let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
         .initialization_script(SPOTIFY_EXTENSION_SCRIPT)
         .on_navigation(move |target| {
-        if target.host_str() != Some("efxlve.local") {
-            return true;
-        }
-        if target.path() == "/notif-close" {
-            let _ = app_nav.emit("notif-overlay-act", serde_json::json!({ "act": "overlay-close" }));
-            return false;
-        }
-        if let Some((act, id)) = crate::notif_overlay::notif_act_from_url(target) {
-            let _ = app_nav.emit("notif-overlay-act", serde_json::json!({ "act": act, "id": id }));
-        }
-        false
-    });
+            if target.host_str() != Some("efxlve.local") {
+                return true;
+            }
+            if target.path() == "/notif-close" {
+                let _ = app_nav.emit("notif-overlay-act", serde_json::json!({ "act": "overlay-close" }));
+                return false;
+            }
+            if let Some((act, id)) = crate::notif_overlay::notif_act_from_url(target) {
+                let _ = app_nav.emit("notif-overlay-act", serde_json::json!({ "act": act, "id": id }));
+            }
+            false
+        })
+        .on_new_window(move |target_url, _features| {
+            if !matches!(target_url.scheme(), "http" | "https") {
+                return tauri::webview::NewWindowResponse::Deny;
+            }
+            if is_spotify_auth_popup(&target_url) {
+                return tauri::webview::NewWindowResponse::Allow;
+            }
+            if is_spotify_host(&target_url) {
+                if let Some(view) = player(&app_popup) {
+                    let _ = view.navigate(target_url);
+                }
+            } else {
+                let _ = app_popup.opener().open_url(target_url.as_str(), None::<&str>);
+            }
+            tauri::webview::NewWindowResponse::Deny
+        });
 
     child_webview::add_child(
         &window,
@@ -148,6 +197,7 @@ pub async fn spotify_player_show(
     height: f64,
 ) -> Result<(), String> {
     remember_rect(x, y, width, height);
+    WANT_VISIBLE.store(true, Ordering::SeqCst);
     if let Some(view) = player(&app) {
         PARKED.store(false, Ordering::SeqCst);
         if SUSPENDED.swap(false, Ordering::SeqCst) {
@@ -159,13 +209,26 @@ pub async fn spotify_player_show(
         }
         return Ok(());
     }
+    if CREATING.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
 
     let pending = PENDING_URL.lock().ok().and_then(|mut slot| slot.take());
     let url = pending
         .and_then(|raw| raw.parse::<url::Url>().ok())
         .or_else(|| HOME_URL.parse::<url::Url>().ok())
         .ok_or_else(|| "bad_url".to_string())?;
-    create_player(&app, url, x, y, width, height).await
+    let result = create_player(&app, url, x, y, width, height).await;
+    CREATING.store(false, Ordering::SeqCst);
+    result?;
+    if !WANT_VISIBLE.load(Ordering::SeqCst) {
+        spotify_player_hide(app);
+    } else if let Some(view) = player(&app) {
+        let (rx, ry, rw, rh) = last_rect();
+        PARKED.store(false, Ordering::SeqCst);
+        let _ = child_webview::show_at(&view, rx, ry, rw.max(100.0), rh.max(100.0));
+    }
+    Ok(())
 }
 
 /// Hides the player. A page that is making sound is parked off-screen and left
@@ -173,11 +236,12 @@ pub async fn spotify_player_show(
 /// stops its own audio; every other page is suspended for the next visit.
 #[tauri::command]
 pub fn spotify_player_hide(app: AppHandle) {
+    WANT_VISIBLE.store(false, Ordering::SeqCst);
     let Some(view) = player(&app) else {
         return;
     };
     PARKED.store(true, Ordering::SeqCst);
-    if webview_power::is_playing_audio(&view) {
+    if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
         if SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
@@ -213,9 +277,49 @@ pub fn spotify_player_hide(app: AppHandle) {
 pub fn spotify_player_destroy(app: AppHandle) {
     SUSPENDED.store(false, Ordering::SeqCst);
     PARKED.store(false, Ordering::SeqCst);
+    CREATING.store(false, Ordering::SeqCst);
+    WANT_VISIBLE.store(false, Ordering::SeqCst);
     if let Some(view) = player(&app) {
         let _ = view.close();
     }
+    let _ = app.emit("media-destroyed", serde_json::json!({ "service": "spotify" }));
+}
+
+/// Suspends a silent Spotify web player when the main window hides or minimizes
+/// to the tray; an audible page stays awake.
+pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
+    let Some(view) = player(app) else {
+        return;
+    };
+    if suspended {
+        if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
+            return;
+        }
+        if !SUSPENDED.load(Ordering::SeqCst) && webview_power::suspend(&view) {
+            SUSPENDED.store(true, Ordering::SeqCst);
+        }
+    } else if WANT_VISIBLE.load(Ordering::SeqCst) {
+        if SUSPENDED.swap(false, Ordering::SeqCst) {
+            let _ = webview_power::resume(&view);
+        }
+    }
+}
+
+/// Returns the current Spotify web page URL without our `#efxlve=` state fragment.
+#[tauri::command]
+pub fn spotify_current_url(app: AppHandle) -> Option<String> {
+    let view = player(&app)?;
+    let mut url = view.url().ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    if url
+        .fragment()
+        .is_some_and(|fragment| fragment.starts_with("efxlve="))
+    {
+        url.set_fragment(None);
+    }
+    Some(url.to_string())
 }
 
 /// True while the player page exists (the task manager shows this).
@@ -223,16 +327,14 @@ pub fn player_alive(app: &AppHandle) -> bool {
     player(app).is_some()
 }
 
-/// Reloads the player page (a stuck sign-in or a stale session).
+/// Reloads the current page in place (a stuck sign-in or stale session).
 #[tauri::command]
 pub fn spotify_player_reload(app: AppHandle) {
     if let Some(view) = player(&app) {
         if SUSPENDED.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
-        if let Ok(url) = HOME_URL.parse::<url::Url>() {
-            let _ = view.navigate(url);
-        }
+        let _ = view.reload();
     }
 }
 

@@ -1200,6 +1200,7 @@ fn set_main_view_suspended(app: &tauri::AppHandle, suspended: bool) {
         crate::store_host::set_store_views_suspended(&window, suspended);
     }
     crate::youtube_host::set_idle_suspended(app, suspended);
+    crate::spotify_host::set_idle_suspended(app, suspended);
     crate::web_apps::set_idle_suspended(app, suspended);
     if let Some(view) = app.get_webview("main") {
         if MAIN_MEMORY_LOW.swap(suspended, std::sync::atomic::Ordering::Relaxed) != suspended {
@@ -2849,6 +2850,7 @@ fn main() {
             spotify_host::spotify_player_hide,
             spotify_host::spotify_player_reload,
             spotify_host::spotify_player_back,
+            spotify_host::spotify_current_url,
             spotify_host::spotify_signed_in,
             spotify_host::spotify_open_in_launcher,
             youtube_host::youtube_player_show,
@@ -2856,6 +2858,7 @@ fn main() {
             youtube_host::youtube_player_reload,
             youtube_host::youtube_player_back,
             youtube_host::youtube_player_destroy,
+            youtube_host::youtube_current_url,
             youtube_host::youtube_page_now,
             youtube_host::youtube_page_control,
             youtube_host::youtube_page_seek,
@@ -2879,10 +2882,12 @@ fn main() {
             youtube_pip::youtube_pip_open_url,
             youtube_pip::youtube_pip_current,
             youtube_pip::youtube_pip_close,
+            youtube_pip::youtube_pip_close_service,
             youtube_pip::youtube_pip_return,
             youtube_pip::youtube_pip_cycle_corner,
             youtube_pip::youtube_pip_cycle_opacity,
             youtube_pip::youtube_pip_set_click_through,
+            youtube_pip::youtube_pip_set_auto_follow,
             youtube_pip::youtube_pip_state,
             system_media::system_media_now,
             system_media::system_media_control,

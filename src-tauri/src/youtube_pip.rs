@@ -23,6 +23,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicU8, AtomicUsiz
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_opener::OpenerExt;
 
 pub const WINDOW_LABEL: &str = "youtube-pip";
 const PIP_SCRIPT: &str = include_str!("youtube_pip.js");
@@ -38,7 +39,9 @@ static CLICK_THROUGH_GEN: AtomicU64 = AtomicU64::new(0);
 /// `SetLayeredWindowAttributes(..., LWA_ALPHA)` on a WebView2 host: GDI layered
 /// alpha blanks WebView2's DirectComposition surface into a solid black box.
 static PIP_OPACITY_PERCENT: AtomicU8 = AtomicU8::new(100);
+static PIP_AUTO_FOLLOW: AtomicBool = AtomicBool::new(true);
 static PIP_SAVED_SIZE: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+static PIP_SAVED_POS: Mutex<Option<(f64, f64)>> = Mutex::new(None);
 static CURRENT_SERVICE: Mutex<String> = Mutex::new(String::new());
 static CURRENT_VIDEO: Mutex<String> = Mutex::new(String::new());
 static CURRENT_URL: Mutex<String> = Mutex::new(String::new());
@@ -111,6 +114,7 @@ extern "system" {
     fn CallWindowProcW(prev: isize, hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn DefWindowProcW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn GetCursorPos(point: *mut WinPoint) -> i32;
+    fn GetForegroundWindow() -> isize;
     fn GetWindowRect(hwnd: isize, rect: *mut WinRect) -> i32;
     fn GetAsyncKeyState(v_key: i32) -> i16;
     fn EnumChildWindows(
@@ -158,6 +162,61 @@ fn is_web_app_service(service: &str) -> bool {
 
 fn is_supported_service(service: &str) -> bool {
     is_youtube_service(service) || is_web_app_service(service)
+}
+
+fn ensure_pip_allowed() -> Result<(), String> {
+    if crate::overlay::is_anti_cheat_blocked() {
+        return Err("@t:pip.blockedAntiCheat".to_string());
+    }
+    Ok(())
+}
+
+/// True when the floating PiP window should follow a navigation/selection for
+/// `service` (either already hosting `service`, or Auto-Follow is enabled).
+pub(crate) fn should_follow_service(app: &AppHandle, service: &str) -> bool {
+    is_open(app) && (owns_service(app, service) || PIP_AUTO_FOLLOW.load(Ordering::Relaxed))
+}
+
+/// Closes PiP only if it is currently hosting `service` (used when the user
+/// disables that app in Settings).
+pub fn close_if_service(app: &AppHandle, service: &str) {
+    if owns_service(app, service) {
+        close_window(app);
+    }
+}
+
+/// True only when no tracked game is active AND the launcher (or PiP itself)
+/// currently owns the foreground. When another app or an untracked game (e.g.
+/// Minecraft via an external launcher) is in front, PiP must show/unlock with
+/// `NOACTIVATE` so it never steals focus or minimizes the game.
+fn launcher_is_foreground(app: &AppHandle) -> bool {
+    if active_game_hwnd() != 0 {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        let fg = unsafe { GetForegroundWindow() };
+        if fg == 0 {
+            return false;
+        }
+        let main_hwnd = app
+            .get_window("main")
+            .and_then(|w| w.hwnd().ok())
+            .map(|h| h.0 as isize)
+            .unwrap_or(0);
+        let pip_hwnd = app
+            .get_window(WINDOW_LABEL)
+            .and_then(|w| w.hwnd().ok())
+            .map(|h| h.0 as isize)
+            .unwrap_or(0);
+        fg == main_hwnd || fg == pip_hwnd
+    }
+    #[cfg(not(windows))]
+    {
+        app.get_window("main")
+            .and_then(|w| w.is_focused().ok())
+            .unwrap_or(false)
+    }
 }
 
 fn next_opacity_percent(current: u8) -> u8 {
@@ -325,6 +384,7 @@ pub fn youtube_pip_open(
     video_id: String,
     position_ms: Option<u64>,
 ) -> Result<(), String> {
+    ensure_pip_allowed()?;
     let url = build_pip_url(&service, &video_id, None, position_ms)?;
     let trimmed_video = video_id.trim().to_string();
     tauri::async_runtime::spawn(async move {
@@ -344,6 +404,7 @@ pub fn youtube_pip_open_url(
     url: String,
     position_ms: Option<u64>,
 ) -> Result<(), String> {
+    ensure_pip_allowed()?;
     let (resolved_url, video_id) = build_service_pip_url(&service, &url, position_ms)?;
     tauri::async_runtime::spawn(async move {
         if let Err(error) = open_pip_target(app, service, resolved_url, video_id).await {
@@ -357,6 +418,7 @@ pub fn youtube_pip_open_url(
 /// Twitch, Kick or Apple Music).
 #[tauri::command]
 pub fn youtube_pip_current(app: AppHandle, service: String) -> Result<(), String> {
+    ensure_pip_allowed()?;
     if is_youtube_service(&service) {
         let (video_id, playlist_id, position_ms, service) =
             crate::youtube_host::media_url_and_position(&app, &service)
@@ -428,6 +490,22 @@ pub fn youtube_pip_close(app: AppHandle) {
     close_window(&app);
 }
 
+/// Closes PiP if it is currently hosting `service` (called when disabling an app).
+#[tauri::command]
+pub fn youtube_pip_close_service(app: AppHandle, service: String) {
+    close_if_service(&app, &service);
+}
+
+/// Enables or disables automatic following when new videos/streams open in tabs.
+#[tauri::command]
+pub fn youtube_pip_set_auto_follow(app: AppHandle, enabled: bool) -> bool {
+    PIP_AUTO_FOLLOW.store(enabled, Ordering::Relaxed);
+    if IS_OPEN.load(Ordering::Relaxed) {
+        sync_bar_badges(&app);
+    }
+    enabled
+}
+
 /// Hands the current video/stream and second back to the launcher's app tab
 /// and closes the floating PiP window.
 #[tauri::command]
@@ -495,6 +573,8 @@ pub fn youtube_pip_state(app: AppHandle) -> serde_json::Value {
         "url": url,
         "clickThrough": PIP_CLICK_THROUGH.load(Ordering::Relaxed),
         "opacityPercent": PIP_OPACITY_PERCENT.load(Ordering::Relaxed),
+        "autoFollow": PIP_AUTO_FOLLOW.load(Ordering::Relaxed),
+        "canClickThrough": cfg!(windows),
     })
 }
 
@@ -511,6 +591,13 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
         return false;
     }
     if app.get_window(WINDOW_LABEL).is_none() {
+        return false;
+    }
+    // Linux and macOS have neither the floating Unlock pill nor the global
+    // Ctrl+Shift+P hotkey, so enabling click-through there would permanently
+    // strand the PiP window unclickable. Refuse to lock on non-Windows.
+    #[cfg(not(windows))]
+    if on {
         return false;
     }
     let lock_gen = CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst) + 1;
@@ -552,9 +639,10 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
                 }
                 let ui2 = handle.clone();
                 let _ = handle.run_on_main_thread(move || {
+                    let allow_activate = launcher_is_foreground(&ui2);
                     if let Some(w) = ui2.get_window(WINDOW_LABEL) {
                         let _ = w.set_size(tauri::Size::Physical(size));
-                        raise_topmost_show(&w);
+                        raise_topmost_show(&w, allow_activate);
                     }
                 });
             }
@@ -567,6 +655,7 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
 
 fn apply_pip_click_through_on_ui_thread(app: &AppHandle, click_through: bool) {
     let handle = app.clone();
+    let allow_activate = !click_through && launcher_is_foreground(app);
     let _ = app.run_on_main_thread(move || {
         if !IS_OPEN.load(Ordering::SeqCst) {
             return;
@@ -575,11 +664,11 @@ fn apply_pip_click_through_on_ui_thread(app: &AppHandle, click_through: bool) {
             return;
         };
         #[cfg(not(windows))]
-        let _ = window.set_ignore_cursor_events(click_through);
+        let _ = (window.set_ignore_cursor_events(click_through), allow_activate);
         #[cfg(windows)]
         if let Ok(hwnd) = window.hwnd() {
             unsafe {
-                apply_pip_click_through_hwnd(hwnd.0 as isize, click_through);
+                apply_pip_click_through_hwnd(hwnd.0 as isize, click_through, allow_activate);
             }
             rebind_webview2_visual(&handle);
         }
@@ -587,18 +676,17 @@ fn apply_pip_click_through_on_ui_thread(app: &AppHandle, click_through: bool) {
 }
 
 #[cfg(windows)]
-fn raise_topmost_show(window: &tauri::Window) {
+fn raise_topmost_show(window: &tauri::Window, allow_activate: bool) {
     if let Ok(raw) = window.hwnd() {
-        let game_active = active_game_hwnd() != 0;
-        let flags = if game_active {
-            0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
-        } else {
+        let flags = if allow_activate {
             0x0001 | 0x0002 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        } else {
+            0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
         };
         unsafe {
             ShowWindow(
                 raw.0 as *mut core::ffi::c_void,
-                if game_active { 4 } else { 5 },
+                if allow_activate { 5 } else { 4 },
             );
             SetWindowPos(
                 raw.0 as *mut core::ffi::c_void,
@@ -719,8 +807,8 @@ fn sync_bar_badges(app: &AppHandle) {
     });
 }
 
-/// Re-asserts PiP topmost placement on the active game monitor when a game
-/// launches or gains focus while PiP is already open.
+/// Re-asserts PiP topmost placement over the active game without discarding a
+/// user-dragged position (only clamps onto the game monitor if out of bounds).
 pub fn reassert_over_game(app: &AppHandle) {
     if !IS_OPEN.load(Ordering::Relaxed) {
         return;
@@ -734,17 +822,30 @@ pub fn reassert_over_game(app: &AppHandle) {
         .map(|size| (size.width as f64 / scale, size.height as f64 / scale))
         .unwrap_or((480.0, 298.0));
     let (left, top, monitor_w, monitor_h) = active_monitor_logical(app, scale);
-    let (x, y) = corner_position(
-        PIP_CORNER.load(Ordering::Relaxed),
-        left,
-        top,
-        monitor_w,
-        monitor_h,
-        width,
-        height,
-        16.0,
-    );
-    let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(x, y)));
+    let saved_pos = PIP_SAVED_POS.lock().ok().and_then(|slot| *slot);
+    if let Some((sx, sy)) = saved_pos {
+        let in_monitor = sx + width > left + 32.0
+            && sx < left + monitor_w - 32.0
+            && sy + height > top + 32.0
+            && sy < top + monitor_h - 32.0;
+        if !in_monitor {
+            let cx = sx.clamp(left + 12.0, (left + monitor_w - width - 12.0).max(left + 12.0));
+            let cy = sy.clamp(top + 12.0, (top + monitor_h - height - 12.0).max(top + 12.0));
+            let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(cx, cy)));
+        }
+    } else {
+        let (x, y) = corner_position(
+            PIP_CORNER.load(Ordering::Relaxed),
+            left,
+            top,
+            monitor_w,
+            monitor_h,
+            width,
+            height,
+            16.0,
+        );
+        let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(x, y)));
+    }
     raise_topmost_noactivate(&window);
 }
 
@@ -776,6 +877,7 @@ pub fn close_window(app: &AppHandle) {
     IS_OPEN.store(false, Ordering::SeqCst);
     if let Some(window) = app.get_window(WINDOW_LABEL) {
         remember_window_size(&window);
+        remember_window_pos(&window);
     }
     let close_gen = WINDOW_GEN.load(Ordering::SeqCst);
 
@@ -829,6 +931,19 @@ fn remember_window_size(window: &tauri::Window) {
         if w >= 280.0 && h >= 158.0 && w <= 1280.0 && h <= 800.0 {
             if let Ok(mut slot) = PIP_SAVED_SIZE.lock() {
                 *slot = Some((w, h));
+            }
+        }
+    }
+}
+
+fn remember_window_pos(window: &tauri::Window) {
+    let scale = window.scale_factor().unwrap_or(1.0).max(0.1);
+    if let Ok(pos) = window.outer_position() {
+        let x = (pos.x as f64 / scale).round();
+        let y = (pos.y as f64 / scale).round();
+        if x.is_finite() && y.is_finite() && x > -16_000.0 && y > -16_000.0 {
+            if let Ok(mut slot) = PIP_SAVED_POS.lock() {
+                *slot = Some((x, y));
             }
         }
     }
@@ -900,16 +1015,16 @@ async fn open_pip_target(
             let _ = crate::webview_power::resume(&view);
             view.navigate(url).map_err(|error| error.to_string())?;
         }
-        let game_active = active_game_hwnd() != 0;
+        let allow_activate = launcher_is_foreground(&app);
         #[cfg(windows)]
         if let Ok(raw) = host.hwnd() {
-            let flags = if game_active {
-                0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
-            } else {
+            let flags = if allow_activate {
                 0x0001 | 0x0002 | 0x0040
+            } else {
+                0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
             };
             unsafe {
-                ShowWindow(raw.0 as *mut core::ffi::c_void, if game_active { 4 } else { 5 });
+                ShowWindow(raw.0 as *mut core::ffi::c_void, if allow_activate { 5 } else { 4 });
                 SetWindowPos(
                     raw.0 as *mut core::ffi::c_void,
                     -1isize as *mut core::ffi::c_void, // HWND_TOPMOST
@@ -922,9 +1037,9 @@ async fn open_pip_target(
             }
         }
         let _ = host.unminimize();
-        let _ = host.show();
         let _ = host.set_always_on_top(true);
-        if !game_active {
+        if allow_activate {
+            let _ = host.show();
             let _ = host.set_focus();
         }
         schedule_handoff_pause(app.clone(), service, handoff_key, pip_gen);
@@ -953,16 +1068,16 @@ async fn open_pip_target(
         .build()
         .map_err(|error| error.to_string())?;
 
-    let game_active = active_game_hwnd() != 0;
+    let allow_activate = launcher_is_foreground(&app);
     #[cfg(windows)]
     if let Ok(raw) = window.hwnd() {
-        let flags = if game_active {
-            0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
-        } else {
+        let flags = if allow_activate {
             0x0001 | 0x0002 | 0x0040
+        } else {
+            0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
         };
         unsafe {
-            ShowWindow(raw.0 as *mut core::ffi::c_void, if game_active { 4 } else { 5 });
+            ShowWindow(raw.0 as *mut core::ffi::c_void, if allow_activate { 5 } else { 4 });
             SetWindowPos(
                 raw.0 as *mut core::ffi::c_void,
                 -1isize as *mut core::ffi::c_void, // HWND_TOPMOST
@@ -979,15 +1094,16 @@ async fn open_pip_target(
         let _ = window.show();
     }
     let _ = window.set_always_on_top(true);
-    if !game_active {
+    if allow_activate {
         let _ = window.show();
         let _ = window.set_focus();
     }
 
-    // Keep state accurate if the window is closed externally (e.g. Alt+F4).
+    // Keep state accurate if the window is moved, resized or closed externally.
     let event_window = window.clone();
     window.on_window_event(move |event| match event {
         tauri::WindowEvent::Resized(_) => remember_window_size(&event_window.as_ref().window()),
+        tauri::WindowEvent::Moved(_) => remember_window_pos(&event_window.as_ref().window()),
         tauri::WindowEvent::Destroyed => {
             crate::pip_unlock_pill::hide();
             CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst);
@@ -1180,6 +1296,9 @@ fn watch_player_changes(
                     raise_topmost_noactivate(&window);
                 }
             }
+            if !PIP_AUTO_FOLLOW.load(Ordering::Relaxed) {
+                continue;
+            }
             for (service, last_seen) in &mut tracked {
                 if is_youtube_service(service) {
                     let Some(snap) = crate::youtube_host::watch_snapshot(&app, service) else {
@@ -1242,10 +1361,43 @@ fn watch_player_changes(
     });
 }
 
-/// Handles the bar's cancelled `efxlve.local` navigations.
+/// Hosts allowed to navigate inside the PiP window (the five supported
+/// services plus their sign-in/consent/player domains). Clicking any unrelated
+/// third-party link (sponsor/donation/social URL) opens in the default browser
+/// instead of stranding the PiP window away from the stream.
+fn is_allowed_pip_navigation(url: &url::Url) -> bool {
+    if matches!(url.scheme(), "about" | "blob" | "data") {
+        return true;
+    }
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    if infer_service_from_url(url).is_some() {
+        return true;
+    }
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    host == "youtu.be"
+        || host == "accounts.google.com"
+        || host.ends_with(".accounts.google.com")
+        || host == "consent.youtube.com"
+        || host == "consent.google.com"
+        || host == "appleid.apple.com"
+        || host == "idmsa.apple.com"
+        || host == "authorize.music.apple.com"
+        || host == "challenges.cloudflare.com"
+}
+
+/// Handles the bar's cancelled `efxlve.local` navigations and blocks accidental
+/// third-party link escapes out of the PiP player.
 fn handle_pip_navigation(app: &AppHandle, target: &url::Url) -> bool {
     if target.host_str() != Some("efxlve.local") {
-        return true;
+        if is_allowed_pip_navigation(target) {
+            return true;
+        }
+        if matches!(target.scheme(), "http" | "https") {
+            let _ = app.opener().open_url(target.as_str(), None::<&str>);
+        }
+        return false;
     }
     match target.path() {
         "/pip-close" => close_window(app),
@@ -1697,16 +1849,30 @@ fn pip_placement(app: &AppHandle) -> (f64, f64, f64, f64) {
             (w, h)
         }
     };
-    let (x, y) = corner_position(
-        PIP_CORNER.load(Ordering::Relaxed),
-        left,
-        top,
-        monitor_w,
-        monitor_h,
-        width,
-        height,
-        16.0,
-    );
+    let saved_pos = PIP_SAVED_POS.lock().ok().and_then(|slot| *slot);
+    let (x, y) = match saved_pos {
+        Some((sx, sy))
+            if sx + width > left + 32.0
+                && sx < left + monitor_w - 32.0
+                && sy + height > top + 32.0
+                && sy < top + monitor_h - 32.0 =>
+        {
+            (
+                sx.clamp(left + 8.0, (left + monitor_w - width - 8.0).max(left + 8.0)),
+                sy.clamp(top + 8.0, (top + monitor_h - height - 8.0).max(top + 8.0)),
+            )
+        }
+        _ => corner_position(
+            PIP_CORNER.load(Ordering::Relaxed),
+            left,
+            top,
+            monitor_w,
+            monitor_h,
+            width,
+            height,
+            16.0,
+        ),
+    };
     (x, y, width, height)
 }
 
@@ -1756,7 +1922,7 @@ unsafe fn reapply_dwm_transparency(hwnd: isize) {
 /// window re-shows instead of orphaning WebView2's DirectComposition surface,
 /// and only clears `WS_EX_TRANSPARENT` on child windows that we marked.
 #[cfg(windows)]
-unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
+unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool, allow_activate: bool) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let mut next = ex & !(WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE);
@@ -1797,8 +1963,7 @@ unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
             }
         }
         if style_changed {
-            let game_active = active_game_hwnd() != 0;
-            let show_cmd = if click_through || game_active { 4 } else { 5 };
+            let show_cmd = if !click_through && allow_activate { 5 } else { 4 };
             ShowWindow(hwnd as *mut core::ffi::c_void, show_cmd);
             SetWindowPos(
                 hwnd as *mut core::ffi::c_void,

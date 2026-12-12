@@ -15,6 +15,7 @@ use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, Webview, WebviewBuilder, WebviewUrl};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::{child_webview, webview_power};
 
@@ -135,6 +136,26 @@ static APPLE_MUSIC_STATE: AppState = AppState::new();
 static TWITCH_STATE: AppState = AppState::new();
 static KICK_STATE: AppState = AppState::new();
 
+/// OAuth and identity provider popups that require a real popup window so
+/// `window.opener.postMessage` can complete sign-in back to the embedded app.
+fn is_oauth_popup_url(url: &url::Url) -> bool {
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    host == "accounts.google.com"
+        || host.ends_with(".accounts.google.com")
+        || host == "appleid.apple.com"
+        || host == "idmsa.apple.com"
+        || host == "authorize.music.apple.com"
+        || host == "id.twitch.tv"
+        || host == "passport.twitch.tv"
+        || host == "auth.kick.com"
+        || host == "www.facebook.com"
+        || host == "m.facebook.com"
+        || host == "login.live.com"
+        || host == "challenges.cloudflare.com"
+        || host == "hcaptcha.com"
+        || host.ends_with(".hcaptcha.com")
+}
+
 fn web_app(app: &AppHandle, service: WebApp) -> Option<Webview> {
     app.get_window("main")?
         .webviews()
@@ -189,12 +210,22 @@ async fn create_app(
             false
         })
         .on_new_window(move |target_url, _features| {
-            // Sign-in popups and external channel links cannot open a second
-            // child window; move the same page instead of dropping them.
-            if matches!(target_url.scheme(), "http" | "https") {
+            if !matches!(target_url.scheme(), "http" | "https") {
+                return tauri::webview::NewWindowResponse::Deny;
+            }
+            // Allow real popup windows for OAuth/2FA flows so `window.opener` works.
+            if is_oauth_popup_url(&target_url) {
+                return tauri::webview::NewWindowResponse::Allow;
+            }
+            // Same-site popups stay inside the embedded tab; third-party external
+            // links (streamer donation/sponsor/social links) open in the default
+            // browser so the user is never stranded without an address bar.
+            if service.allows_url(&target_url) {
                 if let Some(view) = web_app(&app_popup, service) {
                     let _ = view.navigate(target_url);
                 }
+            } else {
+                let _ = app_popup.opener().open_url(target_url.as_str(), None::<&str>);
             }
             tauri::webview::NewWindowResponse::Deny
         });
@@ -278,6 +309,22 @@ pub async fn web_app_show(
         return Ok(());
     }
     if state.creating.swap(true, Ordering::SeqCst) {
+        // Wait briefly for the in-flight creation to finish so callers do not
+        // race ahead while the child webview does not exist yet.
+        for _ in 0..40 {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            if let Some(view) = web_app(&app, service) {
+                if state.want_visible.load(Ordering::SeqCst) {
+                    let (rx, ry, rw, rh) = state.last();
+                    state.parked.store(false, Ordering::SeqCst);
+                    let _ = child_webview::show_at(&view, rx, ry, rw.max(100.0), rh.max(100.0));
+                }
+                return Ok(());
+            }
+            if !state.creating.load(Ordering::SeqCst) {
+                break;
+            }
+        }
         return Ok(());
     }
     let result = create_app(&app, service, x, y, width, height, true, start).await;
@@ -471,7 +518,21 @@ pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(
     if !parsed.allows_url(&parsed_clean) {
         return None;
     }
-    let pos_ms = media_state(&view)
+    let state = media_state(&view);
+    let has_media = state
+        .as_ref()
+        .map(|val| bool_field(val, "hasMedia"))
+        .unwrap_or(false)
+        || webview_power::is_playing_audio(&view);
+    // Reject Twitch/Kick browse homepages that have no active stream/video so
+    // PiP never opens a cramped homepage directory grid.
+    if matches!(parsed, WebApp::Twitch | WebApp::Kick)
+        && !is_watch_web_app_url(service, &parsed_clean)
+        && !has_media
+    {
+        return None;
+    }
+    let pos_ms = state
         .map(|val| number_field(&val, "positionMs").max(0.0).round() as u64)
         .unwrap_or(0);
     Some((clean, pos_ms))
@@ -577,10 +638,10 @@ pub(crate) async fn resume_media_url(
         }
         let play_app = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
             if let Some(view) = web_app(&play_app, parsed) {
                 let js = format!(
-                    "(function(){{const m=document.querySelector('video,audio');if(m&&{seconds}>0&&Number.isFinite(m.duration)&&m.duration>0){{try{{m.currentTime={seconds};}}catch(e){{}}}}window.__efxlveWebAppMediaControl&&window.__efxlveWebAppMediaControl('play',null);}})()"
+                    "(function(){{let tries=0;const iv=setInterval(()=>{{tries+=1;if(tries>20){{clearInterval(iv);return;}}try{{const mk=window.MusicKit&&window.MusicKit.getInstance&&window.MusicKit.getInstance();if(mk&&mk.nowPlayingItem){{if({seconds}>0&&typeof mk.seekToTime==='function')void mk.seekToTime({seconds});void mk.play&&mk.play();clearInterval(iv);return;}}}}catch(e){{}}const m=document.querySelector('video,audio');if(!m||m.readyState<1)return;if({seconds}>0&&Number.isFinite(m.duration)&&m.duration>{seconds}){{try{{m.currentTime={seconds};}}catch(e){{}}}}window.__efxlveWebAppMediaControl&&window.__efxlveWebAppMediaControl('play',null);clearInterval(iv);}},350);}})()"
                 );
                 let _ = view.eval(&js);
             }
@@ -789,7 +850,7 @@ pub async fn web_app_navigate(
     if !parsed.allows_url(&target) {
         return Err("bad_url".to_string());
     }
-    if crate::youtube_pip::is_open(&app) {
+    if crate::youtube_pip::should_follow_service(&app, parsed.as_str()) {
         return crate::youtube_pip::follow_url(&app, parsed.as_str(), target.as_str()).await;
     }
     resume_media_url(&app, parsed.as_str(), target.as_str(), 0).await

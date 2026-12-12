@@ -553,6 +553,22 @@ pub(crate) fn achievement_notifications_blocked() -> bool {
         .unwrap_or(false)
 }
 
+/// True while an anti-cheat game is active and the user has not explicitly
+/// opted in to overlay/PiP surfaces for that game.
+pub(crate) fn is_anti_cheat_blocked() -> bool {
+    STATE
+        .lock()
+        .map(|s| {
+            let detected = s.game_anti_cheat
+                || anti_cheat::game_has_anti_cheat(
+                    &s.game_title,
+                    (!s.game_install.trim().is_empty()).then_some(s.game_install.as_str()),
+                );
+            detected && !s.anti_cheat_allowed
+        })
+        .unwrap_or(false)
+}
+
 /// True while the interactive panel is on screen. A toast card must not cover
 /// the panel the player just opened, so `show_now` drops any card that comes
 /// due while this is set.

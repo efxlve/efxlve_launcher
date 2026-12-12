@@ -72,8 +72,12 @@ pub(crate) fn start(app: AppHandle) {
                 if active {
                     hide_now(&app);
                 }
+                // Respect per-game opt-out / anti-cheat (`game_disabled`): never
+                // poll global keys while a protected game is running. Only keep
+                // Ctrl+Shift+P alive when the user globally disabled the overlay
+                // panel itself while still using standalone media PiP.
                 #[cfg(windows)]
-                if crate::youtube_pip::is_open_flag() {
+                if !game_disabled && crate::youtube_pip::is_open_flag() {
                     let pip_click_down = !capturing
                         && key_down(VK_CONTROL)
                         && key_down(VK_SHIFT)

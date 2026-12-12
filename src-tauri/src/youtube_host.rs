@@ -88,6 +88,20 @@ impl Service {
         }
     }
 
+    /// Validates that a restored URL belongs to this service's own origin.
+    fn allows_url(self, url: &url::Url) -> bool {
+        if !matches!(url.scheme(), "http" | "https") {
+            return false;
+        }
+        let Some(host) = url.host_str().map(|h| h.to_ascii_lowercase()) else {
+            return false;
+        };
+        match self {
+            Self::YouTubeMusic => host == "music.youtube.com",
+            Self::YouTube => host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com",
+        }
+    }
+
     fn state(self) -> &'static PageState {
         match self {
             Self::YouTubeMusic => &YTMUSIC_STATE,
@@ -200,7 +214,7 @@ fn safe_ratio(ratio: f64) -> f64 {
     }
 }
 
-/// Creates the child webview at the service's home page and the given rectangle.
+/// Creates the child webview at the service's start/home page and the given rectangle.
 async fn create_player(
     app: &AppHandle,
     service: Service,
@@ -209,14 +223,18 @@ async fn create_player(
     width: f64,
     height: f64,
     visible: bool,
+    start: Option<url::Url>,
 ) -> Result<(), String> {
     let window = app
         .get_window("main")
         .ok_or_else(|| "no_main_window".to_string())?;
-    let url = service
-        .home_url()
-        .parse::<url::Url>()
-        .map_err(|_| "bad_url".to_string())?;
+    let url = match start {
+        Some(url) if service.allows_url(&url) => url,
+        _ => service
+            .home_url()
+            .parse::<url::Url>()
+            .map_err(|_| "bad_url".to_string())?,
+    };
     // Never pass `additional_browser_args` to a child webview builder. Any
     // navigation to the app's fake host is intercepted: the notifications
     // dropdown arms a click-away on this child, and the page must never follow
@@ -298,8 +316,10 @@ pub async fn youtube_player_show(
     y: f64,
     width: f64,
     height: f64,
+    url: Option<String>,
 ) -> Result<(), String> {
     let service = Service::parse(&service)?;
+    let start = url.and_then(|raw| raw.parse::<url::Url>().ok());
     let state = service.state();
     state.remember(x, y, width, height);
     state.want_visible.store(true, Ordering::SeqCst);
@@ -323,7 +343,7 @@ pub async fn youtube_player_show(
     if state.creating.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
-    let result = create_player(&app, service, x, y, width, height, true).await;
+    let result = create_player(&app, service, x, y, width, height, true, start).await;
     state.creating.store(false, Ordering::SeqCst);
     result?;
     if !state.want_visible.load(Ordering::SeqCst) {
@@ -449,6 +469,26 @@ pub fn youtube_player_destroy(app: AppHandle, service: String) {
     if let Some(view) = player(&app, service) {
         let _ = view.close();
     }
+    let _ = app.emit("media-destroyed", serde_json::json!({ "service": service.as_str() }));
+}
+
+/// Returns the current page URL without our `#efxlve=` state fragment, for
+/// "Open in browser" and last-page restore.
+#[tauri::command]
+pub fn youtube_current_url(app: AppHandle, service: String) -> Option<String> {
+    let service = Service::parse(&service).ok()?;
+    let view = player(&app, service)?;
+    let mut url = view.url().ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    if url
+        .fragment()
+        .is_some_and(|fragment| fragment.starts_with("efxlve="))
+    {
+        url.set_fragment(None);
+    }
+    Some(url.to_string())
 }
 
 /// True while the page exists (the task manager shows this).
@@ -459,7 +499,7 @@ pub fn player_alive(app: &AppHandle, service: &str) -> bool {
         .is_some()
 }
 
-/// Reloads the page (a stuck sign-in or a stale session).
+/// Reloads the current page in place without losing the active video or playlist.
 #[tauri::command]
 pub fn youtube_player_reload(app: AppHandle, service: String) {
     let Ok(service) = Service::parse(&service) else {
@@ -470,9 +510,7 @@ pub fn youtube_player_reload(app: AppHandle, service: String) {
         if state.suspended.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
-        if let Ok(url) = service.home_url().parse::<url::Url>() {
-            let _ = view.navigate(url);
-        }
+        let _ = view.reload();
     }
 }
 
@@ -810,7 +848,7 @@ async fn ensure_library_page(app: &AppHandle, service: Service) -> Result<Webvie
         return Err("media_page_busy".to_string());
     }
     let (x, y, width, height) = state.last();
-    let result = create_player(app, service, x, y, width, height, false).await;
+    let result = create_player(app, service, x, y, width, height, false, None).await;
     state.creating.store(false, Ordering::SeqCst);
     result?;
     if let Some(view) = player(app, service) {
@@ -926,7 +964,7 @@ pub async fn youtube_play_media(
     playlist_id: Option<String>,
 ) -> Result<(), String> {
     let parsed = Service::parse(&service)?;
-    if crate::youtube_pip::is_open(&app) {
+    if crate::youtube_pip::should_follow_service(&app, parsed.as_str()) {
         return crate::youtube_pip::follow_media(
             &app,
             parsed.as_str(),
@@ -1019,13 +1057,15 @@ fn open_media_at(
     // The generation guard stops an older request from seeking a newer track.
     let play_app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(1600)).await;
+        tokio::time::sleep(std::time::Duration::from_millis(900)).await;
         if service.state().play_gen.load(Ordering::SeqCst) != gen {
             return;
         }
         if let Some(view) = player(&play_app, service) {
+            // Poll briefly inside the page so slow connections finish loading
+            // and pre-roll ads are never mistakenly seeked.
             let _ = view.eval(&format!(
-                "(function(){{const v=document.querySelector('video');if(v&&{start_seconds}>0){{try{{v.currentTime={start_seconds};}}catch(e){{}}}}window.__efxlveMediaControl&&window.__efxlveMediaControl('play', null);}})()"
+                "(function(){{let tries=0;const iv=setInterval(()=>{{tries+=1;if(tries>20){{clearInterval(iv);return;}}const ad=document.querySelector('#movie_player.ad-showing, ytmusic-player.ad-showing');if(ad)return;const v=document.querySelector('video');if(!v||v.readyState<1)return;if({start_seconds}>0&&Number.isFinite(v.duration)&&v.duration>{start_seconds}){{try{{v.currentTime={start_seconds};}}catch(e){{}}}}window.__efxlveMediaControl&&window.__efxlveMediaControl('play', null);clearInterval(iv);}},350);}})()"
             ));
         }
     });
