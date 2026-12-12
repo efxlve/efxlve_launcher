@@ -2017,6 +2017,7 @@
   "accounts.ubiNoGames": "इस खाते के लिए कोई Ubisoft गेम नहीं मिला।",
   "accounts.ubiLoginFailed": "Ubisoft साइन-इन पूरा नहीं हो सका।",
   "accounts.ubiSessionExpired": "Ubisoft सत्र समाप्त हो गया। लाइब्रेरी रीफ़्रेश करने के लिए दोबारा साइन इन करें।",
+  "accounts.ubiSessionConflict": "Ubisoft सत्र समाप्त हो गया। Accounts पेज से फिर साइन इन करें; इसके बाद Ubisoft Connect एक बार लॉगिन मांगेगा।",
   "accounts.companionManagedDesc": "इंस्टॉल, अपडेट और अनइंस्टॉल {name} के अंदर चलते हैं।",
   "accounts.companionUninstallDesc": "{name} के अपने अनइंस्टॉलर के माध्यम से गेम को हटाता है।",
   "accounts.setupNeeded": "सेटअप आवश्यक",

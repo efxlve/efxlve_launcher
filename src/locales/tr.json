@@ -2017,6 +2017,7 @@
   "accounts.ubiNoGames": "Bu hesap için hiç Ubisoft oyunu bulunamadı.",
   "accounts.ubiLoginFailed": "Ubisoft girişi tamamlanamadı.",
   "accounts.ubiSessionExpired": "Ubisoft oturumu sona erdi. Kütüphaneyi yenilemek için tekrar giriş yap.",
+  "accounts.ubiSessionConflict": "Ubisoft oturumu sona erdi. Accounts sayfasından tekrar giriş yap; ardından Ubisoft Connect bir kez giriş isteyecek.",
   "accounts.companionManagedDesc": "Yükleme, güncelleme ve kaldırma {name} üzerinden yürür.",
   "accounts.companionUninstallDesc": "Oyunu {name}'in kendi kaldırıcısıyla siler.",
   "accounts.setupNeeded": "Kurulum gerekli",

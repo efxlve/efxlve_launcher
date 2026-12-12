@@ -1879,6 +1879,7 @@
   "accounts.ubiNoGames": "Nessun gioco Ubisoft restituito per questo account.",
   "accounts.ubiLoginFailed": "Impossibile completare l'accesso a Ubisoft.",
   "accounts.ubiSessionExpired": "Sessione Ubisoft scaduta. Accedi di nuovo per aggiornare la libreria.",
+  "accounts.ubiSessionConflict": "Sessione Ubisoft scaduta. Accedi di nuovo dalla pagina Accounts; subito dopo Ubisoft Connect chiederà di accedere.",
   "accounts.companionManagedDesc": "Installazione, aggiornamenti e disinstallazione passano da {name}.",
   "accounts.companionUninstallDesc": "Rimuove il gioco tramite il disinstallatore di {name}.",
   "accounts.setupNeeded": "Configurazione necessaria",

@@ -1879,6 +1879,7 @@
   "accounts.ubiNoGames": "Для этой учётной записи игры Ubisoft не найдены.",
   "accounts.ubiLoginFailed": "Не удалось завершить вход в Ubisoft.",
   "accounts.ubiSessionExpired": "Сеанс Ubisoft истёк. Войдите снова, чтобы обновить библиотеку.",
+  "accounts.ubiSessionConflict": "Сессия Ubisoft истекла. Войдите снова на странице Accounts; после этого Ubisoft Connect один раз попросит вход.",
   "accounts.companionManagedDesc": "Установка, обновления и удаление выполняются в {name}.",
   "accounts.companionUninstallDesc": "Удаляет игру через собственный деинсталлятор {name}.",
   "accounts.setupNeeded": "Нужна настройка",

@@ -76,6 +76,14 @@ async fn connect() -> Result<(wire::Demux, ubisoft_login::Session), String> {
             if ubisoft_client_running() {
                 return Err("@t:accounts.ubiSessionExpired".to_string());
             }
+            // The launcher signs in with the Connect client's own app id, so a
+            // minted session is a second Connect on the same account: Ubisoft
+            // answers by signing the installed client out ("accessed from
+            // another location"). Never re-mint a session behind the player's
+            // back while that client is on the machine.
+            if crate::companion::client_installed("ubisoft") {
+                return Err("@t:accounts.ubiSessionConflict".to_string());
+            }
             let refreshed = ubisoft_login::refresh_stored_session()
                 .await
                 .unwrap_or_else(|| session.clone());
