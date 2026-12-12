@@ -19,6 +19,16 @@ use tauri::Manager;
 use tauri::Rect;
 use tauri::{LogicalPosition, LogicalSize, Position, Size, Webview, WebviewBuilder, Window};
 
+/// True for the schemes a remote child page may navigate to.
+///
+/// A child webview belongs to the main window, so navigating it to the app's
+/// own origin (`tauri://localhost`) would put it inside the launcher's IPC
+/// trust boundary. `file:`/`asset:` would expose local files for the same
+/// reason. Only web content and the in-page blob/data forms stay allowed.
+pub fn is_allowed_child_scheme(scheme: &str) -> bool {
+    matches!(scheme, "http" | "https" | "about" | "blob" | "data")
+}
+
 /// Builds a logical `tauri::Rect`, enforcing positive minimum dimensions.
 #[cfg(not(target_os = "linux"))]
 fn rect_of(x: f64, y: f64, width: f64, height: f64, min_w: f64, min_h: f64) -> Rect {
@@ -514,7 +524,17 @@ mod linux {
 
 #[cfg(test)]
 mod tests {
-    use super::logical_bounds;
+    use super::{is_allowed_child_scheme, logical_bounds};
+
+    #[test]
+    fn child_pages_cannot_navigate_into_the_launcher_origin() {
+        for allowed in ["http", "https", "about", "blob", "data"] {
+            assert!(is_allowed_child_scheme(allowed), "{allowed}");
+        }
+        for denied in ["tauri", "asset", "file", "javascript", "mailto"] {
+            assert!(!is_allowed_child_scheme(denied), "{denied}");
+        }
+    }
 
     #[test]
     fn logical_bounds_clamps_negative_origins_and_tiny_sizes() {

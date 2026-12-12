@@ -14,16 +14,19 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { appFor, appLabel, type WebAppId } from "../../core/apps";
+import { appFor, appLabel, isAnyWebAppId, type WebAppId } from "../../core/apps";
 import { TM_GROUPS_KEY, TM_PREFS_KEY, isTauri } from "../../core/constants";
 import { askConfirm } from "../../core/confirm-dialog";
 import { icon, type IconName } from "../../core/icons";
+import { replaceNavHistory } from "../../core/nav";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc } from "../../core/utils";
 import { rememberWebAppUrl } from "../../core/web-app-urls";
 import { localizeMessage, t } from "../../i18n";
+import { mediaCurrentUrl, youtubePipCloseService } from "../music/media-client";
+import { setView } from "../store/store-view";
 
 /* ---------- Wire types ---------- */
 
@@ -241,6 +244,19 @@ const WEB_APP_JOBS: Record<string, WebAppId> = {
   twitch_app: "twitch",
   kick_app: "kick",
 };
+
+/** The web app service a task row owns, or null for a non-web-app row. */
+function taskWebAppService(id: string): string | null {
+  if (id.startsWith("webapp:")) return id.slice(7);
+  return WEB_APP_JOBS[id] ?? null;
+}
+
+/** Display name for a job row; extra web apps use their shelf label. */
+function taskJobName(id: string): string {
+  const service = id.startsWith("webapp:") ? taskWebAppService(id) : null;
+  const webAppDef = service ? appFor(service) : undefined;
+  return webAppDef ? appLabel(webAppDef) : t(`task.job.${id}`);
+}
 
 function formatTaskMb(mb: number): string {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
@@ -633,8 +649,7 @@ function processTableHtml(): string {
 /** One background job: mark, name, live dot, and the stop action when stopping
  * is safe. Jobs are threads, so they carry no CPU or memory of their own. */
 function jobRowHtml(row: TaskRow): string {
-  const webAppDef = row.id.startsWith("webapp:") ? appFor(row.id.slice(7)) : undefined;
-  const name = webAppDef ? appLabel(webAppDef) : t(`task.job.${row.id}`);
+  const name = taskJobName(row.id);
   return `
     <div class="tm-job${row.running ? " is-running" : ""}" data-task="${esc(row.id)}" data-search="${esc(`${name} ${row.id}`)}">
       <div class="tm-job-head">
@@ -1369,17 +1384,33 @@ export function handleTaskAction(act: string | undefined, el: HTMLElement, targe
 
     case "task-stop": {
       const id = el.dataset.id ?? "";
-      const app = WEB_APP_JOBS[id];
-      const stop = () => invoke("task_manager_stop", { id });
-      const stopped = app
-        ? invoke<string | null>("web_app_current_url", { service: app })
-            .then((url) => rememberWebAppUrl(app, url))
-            .catch(() => undefined)
-            .then(stop)
-        : stop();
+      const service = taskWebAppService(id);
+      const mediaService =
+        id === "youtube_player" ? "youtube" : id === "ytmusic_player" ? "ytmusic" : null;
+      const stoppedView = service ?? mediaService;
+      const remember = service
+        ? isAnyWebAppId(service)
+          ? invoke<string | null>("web_app_current_url", { service })
+              .then((url) => rememberWebAppUrl(service, url))
+              .catch(() => undefined)
+          : Promise.resolve()
+        : mediaService
+          ? mediaCurrentUrl(mediaService)
+              .then((url) => rememberWebAppUrl(mediaService, url))
+              .catch(() => undefined)
+          : Promise.resolve();
+      const stopped = remember.then(() => invoke("task_manager_stop", { id }));
       void stopped
         .then(() => {
-          toast(t("task.stoppedToast", { name: t(`task.job.${id}`) }), "ok");
+          if (service) void youtubePipCloseService(service).catch(() => undefined);
+          // The open web app/YouTube page recreates its child after a manual
+          // destroy. Leave the page first so Stop actually stays stopped.
+          if (stoppedView && S.view === stoppedView) {
+            setView("apps");
+            replaceNavHistory({ view: "apps" });
+            render();
+          }
+          toast(t("task.stoppedToast", { name: taskJobName(id) }), "ok");
           void refreshTasks(false).then(() => patchTaskRows());
         })
         .catch((error) => {

@@ -30,8 +30,17 @@ const ALLOWED_HOSTS: Record<WebAppId | "youtube" | "ytmusic", (host: string) => 
   primevideo: (host) =>
     matchesDomain(host, "primevideo.com") ||
     matchesDomain(host, "amazon.com") ||
-    matchesDomain(host, "amazon.com.tr"),
-  disneyplus: (host) => matchesDomain(host, "disneyplus.com") || matchesDomain(host, "disney.com"),
+    matchesDomain(host, "amazon.com.tr") ||
+    matchesDomain(host, "amazon.de") ||
+    matchesDomain(host, "amazon.co.uk") ||
+    matchesDomain(host, "amazon.fr") ||
+    matchesDomain(host, "amazon.it") ||
+    matchesDomain(host, "amazon.es") ||
+    matchesDomain(host, "amazon.co.jp"),
+  disneyplus: (host) =>
+    matchesDomain(host, "disneyplus.com") ||
+    matchesDomain(host, "disney.com") ||
+    matchesDomain(host, "go.com"),
   soundcloud: (host) => matchesDomain(host, "soundcloud.com"),
   whatsapp: (host) => matchesDomain(host, "whatsapp.com"),
   x: (host) => matchesDomain(host, "x.com") || matchesDomain(host, "twitter.com"),
@@ -39,7 +48,8 @@ const ALLOWED_HOSTS: Record<WebAppId | "youtube" | "ytmusic", (host: string) => 
   geforcenow: (host) =>
     matchesDomain(host, "geforcenow.com") ||
     matchesDomain(host, "nvidia.com") ||
-    matchesDomain(host, "gameplus.com.tr"),
+    matchesDomain(host, "gameplus.com.tr") ||
+    matchesDomain(host, "abya.com"),
   youtube: (host) => host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com",
   ytmusic: (host) => host === "music.youtube.com",
 };
@@ -63,7 +73,22 @@ export function cleanWebAppUrl(raw: string | null | undefined): string | null {
   try {
     const url = new URL(raw);
     url.hash = "";
-    for (const key of ["code", "state", "access_token", "id_token", "error", "error_description"]) {
+    for (const key of [
+      "code",
+      "state",
+      "access_token",
+      "id_token",
+      "refresh_token",
+      "token",
+      "session",
+      "auth",
+      "key",
+      "sig",
+      "signature",
+      "expires",
+      "error",
+      "error_description",
+    ]) {
       url.searchParams.delete(key);
     }
     return url.toString();

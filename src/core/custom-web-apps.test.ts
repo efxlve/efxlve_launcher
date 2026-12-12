@@ -28,6 +28,10 @@ describe("custom web apps", () => {
     expect(normalizeCustomWebAppUrl("http://insecure.example.com")).toBeNull();
     expect(normalizeCustomWebAppUrl("javascript:alert(1)")).toBeNull();
     expect(normalizeCustomWebAppUrl("localhost")).toBeNull();
+    expect(normalizeCustomWebAppUrl("https://user:pass@example.com/")).toBeNull();
+    expect(normalizeCustomWebAppUrl("https://example.com/?token=abc&view=grid")).toBe(
+      "https://example.com/?view=grid",
+    );
   });
 
   it("adds, deduplicates, checks same-site urls, and removes custom apps", () => {

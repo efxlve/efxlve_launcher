@@ -736,7 +736,7 @@ pub fn set_idle_suspended(app: &AppHandle, suspended: bool) {
             if let Ok(guard) = LAST_RECT.lock() {
                 if let Some((x, y, width, height)) = *guard {
                     PARKED.store(false, Ordering::SeqCst);
-                    child_webview::show_at(&v, x, y, width.max(100.0), height.max(100.0));
+                    let _ = child_webview::show_at(&v, x, y, width.max(100.0), height.max(100.0));
                 }
             }
         }

@@ -108,37 +108,46 @@ pub fn apps_runtime_status(app: AppHandle) -> AppsRuntimeStatus {
 
     let snap = media_all_snapshot(app.clone());
 
-    if let Some(ref sp) = snap.spotify_page {
-        let is_playing = sp.audio || sp.playing;
-        if is_playing {
-            playing.push("spotify".to_string());
-        }
-        if !sp.title.is_empty() {
-            tracks.insert(
-                "spotify".to_string(),
-                AppTrackSummary {
-                    title: sp.title.clone(),
-                    artist: sp.artist.clone(),
-                    playing: is_playing,
-                    is_live: false,
-                },
-            );
-        }
-    } else if let Some(ref rec) = snap.spotify_now {
-        if rec.is_playing {
-            playing.push("spotify".to_string());
-        }
-        if !rec.title.is_empty() {
-            tracks.insert(
-                "spotify".to_string(),
-                AppTrackSummary {
-                    title: rec.title.clone(),
-                    artist: rec.artist.clone(),
-                    playing: rec.is_playing,
-                    is_live: false,
-                },
-            );
-        }
+    let spotify_page_live = snap
+        .spotify_page
+        .as_ref()
+        .is_some_and(|page| page.audio || page.playing);
+    let spotify_receiver_live = snap
+        .spotify_now
+        .as_ref()
+        .is_some_and(|receiver| receiver.is_playing);
+    if spotify_page_live || spotify_receiver_live {
+        playing.push("spotify".to_string());
+    }
+    // The page and the Connect receiver are independent engines: an open but
+    // paused page must not hide a receiver that is actually playing.
+    let page_track = snap
+        .spotify_page
+        .as_ref()
+        .filter(|page| !page.title.is_empty())
+        .map(|page| AppTrackSummary {
+            title: page.title.clone(),
+            artist: page.artist.clone(),
+            playing: spotify_page_live,
+            is_live: false,
+        });
+    let receiver_track = snap
+        .spotify_now
+        .as_ref()
+        .filter(|receiver| !receiver.title.is_empty())
+        .map(|receiver| AppTrackSummary {
+            title: receiver.title.clone(),
+            artist: receiver.artist.clone(),
+            playing: receiver.is_playing,
+            is_live: false,
+        });
+    let spotify_track = if spotify_receiver_live && !spotify_page_live {
+        receiver_track
+    } else {
+        page_track.or(receiver_track)
+    };
+    if let Some(track) = spotify_track {
+        tracks.insert("spotify".to_string(), track);
     }
 
     for (svc, opt) in [("ytmusic", &snap.ytmusic), ("youtube", &snap.youtube)] {
@@ -234,7 +243,7 @@ pub fn media_pause_others(app: AppHandle, winner: String, winner_engine: Option<
     if winner == "spotify" {
         let eng = winner_engine.as_deref().unwrap_or("");
         if sp_page_live && eng != "page" {
-            crate::spotify_host::spotify_page_control(app.clone(), "playpause".to_string());
+            crate::spotify_host::spotify_page_control(app.clone(), "pause".to_string());
             paused_any = true;
         }
         if sp_rec_live && eng != "receiver" {
@@ -243,7 +252,7 @@ pub fn media_pause_others(app: AppHandle, winner: String, winner_engine: Option<
         }
     } else {
         if sp_page_live {
-            crate::spotify_host::spotify_page_control(app.clone(), "playpause".to_string());
+            crate::spotify_host::spotify_page_control(app.clone(), "pause".to_string());
             paused_any = true;
         }
         if sp_rec_live {

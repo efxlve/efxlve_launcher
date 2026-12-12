@@ -261,7 +261,7 @@ async function pauseOtherSources(winner: MiniSource, engine?: "page" | "receiver
     tasks.push(webAppMediaControl(app, "pause"));
   }
   if (targets.pauseSpotifyPage) {
-    tasks.push(invoke("spotify_page_control", { action: "playpause" }));
+    tasks.push(invoke("spotify_page_control", { action: "pause" }));
   }
   if (targets.pauseSpotifyReceiver) {
     tasks.push(spotifyPlaybackControl("pause"));
@@ -343,6 +343,9 @@ export function initMiniPlayer(): void {
 
   window.setInterval(() => {
     if (document.hidden) return;
+    // The live/idle timers already cover a page that exists; this slow pass
+    // only needs to notice a source that starts while nothing is open.
+    if (fastTimer || idleTimer) return;
     void refresh();
   }, 8000);
   void refresh();
@@ -536,9 +539,7 @@ async function refresh(): Promise<void> {
 /* ---------- Transport ---------- */
 
 function pageAction(action: "play" | "pause" | "next" | "previous"): string {
-  if (action === "next") return "next";
-  if (action === "previous") return "previous";
-  return "playpause";
+  return action;
 }
 
 async function control(action: "play" | "pause" | "next" | "previous"): Promise<void> {

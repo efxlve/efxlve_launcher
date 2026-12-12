@@ -131,6 +131,20 @@ export const CUSTOM_WEB_APP_PRESETS: readonly CustomWebAppPreset[] = [
 
 const CUSTOM_ID_RE = /^custom:[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])$/;
 
+/** Auth/session query values that must not sit in a synced custom-app URL. */
+const SENSITIVE_QUERY_KEYS = [
+  "access_token",
+  "refresh_token",
+  "id_token",
+  "token",
+  "session",
+  "auth",
+  "key",
+  "sig",
+  "signature",
+  "expires",
+];
+
 export function isCustomWebAppId(id: string | null | undefined): id is CustomWebAppId {
   return typeof id === "string" && CUSTOM_ID_RE.test(id);
 }
@@ -143,9 +157,13 @@ export function normalizeCustomWebAppUrl(raw: string): string | null {
   try {
     const url = new URL(candidate);
     if (url.protocol !== "https:") return null;
+    // Credentials in a URL would be persisted in localStorage and uploaded by
+    // profile sync; a custom app must sign in through its own page instead.
+    if (url.username || url.password) return null;
     const host = url.hostname.toLowerCase();
     if (!host || !host.includes(".") || host.startsWith(".") || host.endsWith(".")) return null;
     url.hash = "";
+    for (const key of SENSITIVE_QUERY_KEYS) url.searchParams.delete(key);
     return url.toString();
   } catch {
     return null;

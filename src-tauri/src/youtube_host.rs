@@ -257,7 +257,7 @@ async fn create_player(
         .initialization_script(MEDIA_LIBRARY_SCRIPT)
         .on_navigation(move |target| {
             if target.host_str() != Some("efxlve.local") {
-                return true;
+                return crate::child_webview::is_allowed_child_scheme(target.scheme());
             }
             if target.path() == "/media-result" {
                 let mut id = 0u64;
@@ -283,12 +283,8 @@ async fn create_player(
                 );
                 return false;
             }
-            if let Some((act, id)) = crate::notif_overlay::notif_act_from_url(target) {
-                let _ = app_nav.emit(
-                    "notif-overlay-act",
-                    serde_json::json!({ "act": act, "id": id }),
-                );
-            }
+            // `/act` is owned by the notification overlay's local child. A
+            // remote media page must not be able to synthesize launcher clicks.
             false
         })
         .on_new_window(move |target_url, _features| {

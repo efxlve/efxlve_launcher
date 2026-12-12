@@ -12,6 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   isAnyWebAppId,
+  isAppPinned,
   isPipCapableApp,
   isWebAppId,
   OVERLAY_MEDIA_WEB_APPS,
@@ -289,7 +290,11 @@ function overlaySources(): OverlaySource[] {
       apps.push(extra);
     }
   }
-  const custom = loadCustomWebApps().map((item) => item.id);
+  // A custom app joins the pill row when it is playing or pinned; listing all
+  // 16 possible apps would bury the built-in sources.
+  const custom = loadCustomWebApps()
+    .filter((item) => Boolean(web[item.id]) || isAppPinned(item.id))
+    .map((item) => item.id);
   return [...visibleMediaSources(), ...apps, ...custom];
 }
 
@@ -548,13 +553,13 @@ async function pauseOtherOverlaySources(winner: OverlayMediaModel): Promise<void
   const receiverLive = Boolean(spotifyEngineOn && spotifyNow?.isPlaying);
   if (winner.source === "spotify") {
     if (pageLive && winner.engine !== "page") {
-      tasks.push(invoke("spotify_page_control", { action: "playpause" }));
+      tasks.push(invoke("spotify_page_control", { action: "pause" }));
     }
     if (receiverLive && winner.engine !== "receiver") {
       tasks.push(spotifyPlaybackControl("pause"));
     }
   } else {
-    if (pageLive) tasks.push(invoke("spotify_page_control", { action: "playpause" }));
+    if (pageLive) tasks.push(invoke("spotify_page_control", { action: "pause" }));
     if (receiverLive) tasks.push(spotifyPlaybackControl("pause"));
   }
   for (const service of ["ytmusic", "youtube"] as MediaService[]) {
@@ -1285,9 +1290,7 @@ export function paintMediaProgress(): void {
 /* ---------- Transport & PiP ---------- */
 
 function pageAction(action: "play" | "pause" | "next" | "previous"): string {
-  if (action === "next") return "next";
-  if (action === "previous") return "previous";
-  return "playpause";
+  return action;
 }
 
 /** Optimistic transport call from the overlay, routed to the active source. */

@@ -5,6 +5,7 @@
  */
 
 import { relaunch } from "@tauri-apps/plugin-process";
+import { WEB_APP_URLS_KEY } from "../../core/constants";
 import { askConfirm } from "../../core/confirm-dialog";
 import { askPassword } from "../../core/password-dialog";
 import { scheduleRender } from "../../core/render";
@@ -47,12 +48,14 @@ function fmtCloudDate(timestamp: number): string {
 /** localStorage keys that should never leave the machine. */
 const PRIVATE_KEY = /(token|secret|password|webhook|api[_-]?key|steamart|steamhero|_cache)/i;
 const PROFILE_KEY = /^(efxlve|efx\.)/i;
+/** Last-page memory can hold a site's session query; it stays local. */
+const LOCAL_ONLY_KEYS = new Set([WEB_APP_URLS_KEY]);
 
 export function collectProfileLocalStorage(): Record<string, string> {
   const out: Record<string, string> = {};
   for (let index = 0; index < localStorage.length; index += 1) {
     const key = localStorage.key(index);
-    if (!key || !PROFILE_KEY.test(key) || PRIVATE_KEY.test(key)) continue;
+    if (!key || !PROFILE_KEY.test(key) || PRIVATE_KEY.test(key) || LOCAL_ONLY_KEYS.has(key)) continue;
     const value = localStorage.getItem(key);
     if (value !== null) out[key] = value;
   }
@@ -61,7 +64,12 @@ export function collectProfileLocalStorage(): Record<string, string> {
 
 function applyProfileLocalStorage(values: Record<string, string>): void {
   for (const [key, value] of Object.entries(values)) {
-    if (typeof value === "string" && PROFILE_KEY.test(key) && !PRIVATE_KEY.test(key)) {
+    if (
+      typeof value === "string" &&
+      PROFILE_KEY.test(key) &&
+      !PRIVATE_KEY.test(key) &&
+      !LOCAL_ONLY_KEYS.has(key)
+    ) {
       localStorage.setItem(key, value);
     }
   }

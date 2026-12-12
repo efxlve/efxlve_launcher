@@ -761,7 +761,7 @@ fn create_store_builder(
             if is_launcher_download(&url) {
                 return false;
             }
-            true
+            crate::child_webview::is_allowed_child_scheme(url.scheme())
         })
         .on_new_window({
             // Fallback for popups that bypass the injected script (`target=_blank`

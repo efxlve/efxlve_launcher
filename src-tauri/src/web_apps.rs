@@ -425,7 +425,10 @@ pub fn web_app_sync_custom(app: AppHandle, apps: Vec<CustomWebAppInput>) {
             let Ok(parsed) = url::Url::parse(item.url.trim()) else {
                 continue;
             };
-            if parsed.scheme() != "https" {
+            if parsed.scheme() != "https"
+                || !parsed.username().is_empty()
+                || parsed.password().is_some()
+            {
                 continue;
             }
             let Some(host) = parsed.host_str().map(|h| h.to_ascii_lowercase()) else {
@@ -582,7 +585,10 @@ async fn create_app(
         .initialization_script(WEB_APP_MEDIA_SCRIPT)
         .on_navigation(move |target| {
             if target.host_str() != Some("efxlve.local") {
-                return true;
+                // A child of the main window shares its capability scope. Keep
+                // it on web content so a remote page cannot navigate itself
+                // into the launcher's local origin or a local file.
+                return crate::child_webview::is_allowed_child_scheme(target.scheme());
             }
             if target.path() == "/notif-close" {
                 let _ = app_nav.emit(
@@ -595,12 +601,9 @@ async fn create_app(
                 resolve_browse_reply(&target);
                 return false;
             }
-            if let Some((act, id)) = crate::notif_overlay::notif_act_from_url(&target) {
-                let _ = app_nav.emit(
-                    "notif-overlay-act",
-                    json!({ "act": act, "id": id }),
-                );
-            }
+            // Only the notification overlay's own child may carry `/act`
+            // actions. Forwarding them from a web app would let any embedded
+            // page synthesize a click on an arbitrary `data-act`.
             false
         })
         .on_new_window(move |target_url, _features| {
@@ -934,7 +937,10 @@ pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(
         .map(|val| bool_field(val, "hasMedia"))
         .unwrap_or(false)
         || webview_power::is_playing_audio(&view);
-    if matches!(parsed, ServiceTarget::BuiltIn(WebApp::Twitch | WebApp::Kick))
+    // A browse/directory page is not a watch target. Custom apps may point at
+    // any page (the caller falls back to a home URL), so the guard covers the
+    // built-in services only.
+    if !matches!(parsed, ServiceTarget::Custom(_))
         && !is_watch_web_app_url(service, &parsed_clean)
         && !has_media
     {

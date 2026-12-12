@@ -154,15 +154,13 @@ async fn create_player(
         .initialization_script(SPOTIFY_EXTENSION_SCRIPT)
         .on_navigation(move |target| {
             if target.host_str() != Some("efxlve.local") {
-                return true;
+                return crate::child_webview::is_allowed_child_scheme(target.scheme());
             }
             if target.path() == "/notif-close" {
                 let _ = app_nav.emit("notif-overlay-act", serde_json::json!({ "act": "overlay-close" }));
                 return false;
             }
-            if let Some((act, id)) = crate::notif_overlay::notif_act_from_url(target) {
-                let _ = app_nav.emit("notif-overlay-act", serde_json::json!({ "act": act, "id": id }));
-            }
+            // `/act` belongs to the notification overlay's local child only.
             false
         })
         .on_new_window(move |target_url, _features| {

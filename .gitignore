@@ -47,3 +47,6 @@ tools/store-check/.tmp-chrome-profile-*/
 AGENTS.local.md
 .agents/worktrees/
 
+# Icon concept scratch files (not app assets)
+_icon-concepts/
+

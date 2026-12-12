@@ -114,7 +114,7 @@ import { handleCompatAction, loadCompatView, renderCompatSection } from "./compa
 import { keepDiscordOpen } from "../discord/discord-view";
 import { pcCheckResultHtml } from "./pc-check";
 import { storeLogo } from "../store/store-logos";
-import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../apps/app-actions";
+import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../../core/app-idle";
 import { suggestStoreSiteIcon } from "../store/store-icon";
 import { MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate, visibleStoreCount } from "../store/store-view";
 import { companionGetClientSettings, eaDefaultInstallDir, eaDirectStatus, eaInstallDir, ubiDefaultInstallDir, ubiDirectProbe, ubiDirectStatus, ubiInstallDir } from "../../companion";
@@ -1810,8 +1810,13 @@ function renderAppearance(): string {
       : "");
 
   const appIdleMins = savedAppIdleDiscardMins();
+  const appIdleOptions = APP_IDLE_DISCARD_OPTIONS.includes(
+    appIdleMins as (typeof APP_IDLE_DISCARD_OPTIONS)[number],
+  )
+    ? [...APP_IDLE_DISCARD_OPTIONS]
+    : [...APP_IDLE_DISCARD_OPTIONS, appIdleMins].sort((a, b) => a - b);
   const appIdleSelect = `<select class="settings-select" data-act="change-app-idle-discard" aria-label="${esc(t("settings.appIdleDiscardTitle"))}">
-    ${APP_IDLE_DISCARD_OPTIONS.map((mins) =>
+    ${appIdleOptions.map((mins) =>
       `<option value="${mins}" ${appIdleMins === mins ? "selected" : ""}>${esc(
         mins === 0 ? t("settings.storeIdleNever") : t("settings.appIdleMinutes", { count: mins }),
       )}</option>`,

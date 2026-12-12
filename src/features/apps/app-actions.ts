@@ -12,7 +12,12 @@ import {
   isPipCapableApp as isCorePipCapableApp,
   type AppId,
 } from "../../core/apps";
-import { APP_IDLE_DISCARD_KEY, isTauri } from "../../core/constants";
+import { isTauri } from "../../core/constants";
+import {
+  APP_IDLE_DISCARD_OPTIONS,
+  savedAppIdleDiscardMins,
+  saveAppIdleDiscardMins,
+} from "../../core/app-idle";
 import { customWebAppById, isCustomWebAppId } from "../../core/custom-web-apps";
 import { replaceNavHistory } from "../../core/nav";
 import { render } from "../../core/render";
@@ -53,30 +58,10 @@ const BUILTIN_HOME_URLS: Partial<Record<AppId, string>> = {
   discord: "https://discord.com/app",
 };
 
-/** Allowed auto-unload durations (minutes); 0 disables automatic unloading. */
-export const APP_IDLE_DISCARD_OPTIONS = [0, 10, 20, 45, 60] as const;
-
-export function savedAppIdleDiscardMins(): number {
-  try {
-    const raw = localStorage.getItem(APP_IDLE_DISCARD_KEY);
-    if (raw === null) return 20;
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 180) {
-      return Math.round(parsed);
-    }
-  } catch {
-    // Fall back to default.
-  }
-  return 20;
-}
+export { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins };
 
 export function setAppIdleDiscardMins(mins: number): void {
-  const clamped = Math.max(0, Math.min(180, Math.round(mins)));
-  try {
-    localStorage.setItem(APP_IDLE_DISCARD_KEY, String(clamped));
-  } catch {
-    // Storage is best-effort.
-  }
+  const clamped = saveAppIdleDiscardMins(mins);
   if (isTauri) {
     void appsSetIdleDiscardMins(clamped).catch(() => undefined);
   }

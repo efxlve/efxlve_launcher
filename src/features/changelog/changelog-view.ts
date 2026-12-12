@@ -33,6 +33,16 @@ const CONTACT_EMAIL_URL = "mailto:hi@efxlve.com";
 
 export const CHANGELOG_DATA: ChangelogRelease[] = [
   {
+    version: "1.0.7",
+    date: "2026-12-12",
+    added: [
+      "changelog.release107.added1",
+      "changelog.release107.added2",
+    ],
+    improved: ["changelog.release107.improved1"],
+    fixed: ["changelog.release107.fixed1"],
+  },
+  {
     version: "1.0.6",
     date: "2026-12-09",
     fixed: [

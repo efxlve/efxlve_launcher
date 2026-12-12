@@ -265,8 +265,6 @@ export const WEB_APP_URLS_KEY = "efxlve-webapp-urls";
 export const CUSTOM_WEB_APPS_KEY = "efxlve-custom-web-apps";
 /** Auto-unload timeout in minutes for idle silent embedded apps (0 = never). */
 export const APP_IDLE_DISCARD_KEY = "efxlve-app-idle-discard-mins";
-/** The user's media source order (JSON array of service ids). */
-export const MEDIA_ORDER_KEY = "efxlve-media-order";
 export const SHOW_MINI_PLAYER_KEY = "efxlve-show-mini-player";
 export const SHOW_DISCORD_KEY = "efxlve-show-discord";
 /** The Notes app is opt-in; the page is reached from Settings. */

@@ -307,7 +307,7 @@ export async function playTrack(trackUri: string): Promise<void> {
   deps?.setMiniPlayerView();
   // Starting a receiver playlist must not double up with the embedded page.
   if (deps?.isSpotifyPagePlaying()) {
-    void invoke("spotify_page_control", { action: "playpause" }).catch(() => undefined);
+    void invoke("spotify_page_control", { action: "pause" }).catch(() => undefined);
   }
   try {
     await spotifyPlaybackPlay(selectedPlaylist, trackUri);

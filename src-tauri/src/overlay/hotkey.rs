@@ -90,7 +90,10 @@ pub(crate) fn start(app: AppHandle) {
                         }
                     }
                     gone_ticks = 0;
-                    std::thread::sleep(Duration::from_millis(20));
+                    // PiP can stay open for hours; a 20 ms poll in this
+                    // launcher-foreground branch would keep waking the CPU for
+                    // a shortcut that only needs to feel responsive.
+                    std::thread::sleep(Duration::from_millis(120));
                     continue;
                 }
                 gone_ticks = 0;

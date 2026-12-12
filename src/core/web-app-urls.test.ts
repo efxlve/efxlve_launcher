@@ -23,6 +23,16 @@ describe("web app last-page memory", () => {
     expect(isRestorableWebAppUrl("kick", "https://kick.com.evil.example/")).toBe(false);
     expect(isRestorableWebAppUrl("kick", "javascript:alert(1)")).toBe(false);
     expect(isRestorableWebAppUrl("kick", "not a url")).toBe(false);
+    // The Rust host accepts these regional login/streaming hosts too; a saved
+    // page there must not be dropped on the next launch.
+    expect(isRestorableWebAppUrl("primevideo", "https://www.amazon.de/gp/video/storefront")).toBe(
+      true,
+    );
+    expect(isRestorableWebAppUrl("primevideo", "https://www.amazon.co.jp/gp/video/detail/x")).toBe(
+      true,
+    );
+    expect(isRestorableWebAppUrl("disneyplus", "https://registerdisney.go.com/signup")).toBe(true);
+    expect(isRestorableWebAppUrl("geforcenow", "https://abya.com/")).toBe(true);
   });
 
   it("strips the state fragment and auth query values before storing", () => {
@@ -32,6 +42,11 @@ describe("web app last-page memory", () => {
     expect(
       cleanWebAppUrl("https://www.twitch.tv/?code=abc&state=xyz&filter=live"),
     ).toBe("https://www.twitch.tv/?filter=live");
+    expect(
+      cleanWebAppUrl(
+        "https://example.com/?token=abc&session=def&auth=ghi&sig=jkl&filter=live",
+      ),
+    ).toBe("https://example.com/?filter=live");
   });
 
   it("remembers the last same-site page and ignores auth or external ones", () => {

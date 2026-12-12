@@ -271,21 +271,23 @@ const ARM_STORE_CLICK: &str = r#"
 })()
 "#;
 
+/// True for a child that can cover the notification dropdown and therefore
+/// has to carry the click-away listener.
+fn is_embedded_child_label(label: &str) -> bool {
+    label.starts_with("store-view-")
+        || label.starts_with("epic-store-view")
+        || label == "spotify-player"
+        || label == "ytmusic-player"
+        || label == "youtube-player"
+        || label == "discord-view"
+        || label.starts_with("webapp-")
+}
+
 fn embedded_children(window: &tauri::Window) -> Vec<tauri::Webview> {
     window
         .webviews()
         .into_iter()
-        .filter(|w| {
-            let label = w.label();
-            // The storefronts, the Spotify page, the media pages and the
-            // Discord page all cover the content area.
-            label.starts_with("store-view-")
-                || label.starts_with("epic-store-view")
-                || label == "spotify-player"
-                || label == "ytmusic-player"
-                || label == "youtube-player"
-                || label == "discord-view"
-        })
+        .filter(|w| is_embedded_child_label(w.label()))
         .collect()
 }
 
@@ -512,7 +514,22 @@ pub fn hide_notif_overlay(app: AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{notif_act_from_url, overlay_document, OVERLAY_BIND_SCRIPT};
+    use super::{is_embedded_child_label, notif_act_from_url, overlay_document, OVERLAY_BIND_SCRIPT};
+
+    #[test]
+    fn web_app_children_are_armed_for_the_outside_click() {
+        for label in [
+            "webapp-twitch",
+            "webapp-kick",
+            "webapp-custom-plex",
+            "store-view-epic",
+            "youtube-player",
+        ] {
+            assert!(is_embedded_child_label(label), "{label}");
+        }
+        assert!(!is_embedded_child_label("main"));
+        assert!(!is_embedded_child_label("notif-overlay"));
+    }
 
     #[test]
     fn a_dropdown_click_carries_the_action() {

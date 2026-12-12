@@ -280,6 +280,28 @@
   };
 
   window.__efxlveControl = (action) => {
+    // Play/pause is state-aware: clicking the toggle after the page already
+    // changed state would do the opposite of what the launcher asked.
+    if (action === "play" || action === "pause") {
+      retry(() => {
+        const button = findControl("control-button-playpause", /play|pause|oynat|duraklat/i);
+        if (!button) return false;
+        const label = `${button.getAttribute("aria-label") || ""} ${button.title || ""}`;
+        // The media element is the authoritative state; the button label is
+        // localized and only a fallback. Spotify labels it with the action it
+        // will run: "Pause" while playing, "Play" while paused.
+        const media = activeMedia();
+        const labelPlaying = /pause|duraklat/i.test(label);
+        const sessionPlaying = navigator.mediaSession?.playbackState === "playing";
+        const playing = media
+          ? (!media.paused && !media.ended) || labelPlaying
+          : labelPlaying || sessionPlaying;
+        if ((action === "pause") !== playing) return true;
+        button.click();
+        return true;
+      });
+      return;
+    }
     const [testId, labelPattern] =
       action === "next"
         ? ["control-button-skip-forward", /next|sonraki|ileri|skip forward/i]

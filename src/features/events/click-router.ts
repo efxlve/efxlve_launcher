@@ -1881,15 +1881,23 @@ document.addEventListener("click", (e) => {
   } else if (act === "remove-custom-webapp" && t.dataset.app && isCustomWebAppId(t.dataset.app)) {
     const id = t.dataset.app;
     const found = customWebAppById(id);
-    if (removeCustomWebApp(id)) {
+    if (!found) return;
+    void askConfirm({
+      title: i18nT("apps.removeWebApp"),
+      name: found.name,
+      body: i18nT("apps.removeWebAppConfirm"),
+      confirm: i18nT("apps.removeWebApp"),
+      cancel: i18nT("common.cancel"),
+    }).then((ok) => {
+      if (!ok || !removeCustomWebApp(id)) return;
       if (S.view === id) {
         setView("apps");
         replaceNavHistory({ view: "apps" });
       }
       paintPinnedApps();
       render();
-      if (found) toast(i18nT("apps.customRemoved", { name: found.name }), "ok");
-    }
+      toast(i18nT("apps.customRemoved", { name: found.name }), "ok");
+    });
   } else if (act === "toggle-spotify-page") {
     localStorage.setItem(SHOW_SPOTIFY_KEY, String(!spotifyPageVisible()));
     if (!spotifyPageVisible()) stopMediaService("spotify");

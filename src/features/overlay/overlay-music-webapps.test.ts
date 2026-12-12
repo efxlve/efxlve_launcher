@@ -57,6 +57,17 @@ describe("overlay Twitch / Kick / Apple Music quick-launch", () => {
     expect(loadStreamRecents("twitch").map((item) => item.label)).toEqual(["shroud"]);
   });
 
+  it("does not rewrite the same head entry on every media poll", () => {
+    rememberStreamRecent("twitch", "https://www.twitch.tv/elraenn");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    rememberStreamRecent("twitch", "https://www.twitch.tv/elraenn");
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+
+    rememberStreamRecent("twitch", "https://www.twitch.tv/shroud");
+    expect(loadStreamRecents("twitch").map((item) => item.label)).toEqual(["shroud", "elraenn"]);
+  });
+
   it("launches channels directly into PiP or the embedded web app", async () => {
     document.body.innerHTML =
       '<input id="ov-webapp-channel-input" data-service="kick" value="xqc" />';

@@ -30,9 +30,9 @@ import {
   SHOW_X_KEY,
   SHOW_YOUTUBE_KEY,
   SHOW_YTMUSIC_KEY,
-  MEDIA_ORDER_KEY,
 } from "./constants";
 import type { WebAppId } from "./apps";
+import { loadCustomWebApps } from "./custom-web-apps";
 import type { View } from "./types";
 
 /** Player sources, in the default tab order. */
@@ -74,25 +74,6 @@ export function webAppPageVisible(app: WebAppId): boolean {
   return localStorage.getItem(WEB_APP_VISIBILITY_KEYS[app]) !== "false";
 }
 
-/** The user's source order, with missing or unknown entries repaired. */
-export function mediaOrder(): MediaSource[] {
-  const fallback = [...MEDIA_SOURCES];
-  try {
-    const raw = localStorage.getItem(MEDIA_ORDER_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return fallback;
-    const valid = parsed.filter(
-      (entry): entry is MediaSource =>
-        typeof entry === "string" && (MEDIA_SOURCES as readonly string[]).includes(entry),
-    );
-    const unique = [...new Set(valid)];
-    return [...unique, ...fallback.filter((source) => !unique.includes(source))];
-  } catch {
-    return fallback;
-  }
-}
-
 export function spotifyPageVisible(): boolean {
   return localStorage.getItem(SHOW_SPOTIFY_KEY) !== "false";
 }
@@ -112,14 +93,22 @@ export function mediaPageVisible(source: MediaSource): boolean {
   return youtubePageVisible();
 }
 
-/** At least one media app is on. */
+/** At least one media or embedded web app is on. */
 export function anyMediaPageVisible(): boolean {
-  return spotifyPageVisible() || youtubeMusicPageVisible() || youtubePageVisible();
+  return (
+    spotifyPageVisible() ||
+    youtubeMusicPageVisible() ||
+    youtubePageVisible() ||
+    Object.values(WEB_APP_VISIBILITY_KEYS).some(
+      (key) => localStorage.getItem(key) !== "false",
+    ) ||
+    loadCustomWebApps().length > 0
+  );
 }
 
-/** Enabled services in the user's order. */
+/** Enabled services in the fixed tab order. */
 export function visibleMediaSources(): MediaSource[] {
-  return mediaOrder().filter(mediaPageVisible);
+  return MEDIA_SOURCES.filter(mediaPageVisible);
 }
 
 /** The in-game overlay is on unless the user switched it off. */

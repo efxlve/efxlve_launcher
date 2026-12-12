@@ -264,7 +264,13 @@ export function rememberStreamRecent(
   }
   const label = (customLabel || labelFromStreamUrl(service, clean)).trim();
   if (!label) return;
-  const existing = loadStreamRecents(service).filter(
+  const previous = loadStreamRecents(service);
+  // The media poll calls this every second while a stream plays. Writing the
+  // same head entry again would hit localStorage (and fire storage events)
+  // for no visible change.
+  const head = previous[0];
+  if (head && head.url.toLowerCase() === clean.toLowerCase() && head.label === label) return;
+  const existing = previous.filter(
     (item) => item.url.toLowerCase() !== clean.toLowerCase(),
   );
   saveStreamRecents(service, [{ label, url: clean }, ...existing]);
