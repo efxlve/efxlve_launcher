@@ -12,7 +12,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isWebAppId } from "../../core/apps";
+import { isAnyWebAppId } from "../../core/apps";
 import {
   BOOKMARKS_STORAGE_KEY,
   DEFAULT_BOOKMARKS,
@@ -129,14 +129,17 @@ import {
   openYtRowPip,
   overlayMediaControl,
   paintMediaProgress,
+  playAppleMusicQueueIndex,
   playTrack,
   playYtMedia,
   refreshLibrary,
   refreshMedia,
+  refreshWebAppBrowse,
   refreshYtLibrary,
   removeStreamRecent,
   renderMusicTab,
   resetMusicSession,
+  scrollOverlaySourceBar,
   seekMediaFromPointer,
   seekSystemFromPointer,
   selectPlaylist,
@@ -1164,10 +1167,14 @@ function wireEvents(): void {
         source === "spotify" ||
         source === "ytmusic" ||
         source === "youtube" ||
-        isWebAppId(source)
+        isAnyWebAppId(source)
       ) {
         setOverlaySourceChoice(source);
       }
+    } else if (action === "ov-source-scroll-left") {
+      scrollOverlaySourceBar(-1);
+    } else if (action === "ov-source-scroll-right") {
+      scrollOverlaySourceBar(1);
     } else if (action === "yt-section") {
       const section = target.closest<HTMLElement>("[data-ov]")?.dataset.section;
       if (section) selectYtSection(section);
@@ -1192,9 +1199,15 @@ function wireEvents(): void {
       const btn = target.closest<HTMLElement>("[data-ov]");
       const service = btn?.dataset.service;
       const url = btn?.dataset.url;
-      if (isWebAppId(service) && url) {
+      if (isAnyWebAppId(service) && url) {
         void launchWebAppTarget(service, url, action !== "webapp-recent-play");
       }
+    } else if (action === "webapp-browse-refresh") {
+      const service = target.closest<HTMLElement>("[data-ov]")?.dataset.service;
+      if (isAnyWebAppId(service)) refreshWebAppBrowse(service);
+    } else if (action === "webapp-am-queue") {
+      const idx = Number(target.closest<HTMLElement>("[data-ov]")?.dataset.index ?? "-1");
+      if (Number.isFinite(idx) && idx >= 0) void playAppleMusicQueueIndex(idx);
     } else if (action === "webapp-recent-del") {
       const btn = target.closest<HTMLElement>("[data-ov]");
       const service = btn?.dataset.service;

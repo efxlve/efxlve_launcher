@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "В звонке",
   "settings.appIdleDiscardTitle": "Автовыгрузка неактивных приложений",
   "settings.appIdleDiscardDesc": "Автоматически освобождает память скрытых беззвучных вкладок после простоя.",
-  "settings.appIdleMinutes": "{count} мин"
+  "settings.appIdleMinutes": "{count} мин",
+  "overlay.liveChannels": "Каналы в эфире",
+  "overlay.upNext": "Далее",
+  "presence.apps": "Просматривает Приложения",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "Использует {app}"
 }

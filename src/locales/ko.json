@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "통화 중",
   "settings.appIdleDiscardTitle": "유휴 앱 자동 언로드",
   "settings.appIdleDiscardDesc": "숨겨진 무음 앱 탭이 일정 시간 유휴 상태이면 자동으로 메모리를 해제합니다.",
-  "settings.appIdleMinutes": "{count}분"
+  "settings.appIdleMinutes": "{count}분",
+  "overlay.liveChannels": "라이브 채널",
+  "overlay.upNext": "다음 재생",
+  "presence.apps": "앱 탐색 중",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "{app} 사용 중"
 }

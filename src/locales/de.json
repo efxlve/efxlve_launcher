@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "Im Anruf",
   "settings.appIdleDiscardTitle": "Inaktive Apps automatisch entladen",
   "settings.appIdleDiscardDesc": "Gibt den Arbeitsspeicher versteckter, stummer App-Tabs nach Inaktivität frei.",
-  "settings.appIdleMinutes": "{count} Min."
+  "settings.appIdleMinutes": "{count} Min.",
+  "overlay.liveChannels": "Live-Kanäle",
+  "overlay.upNext": "Als Nächstes",
+  "presence.apps": "Stöbert in Apps",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "Nutzt {app}"
 }

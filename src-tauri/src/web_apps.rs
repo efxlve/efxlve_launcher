@@ -189,6 +189,33 @@ impl CustomEntry {
 }
 
 static CUSTOM_APPS: Mutex<Option<HashMap<String, CustomEntry>>> = Mutex::new(None);
+static BROWSE_SEQ: AtomicU64 = AtomicU64::new(1);
+static BROWSE_PENDING: Mutex<Option<HashMap<u64, tokio::sync::oneshot::Sender<Value>>>> =
+    Mutex::new(None);
+
+fn resolve_browse_reply(target: &url::Url) {
+    let mut id: Option<u64> = None;
+    let mut data: Option<String> = None;
+    for (k, v) in target.query_pairs() {
+        if k == "id" {
+            id = v.parse::<u64>().ok();
+        } else if k == "data" {
+            data = Some(v.into_owned());
+        }
+    }
+    let Some(req_id) = id else {
+        return;
+    };
+    let parsed = data
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .filter(Value::is_array)
+        .unwrap_or_else(|| json!([]));
+    if let Ok(mut guard) = BROWSE_PENDING.lock() {
+        if let Some(tx) = guard.as_mut().and_then(|map| map.remove(&req_id)) {
+            let _ = tx.send(parsed);
+        }
+    }
+}
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -429,6 +456,10 @@ async fn create_app(
                     "notif-overlay-act",
                     json!({ "act": "overlay-close" }),
                 );
+                return false;
+            }
+            if target.path() == "/webapp-browse" {
+                resolve_browse_reply(&target);
                 return false;
             }
             if let Some((act, id)) = crate::notif_overlay::notif_act_from_url(&target) {
@@ -999,12 +1030,21 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
     };
     if !matches!(
         action.as_str(),
-        "play" | "pause" | "playpause" | "next" | "previous" | "seek" | "volume" | "mute" | "rate"
+        "play"
+            | "pause"
+            | "playpause"
+            | "next"
+            | "previous"
+            | "seek"
+            | "volume"
+            | "mute"
+            | "rate"
+            | "queueindex"
     ) {
         return;
     }
     let id = service.id();
-    if crate::youtube_pip::owns_service(&app, &id) {
+    if action != "queueindex" && crate::youtube_pip::owns_service(&app, &id) {
         let mapped = if action == "volume" {
             value.map(|v| (v * 100.0).clamp(0.0, 100.0))
         } else {
@@ -1038,6 +1078,48 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
     let _ = view.eval(&format!(
         "window.__efxlveWebAppMediaControl && window.__efxlveWebAppMediaControl({action}, {value})"
     ));
+}
+
+/// Reads live sidebar channels (Twitch / Kick) or the MusicKit Up Next queue
+/// (Apple Music) from an already-open embedded web app tab without any API key.
+#[tauri::command]
+pub async fn web_app_browse_items(app: AppHandle, service: String) -> Result<Value, String> {
+    let service = ServiceTarget::resolve(&service)?;
+    let Some(view) = web_app_target(&app, &service) else {
+        return Ok(json!([]));
+    };
+    if service.state().suspended.load(Ordering::SeqCst) {
+        return Ok(json!([]));
+    }
+    let req_id = BROWSE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let (tx, rx) = tokio::sync::oneshot::channel::<Value>();
+    if let Ok(mut guard) = BROWSE_PENDING.lock() {
+        guard.get_or_insert_with(HashMap::new).insert(req_id, tx);
+    }
+    if view
+        .eval(&format!(
+            "window.__efxlveWebAppBrowse && window.__efxlveWebAppBrowse({req_id})"
+        ))
+        .is_err()
+    {
+        if let Ok(mut guard) = BROWSE_PENDING.lock() {
+            if let Some(map) = guard.as_mut() {
+                map.remove(&req_id);
+            }
+        }
+        return Ok(json!([]));
+    }
+    match tokio::time::timeout(std::time::Duration::from_millis(1400), rx).await {
+        Ok(Ok(items)) => Ok(items),
+        _ => {
+            if let Ok(mut guard) = BROWSE_PENDING.lock() {
+                if let Some(map) = guard.as_mut() {
+                    map.remove(&req_id);
+                }
+            }
+            Ok(json!([]))
+        }
+    }
 }
 
 /// Brings the launcher forward on a web app page (the overlay's Open Player).

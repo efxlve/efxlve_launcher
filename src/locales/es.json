@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "En llamada",
   "settings.appIdleDiscardTitle": "Descargar apps inactivas automáticamente",
   "settings.appIdleDiscardDesc": "Libera memoria automáticamente de pestañas ocultas y sin sonido tras inactividad.",
-  "settings.appIdleMinutes": "{count} min"
+  "settings.appIdleMinutes": "{count} min",
+  "overlay.liveChannels": "Canales en directo",
+  "overlay.upNext": "A continuación",
+  "presence.apps": "Explorando Apps",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "Usando {app}"
 }

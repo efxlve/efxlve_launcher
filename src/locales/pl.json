@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "W rozmowie",
   "settings.appIdleDiscardTitle": "Automatyczne zwalnianie bezczynnych aplikacji",
   "settings.appIdleDiscardDesc": "Automatycznie zwalnia pamięć ukrytych, cichych kart po okresie bezczynności.",
-  "settings.appIdleMinutes": "{count} min"
+  "settings.appIdleMinutes": "{count} min",
+  "overlay.liveChannels": "Kanały na żywo",
+  "overlay.upNext": "Następne",
+  "presence.apps": "Przegląda Aplikacje",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "Korzysta z {app}"
 }

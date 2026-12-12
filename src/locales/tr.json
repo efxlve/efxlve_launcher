@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "Aramada",
   "settings.appIdleDiscardTitle": "Boştaki uygulamaları otomatik kapat",
   "settings.appIdleDiscardDesc": "Gizli ve sessiz uygulama sekmelerini belirli bir süre sonra otomatik kapatarak bellek boşaltır.",
-  "settings.appIdleMinutes": "{count} dk"
+  "settings.appIdleMinutes": "{count} dk",
+  "overlay.liveChannels": "Canlı kanallar",
+  "overlay.upNext": "Sıradaki",
+  "presence.apps": "Uygulamalara göz atıyor",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "{app} kullanıyor"
 }

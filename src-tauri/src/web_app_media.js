@@ -444,6 +444,11 @@
           case "mute":
             mk.mute = !mk.mute;
             break;
+          case "queueindex":
+            if (Number.isFinite(number) && typeof mk.changeToMediaAtIndex === "function") {
+              void mk.changeToMediaAtIndex(Math.max(0, Math.floor(number)));
+            }
+            break;
           default:
             break;
         }
@@ -510,6 +515,105 @@
         break;
     }
     window.setTimeout(() => publish(true), 150);
+  };
+
+  /** Reads live followed channels (Twitch/Kick) or Up Next queue (Apple Music). */
+  const collectBrowseItems = () => {
+    const out = [];
+    if (isApple) {
+      const mk = musicKit();
+      const items = mk && mk.queue && Array.isArray(mk.queue.items) ? mk.queue.items : [];
+      const pos = mk && mk.queue && Number.isFinite(mk.queue.position) ? mk.queue.position : -1;
+      const start = Math.max(0, pos > 0 ? pos : 0);
+      for (let i = start; i < items.length && out.length < 15; i += 1) {
+        const it = items[i];
+        const a = it && it.attributes;
+        if (!a || !a.name) continue;
+        out.push({
+          kind: "track",
+          index: i,
+          title: String(a.name).slice(0, 90),
+          subtitle: String(a.artistName || a.albumName || "").slice(0, 70),
+          art: formatAppleArt(a.artwork && a.artwork.url),
+          active: i === pos,
+        });
+      }
+      return out;
+    }
+
+    if (isTwitch) {
+      const seen = new Set();
+      const cards = document.querySelectorAll('[data-a-target="side-nav-card"]');
+      for (const card of cards) {
+        if (out.length >= 12) break;
+        const link = card.matches("a[href]") ? card : card.querySelector("a[href]");
+        const href = link && link.getAttribute("href");
+        if (!href) continue;
+        const seg = href.replace(/^\/+/, "").split(/[/?#]/)[0] || "";
+        if (!seg || NON_CHANNEL_ROUTES.has(seg.toLowerCase()) || seen.has(seg.toLowerCase())) continue;
+        const liveStatus = card.querySelector('[data-a-target="side-nav-live-status"]');
+        const liveText = liveStatus && liveStatus.textContent ? liveStatus.textContent.trim() : "";
+        if (!liveText || /offline|çevrimdışı/i.test(liveText)) continue;
+        seen.add(seg.toLowerCase());
+        const nameEl = card.querySelector('[data-a-target="side-nav-title"]');
+        const gameEl = card.querySelector('[data-a-target="side-nav-game-title"]');
+        const img = card.querySelector("img");
+        out.push({
+          kind: "channel",
+          title: String((nameEl && nameEl.textContent) || seg).trim().slice(0, 60),
+          subtitle: String((gameEl && gameEl.textContent) || "").trim().slice(0, 60),
+          viewers: liveText.slice(0, 24),
+          url: `https://www.twitch.tv/${encodeURIComponent(seg)}`,
+          art: safeArt(img && (img.currentSrc || img.src)),
+        });
+      }
+      return out;
+    }
+
+    if (isKick) {
+      const seen = new Set();
+      const links = document.querySelectorAll('aside a[href^="/"], nav a[href^="/"]');
+      for (const link of links) {
+        if (out.length >= 12) break;
+        const href = link.getAttribute("href") || "";
+        const seg = href.replace(/^\/+/, "").split(/[/?#]/)[0] || "";
+        if (!seg || seg.length < 2 || NON_CHANNEL_ROUTES.has(seg.toLowerCase()) || seen.has(seg.toLowerCase())) {
+          continue;
+        }
+        const img = link.querySelector("img");
+        if (!img) continue;
+        const rawText = String(link.textContent || "").trim();
+        const viewerMatch = rawText.match(/(\d[\d.,]*[KkMm]?)\s*$/);
+        if (!viewerMatch) continue;
+        seen.add(seg.toLowerCase());
+        const title = rawText.slice(0, viewerMatch.index).trim() || seg;
+        out.push({
+          kind: "channel",
+          title: title.slice(0, 60),
+          subtitle: "",
+          viewers: viewerMatch[1].slice(0, 20),
+          url: `https://kick.com/${encodeURIComponent(seg)}`,
+          art: safeArt(img.currentSrc || img.src),
+        });
+      }
+      return out;
+    }
+
+    return out;
+  };
+
+  window.__efxlveWebAppBrowse = (reqId) => {
+    let payload = "[]";
+    try {
+      const items = collectBrowseItems();
+      payload = JSON.stringify(items);
+      if (payload.length > 14000) payload = JSON.stringify(items.slice(0, 6));
+    } catch {
+      payload = "[]";
+    }
+    try {
+      location.href = `https://efxlve.local/webapp-browse?id=${encodeURIComponent(String(reqId))}&data=${encodeURIComponent(payload)}`;
+    } catch {}
   };
 
   window.__efxlveWebAppMediaControl = control;

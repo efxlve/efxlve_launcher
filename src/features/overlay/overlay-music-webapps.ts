@@ -1,12 +1,15 @@
 /**
- * Overlay quick-launch & recent-channel pane for Twitch, Kick and Apple Music.
+ * Overlay quick-launch, live-channel, Apple Music Up Next queue & recent-channel
+ * pane for Twitch, Kick, Apple Music and Custom Web Apps.
  *
  * One-way dependency: configured by `overlay-music.ts`; never imports
- * `overlay-music.ts`. Lets a player in a game open any Twitch/Kick channel or
- * stream URL straight into corner PiP without leaving the game.
+ * `overlay-music.ts`. Lets a player in a game open any Twitch/Kick channel,
+ * live followed stream, Apple Music queue track or custom web app straight into
+ * corner PiP without leaving the game.
  */
 
-import type { WebAppId } from "../../core/apps";
+import { isWebAppId, type AnyWebAppId, type WebAppId } from "../../core/apps";
+import { customWebAppById, isCustomWebAppId } from "../../core/custom-web-apps";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
 import {
@@ -16,11 +19,18 @@ import {
   savedWebAppUrl,
 } from "../../core/web-app-urls";
 import { t } from "../../i18n";
-import { webAppNavigate, youtubePipOpenUrl } from "../music/media-client";
+import {
+  webAppBrowseItems,
+  webAppMediaControl,
+  webAppNavigate,
+  youtubePipOpenUrl,
+  type WebAppBrowseItem,
+} from "../music/media-client";
 import { sourceIcon, sourceLabel } from "./overlay-music-helpers";
 
 const RECENTS_KEY = "efxlve_overlay_stream_recents_v1";
 const MAX_RECENTS = 8;
+const BROWSE_TTL_MS = 15_000;
 
 const DEFAULT_HOME: Record<WebAppId, string> = {
   applemusic: "https://music.apple.com/",
@@ -62,6 +72,14 @@ let deps: WebAppPaneDeps | null = null;
 let draftInput = "";
 let draftService: WebAppId | null = null;
 
+interface BrowseCacheEntry {
+  items: WebAppBrowseItem[];
+  fetchedAt: number;
+  loading: boolean;
+}
+
+const browseCache = new Map<string, BrowseCacheEntry>();
+
 export function configureWebAppPane(next: WebAppPaneDeps): void {
   deps = next;
 }
@@ -78,6 +96,53 @@ export function setWebAppChannelDraft(service: WebAppId, value: string): void {
 export function resetWebAppPaneState(): void {
   draftInput = "";
   draftService = null;
+  browseCache.clear();
+}
+
+function defaultHomeFor(service: AnyWebAppId): string {
+  if (isWebAppId(service)) return DEFAULT_HOME[service];
+  return customWebAppById(service)?.url ?? "";
+}
+
+/** Fetches live channels (Twitch/Kick) or MusicKit Up Next queue (Apple Music). */
+export async function ensureWebAppBrowse(
+  service: AnyWebAppId,
+  force = false,
+): Promise<void> {
+  if (!isWebAppId(service)) return;
+  const cached = browseCache.get(service);
+  if (cached?.loading) return;
+  if (!force && cached && Date.now() - cached.fetchedAt < BROWSE_TTL_MS) return;
+  browseCache.set(service, {
+    items: cached?.items ?? [],
+    fetchedAt: cached?.fetchedAt ?? 0,
+    loading: true,
+  });
+  const items = await webAppBrowseItems(service).catch(() => []);
+  const clean = Array.isArray(items) ? items : [];
+  const prevRaw = JSON.stringify(cached?.items ?? []);
+  const nextRaw = JSON.stringify(clean);
+  browseCache.set(service, {
+    items: clean,
+    fetchedAt: Date.now(),
+    loading: false,
+  });
+  if (force || prevRaw !== nextRaw) {
+    deps?.renderMusicTab();
+  }
+}
+
+export function refreshWebAppBrowse(service: AnyWebAppId): void {
+  void ensureWebAppBrowse(service, true);
+}
+
+export async function playAppleMusicQueueIndex(index: number): Promise<void> {
+  if (!Number.isFinite(index) || index < 0) return;
+  await webAppMediaControl("applemusic", "queueindex", Math.floor(index)).catch(() => undefined);
+  window.setTimeout(() => {
+    void deps?.refreshMedia();
+    void ensureWebAppBrowse("applemusic", true);
+  }, 500);
 }
 
 /**
@@ -189,12 +254,12 @@ export function removeStreamRecent(service: "twitch" | "kick", url: string): voi
 }
 
 export async function launchWebAppTarget(
-  service: WebAppId,
+  service: AnyWebAppId,
   rawUrl: string,
   inPip: boolean,
 ): Promise<void> {
-  const url = cleanWebAppUrl(rawUrl) || DEFAULT_HOME[service];
-  if (!isRestorableWebAppUrl(service, url)) return;
+  const url = cleanWebAppUrl(rawUrl) || defaultHomeFor(service);
+  if (!url || !isRestorableWebAppUrl(service, url)) return;
   rememberWebAppUrl(service, url);
   if (service === "twitch" || service === "kick") {
     rememberStreamRecent(service, url);
@@ -221,23 +286,22 @@ export async function submitWebAppChannel(
   deps?.renderMusicTab();
 }
 
-/** Renders the interactive Twitch / Kick / Apple Music pane inside the overlay. */
-export function webAppPaneHtml(service: WebAppId, currentUrl = ""): string {
+/** Renders the interactive Twitch / Kick / Apple Music / Custom Web App pane inside the overlay. */
+export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
+  const home = defaultHomeFor(service);
   const lastUrl = cleanWebAppUrl(currentUrl) || savedWebAppUrl(service) || "";
   const iconName = sourceIcon(service);
   const label = sourceLabel(service);
 
-  if (service === "applemusic") {
-    const pipTarget = lastUrl || DEFAULT_HOME.applemusic;
+  if (isCustomWebAppId(service)) {
+    const pipTarget = lastUrl || home;
     return `<div class="ov-sp-library ov-webapp-pane">
       <div class="ov-empty-block">
         <div class="ov-empty-icon">${icon(iconName, 28)}</div>
         <div class="ov-empty-title">${esc(label)}</div>
         <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
         <div class="ov-webapp-pane-actions">
-          <button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="applemusic" data-url="${esc(pipTarget)}">
-            ${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span>
-          </button>
+          ${pipTarget ? `<button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="${esc(service)}" data-url="${esc(pipTarget)}">${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span></button>` : ""}
           <button type="button" class="btn ghost small" data-ov="sp-open">
             ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
           </button>
@@ -246,7 +310,83 @@ export function webAppPaneHtml(service: WebAppId, currentUrl = ""): string {
     </div>`;
   }
 
+  if (service === "applemusic") {
+    const pipTarget = lastUrl || DEFAULT_HOME.applemusic;
+    const queue = (browseCache.get("applemusic")?.items ?? []).filter((it) => it.kind === "track");
+    const queueHtml = queue.length
+      ? `<div class="ov-sp-panes">
+          <div class="ov-sp-pane">
+            <div class="ov-webapp-section-head">
+              <span>${esc(t("overlay.upNext"))}</span>
+              <button type="button" class="icon-btn small" data-ov="webapp-browse-refresh" data-service="applemusic" title="${esc(t("webapp.reload"))}">${icon("refresh", 11)}</button>
+            </div>
+            ${queue
+              .map(
+                (track) => `<button type="button" class="ov-sp-row ov-am-queue-row${track.active ? " is-active" : ""}" data-ov="webapp-am-queue" data-index="${track.index ?? 0}">
+                  ${track.art ? `<img class="ov-sp-row-art" src="${esc(track.art)}" alt="" />` : `<span class="ov-sp-row-art ov-sp-row-art-empty">${icon("applemusic", 14)}</span>`}
+                  <span class="ov-sp-row-meta">
+                    <span class="ov-sp-row-name">${esc(track.title)}</span>
+                    <span class="ov-sp-row-sub">${esc(track.subtitle || label)}</span>
+                  </span>
+                  ${track.active ? `<span class="ov-am-queue-dot" aria-hidden="true"></span>` : ""}
+                </button>`,
+              )
+              .join("")}
+          </div>
+        </div>
+        <div class="ov-webapp-footer">
+          <button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="applemusic" data-url="${esc(pipTarget)}">
+            ${icon("monitor", 12)} <span>${esc(t("music.pip"))}</span>
+          </button>
+          <button type="button" class="btn ghost small" data-ov="sp-open">
+            ${icon("external", 12)} <span>${esc(t("overlay.openPlayer"))}</span>
+          </button>
+        </div>`
+      : `<div class="ov-empty-block">
+          <div class="ov-empty-icon">${icon(iconName, 28)}</div>
+          <div class="ov-empty-title">${esc(label)}</div>
+          <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
+          <div class="ov-webapp-pane-actions">
+            <button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="applemusic" data-url="${esc(pipTarget)}">
+              ${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span>
+            </button>
+            <button type="button" class="btn ghost small" data-ov="sp-open">
+              ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
+            </button>
+          </div>
+        </div>`;
+    return `<div class="ov-sp-library ov-webapp-pane">${queueHtml}</div>`;
+  }
+
   const draft = draftService === service ? draftInput : "";
+  const liveChannels = (browseCache.get(service)?.items ?? []).filter(
+    (item) => item.kind === "channel" && item.url,
+  );
+  const liveHtml = liveChannels.length
+    ? `<div class="ov-webapp-recents ov-webapp-live-list">
+        <div class="ov-webapp-section-head">
+          <span>${esc(t("overlay.liveChannels"))}</span>
+          <button type="button" class="icon-btn small" data-ov="webapp-browse-refresh" data-service="${service}" title="${esc(t("webapp.reload"))}">${icon("refresh", 11)}</button>
+        </div>
+        ${liveChannels
+          .map(
+            (ch) => `<div class="ov-sp-row ov-webapp-recent-row">
+              <button type="button" class="ov-webapp-recent-main" data-ov="webapp-recent-pip" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(ch.subtitle || ch.title)}">
+                ${ch.art ? `<img class="ov-sp-row-art" src="${esc(ch.art)}" alt="" />` : `<span class="ov-sp-row-art ov-sp-row-art-empty">${icon(iconName, 14)}</span>`}
+                <span class="ov-sp-row-meta">
+                  <span class="ov-sp-row-name">${esc(ch.title)}</span>
+                  <span class="ov-sp-row-sub">${esc(ch.subtitle || label)}</span>
+                </span>
+                ${ch.viewers ? `<span class="ov-webapp-viewers tabular-nums"><span class="ov-webapp-live-dot"></span>${esc(ch.viewers)}</span>` : ""}
+              </button>
+              <button type="button" class="icon-btn small ov-sp-row-pip" data-ov="webapp-recent-pip" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(t("music.pip"))}">${icon("monitor", 12)}</button>
+              <button type="button" class="icon-btn small" data-ov="webapp-recent-play" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(t("music.playPause"))}">${icon("play", 12)}</button>
+            </div>`,
+          )
+          .join("")}
+      </div>`
+    : "";
+
   const recents = loadStreamRecents(service);
   const recentsHtml = recents.length
     ? `<div class="ov-webapp-recents">
@@ -268,11 +408,13 @@ export function webAppPaneHtml(service: WebAppId, currentUrl = ""): string {
           )
           .join("")}
       </div>`
-    : `<div class="ov-empty-block ov-webapp-empty">
-        <div class="ov-empty-icon">${icon(iconName, 24)}</div>
-        <div class="ov-empty-title">${esc(label)}</div>
-        <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
-      </div>`;
+    : !liveHtml
+      ? `<div class="ov-empty-block ov-webapp-empty">
+          <div class="ov-empty-icon">${icon(iconName, 24)}</div>
+          <div class="ov-empty-title">${esc(label)}</div>
+          <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
+        </div>`
+      : "";
 
   const resumeBtn = lastUrl && lastUrl !== DEFAULT_HOME[service]
     ? `<button type="button" class="btn ghost small" data-ov="webapp-open-pip" data-service="${service}" data-url="${esc(lastUrl)}">
@@ -303,6 +445,7 @@ export function webAppPaneHtml(service: WebAppId, currentUrl = ""): string {
     </div>
     <div class="ov-sp-panes">
       <div class="ov-sp-pane">
+        ${liveHtml}
         ${recentsHtml}
       </div>
     </div>

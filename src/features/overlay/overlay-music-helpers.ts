@@ -4,13 +4,13 @@
  * Leaf module: zero mutable state, never imports another overlay-music file.
  */
 
-import type { WebAppId } from "../../core/apps";
+import { appFor, appLabel, type AnyWebAppId } from "../../core/apps";
 import type { IconName } from "../../core/icons";
 import type { MediaSource } from "../../core/page-visibility";
 import { t } from "../../i18n";
 
 /** Every source the overlay media card can show. */
-export type OverlaySource = MediaSource | WebAppId;
+export type OverlaySource = MediaSource | AnyWebAppId;
 
 export function sourceLabel(source: OverlaySource): string {
   if (source === "spotify") return t("overlay.tabSpotify");
@@ -18,7 +18,9 @@ export function sourceLabel(source: OverlaySource): string {
   if (source === "youtube") return t("music.youtube");
   if (source === "applemusic") return t("apps.appleMusic");
   if (source === "twitch") return t("apps.twitch");
-  return t("apps.kick");
+  if (source === "kick") return t("apps.kick");
+  const custom = appFor(source);
+  return custom ? appLabel(custom) : source;
 }
 
 export function sourceIcon(source: OverlaySource): IconName {
@@ -27,7 +29,8 @@ export function sourceIcon(source: OverlaySource): IconName {
   if (source === "youtube") return "youtube";
   if (source === "applemusic") return "applemusic";
   if (source === "twitch") return "twitch";
-  return "kick";
+  if (source === "kick") return "kick";
+  return appFor(source)?.icon ?? "globe";
 }
 
 /** Shimmering rows while a library pane loads. */

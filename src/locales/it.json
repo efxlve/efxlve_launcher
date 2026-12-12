@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "In chiamata",
   "settings.appIdleDiscardTitle": "Scarica automaticamente le app inattive",
   "settings.appIdleDiscardDesc": "Libera automaticamente la memoria delle schede nascoste e silenziose dopo inattività.",
-  "settings.appIdleMinutes": "{count} min"
+  "settings.appIdleMinutes": "{count} min",
+  "overlay.liveChannels": "Canali live",
+  "overlay.upNext": "In coda",
+  "presence.apps": "Esplora le App",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "Usa {app}"
 }

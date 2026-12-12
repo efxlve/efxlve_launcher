@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "通話中",
   "settings.appIdleDiscardTitle": "アイドル状態のアプリを自動解放",
   "settings.appIdleDiscardDesc": "一定時間操作がない非表示・無音のアプリタブを閉じてメモリを解放します。",
-  "settings.appIdleMinutes": "{count} 分"
+  "settings.appIdleMinutes": "{count} 分",
+  "overlay.liveChannels": "ライブチャンネル",
+  "overlay.upNext": "次に再生",
+  "presence.apps": "アプリを閲覧中",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "{app} を使用中"
 }

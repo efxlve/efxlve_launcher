@@ -5,12 +5,13 @@
  * top bar offers.
  */
 
-export type CouchPage = "library" | "downloads" | "store" | "profile" | "settings";
+export type CouchPage = "library" | "downloads" | "apps" | "store" | "profile" | "settings";
 
 export const COUCH_PAGES: readonly CouchPage[] = [
   "store",
   "library",
   "downloads",
+  "apps",
   "profile",
   "settings",
 ];

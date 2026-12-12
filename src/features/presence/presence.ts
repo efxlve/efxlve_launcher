@@ -8,7 +8,7 @@
  */
 
 import { achSummaryOf } from "../../core/game-view";
-import { appFor, appLabel, type AnyWebAppId } from "../../core/apps";
+import { appFor, appForView, appLabel, type AnyWebAppId } from "../../core/apps";
 import { summaryOf, totalLibraryGamesCount } from "../../core/selectors";
 import { S } from "../../core/state";
 import { epicGetSettings, epicPresenceClear, epicPresenceConfigure, epicPresenceUpdate } from "../../epic";
@@ -198,6 +198,20 @@ function presenceContext(): {
   }
   if (S.view === "profile") {
     return { details: t("presence.profile"), state: t("presence.profileState"), image: LAUNCHER_ICON, hover: "Efxlve Launcher", small: "", start: 0 };
+  }
+  if (S.view === "apps") {
+    return { details: t("presence.apps"), state: t("presence.appsState"), image: LAUNCHER_ICON, hover: "Efxlve Launcher", small: "", start: 0 };
+  }
+  const activeApp = appForView(S.view);
+  if (activeApp) {
+    return {
+      details: t("presence.usingApp", { app: appLabel(activeApp) }),
+      state: t("presence.appsState"),
+      image: LAUNCHER_ICON,
+      hover: appLabel(activeApp),
+      small: "",
+      start: 0,
+    };
   }
 
   if (S.currentModalAppName) {

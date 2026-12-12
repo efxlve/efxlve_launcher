@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "En appel",
   "settings.appIdleDiscardTitle": "Décharger automatiquement les apps inactives",
   "settings.appIdleDiscardDesc": "Libère automatiquement la mémoire des onglets masqués et silencieux après inactivité.",
-  "settings.appIdleMinutes": "{count} min"
+  "settings.appIdleMinutes": "{count} min",
+  "overlay.liveChannels": "Chaînes en direct",
+  "overlay.upNext": "À suivre",
+  "presence.apps": "Parcourt les Apps",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "Utilise {app}"
 }

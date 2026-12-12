@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { COUCH_PAGES, stepCouchPage } from "./couch-pages";
 
 describe("stepCouchPage", () => {
-  it("walks the five pages in both directions", () => {
+  it("walks the six pages including apps in both directions", () => {
     expect(stepCouchPage("store", 1)).toBe("library");
     expect(stepCouchPage("library", 1)).toBe("downloads");
+    expect(stepCouchPage("downloads", 1)).toBe("apps");
+    expect(stepCouchPage("apps", 1)).toBe("profile");
     expect(stepCouchPage("settings", 1)).toBe("store");
     expect(stepCouchPage("store", -1)).toBe("settings");
+    expect(stepCouchPage("apps", -1)).toBe("downloads");
     expect(stepCouchPage("library", -1)).toBe("store");
   });
 

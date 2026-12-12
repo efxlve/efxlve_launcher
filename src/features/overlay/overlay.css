@@ -3164,12 +3164,106 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 /* The source pills sit above the player; scroll them on a narrow widget. */
 .ov-sp-source-bar {
   margin-bottom: 8px;
+  gap: 4px;
 }
 
 .ov-sp-source-bar .ov-sp-tabs {
+  flex: 1;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+.ov-sp-scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--ease), color var(--ease), opacity var(--ease);
+}
+
+.ov-sp-scroll-btn[hidden] {
+  display: none;
+}
+
+.ov-sp-scroll-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.ov-sp-scroll-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ov-webapp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+
+.ov-webapp-live-list {
+  margin-bottom: 10px;
+}
+
+.ov-webapp-viewers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ov-webapp-live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.ov-am-queue-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ov-am-queue-row.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ov-am-queue-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--ok, #22c55e);
+  flex: none;
 }
 
 .ov-sp-source-bar .ov-sp-tabs::-webkit-scrollbar {

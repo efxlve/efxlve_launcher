@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "In call",
   "settings.appIdleDiscardTitle": "Auto-unload idle apps",
   "settings.appIdleDiscardDesc": "Automatically free memory for hidden, silent app tabs after inactivity.",
-  "settings.appIdleMinutes": "{count} min"
+  "settings.appIdleMinutes": "{count} min",
+  "overlay.liveChannels": "Live channels",
+  "overlay.upNext": "Up next",
+  "presence.apps": "Browsing Apps",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "Using {app}"
 }

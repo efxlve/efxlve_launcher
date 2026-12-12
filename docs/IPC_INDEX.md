@@ -637,6 +637,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `upscalers_scan_game` | `upscalersScanGame({ ... })` | `src-tauri/src/upscalers/mod.rs` |
 | `upscalers_swap` | `upscalersSwap({ ... })` | `src-tauri/src/upscalers/mod.rs` |
 | `web_app_back` | `webAppBack({ ... })` | `src-tauri/src/web_apps.rs` |
+| `web_app_browse_items` | `webAppBrowseItems({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_current_url` | `webAppCurrentUrl({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_destroy` | `webAppDestroy({ ... })` | `src-tauri/src/web_apps.rs` |
 | `web_app_destroy_all` | `webAppDestroyAll({ ... })` | `src-tauri/src/web_apps.rs` |

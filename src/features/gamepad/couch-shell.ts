@@ -9,7 +9,7 @@
  */
 
 import { icon, type IconName } from "../../core/icons";
-import { appForView, availableApps } from "../../core/apps";
+import { appForView, appLabel, availableApps } from "../../core/apps";
 import { S } from "../../core/state";
 import { getActiveAppIconUrl } from "../../core/app-icon";
 import { downloadBadgeCounts } from "../../core/download-badge";
@@ -79,6 +79,8 @@ function pageTitle(): string {
     screenshots: "ss.title",
     tips: "tips.title",
   };
+  const viewApp = appForView(S.view);
+  if (viewApp) return appLabel(viewApp);
   return t(key[S.view] ?? "nav.library");
 }
 
@@ -354,7 +356,7 @@ function menuPages(): string {
   for (const app of availableApps()) {
     items.push(
       menuItem({
-        label: t(app.labelKey),
+        label: appLabel(app),
         iconName: app.icon,
         view: app.view,
         gpKey: `app:${app.id}`,

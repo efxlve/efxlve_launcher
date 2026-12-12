@@ -4937,5 +4937,10 @@
   "apps.statusInCall": "في مكالمة",
   "settings.appIdleDiscardTitle": "تفريغ التطبيقات الخاملة تلقائيًا",
   "settings.appIdleDiscardDesc": "تحرير ذاكرة علامات تبويب التطبيقات المخفية والصامتة تلقائيًا بعد فترة خمول.",
-  "settings.appIdleMinutes": "{count} د"
+  "settings.appIdleMinutes": "{count} د",
+  "overlay.liveChannels": "القنوات المباشرة",
+  "overlay.upNext": "التالي",
+  "presence.apps": "يتصفح التطبيقات",
+  "presence.appsState": "Efxlve Launcher",
+  "presence.usingApp": "يستخدم {app}"
 }

@@ -40,7 +40,22 @@ export type WebAppMediaAction =
   | "seek"
   | "volume"
   | "mute"
-  | "rate";
+  | "rate"
+  | "queueindex";
+
+export interface WebAppBrowseItem {
+  kind: "channel" | "track";
+  index?: number;
+  title: string;
+  subtitle?: string;
+  viewers?: string;
+  url?: string;
+  art?: string;
+  active?: boolean;
+}
+
+export const webAppBrowseItems = (service: AnyWebAppId) =>
+  invoke<WebAppBrowseItem[]>("web_app_browse_items", { service });
 
 export const webAppMediaSnapshot = () =>
   invoke<WebAppMediaState[]>("web_app_media_snapshot");
