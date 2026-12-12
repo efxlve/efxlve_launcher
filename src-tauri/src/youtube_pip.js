@@ -795,10 +795,30 @@
     }
   `;
 
+  const rootAlphaCss = `
+    html:root, html:root body {
+      background: transparent !important;
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+    html:root {
+      isolation: isolate !important;
+      opacity: var(--efxlve-pip-alpha, 1) !important;
+      transition: opacity 120ms ease !important;
+    }
+    html:root::before {
+      content: "" !important;
+      position: fixed !important;
+      inset: 0 !important;
+      background: #000 !important;
+      z-index: -1 !important;
+      pointer-events: none !important;
+    }
+  `;
+
   const youtubeCss = `
     html, body {
       overflow: hidden !important;
-      background: #000 !important;
       margin: 0 !important;
       padding: 0 !important;
       width: 100vw !important;
@@ -888,7 +908,6 @@
     html[data-efxlve-pip-has-stage="1"],
     html[data-efxlve-pip-has-stage="1"] body {
       overflow: hidden !important;
-      background: #000 !important;
       margin: 0 !important;
       padding: 0 !important;
       width: 100vw !important;
@@ -955,15 +974,14 @@
       margin: 0 !important;
       padding-top: 28px !important;
       box-sizing: border-box !important;
-      background: #000 !important;
     }
   `;
 
   const cssForService = (svc) => {
-    if (svc === "youtube" || svc === "ytmusic") return youtubeCss + barCss;
-    if (svc === "twitch" || svc === "kick") return streamCss + barCss;
-    if (svc === "applemusic") return appleMusicCss + barCss;
-    return barCss;
+    if (svc === "youtube" || svc === "ytmusic") return youtubeCss + rootAlphaCss + barCss;
+    if (svc === "twitch" || svc === "kick") return streamCss + rootAlphaCss + barCss;
+    if (svc === "applemusic") return appleMusicCss + rootAlphaCss + barCss;
+    return rootAlphaCss + barCss;
   };
 
   const style = document.createElement("style");
@@ -1060,7 +1078,22 @@
     return btn;
   };
 
+  const applyOpacityStyle = () => {
+    const root = document.documentElement;
+    if (!root) return;
+    const alpha = String(opacityPercent / 100);
+    root.style.setProperty("--efxlve-pip-alpha", alpha);
+    root.style.setProperty("background", "transparent", "important");
+    root.style.setProperty("background-color", "transparent", "important");
+    root.style.setProperty("opacity", alpha, "important");
+    if (document.body) {
+      document.body.style.setProperty("background", "transparent", "important");
+      document.body.style.setProperty("background-color", "transparent", "important");
+    }
+  };
+
   const paintStatusBadges = () => {
+    applyOpacityStyle();
     const hint = document.getElementById("efxlve-pip-hint");
     const lockBtn = document.querySelector('#efxlve-pip-bar [data-pip="click-through"]');
     const opBtn = document.querySelector('#efxlve-pip-bar [data-pip="opacity"]');
@@ -1090,10 +1123,12 @@
   window.__efxlvePipOpacity = (pct) => {
     const n = Number(pct);
     opacityPercent = Number.isFinite(n) ? Math.max(30, Math.min(100, Math.round(n))) : 100;
+    applyOpacityStyle();
     paintStatusBadges();
   };
 
   const ensureStyle = () => {
+    applyOpacityStyle();
     const host = document.head || document.documentElement;
     if (!host) return;
     const expected = cssForService(detectService());
@@ -1174,6 +1209,10 @@
             positionMs: String(currentPositionMs()),
           });
           return;
+        }
+        if (act === "opacity") {
+          opacityPercent = opacityPercent === 100 ? 80 : opacityPercent === 80 ? 55 : 100;
+          paintStatusBadges();
         }
         fake("pip-" + act, {});
       },

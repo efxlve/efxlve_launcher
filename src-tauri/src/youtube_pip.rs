@@ -32,15 +32,18 @@ static WINDOW_GEN: AtomicU64 = AtomicU64::new(0);
 /// 0 top-right, 1 bottom-right, 2 bottom-left, 3 top-left.
 static PIP_CORNER: AtomicUsize = AtomicUsize::new(0);
 static PIP_CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
-/// Window opacity byte (255 = 100%, 204 = 80%, 140 = 55%).
-static PIP_ALPHA: AtomicU8 = AtomicU8::new(255);
+/// Window opacity percentage (`100`, `80`, `55`), applied inside WebView2 via
+/// CSS over a DWM per-pixel transparent window. Never use Win32
+/// `SetLayeredWindowAttributes(..., LWA_ALPHA)` on a WebView2 host: GDI layered
+/// alpha blanks WebView2's DirectComposition surface into a solid black box.
+static PIP_OPACITY_PERCENT: AtomicU8 = AtomicU8::new(100);
 static PIP_SAVED_SIZE: Mutex<Option<(f64, f64)>> = Mutex::new(None);
 static CURRENT_SERVICE: Mutex<String> = Mutex::new(String::new());
 static CURRENT_VIDEO: Mutex<String> = Mutex::new(String::new());
 static CURRENT_URL: Mutex<String> = Mutex::new(String::new());
 static CURRENT_TITLE: Mutex<String> = Mutex::new(String::new());
 
-const OPACITY_STEPS: [u8; 3] = [255, 204, 140];
+const OPACITY_STEPS: [u8; 3] = [100, 80, 55];
 
 #[cfg(windows)]
 static PIP_OLD_PROC: AtomicIsize = AtomicIsize::new(0);
@@ -58,10 +61,6 @@ const WS_EX_NOACTIVATE: isize = 0x0800_0000;
 const WM_NCHITTEST: u32 = 0x0084;
 #[cfg(windows)]
 const HTTRANSPARENT: isize = -1;
-#[cfg(windows)]
-const LWA_ALPHA: u32 = 0x0000_0002;
-#[cfg(windows)]
-const SWP_FRAMECHANGED_NOACTIVATE: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
 
 #[cfg(windows)]
 #[link(name = "user32")]
@@ -69,7 +68,6 @@ extern "system" {
     fn ShowWindow(hwnd: *mut core::ffi::c_void, cmd: i32) -> i32;
     fn GetWindowLongPtrW(hwnd: isize, index: i32) -> isize;
     fn SetWindowLongPtrW(hwnd: isize, index: i32, value: isize) -> isize;
-    fn SetLayeredWindowAttributes(hwnd: isize, key: u32, alpha: u8, flags: u32) -> i32;
     fn CallWindowProcW(prev: isize, hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn DefWindowProcW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn EnumChildWindows(
@@ -100,8 +98,12 @@ fn is_supported_service(service: &str) -> bool {
     is_youtube_service(service) || is_web_app_service(service)
 }
 
-fn alpha_to_percent(alpha: u8) -> u8 {
-    ((alpha as u16 * 100 + 127) / 255).clamp(30, 100) as u8
+fn next_opacity_percent(current: u8) -> u8 {
+    let idx = OPACITY_STEPS
+        .iter()
+        .position(|step| *step == current)
+        .unwrap_or(0);
+    OPACITY_STEPS[(idx + 1) % OPACITY_STEPS.len()]
 }
 
 /// Fast lock-free check used by the hotkey loop.
@@ -430,7 +432,7 @@ pub fn youtube_pip_state(app: AppHandle) -> serde_json::Value {
         "title": title,
         "url": url,
         "clickThrough": PIP_CLICK_THROUGH.load(Ordering::Relaxed),
-        "opacityPercent": alpha_to_percent(PIP_ALPHA.load(Ordering::Relaxed)),
+        "opacityPercent": PIP_OPACITY_PERCENT.load(Ordering::Relaxed),
     })
 }
 
@@ -448,54 +450,43 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
     let Some(window) = app.get_window(WINDOW_LABEL) else {
         return false;
     };
-    let alpha = PIP_ALPHA.load(Ordering::Relaxed);
     #[cfg(windows)]
     if let Ok(hwnd) = window.hwnd() {
         unsafe {
-            apply_pip_window_styles_hwnd(hwnd.0 as isize, on, alpha);
+            apply_pip_click_through_hwnd(hwnd.0 as isize, on);
         }
     }
     #[cfg(not(windows))]
-    let _ = (&window, alpha);
+    let _ = &window;
     PIP_CLICK_THROUGH.store(on, Ordering::Relaxed);
     sync_bar_badges(app);
     true
 }
 
 fn cycle_opacity(app: &AppHandle) -> u8 {
-    let current = PIP_ALPHA.load(Ordering::Relaxed);
-    let idx = OPACITY_STEPS
-        .iter()
-        .position(|step| *step == current)
-        .unwrap_or(0);
-    let next = OPACITY_STEPS[(idx + 1) % OPACITY_STEPS.len()];
-    PIP_ALPHA.store(next, Ordering::Relaxed);
+    let current = PIP_OPACITY_PERCENT.load(Ordering::Relaxed);
+    let next = next_opacity_percent(current);
+    PIP_OPACITY_PERCENT.store(next, Ordering::Relaxed);
     if IS_OPEN.load(Ordering::Relaxed) {
-        if let Some(window) = app.get_window(WINDOW_LABEL) {
-            let click_through = PIP_CLICK_THROUGH.load(Ordering::Relaxed);
-            #[cfg(windows)]
-            if let Ok(hwnd) = window.hwnd() {
-                unsafe {
-                    apply_pip_window_styles_hwnd(hwnd.0 as isize, click_through, next);
-                }
-            }
-            #[cfg(not(windows))]
-            let _ = (&window, click_through);
-        }
         sync_bar_badges(app);
     }
-    alpha_to_percent(next)
+    next
 }
 
 fn sync_bar_badges(app: &AppHandle) {
     let click_through = PIP_CLICK_THROUGH.load(Ordering::Relaxed);
-    let pct = alpha_to_percent(PIP_ALPHA.load(Ordering::Relaxed));
-    if let Some(view) = app.get_webview(WINDOW_LABEL) {
-        let _ = view.eval(&format!(
-            "window.__efxlvePipClickThrough && window.__efxlvePipClickThrough({click_through});\
-             window.__efxlvePipOpacity && window.__efxlvePipOpacity({pct});"
-        ));
-    }
+    let pct = PIP_OPACITY_PERCENT.load(Ordering::Relaxed);
+    let handle = app.clone();
+    // Run asynchronously so calling from a cancelled `on_navigation` callback
+    // never re-enters WebView2 while NavigationStarting is unwinding.
+    tauri::async_runtime::spawn(async move {
+        if let Some(view) = handle.get_webview(WINDOW_LABEL) {
+            let _ = view.eval(&format!(
+                "window.__efxlvePipClickThrough && window.__efxlvePipClickThrough({click_through});\
+                 window.__efxlvePipOpacity && window.__efxlvePipOpacity({pct});"
+            ));
+        }
+    });
 }
 
 /// Re-asserts PiP topmost placement on the active game monitor when a game
@@ -554,7 +545,7 @@ pub fn close_window(app: &AppHandle) {
         #[cfg(windows)]
         if let Ok(raw) = window.hwnd() {
             unsafe {
-                apply_pip_window_styles_hwnd(raw.0 as isize, false, 255);
+                apply_pip_click_through_hwnd(raw.0 as isize, false);
             }
         }
     }
@@ -724,24 +715,54 @@ async fn open_pip_target(
         .min_inner_size(280.0, 186.0)
         .position(x, y)
         .decorations(false)
+        .transparent(true)
+        .shadow(false)
         .resizable(true)
         .always_on_top(true)
         .skip_taskbar(true)
-        .background_color(tauri::webview::Color(0, 0, 0, 255))
+        .visible(false)
         .initialization_script(PIP_SCRIPT)
         .on_navigation(move |target| handle_pip_navigation(&nav_app, target))
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build()
         .map_err(|error| error.to_string())?;
 
-    let alpha = PIP_ALPHA.load(Ordering::Relaxed);
-    if alpha < 255 {
-        #[cfg(windows)]
-        if let Ok(hwnd) = window.hwnd() {
-            unsafe {
-                apply_pip_window_styles_hwnd(hwnd.0 as isize, false, alpha);
-            }
+    // Set WS_EX_LAYERED once while still hidden (same proven recipe as
+    // `overlay::ghost::prepare`): cross-process click-through requires it and
+    // DWM per-pixel alpha stays intact as long as we never remove it or call
+    // `SetLayeredWindowAttributes`.
+    #[cfg(windows)]
+    prepare_pip_window(&window);
+
+    let game_active = active_game_hwnd() != 0;
+    #[cfg(windows)]
+    if let Ok(raw) = window.hwnd() {
+        let flags = if game_active {
+            0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
+        } else {
+            0x0001 | 0x0002 | 0x0040
+        };
+        unsafe {
+            ShowWindow(raw.0 as *mut core::ffi::c_void, if game_active { 4 } else { 5 });
+            SetWindowPos(
+                raw.0 as *mut core::ffi::c_void,
+                -1isize as *mut core::ffi::c_void, // HWND_TOPMOST
+                0,
+                0,
+                0,
+                0,
+                flags,
+            );
         }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window.show();
+    }
+    let _ = window.set_always_on_top(true);
+    if !game_active {
+        let _ = window.show();
+        let _ = window.set_focus();
     }
 
     // Keep state accurate if the window is closed externally (e.g. Alt+F4).
@@ -1137,10 +1158,18 @@ fn cycle_corner(app: &AppHandle) -> bool {
 }
 
 /// Initialization scripts can beat a site's SPA boot; re-run the small
-/// idempotent mount hook after the first paint and restore active badges.
+/// idempotent mount hook after the first paint and restore active badges /
+/// CSS opacity right after each page load.
 fn schedule_script(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        for delay in [1_200u64, 2_500, 6_000] {
+        for delay in [150u64, 450] {
+            tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+            if !IS_OPEN.load(Ordering::Relaxed) {
+                return;
+            }
+            sync_bar_badges(&app);
+        }
+        for delay in [750u64, 1_300, 3_500] {
             tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
             if !IS_OPEN.load(Ordering::Relaxed) {
                 return;
@@ -1474,33 +1503,32 @@ fn corner_position(
 }
 
 #[cfg(windows)]
-unsafe fn apply_pip_window_styles_hwnd(hwnd: isize, click_through: bool, alpha: u8) {
+fn prepare_pip_window(win: &tauri::WebviewWindow) {
+    let Ok(hwnd) = win.hwnd() else {
+        return;
+    };
+    let hwnd = hwnd.0 as isize;
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        let need_layered = click_through || alpha < 255;
-        let mut next = ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED);
-        if need_layered {
-            next |= WS_EX_LAYERED;
+        if ex & WS_EX_LAYERED == 0 {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
         }
-        if click_through {
-            next |= WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
-        }
+    }
+}
+
+#[cfg(windows)]
+unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let next = if click_through {
+            ex | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE
+        } else {
+            // Keep WS_EX_LAYERED set: removing it from a visible transparent
+            // window can drop DWM per-pixel alpha.
+            (ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) | WS_EX_LAYERED
+        };
         if next != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
-        }
-        if need_layered {
-            SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
-        }
-        if next != ex {
-            SetWindowPos(
-                hwnd as *mut core::ffi::c_void,
-                core::ptr::null_mut(),
-                0,
-                0,
-                0,
-                0,
-                SWP_FRAMECHANGED_NOACTIVATE,
-            );
         }
         if click_through {
             let proc = pip_click_proc as *const () as isize;
@@ -1510,13 +1538,16 @@ unsafe fn apply_pip_window_styles_hwnd(hwnd: isize, click_through: bool, alpha: 
             }
             EnumChildWindows(hwnd, Some(mark_pip_child), 0);
         } else {
+            let had_flags = ex & (WS_EX_TRANSPARENT | WS_EX_NOACTIVATE) != 0;
             let old = PIP_OLD_PROC.swap(0, Ordering::Relaxed);
             if old != 0
                 && GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == pip_click_proc as *const () as isize
             {
                 SetWindowLongPtrW(hwnd, GWLP_WNDPROC, old);
             }
-            EnumChildWindows(hwnd, Some(unmark_pip_child), 0);
+            if had_flags || old != 0 {
+                EnumChildWindows(hwnd, Some(unmark_pip_child), 0);
+            }
         }
     }
 }
@@ -1556,9 +1587,9 @@ unsafe extern "system" fn unmark_pip_child(hwnd: isize, _param: isize) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        alpha_to_percent, build_pip_url, build_service_pip_url, corner_position,
-        detect_player_video_change, infer_service_from_url, parse_pip_return,
-        parse_pip_return_query, PIP_SCRIPT,
+        build_pip_url, build_service_pip_url, corner_position, detect_player_video_change,
+        infer_service_from_url, next_opacity_percent, parse_pip_return, parse_pip_return_query,
+        PIP_SCRIPT,
     };
 
     #[test]
@@ -1698,9 +1729,10 @@ mod tests {
         assert_eq!(hint.service.as_deref(), Some("twitch"));
         assert_eq!(hint.url.as_deref(), Some("https://www.twitch.tv/elraenn"));
         assert_eq!(hint.position_ms, Some(42_900));
-        assert_eq!(alpha_to_percent(255), 100);
-        assert_eq!(alpha_to_percent(204), 80);
-        assert_eq!(alpha_to_percent(140), 55);
+        assert_eq!(next_opacity_percent(100), 80);
+        assert_eq!(next_opacity_percent(80), 55);
+        assert_eq!(next_opacity_percent(55), 100);
+        assert_eq!(next_opacity_percent(42), 80);
     }
 
     #[test]
@@ -1720,6 +1752,8 @@ mod tests {
         assert!(PIP_SCRIPT.contains(".html5-video-container"));
         assert!(PIP_SCRIPT.contains("data-efxlve-pip-stage"));
         assert!(PIP_SCRIPT.contains("__efxlvePipControl"));
+        assert!(PIP_SCRIPT.contains("--efxlve-pip-alpha"));
+        assert!(PIP_SCRIPT.contains("background: transparent !important"));
         assert!(PIP_SCRIPT.contains("top: 0 !important"));
         assert!(PIP_SCRIPT.contains("left: 0 !important"));
     }
