@@ -9,7 +9,7 @@
 import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
 import { closeModal, dlBadge } from "./dom";
-import { appForView } from "./apps";
+import { appAvailable, appForView } from "./apps";
 import { updateSidebarGames } from "./sidebar-games";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
 import { totalLibraryGamesCount } from "./selectors";
@@ -126,19 +126,47 @@ export function clearDiscordUnread(): void {
 /** The sidebar badge and the in-call dot, plus the taskbar overlay icon. */
 function paintDiscordBadge(): void {
   const badge = document.getElementById("dc-badge");
+  const appsBadge = document.getElementById("apps-nav-badge");
+  const unreadText = discordUnread > 99 ? "99+" : String(discordUnread);
   if (badge) {
-    badge.textContent = discordUnread > 99 ? "99+" : String(discordUnread);
+    badge.textContent = unreadText;
     badge.classList.toggle("hidden", discordUnread === 0);
     if (discordUnread > 0) badge.title = String(discordUnread);
     else badge.removeAttribute("title");
   }
+  if (appsBadge) {
+    // Only show Discord unread count on the Apps nav item when Discord isn't
+    // already pinned on the sidebar strip.
+    const showOnApps = !badge && discordUnread > 0;
+    appsBadge.textContent = unreadText;
+    appsBadge.classList.toggle("hidden", !showOnApps);
+    if (showOnApps) appsBadge.title = String(discordUnread);
+    else appsBadge.removeAttribute("title");
+  }
   const call = document.getElementById("dc-call");
+  const appsCall = document.getElementById("apps-nav-call");
   if (call) {
     if (!call.firstElementChild) call.innerHTML = icon("headphones", 16);
     call.classList.toggle("hidden", !discordInCall());
     call.title = t("overlay.discordVoiceTitle");
   }
+  if (appsCall) {
+    const showCallOnApps = !call && discordInCall();
+    if (!appsCall.firstElementChild) appsCall.innerHTML = icon("headphones", 15);
+    appsCall.classList.toggle("hidden", !showCallOnApps);
+    appsCall.title = t("overlay.discordVoiceTitle");
+  }
+  const cardBadge = document.getElementById("apps-card-dc-badge");
+  if (cardBadge) {
+    cardBadge.textContent = unreadText;
+    cardBadge.hidden = discordUnread === 0;
+  }
   void invoke("app_set_taskbar_badge", { count: discordUnread }).catch(() => undefined);
+}
+
+/** Exposes current Discord unread/call flags for live Apps Hub cards. */
+export function getDiscordBadgeState(): { unread: number; inCall: boolean } {
+  return { unread: discordUnread, inCall: discordInCall() };
 }
 
 // The pinned strip is rebuilt when a pin or an app's visibility changes; the
@@ -425,7 +453,10 @@ function applyNavHistory(item: NavHistoryItem): void {
       openEpicModal(item.appName, false);
     } else {
       closeAllModals();
-      if (item.view === "store") {
+      // Never reopen an app disabled in Settings through Back/Forward history.
+      const targetApp = appForView(item.view);
+      const targetView = targetApp && !appAvailable(targetApp) ? "apps" : item.view;
+      if (targetView === "store") {
         void openStoreUrl(S.lastStoreUrl, S.storeMode);
       } else {
         if (item.collectionId !== undefined) {
@@ -434,25 +465,25 @@ function applyNavHistory(item: NavHistoryItem): void {
         if (item.filter !== undefined) {
           S.epicFilter = item.filter;
         }
-        if (item.view === "settings") {
+        if (targetView === "settings") {
           S.settingsSection = item.settingsSection || "account";
         } else if (item.settingsSection !== undefined && item.settingsSection !== null) {
           S.settingsSection = item.settingsSection;
         }
-        setView(item.view);
-        if (item.view === "notes") {
+        setView(targetView);
+        if (targetView === "notes") {
           // The notes loader paints the finished page; an immediate render
           // would only show its loading state for one frame.
           void loadNotesView();
         } else {
           render();
-          if (item.view === "settings") {
+          if (targetView === "settings") {
             void loadSettingsView();
-          } else if (item.view === "screenshots") {
+          } else if (targetView === "screenshots") {
             // The render above already painted this page; the loader only has
             // to start the scan when no cached listing was restored.
             loadScreenshotsPage(false, false);
-          } else if (item.view === "downloads") {
+          } else if (targetView === "downloads") {
             void epicGetQueue().then((q) => {
               S.dlQueueStatus = q;
               render();

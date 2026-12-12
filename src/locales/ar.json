@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "تطبيق YouTube",
   "settings.showYoutubeDesc": "إظهار YouTube في التطبيقات وفي تراكب اللعبة.",
   "settings.showAppleMusicTitle": "تطبيق Apple Music",
-  "settings.showAppleMusicDesc": "إظهار Apple Music في التطبيقات وفي الشريط الجانبي.",
+  "settings.showAppleMusicDesc": "إظهار Apple Music في التطبيقات وواجهة اللعبة.",
   "settings.showTwitchTitle": "تطبيق Twitch",
-  "settings.showTwitchDesc": "إظهار Twitch في التطبيقات وفي الشريط الجانبي.",
+  "settings.showTwitchDesc": "إظهار Twitch في التطبيقات وواجهة اللعبة.",
   "settings.showKickTitle": "تطبيق Kick",
-  "settings.showKickDesc": "إظهار Kick في التطبيقات وفي الشريط الجانبي.",
+  "settings.showKickDesc": "إظهار Kick في التطبيقات وواجهة اللعبة.",
   "settings.showMiniPlayerTitle": "مشغل مصغر",
   "settings.showMiniPlayerDesc": "اعرض مشغل الشريط الجانبي أثناء تشغيل الموسيقى أو الفيديو.",
   "settings.showDiscordTitle": "تطبيق Discord",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "اسم القناة أو رابط البث",
   "overlay.watchInPip": "مشاهدة في صورة داخل صورة",
   "overlay.recentChannels": "القنوات الأخيرة",
-  "overlay.pipOpacity": "تبديل شفافية صورة داخل صورة"
+  "overlay.pipOpacity": "تبديل شفافية صورة داخل صورة",
+  "music.pipNoVideo": "افتح فيديو أو بثاً مباشراً أولاً لبدء وضع صورة داخل صورة.",
+  "pip.blockedAntiCheat": "تم حظر وضع صورة داخل صورة أثناء تشغيل لعبة محمية بنظام مكافحة الغش.",
+  "overlay.pipAutoFollow": "متابعة مقاطع الفيديو/البث الجديدة تلقائياً في PiP"
 }

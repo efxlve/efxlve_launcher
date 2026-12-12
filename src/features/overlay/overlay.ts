@@ -1121,6 +1121,8 @@ function wireEvents(): void {
       void controlOverlayPip("opacity");
     } else if (action === "pip-click-through") {
       void controlOverlayPip("click-through");
+    } else if (action === "pip-auto-follow") {
+      void controlOverlayPip("auto-follow");
     } else if (action === "pip-return") {
       void controlOverlayPip("return");
     } else if (action === "pip-close") {

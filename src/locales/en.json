@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTube app",
   "settings.showYoutubeDesc": "Show YouTube in Apps and the in-game overlay.",
   "settings.showAppleMusicTitle": "Apple Music app",
-  "settings.showAppleMusicDesc": "Show Apple Music in Apps and the sidebar.",
+  "settings.showAppleMusicDesc": "Show Apple Music in Apps and the in-game overlay.",
   "settings.showTwitchTitle": "Twitch app",
-  "settings.showTwitchDesc": "Show Twitch in Apps and the sidebar.",
+  "settings.showTwitchDesc": "Show Twitch in Apps and the in-game overlay.",
   "settings.showKickTitle": "Kick app",
-  "settings.showKickDesc": "Show Kick in Apps and the sidebar.",
+  "settings.showKickDesc": "Show Kick in Apps and the in-game overlay.",
   "settings.showMiniPlayerTitle": "Mini player",
   "settings.showMiniPlayerDesc": "Show the sidebar player while music or video plays.",
   "settings.showDiscordTitle": "Discord app",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "Channel name or stream URL",
   "overlay.watchInPip": "Watch in PiP",
   "overlay.recentChannels": "Recent channels",
-  "overlay.pipOpacity": "Cycle PiP opacity"
+  "overlay.pipOpacity": "Cycle PiP opacity",
+  "music.pipNoVideo": "Open a video or live stream first to start Picture-in-Picture.",
+  "pip.blockedAntiCheat": "Picture-in-Picture is blocked while an anti-cheat protected game is running.",
+  "overlay.pipAutoFollow": "Auto-follow new videos/streams in PiP"
 }

@@ -8,6 +8,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { WebAppId } from "../../core/apps";
+import { localizeMessage, t } from "../../i18n";
 
 export type MediaService = "ytmusic" | "youtube";
 export type PipService = MediaService | WebAppId;
@@ -106,6 +107,7 @@ export const mediaPlayerShow = (
   y: number,
   width: number,
   height: number,
+  url?: string | null,
 ) =>
   invoke<void>("youtube_player_show", {
     service,
@@ -113,7 +115,15 @@ export const mediaPlayerShow = (
     y,
     width,
     height,
+    url: url ?? null,
   });
+
+/** Returns the current clean YouTube / YT Music page URL (for Open in Browser / restore). */
+export const mediaCurrentUrl = (service: MediaService) =>
+  invoke<string | null>("youtube_current_url", { service });
+
+/** Returns the current clean Spotify web page URL (for Open in Browser). */
+export const spotifyCurrentUrl = () => invoke<string | null>("spotify_current_url");
 
 /** Parks a playing page off-screen or suspends an idle one. */
 export const mediaPlayerHide = (service: MediaService) =>
@@ -230,6 +240,19 @@ export interface PipState {
   url: string;
   clickThrough: boolean;
   opacityPercent: number;
+  autoFollow?: boolean;
+  canClickThrough?: boolean;
+}
+
+/** Turns backend PiP error codes into localized, player-facing messages. */
+export function localizePipError(error: unknown): string {
+  const raw = String(error ?? "").replace(/^Error:\s*/i, "").trim();
+  if (!raw) return t("music.pipNoVideo");
+  if (raw.startsWith("@t:")) return localizeMessage(raw);
+  if (raw === "no_media_video" || raw === "bad_video" || raw === "bad_url") {
+    return t("music.pipNoVideo");
+  }
+  return localizeMessage(raw);
 }
 
 /** Opens the small always-on-top YouTube / YouTube Music player at a second. */
@@ -262,6 +285,9 @@ export const youtubePipCurrent = (service: PipService) =>
 
 export const youtubePipClose = () => invoke<void>("youtube_pip_close");
 
+export const youtubePipCloseService = (service: string) =>
+  invoke<void>("youtube_pip_close_service", { service });
+
 export const youtubePipReturn = () => invoke<void>("youtube_pip_return");
 
 export const youtubePipCycleCorner = () => invoke<boolean>("youtube_pip_cycle_corner");
@@ -270,5 +296,8 @@ export const youtubePipCycleOpacity = () => invoke<number>("youtube_pip_cycle_op
 
 export const youtubePipSetClickThrough = (enabled: boolean) =>
   invoke<boolean>("youtube_pip_set_click_through", { enabled });
+
+export const youtubePipSetAutoFollow = (enabled: boolean) =>
+  invoke<boolean>("youtube_pip_set_auto_follow", { enabled });
 
 export const youtubePipState = () => invoke<PipState>("youtube_pip_state");

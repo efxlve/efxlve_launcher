@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTube 应用",
   "settings.showYoutubeDesc": "在应用和游戏内覆盖层中显示 YouTube。",
   "settings.showAppleMusicTitle": "Apple Music 应用",
-  "settings.showAppleMusicDesc": "在应用和侧边栏中显示 Apple Music。",
+  "settings.showAppleMusicDesc": "在应用和游戏内浮层中显示 Apple Music。",
   "settings.showTwitchTitle": "Twitch 应用",
-  "settings.showTwitchDesc": "在应用和侧边栏中显示 Twitch。",
+  "settings.showTwitchDesc": "在应用和游戏内浮层中显示 Twitch。",
   "settings.showKickTitle": "Kick 应用",
-  "settings.showKickDesc": "在应用和侧边栏中显示 Kick。",
+  "settings.showKickDesc": "在应用和游戏内浮层中显示 Kick。",
   "settings.showMiniPlayerTitle": "迷你播放器",
   "settings.showMiniPlayerDesc": "播放音乐或视频时显示侧边栏播放器。",
   "settings.showDiscordTitle": "Discord 应用",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "频道名称或直播链接",
   "overlay.watchInPip": "在画中画中观看",
   "overlay.recentChannels": "最近频道",
-  "overlay.pipOpacity": "切换画中画透明度"
+  "overlay.pipOpacity": "切换画中画透明度",
+  "music.pipNoVideo": "请先打开一个视频或直播，再启动画中画。",
+  "pip.blockedAntiCheat": "运行受反作弊保护的游戏时，画中画功能会被禁用。",
+  "overlay.pipAutoFollow": "在画中画中自动跟随新视频/直播"
 }

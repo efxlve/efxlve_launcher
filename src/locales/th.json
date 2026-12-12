@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "แอป YouTube",
   "settings.showYoutubeDesc": "แสดง YouTube ในแอปและโอเวอร์เลย์ในเกม",
   "settings.showAppleMusicTitle": "แอป Apple Music",
-  "settings.showAppleMusicDesc": "แสดง Apple Music ในแอปและแถบด้านข้าง",
+  "settings.showAppleMusicDesc": "แสดง Apple Music ในแอปและโอเวอร์เลย์ในเกม",
   "settings.showTwitchTitle": "แอป Twitch",
-  "settings.showTwitchDesc": "แสดง Twitch ในแอปและแถบด้านข้าง",
+  "settings.showTwitchDesc": "แสดง Twitch ในแอปและโอเวอร์เลย์ในเกม",
   "settings.showKickTitle": "แอป Kick",
-  "settings.showKickDesc": "แสดง Kick ในแอปและแถบด้านข้าง",
+  "settings.showKickDesc": "แสดง Kick ในแอปและโอเวอร์เลย์ในเกม",
   "settings.showMiniPlayerTitle": "มินิเพลเยอร์",
   "settings.showMiniPlayerDesc": "แสดงเครื่องเล่นแถบด้านข้างขณะเล่นเพลงหรือวิดีโอ",
   "settings.showDiscordTitle": "แอป Discord",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "ชื่อช่องหรือลิงก์สตรีม",
   "overlay.watchInPip": "ดูใน PiP",
   "overlay.recentChannels": "ช่องล่าสุด",
-  "overlay.pipOpacity": "สลับความโปร่งใส PiP"
+  "overlay.pipOpacity": "สลับความโปร่งใส PiP",
+  "music.pipNoVideo": "เปิดวิดีโอหรือไลฟ์สตรีมก่อนเพื่อเริ่มโหมดภาพซ้อนภาพ",
+  "pip.blockedAntiCheat": "โหมดภาพซ้อนภาพถูกบล็อกขณะเล่นเกมที่มีระบบป้องกันการโกง",
+  "overlay.pipAutoFollow": "ติดตามวิดีโอ/สตรีมใหม่ใน PiP อัตโนมัติ"
 }

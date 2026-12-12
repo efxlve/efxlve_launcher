@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTube uygulaması",
   "settings.showYoutubeDesc": "YouTube'u Uygulamalar'da ve oyun içi arayüzde göster.",
   "settings.showAppleMusicTitle": "Apple Music uygulaması",
-  "settings.showAppleMusicDesc": "Apple Music'i Uygulamalar'da ve kenar çubuğunda göster.",
+  "settings.showAppleMusicDesc": "Apple Music'i Uygulamalar'da ve oyun içi arayüzde göster.",
   "settings.showTwitchTitle": "Twitch uygulaması",
-  "settings.showTwitchDesc": "Twitch'i Uygulamalar'da ve kenar çubuğunda göster.",
+  "settings.showTwitchDesc": "Twitch'i Uygulamalar'da ve oyun içi arayüzde göster.",
   "settings.showKickTitle": "Kick uygulaması",
-  "settings.showKickDesc": "Kick'i Uygulamalar'da ve kenar çubuğunda göster.",
+  "settings.showKickDesc": "Kick'i Uygulamalar'da ve oyun içi arayüzde göster.",
   "settings.showMiniPlayerTitle": "Mini oynatıcı",
   "settings.showMiniPlayerDesc": "Müzik veya video çalarken kenar çubuğu oynatıcısını göster.",
   "settings.showDiscordTitle": "Discord uygulaması",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "Kanal adı veya yayın bağlantısı",
   "overlay.watchInPip": "PiP ile izle",
   "overlay.recentChannels": "Son kanallar",
-  "overlay.pipOpacity": "PiP saydamlığını değiştir"
+  "overlay.pipOpacity": "PiP saydamlığını değiştir",
+  "music.pipNoVideo": "Picture-in-Picture başlatmak için önce bir video veya canlı yayın aç.",
+  "pip.blockedAntiCheat": "Anti-cheat korumalı bir oyun çalışırken Picture-in-Picture engellenir.",
+  "overlay.pipAutoFollow": "PiP'te yeni video/yayınları otomatik takip et"
 }

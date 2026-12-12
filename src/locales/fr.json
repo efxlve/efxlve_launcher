@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "Application YouTube",
   "settings.showYoutubeDesc": "Afficher YouTube dans Applications et dans l'overlay en jeu.",
   "settings.showAppleMusicTitle": "Application Apple Music",
-  "settings.showAppleMusicDesc": "Afficher Apple Music dans Applications et dans la barre latérale.",
+  "settings.showAppleMusicDesc": "Afficher Apple Music dans Applications et dans l'overlay en jeu.",
   "settings.showTwitchTitle": "Application Twitch",
-  "settings.showTwitchDesc": "Afficher Twitch dans Applications et dans la barre latérale.",
+  "settings.showTwitchDesc": "Afficher Twitch dans Applications et dans l'overlay en jeu.",
   "settings.showKickTitle": "Application Kick",
-  "settings.showKickDesc": "Afficher Kick dans Applications et dans la barre latérale.",
+  "settings.showKickDesc": "Afficher Kick dans Applications et dans l'overlay en jeu.",
   "settings.showMiniPlayerTitle": "Mini-lecteur",
   "settings.showMiniPlayerDesc": "Affiche le lecteur latéral pendant la lecture de musique ou de vidéo.",
   "settings.showDiscordTitle": "Application Discord",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "Nom de la chaîne ou URL du stream",
   "overlay.watchInPip": "Regarder en PiP",
   "overlay.recentChannels": "Chaînes récentes",
-  "overlay.pipOpacity": "Changer l’opacité du PiP"
+  "overlay.pipOpacity": "Changer l’opacité du PiP",
+  "music.pipNoVideo": "Ouvre d'abord une vidéo ou un direct pour lancer l'image dans l'image.",
+  "pip.blockedAntiCheat": "L'image dans l'image est bloquée pendant qu'un jeu protégé par anti-triche est actif.",
+  "overlay.pipAutoFollow": "Suivre automatiquement les nouvelles vidéos/streams en PiP"
 }

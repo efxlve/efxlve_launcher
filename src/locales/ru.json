@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "Приложение YouTube",
   "settings.showYoutubeDesc": "Показывать YouTube в Приложениях и внутриигровом оверлее.",
   "settings.showAppleMusicTitle": "Приложение Apple Music",
-  "settings.showAppleMusicDesc": "Показывать Apple Music в Приложениях и на боковой панели.",
+  "settings.showAppleMusicDesc": "Показывать Apple Music в «Приложениях» и игровом оверлее.",
   "settings.showTwitchTitle": "Приложение Twitch",
-  "settings.showTwitchDesc": "Показывать Twitch в Приложениях и на боковой панели.",
+  "settings.showTwitchDesc": "Показывать Twitch в «Приложениях» и игровом оверлее.",
   "settings.showKickTitle": "Приложение Kick",
-  "settings.showKickDesc": "Показывать Kick в Приложениях и на боковой панели.",
+  "settings.showKickDesc": "Показывать Kick в «Приложениях» и игровом оверлее.",
   "settings.showMiniPlayerTitle": "Мини-плеер",
   "settings.showMiniPlayerDesc": "Показывает боковой плеер во время воспроизведения музыки или видео.",
   "settings.showDiscordTitle": "Приложение Discord",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "Имя канала или ссылка на стрим",
   "overlay.watchInPip": "Смотреть в PiP",
   "overlay.recentChannels": "Недавние каналы",
-  "overlay.pipOpacity": "Переключить прозрачность PiP"
+  "overlay.pipOpacity": "Переключить прозрачность PiP",
+  "music.pipNoVideo": "Сначала откройте видео или трансляцию, чтобы запустить «Картинка в картинке».",
+  "pip.blockedAntiCheat": "«Картинка в картинке» заблокирована во время запуска игры с античитом.",
+  "overlay.pipAutoFollow": "Автоматически переключать PiP на новые видео/стримы"
 }

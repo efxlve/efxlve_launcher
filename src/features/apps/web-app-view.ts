@@ -24,7 +24,7 @@ import { t } from "../../i18n";
 import { esc } from "../../core/utils";
 import { toast } from "../../core/toast";
 import { rememberWebAppUrl, savedWebAppUrl } from "../../core/web-app-urls";
-import { webAppBack, youtubePipCurrent, youtubePipOpenUrl } from "../music/media-client";
+import { localizePipError, webAppBack, youtubePipCurrent, youtubePipOpenUrl } from "../music/media-client";
 import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import type { View } from "../../core/types";
 
@@ -57,6 +57,13 @@ let settleTimer: number | null = null;
 let listenersReady = false;
 let destroyedListening = false;
 
+function persistWebAppUrl(app: WebAppId): void {
+  if (!isTauri) return;
+  void invoke<string | null>("web_app_current_url", { service: app })
+    .then((url) => rememberWebAppUrl(app, url))
+    .catch(() => undefined);
+}
+
 if (isTauri) {
   // The overlay's "Open Player" hands over a web app; the listener must exist
   // even when no web app page was opened in this session yet.
@@ -77,15 +84,21 @@ if (isTauri) {
     render();
   });
 
-  // Closing the window straight from an app page must still keep the last
-  // same-site page; IPC is best-effort during pagehide.
+  // Persist last same-site URL on hide, blur and pagehide so sudden window
+  // exit never races and drops the active stream/album.
   window.addEventListener("pagehide", () => {
     const app = activeApp ?? visibleApp;
-    if (!app) return;
-    void invoke<string | null>("web_app_current_url", { service: app })
-      .then((url) => rememberWebAppUrl(app, url))
-      .catch(() => undefined);
+    if (app) persistWebAppUrl(app);
   });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      const app = activeApp ?? visibleApp;
+      if (app) persistWebAppUrl(app);
+    }
+  });
+  window.setInterval(() => {
+    if (!document.hidden && visibleApp) persistWebAppUrl(visibleApp);
+  }, 15_000);
 }
 
 function onWebAppView(): boolean {
@@ -204,11 +217,7 @@ export function hideWebApps(): void {
   }
   // Remember the last same-site page before the child is parked; a restart
   // destroys it, and the next visit should reopen the channel, album or stream.
-  if (isTauri) {
-    void invoke<string | null>("web_app_current_url", { service: app })
-      .then((url) => rememberWebAppUrl(app, url))
-      .catch(() => undefined);
-  }
+  persistWebAppUrl(app);
   hideChild(app);
   clearHeaderActions();
 }
@@ -228,6 +237,9 @@ function syncWebApp(): void {
   const rect = slot.getBoundingClientRect();
   if (rect.width < 50 || rect.height < 50) return;
   if (visibleApp && visibleApp !== app) {
+    // Switching directly between two web apps (e.g. Twitch -> Kick) bypasses
+    // `hideWebApps()`, so capture the outgoing app's URL here too.
+    persistWebAppUrl(visibleApp);
     hideChild(visibleApp);
     visibleApp = null;
     lastBounds = "";
@@ -330,11 +342,17 @@ function ensureListeners(): void {
       void webAppBack(activeApp).catch(() => undefined);
     } else if (action === "pip") {
       const app = activeApp;
-      void youtubePipCurrent(app).catch(() => {
-        const fallback = savedWebAppUrl(app) || WEB_APPS[app].url;
-        return youtubePipOpenUrl(app, fallback).catch((error) => {
-          toast(String(error).replace(/^Error: /, ""), "err");
-        });
+      void youtubePipCurrent(app).catch((error) => {
+        // Apple Music can open its player directly from any page, whereas
+        // Twitch/Kick homepages have no stream to isolate — tell the user
+        // clearly instead of loading the browse directory into tiny PiP.
+        if (app === "applemusic" && !String(error).includes("blockedAntiCheat")) {
+          const fallback = savedWebAppUrl(app) || WEB_APPS[app].url;
+          return youtubePipOpenUrl(app, fallback).catch((fallbackError) => {
+            toast(localizePipError(fallbackError), "err");
+          });
+        }
+        toast(localizePipError(error), "err");
       });
     } else if (action === "reload") {
       void invoke("web_app_reload", { service: activeApp }).catch(() => undefined);

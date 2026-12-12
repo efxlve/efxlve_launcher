@@ -16,6 +16,7 @@ import { DISCORD_INVITE_URL, isTauri } from "../../core/constants";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
 import { clearDiscordUnread, pushNavHistory } from "../../core/nav";
+import { discordPageVisible } from "../../core/page-visibility";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
@@ -260,6 +261,7 @@ if (isTauri) {
   // The overlay can ask for one conversation (a friend's DM or a voice channel);
   // the child already navigated there, this only brings its page forward.
   void listen("overlay-focus-discord", () => {
+    if (!discordPageVisible()) return;
     setView("discord");
     pushNavHistory({ view: "discord" });
     render();

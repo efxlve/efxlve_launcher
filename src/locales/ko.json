@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTube 앱",
   "settings.showYoutubeDesc": "YouTube를 앱과 게임 내 오버레이에 표시합니다.",
   "settings.showAppleMusicTitle": "Apple Music 앱",
-  "settings.showAppleMusicDesc": "Apple Music을 앱과 사이드바에 표시합니다.",
+  "settings.showAppleMusicDesc": "앱과 게임 내 오버레이에 Apple Music을 표시합니다.",
   "settings.showTwitchTitle": "Twitch 앱",
-  "settings.showTwitchDesc": "Twitch를 앱과 사이드바에 표시합니다.",
+  "settings.showTwitchDesc": "앱과 게임 내 오버레이에 Twitch를 표시합니다.",
   "settings.showKickTitle": "Kick 앱",
-  "settings.showKickDesc": "Kick을 앱과 사이드바에 표시합니다.",
+  "settings.showKickDesc": "앱과 게임 내 오버레이에 Kick을 표시합니다.",
   "settings.showMiniPlayerTitle": "미니 플레이어",
   "settings.showMiniPlayerDesc": "음악이나 동영상이 재생되는 동안 사이드바 플레이어를 표시합니다.",
   "settings.showDiscordTitle": "Discord 앱",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "채널 이름 또는 방송 URL",
   "overlay.watchInPip": "PiP로 보기",
   "overlay.recentChannels": "최근 채널",
-  "overlay.pipOpacity": "PiP 투명도 전환"
+  "overlay.pipOpacity": "PiP 투명도 전환",
+  "music.pipNoVideo": "PIP 모드를 시작하려면 먼저 동영상이나 라이브 스트림을 열어주세요.",
+  "pip.blockedAntiCheat": "안티치트 보호 게임이 실행 중일 때는 PIP 모드가 차단됩니다.",
+  "overlay.pipAutoFollow": "PiP에서 새 동영상/스트림 자동 따라가기"
 }

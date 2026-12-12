@@ -113,9 +113,13 @@ perfMark("main:module");
 // library. Park it before the first paint; the store view will show it again
 // when the user opens that page.
 void invoke("hide_store_view").catch(() => undefined);
-// A main-webview reload loses the frontend state; close any web app child it
-// left behind so a parked page cannot keep playing invisibly.
+// A main-webview reload loses the frontend state; close any embedded web app
+// or park media/Discord children left behind so nothing leaks over the shell.
 void invoke("web_app_destroy_all").catch(() => undefined);
+void invoke("spotify_player_hide").catch(() => undefined);
+void invoke("youtube_player_hide", { service: "youtube" }).catch(() => undefined);
+void invoke("youtube_player_hide", { service: "ytmusic" }).catch(() => undefined);
+void invoke("discord_view_hide").catch(() => undefined);
 initSidebarLayout();
 initWinbarDrag();
 initMiniPlayer();

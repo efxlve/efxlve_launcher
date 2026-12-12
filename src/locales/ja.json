@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTubeアプリ",
   "settings.showYoutubeDesc": "YouTubeをアプリとゲーム内オーバーレイに表示します。",
   "settings.showAppleMusicTitle": "Apple Musicアプリ",
-  "settings.showAppleMusicDesc": "Apple Musicをアプリとサイドバーに表示します。",
+  "settings.showAppleMusicDesc": "アプリとゲーム内オーバーレイにApple Musicを表示します。",
   "settings.showTwitchTitle": "Twitchアプリ",
-  "settings.showTwitchDesc": "Twitchをアプリとサイドバーに表示します。",
+  "settings.showTwitchDesc": "アプリとゲーム内オーバーレイにTwitchを表示します。",
   "settings.showKickTitle": "Kickアプリ",
-  "settings.showKickDesc": "Kickをアプリとサイドバーに表示します。",
+  "settings.showKickDesc": "アプリとゲーム内オーバーレイにKickを表示します。",
   "settings.showMiniPlayerTitle": "ミニプレーヤー",
   "settings.showMiniPlayerDesc": "音楽または動画の再生中にサイドバープレーヤーを表示します。",
   "settings.showDiscordTitle": "Discordアプリ",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "チャンネル名または配信URL",
   "overlay.watchInPip": "PiPで見る",
   "overlay.recentChannels": "最近のチャンネル",
-  "overlay.pipOpacity": "PiPの透明度を切り替え"
+  "overlay.pipOpacity": "PiPの透明度を切り替え",
+  "music.pipNoVideo": "ピクチャーインピクチャーを開始するには、まず動画またはライブ配信を開いてください。",
+  "pip.blockedAntiCheat": "アンチチート保護されたゲームの実行中はピクチャーインピクチャーがブロックされます。",
+  "overlay.pipAutoFollow": "PiPで新しい動画/配信を自動追従"
 }

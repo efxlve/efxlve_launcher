@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTube 應用程式",
   "settings.showYoutubeDesc": "在應用程式與遊戲內覆蓋層中顯示 YouTube。",
   "settings.showAppleMusicTitle": "Apple Music 應用程式",
-  "settings.showAppleMusicDesc": "在應用程式與側邊欄中顯示 Apple Music。",
+  "settings.showAppleMusicDesc": "在應用程式與遊戲內覆蓋層中顯示 Apple Music。",
   "settings.showTwitchTitle": "Twitch 應用程式",
-  "settings.showTwitchDesc": "在應用程式與側邊欄中顯示 Twitch。",
+  "settings.showTwitchDesc": "在應用程式與遊戲內覆蓋層中顯示 Twitch。",
   "settings.showKickTitle": "Kick 應用程式",
-  "settings.showKickDesc": "在應用程式與側邊欄中顯示 Kick。",
+  "settings.showKickDesc": "在應用程式與遊戲內覆蓋層中顯示 Kick。",
   "settings.showMiniPlayerTitle": "迷你播放器",
   "settings.showMiniPlayerDesc": "播放音樂或影片時顯示側邊欄播放器。",
   "settings.showDiscordTitle": "Discord 應用程式",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "頻道名稱或直播連結",
   "overlay.watchInPip": "在子母畫面中觀看",
   "overlay.recentChannels": "最近頻道",
-  "overlay.pipOpacity": "切換子母畫面透明度"
+  "overlay.pipOpacity": "切換子母畫面透明度",
+  "music.pipNoVideo": "請先開啟影片或直播，再啟動子母畫面。",
+  "pip.blockedAntiCheat": "執行受防作弊保護的遊戲時，子母畫面功能會被停用。",
+  "overlay.pipAutoFollow": "在子母畫面中自動跟隨新影片/直播"
 }

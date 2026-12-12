@@ -13,16 +13,21 @@
 import type { WebAppId } from "./apps";
 import { WEB_APP_URLS_KEY } from "./constants";
 
-const ALLOWED_HOSTS: Record<WebAppId, (host: string) => boolean> = {
+/** Any embedded app whose last same-site URL is restored across restarts. */
+export type RestorableAppId = WebAppId | "youtube" | "ytmusic";
+
+const ALLOWED_HOSTS: Record<RestorableAppId, (host: string) => boolean> = {
   applemusic: (host) => host === "music.apple.com" || host === "beta.music.apple.com",
   twitch: (host) =>
     host === "twitch.tv" ||
     (host.endsWith(".twitch.tv") && !host.startsWith("passport.") && !host.startsWith("id.")),
   kick: (host) => host === "kick.com" || host === "www.kick.com",
+  youtube: (host) => host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com",
+  ytmusic: (host) => host === "music.youtube.com",
 };
 
 /** True for an http(s) page that belongs to the app's own site. */
-export function isRestorableWebAppUrl(app: WebAppId, raw: string | null | undefined): boolean {
+export function isRestorableWebAppUrl(app: RestorableAppId, raw: string | null | undefined): boolean {
   if (!raw) return false;
   try {
     const url = new URL(raw);
@@ -61,13 +66,13 @@ function readStore(): Record<string, unknown> {
 }
 
 /** The stored page for an app, or null when it is missing or no longer valid. */
-export function savedWebAppUrl(app: WebAppId): string | null {
+export function savedWebAppUrl(app: RestorableAppId): string | null {
   const value = readStore()[app];
   return typeof value === "string" && isRestorableWebAppUrl(app, value) ? value : null;
 }
 
 /** Remembers a same-site page; an auth or external URL leaves the old one in place. */
-export function rememberWebAppUrl(app: WebAppId, raw: string | null): void {
+export function rememberWebAppUrl(app: RestorableAppId, raw: string | null): void {
   const clean = cleanWebAppUrl(raw);
   if (!clean || !isRestorableWebAppUrl(app, clean)) return;
   try {

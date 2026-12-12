@@ -19,6 +19,7 @@ import { isTauri } from "../../core/constants";
 import { viewEl } from "../../core/dom";
 import { icon } from "../../core/icons";
 import {
+  mediaPageVisible,
   mediaSourceOfView,
   visibleMediaSources,
   type MediaSource,
@@ -29,8 +30,11 @@ import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
 import { esc } from "../../core/utils";
+import { rememberWebAppUrl, savedWebAppUrl } from "../../core/web-app-urls";
 import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import {
+  localizePipError,
+  mediaCurrentUrl,
   mediaPlayerBack,
   mediaPlayerDestroy,
   mediaPlayerHide,
@@ -79,6 +83,7 @@ export function stopMediaService(source: MediaSource): void {
 /** The overlay asked to open a Spotify link here: show that app page. */
 if (isTauri) {
   void listen("spotify-open", () => {
+    if (!mediaPageVisible("spotify")) return;
     if (S.view === "spotify") {
       lastAppliedBounds = "";
       scheduleSync();
@@ -91,7 +96,7 @@ if (isTauri) {
   // The overlay's "Open app" hands over a YouTube source.
   void listen<string>("media-open", (event) => {
     const service = event.payload;
-    if (service !== "ytmusic" && service !== "youtube") return;
+    if ((service !== "ytmusic" && service !== "youtube") || !mediaPageVisible(service)) return;
     if (S.view === service) {
       // The overlay's library page parks the child webview even when this view
       // was already open behind it. Force a fresh show instead of leaving a black slot.
@@ -102,6 +107,14 @@ if (isTauri) {
     setView(service);
     pushNavHistory({ view: service });
     render();
+  });
+  window.addEventListener("pagehide", () => {
+    const active = playerVisible;
+    if (active === "youtube" || active === "ytmusic") {
+      void mediaCurrentUrl(active)
+        .then((url) => rememberWebAppUrl(active, url))
+        .catch(() => undefined);
+    }
   });
 }
 
@@ -219,7 +232,11 @@ function hideSource(source: MediaSource): void {
     void invoke("spotify_player_hide").catch(() => undefined);
     return;
   }
-  void mediaPlayerHide(source as MediaService).catch(() => undefined);
+  const ytService = source as MediaService;
+  void mediaCurrentUrl(ytService)
+    .then((url) => rememberWebAppUrl(ytService, url))
+    .catch(() => undefined);
+  void mediaPlayerHide(ytService).catch(() => undefined);
 }
 
 function syncPlayer(): void {
@@ -261,7 +278,8 @@ function syncPlayer(): void {
       });
     return;
   }
-  void mediaPlayerShow(source as MediaService, bounds.x, bounds.y, bounds.width, bounds.height)
+  const ytService = source as MediaService;
+  void mediaPlayerShow(ytService, bounds.x, bounds.y, bounds.width, bounds.height, savedWebAppUrl(ytService))
     .then(() => {
       // The user may have switched tabs while the page was being created; a
       // late child must not paint over the new tab.
@@ -383,7 +401,7 @@ document.addEventListener("click", (event) => {
     const source = activeMediaSource();
     if (source !== "spotify") {
       void youtubePipCurrent(source as MediaService).catch((error) => {
-        toast(String(error).replace(/^Error: /, ""), "err");
+        toast(localizePipError(error), "err");
       });
     }
     return;

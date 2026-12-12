@@ -35,6 +35,7 @@ import {
   youtubePipOpen,
   youtubePipOpenUrl,
   youtubePipReturn,
+  youtubePipSetAutoFollow,
   youtubePipSetClickThrough,
   youtubePipState,
   type MediaPageNow,
@@ -213,6 +214,7 @@ let autoPauseAt = 0;
 let liveBefore = new Set<string>();
 let spotifyMiniView: "player" | "library" = "player";
 let lastSpotifyStartAttempt = 0;
+let lastSpotifyVolume = 80;
 
 /* ---------- Playback model & source arbitration ---------- */
 
@@ -625,7 +627,7 @@ export async function refreshMedia(): Promise<void> {
   const external = externalMedia(next ?? idleOverlayModel(idleSource()));
   const externalKey = external ? `${external.app}|${external.title}` : "nosys";
   const pipKey = pipState?.open
-    ? `pip:${pipState.service}:${pipState.clickThrough}:${pipState.opacityPercent}`
+    ? `pip:${pipState.service}:${pipState.clickThrough}:${pipState.opacityPercent}:${pipState.autoFollow !== false}`
     : "nopip";
   const key = next
     ? `${next.source}|${next.engine ?? ""}|${next.active}|${pipKey}|${externalKey}`
@@ -822,14 +824,15 @@ function overlayLibraryHintHtml(media: OverlayMediaModel): string {
 function pipControlStripHtml(): string {
   if (!pipState?.open) return "";
   const ct = Boolean(pipState.clickThrough);
+  const canCt = pipState.canClickThrough !== false;
+  const follow = pipState.autoFollow !== false;
   const op = pipState.opacityPercent || 100;
   return `<div class="ov-pip-strip" id="ov-pip-strip">
     <span class="ov-pip-strip-label">${icon("monitor", 12)} <span>${esc(t("music.pip"))}</span></span>
     <div class="ov-pip-strip-actions">
       <button type="button" class="btn ghost small${op < 100 ? " active" : ""}" data-ov="pip-opacity" title="${esc(t("overlay.pipOpacity"))}">${op}%</button>
-      <button type="button" class="btn ghost small${ct ? " active" : ""}" data-ov="pip-click-through" title="${esc(t("overlay.browserPipClickThrough"))}">${icon(ct ? "lock" : "unlock", 12)}</button>
-      <button type="button" class="btn ghost small" data-ov="pip-corner" title="${esc(t("overlay.browserPipCorner"))}">${icon("maximize-2", 12)}</button>
-      <button type="button" class="btn ghost small" data-ov="pip-return" title="${esc(t("music.pipReturn"))}">${icon("external", 12)}</button>
+      ${canCt ? `<button type="button" class="btn ghost small${ct ? " active" : ""}" data-ov="pip-click-through" title="${esc(t("overlay.browserPipClickThrough"))}">${icon(ct ? "lock" : "unlock", 12)}</button>` : ""}
+      <button type="button" class="btn ghost small${follow ? " active" : ""}" data-ov="pip-auto-follow" title="${esc(t("overlay.pipAutoFollow"))}">${icon("link", 12)}</button>
       <button type="button" class="btn ghost small" data-ov="pip-close" title="${esc(t("overlay.browserPipExit"))}">${icon("x", 12)}</button>
     </div>
   </div>`;
@@ -1286,13 +1289,19 @@ export async function cycleOverlayMediaRate(): Promise<void> {
 export async function toggleOverlayMediaMute(): Promise<void> {
   const m = getOverlayMedia();
   if (!m.active) return;
-  overlayNow = overlayNow ? { ...overlayNow, muted: !overlayNow.muted } : null;
+  const nextMuted = !m.muted;
+  if (m.source === "spotify" && m.engine === "receiver" && m.volumePercent && m.volumePercent > 0) {
+    lastSpotifyVolume = m.volumePercent;
+  }
+  overlayNow = overlayNow ? { ...overlayNow, muted: nextMuted } : null;
   patchMediaSurfaces();
   if (isWebAppId(m.source)) {
     await webAppMediaControl(m.source, "mute").catch(() => undefined);
   } else if (m.source === "spotify") {
     if (m.engine === "receiver") {
-      await spotifyPlaybackControl("volume", m.muted ? 0 : 80).catch(() => undefined);
+      await spotifyPlaybackControl("volume", nextMuted ? 0 : Math.max(10, lastSpotifyVolume)).catch(
+        () => undefined,
+      );
     }
   } else {
     await mediaPageControl(m.source, "mute").catch(() => undefined);
@@ -1347,12 +1356,14 @@ export async function openMediaPip(): Promise<void> {
 }
 
 export async function controlOverlayPip(
-  action: "corner" | "opacity" | "click-through" | "return" | "close",
+  action: "corner" | "opacity" | "click-through" | "auto-follow" | "return" | "close",
 ): Promise<void> {
   if (action === "corner") await youtubePipCycleCorner().catch(() => undefined);
   else if (action === "opacity") await youtubePipCycleOpacity().catch(() => undefined);
   else if (action === "click-through") {
     await youtubePipSetClickThrough(!pipState?.clickThrough).catch(() => undefined);
+  } else if (action === "auto-follow") {
+    await youtubePipSetAutoFollow(pipState?.autoFollow === false).catch(() => undefined);
   } else if (action === "return") await youtubePipReturn().catch(() => undefined);
   else if (action === "close") await youtubePipClose().catch(() => undefined);
   window.setTimeout(() => void refreshMedia(), 250);

@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTube-App",
   "settings.showYoutubeDesc": "YouTube in Apps und im In-Game-Overlay anzeigen.",
   "settings.showAppleMusicTitle": "Apple-Music-App",
-  "settings.showAppleMusicDesc": "Apple Music in Apps und in der Seitenleiste anzeigen.",
+  "settings.showAppleMusicDesc": "Apple Music in Apps und im In-Game-Overlay anzeigen.",
   "settings.showTwitchTitle": "Twitch-App",
-  "settings.showTwitchDesc": "Twitch in Apps und in der Seitenleiste anzeigen.",
+  "settings.showTwitchDesc": "Twitch in Apps und im In-Game-Overlay anzeigen.",
   "settings.showKickTitle": "Kick-App",
-  "settings.showKickDesc": "Kick in Apps und in der Seitenleiste anzeigen.",
+  "settings.showKickDesc": "Kick in Apps und im In-Game-Overlay anzeigen.",
   "settings.showMiniPlayerTitle": "Mini-Player",
   "settings.showMiniPlayerDesc": "Zeigt den Seitenleisten-Player, während Musik oder Video läuft.",
   "settings.showDiscordTitle": "Discord-App",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "Kanalname oder Stream-URL",
   "overlay.watchInPip": "In PiP ansehen",
   "overlay.recentChannels": "Letzte Kanäle",
-  "overlay.pipOpacity": "PiP-Transparenz umschalten"
+  "overlay.pipOpacity": "PiP-Transparenz umschalten",
+  "music.pipNoVideo": "Öffne zuerst ein Video oder einen Livestream für Bild-in-Bild.",
+  "pip.blockedAntiCheat": "Bild-in-Bild ist gesperrt, während ein Spiel mit Anti-Cheat läuft.",
+  "overlay.pipAutoFollow": "Neuen Videos/Streams im Bild-in-Bild automatisch folgen"
 }

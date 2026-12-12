@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "YouTube ऐप",
   "settings.showYoutubeDesc": "YouTube को ऐप्स और गेम-में ओवरले में दिखाएँ।",
   "settings.showAppleMusicTitle": "Apple Music ऐप",
-  "settings.showAppleMusicDesc": "Apple Music को ऐप्स और साइडबार में दिखाएँ।",
+  "settings.showAppleMusicDesc": "ऐप्स और इन-गेम ओवरले में Apple Music दिखाएं।",
   "settings.showTwitchTitle": "Twitch ऐप",
-  "settings.showTwitchDesc": "Twitch को ऐप्स और साइडबार में दिखाएँ।",
+  "settings.showTwitchDesc": "ऐप्स और इन-गेम ओवरले में Twitch दिखाएं।",
   "settings.showKickTitle": "Kick ऐप",
-  "settings.showKickDesc": "Kick को ऐप्स और साइडबार में दिखाएँ।",
+  "settings.showKickDesc": "ऐप्स और इन-गेम ओवरले में Kick दिखाएं।",
   "settings.showMiniPlayerTitle": "मिनी प्लेयर",
   "settings.showMiniPlayerDesc": "संगीत या वीडियो चलने पर साइडबार प्लेयर दिखाएं।",
   "settings.showDiscordTitle": "Discord ऐप",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "चैनल का नाम या स्ट्रीम URL",
   "overlay.watchInPip": "PiP में देखें",
   "overlay.recentChannels": "हाल के चैनल",
-  "overlay.pipOpacity": "PiP पारदर्शिता बदलें"
+  "overlay.pipOpacity": "PiP पारदर्शिता बदलें",
+  "music.pipNoVideo": "पिक्चर-इन-पिक्चर शुरू करने के लिए पहले कोई वीडियो या लाइव स्ट्रीम खोलें।",
+  "pip.blockedAntiCheat": "एंटी-चीट सुरक्षित गेम चलने के दौरान पिक्चर-इन-पिक्चर ब्लॉक रहता है।",
+  "overlay.pipAutoFollow": "PiP में नए वीडियो/स्ट्रीम को अपने आप फ़ॉलो करें"
 }

@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "Aplicación YouTube",
   "settings.showYoutubeDesc": "Muestra YouTube en Aplicaciones y en la superposición del juego.",
   "settings.showAppleMusicTitle": "Aplicación Apple Music",
-  "settings.showAppleMusicDesc": "Muestra Apple Music en Aplicaciones y en la barra lateral.",
+  "settings.showAppleMusicDesc": "Mostrar Apple Music en Aplicaciones y en la superposición del juego.",
   "settings.showTwitchTitle": "Aplicación Twitch",
-  "settings.showTwitchDesc": "Muestra Twitch en Aplicaciones y en la barra lateral.",
+  "settings.showTwitchDesc": "Mostrar Twitch en Aplicaciones y en la superposición del juego.",
   "settings.showKickTitle": "Aplicación Kick",
-  "settings.showKickDesc": "Muestra Kick en Aplicaciones y en la barra lateral.",
+  "settings.showKickDesc": "Mostrar Kick en Aplicaciones y en la superposición del juego.",
   "settings.showMiniPlayerTitle": "Mini reproductor",
   "settings.showMiniPlayerDesc": "Muestra el reproductor lateral mientras suena música o video.",
   "settings.showDiscordTitle": "Aplicación Discord",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "Nombre del canal o URL del directo",
   "overlay.watchInPip": "Ver en PiP",
   "overlay.recentChannels": "Canales recientes",
-  "overlay.pipOpacity": "Cambiar opacidad de PiP"
+  "overlay.pipOpacity": "Cambiar opacidad de PiP",
+  "music.pipNoVideo": "Abre primero un video o transmisión en vivo para iniciar Imagen en imagen.",
+  "pip.blockedAntiCheat": "Imagen en imagen está bloqueado mientras se ejecuta un juego con anti-trampas.",
+  "overlay.pipAutoFollow": "Seguir automáticamente nuevos videos/streams en PiP"
 }

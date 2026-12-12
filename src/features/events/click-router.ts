@@ -129,6 +129,7 @@ import { closeCollectionGallery, toggleCollectionGame, toggleCoverGame, updateCo
 import { gameStatusOf, setGameStatus, type GameStatus } from "../library/game-status";
 import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-games";
 import { stopMediaService } from "../music/music-view";
+import { youtubePipCloseService } from "../music/media-client";
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
@@ -1842,36 +1843,54 @@ document.addEventListener("click", (e) => {
     render();
   } else if (act === "toggle-ytmusic-page") {
     localStorage.setItem(SHOW_YTMUSIC_KEY, String(!youtubeMusicPageVisible()));
-    if (!youtubeMusicPageVisible()) stopMediaService("ytmusic");
+    if (!youtubeMusicPageVisible()) {
+      stopMediaService("ytmusic");
+      void youtubePipCloseService("ytmusic").catch(() => undefined);
+    }
     leaveDisabledPage();
     paintPinnedApps();
     render();
   } else if (act === "toggle-youtube-page") {
     localStorage.setItem(SHOW_YOUTUBE_KEY, String(!youtubePageVisible()));
-    if (!youtubePageVisible()) stopMediaService("youtube");
+    if (!youtubePageVisible()) {
+      stopMediaService("youtube");
+      void youtubePipCloseService("youtube").catch(() => undefined);
+    }
     leaveDisabledPage();
     paintPinnedApps();
     render();
   } else if (act === "toggle-applemusic-page") {
     localStorage.setItem(SHOW_APPLE_MUSIC_KEY, String(!webAppPageVisible("applemusic")));
-    if (!webAppPageVisible("applemusic")) destroyWebApp("applemusic");
+    if (!webAppPageVisible("applemusic")) {
+      destroyWebApp("applemusic");
+      void youtubePipCloseService("applemusic").catch(() => undefined);
+    }
     leaveDisabledPage();
     paintPinnedApps();
     render();
   } else if (act === "toggle-twitch-page") {
     localStorage.setItem(SHOW_TWITCH_KEY, String(!webAppPageVisible("twitch")));
-    if (!webAppPageVisible("twitch")) destroyWebApp("twitch");
+    if (!webAppPageVisible("twitch")) {
+      destroyWebApp("twitch");
+      void youtubePipCloseService("twitch").catch(() => undefined);
+    }
     leaveDisabledPage();
     paintPinnedApps();
     render();
   } else if (act === "toggle-kick-page") {
     localStorage.setItem(SHOW_KICK_KEY, String(!webAppPageVisible("kick")));
-    if (!webAppPageVisible("kick")) destroyWebApp("kick");
+    if (!webAppPageVisible("kick")) {
+      destroyWebApp("kick");
+      void youtubePipCloseService("kick").catch(() => undefined);
+    }
     leaveDisabledPage();
     paintPinnedApps();
     render();
   } else if (act === "toggle-discord-page") {
     localStorage.setItem(SHOW_DISCORD_KEY, String(!discordPageVisible()));
+    if (!discordPageVisible()) {
+      void invoke("discord_view_destroy", { keepAlive: false, destroy: true }).catch(() => undefined);
+    }
     leaveDisabledPage();
     paintPinnedApps();
     render();

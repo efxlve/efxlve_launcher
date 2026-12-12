@@ -2548,11 +2548,11 @@
   "settings.showYoutubeTitle": "Aplikacja YouTube",
   "settings.showYoutubeDesc": "Pokazuj YouTube w Aplikacjach i nakładce w grze.",
   "settings.showAppleMusicTitle": "Aplikacja Apple Music",
-  "settings.showAppleMusicDesc": "Pokazuj Apple Music w Aplikacjach i na pasku bocznym.",
+  "settings.showAppleMusicDesc": "Pokazuj Apple Music w Aplikacjach i nakładce w grze.",
   "settings.showTwitchTitle": "Aplikacja Twitch",
-  "settings.showTwitchDesc": "Pokazuj Twitch w Aplikacjach i na pasku bocznym.",
+  "settings.showTwitchDesc": "Pokazuj Twitch w Aplikacjach i nakładce w grze.",
   "settings.showKickTitle": "Aplikacja Kick",
-  "settings.showKickDesc": "Pokazuj Kick w Aplikacjach i na pasku bocznym.",
+  "settings.showKickDesc": "Pokazuj Kick w Aplikacjach i nakładce w grze.",
   "settings.showMiniPlayerTitle": "Mini odtwarzacz",
   "settings.showMiniPlayerDesc": "Pokazuje odtwarzacz w pasku bocznym podczas odtwarzania muzyki lub wideo.",
   "settings.showDiscordTitle": "Aplikacja Discord",
@@ -4895,5 +4895,8 @@
   "overlay.channelPlaceholder": "Nazwa kanału lub URL transmisji",
   "overlay.watchInPip": "Oglądaj w PiP",
   "overlay.recentChannels": "Ostatnie kanały",
-  "overlay.pipOpacity": "Zmień przezroczystość PiP"
+  "overlay.pipOpacity": "Zmień przezroczystość PiP",
+  "music.pipNoVideo": "Najpierw otwórz wideo lub transmisję na żywo, aby uruchomić obraz w obrazie.",
+  "pip.blockedAntiCheat": "Obraz w obrazie jest zablokowany podczas działania gry z systemem anti-cheat.",
+  "overlay.pipAutoFollow": "Automatycznie śledź nowe filmy/transmisje w PiP"
 }

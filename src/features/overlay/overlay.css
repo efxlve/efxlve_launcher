@@ -694,7 +694,7 @@ body.ov-ghost .ov-widget.is-pinned :is(button, input, select, textarea, a, label
 
 /* The pinned music HUD keeps the cover, title and timeline; the source picker,
    library and volume/open row are interaction-only and go away. */
-body.ov-ghost .ov-widget[data-widget-id="music"] :is(.ov-sp-source-bar, .ov-sp-library, .ov-sp-extras) {
+body.ov-ghost .ov-widget[data-widget-id="music"] :is(.ov-sp-source-bar, .ov-sp-library, .ov-sp-extras, .ov-pip-strip) {
   display: none !important;
 }
 
