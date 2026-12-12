@@ -44,24 +44,6 @@ enum WebApp {
     GeForceNow = 10,
 }
 
-const BUILTIN_IDS: [&str; 11] = [
-    "applemusic",
-    "twitch",
-    "kick",
-    "netflix",
-    "primevideo",
-    "disneyplus",
-    "soundcloud",
-    "whatsapp",
-    "x",
-    "reddit",
-    "geforcenow",
-];
-
-pub(crate) fn builtin_ids() -> &'static [&'static str] {
-    &BUILTIN_IDS
-}
-
 pub(crate) fn is_builtin_web_app(raw: &str) -> bool {
     WebApp::parse(raw).is_ok()
 }
@@ -488,6 +470,16 @@ pub(crate) fn allows_any_custom_url(url: &url::Url) -> bool {
         .as_ref()
         .map(|map| map.values().any(|entry| entry.allows_url(url)))
         .unwrap_or(false)
+}
+
+/// Ids of the built-in web apps whose child webview is currently alive.
+pub(crate) fn alive_builtin_ids(app: &AppHandle) -> Vec<&'static str> {
+    let views = webview_index(app);
+    WebApp::ALL
+        .iter()
+        .filter(|item| views.contains_key(item.label()))
+        .map(|item| item.as_str())
+        .collect()
 }
 
 /// Returns the ids of custom web apps whose child webview is currently alive.
