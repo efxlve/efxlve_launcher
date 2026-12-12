@@ -62,7 +62,10 @@ the window is hidden.
 | Browser PiP | The existing browser window is resized and its chrome hidden; the page child webview is re-placed, no second renderer | A guide video costs the tab it already had, not a second WebView2 process |
 | Overlay browser tabs | Inactive tabs are suspended and the active tab resumes before navigation; tab state is dropped when the tab closes | A hidden YouTube/guide tab kept its renderer timers alive for the two-minute overlay idle window |
 | Download chart | Stops sampling and drawing while the window is hidden | A minimized launcher does not run a per-second canvas/DOM pass for a Steam or Epic transfer |
-| Mini player | Polls and paints only while the launcher is visible | Spotify state checks and sidebar repaints no longer run behind a hidden window |
+| Mini player | Polls and paints only while the launcher is visible; the 8 s fallback pauses while the 1 s/4 s source timer runs | A playing source no longer runs three overlapping pollers |
+| Web app media poll | One label-indexed `window.webviews()` snapshot serves the whole snapshot pass | Seven per-app scans (O(n²) with every open tab) became one; the 1 s poll stays flat as the shelf grows |
+| Stream recents | The same head channel is not rewritten to localStorage | Twitch/Kick playback no longer fires a synchronous write and storage event every second |
+| Last-page memory | Writes only when the remembered URL changed | The 15 s restore poll no longer rewrites unchanged JSON |
 | Effects | Global reduced-effects class: no animation, no transition, no backdrop blur; focus ring preserved; spinner exempt | Removes continuous compositing on weak GPUs without moving or hiding controls |
 | Neon Grid game page | The scrolling sheet is transparent over the body scene, and the near-opaque panels drop their backdrop blur | The fixed background and every card blur were redone on each scroll frame; both now paint once, and a fixed scene plane no longer covers the scrollbar |
 | Theme gallery | Starts with 48 cards; a sentinel appends the next batch 600 px before it, and search re-batches its matches | Opening Appearance parsed and laid out all 250 preview mockups before the first paint |
@@ -98,6 +101,11 @@ the window is hidden.
   are separate chunks loaded when their section opens. The outer Settings page
   still ships in the main chunk because its action handlers import the library
   graph; splitting that surface is the next step.
+- **Shared shell/overlay chunk.** The `crosshair` chunk is ~1.35 MB minified
+  (it carries the store, screenshot and shared shell graph for both windows).
+  Splitting it needs dynamic imports at the page/action boundary, not another
+  `manualChunks` bucket; moving whole feature folders into one bucket made the
+  chunk larger in the measured build.
 
 - **Custom cover renditions.** The game page and its panels ask the picture cache
   for sized renditions, but the library grid still paints the source URL
