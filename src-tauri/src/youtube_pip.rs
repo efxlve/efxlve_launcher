@@ -66,6 +66,21 @@ const HTTRANSPARENT: isize = -1;
 const VK_LBUTTON: i32 = 0x01;
 #[cfg(windows)]
 const VK_RBUTTON: i32 = 0x02;
+#[cfg(windows)]
+const SWP_FRAMECHANGED_NOACTIVATE: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
+#[cfg(windows)]
+const DWM_BB_ENABLE: u32 = 0x0000_0001;
+#[cfg(windows)]
+const DWM_BB_BLURREGION: u32 = 0x0000_0002;
+
+#[cfg(windows)]
+#[repr(C)]
+struct DwmBlurBehind {
+    dw_flags: u32,
+    f_enable: i32,
+    h_rgn_blur: isize,
+    f_transition_on_maximized: i32,
+}
 
 #[cfg(windows)]
 #[repr(C)]
@@ -108,6 +123,19 @@ extern "system" {
         cy: i32,
         flags: u32,
     ) -> i32;
+}
+
+#[cfg(windows)]
+#[link(name = "gdi32")]
+extern "system" {
+    fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> isize;
+    fn DeleteObject(obj: isize) -> i32;
+}
+
+#[cfg(windows)]
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmEnableBlurBehindWindow(hwnd: isize, blur_behind: *const DwmBlurBehind) -> i32;
 }
 
 fn is_youtube_service(service: &str) -> bool {
@@ -471,19 +499,13 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
     if !IS_OPEN.load(Ordering::Relaxed) {
         return false;
     }
-    let Some(window) = app.get_window(WINDOW_LABEL) else {
+    if app.get_window(WINDOW_LABEL).is_none() {
         return false;
-    };
-    let lock_gen = CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    #[cfg(windows)]
-    if let Ok(hwnd) = window.hwnd() {
-        unsafe {
-            apply_pip_click_through_hwnd(hwnd.0 as isize, on, on);
-        }
     }
-    #[cfg(not(windows))]
-    let _ = &window;
+    let lock_gen = CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     PIP_CLICK_THROUGH.store(on, Ordering::SeqCst);
+    #[cfg(windows)]
+    apply_pip_click_through_on_ui_thread(app, on, on, None);
     sync_bar_badges(app);
     #[cfg(windows)]
     if on {
@@ -492,6 +514,36 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
     #[cfg(not(windows))]
     let _ = lock_gen;
     true
+}
+
+#[cfg(windows)]
+fn apply_pip_click_through_on_ui_thread(
+    app: &AppHandle,
+    click_through: bool,
+    no_activate: bool,
+    guard_lock_gen: Option<u64>,
+) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if !IS_OPEN.load(Ordering::SeqCst) {
+            return;
+        }
+        if let Some(expected) = guard_lock_gen {
+            if !PIP_CLICK_THROUGH.load(Ordering::SeqCst)
+                || CLICK_THROUGH_GEN.load(Ordering::SeqCst) != expected
+            {
+                return;
+            }
+        }
+        let Some(window) = handle.get_window(WINDOW_LABEL) else {
+            return;
+        };
+        if let Ok(hwnd) = window.hwnd() {
+            unsafe {
+                apply_pip_click_through_hwnd(hwnd.0 as isize, click_through, no_activate);
+            }
+        }
+    });
 }
 
 /// Computes whether the physical cursor lies inside a locked PiP window's top
@@ -538,6 +590,7 @@ fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
     tauri::async_runtime::spawn(async move {
         let mut last_hint = false;
         let mut last_peek = false;
+        let mut prev_lmb = unsafe { GetAsyncKeyState(VK_LBUTTON) < 0 };
         loop {
             tokio::time::sleep(std::time::Duration::from_millis(35)).await;
             if !IS_OPEN.load(Ordering::SeqCst)
@@ -554,7 +607,7 @@ fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
             };
             let hwnd = raw_hwnd.0 as isize;
             let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
-            let (cursor, rect, btn_down) = unsafe {
+            let (cursor, rect, lmb_down, rmb_down) = unsafe {
                 let mut pt = WinPoint { x: 0, y: 0 };
                 let mut rc = WinRect {
                     left: 0,
@@ -565,11 +618,26 @@ fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
                 if GetCursorPos(&mut pt) == 0 || GetWindowRect(hwnd, &mut rc) == 0 {
                     continue;
                 }
-                let down =
-                    (GetAsyncKeyState(VK_LBUTTON) < 0) || (GetAsyncKeyState(VK_RBUTTON) < 0);
-                ((pt.x, pt.y), (rc.left, rc.top, rc.right, rc.bottom), down)
+                (
+                    (pt.x, pt.y),
+                    (rc.left, rc.top, rc.right, rc.bottom),
+                    GetAsyncKeyState(VK_LBUTTON) < 0,
+                    GetAsyncKeyState(VK_RBUTTON) < 0,
+                )
             };
+            let btn_down = lmb_down || rmb_down;
             let (in_band, in_pill) = unlock_zone_hit(cursor, rect, scale);
+
+            // A fresh left click while already hovering the Unlock pill unlocks
+            // immediately even if WebView2 suppresses mousedown under
+            // WS_EX_NOACTIVATE; because click-through was paused on hover, the
+            // click never leaks through to the game behind the pill.
+            if last_peek && in_pill && lmb_down && !prev_lmb {
+                set_click_through(&app, false);
+                return;
+            }
+            prev_lmb = lmb_down;
+
             // Never disengage click-through if a mouse button is already held
             // down when entering the pill (e.g. dragging or firing in-game);
             // once already peeking, keep it active so the click completes.
@@ -580,9 +648,7 @@ fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
             let hint_changed = next_hint != last_hint;
             if peek_changed {
                 last_peek = next_peek;
-                unsafe {
-                    apply_pip_click_through_hwnd(hwnd, !next_peek, true);
-                }
+                apply_pip_click_through_on_ui_thread(&app, !next_peek, true, Some(lock_gen));
             }
             if hint_changed || peek_changed {
                 last_hint = next_hint;
@@ -673,18 +739,12 @@ fn raise_topmost_noactivate(window: &tauri::Window) {
 /// Tears down the floating PiP window cleanly (close button, game exit,
 /// anti-cheat teardown, Task Manager stop, app exit).
 pub fn close_window(app: &AppHandle) {
-    if let Some(window) = app.get_window(WINDOW_LABEL) {
-        remember_window_size(&window);
-        #[cfg(windows)]
-        if let Ok(raw) = window.hwnd() {
-            unsafe {
-                apply_pip_click_through_hwnd(raw.0 as isize, false, false);
-            }
-        }
-    }
     CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst);
     PIP_CLICK_THROUGH.store(false, Ordering::SeqCst);
     IS_OPEN.store(false, Ordering::SeqCst);
+    if let Some(window) = app.get_window(WINDOW_LABEL) {
+        remember_window_size(&window);
+    }
     let close_gen = WINDOW_GEN.load(Ordering::SeqCst);
 
     // Silence audio immediately before the async window destroy runs.
@@ -860,13 +920,6 @@ async fn open_pip_target(
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build()
         .map_err(|error| error.to_string())?;
-
-    // Set WS_EX_LAYERED once while still hidden (same proven recipe as
-    // `overlay::ghost::prepare`): cross-process click-through requires it and
-    // DWM per-pixel alpha stays intact as long as we never remove it or call
-    // `SetLayeredWindowAttributes`.
-    #[cfg(windows)]
-    prepare_pip_window(&window);
 
     let game_active = active_game_hwnd() != 0;
     #[cfg(windows)]
@@ -1640,34 +1693,52 @@ fn corner_position(
 }
 
 #[cfg(windows)]
-fn prepare_pip_window(win: &tauri::WebviewWindow) {
-    let Ok(hwnd) = win.hwnd() else {
-        return;
-    };
-    let hwnd = hwnd.0 as isize;
-    unsafe {
-        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        if ex & WS_EX_LAYERED == 0 {
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
-        }
+unsafe fn reapply_dwm_transparency(hwnd: isize) {
+    let region = CreateRectRgn(0, 0, -1, -1);
+    if region != 0 {
+        let bb = DwmBlurBehind {
+            dw_flags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+            f_enable: 1,
+            h_rgn_blur: region,
+            f_transition_on_maximized: 0,
+        };
+        let _ = DwmEnableBlurBehindWindow(hwnd, &bb);
+        DeleteObject(region);
     }
 }
 
+/// Applies or clears cross-process click-through on the PiP HWND.
+///
+/// Must run on the window's UI thread. Mirrors `tao`'s `IGNORE_CURSOR_EVENT`:
+/// `WS_EX_LAYERED` is ONLY paired with `WS_EX_TRANSPARENT` and is always
+/// cleared when click-through turns off — leaving `WS_EX_LAYERED` set alone on
+/// a `DwmEnableBlurBehindWindow` window without `SetLayeredWindowAttributes`
+/// turns the entire window completely invisible on Windows 10/11.
 #[cfg(windows)]
 unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool, no_activate: bool) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        // Keep WS_EX_LAYERED set: removing it from a visible transparent window
-        // can drop DWM per-pixel alpha.
-        let mut next = (ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) | WS_EX_LAYERED;
+        let mut next = ex & !(WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE);
         if click_through {
-            next |= WS_EX_TRANSPARENT;
+            next |= WS_EX_TRANSPARENT | WS_EX_LAYERED;
         }
         if no_activate {
             next |= WS_EX_NOACTIVATE;
         }
         if next != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+            SetWindowPos(
+                hwnd as *mut core::ffi::c_void,
+                core::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_FRAMECHANGED_NOACTIVATE,
+            );
+            if !click_through {
+                reapply_dwm_transparency(hwnd);
+            }
         }
         if click_through {
             let proc = pip_click_proc as *const () as isize;
@@ -1678,11 +1749,13 @@ unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool, no_acti
             EnumChildWindows(hwnd, Some(mark_pip_child), 0);
         } else {
             let had_flags = ex & WS_EX_TRANSPARENT != 0;
-            let old = PIP_OLD_PROC.swap(0, Ordering::Relaxed);
+            let old = PIP_OLD_PROC.load(Ordering::Relaxed);
             if old != 0
                 && GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == pip_click_proc as *const () as isize
             {
-                SetWindowLongPtrW(hwnd, GWLP_WNDPROC, old);
+                if SetWindowLongPtrW(hwnd, GWLP_WNDPROC, old) != 0 {
+                    PIP_OLD_PROC.store(0, Ordering::Relaxed);
+                }
             }
             if had_flags || old != 0 {
                 EnumChildWindows(hwnd, Some(unmark_pip_child), 0);
