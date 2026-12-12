@@ -41,6 +41,11 @@
   let clickThrough = false;
   let opacityPercent = 100;
   let userInteracted = false;
+  let barHovered = false;
+  let hoverHideTimer = 0;
+  let unlockHint = false;
+  let unlockPeek = false;
+  let lastUnlockAt = 0;
 
   window.addEventListener(
     "beforeunload",
@@ -729,19 +734,26 @@
       top: 0 !important;
       left: 0 !important;
       right: 0 !important;
-      height: 28px !important;
+      height: 34px !important;
       box-sizing: border-box !important;
       z-index: 2147483647 !important;
       display: flex !important;
       align-items: center !important;
-      gap: 3px !important;
-      padding: 0 4px 0 9px !important;
-      background: #13141c !important;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-      color: #c8ccd6 !important;
-      font: 11px system-ui, -apple-system, "Segoe UI", sans-serif !important;
+      gap: 4px !important;
+      padding: 0 7px 2px 10px !important;
+      background: linear-gradient(180deg, rgba(10, 11, 17, 0.90) 0%, rgba(10, 11, 17, 0.64) 70%, rgba(10, 11, 17, 0) 100%) !important;
+      color: #e6e9f2 !important;
+      font: 500 11px system-ui, -apple-system, "Segoe UI", sans-serif !important;
       user-select: none !important;
       cursor: grab !important;
+      opacity: 0 !important;
+      transform: translateY(-6px) !important;
+      pointer-events: none !important;
+      transition: opacity 180ms ease, transform 180ms ease !important;
+    }
+    html[data-efxlve-pip-hover="1"]:not([data-efxlve-pip-locked="1"]) #efxlve-pip-bar {
+      opacity: 1 !important;
+      transform: translateY(0) !important;
       pointer-events: auto !important;
     }
     #efxlve-pip-bar .efxlve-pip-title {
@@ -753,6 +765,7 @@
       overflow: hidden !important;
       white-space: nowrap !important;
       text-overflow: ellipsis !important;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
     }
     #efxlve-pip-bar .efxlve-pip-title span {
       overflow: hidden !important;
@@ -761,35 +774,84 @@
     #efxlve-pip-bar .efxlve-pip-hint {
       flex: 0 0 auto !important;
       font-size: 10px !important;
+      font-weight: 600 !important;
       font-variant-numeric: tabular-nums !important;
       color: #f5c451 !important;
-      padding: 0 3px !important;
+      background: rgba(14, 16, 24, 0.72) !important;
+      border: 1px solid rgba(245, 196, 81, 0.28) !important;
+      border-radius: 999px !important;
+      padding: 1px 6px !important;
+      line-height: 15px !important;
     }
     #efxlve-pip-bar .efxlve-pip-hint[hidden] {
       display: none !important;
     }
     #efxlve-pip-bar button {
-      width: 22px !important;
-      height: 22px !important;
+      width: 24px !important;
+      height: 24px !important;
       padding: 0 !important;
       border: 0 !important;
-      border-radius: 4px !important;
-      background: transparent !important;
-      color: #8b90a0 !important;
+      border-radius: 6px !important;
+      background: rgba(15, 17, 26, 0.56) !important;
+      color: #d6dae6 !important;
       display: grid !important;
       place-items: center !important;
       cursor: pointer !important;
       flex: 0 0 auto !important;
+      backdrop-filter: blur(8px) !important;
+      transition: background 120ms ease, color 120ms ease !important;
     }
     #efxlve-pip-bar button:hover {
-      background: #242633 !important;
+      background: rgba(255, 255, 255, 0.18) !important;
       color: #fff !important;
     }
     #efxlve-pip-bar button[data-active="1"] {
-      background: rgba(245, 196, 81, 0.16) !important;
+      background: rgba(245, 196, 81, 0.22) !important;
       color: #f5c451 !important;
     }
     #efxlve-pip-bar svg {
+      pointer-events: none !important;
+      flex: 0 0 auto !important;
+    }
+    #efxlve-pip-unlock-pill {
+      position: fixed !important;
+      top: 6px !important;
+      left: 50% !important;
+      z-index: 2147483647 !important;
+      height: 26px !important;
+      padding: 0 11px !important;
+      border-radius: 999px !important;
+      border: 1px solid rgba(245, 196, 81, 0.48) !important;
+      background: rgba(12, 14, 22, 0.86) !important;
+      color: #f5c451 !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.52) !important;
+      backdrop-filter: blur(10px) !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 5px !important;
+      font: 600 11px system-ui, -apple-system, "Segoe UI", sans-serif !important;
+      letter-spacing: 0.01em !important;
+      white-space: nowrap !important;
+      user-select: none !important;
+      opacity: 0 !important;
+      transform: translate(-50%, -8px) !important;
+      pointer-events: none !important;
+      transition: opacity 150ms ease, transform 150ms ease, background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+    }
+    html[data-efxlve-pip-locked="1"][data-efxlve-pip-unlock-hint="1"] #efxlve-pip-unlock-pill {
+      opacity: 1 !important;
+      transform: translate(-50%, 0) !important;
+    }
+    html[data-efxlve-pip-locked="1"][data-efxlve-pip-unlock-peek="1"] #efxlve-pip-unlock-pill {
+      opacity: 1 !important;
+      transform: translate(-50%, 0) !important;
+      pointer-events: auto !important;
+      cursor: pointer !important;
+      background: rgba(245, 196, 81, 0.24) !important;
+      border-color: #f5c451 !important;
+      color: #fff !important;
+    }
+    #efxlve-pip-unlock-pill svg {
       pointer-events: none !important;
       flex: 0 0 auto !important;
     }
@@ -852,10 +914,10 @@
     }
     #movie_player, #song-video .html5-video-player {
       position: fixed !important;
-      top: 28px !important;
+      top: 0 !important;
       left: 0 !important;
       width: 100vw !important;
-      height: calc(100vh - 28px) !important;
+      height: 100vh !important;
       max-width: none !important;
       max-height: none !important;
       background: #000 !important;
@@ -882,10 +944,10 @@
     }
     #song-image {
       position: fixed !important;
-      top: 28px !important;
+      top: 0 !important;
       left: 0 !important;
       width: 100vw !important;
-      height: calc(100vh - 28px) !important;
+      height: 100vh !important;
       align-items: center !important;
       justify-content: center !important;
       background: #000 !important;
@@ -940,10 +1002,10 @@
     }
     html[data-efxlve-pip-has-stage="1"] [data-efxlve-pip-stage="1"] {
       position: fixed !important;
-      top: 28px !important;
+      top: 0 !important;
       left: 0 !important;
       width: 100vw !important;
-      height: calc(100vh - 28px) !important;
+      height: 100vh !important;
       max-width: none !important;
       max-height: none !important;
       min-width: 0 !important;
@@ -963,16 +1025,12 @@
       max-height: none !important;
       object-fit: contain !important;
     }
-    html:not([data-efxlve-pip-has-stage="1"]) body {
-      padding-top: 28px !important;
-      box-sizing: border-box !important;
-    }
   `;
 
   const appleMusicCss = `
     html, body {
       margin: 0 !important;
-      padding-top: 28px !important;
+      padding-top: 0 !important;
       box-sizing: border-box !important;
     }
   `;
@@ -1092,8 +1150,54 @@
     }
   };
 
+  const setHoverVisible = (on) => {
+    const root = document.documentElement;
+    if (!root) return;
+    if (on && !clickThrough) {
+      root.setAttribute("data-efxlve-pip-hover", "1");
+    } else {
+      root.removeAttribute("data-efxlve-pip-hover");
+    }
+  };
+
+  const clearHoverTimer = () => {
+    if (hoverHideTimer) {
+      window.clearTimeout(hoverHideTimer);
+      hoverHideTimer = 0;
+    }
+  };
+
+  const revealBarBriefly = (ms = 2200) => {
+    if (clickThrough) return;
+    setHoverVisible(true);
+    clearHoverTimer();
+    if (!barHovered) {
+      hoverHideTimer = window.setTimeout(() => {
+        hoverHideTimer = 0;
+        if (!barHovered) setHoverVisible(false);
+      }, ms);
+    }
+  };
+
+  const syncUnlockAttrs = () => {
+    const root = document.documentElement;
+    if (!root) return;
+    if (clickThrough) {
+      root.setAttribute("data-efxlve-pip-locked", "1");
+      if (unlockHint) root.setAttribute("data-efxlve-pip-unlock-hint", "1");
+      else root.removeAttribute("data-efxlve-pip-unlock-hint");
+      if (unlockPeek) root.setAttribute("data-efxlve-pip-unlock-peek", "1");
+      else root.removeAttribute("data-efxlve-pip-unlock-peek");
+    } else {
+      root.removeAttribute("data-efxlve-pip-locked");
+      root.removeAttribute("data-efxlve-pip-unlock-hint");
+      root.removeAttribute("data-efxlve-pip-unlock-peek");
+    }
+  };
+
   const paintStatusBadges = () => {
     applyOpacityStyle();
+    syncUnlockAttrs();
     const hint = document.getElementById("efxlve-pip-hint");
     const lockBtn = document.querySelector('#efxlve-pip-bar [data-pip="click-through"]');
     const opBtn = document.querySelector('#efxlve-pip-bar [data-pip="opacity"]');
@@ -1103,10 +1207,7 @@
       opBtn.title = "Opacity (" + opacityPercent + "%)";
     }
     if (!hint) return;
-    if (clickThrough) {
-      hint.hidden = false;
-      hint.textContent = "Ctrl+Shift+P";
-    } else if (opacityPercent < 100) {
+    if (opacityPercent < 100) {
       hint.hidden = false;
       hint.textContent = opacityPercent + "%";
     } else {
@@ -1116,8 +1217,26 @@
   };
 
   window.__efxlvePipClickThrough = (on) => {
+    const wasLocked = clickThrough;
     clickThrough = on === true;
+    if (!clickThrough) {
+      unlockHint = false;
+      unlockPeek = false;
+    } else {
+      barHovered = false;
+      clearHoverTimer();
+      setHoverVisible(false);
+    }
     paintStatusBadges();
+    if (wasLocked && !clickThrough) {
+      revealBarBriefly(2600);
+    }
+  };
+
+  window.__efxlvePipUnlockState = (hintOn, peekOn) => {
+    unlockHint = hintOn === true;
+    unlockPeek = peekOn === true;
+    syncUnlockAttrs();
   };
 
   window.__efxlvePipOpacity = (pct) => {
@@ -1140,9 +1259,45 @@
     }
   };
 
+  const ensureUnlockPill = () => {
+    if (!document.body || document.getElementById("efxlve-pip-unlock-pill")) return;
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.id = "efxlve-pip-unlock-pill";
+    pill.title = "Unlock PiP (Ctrl+Shift+P)";
+    pill.setAttribute("aria-label", "Unlock PiP");
+    pill.appendChild(
+      makeIcon([
+        ["rect", { x: "5", y: "11", width: "14", height: "10", rx: "2" }],
+        ["path", { d: "M8 11V7a4 4 0 0 1 7.6-1.7" }],
+      ]),
+    );
+    const pillText = document.createElement("span");
+    pillText.textContent = "Unlock";
+    pill.appendChild(pillText);
+    const triggerUnlock = (event) => {
+      if ("button" in event && event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const now = Date.now();
+      if (now - lastUnlockAt < 350) return;
+      lastUnlockAt = now;
+      clickThrough = false;
+      unlockHint = false;
+      unlockPeek = false;
+      paintStatusBadges();
+      revealBarBriefly(2600);
+      fake("pip-unlock", {});
+    };
+    pill.addEventListener("mousedown", triggerUnlock, true);
+    pill.addEventListener("click", triggerUnlock, true);
+    document.body.appendChild(pill);
+  };
+
   const ensureBar = () => {
     ensureStyle();
     markPipStage();
+    ensureUnlockPill();
     if (!document.body || document.getElementById("efxlve-pip-bar")) {
       paintStatusBadges();
       return;
@@ -1192,6 +1347,15 @@
 
     bar.append(titleWrap, hint, opacityBtn, clickThroughBtn, cornerBtn, returnBtn, closeBtn);
     document.body.appendChild(bar);
+    bar.addEventListener("mouseenter", () => {
+      barHovered = true;
+      clearHoverTimer();
+      setHoverVisible(true);
+    });
+    bar.addEventListener("mouseleave", () => {
+      barHovered = false;
+      revealBarBriefly(1400);
+    });
     bar.addEventListener(
       "click",
       (event) => {
@@ -1229,7 +1393,9 @@
       },
       true,
     );
+
     paintStatusBadges();
+    revealBarBriefly(2400);
   };
 
   const mount = () => {
@@ -1245,17 +1411,48 @@
     }
   };
 
+  const onPointerActivity = (event) => {
+    if (clickThrough) return;
+    if (detectService() === "applemusic") {
+      if (barHovered || (typeof event.clientY === "number" && event.clientY <= 56)) {
+        revealBarBriefly(2200);
+      } else {
+        clearHoverTimer();
+        setHoverVisible(false);
+      }
+      return;
+    }
+    revealBarBriefly(2200);
+  };
+
+  document.addEventListener("pointermove", onPointerActivity, true);
+  document.addEventListener("mousemove", onPointerActivity, true);
+  document.documentElement?.addEventListener("mouseenter", onPointerActivity);
+  document.documentElement?.addEventListener("mouseleave", () => {
+    barHovered = false;
+    clearHoverTimer();
+    setHoverVisible(false);
+  });
+  window.addEventListener("blur", () => {
+    barHovered = false;
+    clearHoverTimer();
+    setHoverVisible(false);
+  });
+
   document.addEventListener(
     "pointerdown",
     (event) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (!target?.closest("#efxlve-pip-bar")) userInteracted = true;
+      if (!target?.closest("#efxlve-pip-bar") && !target?.closest("#efxlve-pip-unlock-pill")) {
+        userInteracted = true;
+      }
     },
     true,
   );
   document.addEventListener("yt-navigate-finish", () => {
     userInteracted = false;
     mount();
+    revealBarBriefly(2400);
     kickAutoplay();
   });
   document.addEventListener("pause", publishState, true);

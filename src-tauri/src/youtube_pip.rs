@@ -32,6 +32,7 @@ static WINDOW_GEN: AtomicU64 = AtomicU64::new(0);
 /// 0 top-right, 1 bottom-right, 2 bottom-left, 3 top-left.
 static PIP_CORNER: AtomicUsize = AtomicUsize::new(0);
 static PIP_CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
+static CLICK_THROUGH_GEN: AtomicU64 = AtomicU64::new(0);
 /// Window opacity percentage (`100`, `80`, `55`), applied inside WebView2 via
 /// CSS over a DWM per-pixel transparent window. Never use Win32
 /// `SetLayeredWindowAttributes(..., LWA_ALPHA)` on a WebView2 host: GDI layered
@@ -61,6 +62,26 @@ const WS_EX_NOACTIVATE: isize = 0x0800_0000;
 const WM_NCHITTEST: u32 = 0x0084;
 #[cfg(windows)]
 const HTTRANSPARENT: isize = -1;
+#[cfg(windows)]
+const VK_LBUTTON: i32 = 0x01;
+#[cfg(windows)]
+const VK_RBUTTON: i32 = 0x02;
+
+#[cfg(windows)]
+#[repr(C)]
+struct WinPoint {
+    x: i32,
+    y: i32,
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct WinRect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
 
 #[cfg(windows)]
 #[link(name = "user32")]
@@ -70,6 +91,9 @@ extern "system" {
     fn SetWindowLongPtrW(hwnd: isize, index: i32, value: isize) -> isize;
     fn CallWindowProcW(prev: isize, hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn DefWindowProcW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
+    fn GetCursorPos(point: *mut WinPoint) -> i32;
+    fn GetWindowRect(hwnd: isize, rect: *mut WinRect) -> i32;
+    fn GetAsyncKeyState(v_key: i32) -> i16;
     fn EnumChildWindows(
         parent: isize,
         callback: Option<unsafe extern "system" fn(isize, isize) -> i32>,
@@ -450,17 +474,126 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
     let Some(window) = app.get_window(WINDOW_LABEL) else {
         return false;
     };
+    let lock_gen = CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     #[cfg(windows)]
     if let Ok(hwnd) = window.hwnd() {
         unsafe {
-            apply_pip_click_through_hwnd(hwnd.0 as isize, on);
+            apply_pip_click_through_hwnd(hwnd.0 as isize, on, on);
         }
     }
     #[cfg(not(windows))]
     let _ = &window;
-    PIP_CLICK_THROUGH.store(on, Ordering::Relaxed);
+    PIP_CLICK_THROUGH.store(on, Ordering::SeqCst);
     sync_bar_badges(app);
+    #[cfg(windows)]
+    if on {
+        watch_unlock_pill_hover(app.clone(), lock_gen);
+    }
+    #[cfg(not(windows))]
+    let _ = lock_gen;
     true
+}
+
+/// Computes whether the physical cursor lies inside a locked PiP window's top
+/// reveal band and/or directly over the centered top Unlock pill hit-box.
+fn unlock_zone_hit(
+    cursor: (i32, i32),
+    rect: (i32, i32, i32, i32),
+    scale: f64,
+) -> (bool, bool) {
+    let (cx, cy) = cursor;
+    let (left, top, right, bottom) = rect;
+    let width = right - left;
+    let height = bottom - top;
+    if width <= 0 || height <= 0 {
+        return (false, false);
+    }
+    if cx < left || cx > right || cy < top || cy > bottom {
+        return (false, false);
+    }
+    let scale = scale.max(0.5);
+    let band_h = ((56.0 * scale).round() as i32).min(height);
+    let in_top_band = cy <= top + band_h;
+    if !in_top_band {
+        return (false, false);
+    }
+    let pill_w = ((124.0 * scale).round() as i32).min(width);
+    let pill_h = ((38.0 * scale).round() as i32).min(height);
+    let mid_x = left + width / 2;
+    let pill_left = (mid_x - pill_w / 2).max(left);
+    let pill_right = (mid_x + pill_w / 2).min(right);
+    let in_pill = cx >= pill_left && cx <= pill_right && cy <= top + pill_h;
+    (true, in_pill)
+}
+
+/// While PiP is locked (click-through), lets the user reveal and click a small
+/// top-center Unlock pill with the mouse without needing `Ctrl+Shift+P`.
+///
+/// Only runs while `PIP_CLICK_THROUGH` is enabled and exits immediately on
+/// unlock or close. Hovering over the pill keeps `WS_EX_NOACTIVATE` set so it
+/// never steals focus from a game, and entering while a mouse button is already
+/// held (mid-drag / mid-fire) never intercepts game input.
+#[cfg(windows)]
+fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
+    tauri::async_runtime::spawn(async move {
+        let mut last_hint = false;
+        let mut last_peek = false;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(35)).await;
+            if !IS_OPEN.load(Ordering::SeqCst)
+                || !PIP_CLICK_THROUGH.load(Ordering::SeqCst)
+                || CLICK_THROUGH_GEN.load(Ordering::SeqCst) != lock_gen
+            {
+                return;
+            }
+            let Some(window) = app.get_window(WINDOW_LABEL) else {
+                return;
+            };
+            let Ok(raw_hwnd) = window.hwnd() else {
+                continue;
+            };
+            let hwnd = raw_hwnd.0 as isize;
+            let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+            let (cursor, rect, btn_down) = unsafe {
+                let mut pt = WinPoint { x: 0, y: 0 };
+                let mut rc = WinRect {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
+                if GetCursorPos(&mut pt) == 0 || GetWindowRect(hwnd, &mut rc) == 0 {
+                    continue;
+                }
+                let down =
+                    (GetAsyncKeyState(VK_LBUTTON) < 0) || (GetAsyncKeyState(VK_RBUTTON) < 0);
+                ((pt.x, pt.y), (rc.left, rc.top, rc.right, rc.bottom), down)
+            };
+            let (in_band, in_pill) = unlock_zone_hit(cursor, rect, scale);
+            // Never disengage click-through if a mouse button is already held
+            // down when entering the pill (e.g. dragging or firing in-game);
+            // once already peeking, keep it active so the click completes.
+            let next_peek = in_pill && (last_peek || !btn_down);
+            let next_hint = (in_band && (!btn_down || last_hint)) || next_peek;
+
+            let peek_changed = next_peek != last_peek;
+            let hint_changed = next_hint != last_hint;
+            if peek_changed {
+                last_peek = next_peek;
+                unsafe {
+                    apply_pip_click_through_hwnd(hwnd, !next_peek, true);
+                }
+            }
+            if hint_changed || peek_changed {
+                last_hint = next_hint;
+                if let Some(view) = app.get_webview(WINDOW_LABEL) {
+                    let _ = view.eval(&format!(
+                        "window.__efxlvePipUnlockState && window.__efxlvePipUnlockState({next_hint}, {next_peek});"
+                    ));
+                }
+            }
+        }
+    });
 }
 
 fn cycle_opacity(app: &AppHandle) -> u8 {
@@ -545,11 +678,12 @@ pub fn close_window(app: &AppHandle) {
         #[cfg(windows)]
         if let Ok(raw) = window.hwnd() {
             unsafe {
-                apply_pip_click_through_hwnd(raw.0 as isize, false);
+                apply_pip_click_through_hwnd(raw.0 as isize, false, false);
             }
         }
     }
-    PIP_CLICK_THROUGH.store(false, Ordering::Relaxed);
+    CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst);
+    PIP_CLICK_THROUGH.store(false, Ordering::SeqCst);
     IS_OPEN.store(false, Ordering::SeqCst);
     let close_gen = WINDOW_GEN.load(Ordering::SeqCst);
 
@@ -600,7 +734,7 @@ fn remember_window_size(window: &tauri::Window) {
     if let Ok(size) = window.inner_size() {
         let w = (size.width as f64 / scale).round();
         let h = (size.height as f64 / scale).round();
-        if w >= 280.0 && h >= 186.0 && w <= 1280.0 && h <= 800.0 {
+        if w >= 280.0 && h >= 158.0 && w <= 1280.0 && h <= 800.0 {
             if let Ok(mut slot) = PIP_SAVED_SIZE.lock() {
                 *slot = Some((w, h));
             }
@@ -712,7 +846,7 @@ async fn open_pip_target(
     let window = WebviewWindowBuilder::new(&app, WINDOW_LABEL, WebviewUrl::External(url))
         .title("Efxlve PiP")
         .inner_size(width, height)
-        .min_inner_size(280.0, 186.0)
+        .min_inner_size(280.0, 158.0)
         .position(x, y)
         .decorations(false)
         .transparent(true)
@@ -1028,6 +1162,9 @@ fn handle_pip_navigation(app: &AppHandle, target: &url::Url) -> bool {
         }
         "/pip-click-through" => {
             toggle_click_through(app);
+        }
+        "/pip-unlock" => {
+            set_click_through(app, false);
         }
         "/pip-return" => {
             let hint = parse_pip_return_query(target);
@@ -1457,11 +1594,11 @@ fn pip_placement(app: &AppHandle) -> (f64, f64, f64, f64) {
     let (width, height) = match saved {
         Some((w, h)) => (
             w.clamp(280.0, (monitor_w * 0.65).max(320.0)).round(),
-            h.clamp(186.0, (monitor_h * 0.65).max(200.0)).round(),
+            h.clamp(158.0, (monitor_h * 0.65).max(180.0)).round(),
         ),
         None => {
             let w = (monitor_w * 0.34).clamp(320.0, 500.0).round();
-            let h = (w * 9.0 / 16.0 + 28.0).round();
+            let h = (w * 9.0 / 16.0).round();
             (w, h)
         }
     };
@@ -1517,16 +1654,18 @@ fn prepare_pip_window(win: &tauri::WebviewWindow) {
 }
 
 #[cfg(windows)]
-unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
+unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool, no_activate: bool) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        let next = if click_through {
-            ex | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE
-        } else {
-            // Keep WS_EX_LAYERED set: removing it from a visible transparent
-            // window can drop DWM per-pixel alpha.
-            (ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) | WS_EX_LAYERED
-        };
+        // Keep WS_EX_LAYERED set: removing it from a visible transparent window
+        // can drop DWM per-pixel alpha.
+        let mut next = (ex & !(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) | WS_EX_LAYERED;
+        if click_through {
+            next |= WS_EX_TRANSPARENT;
+        }
+        if no_activate {
+            next |= WS_EX_NOACTIVATE;
+        }
         if next != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
         }
@@ -1538,7 +1677,7 @@ unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
             }
             EnumChildWindows(hwnd, Some(mark_pip_child), 0);
         } else {
-            let had_flags = ex & (WS_EX_TRANSPARENT | WS_EX_NOACTIVATE) != 0;
+            let had_flags = ex & WS_EX_TRANSPARENT != 0;
             let old = PIP_OLD_PROC.swap(0, Ordering::Relaxed);
             if old != 0
                 && GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == pip_click_proc as *const () as isize
@@ -1589,7 +1728,7 @@ mod tests {
     use super::{
         build_pip_url, build_service_pip_url, corner_position, detect_player_video_change,
         infer_service_from_url, next_opacity_percent, parse_pip_return, parse_pip_return_query,
-        PIP_SCRIPT,
+        unlock_zone_hit, PIP_SCRIPT,
     };
 
     #[test]
@@ -1754,7 +1893,25 @@ mod tests {
         assert!(PIP_SCRIPT.contains("__efxlvePipControl"));
         assert!(PIP_SCRIPT.contains("--efxlve-pip-alpha"));
         assert!(PIP_SCRIPT.contains("background: transparent !important"));
+        assert!(PIP_SCRIPT.contains("efxlve-pip-unlock-pill"));
+        assert!(PIP_SCRIPT.contains("data-efxlve-pip-hover"));
+        assert!(PIP_SCRIPT.contains("pip-unlock"));
         assert!(PIP_SCRIPT.contains("top: 0 !important"));
         assert!(PIP_SCRIPT.contains("left: 0 !important"));
+    }
+
+    #[test]
+    fn unlock_zone_hit_scales_top_band_and_centered_pill() {
+        let rect = (1000, 20, 1480, 290); // 480x270 window, center x = 1240
+        // Outside window
+        assert_eq!(unlock_zone_hit((900, 30), rect, 1.0), (false, false));
+        // Middle of video: 100% click-through
+        assert_eq!(unlock_zone_hit((1240, 160), rect, 1.0), (false, false));
+        // Top-left inside band, outside centered pill: shows hint, stays click-through
+        assert_eq!(unlock_zone_hit((1040, 32), rect, 1.0), (true, false));
+        // Directly over top-center unlock pill: interactive peek
+        assert_eq!(unlock_zone_hit((1240, 34), rect, 1.0), (true, true));
+        // 150% DPI scaling widens the physical pill box cleanly
+        assert_eq!(unlock_zone_hit((1320, 48), rect, 1.5), (true, true));
     }
 }
