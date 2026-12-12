@@ -72,6 +72,7 @@ mod spotify;
 mod spotify_host;
 mod store_host;
 mod youtube_host;
+mod pip_unlock_pill;
 mod youtube_pip;
 mod store_theme;
 mod system_media;
