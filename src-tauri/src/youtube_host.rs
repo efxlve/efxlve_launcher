@@ -67,6 +67,13 @@ impl Service {
         }
     }
 
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::YouTubeMusic => "ytmusic",
+            Self::YouTube => "youtube",
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::YouTubeMusic => "ytmusic-player",
@@ -543,31 +550,139 @@ fn fragment_playing(view: &Webview) -> bool {
     fragment_now(view).map(|now| now.playing).unwrap_or(false)
 }
 
-/// Current video id, position and normalized service for the PiP hand-off.
+/// Snapshot of what a Player tab currently has open, used by the PiP watcher
+/// to follow newly clicked videos without hijacking home-feed hover previews.
+pub(crate) struct WatchSnapshot {
+    pub video_id: String,
+    pub playlist_id: Option<String>,
+    pub position_ms: u64,
+    pub playing: bool,
+    pub on_watch_url: bool,
+}
+
+fn video_id_from_url(url: &url::Url) -> Option<String> {
+    if let Some((_, value)) = url.query_pairs().find(|(key, _)| key == "v") {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    let path = url.path();
+    for prefix in ["/shorts/", "/live/"] {
+        if let Some(rest) = path.strip_prefix(prefix) {
+            if let Some(segment) = rest.split('/').next().map(str::trim).filter(|s| !s.is_empty()) {
+                return Some(segment.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn playlist_id_from_url(url: &url::Url) -> Option<String> {
+    url.query_pairs()
+        .find(|(key, _)| key == "list")
+        .map(|(_, value)| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+/// Current video id, optional playlist id, position and normalized service for
+/// the PiP hand-off.
 pub(crate) fn media_url_and_position(
     app: &AppHandle,
     service: &str,
-) -> Option<(String, u64, String)> {
+) -> Option<(String, Option<String>, u64, String)> {
     let service = Service::parse(service).ok()?;
     let view = player(app, service)?;
+    let url = view.url().ok();
     let now = fragment_now(&view);
-    let video_id = now
-        .as_ref()
-        .map(|now| now.video_id.clone())
-        .filter(|value| !value.is_empty())
-        .or_else(|| {
-            view.url().ok().and_then(|url| {
-                url.query_pairs()
-                    .find(|(key, _)| key == "v")
-                    .map(|(_, value)| value.into_owned())
+    let url_video = url.as_ref().and_then(video_id_from_url);
+    let video_id = url_video.or_else(|| {
+        now.as_ref()
+            .map(|now| now.video_id.clone())
+            .filter(|value| !value.is_empty())
+    })?;
+    let playlist_id = url.as_ref().and_then(playlist_id_from_url);
+    let position = now
+        .filter(|now| now.video_id == video_id)
+        .map(|now| now.position_ms)
+        .unwrap_or(0);
+    Some((video_id, playlist_id, position, service.as_str().to_string()))
+}
+
+/// Reads the Player tab's current watch state without evaluating JS inside it.
+pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WatchSnapshot> {
+    let service = Service::parse(service).ok()?;
+    if service.state().suspended.load(Ordering::SeqCst) {
+        return None;
+    }
+    let view = player(app, service)?;
+    let url = view.url().ok()?;
+    let now = fragment_now(&view);
+    let url_video = video_id_from_url(&url);
+    let playlist_id = playlist_id_from_url(&url);
+    let playing = now.as_ref().map(|n| n.playing).unwrap_or(false)
+        || webview_power::is_playing_audio(&view);
+
+    match service {
+        Service::YouTube => {
+            let Some(video_id) = url_video else {
+                return Some(WatchSnapshot {
+                    video_id: String::new(),
+                    playlist_id: None,
+                    position_ms: 0,
+                    playing: false,
+                    on_watch_url: false,
+                });
+            };
+            // Only use the fragment's timestamp when it already belongs to this
+            // video; right after an SPA click it still carries the previous one.
+            let position_ms = now
+                .as_ref()
+                .filter(|n| n.video_id == video_id)
+                .map(|n| n.position_ms)
+                .unwrap_or(0);
+            Some(WatchSnapshot {
+                video_id,
+                playlist_id,
+                position_ms,
+                playing,
+                on_watch_url: true,
             })
-        })?;
-    let position = now.map(|now| now.position_ms).unwrap_or(0);
-    let label = match service {
-        Service::YouTubeMusic => "ytmusic",
-        Service::YouTube => "youtube",
-    };
-    Some((video_id, position, label.to_string()))
+        }
+        Service::YouTubeMusic => {
+            if let Some(video_id) = url_video {
+                let position_ms = now
+                    .as_ref()
+                    .filter(|n| n.video_id == video_id)
+                    .map(|n| n.position_ms)
+                    .unwrap_or(0);
+                return Some(WatchSnapshot {
+                    video_id,
+                    playlist_id,
+                    position_ms,
+                    playing,
+                    on_watch_url: true,
+                });
+            }
+            let frag_video = now
+                .as_ref()
+                .map(|n| n.video_id.trim().to_string())
+                .filter(|v| !v.is_empty())
+                .unwrap_or_default();
+            let position_ms = if playing && !frag_video.is_empty() {
+                now.as_ref().map(|n| n.position_ms).unwrap_or(0)
+            } else {
+                0
+            };
+            Some(WatchSnapshot {
+                video_id: frag_video,
+                playlist_id,
+                position_ms,
+                playing,
+                on_watch_url: false,
+            })
+        }
+    }
 }
 
 #[tauri::command]
@@ -789,8 +904,9 @@ pub async fn youtube_library_items(
     .await
 }
 
-/// Plays a video from the overlay; keeps the page visible if the user is on
-/// the Player tab, or parked off-screen otherwise.
+/// Plays a video from the overlay; updates the open PiP window directly when
+/// one is active so audio never doubles, or keeps the Player page visible /
+/// parked off-screen otherwise.
 #[tauri::command]
 pub async fn youtube_play_media(
     app: AppHandle,
@@ -798,9 +914,18 @@ pub async fn youtube_play_media(
     video_id: String,
     playlist_id: Option<String>,
 ) -> Result<(), String> {
-    let service = Service::parse(&service)?;
-    let _ = ensure_library_page(&app, service).await?;
-    open_media_at(&app, service, &video_id, playlist_id.as_deref(), 0)
+    let parsed = Service::parse(&service)?;
+    if crate::youtube_pip::is_open(&app) {
+        return crate::youtube_pip::follow_media(
+            &app,
+            parsed.as_str(),
+            &video_id,
+            playlist_id.as_deref(),
+        )
+        .await;
+    }
+    let _ = ensure_library_page(&app, parsed).await?;
+    open_media_at(&app, parsed, &video_id, playlist_id.as_deref(), 0)
 }
 
 /// Plays a video at a known second (the PiP hand-back). Creates the page in
@@ -898,7 +1023,10 @@ fn open_media_at(
 
 #[cfg(test)]
 mod tests {
-    use super::{format_js_number, is_google_auth_url, safe_ratio, watch_url, Service};
+    use super::{
+        format_js_number, is_google_auth_url, playlist_id_from_url, safe_ratio,
+        video_id_from_url, watch_url, Service,
+    };
 
     #[test]
     fn finite_numbers_are_formatted_and_non_finite_become_null() {
@@ -939,5 +1067,22 @@ mod tests {
         );
         let ytm = watch_url(Service::YouTubeMusic, "abc123", None, 0).unwrap();
         assert_eq!(ytm.as_str(), "https://music.youtube.com/watch?v=abc123");
+    }
+
+    #[test]
+    fn video_id_from_url_handles_watch_shorts_live_and_ignores_home() {
+        let watch = url::Url::parse("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1").unwrap();
+        assert_eq!(video_id_from_url(&watch).as_deref(), Some("dQw4w9WgXcQ"));
+        assert_eq!(playlist_id_from_url(&watch).as_deref(), Some("PL1"));
+
+        let shorts = url::Url::parse("https://www.youtube.com/shorts/shortId99?feature=share").unwrap();
+        assert_eq!(video_id_from_url(&shorts).as_deref(), Some("shortId99"));
+
+        let live = url::Url::parse("https://www.youtube.com/live/liveId77").unwrap();
+        assert_eq!(video_id_from_url(&live).as_deref(), Some("liveId77"));
+
+        let home = url::Url::parse("https://www.youtube.com/").unwrap();
+        assert_eq!(video_id_from_url(&home), None);
+        assert_eq!(playlist_id_from_url(&home), None);
     }
 }

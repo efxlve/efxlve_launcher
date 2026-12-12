@@ -132,8 +132,11 @@
         : 0;
     const videoId = (() => {
       try {
-        const current = new URL(location.href).searchParams.get("v");
+        const parsed = new URL(location.href);
+        const current = parsed.searchParams.get("v");
         if (current) return current;
+        const pathMatch = parsed.pathname.match(/^\/(?:shorts|live)\/([^/?#]+)/);
+        if (pathMatch && pathMatch[1]) return pathMatch[1];
       } catch {}
       const player = document.querySelector("#movie_player");
       if (player && typeof player.getVideoData === "function") {
@@ -249,6 +252,12 @@
   };
 
   const pause = () => {
+    const player = deepOne("#movie_player, ytmusic-player");
+    if (player && typeof player.pauseVideo === "function") {
+      try {
+        player.pauseVideo();
+      } catch {}
+    }
     const video = mainVideo();
     if (video && !video.paused) video.pause();
   };

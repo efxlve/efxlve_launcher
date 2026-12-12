@@ -96,9 +96,9 @@ pub fn youtube_pip_open(
     video_id: String,
     position_ms: Option<u64>,
 ) -> Result<(), String> {
-    let _ = build_pip_url(&service, &video_id, position_ms)?;
+    let _ = build_pip_url(&service, &video_id, None, position_ms)?;
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = open_pip(app, service, video_id, position_ms).await {
+        if let Err(error) = open_pip(app, service, video_id, None, position_ms).await {
             eprintln!("[youtube-pip] {error}");
         }
     });
@@ -108,16 +108,38 @@ pub fn youtube_pip_open(
 /// Opens the PiP for the Player page's current video (Player header / overlay button).
 #[tauri::command]
 pub fn youtube_pip_current(app: AppHandle, service: String) -> Result<(), String> {
-    let (video_id, position_ms, service) =
+    let (video_id, playlist_id, position_ms, service) =
         crate::youtube_host::media_url_and_position(&app, &service)
             .ok_or_else(|| "no_media_video".to_string())?;
-    let _ = build_pip_url(&service, &video_id, Some(position_ms))?;
+    let _ = build_pip_url(&service, &video_id, playlist_id.as_deref(), Some(position_ms))?;
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = open_pip(app, service, video_id, Some(position_ms)).await {
+        if let Err(error) = open_pip(app, service, video_id, playlist_id, Some(position_ms)).await {
             eprintln!("[youtube-pip] {error}");
         }
     });
     Ok(())
+}
+
+/// Navigates an already-open PiP window to a new video picked from the overlay
+/// or Player tab, keeping its current corner, size, focus and click-through.
+pub(crate) async fn follow_media(
+    app: &AppHandle,
+    service: &str,
+    video_id: &str,
+    playlist_id: Option<&str>,
+) -> Result<(), String> {
+    if !is_open(app) {
+        return Err("pip_not_open".to_string());
+    }
+    let pip_gen = WINDOW_GEN.load(Ordering::SeqCst);
+    follow_pip(
+        app.clone(),
+        service.to_string(),
+        video_id.to_string(),
+        playlist_id.map(str::to_string),
+        Some(0),
+        pip_gen,
+    )
 }
 
 /// Closes the PiP window from the chrome bar or Escape key.
@@ -255,10 +277,11 @@ async fn open_pip(
     app: AppHandle,
     service: String,
     video_id: String,
+    playlist_id: Option<String>,
     position_ms: Option<u64>,
 ) -> Result<(), String> {
-    let url = build_pip_url(&service, &video_id, position_ms)?;
-    WINDOW_GEN.fetch_add(1, Ordering::SeqCst);
+    let url = build_pip_url(&service, &video_id, playlist_id.as_deref(), position_ms)?;
+    let pip_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
 
     // Stop the main Player tab first so opening PiP never doubles audio.
     crate::youtube_host::pause_if_alive(&app, &service);
@@ -272,6 +295,21 @@ async fn open_pip(
     if let Ok(mut slot) = CURRENT_TITLE.lock() {
         slot.clear();
     }
+
+    let initial_yt = if service == "youtube" {
+        video_id.trim().to_string()
+    } else {
+        crate::youtube_host::watch_snapshot(&app, "youtube")
+            .map(|s| s.video_id)
+            .unwrap_or_default()
+    };
+    let initial_ytm = if service == "ytmusic" {
+        video_id.trim().to_string()
+    } else {
+        crate::youtube_host::watch_snapshot(&app, "ytmusic")
+            .map(|s| s.video_id)
+            .unwrap_or_default()
+    };
 
     if let Some(host) = app.get_window(WINDOW_LABEL) {
         IS_OPEN.store(true, Ordering::SeqCst);
@@ -304,7 +342,9 @@ async fn open_pip(
             let _ = view.eval(PIP_SCRIPT);
             let _ = view.eval("window.__efxlvePipClickThrough && window.__efxlvePipClickThrough(false)");
         }
-        schedule_script(app);
+        schedule_handoff_pause(app.clone(), service, video_id.trim().to_string(), pip_gen);
+        schedule_script(app.clone());
+        watch_player_changes(app, pip_gen, initial_yt, initial_ytm);
         return Ok(());
     }
 
@@ -337,8 +377,153 @@ async fn open_pip(
     });
 
     IS_OPEN.store(true, Ordering::SeqCst);
-    schedule_script(app);
+    schedule_handoff_pause(app.clone(), service, video_id.trim().to_string(), pip_gen);
+    schedule_script(app.clone());
+    watch_player_changes(app, pip_gen, initial_yt, initial_ytm);
     Ok(())
+}
+
+/// Switches an already-open PiP window to a newly opened video without stealing
+/// focus or resetting click-through.
+fn follow_pip(
+    app: AppHandle,
+    service: String,
+    video_id: String,
+    playlist_id: Option<String>,
+    position_ms: Option<u64>,
+    pip_gen: u64,
+) -> Result<(), String> {
+    let trimmed = video_id.trim().to_string();
+    let url = build_pip_url(&service, &trimmed, playlist_id.as_deref(), position_ms)?;
+
+    // Always pause the Player tab (with a short follow-up guard for YouTube's
+    // async SPA autoplay) so opening a video there never doubles audio.
+    schedule_handoff_pause(app.clone(), service.clone(), trimmed.clone(), pip_gen);
+
+    let same_target = CURRENT_SERVICE
+        .lock()
+        .map(|s| *s == service)
+        .unwrap_or(false)
+        && CURRENT_VIDEO
+            .lock()
+            .map(|v| *v == trimmed)
+            .unwrap_or(false);
+    if same_target && playlist_id.is_none() {
+        return Ok(());
+    }
+
+    if let Ok(mut slot) = CURRENT_SERVICE.lock() {
+        *slot = service;
+    }
+    if let Ok(mut slot) = CURRENT_VIDEO.lock() {
+        *slot = trimmed;
+    }
+    if let Ok(mut slot) = CURRENT_TITLE.lock() {
+        slot.clear();
+    }
+
+    if let Some(view) = app.get_webview(WINDOW_LABEL) {
+        let _ = crate::webview_power::resume(&view);
+        view.navigate(url).map_err(|error| error.to_string())?;
+        schedule_script(app);
+    }
+    Ok(())
+}
+
+/// Pauses the Player tab immediately and re-checks briefly while YouTube's SPA
+/// finishes buffering the newly clicked video so its autoplay cannot leak audio.
+fn schedule_handoff_pause(app: AppHandle, service: String, video_id: String, pip_gen: u64) {
+    crate::youtube_host::pause_if_alive(&app, &service);
+    tauri::async_runtime::spawn(async move {
+        for delay in [350u64, 550, 800, 1_100] {
+            tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+            if !IS_OPEN.load(Ordering::SeqCst) || WINDOW_GEN.load(Ordering::SeqCst) != pip_gen {
+                return;
+            }
+            let Some(snap) = crate::youtube_host::watch_snapshot(&app, &service) else {
+                continue;
+            };
+            if snap.video_id != video_id {
+                return;
+            }
+            if snap.playing {
+                crate::youtube_host::pause_if_alive(&app, &service);
+            }
+        }
+    });
+}
+
+/// Decides whether a Player tab's latest snapshot represents a newly opened
+/// video that an active PiP window should follow. Updates `last_seen` in place.
+fn detect_player_video_change(
+    service: &str,
+    last_seen: &mut String,
+    video_id: &str,
+    playing: bool,
+    on_watch_url: bool,
+) -> Option<String> {
+    let trimmed = video_id.trim();
+    if trimmed.is_empty() {
+        last_seen.clear();
+        return None;
+    }
+    if trimmed == last_seen.as_str() {
+        return None;
+    }
+    let active = if service == "ytmusic" {
+        on_watch_url || playing
+    } else {
+        on_watch_url
+    };
+    if !active {
+        // On YouTube Music, the fragment can report a newly clicked track id
+        // one tick before `playing` turns true; keep `last_seen` unchanged so
+        // the next tick still triggers the hand-off.
+        return None;
+    }
+    *last_seen = trimmed.to_string();
+    Some(trimmed.to_string())
+}
+
+/// Watches the embedded YouTube / YouTube Music Player tabs while PiP is open
+/// and switches PiP automatically when the user opens another video.
+fn watch_player_changes(
+    app: AppHandle,
+    pip_gen: u64,
+    mut last_yt: String,
+    mut last_ytm: String,
+) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            if !IS_OPEN.load(Ordering::SeqCst) || WINDOW_GEN.load(Ordering::SeqCst) != pip_gen {
+                return;
+            }
+            for (service, last_seen) in [("youtube", &mut last_yt), ("ytmusic", &mut last_ytm)] {
+                let Some(snap) = crate::youtube_host::watch_snapshot(&app, service) else {
+                    continue;
+                };
+                if let Some(next_video) = detect_player_video_change(
+                    service,
+                    last_seen,
+                    &snap.video_id,
+                    snap.playing,
+                    snap.on_watch_url,
+                ) {
+                    if let Err(error) = follow_pip(
+                        app.clone(),
+                        service.to_string(),
+                        next_video,
+                        snap.playlist_id,
+                        Some(snap.position_ms),
+                        pip_gen,
+                    ) {
+                        eprintln!("[youtube-pip] {error}");
+                    }
+                }
+            }
+        }
+    });
 }
 
 /// Handles the bar's cancelled `efxlve.local` navigations.
@@ -367,10 +552,12 @@ fn handle_pip_navigation(app: &AppHandle, target: &url::Url) -> bool {
         }
         "/pip-meta" => {
             let mut service = String::new();
+            let mut video_id = String::new();
             let mut title = String::new();
             for (key, value) in target.query_pairs() {
                 match key.as_ref() {
                     "service" => service = value.into_owned(),
+                    "videoId" => video_id = value.trim().to_string(),
                     "title" => title = value.into_owned(),
                     _ => {}
                 }
@@ -380,8 +567,15 @@ fn handle_pip_navigation(app: &AppHandle, target: &url::Url) -> bool {
                     *slot = service;
                 }
             }
-            if let Ok(mut slot) = CURRENT_TITLE.lock() {
-                *slot = title;
+            if !video_id.is_empty() {
+                if let Ok(mut slot) = CURRENT_VIDEO.lock() {
+                    *slot = video_id;
+                }
+            }
+            if !title.is_empty() {
+                if let Ok(mut slot) = CURRENT_TITLE.lock() {
+                    *slot = title;
+                }
             }
         }
         _ => {}
@@ -472,16 +666,22 @@ fn cycle_corner(app: &AppHandle) -> bool {
 }
 
 /// Initialization scripts can beat YouTube's SPA boot; re-run the small
-/// idempotent mount hook after the first paint.
+/// idempotent mount hook after the first paint and restore any active
+/// click-through hint after an in-place video change.
 fn schedule_script(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        for delay in [2_500u64, 6_000] {
+        for delay in [1_200u64, 2_500, 6_000] {
             tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
             if !IS_OPEN.load(Ordering::Relaxed) {
                 return;
             }
             if let Some(view) = app.get_webview(WINDOW_LABEL) {
                 let _ = view.eval(PIP_SCRIPT);
+                if PIP_CLICK_THROUGH.load(Ordering::Relaxed) {
+                    let _ = view.eval(
+                        "window.__efxlvePipClickThrough && window.__efxlvePipClickThrough(true)",
+                    );
+                }
             }
         }
     });
@@ -490,6 +690,7 @@ fn schedule_script(app: AppHandle) {
 fn build_pip_url(
     service: &str,
     video_id: &str,
+    playlist_id: Option<&str>,
     position_ms: Option<u64>,
 ) -> Result<url::Url, String> {
     let music = service == "ytmusic";
@@ -509,6 +710,9 @@ fn build_pip_url(
     {
         let mut query = url.query_pairs_mut();
         query.append_pair("v", video_id);
+        if let Some(list) = playlist_id.map(str::trim).filter(|list| !list.is_empty()) {
+            query.append_pair("list", list);
+        }
         // A fresh page has no user activation of its own; the hint lets
         // YouTube start instead of opening on a black frame.
         query.append_pair("autoplay", "1");
@@ -760,7 +964,8 @@ unsafe extern "system" fn unmark_pip_child(hwnd: isize, _param: isize) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        build_pip_url, corner_position, parse_pip_return, parse_pip_return_query, PIP_SCRIPT,
+        build_pip_url, corner_position, detect_player_video_change, parse_pip_return,
+        parse_pip_return_query, PIP_SCRIPT,
     };
 
     #[test]
@@ -773,18 +978,45 @@ mod tests {
 
     #[test]
     fn pip_url_validates_service_and_video() {
-        let yt = build_pip_url("youtube", "dQw4w9WgXcQ", Some(45_900)).unwrap();
+        let yt = build_pip_url("youtube", "dQw4w9WgXcQ", Some("PL99"), Some(45_900)).unwrap();
         assert_eq!(
             yt.as_str(),
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&autoplay=1&t=45s"
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL99&autoplay=1&t=45s"
         );
-        let ytm = build_pip_url("ytmusic", "abc123", Some(0)).unwrap();
+        let ytm = build_pip_url("ytmusic", "abc123", None, Some(0)).unwrap();
         assert_eq!(
             ytm.as_str(),
             "https://music.youtube.com/watch?v=abc123&autoplay=1"
         );
-        assert!(build_pip_url("spotify", "abc123", None).is_err());
-        assert!(build_pip_url("youtube", "   ", None).is_err());
+        assert!(build_pip_url("spotify", "abc123", None, None).is_err());
+        assert!(build_pip_url("youtube", "   ", None, None).is_err());
+    }
+
+    #[test]
+    fn pip_follow_detects_new_videos_and_ignores_home_and_stale_music() {
+        // YouTube: same video stays quiet; home clears baseline; next click follows.
+        let mut yt = "vidA".to_string();
+        assert_eq!(detect_player_video_change("youtube", &mut yt, "vidA", false, true), None);
+        assert_eq!(detect_player_video_change("youtube", &mut yt, "", false, false), None);
+        assert_eq!(yt, "");
+        assert_eq!(
+            detect_player_video_change("youtube", &mut yt, "vidB", false, true).as_deref(),
+            Some("vidB")
+        );
+        assert_eq!(yt, "vidB");
+        // Non-watch hover preview on YouTube is ignored.
+        assert_eq!(detect_player_video_change("youtube", &mut yt, "hover1", true, false), None);
+        assert_eq!(yt, "vidB");
+
+        // YouTube Music: buffering tick before playing=true does not swallow the change.
+        let mut ytm = "songA".to_string();
+        assert_eq!(detect_player_video_change("ytmusic", &mut ytm, "songB", false, false), None);
+        assert_eq!(ytm, "songA");
+        assert_eq!(
+            detect_player_video_change("ytmusic", &mut ytm, "songB", true, false).as_deref(),
+            Some("songB")
+        );
+        assert_eq!(ytm, "songB");
     }
 
     #[test]

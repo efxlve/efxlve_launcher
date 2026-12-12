@@ -112,10 +112,14 @@
     }
     const titleEl = document.getElementById("efxlve-pip-title");
     if (titleEl && title) titleEl.textContent = title;
-    const metaKey = svc + "|" + title;
-    if (title && metaKey !== lastSentMeta) {
+    const metaKey = svc + "|" + videoId + "|" + title;
+    if ((title || videoId) && metaKey !== lastSentMeta) {
       lastSentMeta = metaKey;
-      fake("pip-meta", { service: svc, title: title.slice(0, 140) });
+      fake("pip-meta", {
+        service: svc,
+        videoId,
+        title: title.slice(0, 140),
+      });
     }
   };
 
