@@ -49,6 +49,8 @@ const OPACITY_STEPS: [u8; 3] = [100, 80, 55];
 #[cfg(windows)]
 static PIP_OLD_PROC: AtomicIsize = AtomicIsize::new(0);
 #[cfg(windows)]
+static MARKED_CHILDREN: Mutex<Vec<isize>> = Mutex::new(Vec::new());
+#[cfg(windows)]
 const GWL_EXSTYLE: i32 = -20;
 #[cfg(windows)]
 const GWLP_WNDPROC: i32 = -4;
@@ -67,7 +69,7 @@ const VK_LBUTTON: i32 = 0x01;
 #[cfg(windows)]
 const VK_RBUTTON: i32 = 0x02;
 #[cfg(windows)]
-const SWP_FRAMECHANGED_NOACTIVATE: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
+const SWP_TOPMOST_REFRESH: u32 = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0040;
 #[cfg(windows)]
 const RDW_REFRESH_ALL: u32 = 0x0001 | 0x0004 | 0x0080 | 0x0100 | 0x0400;
 #[cfg(windows)]
@@ -519,19 +521,43 @@ pub fn set_click_through(app: &AppHandle, on: bool) -> bool {
     if on {
         watch_unlock_pill_hover(app.clone(), lock_gen);
     } else {
-        // One-frame size nudge after clearing WS_EX_LAYERED / WS_EX_TRANSPARENT
-        // forces WebView2's ICoreWebView2Controller to re-bind its
-        // DirectComposition surface (same proven fix as `overlay::browser::wake_overlay`).
+        // Two-stage async 1px bounds nudge after clearing WS_EX_LAYERED:
+        // spacing the two set_size calls by a frame prevents Chromium from
+        // coalescing them and forces WebView2's DirectComposition visual to
+        // re-bind cleanly onto the restored non-layered HWND.
         let handle = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(35)).await;
             if !IS_OPEN.load(Ordering::SeqCst) || PIP_CLICK_THROUGH.load(Ordering::SeqCst) {
                 return;
             }
-            let ui_handle = handle.clone();
-            let _ = handle.run_on_main_thread(move || {
-                wake_pip_surface(&ui_handle);
-            });
+            let orig = handle
+                .get_window(WINDOW_LABEL)
+                .and_then(|w| w.inner_size().ok());
+            if let Some(size) = orig {
+                let ui1 = handle.clone();
+                let nudged = tauri::PhysicalSize {
+                    width: size.width,
+                    height: size.height.saturating_sub(1).max(1),
+                };
+                let _ = handle.run_on_main_thread(move || {
+                    if let Some(w) = ui1.get_window(WINDOW_LABEL) {
+                        let _ = w.set_size(tauri::Size::Physical(nudged));
+                    }
+                    rebind_webview2_visual(&ui1);
+                });
+                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                if !IS_OPEN.load(Ordering::SeqCst) || PIP_CLICK_THROUGH.load(Ordering::SeqCst) {
+                    return;
+                }
+                let ui2 = handle.clone();
+                let _ = handle.run_on_main_thread(move || {
+                    if let Some(w) = ui2.get_window(WINDOW_LABEL) {
+                        let _ = w.set_size(tauri::Size::Physical(size));
+                        raise_topmost_show(&w);
+                    }
+                });
+            }
         });
     }
     #[cfg(not(windows))]
@@ -548,30 +574,32 @@ fn apply_pip_click_through_on_ui_thread(app: &AppHandle, click_through: bool) {
         let Some(window) = handle.get_window(WINDOW_LABEL) else {
             return;
         };
+        #[cfg(not(windows))]
         let _ = window.set_ignore_cursor_events(click_through);
         #[cfg(windows)]
         if let Ok(hwnd) = window.hwnd() {
             unsafe {
                 apply_pip_click_through_hwnd(hwnd.0 as isize, click_through);
             }
-        }
-        if !click_through {
-            wake_pip_surface(&handle);
+            rebind_webview2_visual(&handle);
         }
     });
 }
 
-/// Forces WebView2 to re-bind its DirectComposition visual after an extended
-/// window style change (mirrors `overlay::browser::wake_overlay`).
-fn wake_pip_surface(app: &AppHandle) {
-    let Some(window) = app.get_window(WINDOW_LABEL) else {
-        return;
-    };
-    #[cfg(windows)]
+#[cfg(windows)]
+fn raise_topmost_show(window: &tauri::Window) {
     if let Ok(raw) = window.hwnd() {
+        let game_active = active_game_hwnd() != 0;
+        let flags = if game_active {
+            0x0001 | 0x0002 | 0x0010 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
+        } else {
+            0x0001 | 0x0002 | 0x0040 // SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        };
         unsafe {
-            reapply_dwm_transparency(raw.0 as isize);
-            RedrawWindow(raw.0 as isize, std::ptr::null(), 0, RDW_REFRESH_ALL);
+            ShowWindow(
+                raw.0 as *mut core::ffi::c_void,
+                if game_active { 4 } else { 5 },
+            );
             SetWindowPos(
                 raw.0 as *mut core::ffi::c_void,
                 -1isize as *mut core::ffi::c_void, // HWND_TOPMOST
@@ -579,18 +607,29 @@ fn wake_pip_surface(app: &AppHandle) {
                 0,
                 0,
                 0,
-                0x0001 | 0x0002 | 0x0010 | 0x0040, // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
+                flags,
             );
+            RedrawWindow(raw.0 as isize, std::ptr::null(), 0, RDW_REFRESH_ALL);
         }
     }
-    if let Ok(size) = window.inner_size() {
-        let nudged = tauri::PhysicalSize {
-            width: size.width,
-            height: size.height.saturating_sub(1).max(1),
-        };
-        let _ = window.set_size(tauri::Size::Physical(nudged));
-        let _ = window.set_size(tauri::Size::Physical(size));
-    }
+}
+
+/// Detaches and immediately re-attaches WebView2's DirectComposition visual so
+/// toggling `WS_EX_LAYERED` on the host HWND never leaves audio playing with
+/// an invisible video surface.
+#[cfg(windows)]
+fn rebind_webview2_visual(app: &AppHandle) {
+    let Some(view) = app.get_webview(WINDOW_LABEL) else {
+        return;
+    };
+    let _ = view.with_webview(|platform| {
+        let controller = platform.controller();
+        unsafe {
+            let _ = controller.SetIsVisible(false);
+            let _ = controller.SetIsVisible(true);
+            let _ = controller.NotifyParentWindowPositionChanged();
+        }
+    });
 }
 
 /// While PiP is locked (click-through), shows a dedicated native Win32 floating
@@ -955,7 +994,12 @@ async fn open_pip_target(
             IS_OPEN.store(false, Ordering::SeqCst);
             PIP_CLICK_THROUGH.store(false, Ordering::SeqCst);
             #[cfg(windows)]
-            PIP_OLD_PROC.store(0, Ordering::Relaxed);
+            {
+                PIP_OLD_PROC.store(0, Ordering::Relaxed);
+                if let Ok(mut list) = MARKED_CHILDREN.lock() {
+                    list.clear();
+                }
+            }
         }
         _ => {}
     });
@@ -1707,7 +1751,10 @@ unsafe fn reapply_dwm_transparency(hwnd: isize) {
 
 /// Applies or clears cross-process click-through on the PiP HWND.
 ///
-/// Must run on the window's UI thread right after `window.set_ignore_cursor_events`.
+/// Must run on the window's UI thread. Hides the host HWND before changing
+/// `WS_EX_LAYERED` so Windows DWM allocates a fresh composition node when the
+/// window re-shows instead of orphaning WebView2's DirectComposition surface,
+/// and only clears `WS_EX_TRANSPARENT` on child windows that we marked.
 #[cfg(windows)]
 unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
     unsafe {
@@ -1716,17 +1763,13 @@ unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
         if click_through {
             next |= WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE;
         }
-        if next != ex {
+        let style_changed = next != ex;
+        if style_changed {
+            ShowWindow(hwnd as *mut core::ffi::c_void, 0); // SW_HIDE
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
-            SetWindowPos(
-                hwnd as *mut core::ffi::c_void,
-                core::ptr::null_mut(),
-                0,
-                0,
-                0,
-                0,
-                SWP_FRAMECHANGED_NOACTIVATE,
-            );
+            if !click_through {
+                reapply_dwm_transparency(hwnd);
+            }
         }
         if click_through {
             let proc = pip_click_proc as *const () as isize;
@@ -1736,7 +1779,6 @@ unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
             }
             EnumChildWindows(hwnd, Some(mark_pip_child), 0);
         } else {
-            let had_flags = ex & WS_EX_TRANSPARENT != 0;
             let old = PIP_OLD_PROC.load(Ordering::Relaxed);
             if old != 0
                 && GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == pip_click_proc as *const () as isize
@@ -1745,10 +1787,28 @@ unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool) {
                     PIP_OLD_PROC.store(0, Ordering::Relaxed);
                 }
             }
-            if had_flags || old != 0 {
-                EnumChildWindows(hwnd, Some(unmark_pip_child), 0);
+            let children: Vec<isize> = MARKED_CHILDREN
+                .lock()
+                .map(|mut list| std::mem::take(&mut *list))
+                .unwrap_or_default();
+            for child in children {
+                let child_ex = GetWindowLongPtrW(child, GWL_EXSTYLE);
+                SetWindowLongPtrW(child, GWL_EXSTYLE, child_ex & !WS_EX_TRANSPARENT);
             }
-            reapply_dwm_transparency(hwnd);
+        }
+        if style_changed {
+            let game_active = active_game_hwnd() != 0;
+            let show_cmd = if click_through || game_active { 4 } else { 5 };
+            ShowWindow(hwnd as *mut core::ffi::c_void, show_cmd);
+            SetWindowPos(
+                hwnd as *mut core::ffi::c_void,
+                -1isize as *mut core::ffi::c_void, // HWND_TOPMOST
+                0,
+                0,
+                0,
+                0,
+                SWP_TOPMOST_REFRESH,
+            );
             RedrawWindow(hwnd, std::ptr::null(), 0, RDW_REFRESH_ALL);
         }
     }
@@ -1775,14 +1835,14 @@ unsafe extern "system" fn pip_click_proc(
 #[cfg(windows)]
 unsafe extern "system" fn mark_pip_child(hwnd: isize, _param: isize) -> i32 {
     let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
-    1
-}
-
-#[cfg(windows)]
-unsafe extern "system" fn unmark_pip_child(hwnd: isize, _param: isize) -> i32 {
-    let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !WS_EX_TRANSPARENT);
+    if ex & WS_EX_TRANSPARENT == 0 {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
+        if let Ok(mut list) = MARKED_CHILDREN.lock() {
+            if !list.contains(&hwnd) {
+                list.push(hwnd);
+            }
+        }
+    }
     1
 }
 

@@ -1229,24 +1229,12 @@
       ["rect", { x: "5", y: "11", width: "14", height: "10", rx: "2" }],
       ["path", { d: "M8 11V7a4 4 0 0 1 8 0v4" }],
     ]);
-    const cornerBtn = makeButton("corner", "Corner", [
-      ["polyline", { points: "9 3 3 3 3 9" }],
-      ["polyline", { points: "15 21 21 21 21 15" }],
-      ["line", { x1: "3", y1: "3", x2: "10", y2: "10" }],
-      ["line", { x1: "21", y1: "21", x2: "14", y2: "14" }],
-    ]);
-    const returnBtn = makeButton("return", "Return", [
-      ["polyline", { points: "15 3 21 3 21 9" }],
-      ["polyline", { points: "9 21 3 21 3 15" }],
-      ["line", { x1: "21", y1: "3", x2: "14", y2: "10" }],
-      ["line", { x1: "3", y1: "21", x2: "10", y2: "14" }],
-    ]);
     const closeBtn = makeButton("close", "Close", [
       ["line", { x1: "18", y1: "6", x2: "6", y2: "18" }],
       ["line", { x1: "6", y1: "6", x2: "18", y2: "18" }],
     ]);
 
-    bar.append(titleWrap, hint, opacityBtn, clickThroughBtn, cornerBtn, returnBtn, closeBtn);
+    bar.append(titleWrap, hint, opacityBtn, clickThroughBtn, closeBtn);
     document.body.appendChild(bar);
     bar.addEventListener("mouseenter", () => {
       barHovered = true;
