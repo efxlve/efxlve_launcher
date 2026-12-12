@@ -326,6 +326,9 @@ stays on the client. Open work:
 - Overlay Player tab: with a web app playing, open Shift+Tab and confirm the
   card shows its title/art, play/pause, seek and volume reach the page, the
   Twitch/Kick skip buttons stay disabled, and Open Player raises the app page.
+- Last-page restore: leave a Twitch channel and an Apple Music album, restart
+  the launcher, and confirm each app reopens the same page. A sign-in or
+  external URL in storage must fall back to the app's home page.
 
 ## New surfaces field pass
 

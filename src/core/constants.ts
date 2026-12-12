@@ -251,6 +251,8 @@ export const SHOW_YOUTUBE_KEY = "efxlve-show-youtube";
 export const SHOW_APPLE_MUSIC_KEY = "efxlve-show-applemusic";
 export const SHOW_TWITCH_KEY = "efxlve-show-twitch";
 export const SHOW_KICK_KEY = "efxlve-show-kick";
+/** Last same-site page per embedded web app (JSON object, fragment stripped). */
+export const WEB_APP_URLS_KEY = "efxlve-webapp-urls";
 /** The user's media source order (JSON array of service ids). */
 export const MEDIA_ORDER_KEY = "efxlve-media-order";
 export const SHOW_MINI_PLAYER_KEY = "efxlve-show-mini-player";

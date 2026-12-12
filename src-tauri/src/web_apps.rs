@@ -65,6 +65,28 @@ impl WebApp {
         }
     }
 
+    /// A saved page is only restored on the app's own site. The frontend filters
+    /// too, but this is the boundary that protects the child from a forged
+    /// storage value.
+    fn allows_url(self, url: &url::Url) -> bool {
+        if !matches!(url.scheme(), "http" | "https") {
+            return false;
+        }
+        let Some(host) = url.host_str().map(|host| host.to_ascii_lowercase()) else {
+            return false;
+        };
+        match self {
+            Self::AppleMusic => host == "music.apple.com" || host == "beta.music.apple.com",
+            Self::Twitch => {
+                host == "twitch.tv"
+                    || (host.ends_with(".twitch.tv")
+                        && !host.starts_with("passport.")
+                        && !host.starts_with("id."))
+            }
+            Self::Kick => host == "kick.com" || host == "www.kick.com",
+        }
+    }
+
     fn state(self) -> &'static AppState {
         match self {
             Self::AppleMusic => &APPLE_MUSIC_STATE,
@@ -128,14 +150,18 @@ async fn create_app(
     width: f64,
     height: f64,
     visible: bool,
+    start: Option<url::Url>,
 ) -> Result<(), String> {
     let window = app
         .get_window("main")
         .ok_or_else(|| "no_main_window".to_string())?;
-    let url = service
-        .home_url()
-        .parse::<url::Url>()
-        .map_err(|_| "bad_url".to_string())?;
+    let url = match start {
+        Some(url) if service.allows_url(&url) => url,
+        _ => service
+            .home_url()
+            .parse::<url::Url>()
+            .map_err(|_| "bad_url".to_string())?,
+    };
     let app_nav = app.clone();
     let app_popup = app.clone();
     // Never pass `additional_browser_args` to a child webview builder (see the
@@ -233,8 +259,10 @@ pub async fn web_app_show(
     y: f64,
     width: f64,
     height: f64,
+    url: Option<String>,
 ) -> Result<(), String> {
     let service = WebApp::parse(&service)?;
+    let start = url.and_then(|raw| raw.parse::<url::Url>().ok());
     let state = service.state();
     state.remember(x, y, width, height);
     state.want_visible.store(true, Ordering::SeqCst);
@@ -252,7 +280,7 @@ pub async fn web_app_show(
     if state.creating.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
-    let result = create_app(&app, service, x, y, width, height, true).await;
+    let result = create_app(&app, service, x, y, width, height, true, start).await;
     state.creating.store(false, Ordering::SeqCst);
     result?;
     if !state.want_visible.load(Ordering::SeqCst) {
@@ -588,6 +616,23 @@ mod tests {
         let site = "https://music.apple.com/us/browse#section";
         assert_eq!(browser_url(site.parse().unwrap()).as_deref(), Some(site));
         assert!(browser_url("about:blank".parse().unwrap()).is_none());
+    }
+
+    #[test]
+    fn only_same_site_start_urls_are_accepted() {
+        let parse = |value: &str| value.parse::<url::Url>().unwrap();
+        assert!(WebApp::AppleMusic.allows_url(&parse("https://music.apple.com/us/album/x")));
+        assert!(WebApp::AppleMusic.allows_url(&parse("https://beta.music.apple.com/")));
+        assert!(!WebApp::AppleMusic.allows_url(&parse("https://music.apple.com.evil.example/")));
+
+        assert!(WebApp::Twitch.allows_url(&parse("https://www.twitch.tv/somechannel")));
+        assert!(WebApp::Twitch.allows_url(&parse("https://clips.twitch.tv/abc")));
+        assert!(!WebApp::Twitch.allows_url(&parse("https://passport.twitch.tv/login")));
+        assert!(!WebApp::Twitch.allows_url(&parse("https://twitch.tv.evil.example/")));
+
+        assert!(WebApp::Kick.allows_url(&parse("https://kick.com/somechannel")));
+        assert!(!WebApp::Kick.allows_url(&parse("https://kick.com.evil.example/")));
+        assert!(!WebApp::Kick.allows_url(&parse("javascript:alert(1)")));
     }
 
     #[test]

@@ -22,6 +22,7 @@ import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
 import { esc } from "../../core/utils";
+import { rememberWebAppUrl, savedWebAppUrl } from "../../core/web-app-urls";
 import { COVERING_ROOT_IDS, setView } from "../store/store-view";
 import type { View } from "../../core/types";
 
@@ -72,6 +73,16 @@ if (isTauri) {
     setView(service);
     pushNavHistory({ view: service });
     render();
+  });
+
+  // Closing the window straight from an app page must still keep the last
+  // same-site page; IPC is best-effort during pagehide.
+  window.addEventListener("pagehide", () => {
+    const app = activeApp ?? visibleApp;
+    if (!app) return;
+    void invoke<string | null>("web_app_current_url", { service: app })
+      .then((url) => rememberWebAppUrl(app, url))
+      .catch(() => undefined);
   });
 }
 
@@ -187,6 +198,13 @@ export function hideWebApps(): void {
     window.cancelAnimationFrame(syncRaf);
     syncRaf = null;
   }
+  // Remember the last same-site page before the child is parked; a restart
+  // destroys it, and the next visit should reopen the channel, album or stream.
+  if (isTauri) {
+    void invoke<string | null>("web_app_current_url", { service: app })
+      .then((url) => rememberWebAppUrl(app, url))
+      .catch(() => undefined);
+  }
   hideChild(app);
   clearHeaderActions();
 }
@@ -221,6 +239,7 @@ function syncWebApp(): void {
     y: bounds.y,
     width: bounds.width,
     height: bounds.height,
+    url: savedWebAppUrl(app),
   })
     .then(() => {
       // The reader may have switched pages while the child was being created.
