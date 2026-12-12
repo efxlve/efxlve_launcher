@@ -3,11 +3,10 @@
 //! `C:\XboxGames` is not a source of truth. An uninstall leaves the folder
 //! behind, and a title installed to the default `WindowsApps` location has no
 //! folder there at all. The package list is what the Xbox app itself reads, and
-//! it carries the family name and the application id that launching by package
-//! identity needs.
+//! it carries the family name, the install folder and the game's own
+//! executable.
 
-#[cfg(windows)]
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -86,6 +85,13 @@ pub(crate) fn games_from_rows(rows: &[PackageRow]) -> Vec<FoundGame> {
         if name.is_empty() || scan::is_component_row(&name.to_lowercase()) {
             continue;
         }
+        // The package's own executable starts the game directly. A new Xbox
+        // app build takes an AUMID activation as "show me this game's page",
+        // so the executable is the launch route; packages whose config names
+        // no executable keep the identity fallback.
+        let launch_exe = config_executable(&row.game_config)
+            .map(|name| exe_under(&row.install_path, &name))
+            .unwrap_or_default();
         games.push(FoundGame {
             store: "xbox".into(),
             // The family name is what the account list, playtime and
@@ -96,10 +102,7 @@ pub(crate) fn games_from_rows(rows: &[PackageRow]) -> Vec<FoundGame> {
             install_path: row.install_path.clone(),
             installed: true,
             store_id: scan::xml_text(&row.game_config, "StoreId").unwrap_or_default(),
-            // A GDK title starts through its package identity. Running the
-            // executable named in the config skips the identity, and with it
-            // saves, achievements and the license check.
-            launch_exe: String::new(),
+            launch_exe,
             launch_uri: if aumid.is_empty() {
                 String::new()
             } else {
@@ -121,6 +124,38 @@ fn app_id(manifest: &str) -> Option<String> {
     let rest = manifest.split("<Application ").nth(1)?;
     let tag = rest.split(['/', '>']).next()?;
     scan::xml_attr(tag, "Id")
+}
+
+/// `Name` of the first `<Executable>` in `MicrosoftGame.config`; this is the
+/// game binary, where the manifest names a launch helper instead.
+fn config_executable(config: &str) -> Option<String> {
+    let rest = config.split("<Executable ").nth(1)?;
+    let tag = rest.split(['/', '>']).next()?;
+    scan::xml_attr(tag, "Name")
+}
+
+/// The configured executable when it resolves to a real file inside the
+/// package folder. A relative path only: an absolute name or a `..` step would
+/// leave the game behind.
+fn exe_under(install_path: &str, relative: &str) -> String {
+    if install_path.is_empty() || relative.is_empty() {
+        return String::new();
+    }
+    // The config writes Windows paths, so a forward slash is a separator too.
+    let relative = relative.replace('/', "\\");
+    let relative = Path::new(&relative);
+    if !relative
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)))
+    {
+        return String::new();
+    }
+    let path = Path::new(install_path).join(relative);
+    if path.is_file() {
+        path.to_string_lossy().to_string()
+    } else {
+        String::new()
+    }
 }
 
 fn aumid_for(family: &str, app: &str) -> String {
@@ -304,8 +339,43 @@ mod tests {
             game.launch_uri,
             "aumid:HelloGames.NoMansSky_bs190hzg1sesy!NoMansSky"
         );
-        // The package identity starts the game, not the config executable.
+        // No file on disk in this fixture, so the identity fallback stays.
         assert!(game.launch_exe.is_empty());
+    }
+
+    #[test]
+    fn a_gdk_package_launches_its_own_executable() {
+        let dir = std::env::temp_dir().join(format!("efxlve-xbox-exe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the scratch folder should be writable");
+        let exe = dir.join("Minecraft.Windows.exe");
+        std::fs::write(&exe, b"stub").expect("the fixture executable should be writable");
+        let mut game_row = row("<Package />");
+        game_row.install_path = dir.to_string_lossy().to_string();
+        game_row.game_config = r#"<Game>
+          <ShellVisuals DefaultDisplayName="Minecraft for Windows" />
+          <ExecutableList><Executable Name="Minecraft.Windows.exe" Id="Game" /></ExecutableList>
+        </Game>"#
+            .into();
+        let games = games_from_rows(&[game_row]);
+        assert_eq!(games[0].launch_exe, exe.to_string_lossy());
+        // The identity route stays as the fallback for a missing file.
+        assert_eq!(games[0].launch_uri, "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_executable_outside_the_package_is_refused() {
+        let games = games_from_rows(&[{
+            let mut game_row = row("<Package />");
+            game_row.install_path = std::env::temp_dir().to_string_lossy().to_string();
+            game_row.game_config = r#"<Game>
+              <ExecutableList><Executable Name="..\calc.exe" /></ExecutableList>
+            </Game>"#
+                .into();
+            game_row
+        }]);
+        assert!(games[0].launch_exe.is_empty());
     }
 
     #[test]
@@ -360,6 +430,12 @@ mod tests {
                 "{} has an unexpected launch target",
                 game.name
             );
+            assert!(
+                game.launch_exe.is_empty()
+                    || Path::new(&game.launch_exe).is_file(),
+                "{} has an unexpected executable",
+                game.name
+            );
             // The watcher and the remover both ask these of the same id.
             assert!(is_installed(&game.id), "{} is listed but not registered", game.name);
             assert!(
@@ -368,8 +444,8 @@ mod tests {
                 game.name
             );
             println!(
-                "{} | {} | {} | {}",
-                game.name, game.id, game.store_id, game.launch_uri
+                "{} | {} | {} | {} | {}",
+                game.name, game.id, game.store_id, game.launch_uri, game.launch_exe
             );
         }
         assert!(!is_installed("Example.NotInstalled_0000000000000"));
