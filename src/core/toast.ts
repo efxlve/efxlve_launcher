@@ -7,7 +7,10 @@
  */
 
 import { localizeMessage } from "../i18n";
-import { toastsEl } from "./dom";
+
+function toastContainer(): HTMLElement | null {
+  return document.getElementById("toasts");
+}
 
 export interface ProgressToast {
   update(message: string): void;
@@ -23,7 +26,7 @@ export function progressToast(msg: string): ProgressToast {
   el.className = "toast";
   el.textContent = localizeMessage(msg);
   el.addEventListener("click", () => el.remove());
-  toastsEl.appendChild(el);
+  toastContainer()?.appendChild(el);
   return {
     update(message: string) {
       el.textContent = localizeMessage(message);
@@ -40,6 +43,8 @@ export function toast(msg: string, kind: "ok" | "err" | "" = ""): void {
   // Accounts and Integrations rows report it once. Repeating it as a toast on
   // every Ubisoft game page is noise the player cannot act on there.
   if (msg.startsWith("@t:accounts.ubiSessionConflict")) return;
+  const host = toastContainer();
+  if (!host) return;
   const el = document.createElement("div");
   el.className = `toast ${kind}`;
   el.textContent = localizeMessage(msg);
@@ -49,9 +54,9 @@ export function toast(msg: string, kind: "ok" | "err" | "" = ""): void {
     window.clearTimeout(timer);
     el.remove();
   });
-  toastsEl.appendChild(el);
+  host.appendChild(el);
   if (kind === "err") {
-    const errs = toastsEl.querySelectorAll(".toast.err");
+    const errs = host.querySelectorAll(".toast.err");
     while (errs.length > 3) errs[0]?.remove();
   }
 }

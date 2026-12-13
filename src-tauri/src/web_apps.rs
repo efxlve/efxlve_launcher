@@ -22,6 +22,11 @@ use crate::{child_webview, webview_power};
 
 const MAX_CUSTOM_WEB_APPS: usize = 16;
 
+/// Maximum number of hidden, silent web app renderers kept warm in memory at
+/// once. Opening another tab evicts the oldest silent parked renderer (saving
+/// its URL first) so browsing across 20+ built-in apps cannot exhaust RAM.
+const MAX_SILENT_BACKGROUND_WEBVIEWS: usize = 4;
+
 /// Off-screen sliver while the page is suspended.
 const PARK_RECT: (f64, f64, f64, f64) = (-400.0, -400.0, 100.0, 100.0);
 
@@ -843,6 +848,7 @@ pub async fn web_app_show(
     let result = create_app(&app, service.clone(), x, y, width, height, true, start).await;
     state.creating.store(false, Ordering::SeqCst);
     result?;
+    evict_lru_silent(&app, Some(&service.id()), MAX_SILENT_BACKGROUND_WEBVIEWS);
     if !state.want_visible.load(Ordering::SeqCst) {
         hide_service(&app, &service);
     } else if let Some(view) = web_app_target(&app, &service) {
@@ -1544,6 +1550,59 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
             web_app_destroy(app.clone(), id);
         }
     }
+    evict_lru_silent(app, None, MAX_SILENT_BACKGROUND_WEBVIEWS);
+}
+
+/// Selects the oldest hidden, silent web apps to unload when more than
+/// `max_keep` background renderers are alive at once.
+fn select_lru_evictions(candidates: &[(String, u64)], max_keep: usize) -> Vec<String> {
+    if candidates.len() <= max_keep {
+        return Vec::new();
+    }
+    let mut sorted = candidates.to_vec();
+    sorted.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    sorted
+        .into_iter()
+        .take(candidates.len() - max_keep)
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// Unloads the least-recently-used hidden, silent web app renderers above
+/// `max_keep` (saving each tab's clean URL via `app-url-remember` first).
+/// Visible, audible/playing and PiP-owned renderers are never evicted.
+pub(crate) fn evict_lru_silent(app: &AppHandle, keep_id: Option<&str>, max_keep: usize) -> usize {
+    let views = webview_index(app);
+    let mut candidates: Vec<(String, u64)> = Vec::new();
+    for service in ServiceTarget::all_targets() {
+        let id = service.id();
+        if keep_id == Some(id.as_str()) {
+            continue;
+        }
+        let Some(view) = views.get(&service.label()) else {
+            continue;
+        };
+        let state = service.state();
+        if state.want_visible.load(Ordering::SeqCst) || crate::youtube_pip::owns_service(app, &id) {
+            continue;
+        }
+        if webview_power::is_playing_audio(view) || fragment_playing(view) {
+            continue;
+        }
+        candidates.push((id, state.last_active.load(Ordering::Relaxed)));
+    }
+    let to_evict = select_lru_evictions(&candidates, max_keep);
+    let count = to_evict.len();
+    for id in to_evict {
+        if let Some(clean_url) = web_app_current_url(app.clone(), id.clone()) {
+            let _ = app.emit(
+                "app-url-remember",
+                json!({ "service": id, "url": clean_url }),
+            );
+        }
+        web_app_destroy(app.clone(), id);
+    }
+    count
 }
 
 /// Follows the main window's minimized/hidden state. An audible app keeps its
@@ -1573,8 +1632,8 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
 #[cfg(test)]
 mod tests {
     use super::{
-        browser_url, is_custom_app_id, is_watch_web_app_url, media_now, AppState, CustomEntry,
-        WebApp, PARK_RECT,
+        browser_url, is_custom_app_id, is_watch_web_app_url, media_now, select_lru_evictions,
+        AppState, CustomEntry, WebApp, PARK_RECT,
     };
     use std::sync::Arc;
     use serde_json::json;
@@ -1741,5 +1800,23 @@ mod tests {
         assert!(entry.allows_url(&parse("https://help.netflix.com/en")));
         assert!(!entry.allows_url(&parse("https://netflix.com.evil.example/")));
         assert!(!entry.allows_url(&parse("javascript:alert(1)")));
+    }
+
+    #[test]
+    fn lru_eviction_picks_oldest_silent_tabs_only() {
+        let tabs = vec![
+            ("reddit".to_string(), 300),
+            ("x".to_string(), 100),
+            ("plex".to_string(), 500),
+            ("steamdb".to_string(), 200),
+            ("hltb".to_string(), 400),
+            ("nexusmods".to_string(), 100),
+        ];
+        assert_eq!(
+            select_lru_evictions(&tabs, 4),
+            vec!["nexusmods".to_string(), "x".to_string()]
+        );
+        assert!(select_lru_evictions(&tabs, 6).is_empty());
+        assert_eq!(select_lru_evictions(&tabs, 0).len(), 6);
     }
 }

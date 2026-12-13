@@ -20,6 +20,7 @@ import { applyCustomCss } from "./core/custom-css";
 import { applySurface, hydrateThemeScenes } from "./core/themes";
 import { syncAchievementCardTheme } from "./core/achievement-card-theme";
 import { achievementGetNotificationOptions } from "./steam";
+import { registerAchTitleLookup } from "./core/ach-game-prefs";
 import { applyReduceEffects } from "./core/effects";
 import { S } from "./core/state";
 import { closeModal, playtimeRoot, selectiveRoot, viewEl } from "./core/dom";
@@ -88,11 +89,13 @@ import { LIBRARY_RESULTS_EVENT, isSteamDeckDevice } from "./core/constants";
 import { ubiDirectStatus } from "./companion";
 
 applySurface(S.surface, false);
+registerAchTitleLookup((appName) => S.allGamesMap.get(appName)?.title);
 // Wallpapers live in IndexedDB. Repaint once they are in the synchronous cache,
 // and let an open Settings page show the recovered scene.
 void hydrateThemeScenes().then((ready) => {
   if (!ready) return;
   applySurface(S.surface, false);
+registerAchTitleLookup((appName) => S.allGamesMap.get(appName)?.title);
   scheduleRender();
 });
 applyGameScene();

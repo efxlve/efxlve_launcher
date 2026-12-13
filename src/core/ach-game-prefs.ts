@@ -12,7 +12,19 @@
 
 import { gameTitleKey, getAntiCheat } from "../epic-model";
 import { ACH_ANTI_CHEAT_ALLOW_KEY, ACH_DISABLED_GAMES_KEY } from "./constants";
-import { S } from "./state";
+
+let titleLookup: ((appName: string) => string | undefined) | null = null;
+
+/**
+ * Registers the main launcher's library title lookup so secondary entries
+ * (such as the in-game overlay) can import this module without pulling the
+ * full launcher state graph into their bundle.
+ */
+export function registerAchTitleLookup(
+  lookup: (appName: string) => string | undefined,
+): void {
+  titleLookup = lookup;
+}
 
 function readList(key: string): string[] {
   try {
@@ -47,7 +59,7 @@ function allowedAntiCheatGames(): string[] {
 function titleOf(appName: string, titleHint: string): string {
   return (
     titleHint ||
-    S.allGamesMap.get(appName)?.title ||
+    titleLookup?.(appName) ||
     appName.split("::").pop()?.replace(/[-_]+/g, " ") ||
     ""
   );
