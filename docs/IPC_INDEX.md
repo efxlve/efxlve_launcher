@@ -176,6 +176,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `download_store_extension` | `downloadStoreExtension({ ... })` | `src-tauri/src/store_host.rs` |
 | `ea_cloud_restore` | `eaCloudRestore({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_cloud_status` | `eaCloudStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `ea_cloud_upload` | `eaCloudUpload({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_content_cancel` | `eaContentCancel({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_content_check_updates` | `eaContentCheckUpdates({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_content_install` | `eaContentInstall({ ... })` | `src-tauri/src/companion/mod.rs` |

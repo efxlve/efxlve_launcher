@@ -17,7 +17,7 @@ import { openInstalledOptions } from "../../dlc/selective-install";
 import { gogCloudRestore, gogCloudUpload, gogVerifyGame } from "../../../gog";
 import { askConfirm } from "../../../core/confirm-dialog";
 import { nileCreateDesktopShortcut, nileVerify } from "../../../nile";
-import { eaCloudRestore, eaContentInstall } from "../../../companion";
+import { eaCloudRestore, eaCloudUpload, eaContentInstall } from "../../../companion";
 import { eaLocale } from "../../install/install-dialog";
 import {
   closeManagePopup,
@@ -342,6 +342,36 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
     case "ea-dlc-refresh": {
       if (!id) return true;
       refreshEaDlcs(id);
+      return true;
+    }
+
+    case "ea-cloud-upload": {
+      if (!id) return true;
+      void (async () => {
+        const confirmed = await askConfirm({
+          title: i18nT("ea.cloudUpload"),
+          body: i18nT("ea.cloudUploadConfirm"),
+          confirm: i18nT("ea.cloudUpload"),
+          cancel: i18nT("common.cancel"),
+        });
+        if (!confirmed) return;
+        S.eaCloudUploading = id;
+        updateEaCloudBoxInPlace(id);
+        try {
+          const result = await eaCloudUpload(id.slice(4));
+          toast(
+            result.uploaded > 0
+              ? i18nT("ea.cloudUploadDone", { count: result.uploaded })
+              : i18nT("ea.cloudUploadNone"),
+            result.uploaded > 0 ? "ok" : "",
+          );
+        } catch (error) {
+          toast(localizeMessage(String(error)), "err");
+        } finally {
+          S.eaCloudUploading = null;
+          refreshEaCloud(id);
+        }
+      })();
       return true;
     }
 

@@ -674,6 +674,21 @@ export interface EaRestoreReport {
 export const eaCloudRestore = (id: string) =>
   invoke<EaRestoreReport>("ea_cloud_restore", { id });
 
+/** What a cloud upload did. */
+export interface EaUploadReport {
+  uploaded: number;
+  bytes: number;
+  /** Local saves the cloud already had, by hash and size. */
+  skipped: number;
+  /** A new manifest was written; false leaves the cloud untouched. */
+  manifestWritten: boolean;
+  released: boolean;
+}
+
+/** Pushes the local saves the cloud does not have. */
+export const eaCloudUpload = (id: string) =>
+  invoke<EaUploadReport>("ea_cloud_upload", { id });
+
 /** One add-on the account owns for an EA game. */
 export interface EaDlc {
   /** Origin offer id; `eaContentPlan` and `eaContentInstall` take it. */

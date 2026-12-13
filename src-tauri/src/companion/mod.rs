@@ -1999,6 +1999,16 @@ pub async fn ea_cloud_restore(id: String) -> Result<ea_cloud::RestoreReport, Str
     ea_cloud::restore(&offer).await
 }
 
+/// Pushes the local saves the cloud is missing into the account.
+#[tauri::command]
+pub async fn ea_cloud_upload(id: String) -> Result<ea_cloud::UploadReport, String> {
+    if id.is_empty() {
+        return Err("Unknown game".into());
+    }
+    let offer = ea_login::offer_for_content(&id).unwrap_or(id);
+    ea_cloud::upload(&offer).await
+}
+
 /// One add-on the account owns for a game.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

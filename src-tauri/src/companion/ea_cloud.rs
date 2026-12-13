@@ -103,8 +103,24 @@ pub(crate) fn sync_key(master_title_id: &str, multiplayer_id: &str) -> Option<St
     Some(format!("{master}_{multiplayer}"))
 }
 
-fn lock_url(user_id: &str, key: &str) -> String {
-    format!("{CLOUDSYNC}/lock/read/{user_id}/{key}")
+fn lock_url(user_id: &str, key: &str, mode: LockMode) -> String {
+    format!("{CLOUDSYNC}/lock/{}/{user_id}/{key}", mode.word())
+}
+
+/// The lock a call takes: reading the manifest, or writing a new one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LockMode {
+    Read,
+    Write,
+}
+
+impl LockMode {
+    fn word(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Write => "write",
+        }
+    }
 }
 
 fn delete_url(user_id: &str) -> String {
@@ -226,8 +242,18 @@ async fn lock_read(
     user_id: &str,
     key: &str,
 ) -> Result<(String, String), String> {
+    lock(client, access, user_id, key, LockMode::Read).await
+}
+
+async fn lock(
+    client: &reqwest::Client,
+    access: &str,
+    user_id: &str,
+    key: &str,
+    mode: LockMode,
+) -> Result<(String, String), String> {
     let response = client
-        .post(lock_url(user_id, key))
+        .post(lock_url(user_id, key, mode))
         .header(AUTH_HEADER, access)
         .header("Content-Length", "0")
         .body(String::new())
@@ -425,9 +451,15 @@ async fn restore_locked(
         return Ok(report);
     }
 
-    let entries: Vec<(usize, &str)> = wanted
+    let entries: Vec<AuthorizeRequest> = wanted
         .iter()
-        .map(|(index, file, _)| (*index, file.href.as_str()))
+        .map(|(index, file, _)| AuthorizeRequest {
+            id: index.to_string(),
+            verb: "GET",
+            resource: file.href.as_str(),
+            md5: None,
+            content_type: None,
+        })
         .collect();
     let response = client
         .put(format!("{CLOUDSYNC}/lock/authorize/{}", identity.player_id))
@@ -453,11 +485,11 @@ async fn restore_locked(
     let snapshot_root = snapshot_root(offer_id);
     for (index, _file, path) in wanted {
         let id = index.to_string();
-        let Some((_, url)) = targets.iter().find(|(key, _)| key == &id) else {
+        let Some(target) = targets.iter().find(|target| target.id == id) else {
             report.skipped += 1;
             continue;
         };
-        let Ok(response) = client.get(url).send().await else {
+        let Ok(response) = client.get(&target.url).send().await else {
             report.skipped += 1;
             continue;
         };
@@ -484,6 +516,368 @@ async fn restore_locked(
     }
 
     Ok(report)
+}
+
+/// What an upload did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadReport {
+    /// Local saves the cloud did not have, or had a different copy of.
+    pub uploaded: usize,
+    pub bytes: u64,
+    /// Local saves the cloud already had, by hash and size.
+    pub skipped: usize,
+    /// A new manifest was written. False leaves the cloud exactly as it was.
+    pub manifest_written: bool,
+    /// The lock was handed back. False means it will expire on its own.
+    pub released: bool,
+}
+
+/// One entry of the manifest the launcher writes back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ManifestFile {
+    pub href: String,
+    pub size: u64,
+    pub md5: String,
+    pub local_name: String,
+}
+
+/// Pushes the local saves the cloud is missing into the account.
+///
+/// The new manifest keeps every entry the cloud already had, so a title whose
+/// save folder the launcher cannot see keeps its files. A failed upload is left
+/// out of the manifest instead of being referenced.
+pub(crate) async fn upload(offer_id: &str) -> Result<UploadReport, String> {
+    let Some(owned) = super::ea_login::cached_owned()
+        .into_iter()
+        .find(|row| row.id.eq_ignore_ascii_case(offer_id))
+    else {
+        return Err("This EA game is not in the linked account".into());
+    };
+    if owned.cloud_config.trim().is_empty() {
+        return Err("@t:ea.cloudUnsupported".into());
+    }
+    let Some(key) = sync_key(&owned.master_title_id, &owned.multiplayer_id) else {
+        return Err("@t:ea.cloudUnsupported".into());
+    };
+
+    let access = super::ea_login::ensure_access().await?;
+    let identity: EaIdentity = super::ea_login::identity(&access).await?;
+    if identity.player_id.is_empty() {
+        return Err("EA did not report an account id".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(120))
+        .build()
+        .map_err(|error| format!("EA cloud save client: {error}"))?;
+
+    let (lock, sync_xml) = lock(&client, &access, &identity.player_id, &key, LockMode::Write).await?;
+    let result =
+        upload_locked(&client, &access, &lock, &sync_xml, &owned.cloud_config, &identity).await;
+    let released = release(&client, &identity.player_id, &lock, &access).await;
+    let mut report = result?;
+    report.released = released;
+    Ok(report)
+}
+
+async fn upload_locked(
+    client: &reqwest::Client,
+    access: &str,
+    lock: &str,
+    sync_xml: &str,
+    cloud_config: &str,
+    identity: &EaIdentity,
+) -> Result<UploadReport, String> {
+    let Some(url) = manifest_url(sync_xml) else {
+        return Err("EA cloud save lock: the answer carried no manifest".to_string());
+    };
+    let remote = fetch_manifest(client, &url).await?;
+    let tokens = local_tokens(&home_dir());
+
+    // Every include the offer publishes, expanded to the files on this disk.
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    for pattern in parse_cloud_config(cloud_config) {
+        let Some(resolved) = safe_local_path(&pattern, &tokens) else {
+            continue;
+        };
+        for path in expand_glob(&resolved) {
+            if !candidates.iter().any(|seen| same_path(seen, &path)) {
+                candidates.push(path);
+            }
+        }
+    }
+
+    let mut plan: Vec<(String, Vec<u8>, String)> = Vec::new(); // hex, bytes, local name
+    let mut skipped = 0;
+    for path in candidates {
+        let Ok(data) = std::fs::read(&path) else {
+            continue;
+        };
+        let hex = md5_hex(&data);
+        let size = data.len() as u64;
+        let already_remote = remote
+            .iter()
+            .any(|file| file.size == size && file.md5.trim().eq_ignore_ascii_case(&hex));
+        if already_remote {
+            skipped += 1;
+            continue;
+        }
+        let Some(local_name) = tokenize_path(&path, &tokens) else {
+            continue;
+        };
+        plan.push((hex, data, local_name));
+    }
+
+    let mut report = UploadReport {
+        uploaded: 0,
+        bytes: 0,
+        skipped,
+        manifest_written: false,
+        released: false,
+    };
+    if plan.is_empty() {
+        return Ok(report);
+    }
+
+    // Id 0 is the manifest itself; the files follow it, one entry each. The
+    // object key is `{size}-{md5}`, the same shape the read path sees in href.
+    let resources: Vec<String> = plan
+        .iter()
+        .map(|(hex, data, _)| format!("{}-{}", data.len(), hex))
+        .collect();
+    let mut requests = vec![AuthorizeRequest {
+        id: "0".to_string(),
+        verb: "PUT",
+        resource: "manifest.xml",
+        md5: None,
+        content_type: Some("text/xml"),
+    }];
+    for (index, entry) in plan.iter().enumerate() {
+        requests.push(AuthorizeRequest {
+            id: (index + 1).to_string(),
+            verb: "PUT",
+            resource: resources[index].as_str(),
+            md5: Some(entry.0.as_str()),
+            content_type: None,
+        });
+    }
+
+    let response = client
+        .put(format!("{CLOUDSYNC}/lock/authorize/{}", identity.player_id))
+        .header(AUTH_HEADER, access)
+        .header(LOCK_HEADER, lock)
+        .header("Content-Type", "application/xml")
+        .body(authorize_body(&requests))
+        .send()
+        .await
+        .map_err(|error| format!("EA cloud save authorize: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "EA cloud save authorize: HTTP {}",
+            response.status()
+        ));
+    }
+    let text = response
+        .text()
+        .await
+        .map_err(|error| format!("EA cloud save authorize: {error}"))?;
+    let targets = parse_authorize(&text);
+
+    let mut written: Vec<(usize, u64, String)> = Vec::new(); // plan index, size, local name
+    for (index, (_, data, local_name)) in plan.iter().enumerate() {
+        let id = (index + 1).to_string();
+        let Some(target) = targets.iter().find(|target| target.id == id) else {
+            continue;
+        };
+        let mut request = client.put(&target.url).body(data.clone());
+        for (key, value) in &target.headers {
+            request = request.header(key.as_str(), value.as_str());
+        }
+        let Ok(response) = request.send().await else {
+            continue;
+        };
+        if !response.status().is_success() {
+            continue;
+        }
+        written.push((index, data.len() as u64, local_name.clone()));
+    }
+
+    if written.is_empty() {
+        return Ok(report);
+    }
+
+    // The manifest goes last: a target the launcher could not upload must never
+    // be referenced by a manifest that is already in the cloud.
+    let mut files: Vec<ManifestFile> = remote
+        .into_iter()
+        .map(|file| ManifestFile {
+            href: file.href,
+            size: file.size,
+            md5: file.md5,
+            local_name: file.local_name,
+        })
+        .collect();
+    for (index, size, local_name) in &written {
+        files.retain(|file| !file.local_name.eq_ignore_ascii_case(local_name));
+        files.push(ManifestFile {
+            href: resources[*index].clone(),
+            size: *size,
+            md5: plan[*index].0.clone(),
+            local_name: local_name.clone(),
+        });
+        report.uploaded += 1;
+        report.bytes += *size;
+    }
+
+    let manifest = build_manifest(&files);
+    let Some(target) = targets.iter().find(|target| target.id == "0") else {
+        return Ok(report);
+    };
+    let mut request = client
+        .put(&target.url)
+        .header("Content-Type", "text/xml")
+        .body(manifest);
+    for (key, value) in &target.headers {
+        request = request.header(key.as_str(), value.as_str());
+    }
+    if let Ok(response) = request.send().await {
+        report.manifest_written = response.status().is_success();
+    }
+
+    Ok(report)
+}
+
+/// The save-folder patterns an offer publishes, as `SaveFileCriteria` includes.
+pub(crate) fn parse_cloud_config(xml: &str) -> Vec<String> {
+    elements(xml, "include")
+        .into_iter()
+        .filter_map(|(_, inner)| {
+            let text = unescape(inner).trim().to_string();
+            (!text.is_empty()).then_some(text)
+        })
+        .collect()
+}
+
+/// The manifest the launcher writes back. The root name and namespace match the
+/// one the service hands out, so the EA App reads the same shape it wrote.
+pub(crate) fn build_manifest(files: &[ManifestFile]) -> String {
+    let mut out = String::from(r#"<manifest xmlns="http://origin.com/cloudsaves/manifest">"#);
+    for file in files {
+        out.push_str(&format!(
+            r#"<file href="{}" size="{}" md5="{}"><localName>{}</localName></file>"#,
+            escape(&file.href),
+            file.size,
+            escape(&file.md5),
+            escape(&file.local_name)
+        ));
+    }
+    out.push_str("</manifest>");
+    out
+}
+
+/// Expands one include pattern. `*` and `?` match inside a single path
+/// component; the walk never leaves the components the pattern names.
+fn expand_glob(pattern: &Path) -> Vec<PathBuf> {
+    let mut current: Vec<PathBuf> = vec![PathBuf::new()];
+    for component in pattern.components() {
+        match component {
+            std::path::Component::Prefix(prefix) => {
+                current = vec![PathBuf::from(prefix.as_os_str())];
+            }
+            std::path::Component::RootDir => {
+                current = current
+                    .into_iter()
+                    .map(|path| path.join(std::path::MAIN_SEPARATOR_STR))
+                    .collect();
+            }
+            std::path::Component::Normal(name) => {
+                let name = name.to_string_lossy().to_string();
+                let wildcard = name.contains('*') || name.contains('?');
+                let mut next = Vec::new();
+                for base in &current {
+                    if !wildcard {
+                        next.push(base.join(&name));
+                        continue;
+                    }
+                    let Ok(entries) = std::fs::read_dir(base) else {
+                        continue;
+                    };
+                    for entry in entries.flatten() {
+                        let candidate = entry.file_name().to_string_lossy().to_string();
+                        if wildcard_match(&name, &candidate) {
+                            next.push(base.join(candidate));
+                        }
+                    }
+                }
+                current = next;
+            }
+            _ => return Vec::new(),
+        }
+    }
+    current.into_iter().filter(|path| path.is_file()).collect()
+}
+
+/// `*` matches any run of characters and `?` exactly one. Names compare without
+/// case, the way the platforms the launcher ships on store them.
+pub(crate) fn wildcard_match(pattern: &str, name: &str) -> bool {
+    let pattern: Vec<char> = pattern.chars().flat_map(char::to_lowercase).collect();
+    let name: Vec<char> = name.chars().flat_map(char::to_lowercase).collect();
+    let (mut p, mut n) = (0usize, 0usize);
+    let mut star: Option<usize> = None;
+    let mut resume = 0usize;
+    while n < name.len() {
+        if p < pattern.len() && (pattern[p] == '?' || pattern[p] == name[n]) {
+            p += 1;
+            n += 1;
+        } else if p < pattern.len() && pattern[p] == '*' {
+            star = Some(p);
+            resume = n;
+            p += 1;
+        } else if let Some(star_p) = star {
+            p = star_p + 1;
+            resume += 1;
+            n = resume;
+        } else {
+            return false;
+        }
+    }
+    while p < pattern.len() && pattern[p] == '*' {
+        p += 1;
+    }
+    p == pattern.len()
+}
+
+/// Turns an absolute path back into the `%Token%` form a manifest carries.
+pub(crate) fn tokenize_path(path: &Path, tokens: &[(String, String)]) -> Option<String> {
+    let text = path.to_string_lossy();
+    for (token, value) in tokens {
+        let prefix = value.trim_end_matches(['\\', '/']);
+        if prefix.is_empty() {
+            continue;
+        }
+        let Some(head) = text.get(..prefix.len()) else {
+            continue;
+        };
+        if head != prefix {
+            continue;
+        }
+        let rest = &text[prefix.len()..];
+        if rest.starts_with('\\') || rest.starts_with('/') {
+            return Some(format!("{token}{rest}"));
+        }
+    }
+    None
+}
+
+/// The MD5 a manifest carries, as lowercase hex.
+pub(crate) fn md5_hex(data: &[u8]) -> String {
+    let mut hasher = Md5::new();
+    hasher.update(data);
+    format!("{:x}", hasher.finalize())
+}
+
+fn same_path(left: &Path, right: &Path) -> bool {
+    left.to_string_lossy().eq_ignore_ascii_case(&right.to_string_lossy())
 }
 
 /// The folder a restore copies the files it is about to replace into.
@@ -685,27 +1079,62 @@ fn escape(value: &str) -> String {
     out
 }
 
+/// One entry of a `/lock/authorize` body.
+pub(crate) struct AuthorizeRequest<'a> {
+    pub id: String,
+    pub verb: &'a str,
+    pub resource: &'a str,
+    pub md5: Option<&'a str>,
+    pub content_type: Option<&'a str>,
+}
+
 /// The `<requests>` body of a `/lock/authorize` call.
 ///
 /// Maxima builds the same document and renames the serializer's root to
-/// `requests`, so the root name here is not a guess.
-pub(crate) fn authorize_body(entries: &[(usize, &str)]) -> String {
+/// `requests`, so the root name and the field order here are not guesses.
+pub(crate) fn authorize_body(requests: &[AuthorizeRequest]) -> String {
     let mut body = String::from("<requests>");
-    for (index, href) in entries {
+    for request in requests {
         body.push_str(&format!(
-            r#"<request id="{index}"><verb>GET</verb><resource>{}</resource></request>"#,
-            escape(href)
+            r#"<request id="{}"><verb>{}</verb>"#,
+            escape(&request.id),
+            escape(request.verb)
         ));
+        body.push_str(&format!(
+            "<resource>{}</resource>",
+            escape(request.resource)
+        ));
+        if let Some(md5) = request.md5 {
+            body.push_str(&format!("<md5>{}</md5>", escape(md5)));
+        }
+        if let Some(content_type) = request.content_type {
+            body.push_str(&format!(
+                "<content-type>{}</content-type>",
+                escape(content_type)
+            ));
+        }
+        body.push_str("</request>");
     }
     body.push_str("</requests>");
     body
 }
 
-/// The S3 targets an authorize answer carries, as request id → url.
+/// One S3 target an authorize answer hands out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub id: String,
+    pub url: String,
+    /// The signed headers an upload has to repeat. The restore path leaves them
+    /// off, the same way Maxima's read path does; a presigned GET rejects extra
+    /// headers more often than it needs them.
+    pub headers: Vec<(String, String)>,
+}
+
+/// The S3 targets an authorize answer carries.
 ///
 /// Only `https` targets are accepted; anything else is dropped rather than
-/// downloaded.
-pub(crate) fn parse_authorize(xml: &str) -> Vec<(String, String)> {
+/// downloaded or written.
+pub(crate) fn parse_authorize(xml: &str) -> Vec<Target> {
     elements(xml, "request")
         .into_iter()
         .filter_map(|(head, inner)| {
@@ -714,7 +1143,11 @@ pub(crate) fn parse_authorize(xml: &str) -> Vec<(String, String)> {
             if !url.starts_with("https://") {
                 return None;
             }
-            Some((id, url))
+            let headers = elements(inner, "header")
+                .into_iter()
+                .filter_map(|(head, _)| Some((attribute(head, "key")?, attribute(head, "value")?)))
+                .collect();
+            Some(Target { id, url, headers })
         })
         .collect()
 }
@@ -769,8 +1202,13 @@ mod tests {
     #[test]
     fn the_lock_and_delete_urls_carry_the_account_id() {
         assert_eq!(
-            lock_url("1001", "194814_64053"),
+            lock_url("1001", "194814_64053", LockMode::Read),
             "https://cloudsync.juno.ea.com/lock/read/1001/194814_64053"
+        );
+        // The upload path takes the same lock in write mode.
+        assert_eq!(
+            lock_url("1001", "194814_64053", LockMode::Write),
+            "https://cloudsync.juno.ea.com/lock/write/1001/194814_64053"
         );
         assert_eq!(
             delete_url("1001"),
@@ -905,8 +1343,20 @@ mod tests {
     #[test]
     fn the_authorize_body_asks_for_each_href_in_id_order() {
         let body = authorize_body(&[
-            (0, "https://s3.example.com/a?x=1&y=2"),
-            (3, "https://s3.example.com/b"),
+            AuthorizeRequest {
+                id: "0".into(),
+                verb: "GET",
+                resource: "https://s3.example.com/a?x=1&y=2",
+                md5: None,
+                content_type: None,
+            },
+            AuthorizeRequest {
+                id: "3".into(),
+                verb: "GET",
+                resource: "https://s3.example.com/b",
+                md5: None,
+                content_type: None,
+            },
         ]);
         assert_eq!(
             body,
@@ -915,19 +1365,117 @@ mod tests {
     }
 
     #[test]
+    fn an_upload_authorization_carries_the_hash_and_the_content_type() {
+        let body = authorize_body(&[
+            AuthorizeRequest {
+                id: "0".into(),
+                verb: "PUT",
+                resource: "manifest.xml",
+                md5: None,
+                content_type: Some("text/xml"),
+            },
+            AuthorizeRequest {
+                id: "1".into(),
+                verb: "PUT",
+                resource: "2048-9f2c1d",
+                md5: Some("9f2c1d"),
+                content_type: None,
+            },
+        ]);
+        assert_eq!(
+            body,
+            r#"<requests><request id="0"><verb>PUT</verb><resource>manifest.xml</resource><content-type>text/xml</content-type></request><request id="1"><verb>PUT</verb><resource>2048-9f2c1d</resource><md5>9f2c1d</md5></request></requests>"#
+        );
+    }
+
+    #[test]
     fn the_authorize_answer_maps_each_id_to_its_target() {
         let xml = r#"<requests>
             <request id="0">
               <url>https://s3.example.com/a?x=1&amp;y=2</url>
-              <headers><header key="X-Amz-Signature" value="abc"/></headers>
+              <headers>
+                <header key="X-Amz-Signature" value="abc"/>
+                <header key="Content-Type" value="text/xml"/>
+              </headers>
             </request>
             <request id="7"><url>http://insecure.example.com/b</url></request>
             <request id="8"></request>
         </requests>"#;
         let targets = parse_authorize(xml);
         assert_eq!(targets.len(), 1);
-        assert_eq!(targets[0].0, "0");
-        assert_eq!(targets[0].1, "https://s3.example.com/a?x=1&y=2");
+        assert_eq!(targets[0].id, "0");
+        assert_eq!(targets[0].url, "https://s3.example.com/a?x=1&y=2");
+        assert_eq!(
+            targets[0].headers,
+            vec![
+                ("X-Amz-Signature".into(), "abc".into()),
+                ("Content-Type".into(), "text/xml".into()),
+            ]
+        );
+    }
+
+    fn manifest_file(local_name: &str, size: u64, md5: &str) -> ManifestFile {
+        ManifestFile {
+            href: format!("{size}-{md5}"),
+            size,
+            md5: md5.into(),
+            local_name: local_name.into(),
+        }
+    }
+
+    #[test]
+    fn the_rebuilt_manifest_keeps_every_entry_it_was_given() {
+        let xml = build_manifest(&[
+            manifest_file("%Documents%\\Game\\old.sav", 512, "aaa"),
+            manifest_file("%Documents%\\Game\\new.sav", 2048, "bbb"),
+        ]);
+        assert_eq!(
+            xml,
+            r#"<manifest xmlns="http://origin.com/cloudsaves/manifest"><file href="512-aaa" size="512" md5="aaa"><localName>%Documents%\Game\old.sav</localName></file><file href="2048-bbb" size="2048" md5="bbb"><localName>%Documents%\Game\new.sav</localName></file></manifest>"#
+        );
+        // The parser reads it back: the shape round-trips.
+        let files = parse_manifest(&xml);
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[1].md5, "bbb");
+        assert_eq!(files[1].href, "2048-bbb");
+    }
+
+    #[test]
+    fn the_save_folder_patterns_come_out_of_the_offer_configuration() {
+        let config = r#"<saveFileCriteria>
+            <include order="1">%Documents%\Game\Saves*</include>
+            <include order="2"> %SavedGames%\Game </include>
+        </saveFileCriteria>"#;
+        assert_eq!(
+            parse_cloud_config(config),
+            vec!["%Documents%\\Game\\Saves*", "%SavedGames%\\Game"]
+        );
+    }
+
+    #[test]
+    fn a_wildcard_matches_only_what_it_names() {
+        assert!(wildcard_match("*.sav", "slot1.sav"));
+        assert!(wildcard_match("slot?.sav", "slot1.sav"));
+        assert!(wildcard_match("Saves*", "saves"));
+        assert!(wildcard_match("*.SAV", "slot1.sav"));
+        assert!(!wildcard_match("*.sav", "slot1.bak"));
+        assert!(!wildcard_match("slot?.sav", "slot10.sav"));
+        assert!(!wildcard_match("*.sav", "slot1.sav.tmp"));
+    }
+
+    #[test]
+    fn an_absolute_path_turns_back_into_its_token_form() {
+        let tokens = tokens();
+        assert_eq!(
+            tokenize_path(
+                Path::new("C:\\Users\\Efe\\Documents\\Game\\save.sav"),
+                &tokens
+            )
+            .as_deref(),
+            Some("%Documents%\\Game\\save.sav")
+        );
+        // A path outside the token roots has no manifest form.
+        assert_eq!(tokenize_path(Path::new("D:\\Saves\\save.sav"), &tokens), None);
     }
 
     #[test]

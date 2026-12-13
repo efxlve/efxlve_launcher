@@ -88,12 +88,13 @@ Open work only. Delete the item when it lands.
   the game's `Cleanup.exe`. A launcher-owned folder without a registry record is
   removed directly. Program Files uninstallers may still need an elevated
   launcher.
-- EA cloud saves are read only on the service side: `ea_cloud_status` takes the
-  account lock, lists the remote saves, compares each one with the copy on disk
-  by size and MD5 and hands the lock straight back, and `ea_cloud_restore`
-  authorizes the differing hrefs, snapshots each file and writes the download.
-  The protocol is in `docs/CLOUD_SAVES.md`. Still open: upload, and a pass
-  against a live account.
+- EA cloud saves work in both directions. `ea_cloud_status` takes the account
+  lock, lists the remote saves, compares each one with the copy on disk by size
+  and MD5 and hands the lock back; `ea_cloud_restore` authorizes the differing
+  hrefs, snapshots each file and writes the download; `ea_cloud_upload` takes
+  the write lock, sends the local files the cloud lacks and rewrites the
+  manifest after they land. The protocol is in `docs/CLOUD_SAVES.md`. Still
+  open: a pass against a live account.
 - Add-ons are listed per game (`ea_dlc_list`), linked to their base through the
   master title id and installed into the base game's folder. "Installed" means
   this launcher installed it; an add-on the EA App put in the same folder reads

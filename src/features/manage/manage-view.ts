@@ -783,11 +783,16 @@ function renderEaCloudBox(appName: string): string {
   })}</div>`;
   // Only offer a restore when there is something to restore: a write path over
   // files that already match is a risk with no reward.
+  const busy = S.eaCloudRestoring === appName || S.eaCloudUploading === appName;
   const restore =
     data.differing + data.missing > 0
-      ? `<div class="mg-inline"><button class="btn ghost small" data-act="ea-cloud-restore" data-id="${esc(appName)}" ${S.eaCloudRestoring === appName ? "disabled" : ""}>${icon("download", 13)} ${t("ea.cloudRestore")}</button></div>`
+      ? `<button class="btn ghost small" data-act="ea-cloud-restore" data-id="${esc(appName)}" ${busy ? "disabled" : ""}>${icon("download", 13)} ${t("ea.cloudRestore")}</button>`
       : "";
-  return `<div class="mg-inline tabular-nums">${data.files.length} ${t("ach.files")} · ${esc(fmtBytes(data.bytes))}</div>${compare}${restore}${warning}${refresh}`;
+  // Upload is always offered: the row cannot see local files the cloud never
+  // listed, and the command reports when there was nothing to send.
+  const upload = `<button class="btn ghost small" data-act="ea-cloud-upload" data-id="${esc(appName)}" ${busy ? "disabled" : ""}>${icon("upload", 13)} ${t("ea.cloudUpload")}</button>`;
+  const actions = `<div class="mg-inline">${restore}${upload}<button class="btn ghost small" data-act="ea-cloud-refresh" data-id="${esc(appName)}">${icon("refresh", 13)} ${t("ea.cloudRefresh")}</button></div>`;
+  return `<div class="mg-inline tabular-nums">${data.files.length} ${t("ach.files")} · ${esc(fmtBytes(data.bytes))}</div>${compare}${actions}${warning}`;
 }
 
 export function updateEaCloudBoxInPlace(appName: string): void {

@@ -248,6 +248,14 @@ downloaded body next to the target and renames it into place. A target is only
 used when the manifest path resolves inside one of the save folders, an S3 error
 answer is never written to disk, and the lock goes back whatever happens.
 
+An upload takes the same lock in write mode. The launcher expands the offer's
+`cloudSaveConfigurationOverride` includes to the files on disk, keeps the ones
+whose size and MD5 the cloud does not already have, and asks for one PUT target
+per file plus one for `manifest.xml`; the object key is `{size}-{md5}`. The
+manifest is uploaded last and keeps every entry the cloud already had, so a save
+folder the launcher cannot see is never dropped. A file that fails to upload is
+left out of the manifest instead of being referenced.
+
 ---
 
 ## 4. User flows

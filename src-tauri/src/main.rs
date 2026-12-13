@@ -2643,6 +2643,7 @@ fn main() {
             companion::xbox_open_services,
             companion::ea_cloud_status,
             companion::ea_cloud_restore,
+            companion::ea_cloud_upload,
             companion::ea_dlc_list,
             companion::ea_content_cancel,
             companion::ea_content_check_updates,
