@@ -206,6 +206,14 @@ let callState: { active: boolean; friendId: string | null; muted: boolean } = {
   muted: false,
 };
 
+export function isDiscordInCall(): boolean {
+  return Boolean(
+    callState.active ||
+      webVoice?.inCall ||
+      (voiceState.status === "ready" && Boolean(voiceState.channel)),
+  );
+}
+
 /** The friend rows the picker shows: the live desktop read, the launcher's own
  * web client, the SDK's own list, then the last known list. Online first. */
 function friendEntries(): FriendEntry[] {

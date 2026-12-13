@@ -1720,6 +1720,7 @@ export function resetMusicSession(): void {
   overlayNow = null;
   pipState = null;
   overlaySourceChoice = "auto";
+  sourcePickerOpen = false;
   liveBefore = new Set();
   mediaBaseMs = 0;
   mediaBaseAt = 0;

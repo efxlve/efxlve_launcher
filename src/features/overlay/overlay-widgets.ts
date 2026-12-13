@@ -85,16 +85,23 @@ export function ghostOpacity(tab: TabId): number {
 
 export function setGhostOpacity(tab: TabId, value: number): void {
   const map = loadGhostOpacities();
-  map[tab] = Math.max(0.25, Math.min(1, value));
+  const clamped = Math.max(0.25, Math.min(1, value));
+  map[tab] = clamped;
   localStorage.setItem(GHOST_OPACITY_KEY, JSON.stringify(map));
   const widget = document.getElementById(`ov-widget-${tab}`);
-  if (widget) widget.style.setProperty("--ghost-opacity", String(map[tab]));
+  if (widget) widget.style.setProperty("--ghost-opacity", String(clamped));
+  const opBtn = document.querySelector<HTMLElement>(`[data-ov-widget-opacity="${tab}"]`);
+  if (opBtn) opBtn.textContent = `${Math.round(clamped * 100)}%`;
 }
 
 /** Flips one widget's pin and repaints its header button. */
 export function setWidgetPinned(tab: TabId, pinned: boolean): void {
-  if (pinned) widgetPins.add(tab);
-  else widgetPins.delete(tab);
+  if (pinned) {
+    unshadeWidget(tab);
+    widgetPins.add(tab);
+  } else {
+    widgetPins.delete(tab);
+  }
   saveWidgetPins();
   applyWidgetPinState(tab);
   syncPinnedToRust();
@@ -357,12 +364,17 @@ export function clampWidgetsIntoView(): void {
   }
 }
 
-/** Puts every open widget back on its default tile and forgets saved places. */
-export function resetWidgetLayout(): void {
+/** Puts open widgets back on default tiles (all tabs or only `onlyTabs`). */
+export function resetWidgetLayout(onlyTabs?: readonly TabId[]): void {
+  const scope = onlyTabs ? new Set(onlyTabs) : null;
   for (const key of Object.keys(localStorage)) {
-    if (key.startsWith("efxlve-ov-pos-")) localStorage.removeItem(key);
+    if (!key.startsWith("efxlve-ov-pos-")) continue;
+    const tab = key.slice("efxlve-ov-pos-".length);
+    if (!scope || scope.has(tab)) localStorage.removeItem(key);
   }
   for (const tab of tabList()) {
+    if (scope && !scope.has(tab)) continue;
+    unshadeWidget(tab);
     const widget = document.getElementById(`ov-widget-${tab}`);
     if (!widget || widget.style.display === "none") continue;
     const pos = getDefaultWidgetPos(tab);
@@ -470,17 +482,23 @@ function setSnapGuides(guideX: number | null, guideY: number | null): void {
   }
 }
 
+export function unshadeWidget(tab: TabId): void {
+  const el = document.getElementById(`ov-widget-${tab}`);
+  if (!el || !el.classList.contains("is-shaded")) return;
+  el.classList.remove("is-shaded");
+  const saved = loadWidgetSize(tab);
+  el.style.height = `${saved.h}px`;
+  syncWidgetSizeClasses(tab, el.offsetWidth || saved.w, saved.h);
+}
+
 export function toggleWidgetShaded(tab: TabId): void {
   const el = document.getElementById(`ov-widget-${tab}`);
   if (!el || isWidgetPinned(tab)) return;
-  const shaded = !el.classList.contains("is-shaded");
-  el.classList.toggle("is-shaded", shaded);
-  if (shaded) {
-    el.style.height = "38px";
+  if (el.classList.contains("is-shaded")) {
+    unshadeWidget(tab);
   } else {
-    const saved = loadWidgetSize(tab);
-    el.style.height = `${saved.h}px`;
-    syncWidgetSizeClasses(tab, el.offsetWidth || saved.w, saved.h);
+    el.classList.add("is-shaded");
+    el.style.height = "38px";
   }
 }
 

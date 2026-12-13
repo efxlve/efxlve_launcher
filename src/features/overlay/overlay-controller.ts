@@ -11,6 +11,8 @@ import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
 import { t } from "../../i18n";
 import { clearAchievementDetail, hasAchievementDetail } from "./overlay-achievements";
+import { closeLayoutMenu, closeRecentMenu, isLayoutMenuOpen } from "./overlay-chrome";
+import { closeOverlayPalette, isOverlayPaletteOpen } from "./overlay-palette";
 import { hideLightbox, lightboxIsOpen, stepLightbox } from "./overlay-screenshots";
 import { PadDirectionInput } from "../gamepad/pad-direction";
 
@@ -100,18 +102,29 @@ function getFocusableElements(): HTMLElement[] {
     items.push(node);
   };
 
-  // A modal lightbox owns the ring: nothing behind it may be activated unseen.
+  // Modal surfaces own the ring: nothing behind them may be activated unseen.
   if (lightboxIsOpen()) {
     document.querySelectorAll("#ov-lightbox button").forEach(push);
+    return items;
+  }
+  if (isOverlayPaletteOpen()) {
+    document.querySelectorAll("#ov-palette-list .ov-palette-item").forEach(push);
     return items;
   }
 
   push(document.getElementById("ov-topbar-game-hub-btn"));
   document.querySelectorAll(".ov-topbar-btn").forEach(push);
-  // The quick-launch popover sits outside the widgets; without this the pad can
-  // open it but never reach a card.
+  // Topbar popovers sit outside the widgets; include their controls so the pad
+  // can reach game tools, quick actions, recent games and layout presets.
   if (deps?.recentMenuOpen()) {
-    document.querySelectorAll("#ov-recent-dropdown .ov-quick-card").forEach(push);
+    document
+      .querySelectorAll(
+        "#ov-recent-dropdown .ov-context-tool-btn, #ov-recent-dropdown .ov-quick-action-btn, #ov-recent-dropdown .ov-quick-card",
+      )
+      .forEach(push);
+  }
+  if (isLayoutMenuOpen()) {
+    document.querySelectorAll("#ov-layout-dropdown .ov-layout-item").forEach(push);
   }
 
   document.querySelectorAll<HTMLElement>(".ov-widget").forEach((w) => {
@@ -145,8 +158,8 @@ function dockTabButton(tab: TabId): HTMLElement | null {
 }
 
 export function focusDefault(): void {
-  // A modal lightbox owns the ring: default to one of its own buttons.
-  if (lightboxIsOpen()) {
+  // Modal surfaces own the ring: default to their first actionable item.
+  if (lightboxIsOpen() || isOverlayPaletteOpen()) {
     focusElement(getFocusableElements()[0] ?? null);
     return;
   }
@@ -219,9 +232,15 @@ export function adjustSelect(select: HTMLSelectElement, step: number): void {
 }
 
 export function activateFocused(): void {
-  // A lightbox is modal: the ring must live inside it, never on a control the
-  // user cannot see behind the image.
+  // Modal surfaces own the ring: never activate a control hidden behind them.
   if (lightboxIsOpen() && (!focusedEl || !document.getElementById("ov-lightbox")?.contains(focusedEl))) {
+    focusDefault();
+    return;
+  }
+  if (
+    isOverlayPaletteOpen() &&
+    (!focusedEl || !document.getElementById("ov-palette-backdrop")?.contains(focusedEl))
+  ) {
     focusDefault();
     return;
   }
@@ -268,18 +287,31 @@ export function refreshDock(): void {
   if (!host) return;
   const tabs = pageVisibleTabs();
   host.innerHTML = tabs.map((tab) => `
-    <button class="ov-topbar-btn ${pageIsWidgetOpen(tab.id) ? "active" : ""}" data-ov-widget-toggle="${tab.id}" title="${esc(t(tab.key))}">
+    <button class="ov-topbar-btn ${pageIsWidgetOpen(tab.id) ? "active" : ""}" data-ov-widget-toggle="${tab.id}" title="${esc(t(tab.key))}" aria-label="${esc(t(tab.key))}">
       ${icon(tab.icon, 15)}
       <span class="ov-topbar-btn-label">${esc(t(tab.key))}</span>
+      <span class="ov-topbar-live-dot" aria-hidden="true"></span>
     </button>
   `).join("");
   document.querySelector<HTMLElement>(".ov-topbar-settings-btn")?.classList.toggle("active", pageIsWidgetOpen("settings"));
 }
 
-/** B / Esc: close the lightbox, leave the text box, then close. */
+/** B / Esc: close modals and popovers, leave text boxes, then close. */
 export function goBack(): void {
   if (lightboxIsOpen()) {
     hideLightbox();
+    return;
+  }
+  if (isOverlayPaletteOpen()) {
+    closeOverlayPalette();
+    return;
+  }
+  if (isLayoutMenuOpen()) {
+    closeLayoutMenu();
+    return;
+  }
+  if (deps?.recentMenuOpen()) {
+    closeRecentMenu();
     return;
   }
   if (hasAchievementDetail() && pageIsWidgetOpen("ach")) {

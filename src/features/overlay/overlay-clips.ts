@@ -51,6 +51,10 @@ let clipState: ClipStatus | null = null;
 let lastClip: ClipItem | null = null;
 let clipPollTimer: number | null = null;
 
+export function isClipRecording(): boolean {
+  return Boolean(clipState?.running);
+}
+
 /** mm:ss for a clip: a clip timer has to tick every second, which the session
  *  pill's minute-granularity format does not. */
 export function clipClock(seconds: number): string {

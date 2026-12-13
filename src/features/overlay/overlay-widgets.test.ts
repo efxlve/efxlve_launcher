@@ -5,7 +5,11 @@ import {
   cycleGhostOpacity,
   ghostOpacity,
   isWidgetPinned,
+  resetWidgetLayout,
+  setGhostOpacity,
+  setWidgetPinned,
   snapWidgetPosition,
+  toggleWidgetShaded,
 } from "./overlay-widgets";
 
 const TABS = ["perf", "shots", "clip", "music", "audio", "ach", "notes"];
@@ -20,6 +24,7 @@ function configure(): void {
 
 beforeEach(() => {
   localStorage.clear();
+  document.body.innerHTML = "";
   configure();
 });
 
@@ -64,5 +69,30 @@ describe("overlay widget pins", () => {
     expect(cycleGhostOpacity("perf")).toBe(0.6);
     expect(cycleGhostOpacity("perf")).toBe(0.4);
     expect(cycleGhostOpacity("perf")).toBe(1);
+  });
+
+  it("unshades a shaded widget on pin and syncs header opacity text from setGhostOpacity", () => {
+    document.body.innerHTML = `
+      <section class="ov-widget" id="ov-widget-perf" style="display:flex;height:400px">
+        <button data-ov-widget-opacity="perf">100%</button>
+        <button data-ov-widget-pin="perf"></button>
+      </section>`;
+    toggleWidgetShaded("perf");
+    const el = document.getElementById("ov-widget-perf")!;
+    expect(el.classList.contains("is-shaded")).toBe(true);
+
+    setWidgetPinned("perf", true);
+    expect(el.classList.contains("is-shaded")).toBe(false);
+
+    setGhostOpacity("perf", 0.6);
+    expect(document.querySelector('[data-ov-widget-opacity="perf"]')?.textContent).toBe("60%");
+  });
+
+  it("scoped resetWidgetLayout preserves unrelated widget positions", () => {
+    localStorage.setItem("efxlve-ov-pos-perf", JSON.stringify({ x: 50, y: 80 }));
+    localStorage.setItem("efxlve-ov-pos-notes", JSON.stringify({ x: 400, y: 200 }));
+    resetWidgetLayout(["perf"]);
+    expect(localStorage.getItem("efxlve-ov-pos-perf")).toBeNull();
+    expect(localStorage.getItem("efxlve-ov-pos-notes")).toBe(JSON.stringify({ x: 400, y: 200 }));
   });
 });

@@ -692,8 +692,10 @@ export function drawPerfCanvas(): void {
           const [px, py] = points[i - 1];
           ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
         }
+        const accent =
+          getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ffffff";
         ctx.lineTo(points[points.length - 1][0], points[points.length - 1][1]);
-        ctx.strokeStyle = "#ffffff";
+        ctx.strokeStyle = accent;
         ctx.lineWidth = 1.75;
         ctx.stroke();
 
@@ -714,10 +716,19 @@ export function updateMetricsUi(): void {
 
   if (perfOpen() && document.getElementById("ov-perf-strip")) {
     const t = getTelemetryReadings(m);
-    setText("ov-strip-fps", t.fpsVal != null ? String(t.fpsVal) : "--");
-    setText("ov-strip-cpu", `${t.cpuVal}%`);
-    setText("ov-strip-gpu", `${t.gpuVal}%`);
-    setText("ov-strip-ram", `${t.ramPct}%`);
+    const patchStrip = (id: string, text: string, status?: "ok" | "warn" | "err") => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      if (status) {
+        el.classList.toggle("warn", status === "warn");
+        el.classList.toggle("err", status === "err");
+      }
+    };
+    patchStrip("ov-strip-fps", t.fpsVal != null ? String(t.fpsVal) : "--");
+    patchStrip("ov-strip-cpu", `${t.cpuVal}%`, t.cpuStatus);
+    patchStrip("ov-strip-gpu", `${t.gpuVal}%`, t.gpuStatus);
+    patchStrip("ov-strip-ram", `${t.ramPct}%`, t.ramStatus);
     return;
   }
 

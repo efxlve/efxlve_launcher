@@ -49,6 +49,7 @@ import {
   clipCard,
   clipClock,
   configureClipWidget,
+  isClipRecording,
   loadLastClip,
   refreshClipWidget,
   startClipPolling,
@@ -250,6 +251,7 @@ import {
   configureDiscord,
   endDiscordCall,
   isDiscordCallMuted,
+  isDiscordInCall,
   mergeHistory,
   muteDiscordCall,
   noteIncoming,
@@ -580,6 +582,8 @@ function syncTopbarStatus(): void {
     mediaTitle: summary.title,
     mediaCanNext: summary.canNext,
     musicWidgetOpen: isWidgetOpen("music"),
+    clipRecording: isClipRecording(),
+    discordInCall: isDiscordInCall(),
   });
 }
 
@@ -605,7 +609,7 @@ function applyWorkspacePreset(preset: string): void {
   for (const tab of nextSet) {
     if (!openWidgets.has(tab)) openWidget(tab);
   }
-  if (preset !== "hide-all") resetWidgetLayout();
+  if (preset !== "hide-all") resetWidgetLayout([...nextSet]);
   syncTopbarStatus();
 }
 
@@ -1724,9 +1728,13 @@ function startOverlayLoops(): void {
     mediaPollTimer = window.setInterval(() => {
       if (document.hidden) return;
       // A ghost panel only updates a pinned music card; an unpinned one is
-      // hidden and must not keep a poll alive.
+      // hidden and must not keep a poll alive. While the interactive panel is
+      // open, keep polling even when the Player widget is closed so the topbar
+      // live mini-media capsule and status dot stay current.
       if (ghostMode && !isWidgetPinned("music")) return;
-      if (isWidgetOpen("music")) void refreshMedia();
+      if (isWidgetOpen("music") || (!ghostMode && anyMediaPageVisible())) {
+        void refreshMedia();
+      }
     }, 2500);
   }
   scheduleGamepadFrame();
@@ -1834,6 +1842,7 @@ async function onOpen(payload: OpenPayload): Promise<void> {
 
   updateClock();
   refreshDock();
+  syncTopbarStatus();
 
   // Load and position open widgets
   restoreOpenWidgets();
@@ -2065,7 +2074,7 @@ async function boot(): Promise<void> {
   // a player actually sees, and a recording nobody notices never gets stopped.
   await listen<{ path: string }>("clip-started", () => {
     clipCard("overlay.clipStartedTitle", t("overlay.clipStartedBody", { key: clipHotkeyName() }));
-    void refreshClipWidget(true);
+    void refreshClipWidget(true).finally(syncTopbarStatus);
   });
 
   await listen<{ path: string; frames: number; seconds?: number }>("clip-saved", (event) => {
@@ -2075,12 +2084,12 @@ async function boot(): Promise<void> {
       "overlay.clipSavedTitle",
       t("overlay.clipSavedBody", { name, time: clipClock(seconds) }),
     );
-    void loadLastClip().then(() => refreshClipWidget(true));
+    void loadLastClip().then(() => refreshClipWidget(true)).finally(syncTopbarStatus);
   });
 
   await listen<string>("clip-error", (event) => {
     clipCard("overlay.clipFailedTitle", localizeMessage(event.payload));
-    void refreshClipWidget(true);
+    void refreshClipWidget(true).finally(syncTopbarStatus);
   });
 
   // The native watcher already showed the toast; the panel still has to fold
@@ -2101,6 +2110,7 @@ async function boot(): Promise<void> {
 
   await listen<DiscordVoiceState>("discord-voice-state", (event) => {
     applyVoiceState(event.payload);
+    syncTopbarStatus();
   });
 
   await listen<DiscordFriendsState>("discord-friends-state", (event) => {
@@ -2109,6 +2119,7 @@ async function boot(): Promise<void> {
 
   await listen<WebVoiceState>("discord-web-voice", (event) => {
     applyWebVoice(event.payload);
+    syncTopbarStatus();
   });
 
   await listen<SdkState>("discord-sdk-state", (event) => {
@@ -2173,6 +2184,7 @@ async function boot(): Promise<void> {
     "discord-sdk-call",
     (event) => {
       applyCallState(event.payload);
+      syncTopbarStatus();
     },
   );
 
