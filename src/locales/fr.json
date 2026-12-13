@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "Aucune sauvegarde dans le cloud.",
   "ea.cloudUnsupported": "EA ne propose pas de sauvegarde cloud pour ce jeu.",
   "ea.cloudLockWarning": "Le verrou cloud n'a pas pu être libéré ; EA le libérera dans quelques minutes.",
+  "ea.cloudCompare": "{matched} synchronisées · {differing} différentes · {missing} absentes de ce PC",
   "ea.cloudRefresh": "Actualiser",
   "ea.dlcNeedsBase": "Installez d'abord le jeu de base. Cet add-on est placé dans son dossier.",
   "manage.groupAddons": "Extensions",

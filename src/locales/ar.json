@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "لا توجد حفظات في السحابة.",
   "ea.cloudUnsupported": "لا توفر EA حفظًا سحابيًا لهذه اللعبة.",
   "ea.cloudLockWarning": "تعذر تحرير قفل السحابة؛ ستقوم EA بتحريره خلال دقائق.",
+  "ea.cloudCompare": "{matched} متطابق · {differing} مختلف · {missing} غير موجود على هذا الجهاز",
   "ea.cloudRefresh": "تحديث",
   "ea.dlcNeedsBase": "ثبّت اللعبة الأساسية أولًا. توضع هذه الإضافة في مجلدها.",
   "manage.groupAddons": "الإضافات",

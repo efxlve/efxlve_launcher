@@ -746,6 +746,9 @@ function ensureEaCloud(appName: string, force = false): void {
         files: [],
         bytes: 0,
         released: false,
+        matched: 0,
+        differing: 0,
+        missing: 0,
       }),
     )
     .finally(() => {
@@ -773,7 +776,12 @@ function renderEaCloudBox(appName: string): string {
   const warning = data.released
     ? ""
     : `<div class="mg-note">${t("ea.cloudLockWarning")}</div>`;
-  return `<div class="mg-inline tabular-nums">${data.files.length} ${t("ach.files")} · ${esc(fmtBytes(data.bytes))}</div>${warning}${refresh}`;
+  const compare = `<div class="mg-inline tabular-nums">${t("ea.cloudCompare", {
+    matched: data.matched,
+    differing: data.differing,
+    missing: data.missing,
+  })}</div>`;
+  return `<div class="mg-inline tabular-nums">${data.files.length} ${t("ach.files")} · ${esc(fmtBytes(data.bytes))}</div>${compare}${warning}${refresh}`;
 }
 
 export function updateEaCloudBoxInPlace(appName: string): void {

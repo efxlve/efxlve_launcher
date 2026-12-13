@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "No saves in the cloud.",
   "ea.cloudUnsupported": "EA publishes no cloud saves for this game.",
   "ea.cloudLockWarning": "The cloud lock could not be released; EA drops it in a few minutes.",
+  "ea.cloudCompare": "{matched} in sync · {differing} differ · {missing} not on this PC",
   "ea.cloudRefresh": "Refresh",
   "ea.dlcNeedsBase": "Install the base game first. This add-on is placed in its folder.",
   "manage.groupAddons": "Add-ons",

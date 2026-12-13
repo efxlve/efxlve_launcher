@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "ไม่มีเซฟในคลาวด์",
   "ea.cloudUnsupported": "EA ไม่มีเซฟคลาวด์สำหรับเกมนี้",
   "ea.cloudLockWarning": "ปล่อยล็อกคลาวด์ไม่สำเร็จ EA จะปล่อยให้เองในอีกไม่กี่นาที",
+  "ea.cloudCompare": "{matched} ตรงกัน · {differing} ต่างกัน · {missing} ไม่มีในเครื่องนี้",
   "ea.cloudRefresh": "รีเฟรช",
   "ea.dlcNeedsBase": "ติดตั้งเกมหลักก่อน ส่วนเสริมนี้จะถูกวางไว้ในโฟลเดอร์ของเกมนั้น",
   "manage.groupAddons": "ส่วนเสริม",

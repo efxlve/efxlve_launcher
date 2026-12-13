@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "Brak zapisów w chmurze.",
   "ea.cloudUnsupported": "EA nie udostępnia zapisów w chmurze dla tej gry.",
   "ea.cloudLockWarning": "Nie udało się zwolnić blokady chmury; EA zwolni ją po kilku minutach.",
+  "ea.cloudCompare": "{matched} zgodnych · {differing} różnych · {missing} brak na tym PC",
   "ea.cloudRefresh": "Odśwież",
   "ea.dlcNeedsBase": "Najpierw zainstaluj grę podstawową. Ten dodatek trafia do jej folderu.",
   "manage.groupAddons": "Dodatki",

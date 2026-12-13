@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "클라우드에 저장 파일이 없습니다.",
   "ea.cloudUnsupported": "이 게임에는 EA 클라우드 저장이 없습니다.",
   "ea.cloudLockWarning": "클라우드 잠금을 해제하지 못했습니다. 몇 분 뒤 EA가 해제합니다.",
+  "ea.cloudCompare": "{matched}개 일치 · {differing}개 다름 · {missing}개 이 PC에 없음",
   "ea.cloudRefresh": "새로 고침",
   "ea.dlcNeedsBase": "먼저 본편 게임을 설치하세요. 이 추가 콘텐츠는 해당 폴더에 설치됩니다.",
   "manage.groupAddons": "추가 콘텐츠",

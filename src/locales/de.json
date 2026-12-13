@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "Keine Spielstände in der Cloud.",
   "ea.cloudUnsupported": "EA bietet für dieses Spiel keine Cloud-Speicherstände an.",
   "ea.cloudLockWarning": "Die Cloud-Sperre konnte nicht freigegeben werden; EA gibt sie nach einigen Minuten frei.",
+  "ea.cloudCompare": "{matched} synchron · {differing} abweichend · {missing} nicht auf diesem PC",
   "ea.cloudRefresh": "Aktualisieren",
   "ea.dlcNeedsBase": "Installiere zuerst das Hauptspiel. Dieses Add-on wird in dessen Ordner abgelegt.",
   "manage.groupAddons": "Add-ons",

@@ -647,6 +647,12 @@ export interface EaCloudStatus {
   bytes: number;
   /** The lock was taken and handed back; false means it will expire instead. */
   released: boolean;
+  /** Remote saves whose copy on disk matches by size and hash. */
+  matched: number;
+  /** Remote saves that exist on this PC but differ. */
+  differing: number;
+  /** Remote saves with no copy on this PC. */
+  missing: number;
 }
 
 /** Lists the account's remote EA cloud saves. Never downloads or uploads one. */

@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "Bulutta kayıt yok.",
   "ea.cloudUnsupported": "EA bu oyun için bulut kaydı yayınlamıyor.",
   "ea.cloudLockWarning": "Bulut kilidi bırakılamadı; EA birkaç dakika içinde kendisi bırakır.",
+  "ea.cloudCompare": "{matched} eşleşiyor · {differing} farklı · {missing} bu bilgisayarda yok",
   "ea.cloudRefresh": "Yenile",
   "ea.dlcNeedsBase": "Önce ana oyunu kurun. Bu eklenti onun klasörüne yerleşir.",
   "manage.groupAddons": "Ek paketler",

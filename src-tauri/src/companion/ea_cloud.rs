@@ -19,8 +19,10 @@
 //! Nothing here writes a local file or uploads one. A bug in this module costs
 //! a status line, never a save.
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use md5::{Digest, Md5};
 use serde::Serialize;
 
 use super::ea_login::EaIdentity;
@@ -54,6 +56,20 @@ pub struct CloudStatus {
     pub bytes: u64,
     /// The lock was taken and handed back. False means it will expire instead.
     pub released: bool,
+    /// Remote saves whose copy on disk matches by size and hash.
+    pub matched: usize,
+    /// Remote saves that exist here but differ.
+    pub differing: usize,
+    /// Remote saves with no copy on disk.
+    pub missing: usize,
+}
+
+/// How one remote save compares with the copy on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LocalState {
+    Matched,
+    Differing,
+    Missing,
 }
 
 impl CloudStatus {
@@ -66,6 +82,9 @@ impl CloudStatus {
             files: Vec::new(),
             bytes: 0,
             released: false,
+            matched: 0,
+            differing: 0,
+            missing: 0,
         }
     }
 }
@@ -194,13 +213,107 @@ pub(crate) async fn status(offer_id: &str) -> Result<CloudStatus, String> {
     let released = release(&client, &identity.player_id, &lock, &access).await;
     let files = read?;
 
+    // Compare against the copies on disk so the row can say whether the account
+    // and this machine agree. Nothing is written; a missing or differing file is
+    // only a count.
+    let home = home_dir();
+    let tokens = local_tokens(&home);
+    let mut matched = 0;
+    let mut differing = 0;
+    let mut missing = 0;
+    for file in &files {
+        let path = PathBuf::from(substitute_tokens(&file.local_name, &tokens));
+        match compare(file, local_digest(&path)) {
+            LocalState::Matched => matched += 1,
+            LocalState::Differing => differing += 1,
+            LocalState::Missing => missing += 1,
+        }
+    }
+
     Ok(CloudStatus {
         supported: true,
         reason: String::new(),
         bytes: files.iter().map(|file| file.size).sum(),
         files,
         released,
+        matched,
+        differing,
+        missing,
     })
+}
+
+fn home_dir() -> PathBuf {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+}
+
+/// The `%Token%` paths EA writes into a manifest, resolved for this machine.
+fn local_tokens(home: &Path) -> Vec<(String, String)> {
+    let mut tokens = vec![
+        (
+            "%Documents%".to_string(),
+            home.join("Documents").to_string_lossy().to_string(),
+        ),
+        (
+            "%SavedGames%".to_string(),
+            home.join("Saved Games").to_string_lossy().to_string(),
+        ),
+        (
+            "%USERPROFILE%".to_string(),
+            home.to_string_lossy().to_string(),
+        ),
+    ];
+    for (token, variable) in [("%LOCALAPPDATA%", "LOCALAPPDATA"), ("%APPDATA%", "APPDATA")] {
+        if let Some(value) = std::env::var_os(variable) {
+            tokens.push((token.to_string(), PathBuf::from(value).to_string_lossy().to_string()));
+        }
+    }
+    tokens
+}
+
+/// Replaces each token with its path, leaving anything unknown untouched.
+fn substitute_tokens(local_name: &str, tokens: &[(String, String)]) -> String {
+    let mut out = local_name.to_string();
+    for (token, value) in tokens {
+        out = out.replace(token.as_str(), value);
+    }
+    out
+}
+
+/// The size and MD5 the disk holds for one path, when the file is readable.
+fn local_digest(path: &Path) -> Option<(u64, String)> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    let mut hasher = Md5::new();
+    let mut buffer = [0u8; 16384];
+    loop {
+        use std::io::Read;
+        let read = file.read(&mut buffer).ok()?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Some((size, format!("{:x}", hasher.finalize())))
+}
+
+/// Classifies one remote save against the copy the disk holds.
+///
+/// A manifest that omits `size` or `md5` leaves that check out instead of
+/// calling every file different.
+fn compare(remote: &RemoteSave, local: Option<(u64, String)>) -> LocalState {
+    let Some((size, md5)) = local else {
+        return LocalState::Missing;
+    };
+    if remote.size > 0 && size != remote.size {
+        return LocalState::Differing;
+    }
+    if !remote.md5.trim().is_empty() && !md5.eq_ignore_ascii_case(remote.md5.trim()) {
+        return LocalState::Differing;
+    }
+    LocalState::Matched
 }
 
 async fn fetch_manifest(client: &reqwest::Client, url: &str) -> Result<Vec<RemoteSave>, String> {
@@ -410,5 +523,68 @@ mod tests {
     fn entities_in_a_path_are_decoded() {
         let xml = r#"<manifest><file size="1"><localName>a &amp; b.sav</localName></file></manifest>"#;
         assert_eq!(parse_manifest(xml)[0].local_name, "a & b.sav");
+    }
+
+    fn remote(size: u64, md5: &str) -> RemoteSave {
+        RemoteSave {
+            local_name: "%Documents%\\Game\\save.sav".into(),
+            size,
+            md5: md5.into(),
+            modified: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_remote_save_matches_the_copy_with_the_same_size_and_hash() {
+        assert_eq!(
+            compare(&remote(2048, "AB12CD"), Some((2048, "ab12cd".into()))),
+            LocalState::Matched
+        );
+    }
+
+    #[test]
+    fn a_different_size_or_hash_counts_as_a_difference() {
+        assert_eq!(
+            compare(&remote(2048, "abc"), Some((1024, "abc".into()))),
+            LocalState::Differing
+        );
+        assert_eq!(
+            compare(&remote(2048, "abc"), Some((2048, "def".into()))),
+            LocalState::Differing
+        );
+    }
+
+    #[test]
+    fn a_remote_save_with_no_local_copy_is_missing() {
+        assert_eq!(compare(&remote(2048, "abc"), None), LocalState::Missing);
+    }
+
+    #[test]
+    fn a_manifest_without_a_size_or_a_hash_skips_that_check() {
+        assert_eq!(
+            compare(&remote(0, ""), Some((99, "whatever".into()))),
+            LocalState::Matched
+        );
+        assert_eq!(
+            compare(&remote(10, ""), Some((99, "whatever".into()))),
+            LocalState::Differing
+        );
+    }
+
+    #[test]
+    fn the_path_tokens_are_replaced_for_this_machine() {
+        let tokens = vec![(
+            "%Documents%".to_string(),
+            "C:\\Users\\Efe\\Documents".to_string(),
+        )];
+        assert_eq!(
+            substitute_tokens("%Documents%\\Game\\save.sav", &tokens),
+            "C:\\Users\\Efe\\Documents\\Game\\save.sav"
+        );
+        // An unknown token stays put instead of becoming a wrong path.
+        assert_eq!(
+            substitute_tokens("%Nope%\\save.sav", &tokens),
+            "%Nope%\\save.sav"
+        );
     }
 }

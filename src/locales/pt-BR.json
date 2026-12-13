@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "Nenhum save na nuvem.",
   "ea.cloudUnsupported": "A EA não oferece saves na nuvem para este jogo.",
   "ea.cloudLockWarning": "Não foi possível liberar o bloqueio da nuvem; a EA o libera em alguns minutos.",
+  "ea.cloudCompare": "{matched} em sincronia · {differing} diferentes · {missing} fora deste PC",
   "ea.cloudRefresh": "Atualizar",
   "ea.dlcNeedsBase": "Instale o jogo base primeiro. Este complemento vai para a pasta dele.",
   "manage.groupAddons": "Complementos",

@@ -233,6 +233,13 @@ back. It never authorizes a download and never uploads, so a bug here costs a
 status line and not a save. A title whose offer publishes no configuration
 reports "EA publishes no cloud saves for this title" instead of an empty list.
 
+Each manifest entry names the file on this PC, with `%Documents%`,
+`%SavedGames%`, `%USERPROFILE%`, `%LOCALAPPDATA%` or `%APPDATA%` standing in for
+the folder. The launcher resolves that path and compares the file it finds:
+same size and MD5 counts as in sync, a different one is a difference, and no
+file at all means the save only exists in the cloud. A manifest entry without a
+size or a hash skips that check instead of marking every file different.
+
 ---
 
 ## 4. User flows

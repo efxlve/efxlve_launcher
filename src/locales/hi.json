@@ -3958,6 +3958,7 @@
   "ea.cloudEmpty": "क्लाउड में कोई सेव नहीं है।",
   "ea.cloudUnsupported": "EA इस गेम के लिए क्लाउड सेव नहीं देता।",
   "ea.cloudLockWarning": "क्लाउड लॉक जारी नहीं हो सका; EA इसे कुछ मिनटों में जारी कर देगा।",
+  "ea.cloudCompare": "{matched} मेल खाते · {differing} अलग · {missing} इस PC पर नहीं",
   "ea.cloudRefresh": "रीफ़्रेश",
   "ea.dlcNeedsBase": "पहले मूल गेम इंस्टॉल करें। यह ऐड-ऑन उसी के फ़ोल्डर में रखा जाता है।",
   "manage.groupAddons": "ऐड-ऑन",

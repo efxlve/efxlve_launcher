@@ -89,9 +89,9 @@ Open work only. Delete the item when it lands.
   removed directly. Program Files uninstallers may still need an elevated
   launcher.
 - EA cloud saves are read only. `ea_cloud_status` takes the account lock, lists
-  the remote saves for one offer and hands the lock straight back; the protocol
-  is in `docs/CLOUD_SAVES.md`. Still open: a comparison against the local save
-  folder, restore, upload, and a pass against a live account.
+  the remote saves, compares each one with the copy on disk by size and MD5 and
+  hands the lock straight back; the protocol is in `docs/CLOUD_SAVES.md`. Still
+  open: restore, upload, and a pass against a live account.
 - Add-ons are listed per game (`ea_dlc_list`), linked to their base through the
   master title id and installed into the base game's folder. "Installed" means
   this launcher installed it; an add-on the EA App put in the same folder reads
