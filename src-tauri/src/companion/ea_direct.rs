@@ -347,6 +347,18 @@ fn resolve_legacy_path(root: &Path, raw: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// The language the installed files carry, from the record the content service
+/// wrote. A copy the EA App installed has no record, and an empty answer keeps
+/// the English default every package ships.
+fn install_locale(content_id: &str) -> String {
+    let Some(offer) = super::ea_login::offer_for_content(content_id) else {
+        return String::new();
+    };
+    super::ea_content::recorded_install(&offer)
+        .map(|record| record.locale)
+        .unwrap_or_default()
+}
+
 async fn launch_plan(plan: LaunchPlan) -> Result<u32, String> {
     // EAAC/Javelin verifies the EA client service; stopping it for a direct
     // launch is an invalid configuration and the game refuses to start. Those
@@ -399,8 +411,9 @@ async fn launch_plan(plan: LaunchPlan) -> Result<u32, String> {
     } else {
         identity.name.clone()
     };
-    let env = environment(&access, &launch_token, &player, "en_US", &plan, &identity);
-    let lease = super::ea_lsx::ensure_started(3216, &access, identity)?;
+    let locale = install_locale(&plan.content_id);
+    let env = environment(&access, &launch_token, &player, &locale, &plan, &identity);
+    let lease = super::ea_lsx::ensure_started(3216, &access, identity, &locale)?;
 
     // The game asks the EA background service first; with it stopped it uses
     // the LSX port we just opened. The service is put back when the game exits.

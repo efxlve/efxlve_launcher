@@ -73,6 +73,10 @@ pub(crate) struct InstallRecord {
     pub root: String,
     pub files: usize,
     pub bytes: u64,
+    /// The `-locale` the package was installed with, reported to the game at
+    /// launch. Older records have none and fall back to English.
+    #[serde(default)]
+    pub locale: String,
 }
 
 fn records_path() -> PathBuf {

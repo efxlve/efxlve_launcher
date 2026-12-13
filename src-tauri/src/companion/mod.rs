@@ -1746,6 +1746,7 @@ pub async fn ea_content_install(
                         root: root.to_string_lossy().to_string(),
                         files: report.download.files,
                         bytes: report.download.bytes,
+                        locale: locale.clone(),
                     },
                 );
                 let _ = app.emit(

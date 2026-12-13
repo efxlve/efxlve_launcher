@@ -1077,6 +1077,7 @@ mod tests {
                         root: root.to_string_lossy().to_string(),
                         files,
                         bytes,
+                        locale: "en_US".into(),
                     },
                 );
             };
@@ -1163,6 +1164,7 @@ mod tests {
                     root: root.to_string_lossy().to_string(),
                     files: applied.download.files,
                     bytes: applied.download.bytes + applied.download.skipped_bytes,
+                    locale: "en_US".into(),
                 },
             );
             let after = super::super::ea_content_pending_updates().await?;

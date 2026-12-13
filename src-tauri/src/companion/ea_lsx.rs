@@ -20,6 +20,30 @@ use std::time::Duration;
 
 use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyInit};
 
+/// The locale the games fall back to: every package ships English.
+const DEFAULT_LOCALE: &str = "en_US";
+
+/// EA names locales `tr_TR`-style. An install that never recorded one keeps the
+/// English default instead of an empty attribute the game cannot parse.
+fn locale_or_default(value: &str) -> &str {
+    let value = value.trim();
+    if value.is_empty() {
+        DEFAULT_LOCALE
+    } else {
+        value
+    }
+}
+
+/// The locale the running launch recorded, read per request so a later launch
+/// with a different install language is picked up without a new listener.
+fn current_locale() -> String {
+    LANGUAGE
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone())
+        .unwrap_or_default()
+}
+
 const CHALLENGE: &str = "cacf897a20b6d612ad0c05e011df52bb";
 const CHALLENGE_VERSION: &str = "10,5,30,15625";
 /// The fixed key the challenge response is encrypted with.
@@ -28,6 +52,8 @@ const CHALLENGE_KEY: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1
 static ACCESS_TOKEN: Mutex<Option<String>> = Mutex::new(None);
 /// Account ids the running launch reports in `GetProfile`.
 static IDENTITY: Mutex<Option<super::ea_login::EaIdentity>> = Mutex::new(None);
+/// The locale the installed files carry, reported in `GetGameInfo`/`GetSetting`.
+static LANGUAGE: Mutex<Option<String>> = Mutex::new(None);
 /// Set before a release joins the accept loop.
 static STOP: AtomicBool = AtomicBool::new(false);
 /// Direct launches that still need the listener; zero releases the port.
@@ -108,12 +134,16 @@ pub(crate) fn ensure_started(
     port: u16,
     access: &str,
     identity: super::ea_login::EaIdentity,
+    locale: &str,
 ) -> Result<Lease, String> {
     if let Ok(mut slot) = ACCESS_TOKEN.lock() {
         *slot = Some(access.to_string());
     }
     if let Ok(mut slot) = IDENTITY.lock() {
         *slot = Some(identity);
+    }
+    if let Ok(mut slot) = LANGUAGE.lock() {
+        *slot = Some(locale_or_default(locale).to_string());
     }
     let mut listener = LISTENER
         .lock()
@@ -253,7 +283,7 @@ fn serve(mut stream: TcpStream) -> Result<(), String> {
                         key.iter().map(|b| format!("{b:02x}")).collect::<String>()
                     );
                 }
-            } else if let Some(response) = handle_request(message, &content_id) {
+            } else if let Some(response) = handle_request(message, &content_id, &current_locale()) {
                 let key = encryption.expect("the handshake set the key");
                 send_encrypted(&mut stream, &response, &key)?;
                 eprintln!("LSX >> {response}");
@@ -335,7 +365,8 @@ fn request_parts(message: &str) -> Option<(String, String, String, String)> {
     Some((recipient, id, name, inner))
 }
 
-fn handle_request(message: &str, content_id: &str) -> Option<String> {
+fn handle_request(message: &str, content_id: &str, locale: &str) -> Option<String> {
+    let locale = locale_or_default(locale);
     let (recipient, id, name, inner) = request_parts(message)?;
     match name.as_str() {
         "GetConfig" => {
@@ -371,7 +402,7 @@ fn handle_request(message: &str, content_id: &str) -> Option<String> {
                 "ENVIRONMENT" => "production",
                 // NFS Heat asks for the installed language as a setting
                 // instead of only through `GetGameInfo`.
-                "LANGUAGE" => "en_US",
+                "LANGUAGE" => locale,
                 _ => "",
             };
             Some(format!(
@@ -385,7 +416,7 @@ fn handle_request(message: &str, content_id: &str) -> Option<String> {
                 // NFS Heat checks ownership before it leaves its boot screen.
                 "FULLGAME_PURCHASED" => "true",
                 "LANGUAGES" => "ar_SA,de_DE,en_US,es_ES,es_MX,fr_FR,it_IT,ja_JP,ko_KR,pl_PL,pt_BR,ru_RU,zh_CN,zh_TW",
-                "INSTALLED_LANGUAGE" => "en_US",
+                "INSTALLED_LANGUAGE" => locale,
                 _ => "",
             };
             Some(format!(
@@ -393,7 +424,7 @@ fn handle_request(message: &str, content_id: &str) -> Option<String> {
             ))
         }
         "GetAllGameInfo" => Some(format!(
-            r#"<LSX><Response sender="{recipient}" id="{id}"><GetAllGameInfoResponse FullGamePurchased="true" FullGameReleased="true" InstalledVersion="0" MaxGroupSize="16" Languages="ar_SA,de_DE,en_US,es_ES,es_MX,fr_FR,it_IT,ja_JP,ko_KR,pl_PL,pt_BR,ru_RU,zh_CN,zh_TW" Expiration="0000-00-00T00:00:00" UpToDate="true" HasExpiration="false" InstalledLanguage="en_US" EntitlementSource="STEAM" FullGameReleaseDate="2016-06-07T00:00:00" AvailableVersion="1.0.3.47248" DisplayName="Mirror's Edge Catalyst" FreeTrial="false" SystemTime="2026-11-02T00:00:00"/></Response></LSX>"#
+            r#"<LSX><Response sender="{recipient}" id="{id}"><GetAllGameInfoResponse FullGamePurchased="true" FullGameReleased="true" InstalledVersion="0" MaxGroupSize="16" Languages="ar_SA,de_DE,en_US,es_ES,es_MX,fr_FR,it_IT,ja_JP,ko_KR,pl_PL,pt_BR,ru_RU,zh_CN,zh_TW" Expiration="0000-00-00T00:00:00" UpToDate="true" HasExpiration="false" InstalledLanguage="{locale}" EntitlementSource="STEAM" FullGameReleaseDate="2016-06-07T00:00:00" AvailableVersion="1.0.3.47248" DisplayName="Mirror's Edge Catalyst" FreeTrial="false" SystemTime="2026-11-02T00:00:00"/></Response></LSX>"#
         )),
         "GetInternetConnectedState" => Some(format!(
             r#"<LSX><Response sender="{recipient}" id="{id}"><InternetConnectedState connected="1"/></Response></LSX>"#
@@ -624,10 +655,20 @@ mod tests {
             let probe = TcpListener::bind(("127.0.0.1", 0)).expect("probe bind");
             probe.local_addr().expect("probe addr").port()
         };
-        let first = ensure_started(port, "first", super::super::ea_login::EaIdentity::default())
-            .expect("listener");
-        let second = ensure_started(port, "second", super::super::ea_login::EaIdentity::default())
-            .expect("second lease");
+        let first = ensure_started(
+            port,
+            "first",
+            super::super::ea_login::EaIdentity::default(),
+            "en_US",
+        )
+        .expect("listener");
+        let second = ensure_started(
+            port,
+            "second",
+            super::super::ea_login::EaIdentity::default(),
+            "tr_TR",
+        )
+        .expect("second lease");
         assert!(
             TcpListener::bind(("127.0.0.1", port)).is_err(),
             "the listener owns the port while a game runs"
@@ -666,11 +707,33 @@ mod tests {
     fn presence_and_voice_requests_are_answered() {
         let presence =
             r#"<LSX><Request recipient="XMPP" id="9"><SetPresence UserId="1" Presence="ONLINE"/></Request></LSX>"#;
-        let response = handle_request(presence, "1026480").expect("presence response");
+        let response = handle_request(presence, "1026480", "en_US").expect("presence response");
         assert!(response.contains("ErrorSuccess"), "{response}");
         let voip =
             r#"<LSX><Request recipient="EALS" id="10"><GetVoipStatus/></Request></LSX>"#;
-        let response = handle_request(voip, "1026480").expect("voip response");
+        let response = handle_request(voip, "1026480", "en_US").expect("voip response");
         assert!(response.contains(r#"Available="false""#), "{response}");
+    }
+
+    #[test]
+    fn the_installed_locale_is_reported_to_the_game() {
+        let setting =
+            r#"<LSX><Request recipient="EALS" id="5"><GetSetting SettingId="LANGUAGE"/></Request></LSX>"#;
+        let response = handle_request(setting, "1026480", "tr_TR").expect("setting response");
+        assert!(response.contains(r#"Setting="tr_TR""#), "{response}");
+        let info = r#"<LSX><Request recipient="EALS" id="6"><GetGameInfo GameInfoId="INSTALLED_LANGUAGE"/></Request></LSX>"#;
+        let response = handle_request(info, "1026480", "tr_TR").expect("game info response");
+        assert!(response.contains(r#"GameInfo="tr_TR""#), "{response}");
+        let all = r#"<LSX><Request recipient="EALS" id="7"><GetAllGameInfo/></Request></LSX>"#;
+        let response = handle_request(all, "1026480", "tr_TR").expect("all game info response");
+        assert!(response.contains(r#"InstalledLanguage="tr_TR""#), "{response}");
+    }
+
+    #[test]
+    fn a_missing_locale_falls_back_to_english() {
+        let setting =
+            r#"<LSX><Request recipient="EALS" id="5"><GetSetting SettingId="LANGUAGE"/></Request></LSX>"#;
+        let response = handle_request(setting, "1026480", "").expect("setting response");
+        assert!(response.contains(r#"Setting="en_US""#), "{response}");
     }
 }
