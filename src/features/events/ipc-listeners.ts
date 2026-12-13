@@ -528,8 +528,8 @@ export async function initApp(hooks: {
     const findUbiCompanionRow = (productId: number) => {
       const trackedKey = S.ubiDirectApps[productId]?.appName;
       if (trackedKey) {
-        const exact = S.companionSummaries.find((game) => game.key === trackedKey);
-        if (exact) return exact;
+        const mapped = libraryItemOf(trackedKey);
+        if (mapped && mapped.source === "ubisoft") return mapped;
       }
       const pid = String(productId);
       const probeTitle = S.ubiDirect?.games.find((game) => game.productId === productId)?.name.toLowerCase();
@@ -586,7 +586,7 @@ export async function initApp(hooks: {
       if (metaEl) {
         metaEl.textContent = ubiDirectRowMeta(progress);
       }
-      if (!bar && !pageBar) {
+      if (!wasActive || (S.view === "downloads" && !bar)) {
         hooks.scheduleRender();
       }
     });

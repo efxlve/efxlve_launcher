@@ -858,7 +858,7 @@ pub(crate) fn tokenize_path(path: &Path, tokens: &[(String, String)]) -> Option<
         let Some(head) = text.get(..prefix.len()) else {
             continue;
         };
-        if head != prefix {
+        if !head.eq_ignore_ascii_case(prefix) {
             continue;
         }
         let rest = &text[prefix.len()..];
@@ -1469,6 +1469,14 @@ mod tests {
         assert_eq!(
             tokenize_path(
                 Path::new("C:\\Users\\Efe\\Documents\\Game\\save.sav"),
+                &tokens
+            )
+            .as_deref(),
+            Some("%Documents%\\Game\\save.sav")
+        );
+        assert_eq!(
+            tokenize_path(
+                Path::new("c:\\users\\efe\\documents\\Game\\save.sav"),
                 &tokens
             )
             .as_deref(),

@@ -32,8 +32,9 @@ pub(crate) use saves::{
     path_for_product as save_path_for_product,
 };
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 
@@ -44,6 +45,14 @@ use super::ubisoft_login;
 /// guard so closing the launcher never kills an active transfer silently.
 static ACTIVE_INSTALLS: AtomicUsize = AtomicUsize::new(0);
 
+/// Product ids currently running or waiting in line, preventing a duplicate
+/// request from clearing an in-flight cancel flag or queuing the same title twice.
+static ACTIVE_PRODUCTS: OnceLock<Mutex<HashSet<u32>>> = OnceLock::new();
+
+fn active_products() -> &'static Mutex<HashSet<u32>> {
+    ACTIVE_PRODUCTS.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
 /// Serializes Ubisoft CDN downloads: Demux allows only one live socket per
 /// account, so two parallel installs would disconnect each other.
 static INSTALL_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
@@ -52,18 +61,27 @@ fn install_lock() -> &'static tokio::sync::Mutex<()> {
     INSTALL_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
 }
 
-struct ActiveInstallGuard;
+struct ActiveInstallGuard {
+    product_id: u32,
+}
 
 impl ActiveInstallGuard {
-    fn enter() -> Self {
+    fn try_enter(product_id: u32) -> Option<Self> {
+        let mut set = active_products().lock().ok()?;
+        if !set.insert(product_id) {
+            return None;
+        }
         ACTIVE_INSTALLS.fetch_add(1, Ordering::SeqCst);
-        Self
+        Some(Self { product_id })
     }
 }
 
 impl Drop for ActiveInstallGuard {
     fn drop(&mut self) {
         ACTIVE_INSTALLS.fetch_sub(1, Ordering::SeqCst);
+        if let Ok(mut set) = active_products().lock() {
+            set.remove(&self.product_id);
+        }
     }
 }
 
@@ -315,8 +333,26 @@ pub(crate) async fn install_game(
     product_id: u32,
     install_dir: std::path::PathBuf,
 ) -> Result<install::InstallSummary, String> {
+    let Some(_active) = ActiveInstallGuard::try_enter(product_id) else {
+        return Err("@t:dl.alreadyQueued".to_string());
+    };
     install::clear_cancel(product_id);
-    let _active = ActiveInstallGuard::enter();
+    if ACTIVE_INSTALLS.load(Ordering::SeqCst) > 1 {
+        use tauri::Emitter;
+        let _ = app.emit(
+            "ubi-direct-progress",
+            install::InstallProgress {
+                product_id,
+                done_bytes: 0,
+                total_bytes: 0,
+                bytes_per_second: 0,
+                eta_seconds: 0,
+                files_done: 0,
+                total_files: 0,
+                file: String::new(),
+            },
+        );
+    }
     let _slot = install_lock().lock().await;
     if install::cancelled(product_id) {
         return Err("@t:dl.cancelled".to_string());
@@ -534,8 +570,10 @@ pub(crate) async fn verify_game(
         .await
         .map_err(|error| error.to_string())?;
     if repair && !report.bad_files.is_empty() {
+        let Some(_active) = ActiveInstallGuard::try_enter(product_id) else {
+            return Err("@t:dl.alreadyQueued".to_string());
+        };
         install::clear_cancel(product_id);
-        let _active = ActiveInstallGuard::enter();
         let _slot = install_lock().lock().await;
         if install::cancelled(product_id) {
             let error = "@t:dl.cancelled".to_string();
@@ -586,15 +624,20 @@ mod tests {
     fn active_install_guard_tracks_running_transfers() {
         assert!(!is_downloading());
         {
-            let _first = ActiveInstallGuard::enter();
+            let _first = ActiveInstallGuard::try_enter(101).expect("first product enters");
             assert!(is_downloading());
+            assert!(
+                ActiveInstallGuard::try_enter(101).is_none(),
+                "duplicate active product must be rejected"
+            );
             {
-                let _second = ActiveInstallGuard::enter();
+                let _second = ActiveInstallGuard::try_enter(202).expect("second product queues");
                 assert!(is_downloading());
             }
             assert!(is_downloading());
         }
         assert!(!is_downloading());
+        assert!(ActiveInstallGuard::try_enter(101).is_some());
     }
 
     #[test]

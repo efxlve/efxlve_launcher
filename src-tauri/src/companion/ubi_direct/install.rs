@@ -713,10 +713,7 @@ where
                         } else {
                             0
                         };
-                        if let Some(prev) = prev_manifest.as_ref() {
-        remove_obsolete_files(install_dir, prev, &manifest);
-    }
-    on_progress(InstallProgress {
+                        on_progress(InstallProgress {
                             product_id,
                             done_bytes,
                             total_bytes,
@@ -752,7 +749,13 @@ where
     }
 
     if let Some(prev) = prev_manifest.as_ref() {
-        remove_obsolete_files(install_dir, prev, &manifest);
+        let dir = install_dir.to_path_buf();
+        let prev_clone = prev.clone();
+        let next_clone = manifest.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            remove_obsolete_files(&dir, &prev_clone, &next_clone)
+        })
+        .await;
     }
     on_progress(InstallProgress {
         product_id,

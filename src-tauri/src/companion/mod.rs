@@ -696,8 +696,6 @@ pub fn companion_running_clients() -> Vec<String> {
         .collect()
 }
 
-/// Direct EA launch/install is experimental and starts off; only an explicit
-/// `true` turns it on. `None` is the untouched setting from an older profile.
 /// Direct EA installs, updates and launches are on by default, like Ubisoft's
 /// CDN path: the launcher owns the download and answers the game itself, and
 /// the EA App is the fallback for the titles that still need it. `None` is an
