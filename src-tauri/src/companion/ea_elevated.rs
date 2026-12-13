@@ -41,6 +41,13 @@ pub(crate) struct JobState {
     pub build_id: String,
     pub mode: String,
     pub touchup_error: Option<String>,
+    /// The offer and folder the elevated copy resolved and wrote. The parent
+    /// cannot resolve them itself, so they travel back through the job file and
+    /// the install record is written here, under the user's own token.
+    #[serde(default)]
+    pub offer_id: String,
+    #[serde(default)]
+    pub root: String,
 }
 
 fn jobs_dir() -> PathBuf {
@@ -194,6 +201,10 @@ pub(crate) fn run_worker(job_id: &str, game_id: &str, locale: &str) -> i32 {
             if game.install_path.is_empty() || !ea_install::has_install(&root) {
                 return Err("No existing EA install to update".to_string());
             }
+            // Report the offer and folder before the download starts, so a job
+            // that finishes reports a record the parent can write.
+            state.offer_id = owned.id.clone();
+            state.root = root.to_string_lossy().to_string();
             let access = super::ea_login::ensure_access().await?;
             let mut last_write = Instant::now();
             let install = ea_install::install_with_progress(
@@ -248,6 +259,33 @@ pub(crate) fn run_worker(job_id: &str, game_id: &str, locale: &str) -> i32 {
             1
         }
     }
+}
+
+/// The install record a finished elevated job leaves behind.
+///
+/// `None` when the job did not finish cleanly or the worker never reported the
+/// offer and folder it wrote, so the parent never records a half-known install.
+fn completed_record(
+    state: &JobState,
+    locale: &str,
+) -> Option<(String, super::ea_content::InstallRecord)> {
+    if !state.done || state.error.is_some() {
+        return None;
+    }
+    if state.offer_id.is_empty() || state.root.is_empty() {
+        return None;
+    }
+    Some((
+        state.offer_id.clone(),
+        super::ea_content::InstallRecord {
+            build_id: state.build_id.clone(),
+            version: state.version.clone(),
+            root: state.root.clone(),
+            files: state.files,
+            bytes: state.bytes,
+            locale: locale.to_string(),
+        },
+    ))
 }
 
 /// Starts the elevated worker and monitors its state file.
@@ -337,6 +375,11 @@ pub(crate) async fn install(
                 serde_json::json!({ "id": game_id, "name": name, "error": error }),
             );
         } else {
+            // The worker runs under an elevated token but the record belongs to
+            // this profile, so the parent writes it once the job reports done.
+            if let Some((offer, record)) = completed_record(&final_state, &locale) {
+                super::ea_content::record_install(&offer, record);
+            }
             let _ = app.emit(
                 "ea-content-done",
                 serde_json::json!({
@@ -533,7 +576,52 @@ mod tests {
     }
 
     #[test]
-    fn a_state_round_trips_through_the_job_file() {        let job = "0123456789abcdef0123456789abcdef";
+    fn a_finished_job_carries_the_offer_and_folder_into_the_record() {
+        let state = JobState {
+            done: true,
+            offer_id: "OFB-EAST:55619".into(),
+            root: r"C:\Games\EA\Dead Space 2".into(),
+            build_id: "build-2".into(),
+            version: "1.0.2.0".into(),
+            files: 12,
+            bytes: 400,
+            ..JobState::default()
+        };
+        let (offer, record) = completed_record(&state, "tr_TR").expect("record");
+        assert_eq!(offer, "OFB-EAST:55619");
+        assert_eq!(record.root, r"C:\Games\EA\Dead Space 2");
+        assert_eq!(record.build_id, "build-2");
+        assert_eq!(record.version, "1.0.2.0");
+        assert_eq!(record.files, 12);
+        assert_eq!(record.bytes, 400);
+        assert_eq!(record.locale, "tr_TR");
+    }
+
+    #[test]
+    fn an_unfinished_or_unreported_job_writes_no_record() {
+        let finished = JobState {
+            done: true,
+            offer_id: "OFB-EAST:1".into(),
+            root: r"C:\Games\EA\A".into(),
+            ..JobState::default()
+        };
+        let mut failed = finished.clone();
+        failed.error = Some("boom".into());
+        assert!(completed_record(&failed, "en_US").is_none());
+        let mut running = finished.clone();
+        running.done = false;
+        assert!(completed_record(&running, "en_US").is_none());
+        let mut no_root = finished.clone();
+        no_root.root.clear();
+        assert!(completed_record(&no_root, "en_US").is_none());
+        let mut no_offer = finished;
+        no_offer.offer_id.clear();
+        assert!(completed_record(&no_offer, "en_US").is_none());
+    }
+
+    #[test]
+    fn a_state_round_trips_through_the_job_file() {
+        let job = "0123456789abcdef0123456789abcdef";
         let path = state_path(job);
         let previous = std::fs::read(&path).ok();
         let state = JobState {
@@ -551,6 +639,8 @@ mod tests {
             build_id: "b".into(),
             mode: "update".into(),
             touchup_error: None,
+            offer_id: "OFB-EAST:1".into(),
+            root: r"C:\Games\EA\Test".into(),
         };
         write_state(job, &state);
         assert_eq!(read_state(job), Some(state));
