@@ -2020,6 +2020,17 @@ pub struct EaDlc {
     pub installed: bool,
 }
 
+/// True when the base game's own installer manifest lists this add-on.
+///
+/// The manifest carries content ids, so the add-on answers to its content id;
+/// its offer id is matched too for the packages that register that instead.
+fn dlc_is_listed(listed: &[String], offer_id: &str, content_id: &str) -> bool {
+    listed.iter().any(|id| {
+        (!content_id.is_empty() && id.eq_ignore_ascii_case(content_id))
+            || id.eq_ignore_ascii_case(offer_id)
+    })
+}
+
 /// Lists the add-ons the account owns for one EA game. Read only: the game page
 /// decides what to install and hands the id back to the content path.
 #[tauri::command]
@@ -2031,19 +2042,21 @@ pub fn ea_dlc_list(id: String) -> Vec<EaDlc> {
         .map(|row| row.id)
         .unwrap_or_else(|| id.clone());
     let root = game.map(|game| game.install_path.clone()).unwrap_or_default();
+    let root_path = std::path::Path::new(&root);
+    // The add-on is installed when this launcher wrote a record for it, or when
+    // the game's own manifest lists its content id: the second covers a copy the
+    // EA App installed into the same folder.
+    let listed = ea::installed_content_ids(root_path);
     ea_login::dlcs_for_base(&key)
         .into_iter()
         .map(|dlc| {
-            let installed = ea_content::recorded_install(&dlc.id)
-                .map(|record| {
-                    root.is_empty()
-                        || same_install_root(&record.root, std::path::Path::new(&root))
-                })
+            let recorded = ea_content::recorded_install(&dlc.id)
+                .map(|record| root.is_empty() || same_install_root(&record.root, root_path))
                 .unwrap_or(false);
             EaDlc {
+                installed: recorded || dlc_is_listed(&listed, &dlc.id, &dlc.content_id),
                 id: dlc.id,
                 name: dlc.name,
-                installed,
             }
         })
         .collect()
@@ -3060,6 +3073,18 @@ mod tests {
         assert!(uninstall_needs_elevation(std::path::Path::new(
             r"C:\Program Files (x86)\Common Files\EAInstaller\Dead Space 2\Cleanup.exe"
         )));
+    }
+
+    #[test]
+    fn an_add_on_counts_as_installed_when_the_manifest_lists_it() {
+        let listed = vec!["194814".to_string(), "195500".to_string()];
+        // The content id the installer registers is the usual answer.
+        assert!(dlc_is_listed(&listed, "Origin.OFR.50.0009001", "195500"));
+        // A package that registers the offer id instead still matches.
+        assert!(dlc_is_listed(&listed, "194814", ""));
+        // Another add-on, or the base game itself, is not listed.
+        assert!(!dlc_is_listed(&listed, "Origin.OFR.50.0009002", "195501"));
+        assert!(!dlc_is_listed(&[], "Origin.OFR.50.0009001", "195500"));
     }
 
     #[test]

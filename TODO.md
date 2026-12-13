@@ -96,10 +96,11 @@ Open work only. Delete the item when it lands.
   manifest after they land. The protocol is in `docs/CLOUD_SAVES.md`. Still
   open: a pass against a live account.
 - Add-ons are listed per game (`ea_dlc_list`), linked to their base through the
-  master title id and installed into the base game's folder. "Installed" means
-  this launcher installed it; an add-on the EA App put in the same folder reads
-  as installable and re-verifies its files instead. A live catalog with add-ons
-  and a real add-on package are still unverified.
+  master title id and installed into the base game's folder. "Installed" comes
+  from this launcher's install record or from the content id the base game's own
+  `__Installer\installerdata.xml` lists, so an add-on the EA App installed into
+  the same folder reads as installed too. A live catalog with add-ons and a real
+  add-on package are still unverified.
 - `GetAllGameInfo` reports the launch's own name, version and language. No local
   source carries a release date, so the response sends the protocol's zero
   sentinel instead of another title's date; wire a real date when the owned

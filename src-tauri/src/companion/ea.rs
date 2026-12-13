@@ -21,6 +21,23 @@ pub(crate) struct LocalGame {
     pub(crate) ids: Vec<String>,
 }
 
+/// The content ids the folder's own installer manifest lists.
+///
+/// A title carries several (base game, language packs, trials), and an add-on
+/// installed into the folder registers its id there whoever ran the installer:
+/// the EA App, or this launcher through the package's `touchup.exe`. A folder
+/// with no manifest, or one that is not UTF-8/UTF-16, lists nothing.
+pub(crate) fn installed_content_ids(root: &Path) -> Vec<String> {
+    let manifest = root.join("__Installer").join("installerdata.xml");
+    let Ok(bytes) = std::fs::read(manifest) else {
+        return Vec::new();
+    };
+    let Some(text) = super::ea_direct::decode(&bytes) else {
+        return Vec::new();
+    };
+    content_ids(&text)
+}
+
 /// `user.downloadinplacedir` from the EA app settings INI.
 pub(crate) fn download_dir(text: &str) -> Option<String> {
     for line in text.lines() {
@@ -484,5 +501,27 @@ mod tests {
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].install_path, r"D:\EA Games\EA SPORTS FC 25");
         assert_eq!(games[0].store_id, "1002975,1003943");
+    }
+
+    #[test]
+    fn a_manifest_lists_every_content_installed_into_the_folder() {
+        let root = std::env::temp_dir().join(format!("efxlve-ea-content-{}", std::process::id()));
+        let installer = root.join("__Installer");
+        std::fs::create_dir_all(&installer).expect("installer dir");
+        std::fs::write(
+            installer.join("installerdata.xml"),
+            r#"<DiPManifest><contentIDs><contentID>194814</contentID><contentID>195500</contentID></contentIDs></DiPManifest>"#,
+        )
+        .expect("manifest");
+        assert_eq!(installed_content_ids(&root), vec!["194814", "195500"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_folder_without_a_manifest_lists_no_content() {
+        let root = std::env::temp_dir().join(format!("efxlve-ea-content-none-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("dir");
+        assert!(installed_content_ids(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
