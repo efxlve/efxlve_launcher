@@ -108,18 +108,12 @@ function membershipStamp(): string {
 /** Installed games from every store, hidden ones dropped, covers resolved. */
 function installedGameEntries(): SidebarGame[] {
   const out: SidebarGame[] = [];
-  const primaryTitles = new Set<string>();
   const add = (
     appName: string,
     title: string,
     cover: string | null | undefined,
-    primary = false,
   ): void => {
     if (S.hiddenGames.has(appName)) return;
-    if (primary) {
-      const canon = canonicalGameTitle(title);
-      if (canon) primaryTitles.add(canon);
-    }
     out.push({
       appName,
       title: displayTitleOf(appName, title),
@@ -129,17 +123,15 @@ function installedGameEntries(): SidebarGame[] {
   for (const s of S.epicSummaries) {
     if (!s.installed && !S.epicCopyOverrides.get(s.appName)?.installed) continue;
     const raw = rawOf(s.appName);
-    add(s.appName, s.title, (raw ? epicPortrait(raw) : null) || s.cover, true);
+    add(s.appName, s.title, (raw ? epicPortrait(raw) : null) || s.cover);
   }
-  for (const g of S.gogSummaries) if (g.installed) add(g.key, g.title, g.coverUrl, true);
-  for (const g of S.amazonSummaries) if (g.installed) add(g.key, g.title, g.coverUrl, true);
+  for (const g of S.gogSummaries) if (g.installed) add(g.key, g.title, g.coverUrl);
+  for (const g of S.amazonSummaries) if (g.installed) add(g.key, g.title, g.coverUrl);
   for (const g of S.steamSummaries) {
-    if (g.installed) add(g.key, g.title, cachedSteamCover(g.id) || g.coverUrl, true);
+    if (g.installed) add(g.key, g.title, cachedSteamCover(g.id) || g.coverUrl);
   }
   for (const g of S.companionSummaries) {
-    if (!g.installed) continue;
-    if (g.source === "ea" && primaryTitles.has(canonicalGameTitle(g.title))) continue;
-    add(g.key, g.title, g.coverUrl);
+    if (g.installed) add(g.key, g.title, g.coverUrl);
   }
   for (const g of S.customSummaries) {
     if (g.installed) add(g.key, g.title, g.coverUrl);
@@ -196,10 +188,20 @@ export function updateSidebarGames(): void {
     .filter((game): game is SidebarGame => Boolean(game))
     .slice(0, SIDEBAR_GAME_SLOTS);
   const pinnedKeys = new Set(pinned.map((game) => game.appName));
-  const recent = entries
-    .filter((game) => !pinnedKeys.has(game.appName))
-    .sort(compareLibraryRecent)
-    .slice(0, SIDEBAR_GAME_SLOTS - pinned.length);
+  const seenTitles = new Set<string>(
+    pinned.map((game) => canonicalGameTitle(game.title)).filter(Boolean),
+  );
+  const recentLimit = Math.max(0, SIDEBAR_GAME_SLOTS - pinned.length);
+  const recent: SidebarGame[] = [];
+  if (recentLimit > 0) {
+    for (const game of entries.filter((entry) => !pinnedKeys.has(entry.appName)).sort(compareLibraryRecent)) {
+      const canon = canonicalGameTitle(game.title);
+      if (canon && seenTitles.has(canon)) continue;
+      if (canon) seenTitles.add(canon);
+      recent.push(game);
+      if (recent.length >= recentLimit) break;
+    }
+  }
 
   const sig =
     pinned.map((g) => `p:${g.appName}:${g.title}:${g.cover}`).join("|") +

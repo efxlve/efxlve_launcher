@@ -71,17 +71,27 @@
   const visible = (el) => Boolean(el && el.getClientRects && el.getClientRects().length);
 
   /** Traverses open shadow roots (Apple Music puts controls in web components). */
+  const APPLE_SHADOW_HOSTS =
+    "amp-chrome-player, amp-lcd, amp-playback-controls, apple-music-player, audio-player, [data-testid*='player']";
   const deepQueryAll = (selector, root = document, depth = 0) => {
     const out = [];
-    if (!root || depth > 5) return out;
+    if (!root || depth > 4) return out;
     try {
       out.push(...root.querySelectorAll(selector));
     } catch {}
     if (!isApple) return out;
     try {
-      for (const el of root.querySelectorAll("*")) {
+      const hosts = depth === 0 ? root.querySelectorAll(APPLE_SHADOW_HOSTS) : root.querySelectorAll("*");
+      for (const el of hosts) {
         if (el.shadowRoot) {
           out.push(...deepQueryAll(selector, el.shadowRoot, depth + 1));
+        }
+      }
+      if (depth === 0 && out.length === 0) {
+        for (const el of root.querySelectorAll("*")) {
+          if (el.shadowRoot) {
+            out.push(...deepQueryAll(selector, el.shadowRoot, 1));
+          }
         }
       }
     } catch {}
@@ -384,12 +394,11 @@
     };
   };
 
-  /** The fragment this script owns; leave SPA routes and OAuth hashes untouched. */
+  /** The fragment this script owns; leave SPA routes (#/, #!/, #@) and OAuth hashes untouched. */
   const ownsFragment = () => location.hash.slice(1).startsWith("efxlve-webapp=");
   const foreignFragment = () => {
     const h = location.hash.slice(1);
-    if (!h || h.startsWith("efxlve-webapp=")) return false;
-    return h.startsWith("/") || /(?:^|&)(?:access_token|id_token|code|state|error)=/i.test(h);
+    return Boolean(h && !h.startsWith("efxlve-webapp="));
   };
 
   const publish = (force) => {

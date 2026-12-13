@@ -87,7 +87,9 @@ pub fn apps_runtime_status(app: AppHandle) -> AppsRuntimeStatus {
     let mut playing = Vec::new();
     let mut tracks: HashMap<String, AppTrackSummary> = HashMap::new();
 
-    if crate::spotify_host::player_alive(&app) || crate::spotify::playback::status(&app).running {
+    let snap = media_all_snapshot(app.clone());
+
+    if crate::spotify_host::player_alive(&app) || snap.spotify_status.running {
         alive.push("spotify".to_string());
     }
     if crate::youtube_host::player_alive(&app, "ytmusic") {
@@ -105,8 +107,6 @@ pub fn apps_runtime_status(app: AppHandle) -> AppsRuntimeStatus {
     if crate::discord_host::page_alive(&app) {
         alive.push("discord".to_string());
     }
-
-    let snap = media_all_snapshot(app.clone());
 
     let spotify_page_live = snap
         .spotify_page
@@ -228,70 +228,65 @@ fn try_claim_auto_pause_window(now_ms: u64, cooldown_ms: u64) -> bool {
 /// sidebar miniplayer and the overlay never race each other.
 #[tauri::command]
 pub fn media_pause_others(app: AppHandle, winner: String, winner_engine: Option<String>) -> bool {
-    if !try_claim_auto_pause_window(now_millis(), 3_500) {
-        return false;
-    }
     let snap = media_all_snapshot(app.clone());
-    let mut paused_any = false;
 
     let sp_page_live = snap
         .spotify_page
         .as_ref()
         .is_some_and(|p| p.audio || p.playing);
     let sp_rec_live = snap.spotify_now.as_ref().is_some_and(|r| r.is_playing);
+    let eng = winner_engine.as_deref().unwrap_or("");
 
-    if winner == "spotify" {
-        let eng = winner_engine.as_deref().unwrap_or("");
-        if sp_page_live && eng != "page" {
-            crate::spotify_host::spotify_page_control(app.clone(), "pause".to_string());
-            paused_any = true;
-        }
-        if sp_rec_live && eng != "receiver" {
-            let _ = crate::spotify::playback::spotify_playback_control("pause".to_string(), None);
-            paused_any = true;
-        }
+    let pause_sp_page = if winner == "spotify" {
+        sp_page_live && eng != "page"
     } else {
-        if sp_page_live {
-            crate::spotify_host::spotify_page_control(app.clone(), "pause".to_string());
-            paused_any = true;
-        }
-        if sp_rec_live {
-            let _ = crate::spotify::playback::spotify_playback_control("pause".to_string(), None);
-            paused_any = true;
-        }
+        sp_page_live
+    };
+    let pause_sp_rec = if winner == "spotify" {
+        sp_rec_live && eng != "receiver"
+    } else {
+        sp_rec_live
+    };
+    let yt_targets: Vec<&str> = [("ytmusic", &snap.ytmusic), ("youtube", &snap.youtube)]
+        .into_iter()
+        .filter(|(svc, opt)| winner != *svc && opt.as_ref().is_some_and(|n| n.audio || n.playing))
+        .map(|(svc, _)| svc)
+        .collect();
+    let web_targets: Vec<String> = snap
+        .web_apps
+        .iter()
+        .filter(|entry| winner != entry.service && (entry.now.audio || entry.now.playing))
+        .map(|entry| entry.service.clone())
+        .collect();
+
+    if !pause_sp_page && !pause_sp_rec && yt_targets.is_empty() && web_targets.is_empty() {
+        return false;
+    }
+    // Only claim the global 3.5s cooldown once we know another source actually
+    // needs pausing, so a no-op poll never blocks a real handoff right after.
+    if !try_claim_auto_pause_window(now_millis(), 3_500) {
+        return false;
     }
 
-    for (svc, opt) in [("ytmusic", &snap.ytmusic), ("youtube", &snap.youtube)] {
-        if winner == svc {
-            continue;
-        }
-        if opt.as_ref().is_some_and(|n| n.audio || n.playing) {
-            let _ = crate::youtube_host::youtube_page_control(
-                app.clone(),
-                svc.to_string(),
-                "pause".to_string(),
-                None,
-            );
-            paused_any = true;
-        }
+    if pause_sp_page {
+        crate::spotify_host::spotify_page_control(app.clone(), "pause".to_string());
+    }
+    if pause_sp_rec {
+        let _ = crate::spotify::playback::spotify_playback_control("pause".to_string(), None);
+    }
+    for svc in yt_targets {
+        let _ = crate::youtube_host::youtube_page_control(
+            app.clone(),
+            svc.to_string(),
+            "pause".to_string(),
+            None,
+        );
+    }
+    for svc in web_targets {
+        crate::web_apps::web_app_media_control(app.clone(), svc, "pause".to_string(), None);
     }
 
-    for entry in &snap.web_apps {
-        if winner == entry.service {
-            continue;
-        }
-        if entry.now.audio || entry.now.playing {
-            crate::web_apps::web_app_media_control(
-                app.clone(),
-                entry.service.to_string(),
-                "pause".to_string(),
-                None,
-            );
-            paused_any = true;
-        }
-    }
-
-    paused_any
+    true
 }
 
 /// Sets the auto-unload timeout in minutes (`0` disables auto-discard, max 240).

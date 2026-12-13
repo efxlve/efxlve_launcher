@@ -126,12 +126,37 @@ fn app_id(manifest: &str) -> Option<String> {
     scan::xml_attr(tag, "Id")
 }
 
-/// `Name` of the first `<Executable>` in `MicrosoftGame.config`; this is the
-/// game binary, where the manifest names a launch helper instead.
+/// `Name` of the game's `<Executable>` in `MicrosoftGame.config`. Handles
+/// multiline tags and prefers `Id="Game"` when multiple executables exist.
 fn config_executable(config: &str) -> Option<String> {
-    let rest = config.split("<Executable ").nth(1)?;
-    let tag = rest.split(['/', '>']).next()?;
-    scan::xml_attr(tag, "Name")
+    let mut first: Option<String> = None;
+    let mut rest = config;
+    while let Some(pos) = rest.find("<Executable") {
+        rest = &rest[pos + "<Executable".len()..];
+        let Some(next_ch) = rest.chars().next() else {
+            break;
+        };
+        if !next_ch.is_ascii_whitespace() {
+            continue;
+        }
+        let Some(tag_end) = rest.find('>') else {
+            break;
+        };
+        let tag = &rest[..tag_end];
+        rest = &rest[tag_end..];
+        if let Some(name) = scan::xml_attr(tag, "Name") {
+            let is_game = scan::xml_attr(tag, "Id")
+                .map(|id| id.eq_ignore_ascii_case("game"))
+                .unwrap_or(false);
+            if is_game {
+                return Some(name);
+            }
+            if first.is_none() {
+                first = Some(name);
+            }
+        }
+    }
+    first
 }
 
 /// The configured executable when it resolves to a real file inside the
@@ -376,6 +401,21 @@ mod tests {
             game_row
         }]);
         assert!(games[0].launch_exe.is_empty());
+    }
+
+    #[test]
+    fn config_executable_handles_multiline_tags_and_prefers_game_id() {
+        let cfg = r#"<Game>
+          <ExecutableList>
+            <Executable
+              Name="CrashReporter.exe"
+              Id="Helper" />
+            <Executable
+              Name="Bin/GameMain.exe"
+              Id="Game" />
+          </ExecutableList>
+        </Game>"#;
+        assert_eq!(config_executable(cfg).as_deref(), Some("Bin/GameMain.exe"));
     }
 
     #[test]

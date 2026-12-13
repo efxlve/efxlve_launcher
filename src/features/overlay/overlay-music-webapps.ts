@@ -208,6 +208,29 @@ export function labelFromStreamUrl(service: "twitch" | "kick", rawUrl: string): 
   }
 }
 
+/** Allows only public HTTPS artwork URLs inside the privileged overlay DOM. */
+export function safeOverlayArtUrl(raw: string | null | undefined): string {
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return "";
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === "localhost" ||
+      host.endsWith(".local") ||
+      host.startsWith("127.") ||
+      host === "::1" ||
+      host === "[::1]"
+    ) {
+      return "";
+    }
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
+
 /** Builds a clean popout live-chat URL for a Twitch or Kick channel URL. */
 export function streamChatUrl(service: "twitch" | "kick", rawUrl: string): string | null {
   try {
@@ -365,14 +388,17 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
             </div>
             ${queue
               .map(
-                (track) => `<button type="button" class="ov-sp-row ov-am-queue-row${track.active ? " is-active" : ""}" data-ov="webapp-am-queue" data-index="${track.index ?? 0}">
-                  ${track.art ? `<img class="ov-sp-row-art" src="${esc(track.art)}" alt="" />` : `<span class="ov-sp-row-art ov-sp-row-art-empty">${icon("applemusic", 14)}</span>`}
+                (track) => {
+                  const art = safeOverlayArtUrl(track.art);
+                  return `<button type="button" class="ov-sp-row ov-am-queue-row${track.active ? " is-active" : ""}" data-ov="webapp-am-queue" data-index="${track.index ?? 0}">
+                  ${art ? `<img class="ov-sp-row-art" src="${esc(art)}" alt="" />` : `<span class="ov-sp-row-art ov-sp-row-art-empty">${icon("applemusic", 14)}</span>`}
                   <span class="ov-sp-row-meta">
                     <span class="ov-sp-row-name">${esc(track.title)}</span>
                     <span class="ov-sp-row-sub">${esc(track.subtitle || label)}</span>
                   </span>
                   ${track.active ? `<span class="ov-am-queue-dot" aria-hidden="true"></span>` : ""}
-                </button>`,
+                </button>`;
+                },
               )
               .join("")}
           </div>
@@ -407,9 +433,11 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
         </div>
         ${liveChannels
           .map(
-            (ch) => `<div class="ov-sp-row ov-webapp-recent-row">
+            (ch) => {
+              const art = safeOverlayArtUrl(ch.art);
+              return `<div class="ov-sp-row ov-webapp-recent-row">
               <button type="button" class="ov-webapp-recent-main" data-ov="webapp-recent-pip" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(ch.subtitle || ch.title)}">
-                ${ch.art ? `<img class="ov-sp-row-art" src="${esc(ch.art)}" alt="" />` : `<span class="ov-sp-row-art ov-sp-row-art-empty">${icon(iconName, 14)}</span>`}
+                ${art ? `<img class="ov-sp-row-art" src="${esc(art)}" alt="" />` : `<span class="ov-sp-row-art ov-sp-row-art-empty">${icon(iconName, 14)}</span>`}
                 <span class="ov-sp-row-meta">
                   <span class="ov-sp-row-name">${esc(ch.title)}</span>
                   <span class="ov-sp-row-sub">${esc(ch.subtitle || label)}</span>
@@ -419,7 +447,8 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
               <button type="button" class="icon-btn small ov-sp-row-pip" data-ov="webapp-recent-pip" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(t("music.pip"))}">${icon("monitor", 12)}</button>
               ${streamChatUrl(service, ch.url!) ? `<button type="button" class="icon-btn small" data-ov="webapp-chat" data-url="${esc(streamChatUrl(service, ch.url!)!)}" title="${esc(t("overlay.streamChat"))}">${icon("users", 12)}</button>` : ""}
               <button type="button" class="icon-btn small" data-ov="webapp-recent-play" data-service="${service}" data-url="${esc(ch.url!)}" title="${esc(t("music.playPause"))}">${icon("play", 12)}</button>
-            </div>`,
+            </div>`;
+            },
           )
           .join("")}
       </div>`

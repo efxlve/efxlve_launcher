@@ -102,4 +102,25 @@ describe("sidebar game pins", () => {
     expect(host.querySelectorAll(".sb-game-row:not(.is-pinned)")).toHaveLength(0);
     expect(host.textContent).not.toContain("Recently Played");
   });
+
+  it("deduplicates the same game installed across multiple stores in Recently Played", () => {
+    document.body.innerHTML = '<div id="sb-games" hidden></div>';
+    fakeSteamLibrary(1);
+    const state = S as unknown as Record<string, unknown>;
+    state.steamSummaries = [
+      { key: "steam::3240220", id: 3240220, title: "Grand Theft Auto V Enhanced", coverUrl: "", installed: true },
+    ];
+    state.epicSummaries = [
+      { appName: "epic-gtav", title: "Grand Theft Auto V Enhanced", cover: "", installed: true },
+    ];
+    state.companionSummaries = [
+      { key: "rockstar::gtav", id: "gtav", source: "rockstar", title: "Grand Theft Auto V Enhanced", coverUrl: "", installed: true },
+    ];
+    state.libraryDataRev = Number(state.libraryDataRev ?? 0) + 1;
+
+    updateSidebarGames();
+
+    const host = document.getElementById("sb-games")!;
+    expect(host.querySelectorAll(".sb-game-row")).toHaveLength(1);
+  });
 });

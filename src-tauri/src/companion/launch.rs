@@ -57,7 +57,17 @@ pub(crate) fn open_client(store: &str) -> Result<(), String> {
 
 pub(crate) fn open_game(uri: &str, exe: &str) -> Result<(), String> {
     if !exe.is_empty() {
-        return open_exe(exe);
+        match open_exe(exe) {
+            Ok(()) => return Ok(()),
+            Err(exe_err) => {
+                // WindowsApps ACLs or GDK identity-only titles can refuse direct
+                // CreateProcess; fall back to the package AUMID when available.
+                if let Some(aumid) = uri.strip_prefix("aumid:") {
+                    return open_aumid(aumid);
+                }
+                return Err(exe_err);
+            }
+        }
     }
     if uri.is_empty() {
         return Err("@t:accounts.clientMissing".into());
@@ -72,10 +82,16 @@ pub(crate) fn open_game(uri: &str, exe: &str) -> Result<(), String> {
     tauri_plugin_opener::open_url(uri, None::<&str>).map_err(|e| e.to_string())
 }
 
-/// Starts an installed Store package through the shell app folder.
+/// Starts an installed Store package directly via COM ApplicationActivationManager
+/// on Windows (keeping GDK package identity without opening the Xbox storefront),
+/// falling back to `explorer.exe shell:AppsFolder\<aumid>` when COM is unavailable.
 fn open_aumid(aumid: &str) -> Result<(), String> {
     if !super::xbox_login::safe_aumid(aumid) {
         return Err("@t:accounts.clientMissing".into());
+    }
+    #[cfg(windows)]
+    if activate_aumid_com(aumid).is_ok() {
+        return Ok(());
     }
     let mut cmd = Command::new("explorer.exe");
     cmd.arg(format!(r"shell:AppsFolder\{aumid}"));
@@ -85,6 +101,36 @@ fn open_aumid(aumid: &str) -> Result<(), String> {
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn activate_aumid_com(aumid: &str) -> Result<(), String> {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_LOCAL_SERVER,
+        COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{
+        ApplicationActivationManager, IApplicationActivationManager, AO_NONE,
+    };
+
+    unsafe {
+        let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let should_uninit = init.is_ok();
+        let result = (|| -> Result<(), String> {
+            let mgr: IApplicationActivationManager =
+                CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER)
+                    .map_err(|e| e.to_string())?;
+            let id = HSTRING::from(aumid);
+            mgr.ActivateApplication(&id, None, AO_NONE)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })();
+        if should_uninit {
+            CoUninitialize();
+        }
+        result
+    }
 }
 
 /// Runs one of the client's own tools (e.g. the Blizzard uninstaller) without a

@@ -11,6 +11,7 @@ import {
   rememberStreamRecent,
   removeStreamRecent,
   resetWebAppPaneState,
+  safeOverlayArtUrl,
   submitWebAppChannel,
 } from "./overlay-music-webapps";
 
@@ -85,5 +86,16 @@ describe("overlay Twitch / Kick / Apple Music quick-launch", () => {
       service: "twitch",
       url: "https://www.twitch.tv/shroud",
     });
+  });
+
+  it("accepts only public HTTPS artwork URLs in the overlay", () => {
+    expect(safeOverlayArtUrl("https://static-cdn.jtvnw.net/avatar.png")).toBe(
+      "https://static-cdn.jtvnw.net/avatar.png",
+    );
+    expect(safeOverlayArtUrl("http://127.0.0.1:8080/internal")).toBe("");
+    expect(safeOverlayArtUrl("https://localhost/secret.png")).toBe("");
+    expect(safeOverlayArtUrl("https://efxlve.local/icon.png")).toBe("");
+    expect(safeOverlayArtUrl("asset://localhost/x.png")).toBe("");
+    expect(safeOverlayArtUrl("javascript:alert(1)")).toBe("");
   });
 });
