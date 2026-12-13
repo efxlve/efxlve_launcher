@@ -27,7 +27,6 @@ import { applyUiScale } from "../../core/game-status";
 import type { StartupTab } from "../../core/types";
 import { S, setTabSort } from "../../core/state";
 import { toast } from "../../core/toast";
-import { ubiDirectSetClientLaunch } from "../../companion";
 import { steamSetLaunchPref } from "../../steam";
 import { cancelReleaseCalendar, cancelReleaseCalendarSearch, cancelReleaseStores, isReleaseCalendarOpen, isReleaseStoresOpen, stepReleaseCalendarMonth } from "../library/release-calendar";
 import { esc } from "../../core/utils";
@@ -1165,16 +1164,6 @@ document.addEventListener("change", (e) => {
       enabled ? i18nT("drawer.acNoticeEnabled") : i18nT("drawer.acNoticeDisabled"),
       "ok",
     );
-    return;
-  }
-  if (act === "ubi-direct-launch-mode") {
-    const path = t.dataset.path || "";
-    const enabled = (t as HTMLSelectElement).value === "client";
-    if (path) {
-      void ubiDirectSetClientLaunch(path, enabled)
-        .then(() => toast(i18nT("common.saved"), "ok"))
-        .catch((e) => toast(String(e), "err"));
-    }
     return;
   }
   if (act === "set-download-finish-action") {

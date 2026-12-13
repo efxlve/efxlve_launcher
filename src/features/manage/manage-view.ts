@@ -396,37 +396,22 @@ export function openManagePopup(appName: string): void {
       </div>
     </div>`;
 
-  // The launch-mode select starts on "direct"; the stored choice arrives a
-  // moment later and must not flash the wrong mode for a Connect-only title.
-  // A Connect install shows the adopt action instead of the direct-only rows.
+  // Show launcher-managed rows (verify, release, move, updates) when this
+  // folder has a direct-install record; otherwise show the adopt action.
   if (source === "ubisoft" && s.installed && s.installPath) {
-    const select = manageRoot.querySelector<HTMLSelectElement>(
-      '[data-act="ubi-direct-launch-mode"]',
-    );
-    const launchRow = manageRoot.querySelector<HTMLElement>("[data-ubi-launch-row]");
+    const releaseRow = manageRoot.querySelector<HTMLElement>("[data-ubi-release-row]");
     const verifyRow = manageRoot.querySelector<HTMLElement>("[data-ubi-verify-row]");
     const adoptRow = manageRoot.querySelector<HTMLElement>("[data-ubi-adopt-row]");
     const updateRow = manageRoot.querySelector<HTMLElement>("[data-ubi-update-row]");
     const moveRow = manageRoot.querySelector<HTMLElement>("[data-ubi-move-row]");
-    const importSaves = manageRoot.querySelector<HTMLElement>("[data-ubi-import-saves]");
     void ubiDirectLaunchMode(s.installPath)
       .then((client) => {
-        if (client === null) {
-          if (launchRow) launchRow.hidden = true;
-          if (verifyRow) verifyRow.hidden = true;
-          if (updateRow) updateRow.hidden = true;
-          if (moveRow) moveRow.hidden = true;
-          if (importSaves) importSaves.hidden = true;
-          if (adoptRow) adoptRow.hidden = false;
-          return;
-        }
-        if (launchRow) launchRow.hidden = false;
-        if (verifyRow) verifyRow.hidden = false;
-        if (updateRow) updateRow.hidden = false;
-        if (moveRow) moveRow.hidden = false;
-        if (importSaves) importSaves.hidden = client === true;
-        if (adoptRow) adoptRow.hidden = true;
-        if (select) select.value = client ? "client" : "direct";
+        const managed = client !== null;
+        if (releaseRow) releaseRow.hidden = !managed;
+        if (verifyRow) verifyRow.hidden = !managed;
+        if (updateRow) updateRow.hidden = !managed;
+        if (moveRow) moveRow.hidden = !managed;
+        if (adoptRow) adoptRow.hidden = managed;
       })
       .catch(() => {});
   }
@@ -594,13 +579,12 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
            <span class="row-meta" data-ea-content-status></span>`,
         )
       : "";
-  const launchMode =
+  const release =
     source === "ubisoft" && s.installed
-      ? `<div data-ubi-launch-row>${row(
-          t("manage.ubiLaunchMode"),
-          t("manage.ubiLaunchModeDesc"),
-          `<select class="settings-select" data-act="ubi-direct-launch-mode" data-path="${esc(s.installPath || "")}"><option value="direct">${t("manage.ubiLaunchDirect")}</option><option value="client">${t("manage.ubiLaunchClient")}</option></select>
-           <button class="btn ghost small" data-act="ubi-direct-release" data-id="${esc(s.appName)}">${t("manage.ubiRelease")}</button>`,
+      ? `<div data-ubi-release-row>${row(
+          t("manage.ubiRelease"),
+          t("accounts.ubiDirectInstallHint"),
+          `<button class="btn ghost small" data-act="ubi-direct-release" data-id="${esc(s.appName)}">${t("manage.ubiRelease")}</button>`,
         )}</div>`
       : "";
   const adopt =
@@ -628,10 +612,7 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
             <div class="mg-desc"><span class="mg-path" data-ubi-save-path>${t("manage.ubiSaveFolderChecking")}</span></div>
             <div class="mg-inline">
               <button class="btn ghost small" data-act="ubi-open-saves" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}" data-title="${esc(s.title)}">${icon("folder", 13)} ${t("manage.openFolder")}</button>
-              <span data-ubi-import-saves>
-                <button class="btn ghost small" data-act="ubi-direct-import-saves" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}" data-title="${esc(s.title)}">${icon("download", 13)} ${t("manage.ubiImportSaves")}</button>
-                <button class="btn ghost small" data-act="ubi-direct-cloud-saves" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}" data-title="${esc(s.title)}" title="${esc(t("feat.ubiCloudTip"))}">${icon("cloud", 13)} ${t("feat.ubiCloud")}</button>
-              </span>
+              <button class="btn ghost small" data-act="ubi-direct-cloud-saves" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}" data-title="${esc(s.title)}" title="${esc(t("feat.ubiCloudTip"))}">${icon("cloud", 13)} ${t("feat.ubiCloud")}</button>
             </div>
           </div>
           <div id="manage-cloud-container" class="manage-cloud-container">${renderManageCloudBackupRow(s.appName)}</div>
@@ -659,7 +640,7 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
       );
   return `
     <div class="manage-tab-content">
-      ${group("files", "folder", t("manage.groupFiles"), `${files}${verify}${eaContent}${launchMode}${adopt}${move}${updates}${s.installed ? archiveManageRow(s) : ""}${installSizeRow(s.installSize, s.installed, s.appName)}`)}
+      ${group("files", "folder", t("manage.groupFiles"), `${files}${verify}${eaContent}${release}${adopt}${move}${updates}${s.installed ? archiveManageRow(s) : ""}${installSizeRow(s.installSize, s.installed, s.appName)}`)}
       ${saves}
       ${group("cover", "image", t("manage.groupCover"), row(t("manage.coverTitle"), t("manage.coverDesc"),
         `<button class="btn ghost small" data-act="open-custom-cover" data-target="cover" data-id="${s.appName}">${icon("image", 13)} ${t("manage.coverChange")}</button>`))}

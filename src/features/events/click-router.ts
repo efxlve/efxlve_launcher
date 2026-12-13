@@ -169,7 +169,7 @@ import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadCompanionLibrary, syncXboxOwned } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
-import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectImportSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
+import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
 import { collectionGames } from "../../core/game-collections";
 import { allStoreSummaries, rebuildAllGamesMap, summaryOf } from "../../core/selectors";
@@ -1398,33 +1398,6 @@ document.addEventListener("click", (e) => {
         toast(localizeMessage(String(e)), "err"),
       );
     }
-  } else if (act === "ubi-direct-import-saves") {
-    const path = t.dataset.path || "";
-    if (!path) return;
-    const productId = Number((t.dataset.id || "").replace("ubisoft::", ""));
-    const button = t instanceof HTMLButtonElement ? t : null;
-    if (button) button.disabled = true;
-    toast(i18nT("manage.ubiImportSavesWorking"), "");
-    void ubiDirectImportSaves(path)
-      .then((count) => {
-        toast(
-          count > 0
-            ? i18nT("manage.ubiImportSavesDone", { count })
-            : i18nT("manage.ubiImportSavesNone"),
-          count > 0 ? "ok" : "",
-        );
-        if (!productId) return;
-        void ubiSavePath(productId, path, t.dataset.title || undefined)
-          .then((savePath) => {
-            const label = document.querySelector<HTMLElement>("[data-ubi-save-path]");
-            if (label) label.textContent = savePath || i18nT("manage.noSaveDirDetected");
-          })
-          .catch(() => {});
-      })
-      .catch((e: unknown) => toast(localizeMessage(String(e)), "err"))
-      .finally(() => {
-        if (button?.isConnected) button.disabled = false;
-      });
   } else if (act === "ubi-direct-cloud-saves") {
     const path = t.dataset.path || "";
     if (!path) return;
@@ -1459,18 +1432,18 @@ document.addEventListener("click", (e) => {
     void ubiDirectAdopt(productId, path, t.dataset.title || undefined)
       .then(() => {
         document.querySelector<HTMLElement>("[data-ubi-adopt-row]")?.setAttribute("hidden", "");
-        const launchRow = document.querySelector<HTMLElement>("[data-ubi-launch-row]");
-        launchRow?.removeAttribute("hidden");
+        document
+          .querySelector<HTMLElement>("[data-ubi-release-row]")
+          ?.removeAttribute("hidden");
         document
           .querySelector<HTMLElement>("[data-ubi-verify-row]")
           ?.removeAttribute("hidden");
         document
+          .querySelector<HTMLElement>("[data-ubi-move-row]")
+          ?.removeAttribute("hidden");
+        document
           .querySelector<HTMLElement>("[data-ubi-update-row]")
           ?.removeAttribute("hidden");
-        const select = launchRow?.querySelector<HTMLSelectElement>(
-          '[data-act="ubi-direct-launch-mode"]',
-        );
-        if (select) select.value = "direct";
         toast(i18nT("manage.ubiAdoptDone"), "ok");
         void loadCompanionLibrary();
       })
@@ -1492,10 +1465,13 @@ document.addEventListener("click", (e) => {
       void ubiDirectRelease(productId)
         .then(() => {
           document
-            .querySelector<HTMLElement>("[data-ubi-launch-row]")
+            .querySelector<HTMLElement>("[data-ubi-release-row]")
             ?.setAttribute("hidden", "");
           document
             .querySelector<HTMLElement>("[data-ubi-verify-row]")
+            ?.setAttribute("hidden", "");
+          document
+            .querySelector<HTMLElement>("[data-ubi-move-row]")
             ?.setAttribute("hidden", "");
           document
             .querySelector<HTMLElement>("[data-ubi-update-row]")

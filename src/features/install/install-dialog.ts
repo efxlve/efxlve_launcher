@@ -535,12 +535,6 @@ async function openUbiInstallDialog(appName: string): Promise<void> {
   try {
     const plan = await ubiDirectPlan(productId);
     if (S.installDialogAppName !== appName) return;
-    if (plan.clientOnly) {
-      closeInstallDialog();
-      toast(t("accounts.ubiClientDetail1"), "");
-      void companionGameAction("ubisoft", appName.slice(9), "install").catch(() => {});
-      return;
-    }
     S.ubiInstallName = plan.name || title;
     S.installDialogFolder =
       (plan.name || title).replace(/[<>:"/\\|?*]+/g, "").trim() || S.installDialogFolder;

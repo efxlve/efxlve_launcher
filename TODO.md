@@ -234,47 +234,51 @@ must restore the mouse so Close works again.
 
 `src-tauri/src/companion/ubi_direct/` owns the Demux ownership/manifest query,
 the CDN download with resume/reconnect, per-slice verify/repair, the install
-record, adopt/move/release and the launch. The launcher installs its own copy
-from Ubisoft's CDN and never supplies a loader. A title that imports a Uplay
-loader (`uplay_r1_loader*`, `upc_r2_loader*`, `ubiorbitapi_r2_loader*`) is
+record, adopt/move/release and the launch. The launcher installs every owned
+Ubisoft title (including anti-cheat titles) from Ubisoft's CDN and never
+supplies a loader. A title that imports a Uplay loader (`uplay_r1_loader*`,
+`upc_r2_loader*`, `ubiorbitapi_r2_loader*`) or runs an anti-cheat service is
 started by Ubisoft Connect, which answers that loader and owns the licence
-check. A title that imports no loader starts directly, so the client stays
-closed for it. Anti-cheat and Connect-only DRM titles always go to the client:
-BattlEye, Denuvo and their licences are not bypassed.
+check. A title without a loader starts directly, so the client stays closed
+for it.
 
 - The install dialog follows one **Settings > Integrations** switch, on by
   default (launcher downloads from Ubisoft's CDN; Ubisoft Connect starts the
   game). Turning it off delegates installs to Ubisoft Connect and disables all
   Demux and Ubisoft session calls (`ubi_direct_probe`, remote achievements,
   achievement metadata refresh, background sync, update checks and API
-  playtimes). Because Ubisoft enforces one Connect session per account, the
-  launcher never re-mints or rewrites `ubi_session.bin` on startup while
+  playtimes). Because Ubisoft enforces one live Demux socket per account,
+  `connect()` refuses while `upc.exe` is running and the install dialog offers
+  **Close Ubisoft Connect & continue** (refusing if a Ubisoft game is running).
+  The launcher never re-mints or rewrites `ubi_session.bin` on startup while
   Connect is installed; a fresh session is created only on explicit sign-in
-  from Accounts. The install dialog shows compressed download and disk sizes,
-  the default base is `<home>/Games/Ubisoft`, and Settings > Downloads can
-  change that base.
+  from Accounts. Ubisoft CDN downloads are serialized through a lock so two
+  installs never open competing Demux sockets, and active transfers participate
+  in the window close guard and sidebar Downloads badge.
 - An existing Connect install can be adopted from Manage without moving or
   re-downloading it, moved to a library folder (the record and both registry
-  families are updated), and released back with its official loaders restored.
-  Adoption falls back to the local `uplay_install.manifest`/`state` when the
-  session is offline. A successful online install or adopt also writes
-  `efxlve_install.json` beside the game, so re-adopt and verify run offline.
-- A launch writes Connect's own install-state keys and the game's install-path
-  registry value first, so the client finds the folder before it starts the game.
-  `uplay://launch/<uplay|product id>/0` is the only launch path for a loader
-  title. Once the game process appears, `client_diet` minimizes visible Connect
-  (`upc.exe` / `UbisoftConnect.exe`) windows asynchronously without activating
-  them — only when our launch opened or surfaced Connect, never touching login
-  or update prompts.
+  families are updated), and released back to Connect. Adoption falls back to
+  the local `uplay_install.manifest`/`state` when the session is offline. A
+  successful online install or adopt writes `efxlve_install.json`,
+  `uplay_install.manifest` and `uplay_install.state`, and seeds registry keys
+  for both `product_id` and `uplay_id`.
+- Launch seeds the registry keys first (even when `client_launch` is set) and
+  hands loader/anti-cheat titles to `uplay://launch/<uplay|product id>/0`. Once
+  the game process appears, `client_diet` minimizes visible Connect (`upc.exe` /
+  `UbisoftConnect.exe`) windows asynchronously without activating them — only
+  when our launch opened or surfaced Connect, never touching login or update
+  prompts.
 - A CDN edge that drops a slice body no longer aborts a multi-gigabyte install:
   the installer re-signs the remaining slice window and continues, and a run
   aborts only after repeated failures at the same point.
-- Update checking compares the recorded CDN manifest id with the manifest
-  ownership reports; Manage offers Check for updates. Applying an update or
-  repair stages modified files as `.efxlve-old`, copies intact 1 MiB slices
-  locally and downloads only changed or missing slices. A launch also checks in
-  the background once the game is already starting and raises a toast when a
-  newer manifest exists.
+- Update checking runs automatically in the background when CDN installs are on
+  and Connect is closed (`ubi_direct_check_updates`), flagging outdated titles
+  across Library, Game Page, context menu and Downloads > Updates while
+  reconciling `uplay_install.state` if Connect already updated the folder.
+  Applying an update or repair stages modified files as `<name>.efxlve-old`
+  (preserving the original extension so `.dat`/`.fat` siblings never collide),
+  copies intact slices locally, downloads only changed/missing slices, removes
+  obsolete manifest files, and emits completion/failure events.
 - Achievement schemas come from the product configuration's `achievements:` spec
   and `https://static3.cdn.ubi.com/orbit/uplay_launcher_3_0/assets/<spec>`;
   earned progress reads the local spool first and, when the game was played on

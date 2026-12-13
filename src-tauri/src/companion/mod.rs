@@ -684,8 +684,8 @@ pub async fn ubi_close_client() -> Result<(), String> {
     Err("@t:accounts.ubiClientRunning".to_string())
 }
 
-/// Store clients running right now, in the order the diet lists them. The
-/// library header shows this so a launch never leaves a client running unseen.
+/// Store clients running right now (used to guard Ubisoft Demux installs while
+/// Connect is open).
 #[tauri::command]
 pub fn companion_running_clients() -> Vec<String> {
     ["ubisoft", "ea", "battlenet", "epic", "gog", "riot", "amazon"]
