@@ -62,7 +62,21 @@ pub(crate) struct LaunchFacts {
     pub name: String,
     /// The version in the game's own installer manifest, empty when unknown.
     pub version: String,
+    /// The release date the library row carries, empty when unknown.
+    pub release_date: String,
+    /// The store the entitlement came from, empty when unknown.
+    pub entitlement: String,
 }
+
+/// The date the response carries when the library row knows none. It is the
+/// same zero sentinel `Expiration` already uses, so the attribute stays a
+/// date-shaped string instead of a title that is not this game.
+const UNKNOWN_RELEASE_DATE: &str = "0000-00-00T00:00:00";
+
+/// The store a direct launch belongs to when the caller states none. Appended
+/// copies are EA entitlements: the licence comes from EA's own service with
+/// this account's token, and the launch environment already says so.
+const DEFAULT_ENTITLEMENT: &str = "EA";
 
 /// The facts the running launch recorded, for the response builders.
 fn current_facts() -> LaunchFacts {
@@ -76,6 +90,8 @@ fn current_facts() -> LaunchFacts {
         locale: read(&LANGUAGE),
         name: read(&GAME_NAME),
         version: read(&GAME_VERSION),
+        release_date: read(&GAME_RELEASE_DATE),
+        entitlement: read(&GAME_ENTITLEMENT),
     }
 }
 
@@ -93,6 +109,10 @@ static LANGUAGE: Mutex<Option<String>> = Mutex::new(None);
 static GAME_NAME: Mutex<Option<String>> = Mutex::new(None);
 /// The version in the game's own installer manifest, reported in `GetAllGameInfo`.
 static GAME_VERSION: Mutex<Option<String>> = Mutex::new(None);
+/// The release date the library row carries, reported in `GetAllGameInfo`.
+static GAME_RELEASE_DATE: Mutex<Option<String>> = Mutex::new(None);
+/// The store the entitlement came from, reported in `GetAllGameInfo`.
+static GAME_ENTITLEMENT: Mutex<Option<String>> = Mutex::new(None);
 /// Set before a release joins the accept loop.
 static STOP: AtomicBool = AtomicBool::new(false);
 /// Direct launches that still need the listener; zero releases the port.
@@ -189,6 +209,12 @@ pub(crate) fn ensure_started(
     }
     if let Ok(mut slot) = GAME_VERSION.lock() {
         *slot = Some(facts.version.trim().to_string());
+    }
+    if let Ok(mut slot) = GAME_RELEASE_DATE.lock() {
+        *slot = Some(facts.release_date.trim().to_string());
+    }
+    if let Ok(mut slot) = GAME_ENTITLEMENT.lock() {
+        *slot = Some(facts.entitlement.trim().to_string());
     }
     let mut listener = LISTENER
         .lock()
@@ -482,8 +508,18 @@ fn handle_request(message: &str, content_id: &str, facts: &LaunchFacts) -> Optio
             } else {
                 xml_attribute(facts.version.trim())
             };
+            let released = if facts.release_date.trim().is_empty() {
+                UNKNOWN_RELEASE_DATE.to_string()
+            } else {
+                xml_attribute(facts.release_date.trim())
+            };
+            let entitlement = if facts.entitlement.trim().is_empty() {
+                DEFAULT_ENTITLEMENT.to_string()
+            } else {
+                xml_attribute(facts.entitlement.trim())
+            };
             Some(format!(
-                r#"<LSX><Response sender="{recipient}" id="{id}"><GetAllGameInfoResponse FullGamePurchased="true" FullGameReleased="true" InstalledVersion="{version}" MaxGroupSize="16" Languages="ar_SA,de_DE,en_US,es_ES,es_MX,fr_FR,it_IT,ja_JP,ko_KR,pl_PL,pt_BR,ru_RU,zh_CN,zh_TW" Expiration="0000-00-00T00:00:00" UpToDate="true" HasExpiration="false" InstalledLanguage="{locale}" EntitlementSource="STEAM" FullGameReleaseDate="2016-06-07T00:00:00" AvailableVersion="{version}" DisplayName="{name}" FreeTrial="false" SystemTime="2026-11-02T00:00:00"/></Response></LSX>"#
+                r#"<LSX><Response sender="{recipient}" id="{id}"><GetAllGameInfoResponse FullGamePurchased="true" FullGameReleased="true" InstalledVersion="{version}" MaxGroupSize="16" Languages="ar_SA,de_DE,en_US,es_ES,es_MX,fr_FR,it_IT,ja_JP,ko_KR,pl_PL,pt_BR,ru_RU,zh_CN,zh_TW" Expiration="0000-00-00T00:00:00" UpToDate="true" HasExpiration="false" InstalledLanguage="{locale}" EntitlementSource="{entitlement}" FullGameReleaseDate="{released}" AvailableVersion="{version}" DisplayName="{name}" FreeTrial="false" SystemTime="2026-11-02T00:00:00"/></Response></LSX>"#
             ))
         }
         "GetInternetConnectedState" => Some(format!(
@@ -792,6 +828,7 @@ mod tests {
             locale: "en_US".into(),
             name: "Battlefield 2042".into(),
             version: "1.2.3".into(),
+            ..LaunchFacts::default()
         };
         let all = r#"<LSX><Request recipient="EALS" id="7"><GetAllGameInfo/></Request></LSX>"#;
         let response = handle_request(all, "1026480", &facts).expect("all game info");
@@ -802,6 +839,29 @@ mod tests {
         assert!(response.contains(r#"InstalledVersion="1.2.3""#), "{response}");
         assert!(response.contains(r#"AvailableVersion="1.2.3""#), "{response}");
         assert!(!response.contains("Mirror's Edge"), "{response}");
+        // The reference title's provenance must not reach another game.
+        assert!(!response.contains("2016-06-07"), "{response}");
+        assert!(
+            response.contains(r#"FullGameReleaseDate="0000-00-00T00:00:00""#),
+            "{response}"
+        );
+        assert!(response.contains(r#"EntitlementSource="EA""#), "{response}");
+    }
+
+    #[test]
+    fn a_known_release_date_travels_to_the_game() {
+        let facts = LaunchFacts {
+            name: "Dead Space 2".into(),
+            release_date: "2011-01-25T00:00:00".into(),
+            ..LaunchFacts::default()
+        };
+        let all = r#"<LSX><Request recipient="EALS" id="7"><GetAllGameInfo/></Request></LSX>"#;
+        let response = handle_request(all, "1026480", &facts).expect("all game info");
+        assert!(
+            response.contains(r#"FullGameReleaseDate="2011-01-25T00:00:00""#),
+            "{response}"
+        );
+        assert!(response.contains(r#"EntitlementSource="EA""#), "{response}");
     }
 
     #[test]

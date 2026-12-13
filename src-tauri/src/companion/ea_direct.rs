@@ -417,6 +417,11 @@ async fn launch_plan(plan: LaunchPlan, name: &str, install_root: &str) -> Result
         name: name.to_string(),
         version: super::ea_install::installed_version(Path::new(install_root))
             .unwrap_or_default(),
+        // No local source carries a release date; the response keeps its zero
+        // sentinel rather than another title's date. A direct launch is an EA
+        // entitlement: the licence comes from EA's service with this token.
+        release_date: String::new(),
+        entitlement: "EA".to_string(),
     };
     let env = environment(&access, &launch_token, &player, &locale, &plan, &identity);
     let lease = super::ea_lsx::ensure_started(3216, &access, identity, facts)?;
