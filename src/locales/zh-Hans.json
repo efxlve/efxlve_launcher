@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "攻略、配装与排错 AI 助手",
   "apps.presetNotion": "笔记、Wiki 与游戏规划工作区",
   "apps.nxmHandedOff": "已将 Nexus 模组 #{modId}（{game}）发送至模组管理器。",
-  "apps.nxmNoHandler": "未注册 nxm:// 模组管理器（如 Vortex 或 Mod Organizer 2）。请改用手动下载。"
+  "apps.nxmNoHandler": "未注册 nxm:// 模组管理器（如 Vortex 或 Mod Organizer 2）。请改用手动下载。",
+  "settings.gameUnloadIdleTitle": "启动游戏时释放空闲应用标签页",
+  "settings.gameUnloadIdleDesc": "游戏启动时立即关闭隐藏且静音的网页应用标签页以释放内存，并记住其网址。",
+  "settings.gamePauseVideoTitle": "启动游戏时自动暂停视频",
+  "settings.gamePauseVideoDesc": "启动游戏时暂停后台的 YouTube、Twitch、Kick 和流媒体视频标签页（画中画窗口保持播放）。",
+  "settings.gameDuckMusicTitle": "游玩时自动降低音乐音量",
+  "settings.gameDuckMusicDesc": "游戏启动时将活跃音乐播放器音量降至 {percent}%，退出游戏后恢复原音量。"
 }

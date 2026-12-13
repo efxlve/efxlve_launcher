@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "Assistente IA per guide, build e risoluzione problemi",
   "apps.presetNotion": "Note, wiki e spazi di pianificazione",
   "apps.nxmHandedOff": "Mod di Nexus #{modId} ({game}) inviata al tuo gestore mod.",
-  "apps.nxmNoHandler": "Nessun gestore mod nxm:// registrato (come Vortex o Mod Organizer 2). Usa invece il download manuale."
+  "apps.nxmNoHandler": "Nessun gestore mod nxm:// registrato (come Vortex o Mod Organizer 2). Usa invece il download manuale.",
+  "settings.gameUnloadIdleTitle": "Libera le schede inattive all'avvio di un gioco",
+  "settings.gameUnloadIdleDesc": "Chiude subito le schede delle web app nascoste e silenziose all'avvio di un gioco per liberare RAM, ricordandone gli URL.",
+  "settings.gamePauseVideoTitle": "Metti in pausa i video all'avvio di un gioco",
+  "settings.gamePauseVideoDesc": "Mette in pausa YouTube, Twitch, Kick e i servizi di streaming in background all'avvio di un gioco (mantiene attive le finestre PiP).",
+  "settings.gameDuckMusicTitle": "Abbassa automaticamente la musica durante il gioco",
+  "settings.gameDuckMusicDesc": "Riduce il volume dei lettori musicali attivi al {percent}% all'avvio di un gioco e lo ripristina all'uscita."
 }

@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "مساعد ذكاء اصطناعي للأدلة وحل المشكلات",
   "apps.presetNotion": "ملاحظات وويكي ومساحات تخطيط",
   "apps.nxmHandedOff": "تم إرسال تعديل Nexus رقم #{modId} ({game}) إلى مدير التعديلات لديك.",
-  "apps.nxmNoHandler": "لا يوجد مدير تعديلات nxm:// مسجّل (مثل Vortex أو Mod Organizer 2). استخدم التنزيل اليدوي بدلاً من ذلك."
+  "apps.nxmNoHandler": "لا يوجد مدير تعديلات nxm:// مسجّل (مثل Vortex أو Mod Organizer 2). استخدم التنزيل اليدوي بدلاً من ذلك.",
+  "settings.gameUnloadIdleTitle": "تحرير علامات تبويب التطبيقات الخاملة عند بدء اللعبة",
+  "settings.gameUnloadIdleDesc": "إغلاق علامات تبويب تطبيقات الويب المخفية والصامتة فورًا عند بدء اللعبة لتوفير الذاكرة مع حفظ عناوينها.",
+  "settings.gamePauseVideoTitle": "إيقاف الفيديوهات تلقائيًا عند بدء اللعبة",
+  "settings.gamePauseVideoDesc": "إيقاف YouTube وTwitch وKick وتطبيقات البث في الخلفية عند تشغيل لعبة (مع إبقاء نوافذ PiP تعمل).",
+  "settings.gameDuckMusicTitle": "خفض صوت الموسيقى تلقائيًا أثناء اللعب",
+  "settings.gameDuckMusicDesc": "خفض صوت مشغّلات الموسيقى النشطة إلى {percent}% عند بدء اللعبة واستعادة الصوت الأصلي عند الخروج."
 }

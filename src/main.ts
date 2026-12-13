@@ -71,6 +71,7 @@ import { hydrateAppsPage, leaveAppsPage, renderAppsPage } from "./features/apps/
 import { closeCustomWebAppModal } from "./features/apps/custom-web-app-modal";
 import { initPinnedStripDrag } from "./features/apps/pinned-strip";
 import { syncAppIdleDiscardOnBoot } from "./features/apps/app-actions";
+import { syncGameAutomationToBackend } from "./core/game-automation";
 import {
   hideWebApps,
   hydrateWebApp,
@@ -145,6 +146,7 @@ paintPinnedApps();
 initPinnedStripDrag();
 void syncCustomWebAppsToBackend();
 syncAppIdleDiscardOnBoot();
+syncGameAutomationToBackend();
 void syncPipLabels();
 window.addEventListener("efxlve-lang-changed", () => {
   void syncPipLabels();

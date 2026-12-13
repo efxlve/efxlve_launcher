@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "Rehberler, dizilimler ve sorun giderme için yapay zekâ",
   "apps.presetNotion": "Notlar, wikiler ve oyun planlama alanları",
   "apps.nxmHandedOff": "Nexus modu #{modId} ({game}) mod yöneticinize gönderildi.",
-  "apps.nxmNoHandler": "Kayıtlı bir nxm:// mod yöneticisi (Vortex veya Mod Organizer 2 gibi) bulunamadı. Bunun yerine Manuel İndirme kullanın."
+  "apps.nxmNoHandler": "Kayıtlı bir nxm:// mod yöneticisi (Vortex veya Mod Organizer 2 gibi) bulunamadı. Bunun yerine Manuel İndirme kullanın.",
+  "settings.gameUnloadIdleTitle": "Oyun açılınca boşta uygulama sekmelerini kapat",
+  "settings.gameUnloadIdleDesc": "Bir oyun başladığında RAM açmak için gizli ve sessiz web uygulaması sekmelerini hemen kapatır; adreslerini sonrası için hatırlar.",
+  "settings.gamePauseVideoTitle": "Oyun başlayınca videoları otomatik duraklat",
+  "settings.gamePauseVideoDesc": "Oyun açtığınızda arka plandaki YouTube, Twitch, Kick ve dizi/film sekmelerini duraklatır (PiP pencereleri oynamaya devam eder).",
+  "settings.gameDuckMusicTitle": "Oyun sırasında müzik sesini otomatik kıs",
+  "settings.gameDuckMusicDesc": "Oyun başladığında çalan müzik oynatıcılarının sesini %{percent} düzeyine indirir, oyundan çıkınca eski seviyesine geri getirir."
 }

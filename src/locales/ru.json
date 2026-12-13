@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "ИИ-помощник для гайдов, билдов и решения проблем",
   "apps.presetNotion": "Заметки, вики и рабочие пространства",
   "apps.nxmHandedOff": "Мод Nexus #{modId} ({game}) отправлен в ваш менеджер модов.",
-  "apps.nxmNoHandler": "Менеджер модов nxm:// (например, Vortex или Mod Organizer 2) не зарегистрирован. Используйте ручную загрузку."
+  "apps.nxmNoHandler": "Менеджер модов nxm:// (например, Vortex или Mod Organizer 2) не зарегистрирован. Используйте ручную загрузку.",
+  "settings.gameUnloadIdleTitle": "Выгружать неактивные вкладки при запуске игры",
+  "settings.gameUnloadIdleDesc": "Сразу закрывает скрытые беззвучные веб-приложения при запуске игры для освобождения ОЗУ, запоминая их адреса.",
+  "settings.gamePauseVideoTitle": "Автопауза видео при запуске игры",
+  "settings.gamePauseVideoDesc": "Ставит на паузу фоновые вкладки YouTube, Twitch, Kick и стриминга при запуске игры (окна PiP продолжают играть).",
+  "settings.gameDuckMusicTitle": "Автоматически снижать громкость музыки в игре",
+  "settings.gameDuckMusicDesc": "Снижает громкость активных музыкальных плееров до {percent}% при запуске игры и возвращает прежнюю при выходе."
 }

@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "攻略・ビルド・トラブル解決のAIアシスタント",
   "apps.presetNotion": "メモ・Wiki・ゲーム計画ワークスペース",
   "apps.nxmHandedOff": "Nexus Mod #{modId}（{game}）をModマネージャーに送信しました。",
-  "apps.nxmNoHandler": "nxm://対応のModマネージャー（VortexやMod Organizer 2など）が登録されていません。手動ダウンロードをご利用ください。"
+  "apps.nxmNoHandler": "nxm://対応のModマネージャー（VortexやMod Organizer 2など）が登録されていません。手動ダウンロードをご利用ください。",
+  "settings.gameUnloadIdleTitle": "ゲーム起動時に待機中アプリタブを解放",
+  "settings.gameUnloadIdleDesc": "ゲーム開始時に非表示かつ無音のWebアプリタブをすぐ閉じてRAMを解放し、URLを記憶します。",
+  "settings.gamePauseVideoTitle": "ゲーム起動時に動画を自動一時停止",
+  "settings.gamePauseVideoDesc": "ゲーム開始時にバックグラウンドのYouTube、Twitch、Kick、動画配信タブを一時停止します（PiP再生は維持）。",
+  "settings.gameDuckMusicTitle": "ゲーム中は音楽の音量を自動で下げる",
+  "settings.gameDuckMusicDesc": "ゲーム開始時に再生中の音楽プレイヤーの音量を{percent}%に下げ、終了時に元の音量へ戻します。"
 }

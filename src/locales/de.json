@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "KI-Assistent für Guides, Builds und Fehlerbehebung",
   "apps.presetNotion": "Notizen, Wikis und Planungs-Workspaces",
   "apps.nxmHandedOff": "Nexus-Mod #{modId} ({game}) wurde an deinen Mod-Manager gesendet.",
-  "apps.nxmNoHandler": "Kein nxm://-Mod-Manager (wie Vortex oder Mod Organizer 2) registriert. Nutze stattdessen den manuellen Download."
+  "apps.nxmNoHandler": "Kein nxm://-Mod-Manager (wie Vortex oder Mod Organizer 2) registriert. Nutze stattdessen den manuellen Download.",
+  "settings.gameUnloadIdleTitle": "Inaktive App-Tabs beim Spielstart schließen",
+  "settings.gameUnloadIdleDesc": "Schließt verborgene, stumme Web-App-Tabs beim Spielstart sofort, um RAM freizugeben, und merkt sich ihre URLs.",
+  "settings.gamePauseVideoTitle": "Videos beim Spielstart automatisch pausieren",
+  "settings.gamePauseVideoDesc": "Pausiert YouTube, Twitch, Kick und Streaming-Tabs im Hintergrund beim Spielstart (PiP-Fenster laufen weiter).",
+  "settings.gameDuckMusicTitle": "Musiklautstärke im Spiel automatisch absenken",
+  "settings.gameDuckMusicDesc": "Senkt aktive Musikplayer beim Spielstart auf {percent}% ab und stellt die ursprüngliche Lautstärke beim Beenden wieder her."
 }

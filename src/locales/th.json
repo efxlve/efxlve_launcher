@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "ผู้ช่วย AI สำหรับไกด์ บิลด์ และการแก้ปัญหา",
   "apps.presetNotion": "โน้ต วิกิ และพื้นที่วางแผนเกม",
   "apps.nxmHandedOff": "ส่งม็อด Nexus #{modId} ({game}) ไปยังตัวจัดการม็อดของคุณแล้ว",
-  "apps.nxmNoHandler": "ไม่พบตัวจัดการม็อด nxm:// ที่ลงทะเบียนไว้ (เช่น Vortex หรือ Mod Organizer 2) โปรดใช้การดาวน์โหลดด้วยตนเองแทน"
+  "apps.nxmNoHandler": "ไม่พบตัวจัดการม็อด nxm:// ที่ลงทะเบียนไว้ (เช่น Vortex หรือ Mod Organizer 2) โปรดใช้การดาวน์โหลดด้วยตนเองแทน",
+  "settings.gameUnloadIdleTitle": "ปิดแท็บแอปที่ไม่ได้ใช้งานเมื่อเปิดเกม",
+  "settings.gameUnloadIdleDesc": "ปิดแท็บเว็บแอปที่ซ่อนอยู่และไม่มีเสียงทันทีเมื่อเริ่มเกมเพื่อคืน RAM โดยยังคงจำ URL ไว้ให้",
+  "settings.gamePauseVideoTitle": "หยุดวิดีโออัตโนมัติเมื่อเปิดเกม",
+  "settings.gamePauseVideoDesc": "หยุดแท็บ YouTube, Twitch, Kick และสตรีมมิ่งเบื้องหลังเมื่อเริ่มเกม (หน้าต่าง PiP ยังคงเล่นต่อ)",
+  "settings.gameDuckMusicTitle": "ลดเสียงเพลงอัตโนมัติระหว่างเล่นเกม",
+  "settings.gameDuckMusicDesc": "ลดเสียงเครื่องเล่นเพลงที่กำลังเล่นเหลือ {percent}% เมื่อเริ่มเกม และคืนระดับเสียงเดิมเมื่อออกจากเกม"
 }

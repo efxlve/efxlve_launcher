@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 
 use tauri::AppHandle;
 
@@ -23,6 +24,70 @@ static REAPER_STARTED: AtomicBool = AtomicBool::new(false);
 /// Global millisecond timestamp of the last cross-source auto-pause, preventing
 /// the sidebar miniplayer and the overlay from racing each other.
 static LAST_AUTO_PAUSE_MS: AtomicU64 = AtomicU64::new(0);
+
+/// Settings governing how the media bus reacts when a tracked game starts/exits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameAutomationConfig {
+    pub pause_video_on_game: bool,
+    pub duck_music_on_game: bool,
+    pub duck_volume_percent: u8,
+    pub unload_idle_on_game: bool,
+}
+
+impl Default for GameAutomationConfig {
+    fn default() -> Self {
+        Self {
+            pause_video_on_game: false,
+            duck_music_on_game: false,
+            duck_volume_percent: 35,
+            unload_idle_on_game: true,
+        }
+    }
+}
+
+impl GameAutomationConfig {
+    fn sanitized(self) -> Self {
+        Self {
+            duck_volume_percent: self.duck_volume_percent.clamp(10, 80),
+            ..self
+        }
+    }
+}
+
+static GAME_AUTOMATION: Mutex<GameAutomationConfig> = Mutex::new(GameAutomationConfig {
+    pause_video_on_game: false,
+    duck_music_on_game: false,
+    duck_volume_percent: 35,
+    unload_idle_on_game: true,
+});
+
+/// Original pre-duck volume percent (0..100) saved for each music source that
+/// was lowered when a game started, so closing the game restores it cleanly.
+static DUCKED_VOLUMES: Mutex<Option<HashMap<String, f64>>> = Mutex::new(None);
+
+fn is_video_media_source(service: &str) -> bool {
+    matches!(
+        service,
+        "youtube"
+            | "twitch"
+            | "kick"
+            | "netflix"
+            | "primevideo"
+            | "disneyplus"
+            | "hbomax"
+            | "crunchyroll"
+            | "appletv"
+            | "plex"
+    )
+}
+
+fn is_music_media_source(service: &str) -> bool {
+    matches!(
+        service,
+        "spotify" | "ytmusic" | "applemusic" | "soundcloud" | "tidal" | "deezer"
+    )
+}
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -289,6 +354,208 @@ pub fn media_pause_others(app: AppHandle, winner: String, winner_engine: Option<
     true
 }
 
+/// Pauses every currently playing media source across Spotify, YouTube and
+/// embedded web apps (used by the mini-player sleep timer).
+#[tauri::command]
+pub fn media_pause_all(app: AppHandle) -> bool {
+    let snap = media_all_snapshot(app.clone());
+    let mut paused_any = false;
+
+    if snap
+        .spotify_page
+        .as_ref()
+        .is_some_and(|p| p.audio || p.playing)
+    {
+        crate::spotify_host::spotify_page_control(app.clone(), "pause".to_string());
+        paused_any = true;
+    }
+    if snap.spotify_now.as_ref().is_some_and(|r| r.is_playing) {
+        let _ = crate::spotify::playback::spotify_playback_control("pause".to_string(), None);
+        paused_any = true;
+    }
+    for (svc, opt) in [("ytmusic", &snap.ytmusic), ("youtube", &snap.youtube)] {
+        if opt.as_ref().is_some_and(|n| n.audio || n.playing) {
+            let _ = crate::youtube_host::youtube_page_control(
+                app.clone(),
+                svc.to_string(),
+                "pause".to_string(),
+                None,
+            );
+            paused_any = true;
+        }
+    }
+    for entry in &snap.web_apps {
+        if entry.now.audio || entry.now.playing {
+            crate::web_apps::web_app_media_control(
+                app.clone(),
+                entry.service.clone(),
+                "pause".to_string(),
+                None,
+            );
+            paused_any = true;
+        }
+    }
+
+    paused_any
+}
+
+#[tauri::command]
+pub fn apps_set_game_automation(config: GameAutomationConfig) -> GameAutomationConfig {
+    let clean = config.sanitized();
+    if let Ok(mut guard) = GAME_AUTOMATION.lock() {
+        *guard = clean;
+    }
+    clean
+}
+
+#[tauri::command]
+pub fn apps_get_game_automation() -> GameAutomationConfig {
+    GAME_AUTOMATION
+        .lock()
+        .map(|g| *g)
+        .unwrap_or_default()
+}
+
+/// Runs configured media and memory automations when a tracked game starts.
+/// Videos intentionally popped out into PiP are never auto-paused.
+pub(crate) fn on_game_started(app: &AppHandle) {
+    let cfg = apps_get_game_automation();
+    if !cfg.pause_video_on_game && !cfg.duck_music_on_game && !cfg.unload_idle_on_game {
+        return;
+    }
+
+    if cfg.pause_video_on_game || cfg.duck_music_on_game {
+        let snap = media_all_snapshot(app.clone());
+
+        if cfg.pause_video_on_game {
+            if snap
+                .youtube
+                .as_ref()
+                .is_some_and(|n| n.audio || n.playing)
+                && !crate::youtube_pip::owns_service(app, "youtube")
+            {
+                let _ = crate::youtube_host::youtube_page_control(
+                    app.clone(),
+                    "youtube".to_string(),
+                    "pause".to_string(),
+                    None,
+                );
+            }
+            for entry in &snap.web_apps {
+                if (entry.now.audio || entry.now.playing)
+                    && is_video_media_source(&entry.service)
+                    && !crate::youtube_pip::owns_service(app, &entry.service)
+                {
+                    crate::web_apps::web_app_media_control(
+                        app.clone(),
+                        entry.service.clone(),
+                        "pause".to_string(),
+                        None,
+                    );
+                }
+            }
+        }
+
+        if cfg.duck_music_on_game {
+            let target = cfg.duck_volume_percent.clamp(10, 80) as f64;
+            let mut ducked = DUCKED_VOLUMES
+                .lock()
+                .ok()
+                .map(|mut g| g.get_or_insert_with(HashMap::new).clone())
+                .unwrap_or_default();
+
+            if let Some(rec) = snap.spotify_now.as_ref().filter(|r| r.is_playing) {
+                let current = rec.volume_percent as f64;
+                if current > target {
+                    ducked.entry("spotify-receiver".to_string()).or_insert(current);
+                    let _ = crate::spotify::playback::spotify_playback_control(
+                        "volume".to_string(),
+                        Some(target.round() as i64),
+                    );
+                }
+            }
+
+            if let Some(ytm) = snap
+                .ytmusic
+                .as_ref()
+                .filter(|n| (n.audio || n.playing) && !n.muted)
+            {
+                let current = ytm.volume_percent as f64;
+                if current > target {
+                    ducked.entry("ytmusic".to_string()).or_insert(current);
+                    let _ = crate::youtube_host::youtube_page_control(
+                        app.clone(),
+                        "ytmusic".to_string(),
+                        "volume".to_string(),
+                        Some(target),
+                    );
+                }
+            }
+
+            for entry in &snap.web_apps {
+                if (entry.now.audio || entry.now.playing)
+                    && !entry.now.muted
+                    && is_music_media_source(&entry.service)
+                    && entry.now.volume_percent > target
+                {
+                    ducked
+                        .entry(entry.service.clone())
+                        .or_insert(entry.now.volume_percent);
+                    crate::web_apps::web_app_media_control(
+                        app.clone(),
+                        entry.service.clone(),
+                        "volume".to_string(),
+                        Some((target / 100.0).clamp(0.0, 1.0)),
+                    );
+                }
+            }
+
+            if let Ok(mut guard) = DUCKED_VOLUMES.lock() {
+                *guard = Some(ducked);
+            }
+        }
+    }
+
+    if cfg.unload_idle_on_game {
+        crate::web_apps::evict_lru_silent(app, None, 0);
+    }
+}
+
+/// Restores any music source volumes that were ducked while the game was running.
+pub(crate) fn on_game_stopped(app: &AppHandle) {
+    let saved = DUCKED_VOLUMES
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take())
+        .unwrap_or_default();
+    if saved.is_empty() {
+        return;
+    }
+    for (source, original_pct) in saved {
+        let clamped_pct = original_pct.clamp(0.0, 100.0);
+        if source == "spotify-receiver" {
+            let _ = crate::spotify::playback::spotify_playback_control(
+                "volume".to_string(),
+                Some(clamped_pct.round() as i64),
+            );
+        } else if source == "ytmusic" {
+            let _ = crate::youtube_host::youtube_page_control(
+                app.clone(),
+                "ytmusic".to_string(),
+                "volume".to_string(),
+                Some(clamped_pct),
+            );
+        } else {
+            crate::web_apps::web_app_media_control(
+                app.clone(),
+                source,
+                "volume".to_string(),
+                Some((clamped_pct / 100.0).clamp(0.0, 1.0)),
+            );
+        }
+    }
+}
+
 /// Sets the auto-unload timeout in minutes (`0` disables auto-discard, max 240).
 #[tauri::command]
 pub fn apps_set_idle_discard_mins(mins: u64) -> u64 {
@@ -325,7 +592,11 @@ pub(crate) fn start_idle_reaper(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{apps_set_idle_discard_mins, try_claim_auto_pause_window, LAST_AUTO_PAUSE_MS};
+    use super::{
+        apps_set_game_automation, apps_set_idle_discard_mins, is_music_media_source,
+        is_video_media_source, try_claim_auto_pause_window, GameAutomationConfig,
+        LAST_AUTO_PAUSE_MS,
+    };
     use std::sync::atomic::Ordering;
 
     #[test]
@@ -343,5 +614,32 @@ mod tests {
         assert!(!try_claim_auto_pause_window(11_000, 3_500));
         assert!(!try_claim_auto_pause_window(13_499, 3_500));
         assert!(try_claim_auto_pause_window(13_500, 3_500));
+    }
+
+    #[test]
+    fn game_automation_clamps_volume_and_classifies_sources() {
+        let saved = apps_set_game_automation(GameAutomationConfig {
+            pause_video_on_game: true,
+            duck_music_on_game: true,
+            duck_volume_percent: 3,
+            unload_idle_on_game: false,
+        });
+        assert_eq!(saved.duck_volume_percent, 10);
+        assert!(saved.pause_video_on_game);
+
+        let high = apps_set_game_automation(GameAutomationConfig {
+            duck_volume_percent: 250,
+            ..GameAutomationConfig::default()
+        });
+        assert_eq!(high.duck_volume_percent, 80);
+
+        assert!(is_video_media_source("hbomax"));
+        assert!(is_video_media_source("crunchyroll"));
+        assert!(is_video_media_source("twitch"));
+        assert!(!is_video_media_source("spotify"));
+        assert!(is_music_media_source("tidal"));
+        assert!(is_music_media_source("deezer"));
+        assert!(is_music_media_source("applemusic"));
+        assert!(!is_music_media_source("netflix"));
     }
 }

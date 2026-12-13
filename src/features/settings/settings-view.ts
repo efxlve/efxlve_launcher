@@ -115,6 +115,7 @@ import { keepDiscordOpen } from "../discord/discord-view";
 import { pcCheckResultHtml } from "./pc-check";
 import { storeLogo } from "../store/store-logos";
 import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../../core/app-idle";
+import { loadGameAutomation } from "../../core/game-automation";
 import { suggestStoreSiteIcon } from "../store/store-icon";
 import { MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate, visibleStoreCount } from "../store/store-view";
 import { companionGetClientSettings, eaDefaultInstallDir, eaDirectStatus, eaInstallDir, ubiDefaultInstallDir, ubiDirectStatus, ubiInstallDir } from "../../companion";
@@ -1798,6 +1799,7 @@ function renderAppearance(): string {
       : "");
 
   const appIdleMins = savedAppIdleDiscardMins();
+  const gameAuto = loadGameAutomation();
   const appIdleOptions = APP_IDLE_DISCARD_OPTIONS.includes(
     appIdleMins as (typeof APP_IDLE_DISCARD_OPTIONS)[number],
   )
@@ -1848,7 +1850,10 @@ function renderAppearance(): string {
       row(t("settings.showDiscordTitle"), t("settings.showDiscordDesc"), toggle("toggle-discord-page", discordPageVisible())) +
       row(t("notes.sidebarTitle"), t("notes.sidebarDesc"), toggle("toggle-notes-sidebar", notesSidebarVisible())) +
       row(t("ss.sidebarTitle"), t("ss.sidebarDesc"), toggle("toggle-screenshots-sidebar", screenshotsSidebarVisible())) +
-      row(t("settings.appIdleDiscardTitle"), t("settings.appIdleDiscardDesc"), appIdleSelect),
+      row(t("settings.appIdleDiscardTitle"), t("settings.appIdleDiscardDesc"), appIdleSelect) +
+      row(t("settings.gameUnloadIdleTitle"), t("settings.gameUnloadIdleDesc"), toggle("toggle-game-unload-idle", gameAuto.unloadIdleOnGame)) +
+      row(t("settings.gamePauseVideoTitle"), t("settings.gamePauseVideoDesc"), toggle("toggle-game-pause-video", gameAuto.pauseVideoOnGame)) +
+      row(t("settings.gameDuckMusicTitle"), t("settings.gameDuckMusicDesc", { percent: gameAuto.duckVolumePercent }), toggle("toggle-game-duck-music", gameAuto.duckMusicOnGame)),
       t("settings.secPages"),
       infoBox("settings.pagesNote"),
     ) +

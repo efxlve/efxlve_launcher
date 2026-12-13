@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "공략, 빌드 및 문제 해결을 위한 AI 어시스턴트",
   "apps.presetNotion": "노트, 위키 및 게임 계획 워크스페이스",
   "apps.nxmHandedOff": "Nexus 모드 #{modId}({game})를 모드 관리자로 보냈습니다.",
-  "apps.nxmNoHandler": "등록된 nxm:// 모드 관리자(Vortex 또는 Mod Organizer 2 등)가 없습니다. 수동 다운로드를 사용하세요."
+  "apps.nxmNoHandler": "등록된 nxm:// 모드 관리자(Vortex 또는 Mod Organizer 2 등)가 없습니다. 수동 다운로드를 사용하세요.",
+  "settings.gameUnloadIdleTitle": "게임 시작 시 대기 중인 앱 탭 해제",
+  "settings.gameUnloadIdleDesc": "게임이 시작되면 숨겨진 무음 웹 앱 탭을 즉시 닫아 RAM을 확보하고 URL은 기억합니다.",
+  "settings.gamePauseVideoTitle": "게임 시작 시 동영상 자동 일시정지",
+  "settings.gamePauseVideoDesc": "게임을 실행하면 백그라운드 YouTube, Twitch, Kick 및 스트리밍 탭을 일시정지합니다(PiP 창은 유지).",
+  "settings.gameDuckMusicTitle": "게임 플레이 중 음악 볼륨 자동 낮추기",
+  "settings.gameDuckMusicDesc": "게임이 시작되면 활성 음악 플레이어 볼륨을 {percent}%로 낮추고, 종료 시 원래 볼륨으로 복원합니다."
 }

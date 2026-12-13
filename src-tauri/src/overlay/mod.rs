@@ -507,6 +507,10 @@ pub fn overlay_set_active_game(
         // visible again, and any already-open PiP snaps over the game monitor.
         crosshair::restore();
         crate::youtube_pip::reassert_over_game(&app);
+        let app_auto = app.clone();
+        tauri::async_runtime::spawn(async move {
+            crate::media_bus::on_game_started(&app_auto);
+        });
         // Anti-cheat with notifications muted: destroy any toast renderer a
         // previous game left parked, so this session has no extra WebView2.
         if anti_cheat && !notifications_allowed {
@@ -599,6 +603,10 @@ pub fn overlay_clear_active_game(app: AppHandle, app_name: String) {
     };
     if cleared {
         crate::overlay::toast::release(&app);
+        let app_auto = app.clone();
+        tauri::async_runtime::spawn(async move {
+            crate::media_bus::on_game_stopped(&app_auto);
+        });
         // The game is gone: a ghost HUD, crosshair or corner player would float
         // over the desktop. An open panel stays for the launcher context; the
         // hotkey watch closes it.

@@ -4997,5 +4997,11 @@
   "apps.presetChatGpt": "Asystent AI do poradników, buildów i rozwiązywania problemów",
   "apps.presetNotion": "Notatki, wiki i przestrzenie do planowania",
   "apps.nxmHandedOff": "Wysłano mod Nexus #{modId} ({game}) do menedżera modów.",
-  "apps.nxmNoHandler": "Nie zarejestrowano menedżera modów nxm:// (np. Vortex lub Mod Organizer 2). Użyj pobierania ręcznego."
+  "apps.nxmNoHandler": "Nie zarejestrowano menedżera modów nxm:// (np. Vortex lub Mod Organizer 2). Użyj pobierania ręcznego.",
+  "settings.gameUnloadIdleTitle": "Zwalniaj bezczynne karty aplikacji przy starcie gry",
+  "settings.gameUnloadIdleDesc": "Natychmiast zamyka ukryte, ciche karty aplikacji webowych przy starcie gry, aby zwolnić RAM, zapamiętując ich adresy URL.",
+  "settings.gamePauseVideoTitle": "Automatycznie wstrzymuj wideo przy starcie gry",
+  "settings.gamePauseVideoDesc": "Wstrzymuje w tle karty YouTube, Twitch, Kick i streamingu po uruchomieniu gry (okna PiP nadal odtwarzają).",
+  "settings.gameDuckMusicTitle": "Automatycznie ściszaj muzykę podczas gry",
+  "settings.gameDuckMusicDesc": "Ścisza aktywne odtwarzacze muzyki do {percent}% po uruchomieniu gry i przywraca pierwotną głośność po wyjściu."
 }

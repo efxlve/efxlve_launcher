@@ -77,6 +77,7 @@ import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
 import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, webAppVisibilityKey, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
 import { isWebAppId, MAX_PINNED_APPS, paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
+import { loadGameAutomation, updateGameAutomation } from "../../core/game-automation";
 import { customWebAppById, isCustomWebAppId, removeCustomWebApp } from "../../core/custom-web-apps";
 import {
   addPresetWebApp,
@@ -1950,6 +1951,15 @@ document.addEventListener("click", (e) => {
     }
     leaveDisabledPage();
     paintPinnedApps();
+    render();
+  } else if (act === "toggle-game-unload-idle") {
+    updateGameAutomation({ unloadIdleOnGame: !loadGameAutomation().unloadIdleOnGame });
+    render();
+  } else if (act === "toggle-game-pause-video") {
+    updateGameAutomation({ pauseVideoOnGame: !loadGameAutomation().pauseVideoOnGame });
+    render();
+  } else if (act === "toggle-game-duck-music") {
+    updateGameAutomation({ duckMusicOnGame: !loadGameAutomation().duckMusicOnGame });
     render();
   } else if (act === "toggle-discord-page") {
     localStorage.setItem(SHOW_DISCORD_KEY, String(!discordPageVisible()));
