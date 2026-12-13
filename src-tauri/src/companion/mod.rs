@@ -651,6 +651,39 @@ pub fn companion_open_client(store: String) -> Result<(), String> {
     launch::open_client(&store)
 }
 
+/// Close Ubisoft Connect (`upc.exe`) before a launcher CDN download so Demux
+/// does not kick a live Connect session out with `MultipleLogin`. Refuses when
+/// an installed Ubisoft game is currently running.
+#[tauri::command]
+pub async fn ubi_close_client() -> Result<(), String> {
+    let game_running = tokio::task::spawn_blocking(|| {
+        discover("ubisoft").into_iter().any(|game| {
+            game.installed
+                && !game.install_path.is_empty()
+                && crate::legendary::transfers::is_game_process_running(
+                    Some(std::path::Path::new(&game.install_path)),
+                    &[],
+                )
+        })
+    })
+    .await
+    .unwrap_or(false);
+    if game_running {
+        return Err("@t:accounts.ubiGameRunning".to_string());
+    }
+    if !client_diet::client_running("ubisoft") {
+        return Ok(());
+    }
+    close_client("ubisoft");
+    for _ in 0..25 {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        if !client_diet::client_running("ubisoft") {
+            return Ok(());
+        }
+    }
+    Err("@t:accounts.ubiClientRunning".to_string())
+}
+
 /// Store clients running right now, in the order the diet lists them. The
 /// library header shows this so a launch never leaves a client running unseen.
 #[tauri::command]
@@ -747,7 +780,9 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
             let launched = ubi_direct::launch_game(installed.product_id).await;
             if let Ok(target) = launched {
                 track_direct_ubi_session(&app, &installed, Some(&game.id), target);
-                schedule_update_check(&app, installed.product_id);
+                if target == ubi_direct::LaunchTarget::Direct {
+                    schedule_update_check(&app, installed.product_id);
+                }
             }
             return launched.map(|_| ());
         }
@@ -966,7 +1001,9 @@ pub async fn ubi_direct_launch(app: tauri::AppHandle, product_id: u32) -> Result
         if let Some(installed) = ubi_installs::find(product_id) {
             track_direct_ubi_session(&app, &installed, None, target);
         }
-        schedule_update_check(&app, product_id);
+        if target == ubi_direct::LaunchTarget::Direct {
+            schedule_update_check(&app, product_id);
+        }
     }
     launched.map(|_| ())
 }
@@ -2436,7 +2473,9 @@ pub async fn companion_game_action(
             let launched = ubi_direct::launch_game(installed.product_id).await;
             if let Ok(target) = launched {
                 track_direct_ubi_session(&app, &installed, Some(&game.id), target);
-                schedule_update_check(&app, installed.product_id);
+                if target == ubi_direct::LaunchTarget::Direct {
+                    schedule_update_check(&app, installed.product_id);
+                }
             }
             return launched.map(|_| false);
         }

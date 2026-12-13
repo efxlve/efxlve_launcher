@@ -366,6 +366,9 @@ export const companionOpenClient = (store: CompanionStore) =>
 export const companionRunningClients = () =>
   invoke<string[]>("companion_running_clients");
 
+/** Close Ubisoft Connect before a CDN download so Demux cannot log it out. */
+export const ubiCloseClient = () => invoke<void>("ubi_close_client");
+
 export const companionShowLogin = (x: number, y: number, width: number, height: number) =>
   invoke<void>("companion_show_login", { x, y, width, height });
 

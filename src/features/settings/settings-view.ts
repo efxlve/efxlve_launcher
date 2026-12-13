@@ -3070,10 +3070,14 @@ export function refreshUbiDirectProbe(reportError = false): void {
       S.ubiDirectError = "";
     })
     .catch((error: unknown) => {
-      // A dead session is a state, not a one-off failure: the row keeps the
-      // message visible instead of a toast that scrolls away.
+      // A dead session or running Connect client is a state, not a one-off
+      // failure: the row keeps the message visible instead of a toast.
       const message = String(error);
-      S.ubiDirectError = message.startsWith("@t:accounts.ubiSessionConflict") ? message : "";
+      S.ubiDirectError =
+        message.startsWith("@t:accounts.ubiSessionConflict") ||
+        message.startsWith("@t:accounts.ubiClientRunning")
+          ? message
+          : "";
       if (reportError && !S.ubiDirectError) toast(String(error), "err");
     })
     .finally(() => {

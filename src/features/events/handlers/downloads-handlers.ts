@@ -39,6 +39,7 @@ import { itchSetInstallDir } from "../../../itch";
 import {
   browseInstallDir,
   closeInstallDialog,
+  closeUbiClientAndContinue,
   confirmInstall,
   openInstallDialog,
   useUbiDirectInstall,
@@ -119,6 +120,10 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
 
     case "install-confirm":
       if (id) void confirmInstall();
+      return true;
+
+    case "install-close-ubi-client":
+      void closeUbiClientAndContinue();
       return true;
 
     case "install-cancel":

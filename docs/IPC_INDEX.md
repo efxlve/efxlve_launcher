@@ -105,6 +105,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `companion_open_client` | `companionOpenClient({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_playtimes` | `companionPlaytimes({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_resolve_covers` | `companionResolveCovers({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `companion_running_clients` | `companionRunningClients({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_set_close_after_play` | `companionSetCloseAfterPlay({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_show_login` | `companionShowLogin({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `companion_store_status` | `companionStoreStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
@@ -601,6 +602,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `toast_done` | `toastDone({ ... })` | `src-tauri/src/overlay/toast.rs` |
 | `toast_ready` | `toastReady({ ... })` | `src-tauri/src/overlay/toast.rs` |
 | `ubi_client_downloads` | `ubiClientDownloads({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `ubi_close_client` | `ubiCloseClient({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_default_install_dir` | `ubiDefaultInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_direct_adopt` | `ubiDirectAdopt({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_direct_cancel` | `ubiDirectCancel({ ... })` | `src-tauri/src/companion/mod.rs` |

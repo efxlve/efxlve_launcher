@@ -62,20 +62,31 @@ pub(crate) fn ubisoft_client_running() -> bool {
     crate::companion::client_running("ubisoft")
 }
 
+/// Whether `connect()` must refuse before opening a Demux socket.
+///
+/// Ubisoft's Demux server allows only one live socket per account: connecting
+/// while Ubisoft Connect (`upc.exe`) is running immediately sends
+/// `MultipleLogin` to Connect ("You have been logged out").
+fn connect_block_reason(client_running: bool) -> Option<&'static str> {
+    client_running.then_some("@t:accounts.ubiClientRunning")
+}
+
 /// The stored ticket is usually already scoped to the launcher app id. Try it
 /// first; refresh the session and exchange the ticket only when Demux rejects
-/// it. A running client keeps its own session, so the launcher never rotates a
-/// ticket underneath it: that makes Connect report a second sign-in and log the
-/// user out.
+/// it. Never connect to Demux while Ubisoft Connect is running: a second live
+/// Demux socket immediately logs Connect out.
 async fn connect() -> Result<(wire::Demux, ubisoft_login::Session), String> {
+    if let Some(reason) = connect_block_reason(ubisoft_client_running()) {
+        return Err(reason.to_string());
+    }
     let session = ubisoft_login::stored_session()
         .ok_or_else(|| "@t:accounts.ubiSessionExpired".to_string())?;
 
     match wire::Demux::connect(&session.ticket, &session.session_id).await {
         Ok(demux) => return Ok((demux, session)),
         Err(first) => {
-            if ubisoft_client_running() {
-                return Err("@t:accounts.ubiSessionExpired".to_string());
+            if let Some(reason) = connect_block_reason(ubisoft_client_running()) {
+                return Err(reason.to_string());
             }
             // The launcher signs in with the Connect client's own app id, so a
             // minted session is a second Connect on the same account: Ubisoft
@@ -406,6 +417,15 @@ pub(crate) async fn verify_game(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn demux_refuses_to_connect_while_ubisoft_connect_is_running() {
+        assert_eq!(
+            connect_block_reason(true),
+            Some("@t:accounts.ubiClientRunning")
+        );
+        assert_eq!(connect_block_reason(false), None);
+    }
 
     #[test]
     fn a_probe_serializes_with_camel_case_for_the_frontend() {

@@ -809,6 +809,9 @@ export const S = {
   installDialogEaLegacy: false,
   /** The EA dialog is replacing an existing launcher-managed install. */
   installDialogEaUpdate: false,
+  /** Ubisoft Connect is running, so Demux stays blocked until the user closes it or hands off. */
+  installDialogUbiClientRunning: false,
+  installDialogUbiClosingClient: false,
   selectiveInstallDir: (null) as string | null,
   pendingShortcutApps: (new Set()) as Set<string>,
   libraryPath: "—",

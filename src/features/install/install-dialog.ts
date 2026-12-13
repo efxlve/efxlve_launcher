@@ -23,7 +23,7 @@ import { gogInstallSize } from "../../gog";
 import { amazonDefaultInstallDir, nileInstallInfo } from "../../nile";
 import { installAmazonGame } from "../auth/amazon-auth-actions";
 import { gogInstallOrQueue } from "../downloads/gog-queue";
-import { companionGameAction, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
+import { companionGameAction, companionRunningClients, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiCloseClient, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
 import { setView } from "../store/store-view";
 import {
   epicDefaultInstallDir,
@@ -402,6 +402,42 @@ async function resolveUbiProductId(appName: string, title: string): Promise<numb
   return match?.productId ?? 0;
 }
 
+/** Show the "Ubisoft Connect is running" prompt inside the install modal instead of opening Demux. */
+function showUbiClientRunningDialog(appName: string, title: string): void {
+  S.installDialogAppName = appName;
+  S.installDialogFolder = title.replace(/[<>:"/\\|?*]+/g, "").trim() || appName.slice(9);
+  S.installDialogDownloadSize = 0;
+  S.installDialogDiskSize = 0;
+  S.installDialogAutoUpdate = false;
+  S.installDialogShortcut = false;
+  S.installDialogHasOptions = false;
+  S.installDialogLoading = false;
+  S.installDialogUbiClientRunning = true;
+  S.installDialogUbiClosingClient = false;
+  S.installDialogDir = "";
+  renderInstallDialog();
+}
+
+/** Close Ubisoft Connect (when no Ubisoft game is running) and continue into the CDN install plan. */
+export async function closeUbiClientAndContinue(): Promise<void> {
+  const appName = S.installDialogAppName;
+  if (!appName || !appName.startsWith("ubisoft::") || S.installDialogUbiClosingClient) return;
+  S.installDialogUbiClosingClient = true;
+  renderInstallDialog();
+  try {
+    await ubiCloseClient();
+    if (S.installDialogAppName !== appName) return;
+    S.installDialogUbiClientRunning = false;
+    S.installDialogUbiClosingClient = false;
+    await openUbiInstallDialog(appName);
+  } catch (e) {
+    if (S.installDialogAppName !== appName) return;
+    S.installDialogUbiClosingClient = false;
+    renderInstallDialog();
+    toast(localizeMessage(String(e)), "err");
+  }
+}
+
 /**
  * The direct Ubisoft install dialog. The manifest resolves the live build and
  * the compressed download size before the user commits; anti-cheat titles hand
@@ -411,6 +447,16 @@ async function openUbiInstallDialog(appName: string): Promise<void> {
   const s = summaryOf(appName);
   if (!s) return;
   const title = s.title;
+  S.installDialogUbiClientRunning = false;
+  S.installDialogUbiClosingClient = false;
+  // Never open a Demux socket while Ubisoft Connect (`upc.exe`) is running:
+  // Ubisoft's Demux server allows only one live socket per account and kicks
+  // Connect out immediately with MultipleLogin.
+  const running = await companionRunningClients().catch(() => [] as string[]);
+  if (running.includes("ubisoft")) {
+    showUbiClientRunningDialog(appName, title);
+    return;
+  }
   const productId = await resolveUbiProductId(appName, title);
   if (!productId) {
     // Catalog-only row: no CDN product came back for this account, so the
@@ -502,8 +548,12 @@ async function openUbiInstallDialog(appName: string): Promise<void> {
     S.installDialogLoading = false;
     renderInstallDialog();
   } catch (e) {
-    closeInstallDialog();
     const message = String(e);
+    if (message.startsWith("@t:accounts.ubiClientRunning")) {
+      showUbiClientRunningDialog(appName, title);
+      return;
+    }
+    closeInstallDialog();
     // The plan already retried a transient service reset. Fall back to the
     // client without putting a raw socket error in front of the user.
     if (!isTransientUbisoftError(message)) {
@@ -619,6 +669,7 @@ export function renderInstallDialog(): void {
   const s = summaryOf(appName);
   if (!s) return;
 
+  const ubiBlocked = isUbi && S.installDialogUbiClientRunning;
   const loading = S.installDialogLoading;
   const finalPath = joinPath(S.installDialogDir, S.installDialogFolder);
   const opts = dialogOptions(appName);
@@ -653,18 +704,22 @@ export function renderInstallDialog(): void {
             <div class="install-cover">${epicArt(s)}</div>
             <div class="install-game-info">
               <div class="install-game-title">${esc(s.title)}</div>
-              <div class="install-game-stats${loading ? " is-loading" : ""}">
+              ${ubiBlocked ? "" : `<div class="install-game-stats${loading ? " is-loading" : ""}">
                 <span>${t("selective.downloadSize")}: ${sizeValue(downloadBytes)}</span>
                 <span>${t("selective.storageSize")}: ${sizeValue(diskBytes)}</span>
-              </div>
+              </div>`}
             </div>
           </div>
 
           ${isEa && S.installDialogEaOoa ? `<div class="install-ea-note">${icon("shield", 14)}<span>${esc(t("ea.launchNeedsClient"))}</span></div>` : ""}
           ${isEa && S.installDialogEaLegacy ? `<div class="install-ea-note is-direct">${icon("check", 14)}<span>${esc(t("ea.launchMode.directDesc"))}</span></div>` : ""}
-          ${isUbi ? `<div class="install-ea-note is-direct">${icon("shield", 14)}<span>${esc(t("accounts.ubiDirectDetail5"))}</span></div>` : ""}
+          ${ubiBlocked
+            ? `<div class="install-ea-note">${icon("alert-triangle", 14)}<span>${esc(t("accounts.ubiClientRunning"))}</span></div>`
+            : isUbi
+              ? `<div class="install-ea-note is-direct">${icon("shield", 14)}<span>${esc(t("accounts.ubiDirectDetail5"))}</span></div>`
+              : ""}
 
-          <div class="install-field-label">${t("install.pathLabel")}</div>
+          ${ubiBlocked ? "" : `<div class="install-field-label">${t("install.pathLabel")}</div>
           <div class="install-path-row">
             <div class="install-path-input-wrap">
               ${icon("folder", 14)}
@@ -674,7 +729,7 @@ export function renderInstallDialog(): void {
           </div>
           ${isGog
             ? `<div class="install-final-path">${t("gog.folderNote")}</div>`
-            : `<div class="install-final-path">${t("install.finalPath")}: <span id="install-final-path">${esc(finalPath)}</span></div>`}
+            : `<div class="install-final-path">${t("install.finalPath")}: <span id="install-final-path">${esc(finalPath)}</span></div>`}`}
 
           ${options}
 
@@ -713,9 +768,13 @@ export function renderInstallDialog(): void {
           ${clientInstall}
           <span style="flex:1"></span>
           <button type="button" class="install-cancel-btn" data-act="install-cancel">${t("common.cancel")}</button>
-          <button type="button" class="install-confirm-btn" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
-            ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
-          </button>
+          ${ubiBlocked
+            ? `<button type="button" class="install-confirm-btn" data-act="install-close-ubi-client" data-id="${esc(appName)}" data-gp-default ${S.installDialogUbiClosingClient ? "disabled" : ""}>
+                ${icon("download", 14)} ${t("accounts.ubiCloseAndContinue")}
+              </button>`
+            : `<button type="button" class="install-confirm-btn" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
+                ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
+              </button>`}
         </div>
       </div>
     </div>`;
@@ -754,6 +813,11 @@ export async function confirmInstall(): Promise<void> {
   const hasOptions = S.installDialogHasOptions;
 
   if (appName.startsWith("ubisoft::")) {
+    const running = await companionRunningClients().catch(() => [] as string[]);
+    if (running.includes("ubisoft")) {
+      showUbiClientRunningDialog(appName, S.ubiInstallName || summaryOf(appName)?.title || appName.slice(9));
+      return;
+    }
     const productId = S.ubiInstallProductId;
     const name = S.ubiInstallName;
     const totalBytes = S.installDialogDiskSize;
@@ -880,6 +944,8 @@ export async function confirmInstall(): Promise<void> {
 export function closeInstallDialog(): void {
   S.installDialogAppName = null;
   S.installDialogLoading = false;
+  S.installDialogUbiClientRunning = false;
+  S.installDialogUbiClosingClient = false;
   S.installDialogHasOptions = false;
   S.installDialogLanguages = [];
   S.selectiveInstallOptions = null;
