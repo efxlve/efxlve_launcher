@@ -498,9 +498,20 @@ pub fn companion_bnet_needs_import() -> bool {
 /// refreshable session; the other stores are local-only and report what the
 /// disk scan found.
 #[tauri::command]
-pub async fn companion_sync(store: String) -> Result<CompanionSyncReport, String> {
+pub async fn companion_sync(
+    app: tauri::AppHandle,
+    store: String,
+) -> Result<CompanionSyncReport, String> {
     if !accounts::is_store(&store) {
         return Err("Unknown store".into());
+    }
+    if store == "ubisoft" && !ubi_direct_on(&app) {
+        // Connect-owned mode (A1): never touch Ubisoft's web/Demux session.
+        return Ok(CompanionSyncReport {
+            updated: false,
+            count: discover("ubisoft").len() as u32,
+            needs_login: false,
+        });
     }
     if store == "ea" {
         if !accounts::is_linked("ea") {
@@ -574,7 +585,7 @@ pub fn start_ubi_sync(app: tauri::AppHandle) {
         // fresh without jumping the user anywhere.
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(15 * 60)).await;
-            if !accounts::is_linked("ubisoft") {
+            if !ubi_direct_on(&app) || !accounts::is_linked("ubisoft") {
                 continue;
             }
             match ubisoft_login::sync_owned().await {
@@ -746,8 +757,10 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
                 return launch::open_game(&format!("uplay://launch/{id}/0"), "");
             }
         }
-        if let Some(uri) = ubisoft_uri_for("launch", &game.name).await {
-            return launch::open_game(&uri, "");
+        if ubi_direct_on(&app) {
+            if let Some(uri) = ubisoft_uri_for("launch", &game.name).await {
+                return launch::open_game(&uri, "");
+            }
         }
     }
     if !game.launch_uri.is_empty() || !game.launch_exe.is_empty() {
@@ -756,15 +769,17 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     launch::open_client(&store)
 }
 
-/// Native Ubisoft probe: owned base games and their manifest ids straight from
-/// Demux, with no Ubisoft Connect process involved. This is the first step of
-/// the direct install path; it changes nothing on disk.
-/// Direct install is the default when Ubisoft Connect is present: the launcher
-/// downloads and the client starts the game. Without the client the install is
-/// handed over, because Connect sets up what a launch needs. `None` is an
-/// untouched setting from an older profile.
+/// Direct Ubisoft CDN installs are on by default (A2): the launcher
+/// downloads and verifies from Ubisoft's CDN and hands launch to Ubisoft
+/// Connect. Turning this off switches to Connect-owned mode (A1): installs go
+/// to Ubisoft Connect and Demux/session calls stay off. `None` is an untouched
+/// setting from an older profile.
 fn ubi_direct_enabled(value: Option<bool>) -> bool {
-    value.unwrap_or_else(|| crate::companion::client_installed("ubisoft"))
+    value.unwrap_or(true)
+}
+
+fn ubi_direct_on(app: &tauri::AppHandle) -> bool {
+    ubi_direct_enabled(crate::load_settings(app).ubi_direct_enabled)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -776,7 +791,7 @@ pub struct UbiDirectStatus {
 #[tauri::command]
 pub fn ubi_direct_status(app: tauri::AppHandle) -> UbiDirectStatus {
     UbiDirectStatus {
-        enabled: ubi_direct_enabled(crate::load_settings(&app).ubi_direct_enabled),
+        enabled: ubi_direct_on(&app),
     }
 }
 
@@ -785,6 +800,10 @@ pub fn ubi_direct_set_enabled(app: tauri::AppHandle, enabled: bool) {
     let mut settings = crate::load_settings(&app);
     settings.ubi_direct_enabled = Some(enabled);
     crate::save_settings(&app, &settings);
+    if !enabled {
+        // Switching to Connect-owned mode drops any stale session-expired prompt.
+        let _ = accounts::mark_needs_login("ubisoft", false);
+    }
 }
 
 /// `<home>/Games/Ubisoft`, the default base folder shown in Settings.
@@ -812,7 +831,10 @@ pub fn ubi_set_install_dir(app: tauri::AppHandle, path: String) {
 }
 
 #[tauri::command]
-pub async fn ubi_direct_probe() -> Result<ubi_direct::UbiDirectProbe, String> {
+pub async fn ubi_direct_probe(app: tauri::AppHandle) -> Result<ubi_direct::UbiDirectProbe, String> {
+    if !ubi_direct_on(&app) {
+        return Err("Ubisoft direct installs are turned off".to_string());
+    }
     ubi_direct::probe().await
 }
 
@@ -832,6 +854,9 @@ pub async fn ubi_direct_plan(
 /// A direct install has no client auto-updater: check after the game is already
 /// starting, so a slow CDN response never delays the launch.
 pub(crate) fn schedule_update_check(app: &tauri::AppHandle, product_id: u32) {
+    if !ubi_direct_on(app) {
+        return;
+    }
     // Launches can repeat quickly while a user tests a title; a half-hour
     // throttle keeps the ownership service out of the startup path.
     static LAST_CHECK: std::sync::Mutex<Option<std::collections::HashMap<u32, std::time::Instant>>> =
@@ -1866,9 +1891,12 @@ fn watch_companion_exit(
 /// services; the other clients have no playtime API, so the sessions this
 /// launcher started are summed from the local cache.
 #[tauri::command]
-pub async fn companion_playtimes(store: String) -> Vec<ubisoft_login::PlaytimeRow> {
+pub async fn companion_playtimes(
+    app: tauri::AppHandle,
+    store: String,
+) -> Vec<ubisoft_login::PlaytimeRow> {
     if store == "ubisoft" {
-        return ubisoft_playtimes().await;
+        return ubisoft_playtimes(ubi_direct_on(&app)).await;
     }
     if store == "ea" {
         return ea_playtimes().await;
@@ -1890,9 +1918,14 @@ pub async fn companion_playtimes(store: String) -> Vec<ubisoft_login::PlaytimeRo
 }
 
 /// Ubisoft's service totals, plus sessions started directly without Ubisoft
-/// Connect (which never report to `/statscard`).
-async fn ubisoft_playtimes() -> Vec<ubisoft_login::PlaytimeRow> {
-    let api_rows = ubisoft_login::playtimes().await;
+/// Connect (which never report to `/statscard`). In Connect-owned mode (`!allow_api`)
+/// the launcher skips the session API call and returns local sessions only.
+async fn ubisoft_playtimes(allow_api: bool) -> Vec<ubisoft_login::PlaytimeRow> {
+    let api_rows = if allow_api {
+        ubisoft_login::playtimes().await
+    } else {
+        Vec::new()
+    };
     let local: std::collections::HashMap<String, u64> = load_local_playtimes()
         .into_iter()
         .filter_map(|(key, seconds)| {
@@ -2043,6 +2076,7 @@ fn clear_achievement_cache() {
 /// matcher for installed rows that kept their own id.
 #[tauri::command]
 pub async fn companion_achievements(
+    app: tauri::AppHandle,
     store: String,
     id: String,
     title: Option<String>,
@@ -2067,13 +2101,14 @@ pub async fn companion_achievements(
     } else if store == "ubisoft" {
         let title_text = title.as_deref().unwrap_or("");
         let language_text = language.as_deref().unwrap_or("en");
+        let allow_demux = ubi_direct_on(&app);
         // A signed-in account can fill a missing schema from Ubisoft's asset
-        // CDN; the local Connect cache is only one of the sources now.
-        ubi_achievements::ensure_schema(&id, title_text, language_text).await;
+        // CDN; in Connect-owned mode skip Demux and use only local/cached specs.
+        ubi_achievements::ensure_schema(&id, title_text, language_text, allow_demux).await;
         let mut data = ubi_achievements::achievements_for(&id, title_text, language_text);
         // No local spool (the game was never installed here) does not mean no
-        // progress: ask the account's achievement service before giving up.
-        if data.user_unlocked == 0 {
+        // progress: ask the account's achievement service when direct mode is on.
+        if allow_demux && data.user_unlocked == 0 {
             let product_id = ubi_achievements::product_id_for(&id, title_text);
             // The service answers by the product configuration's sync id, not
             // the numeric product id. A cached schema can skip the metadata
@@ -2382,8 +2417,10 @@ pub async fn companion_game_action(
                     }
                 }
             }
-            if let Some(uri) = ubisoft_uri_for(&action, &game.name).await {
-                return launch::open_game(&uri, "").map(|_| false);
+            if ubi_direct_on(&app) {
+                if let Some(uri) = ubisoft_uri_for(&action, &game.name).await {
+                    return launch::open_game(&uri, "").map(|_| false);
+                }
             }
         }
     }
@@ -2755,13 +2792,10 @@ mod tests {
     }
 
     #[test]
-    fn direct_ubisoft_installs_follow_the_client_and_the_explicit_setting() {
-        // An untouched profile downloads here only when Connect can start the
-        // game; without the client the install stays with the store.
-        assert_eq!(
-            ubi_direct_enabled(None),
-            crate::companion::client_installed("ubisoft")
-        );
+    fn direct_ubisoft_installs_default_on_and_honor_explicit_setting() {
+        // Untouched profiles default to launcher CDN downloads (A2); explicit
+        // false switches to Connect-owned mode (A1).
+        assert!(ubi_direct_enabled(None));
         assert!(ubi_direct_enabled(Some(true)));
         assert!(!ubi_direct_enabled(Some(false)));
     }

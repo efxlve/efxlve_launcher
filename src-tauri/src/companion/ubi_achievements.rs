@@ -675,8 +675,13 @@ fn metadata_refresh_allowed() -> bool {
 
 /// Make the named schema available before the synchronous library answer runs.
 /// A local client cache or a previously downloaded archive wins; only a missing
-/// schema asks Demux for the `achievements:` spec.
-pub(crate) async fn ensure_schema(app_id: &str, title: &str, language: &str) -> bool {
+/// schema asks Demux for the `achievements:` spec when `allow_demux` is true.
+pub(crate) async fn ensure_schema(
+    app_id: &str,
+    title: &str,
+    language: &str,
+    allow_demux: bool,
+) -> bool {
     if achievements_for(app_id, title, language).total_achievements > 0 {
         return true;
     }
@@ -712,7 +717,8 @@ pub(crate) async fn ensure_schema(app_id: &str, title: &str, language: &str) -> 
         .as_ref()
         .map(|row| row.sync_id.trim().is_empty())
         .unwrap_or(false);
-    if (meta.is_none() || stale_meta || needs_sync)
+    if allow_demux
+        && (meta.is_none() || stale_meta || needs_sync)
         && !catalog_only
         && super::ubi_vault::load().is_some()
         && metadata_refresh_allowed()
@@ -1204,7 +1210,7 @@ mod tests {
     #[ignore = "needs a linked session; downloads Watch Dogs 2 without an install"]
     async fn live_uninstalled_watch_dogs_2_has_achievements() {
         let id = "8c8d9b22-498c-45e6-80da-7cd22787c9b3";
-        assert!(ensure_schema(id, "WATCH_DOGS® 2", "en").await);
+        assert!(ensure_schema(id, "WATCH_DOGS® 2", "en", true).await);
         let data = achievements_for(id, "WATCH_DOGS® 2", "en");
         println!(
             "{} achievements, {} unlocked",
@@ -1216,7 +1222,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs a linked session; downloads Far Cry 4 from the metadata cache"]
     async fn live_metadata_schema_downloads_from_metadata() {
-        assert!(ensure_schema("61412", "Far Cry 4", "en").await);
+        assert!(ensure_schema("61412", "Far Cry 4", "en", true).await);
         let data = achievements_for("61412", "Far Cry 4", "en");
         println!(
             "{} achievements, {} unlocked",

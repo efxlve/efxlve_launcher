@@ -630,19 +630,22 @@ function renderLaunchers(): string {
 }
 
 function renderUbiDirect(): string {
-  const probe = S.ubiDirect;
-  const scanning = S.ubiDirectLoading && !probe;
+  const active = S.ubiDirectEnabled;
+  const probe = active ? S.ubiDirect : null;
+  const scanning = active && S.ubiDirectLoading && !probe;
   const account = probe
     ? ` <span class="row-meta">${esc(probe.account || "Ubisoft")} · ${probe.installable}/${probe.total}</span>`
     : scanning
       ? ` <span class="row-meta">${t("settings.scanning")}</span>`
       : "";
-  const accountAction = probe
-    ? `<button class="btn ghost small" data-act="ubi-direct-rescan" ${S.ubiDirectLoading ? "disabled" : ""}>${icon("refresh", 13)}</button>`
-    : scanning
-      ? ""
-      : `<button class="btn ghost small" data-view="accounts">${icon("user", 13)} ${t("settings.nileAccount")}</button>`;
-  const sessionNote = S.ubiDirectError
+  const accountAction = !active
+    ? ""
+    : probe
+      ? `<button class="btn ghost small" data-act="ubi-direct-rescan" ${S.ubiDirectLoading ? "disabled" : ""}>${icon("refresh", 13)}</button>`
+      : scanning
+        ? ""
+        : `<button class="btn ghost small" data-view="accounts">${icon("user", 13)} ${t("settings.nileAccount")}</button>`;
+  const sessionNote = active && S.ubiDirectError
     ? ` <span class="row-meta">${esc(localizeMessage(S.ubiDirectError))}</span>`
     : "";
   return row(
@@ -3030,7 +3033,7 @@ export async function loadIntegrationsView(force = false): Promise<void> {
     S.gogGalaxyDetected = galaxyList ?? [];
     S.steamStatus = steamState;
     S.companionCloseAfterPlay = clientSettings?.closeAfterPlay ?? {};
-    S.ubiDirectEnabled = ubiDirectState?.enabled ?? false;
+    S.ubiDirectEnabled = ubiDirectState?.enabled ?? S.ubiDirectEnabled;
     S.eaDirectEnabled = eaDirect?.enabled ?? false;
     S.eaDirectLastError = eaDirect?.lastError ?? "";
     syncEosNotice();
@@ -3041,10 +3044,14 @@ export async function loadIntegrationsView(force = false): Promise<void> {
     S.settingsIntegrationsLoading = false;
     render();
   }
-  // The Ubisoft ownership probe is a network round-trip, sometimes with a
-  // session refresh. It runs after the local scans so it cannot hold the whole
-  // page on "Scanning".
-  refreshUbiDirectProbe();
+  // The Ubisoft ownership probe talks to Demux. Skip it completely when
+  // Connect-owned mode (A1) is selected so no expired-session state resurfaces.
+  if (S.ubiDirectEnabled) {
+    refreshUbiDirectProbe();
+  } else {
+    S.ubiDirect = null;
+    S.ubiDirectError = "";
+  }
 }
 
 /**
@@ -3052,7 +3059,7 @@ export async function loadIntegrationsView(force = false): Promise<void> {
  * loading await. The row shows a scanning hint until the answer lands.
  */
 export function refreshUbiDirectProbe(reportError = false): void {
-  if (!isTauri || S.ubiDirectLoading) return;
+  if (!isTauri || S.ubiDirectLoading || !S.ubiDirectEnabled) return;
   // The probe is a network round-trip; offline mode keeps the last answer.
   if (isOffline()) return;
   S.ubiDirectLoading = true;

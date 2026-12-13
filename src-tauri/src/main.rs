@@ -398,9 +398,9 @@ pub struct EpicSettings {
     /// Base folder for EA installs (empty = `<home>/Games/EA`).
     #[serde(default)]
     pub ea_install_dir: Option<String>,
-    /// Install eligible Ubisoft games from Ubisoft's CDN. A title that imports a
-    /// Uplay loader still starts through Ubisoft Connect.
-    /// Experimental and off by default.
+    /// Install eligible Ubisoft games from Ubisoft's CDN while handing launch
+    /// to Ubisoft Connect (A2, on by default). Turning this off delegates
+    /// installs to Ubisoft Connect and disables Demux calls (A1).
     #[serde(default)]
     pub ubi_direct_enabled: Option<bool>,
     /// Base folder for Ubisoft direct installs (empty = `<home>/Games/Ubisoft`).

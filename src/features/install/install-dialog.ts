@@ -66,6 +66,15 @@ async function resolveDefaultDir(): Promise<string> {
   }
 }
 
+/**
+ * Single source of truth for Ubisoft install mode (hydrated at boot from
+ * `ubiDirectStatus()` in `main.ts`). True = launcher CDN download + Connect
+ * launch (A2); false = Ubisoft Connect owns download and launch (A1).
+ */
+export function useUbiDirectInstall(): boolean {
+  return S.ubiDirectEnabled;
+}
+
 /** Opens the dialog and hydrates sizes, folder name and per-game preferences. */
 export async function openInstallDialog(appName: string): Promise<void> {
   const isGog = appName.startsWith("gog::");
@@ -114,6 +123,12 @@ export async function openInstallDialog(appName: string): Promise<void> {
   }
 
   if (appName.startsWith("ubisoft::")) {
+    if (!useUbiDirectInstall()) {
+      void companionGameAction("ubisoft", appName.slice(9), "install").catch((e: unknown) =>
+        toast(localizeMessage(String(e)), "err"),
+      );
+      return;
+    }
     await openUbiInstallDialog(appName);
     return;
   }

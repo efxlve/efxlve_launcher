@@ -41,6 +41,7 @@ import {
   closeInstallDialog,
   confirmInstall,
   openInstallDialog,
+  useUbiDirectInstall,
 } from "../../install/install-dialog";
 import { openMoveGameModal } from "../../move-game/move-game-actions";
 import {
@@ -90,9 +91,9 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
 
     case "epic-install":
       if (id) {
-        if (id.startsWith("ubisoft::") && !S.ubiDirectEnabled) {
+        if (id.startsWith("ubisoft::") && !useUbiDirectInstall()) {
           void companionGameAction("ubisoft", id.slice(9), "install").catch((e: unknown) =>
-            toast(String(e), "err"),
+            toast(localizeMessage(String(e)), "err"),
           );
         } else {
           void openInstallDialog(id);

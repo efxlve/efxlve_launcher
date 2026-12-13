@@ -198,7 +198,7 @@ import {
 import { loadIntegrationsView, loadControllerView, loadLaunchersView, loadSettingsView, refreshIgdbProxyProbe, refreshUbiDirectProbe, handleSettingsAction, resetSettingsSearch, scheduleControllerBridgeRefresh, openSettingsDetail } from "../settings/settings-view";
 import { loadCompatView } from "../settings/compat-view";
 import { probeUbisoftClientDownloads } from "../downloads/downloads-view";
-import { openInstallDialog } from "../install/install-dialog";
+import { openInstallDialog, useUbiDirectInstall } from "../install/install-dialog";
 import { loadNotesView, handleNotesAction } from "../notes/notes-view";
 import { handleDrawerNotesAction } from "../notes/drawer-notes";
 import { handleIgdbAction } from "./handlers/igdb-handlers";
@@ -1243,10 +1243,10 @@ document.addEventListener("click", (e) => {
     // the dialog resolves the live package first and falls back to the EA App.
     const call = store === "xbox"
       ? xboxInstall(gameId)
-      : (store === "ea" && S.eaDirectEnabled) || (store === "ubisoft" && S.ubiDirectEnabled)
+      : (store === "ea" && S.eaDirectEnabled) || (store === "ubisoft" && useUbiDirectInstall())
         ? openInstallDialog(id)
         : companionGameAction(store, gameId, "install");
-    void call.catch((e: unknown) => toast(String(e), "err"));
+    void call.catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
   } else if (act === "xbox-install-cancel" && id) {
     void xboxInstallCancel(id).catch(() => {});
   } else if (act === "xbox-buy" && id) {
@@ -2259,11 +2259,19 @@ document.addEventListener("click", (e) => {
     void eaDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
     render();
   } else if (act === "toggle-ubi-direct") {
-    // Direct Ubisoft installs are the default; turning this off sends the next
-    // install through Ubisoft Connect instead.
+    // Direct Ubisoft CDN installs are on by default (A2); turning this off
+    // switches to Connect-owned mode (A1) and stops Demux probes.
     const enabled = (t as HTMLInputElement).checked;
     S.ubiDirectEnabled = enabled;
-    void ubiDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
+    if (!enabled) {
+      S.ubiDirect = null;
+      S.ubiDirectError = "";
+    }
+    void ubiDirectSetEnabled(enabled)
+      .then(() => {
+        if (enabled) refreshUbiDirectProbe(false);
+      })
+      .catch((e: unknown) => toast(String(e), "err"));
     render();
   } else if (act === "toggle-screenshot-compression") {
     S.screenshotCompressionEnabled = !S.screenshotCompressionEnabled;

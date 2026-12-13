@@ -1148,8 +1148,8 @@ export const S = {
   /** EA base install folder from Settings > Downloads (empty = default). */
   eaInstallDir: "",
   eaDefaultDir: "",
-  /** Direct Ubisoft installs (Integrations page). Experimental; off unless explicitly turned on. */
-  ubiDirectEnabled: false,
+  /** Direct Ubisoft CDN installs (Integrations page). On by default (A2); off delegates to Ubisoft Connect (A1). */
+  ubiDirectEnabled: true,
   /** Last Ubisoft session failure the Integrations row keeps visible; empty when the probe answered. */
   ubiDirectError: "",
   /** Ubisoft base install folder from Settings > Downloads (empty = default). */
