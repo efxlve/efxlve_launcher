@@ -90,8 +90,13 @@ Open work only. Delete the item when it lands.
   launcher.
 - EA cloud saves are read only. `ea_cloud_status` takes the account lock, lists
   the remote saves for one offer and hands the lock straight back; the protocol
-  is in `docs/CLOUD_SAVES.md`. Still open: the Manage row, a comparison against
-  the local save folder, restore, upload, and a pass against a live account.
+  is in `docs/CLOUD_SAVES.md`. Still open: a comparison against the local save
+  folder, restore, upload, and a pass against a live account.
+- Add-ons are listed per game (`ea_dlc_list`), linked to their base through the
+  master title id and installed into the base game's folder. "Installed" means
+  this launcher installed it; an add-on the EA App put in the same folder reads
+  as installable and re-verifies its files instead. A live catalog with add-ons
+  and a real add-on package are still unverified.
 - `GetAllGameInfo` reports the launch's own name, version and language. No local
   source carries a release date, so the response sends the protocol's zero
   sentinel instead of another title's date; wire a real date when the owned
