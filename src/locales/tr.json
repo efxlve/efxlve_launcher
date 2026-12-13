@@ -5026,5 +5026,12 @@
   "overlay.allSources": "Tüm kaynaklar",
   "overlay.quickMediaHint": "Açmak için bir uygulama seçin veya bu bilgisayarda oynatmayı başlatın.",
   "overlay.perfStripMode": "Kompakt şerit modunu aç/kapat",
-  "overlay.ghostOpacityQuick": "Sabitli HUD saydamlığını değiştir"
+  "overlay.ghostOpacityQuick": "Sabitli HUD saydamlığını değiştir",
+  "overlay.paletteTitle": "Komut Paleti",
+  "overlay.palettePlaceholder": "Eylem, widget veya oyun aracı ara...",
+  "overlay.paletteEmpty": "Eşleşen komut bulunamadı",
+  "overlay.paletteGroupWidgets": "Widget'lar",
+  "overlay.syncAccentTitle": "Başlatıcı vurgu rengini eşitle",
+  "overlay.syncAccentDesc": "Koyu obsidiyen panelleri korurken başlatıcının aktif vurgu rengini kullan.",
+  "overlay.muteMaster": "Ana sesi kapat / aç"
 }

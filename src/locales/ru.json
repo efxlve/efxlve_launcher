@@ -5026,5 +5026,12 @@
   "overlay.allSources": "Все источники",
   "overlay.quickMediaHint": "Выберите приложение или начните воспроизведение на этом ПК.",
   "overlay.perfStripMode": "Компактная полоса мониторинга",
-  "overlay.ghostOpacityQuick": "Переключить прозрачность HUD"
+  "overlay.ghostOpacityQuick": "Переключить прозрачность HUD",
+  "overlay.paletteTitle": "Палитра команд",
+  "overlay.palettePlaceholder": "Поиск действий, виджетов, инструментов...",
+  "overlay.paletteEmpty": "Подходящих команд не найдено",
+  "overlay.paletteGroupWidgets": "Виджеты",
+  "overlay.syncAccentTitle": "Синхронизировать акцент лаунчера",
+  "overlay.syncAccentDesc": "Использовать активный акцентный цвет лаунчера на тёмных панелях.",
+  "overlay.muteMaster": "Включить / выключить общий звук"
 }

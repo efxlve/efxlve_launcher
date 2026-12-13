@@ -5026,5 +5026,12 @@
   "overlay.allSources": "Alle Quellen",
   "overlay.quickMediaHint": "Wähle eine App aus oder starte die Wiedergabe irgendwo auf diesem PC.",
   "overlay.perfStripMode": "Kompakten Streifenmodus umschalten",
-  "overlay.ghostOpacityQuick": "HUD-Deckkraft durchschalten"
+  "overlay.ghostOpacityQuick": "HUD-Deckkraft durchschalten",
+  "overlay.paletteTitle": "Befehlspalette",
+  "overlay.palettePlaceholder": "Aktionen, Widgets, Spieltools suchen...",
+  "overlay.paletteEmpty": "Keine passenden Befehle",
+  "overlay.paletteGroupWidgets": "Widgets",
+  "overlay.syncAccentTitle": "Launcher-Akzentfarbe übernehmen",
+  "overlay.syncAccentDesc": "Aktive Akzentfarbe des Launchers auf dunklen Obsidian-Flächen verwenden.",
+  "overlay.muteMaster": "Hauptaudio stumm/laut schalten"
 }

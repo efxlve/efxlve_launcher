@@ -5026,5 +5026,12 @@
   "overlay.allSources": "جميع المصادر",
   "overlay.quickMediaHint": "اختر تطبيقًا لفتحه أو ابدأ التشغيل في أي مكان على هذا الكمبيوتر.",
   "overlay.perfStripMode": "تبديل وضع الشريط المدمج",
-  "overlay.ghostOpacityQuick": "تبديل شفافية شاشة HUD المثبتة"
+  "overlay.ghostOpacityQuick": "تبديل شفافية شاشة HUD المثبتة",
+  "overlay.paletteTitle": "لوحة الأوامر",
+  "overlay.palettePlaceholder": "ابحث عن الإجراءات أو الأدوات...",
+  "overlay.paletteEmpty": "لا توجد أوامر مطابقة",
+  "overlay.paletteGroupWidgets": "الأدوات",
+  "overlay.syncAccentTitle": "مزامنة لون التمييز",
+  "overlay.syncAccentDesc": "استخدم لون التمييز النشط للمشغل مع الحفاظ على الألواح الداكنة.",
+  "overlay.muteMaster": "كتم / إلغاء كتم الصوت الرئيسي"
 }

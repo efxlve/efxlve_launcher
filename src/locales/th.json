@@ -5026,5 +5026,12 @@
   "overlay.allSources": "แหล่งสื่อทั้งหมด",
   "overlay.quickMediaHint": "เลือกแอปที่ต้องการเปิด หรือเริ่มเล่นสื่อบนพีซีเครื่องนี้",
   "overlay.perfStripMode": "สลับโหมดแถบกะทัดรัด",
-  "overlay.ghostOpacityQuick": "สลับความโปร่งใสของ HUD ที่ปักหมุด"
+  "overlay.ghostOpacityQuick": "สลับความโปร่งใสของ HUD ที่ปักหมุด",
+  "overlay.paletteTitle": "แผงคำสั่งด่วน",
+  "overlay.palettePlaceholder": "ค้นหาคำสั่ง วิดเจ็ต หรือเครื่องมือเกม...",
+  "overlay.paletteEmpty": "ไม่พบคำสั่งที่ตรงกัน",
+  "overlay.paletteGroupWidgets": "วิดเจ็ต",
+  "overlay.syncAccentTitle": "ซิงก์สีเน้นของลอนเชอร์",
+  "overlay.syncAccentDesc": "ใช้สีเน้นปัจจุบันของลอนเชอร์โดยคงพื้นผิวสีเข้มไว้",
+  "overlay.muteMaster": "ปิด / เปิดเสียงหลัก"
 }

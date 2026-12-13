@@ -1,17 +1,24 @@
 # In-Game Overlay — Product & Technical Roadmap
 
-The overlay ships: the Shift+Tab panel, native performance HUD with 1% / 0.1%
-frame-time lows and a 60 Hz frametime graph, screenshots, notes with pasted
-images, achievements, Spotify + SMTC music, a per-app audio mixer, an external
-crosshair, a pinned-achievement HUD, a picture-in-picture guide player and
-Discord status. Controller-first navigation is in. ETW FPS is API-agnostic but
-needs the Windows "Performance Log Users" permission, so the overlay offers a
-one-time enable action and explains the sign-out. Discord voice read/write waits
-on the Discord app review noted below.
+The overlay ships: the Shift+Tab panel with deep obsidian surfaces and
+WCAG-verified launcher accent sync (togglable in Overlay Settings), a compact
+icon-first floating command bar (with contextual PCGamingWiki / HowLongToBeat /
+SteamDB / Nexus Mods links, live mini-media capsule, layout presets and a
+`Ctrl+K` Quick Command Palette), a native performance HUD plus a toggleable
+compact telemetry strip with 1% / 0.1% frame-time lows and a 60 Hz frametime
+graph, screenshots, notes with pasted images, achievements, a single-surface
+media Player with grouped source picker (Spotify, YouTube, web apps and SMTC),
+a per-app audio mixer, an external crosshair, a pinned-achievement HUD, a
+picture-in-picture guide player and Discord status. Controller-first navigation
+is in. ETW FPS is API-agnostic but needs the Windows "Performance Log Users"
+permission, so the overlay offers a one-time enable action and explains the
+sign-out. Discord voice read/write waits on the Discord app review noted below.
 
 Pinned widgets survive the close: Shift+Tab drops the panel into ghost mode,
 where only the pinned cards stay on screen as a click-through HUD and the game
 keeps every click and key. Shift+Tab again restores the interactive panel.
+Widgets support 12px magnetic edge/sibling snapping, double-click header
+shading and a quick pinned-HUD opacity cycle button right in the header.
 
 The panel does not import `browser-window.ts`; a fully hidden window stops the
 clock, media, clip and gamepad work, while a ghost HUD keeps the clock/media/clip

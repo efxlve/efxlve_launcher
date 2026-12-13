@@ -5026,5 +5026,12 @@
   "overlay.allSources": "All sources",
   "overlay.quickMediaHint": "Pick an app to open or start playback anywhere on this PC.",
   "overlay.perfStripMode": "Toggle compact strip mode",
-  "overlay.ghostOpacityQuick": "Cycle pinned HUD opacity"
+  "overlay.ghostOpacityQuick": "Cycle pinned HUD opacity",
+  "overlay.paletteTitle": "Command Palette",
+  "overlay.palettePlaceholder": "Search actions, widgets, game tools...",
+  "overlay.paletteEmpty": "No matching commands",
+  "overlay.paletteGroupWidgets": "Widgets",
+  "overlay.syncAccentTitle": "Sync launcher accent",
+  "overlay.syncAccentDesc": "Use the launcher's active accent color while keeping dark obsidian panels.",
+  "overlay.muteMaster": "Mute / unmute master audio"
 }

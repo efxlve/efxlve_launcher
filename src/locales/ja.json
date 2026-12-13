@@ -5026,5 +5026,12 @@
   "overlay.allSources": "すべてのソース",
   "overlay.quickMediaHint": "アプリを選んで開くか、このPCで再生を開始してください。",
   "overlay.perfStripMode": "コンパクトストリップ表示を切り替え",
-  "overlay.ghostOpacityQuick": "固定HUDの不透明度を切り替え"
+  "overlay.ghostOpacityQuick": "固定HUDの不透明度を切り替え",
+  "overlay.paletteTitle": "コマンドパレット",
+  "overlay.palettePlaceholder": "操作、ウィジェット、ゲームツールを検索...",
+  "overlay.paletteEmpty": "一致するコマンドがありません",
+  "overlay.paletteGroupWidgets": "ウィジェット",
+  "overlay.syncAccentTitle": "ランチャーのアクセント色を同期",
+  "overlay.syncAccentDesc": "暗いパネルを保ちつつランチャーのアクセントカラーを使用します。",
+  "overlay.muteMaster": "マスター音声をミュート / 解除"
 }

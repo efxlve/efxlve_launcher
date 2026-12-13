@@ -219,6 +219,14 @@ import {
   toggleRecentMenu,
 } from "./overlay-chrome";
 import { applyOverlayAccent, initOverlayAccentSync } from "./overlay-accent";
+import { gameToolLinks } from "../../core/game-tools";
+import {
+  closeOverlayPalette,
+  configureOverlayPalette,
+  openOverlayPalette,
+  runOverlayPaletteIndex,
+  type OverlayPaletteCommand,
+} from "./overlay-palette";
 import { wireInputEvents } from "./overlay-inputs";
 import {
   addFriend,
@@ -601,6 +609,232 @@ function applyWorkspacePreset(preset: string): void {
   syncTopbarStatus();
 }
 
+function toggleHudQuick(): void {
+  const next = localStorage.getItem(HUD_KEY) !== "true";
+  localStorage.setItem(HUD_KEY, String(next));
+  void invoke("overlay_set_hud", { enabled: next });
+  document.querySelectorAll<HTMLInputElement>('input[data-ov-toggle="hud"]').forEach((chk) => {
+    chk.checked = next;
+  });
+  document.getElementById("ov-perf-hud-btn")?.classList.toggle("active", next);
+  refreshRecentGamesPill();
+}
+
+function toggleCrosshairQuick(): void {
+  commitCrosshair({ ...activeCrosshair(), enabled: !activeCrosshair().enabled }, true);
+  refreshRecentGamesPill();
+}
+
+function buildPaletteCommands(): OverlayPaletteCommand[] {
+  const commands: OverlayPaletteCommand[] = [];
+  const toolsGroup = t("overlay.gameTools");
+  const quickGroup = t("overlay.quickActions");
+  const widgetsGroup = t("overlay.paletteGroupWidgets");
+  const mediaGroup = t("nav.media");
+  const layoutGroup = t("overlay.layoutPresets");
+
+  if (!launcherMode && context.title) {
+    const steamId = context.appName.startsWith("steam::") ? context.appName.slice(7) : "";
+    for (const tool of gameToolLinks({ title: context.title, steamAppId: steamId })) {
+      commands.push({
+        id: `tool:${tool.app}`,
+        label: `${tool.label} — ${context.title}`,
+        group: toolsGroup,
+        icon: tool.icon,
+        keywords: `${tool.app} ${tool.shortLabel} guide wiki mods`,
+        run: () => {
+          void invoke("overlay_browser_open", { url: tool.url });
+        },
+      });
+    }
+  }
+
+  commands.push(
+    {
+      id: "quick:hud",
+      label: t("overlay.hudTitle"),
+      group: quickGroup,
+      icon: "activity",
+      keywords: "fps hud performance telemetry",
+      run: () => toggleHudQuick(),
+    },
+    {
+      id: "quick:crosshair",
+      label: t("overlay.crosshairTitle"),
+      group: quickGroup,
+      icon: "crosshair",
+      keywords: "aim reticle crosshair",
+      run: () => toggleCrosshairQuick(),
+    },
+    {
+      id: "quick:perf-strip",
+      label: t("overlay.perfStripMode"),
+      group: quickGroup,
+      icon: "minimize-2",
+      keywords: "compact strip fps performance",
+      run: () => {
+        if (!isWidgetOpen("perf")) openWidget("perf");
+        togglePerfStripMode();
+      },
+    },
+  );
+
+  if (HAS_NATIVE_CAPTURE) {
+    commands.push({
+      id: "quick:clip",
+      label: t("overlay.tabClips"),
+      group: quickGroup,
+      icon: "video",
+      keywords: "record clip replay capture",
+      run: () => {
+        void toggleClipRecording();
+      },
+    });
+  }
+
+  if (IS_WINDOWS) {
+    commands.push({
+      id: "quick:mute-master",
+      label: t("overlay.muteMaster"),
+      group: quickGroup,
+      icon: "volume-x",
+      keywords: "audio volume sound silence",
+      run: () => {
+        void toggleAudioMasterMute();
+      },
+    });
+  }
+
+  commands.push({
+    id: "quick:launcher",
+    label: t("overlay.openLauncher"),
+    group: quickGroup,
+    icon: "external",
+    keywords: "window desktop home library",
+    run: () => {
+      void invoke("overlay_show_launcher");
+    },
+  });
+
+  if (anyMediaPageVisible()) {
+    commands.push(
+      {
+        id: "media:toggle",
+        label: t("music.playPause"),
+        group: mediaGroup,
+        icon: "play",
+        keywords: "music spotify youtube pause resume",
+        run: () => {
+          const summary = getTopbarMediaSummary();
+          if (summary.isSystem) toggleSystemMedia();
+          else toggleOverlayMedia();
+        },
+      },
+      {
+        id: "media:next",
+        label: t("music.next"),
+        group: mediaGroup,
+        icon: "skip-forward",
+        keywords: "skip track song video",
+        run: () => {
+          const summary = getTopbarMediaSummary();
+          if (summary.isSystem) skipSystemMedia(1);
+          else skipOverlayMedia(1);
+        },
+      },
+      {
+        id: "media:prev",
+        label: t("music.previous"),
+        group: mediaGroup,
+        icon: "skip-back",
+        keywords: "back previous song track",
+        run: () => {
+          const summary = getTopbarMediaSummary();
+          if (summary.isSystem) skipSystemMedia(-1);
+          else skipOverlayMedia(-1);
+        },
+      },
+      {
+        id: "media:pip",
+        label: t("music.pip"),
+        group: mediaGroup,
+        icon: "monitor",
+        keywords: "picture in picture mini player video",
+        run: () => {
+          void openMediaPip();
+        },
+      },
+      {
+        id: "media:skip-intro",
+        label: t("music.skipIntro"),
+        group: mediaGroup,
+        icon: "chevron-right",
+        keywords: "netflix disney hbo prime anime intro",
+        run: () => {
+          void overlayMediaSkipIntro();
+        },
+      },
+    );
+  }
+
+  const widgetTabs = [...visibleTabs(), TABS.find((entry) => entry.id === "settings")!];
+  for (const tab of widgetTabs) {
+    commands.push({
+      id: `widget:${tab.id}`,
+      label: t(tab.key),
+      group: widgetsGroup,
+      icon: tab.icon,
+      keywords: `widget open close toggle ${tab.id}`,
+      run: () => toggleWidget(tab.id),
+    });
+  }
+
+  commands.push(
+    {
+      id: "layout:minimal",
+      label: t("overlay.presetMinimal"),
+      group: layoutGroup,
+      icon: "activity",
+      keywords: "layout preset workspace",
+      run: () => applyWorkspacePreset("minimal"),
+    },
+    {
+      id: "layout:media",
+      label: t("overlay.presetMedia"),
+      group: layoutGroup,
+      icon: "music",
+      keywords: "layout preset workspace",
+      run: () => applyWorkspacePreset("media"),
+    },
+    {
+      id: "layout:cockpit",
+      label: t("overlay.presetCockpit"),
+      group: layoutGroup,
+      icon: "layers",
+      keywords: "layout preset workspace",
+      run: () => applyWorkspacePreset("cockpit"),
+    },
+    {
+      id: "layout:hide-all",
+      label: t("overlay.presetHideAll"),
+      group: layoutGroup,
+      icon: "x",
+      keywords: "layout clear hide clean",
+      run: () => applyWorkspacePreset("hide-all"),
+    },
+    {
+      id: "layout:reset",
+      label: t("overlay.resetLayoutAction"),
+      group: layoutGroup,
+      icon: "refresh",
+      keywords: "layout reset default tiles",
+      run: () => applyWorkspacePreset("reset"),
+    },
+  );
+
+  return commands;
+}
+
 function closeWidget(tab: TabId): void {
   openWidgets.delete(tab);
   saveOpenWidgets();
@@ -795,6 +1029,18 @@ function wireEvents(): void {
     const lightbox = document.getElementById("ov-lightbox");
     if (lightbox && target === lightbox) {
       hideLightbox();
+      return;
+    }
+
+    // Command Palette backdrop or item click.
+    const paletteBackdrop = document.getElementById("ov-palette-backdrop");
+    if (paletteBackdrop && target === paletteBackdrop) {
+      closeOverlayPalette();
+      return;
+    }
+    const paletteItem = target.closest<HTMLElement>("[data-ov-palette-idx]");
+    if (paletteItem?.dataset.ovPaletteIdx !== undefined) {
+      runOverlayPaletteIndex(Number(paletteItem.dataset.ovPaletteIdx));
       return;
     }
 
@@ -1017,6 +1263,9 @@ function wireEvents(): void {
     } else if (action === "toggle-recent-menu") {
       toggleRecentMenu();
       return;
+    } else if (action === "open-palette") {
+      openOverlayPalette();
+      return;
     } else if (action === "toggle-layout-menu") {
       toggleLayoutMenu();
       return;
@@ -1025,21 +1274,13 @@ function wireEvents(): void {
       if (preset) applyWorkspacePreset(preset);
       return;
     } else if (action === "quick-toggle-hud") {
-      const next = localStorage.getItem(HUD_KEY) !== "true";
-      localStorage.setItem(HUD_KEY, String(next));
-      void invoke("overlay_set_hud", { enabled: next });
-      document.querySelectorAll<HTMLInputElement>('input[data-ov-toggle="hud"]').forEach((chk) => {
-        chk.checked = next;
-      });
-      document.getElementById("ov-perf-hud-btn")?.classList.toggle("active", next);
-      refreshRecentGamesPill();
+      toggleHudQuick();
       return;
     } else if (action === "perf-toggle-strip") {
       togglePerfStripMode();
       return;
     } else if (action === "quick-toggle-crosshair") {
-      commitCrosshair({ ...activeCrosshair(), enabled: !activeCrosshair().enabled }, true);
-      refreshRecentGamesPill();
+      toggleCrosshairQuick();
       return;
     } else if (action === "topbar-media-toggle") {
       const summary = getTopbarMediaSummary();
@@ -1448,6 +1689,9 @@ function setGhostMode(on: boolean): void {
   document.body.classList.toggle("ov-ghost", on);
   if (!on) return;
   hideLightbox();
+  closeOverlayPalette();
+  closeRecentMenu();
+  closeLayoutMenu();
   removeGamepadFocus();
   document.body.classList.remove("ov-using-gamepad");
   stopGamepadPolling();
@@ -1576,6 +1820,8 @@ async function onOpen(payload: OpenPayload): Promise<void> {
   document.documentElement.dataset.surface = "soft";
   applyOverlayAccent();
   hideLightbox();
+  closeOverlayPalette();
+  closeLayoutMenu();
 
   const launcher = isLauncherContext(context);
   launcherMode = launcher;
@@ -1716,6 +1962,15 @@ async function boot(): Promise<void> {
     isWidgetOpen: (tab) => isWidgetOpen(tab as TabId),
     isWidgetPinned: (tab) => isWidgetPinned(tab),
   });
+  configureOverlayPalette({
+    isGhost: () => ghostMode,
+    onOpen: () => {
+      closeRecentMenu();
+      closeLayoutMenu();
+      closeShotFilterPopover();
+    },
+    commands: buildPaletteCommands,
+  });
 
   const root = document.getElementById("ov-root");
   if (root && !document.getElementById("ov-shell")) {
@@ -1790,9 +2045,11 @@ async function boot(): Promise<void> {
     panelOpened = false;
     setGhostMode(false);
     hideLightbox();
+    closeOverlayPalette();
     removeGamepadFocus();
     resetControllerSession();
     closeRecentMenu();
+    closeLayoutMenu();
     document.body.classList.remove("ov-using-gamepad");
     stopOverlayLoops();
     stopClipPolling();

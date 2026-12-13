@@ -5026,5 +5026,12 @@
   "overlay.allSources": "所有來源",
   "overlay.quickMediaHint": "選擇應用程式開啟，或在此電腦上開始播放。",
   "overlay.perfStripMode": "切換精簡長條模式",
-  "overlay.ghostOpacityQuick": "切換釘選 HUD 透明度"
+  "overlay.ghostOpacityQuick": "切換釘選 HUD 透明度",
+  "overlay.paletteTitle": "命令面板",
+  "overlay.palettePlaceholder": "搜尋操作、小工具或遊戲工具...",
+  "overlay.paletteEmpty": "找不到符合的命令",
+  "overlay.paletteGroupWidgets": "小工具",
+  "overlay.syncAccentTitle": "同步啟動器強調色",
+  "overlay.syncAccentDesc": "保持深色黑曜石面板的同時套用啟動器目前的強調色。",
+  "overlay.muteMaster": "靜音 / 取消靜音主音訊"
 }

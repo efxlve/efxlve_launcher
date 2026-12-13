@@ -5026,5 +5026,12 @@
   "overlay.allSources": "सभी स्रोत",
   "overlay.quickMediaHint": "खोलने के लिए कोई ऐप चुनें या इस पीसी पर कहीं भी प्लेबैक शुरू करें।",
   "overlay.perfStripMode": "कॉम्पैक्ट स्ट्रिप मोड टॉगल करें",
-  "overlay.ghostOpacityQuick": "पिन किए गए HUD की पारदर्शिता बदलें"
+  "overlay.ghostOpacityQuick": "पिन किए गए HUD की पारदर्शिता बदलें",
+  "overlay.paletteTitle": "कमांड पैलेट",
+  "overlay.palettePlaceholder": "क्रियाएं, विजेट या गेम टूल खोजें...",
+  "overlay.paletteEmpty": "कोई मेल खाता कमांड नहीं",
+  "overlay.paletteGroupWidgets": "विजेट",
+  "overlay.syncAccentTitle": "लॉन्चर एक्सेंट रंग सिंक करें",
+  "overlay.syncAccentDesc": "डार्क पैनल बनाए रखते हुए लॉन्चर के सक्रिय एक्सेंट रंग का उपयोग करें।",
+  "overlay.muteMaster": "मास्टर ऑडियो म्यूट / अनम्यूट करें"
 }

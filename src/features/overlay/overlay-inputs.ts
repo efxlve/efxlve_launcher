@@ -70,6 +70,7 @@ import {
   moveFocus,
   type Dir,
 } from "./overlay-controller";
+import { handleOverlayPaletteInput, isOverlayPaletteOpen } from "./overlay-palette";
 
 type TabId = string;
 
@@ -140,6 +141,10 @@ function onSpotifyVolumeChange(event: Event): void {
 
 function onOverlayInput(event: Event): void {
 const target = event.target;
+    if (target instanceof HTMLInputElement && target.id === "ov-palette-input") {
+      handleOverlayPaletteInput(target.value);
+      return;
+    }
     if (target instanceof HTMLInputElement && target.id === "ov-discord-search") {
       setDiscordSearchQuery(target.value);
       return;
@@ -253,6 +258,9 @@ function onOverlayKeydown(event: KeyboardEvent): void {
     // hidden nodes, so it is swallowed here.
     if (event.key === "Tab") {
       event.preventDefault();
+      return;
+    }
+    if (isOverlayPaletteOpen()) {
       return;
     }
     // The lightbox is modal: arrows page through the gallery and Escape closes

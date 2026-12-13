@@ -431,6 +431,10 @@ export function shellHtml(): string {
 
         <div class="ov-topbar-divider"></div>
 
+        <button type="button" class="ov-topbar-btn ov-topbar-icon-only" data-ov="open-palette" title="${esc(t("overlay.paletteTitle"))} (Ctrl+K)" aria-label="${esc(t("overlay.paletteTitle"))}">
+          ${icon("search", 15)}
+        </button>
+
         <div class="ov-layout-wrap">
           <button type="button" class="ov-topbar-btn ov-topbar-icon-only" data-ov="toggle-layout-menu" title="${esc(t("overlay.layoutPresets"))}" aria-label="${esc(t("overlay.layoutPresets"))}">
             ${icon("layers", 15)}
@@ -516,6 +520,18 @@ export function shellHtml(): string {
           <button class="ov-lightbox-close" data-ov="close-lightbox">${icon("x", 18)}</button>
         </div>
         <button class="ov-lightbox-nav ov-lightbox-next" data-ov="lightbox-next" title="${esc(t("overlay.next"))}">${icon("chevron-right", 26)}</button>
+      </div>
+
+      <!-- In-Game Quick Command Palette (Ctrl+K) -->
+      <div class="ov-palette-backdrop" id="ov-palette-backdrop" style="display:none">
+        <div class="ov-palette" role="dialog" aria-modal="true" aria-label="${esc(t("overlay.paletteTitle"))}">
+          <div class="ov-palette-head">
+            ${icon("search", 15)}
+            <input id="ov-palette-input" class="ov-palette-input" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(t("overlay.palettePlaceholder"))}" />
+            <kbd class="ov-palette-kbd">Esc</kbd>
+          </div>
+          <div class="ov-palette-list" id="ov-palette-list"></div>
+        </div>
       </div>
     </div>`;
 }

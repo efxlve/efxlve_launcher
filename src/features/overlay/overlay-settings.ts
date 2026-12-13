@@ -38,6 +38,7 @@ import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 import { ssDensity, ssNotifyOn, ssSort, ssSoundOn } from "../screenshots/ss-settings";
 import { notesFontSize } from "../notes/notes-client";
+import { isOverlayAccentSyncEnabled, setOverlayAccentSyncEnabled } from "./overlay-accent";
 
 export interface SettingsContext {
   appName: string;
@@ -389,6 +390,14 @@ export function renderSettingsView(settingsDeps: SettingsDeps): void {
               <div class="ov-setting-desc">${esc(t("overlay.batteryPercentDesc"))}</div>
             </div>
             <label class="switch"><input type="checkbox" data-ov-toggle="battery-percent" ${deps().batteryPercent() ? "checked" : ""} /><span class="track"></span></label>
+          </div>
+
+          <div class="ov-setting-item">
+            <div class="ov-setting-info">
+              <div class="ov-setting-name">${esc(t("overlay.syncAccentTitle"))}</div>
+              <div class="ov-setting-desc">${esc(t("overlay.syncAccentDesc"))}</div>
+            </div>
+            <label class="switch"><input type="checkbox" data-ov-toggle="sync-accent" ${isOverlayAccentSyncEnabled() ? "checked" : ""} /><span class="track"></span></label>
           </div>
 
           <div class="ov-setting-item">
@@ -833,6 +842,10 @@ export function handleSettingsToggle(
     case "battery-percent": {
       localStorage.setItem(BATTERY_PERCENT_KEY, String(input.checked));
       deps().paintBattery();
+      return true;
+    }
+    case "sync-accent": {
+      setOverlayAccentSyncEnabled(input.checked);
       return true;
     }
     case "crosshair-enabled": {

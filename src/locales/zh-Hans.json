@@ -5026,5 +5026,12 @@
   "overlay.allSources": "所有来源",
   "overlay.quickMediaHint": "选择一个应用打开，或在此电脑上开始播放。",
   "overlay.perfStripMode": "切换紧凑条形模式",
-  "overlay.ghostOpacityQuick": "切换固定 HUD 透明度"
+  "overlay.ghostOpacityQuick": "切换固定 HUD 透明度",
+  "overlay.paletteTitle": "命令面板",
+  "overlay.palettePlaceholder": "搜索操作、小组件或游戏工具...",
+  "overlay.paletteEmpty": "未找到匹配的命令",
+  "overlay.paletteGroupWidgets": "小组件",
+  "overlay.syncAccentTitle": "同步启动器强调色",
+  "overlay.syncAccentDesc": "在保持深色黑曜石面板的同时采用启动器当前强调色。",
+  "overlay.muteMaster": "静音 / 取消静音主音频"
 }

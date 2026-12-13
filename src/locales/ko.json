@@ -5026,5 +5026,12 @@
   "overlay.allSources": "모든 소스",
   "overlay.quickMediaHint": "열 앱을 선택하거나 이 PC에서 재생을 시작하세요.",
   "overlay.perfStripMode": "컴팩트 스트립 모드 전환",
-  "overlay.ghostOpacityQuick": "고정 HUD 투명도 순환"
+  "overlay.ghostOpacityQuick": "고정 HUD 투명도 순환",
+  "overlay.paletteTitle": "명령 팔레트",
+  "overlay.palettePlaceholder": "작업, 위젯, 게임 도구 검색...",
+  "overlay.paletteEmpty": "일치하는 명령이 없습니다",
+  "overlay.paletteGroupWidgets": "위젯",
+  "overlay.syncAccentTitle": "런처 강조 색 동기화",
+  "overlay.syncAccentDesc": "어두운 옵시디언 패널을 유지하면서 런처의 활성 강조 색을 사용합니다.",
+  "overlay.muteMaster": "마스터 오디오 음소거 / 해제"
 }

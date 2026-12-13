@@ -5026,5 +5026,12 @@
   "overlay.allSources": "Todas as fontes",
   "overlay.quickMediaHint": "Escolha um app para abrir ou inicie a reprodução neste PC.",
   "overlay.perfStripMode": "Alternar modo faixa compacta",
-  "overlay.ghostOpacityQuick": "Alternar opacidade do HUD fixado"
+  "overlay.ghostOpacityQuick": "Alternar opacidade do HUD fixado",
+  "overlay.paletteTitle": "Paleta de comandos",
+  "overlay.palettePlaceholder": "Buscar ações, widgets, ferramentas...",
+  "overlay.paletteEmpty": "Nenhum comando correspondente",
+  "overlay.paletteGroupWidgets": "Widgets",
+  "overlay.syncAccentTitle": "Sincronizar cor de destaque",
+  "overlay.syncAccentDesc": "Usa a cor de destaque ativa do launcher mantendo painéis escuros.",
+  "overlay.muteMaster": "Silenciar / ativar áudio principal"
 }
