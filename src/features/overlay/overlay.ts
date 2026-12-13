@@ -210,6 +210,7 @@ import {
   showClockSeconds,
   toggleRecentMenu,
 } from "./overlay-chrome";
+import { applyOverlayAccent, initOverlayAccentSync } from "./overlay-accent";
 import { wireInputEvents } from "./overlay-inputs";
 import {
   addFriend,
@@ -1479,6 +1480,7 @@ async function onOpen(payload: OpenPayload): Promise<void> {
   // The overlay is a separate webview over the game; keep its neutral soft
   // surface instead of inheriting a bright or wallpaper-heavy launcher theme.
   document.documentElement.dataset.surface = "soft";
+  applyOverlayAccent();
   hideLightbox();
 
   const launcher = isLauncherContext(context);
@@ -1541,6 +1543,7 @@ function achievementEventMatchesContext(appId: string): boolean {
 
 async function boot(): Promise<void> {
   document.documentElement.dataset.surface = "soft";
+  initOverlayAccentSync();
   await setLanguage(initialLanguage());
 
   configureClipWidget({

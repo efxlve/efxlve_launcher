@@ -7,11 +7,12 @@
 
 :root {
   --danger: var(--err);
-  /* Modern deep glass surfaces */
-  --bg: #0c0d12;
-  --surface-1: #141620;
-  --surface-2: #1c1f2c;
-  --surface-3: #25293a;
+  /* Neutral obsidian overlay surfaces: legible over any game without tint clash */
+  --bg: #090a0d;
+  --surface-1: #111216;
+  --surface-2: #181a20;
+  --surface-3: #22252e;
+  --accent-border: rgba(255, 255, 255, 0.28);
 }
 
 .ov-page {
@@ -29,7 +30,7 @@
   height: 100vh;
 }
 
-/* --- Backdrop: modern frosted glass scrim with subtle ambient depth --- */
+/* --- Backdrop: crisp focus scrim (drops completely in ghost HUD mode) --- */
 .ov {
   position: fixed;
   inset: 0;
@@ -40,33 +41,32 @@
   /* Both the scrim and the panel surfaces follow the settings opacity, so a
      low value shows the game through the widgets instead of only around them. */
   --ov-panel-alpha: 1;
-  background: radial-gradient(circle at 50% 15%, rgba(20, 24, 34, calc(var(--ov-scrim-alpha, 0.45) * 0.95)), rgba(8, 10, 16, calc(var(--ov-scrim-alpha, 0.45) * 1.35)));
-  --surface-1: rgba(18, 20, 28, calc(0.92 * var(--ov-panel-alpha, 1)));
-  --surface-2: rgba(28, 31, 42, calc(0.92 * var(--ov-panel-alpha, 1)));
-  --surface-3: rgba(38, 42, 56, calc(0.94 * var(--ov-panel-alpha, 1)));
+  background: rgba(6, 7, 10, var(--ov-scrim-alpha, 0.5));
+  --surface-1: rgba(17, 18, 22, calc(0.94 * var(--ov-panel-alpha, 1)));
+  --surface-2: rgba(24, 26, 32, calc(0.94 * var(--ov-panel-alpha, 1)));
+  --surface-3: rgba(34, 37, 46, calc(0.96 * var(--ov-panel-alpha, 1)));
   overflow: hidden;
   animation: fade-in 140ms ease-out;
 }
 
-/* --- Top Floating Widget Bar (Modern Glass Command Capsule) --- */
+/* --- Top Floating Command Bar --- */
 .ov-topbar {
   position: fixed;
-  top: 14px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   height: 44px;
-  border-radius: 22px;
-  background: rgba(18, 20, 28, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: rgba(14, 15, 19, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
   display: flex;
   align-items: center;
-  padding: 0 8px;
-  gap: 5px;
+  padding: 0 7px;
+  gap: 4px;
   z-index: 1000;
-  max-width: calc(100vw - 20px);
+  max-width: calc(100vw - 24px);
   user-select: none;
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
 }
 
 /* --- Game Hub Trigger (Topbar Left) --- */
@@ -80,35 +80,38 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 32px;
-  padding: 0 12px 0 6px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  height: 30px;
+  padding: 0 10px 0 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--text-2);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
   font-weight: 500;
-  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
 }
 
 .ov-topbar-game-hub-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
   color: var(--text);
-  transform: translateY(-0.5px);
+}
+
+.ov-topbar-game-hub-btn:active {
+  transform: scale(0.98);
 }
 
 .ov-topbar-game-hub-btn.is-playing {
-  background: rgba(47, 179, 109, 0.14);
-  border-color: rgba(47, 179, 109, 0.38);
+  background: rgba(47, 179, 109, 0.12);
+  border-color: rgba(47, 179, 109, 0.34);
   color: var(--text);
 }
 
 .ov-topbar-game-hub-btn.is-playing:hover {
-  background: rgba(47, 179, 109, 0.22);
-  border-color: rgba(47, 179, 109, 0.55);
+  background: rgba(47, 179, 109, 0.2);
+  border-color: rgba(47, 179, 109, 0.5);
 }
 
 .ov-hub-art-wrap {
@@ -142,15 +145,14 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #1ed760;
+  background: var(--ok);
   border: 1.5px solid var(--surface-1);
-  box-shadow: 0 0 6px rgba(30, 215, 96, 0.7);
 }
 
 .ov-hub-icon {
   display: inline-flex;
   align-items: center;
-  color: var(--primary);
+  color: var(--accent);
   margin-left: 3px;
 }
 
@@ -190,22 +192,22 @@
   color: var(--text);
 }
 
-/* --- Quick Launch Popover (Modern Glass Popover) --- */
+/* --- Quick Launch & Context Popover --- */
 .ov-quick-launch-popover {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  width: 290px;
-  background: rgba(18, 20, 27, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 18px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  width: 312px;
+  background: rgba(15, 16, 20, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
   z-index: 1001;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   padding: 8px;
-  animation: ov-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: ov-pop-in 140ms ease-out;
 }
 
 .ov-quick-header {
@@ -267,18 +269,17 @@
 
 .ov-quick-card:hover {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
-  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .ov-quick-card.is-current {
-  background: rgba(30, 215, 96, 0.07);
-  border-color: rgba(30, 215, 96, 0.22);
+  background: rgba(47, 179, 109, 0.09);
+  border-color: rgba(47, 179, 109, 0.26);
 }
 
 .ov-quick-card.is-current:hover {
-  background: rgba(30, 215, 96, 0.12);
-  border-color: rgba(30, 215, 96, 0.35);
+  background: rgba(47, 179, 109, 0.15);
+  border-color: rgba(47, 179, 109, 0.4);
 }
 
 .ov-quick-card-art-wrap {
@@ -310,9 +311,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #1ed760;
+  background: var(--ok);
   border: 1.5px solid var(--surface-1);
-  box-shadow: 0 0 6px rgba(30, 215, 96, 0.8);
 }
 
 .ov-quick-card-info {
@@ -354,9 +354,9 @@
 }
 
 .ov-quick-tag.is-running {
-  color: #1ed760;
-  background: rgba(30, 215, 96, 0.12);
-  border: 1px solid rgba(30, 215, 96, 0.25);
+  color: var(--ok);
+  background: rgba(47, 179, 109, 0.14);
+  border: 1px solid rgba(47, 179, 109, 0.28);
   font-weight: 600;
 }
 
@@ -383,10 +383,9 @@
 
 .ov-quick-card:hover .ov-quick-play-btn {
   opacity: 1;
-  background: #1ed760;
-  border-color: #1ed760;
-  color: #000;
-  box-shadow: 0 0 10px rgba(30, 215, 96, 0.5);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .ov-quick-empty {
@@ -411,33 +410,43 @@
 }
 
 .ov-topbar-btn {
-  height: 32px;
-  padding: 0 11px;
-  border-radius: 16px;
+  position: relative;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
   background: transparent;
   border: 1px solid transparent;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--text-2);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   cursor: pointer;
+  font: inherit;
   font-size: 12px;
   font-weight: 500;
-  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
 }
 
 .ov-topbar-btn:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-  transform: translateY(-0.5px);
+  color: var(--text);
+}
+
+.ov-topbar-btn:active {
+  transform: scale(0.98);
 }
 
 .ov-topbar-btn.active {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--text);
   font-weight: 600;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.ov-topbar-btn.active svg {
+  color: var(--accent);
 }
 
 .ov-topbar-btn-label {
@@ -446,19 +455,18 @@
 }
 
 .ov-topbar-close-btn {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0 !important;
   justify-content: center;
-  border-radius: 50% !important;
-  color: rgba(255, 255, 255, 0.65);
-  transition: all 150ms ease;
+  border-radius: 8px !important;
+  color: var(--text-2);
+  transition: background-color 140ms ease-out, color 140ms ease-out;
 }
 
 .ov-topbar-close-btn:hover {
-  background: rgba(229, 72, 77, 0.22) !important;
-  color: #ff5252 !important;
-  transform: scale(1.06);
+  background: rgba(229, 72, 77, 0.18) !important;
+  color: var(--err) !important;
 }
 
 .ov-topbar-clock {
@@ -520,26 +528,24 @@
 }
 
 .ov-topbar-settings-btn {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0 !important;
   justify-content: center;
-  border-radius: 50% !important;
-  color: rgba(255, 255, 255, 0.65);
-  transition: all 150ms ease;
+  border-radius: 8px !important;
+  color: var(--text-2);
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
 }
 
 .ov-topbar-settings-btn:hover {
-  color: #ffffff;
+  color: var(--text);
   background: rgba(255, 255, 255, 0.08);
-  transform: translateY(-0.5px);
 }
 
 .ov-topbar-settings-btn.active {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--accent);
 }
 
 @keyframes ov-pop-in {
@@ -567,38 +573,37 @@
   pointer-events: auto;
   display: none;
   flex-direction: column;
-  background: rgba(16, 18, 25, calc(0.94 * var(--ov-panel-alpha, 1)));
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 18px;
-  box-shadow: 0 24px 50px -10px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: rgba(15, 16, 20, calc(0.95 * var(--ov-panel-alpha, 1)));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68);
   overflow: hidden;
   user-select: none;
   contain: layout style;
-  transition: box-shadow 160ms ease, border-color 160ms ease;
+  transition: border-color 140ms ease-out;
 }
 
 .ov-widget:hover {
-  border-color: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 28px 56px -10px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .ov-widget-header {
-  height: 40px;
-  padding: 0 10px 0 15px;
+  height: 38px;
+  padding: 0 8px 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   cursor: grab;
   flex-shrink: 0;
-  border-radius: 18px 18px 0 0;
+  border-radius: 14px 14px 0 0;
 }
 
 .ov-widget-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text);
@@ -606,42 +611,59 @@
 }
 
 .ov-widget-title svg {
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--accent);
 }
 
 .ov-widget-header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .ov-widget-tool-btn {
-  width: 26px;
+  min-width: 26px;
   height: 26px;
-  border-radius: 13px;
-  border: none;
+  padding: 0 5px;
+  border-radius: 7px;
+  border: 1px solid transparent;
   background: transparent;
-  color: rgba(255, 255, 255, 0.55);
-  display: grid;
-  place-items: center;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: all 140ms ease;
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
 }
 
 .ov-widget-tool-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  transform: scale(1.05);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.ov-widget-tool-btn:active {
+  transform: scale(0.98);
+}
+
+.ov-widget-tool-btn.active {
+  color: var(--accent);
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
 }
 
 .ov-widget-tool-btn.is-pinned {
-  color: #2fb36d;
-  background: rgba(47, 179, 109, 0.18);
+  color: var(--ok);
+  background: rgba(47, 179, 109, 0.16);
+  border-color: rgba(47, 179, 109, 0.3);
 }
 
 .ov-widget-close-btn:hover {
-  background: rgba(239, 68, 68, 0.22);
-  color: #ef4444;
+  background: rgba(229, 72, 77, 0.18);
+  color: var(--err);
 }
 
 .ov-widget-header.is-dragging {
