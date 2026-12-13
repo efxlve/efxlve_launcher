@@ -901,7 +901,6 @@ export const S = {
   amazonDefaultDir: "",
   /** Native Ubisoft ownership scan (Demux) and its install progress. */
   ubiDirect: (null) as import("../companion").UbiDirectProbe | null,
-  ubiDirectLoading: false,
   ubiDirectProgress: ({} as Record<number, import("../companion").UbiDirectProgress>),
   ubiDirectInstalling: (new Set<number>()) as Set<number>,
   /**
@@ -1153,8 +1152,6 @@ export const S = {
   eaDefaultDir: "",
   /** Direct Ubisoft CDN installs (Integrations page). On by default (A2); off delegates to Ubisoft Connect (A1). */
   ubiDirectEnabled: true,
-  /** Last Ubisoft session failure the Integrations row keeps visible; empty when the probe answered. */
-  ubiDirectError: "",
   /** Ubisoft base install folder from Settings > Downloads (empty = default). */
   ubiInstallDir: "",
   ubiDefaultDir: "",

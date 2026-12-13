@@ -117,7 +117,7 @@ import { storeLogo } from "../store/store-logos";
 import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../../core/app-idle";
 import { suggestStoreSiteIcon } from "../store/store-icon";
 import { MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate, visibleStoreCount } from "../store/store-view";
-import { companionGetClientSettings, eaDefaultInstallDir, eaDirectStatus, eaInstallDir, ubiDefaultInstallDir, ubiDirectProbe, ubiDirectStatus, ubiInstallDir } from "../../companion";
+import { companionGetClientSettings, eaDefaultInstallDir, eaDirectStatus, eaInstallDir, ubiDefaultInstallDir, ubiDirectStatus, ubiInstallDir } from "../../companion";
 import { controllerKind, refreshConnectedControllers } from "../gamepad/gamepad";
 import {
   achievementClearCustomSound,
@@ -630,28 +630,10 @@ function renderLaunchers(): string {
 }
 
 function renderUbiDirect(): string {
-  const active = S.ubiDirectEnabled;
-  const probe = active ? S.ubiDirect : null;
-  const scanning = active && S.ubiDirectLoading && !probe;
-  const account = probe
-    ? ` <span class="row-meta">${esc(probe.account || "Ubisoft")} · ${probe.installable}/${probe.total}</span>`
-    : scanning
-      ? ` <span class="row-meta">${t("settings.scanning")}</span>`
-      : "";
-  const accountAction = !active
-    ? ""
-    : probe
-      ? `<button class="btn ghost small" data-act="ubi-direct-rescan" ${S.ubiDirectLoading ? "disabled" : ""}>${icon("refresh", 13)}</button>`
-      : scanning
-        ? ""
-        : `<button class="btn ghost small" data-view="accounts">${icon("user", 13)} ${t("settings.nileAccount")}</button>`;
-  const sessionNote = active && S.ubiDirectError
-    ? ` <span class="row-meta">${esc(localizeMessage(S.ubiDirectError))}</span>`
-    : "";
   return row(
     `${t("settings.ubiDirectTitle")} <span class="settings-row-tag">${t("settings.experimentalTag")}</span>`,
-    `${t("settings.ubiDirectDesc")}${account}${sessionNote}`,
-    `${accountAction}${toggle("toggle-ubi-direct", S.ubiDirectEnabled)}`,
+    t("settings.ubiDirectDesc"),
+    toggle("toggle-ubi-direct", S.ubiDirectEnabled),
   );
 }
 
@@ -3044,46 +3026,9 @@ export async function loadIntegrationsView(force = false): Promise<void> {
     S.settingsIntegrationsLoading = false;
     render();
   }
-  // The Ubisoft ownership probe talks to Demux. Skip it completely when
-  // Connect-owned mode (A1) is selected so no expired-session state resurfaces.
-  if (S.ubiDirectEnabled) {
-    refreshUbiDirectProbe();
-  } else {
+  if (!S.ubiDirectEnabled) {
     S.ubiDirect = null;
-    S.ubiDirectError = "";
   }
-}
-
-/**
- * Refreshes the Ubisoft ownership probe beside the page instead of inside its
- * loading await. The row shows a scanning hint until the answer lands.
- */
-export function refreshUbiDirectProbe(reportError = false): void {
-  if (!isTauri || S.ubiDirectLoading || !S.ubiDirectEnabled) return;
-  // The probe is a network round-trip; offline mode keeps the last answer.
-  if (isOffline()) return;
-  S.ubiDirectLoading = true;
-  if (S.view === "settings") render();
-  void ubiDirectProbe()
-    .then((probe) => {
-      S.ubiDirect = probe;
-      S.ubiDirectError = "";
-    })
-    .catch((error: unknown) => {
-      // A dead session or running Connect client is a state, not a one-off
-      // failure: the row keeps the message visible instead of a toast.
-      const message = String(error);
-      S.ubiDirectError =
-        message.startsWith("@t:accounts.ubiSessionConflict") ||
-        message.startsWith("@t:accounts.ubiClientRunning")
-          ? message
-          : "";
-      if (reportError && !S.ubiDirectError) toast(String(error), "err");
-    })
-    .finally(() => {
-      S.ubiDirectLoading = false;
-      if (S.view === "settings") render();
-    });
 }
 
 /** Applies a new screenshots root and reports how many files were moved. */

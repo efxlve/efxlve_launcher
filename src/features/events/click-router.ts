@@ -195,7 +195,7 @@ import {
   renderNotificationPanel,
   selectNotifTab,
 } from "../notifications/notifications";
-import { loadIntegrationsView, loadControllerView, loadLaunchersView, loadSettingsView, refreshIgdbProxyProbe, refreshUbiDirectProbe, handleSettingsAction, resetSettingsSearch, scheduleControllerBridgeRefresh, openSettingsDetail } from "../settings/settings-view";
+import { loadIntegrationsView, loadControllerView, loadLaunchersView, loadSettingsView, refreshIgdbProxyProbe, handleSettingsAction, resetSettingsSearch, scheduleControllerBridgeRefresh, openSettingsDetail } from "../settings/settings-view";
 import { loadCompatView } from "../settings/compat-view";
 import { probeUbisoftClientDownloads } from "../downloads/downloads-view";
 import { openInstallDialog, useUbiDirectInstall } from "../install/install-dialog";
@@ -1630,8 +1630,6 @@ document.addEventListener("click", (e) => {
     pushNavHistory({ view: "settings", settingsSection: "integrations" });
     render();
     void loadSettingsView();
-  } else if (act === "ubi-direct-rescan") {
-    refreshUbiDirectProbe(true);
   } else if (act === "epic-play" && id) {    void epicPlay(id);
   } else if (act === "epic-stop" && id) {
     void epicStop(id);
@@ -2265,13 +2263,8 @@ document.addEventListener("click", (e) => {
     S.ubiDirectEnabled = enabled;
     if (!enabled) {
       S.ubiDirect = null;
-      S.ubiDirectError = "";
     }
-    void ubiDirectSetEnabled(enabled)
-      .then(() => {
-        if (enabled) refreshUbiDirectProbe(false);
-      })
-      .catch((e: unknown) => toast(String(e), "err"));
+    void ubiDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
     render();
   } else if (act === "toggle-screenshot-compression") {
     S.screenshotCompressionEnabled = !S.screenshotCompressionEnabled;
