@@ -214,8 +214,8 @@ pub(crate) async fn status(offer_id: &str) -> Result<CloudStatus, String> {
     let mut differing = 0;
     let mut missing = 0;
     for file in &files {
-        let path = PathBuf::from(substitute_tokens(&file.local_name, &tokens));
-        match compare(file, local_digest(&path)) {
+        let digest = safe_local_path(&file.local_name, &tokens).and_then(|path| local_digest(&path));
+        match compare(file, digest) {
             LocalState::Matched => matched += 1,
             LocalState::Differing => differing += 1,
             LocalState::Missing => missing += 1,
@@ -293,34 +293,52 @@ fn home_dir() -> PathBuf {
 }
 
 /// The `%Token%` paths EA writes into a manifest, resolved for this machine.
+///
+/// Ordered from most-specific subdirectories to the general `%USERPROFILE%`
+/// root so `tokenize_path` prefers `%LOCALAPPDATA%` / `%APPDATA%` /
+/// `%Documents%` / `%SavedGames%` over `%USERPROFILE%`.
 fn local_tokens(home: &Path) -> Vec<(String, String)> {
-    let mut tokens = vec![
-        (
-            "%Documents%".to_string(),
-            home.join("Documents").to_string_lossy().to_string(),
-        ),
-        (
-            "%SavedGames%".to_string(),
-            home.join("Saved Games").to_string_lossy().to_string(),
-        ),
-        (
-            "%USERPROFILE%".to_string(),
-            home.to_string_lossy().to_string(),
-        ),
-    ];
+    let mut tokens = Vec::with_capacity(5);
     for (token, variable) in [("%LOCALAPPDATA%", "LOCALAPPDATA"), ("%APPDATA%", "APPDATA")] {
         if let Some(value) = std::env::var_os(variable) {
             tokens.push((token.to_string(), PathBuf::from(value).to_string_lossy().to_string()));
         }
     }
+    tokens.push((
+        "%Documents%".to_string(),
+        home.join("Documents").to_string_lossy().to_string(),
+    ));
+    tokens.push((
+        "%SavedGames%".to_string(),
+        home.join("Saved Games").to_string_lossy().to_string(),
+    ));
+    tokens.push((
+        "%USERPROFILE%".to_string(),
+        home.to_string_lossy().to_string(),
+    ));
     tokens
 }
 
-/// Replaces each token with its path, leaving anything unknown untouched.
+/// Replaces each token with its path (case-insensitively), leaving anything unknown untouched.
+#[cfg_attr(not(test), allow(dead_code))]
 fn substitute_tokens(local_name: &str, tokens: &[(String, String)]) -> String {
     let mut out = local_name.to_string();
     for (token, value) in tokens {
-        out = out.replace(token.as_str(), value);
+        let needle = token.to_ascii_lowercase();
+        if needle.is_empty() {
+            continue;
+        }
+        let mut replaced = String::with_capacity(out.len());
+        let mut cursor = 0;
+        let lower = out.to_ascii_lowercase();
+        while let Some(pos) = lower[cursor..].find(&needle) {
+            let start = cursor + pos;
+            replaced.push_str(&out[cursor..start]);
+            replaced.push_str(value);
+            cursor = start + token.len();
+        }
+        replaced.push_str(&out[cursor..]);
+        out = replaced;
     }
     out
 }
@@ -408,7 +426,16 @@ pub(crate) async fn restore(offer_id: &str) -> Result<RestoreReport, String> {
 
     let (lock, sync_xml) = lock_read(&client, &access, &identity.player_id, &key).await?;
     // The lock is handed back on every path, including a failed restore.
-    let result = restore_locked(&client, &access, &lock, &sync_xml, &owned.id, &identity).await;
+    let result = restore_locked(
+        &client,
+        &access,
+        &lock,
+        &sync_xml,
+        &owned.id,
+        &owned.cloud_config,
+        &identity,
+    )
+    .await;
     let released = release(&client, &identity.player_id, &lock, &access).await;
     let mut report = result?;
     report.released = released;
@@ -421,6 +448,7 @@ async fn restore_locked(
     lock: &str,
     sync_xml: &str,
     offer_id: &str,
+    cloud_config: &str,
     identity: &EaIdentity,
 ) -> Result<RestoreReport, String> {
     let Some(url) = manifest_url(sync_xml) else {
@@ -428,12 +456,23 @@ async fn restore_locked(
     };
     let files = fetch_manifest(client, &url).await?;
     let tokens = local_tokens(&home_dir());
+    let include_patterns: Vec<PathBuf> = parse_cloud_config(cloud_config)
+        .into_iter()
+        .filter_map(|pattern| safe_local_path(&pattern, &tokens))
+        .collect();
+    let exclude_patterns: Vec<PathBuf> = parse_cloud_excludes(cloud_config)
+        .into_iter()
+        .filter_map(|pattern| safe_local_path(&pattern, &tokens))
+        .collect();
 
     let mut wanted: Vec<(usize, RemoteSave, PathBuf)> = Vec::new();
     for (index, file) in files.iter().enumerate() {
         let Some(path) = safe_local_path(&file.local_name, &tokens) else {
             continue;
         };
+        if !allowed_by_criteria(&path, &include_patterns, &exclude_patterns) {
+            continue;
+        }
         if file.href.is_empty() || compare(file, local_digest(&path)) == LocalState::Matched {
             continue;
         }
@@ -483,7 +522,7 @@ async fn restore_locked(
     let targets = parse_authorize(&text);
 
     let snapshot_root = snapshot_root(offer_id);
-    for (index, _file, path) in wanted {
+    for (index, file, path) in wanted {
         let id = index.to_string();
         let Some(target) = targets.iter().find(|target| target.id == id) else {
             report.skipped += 1;
@@ -503,8 +542,12 @@ async fn restore_locked(
             report.skipped += 1;
             continue;
         };
+        if !downloaded_matches_manifest(&file, &data) {
+            report.skipped += 1;
+            continue;
+        }
         if path.is_file() {
-            let folder = snapshot_file(&snapshot_root, &path)?;
+            let folder = snapshot_file(&snapshot_root, &path, &tokens)?;
             report.snapshot = folder.to_string_lossy().to_string();
         }
         if write_atomic(&path, &data).is_err() {
@@ -591,16 +634,27 @@ async fn upload_locked(
     let Some(url) = manifest_url(sync_xml) else {
         return Err("EA cloud save lock: the answer carried no manifest".to_string());
     };
-    let remote = fetch_manifest(client, &url).await?;
+    let remote = fetch_manifest_for_upload(client, &url).await?;
     let tokens = local_tokens(&home_dir());
+    let exclude_patterns: Vec<PathBuf> = parse_cloud_excludes(cloud_config)
+        .into_iter()
+        .filter_map(|pattern| safe_local_path(&pattern, &tokens))
+        .collect();
 
-    // Every include the offer publishes, expanded to the files on this disk.
+    // Every include the offer publishes, expanded to the files on this disk
+    // (including files inside matched directories) minus any `<exclude>` rule.
     let mut candidates: Vec<PathBuf> = Vec::new();
     for pattern in parse_cloud_config(cloud_config) {
         let Some(resolved) = safe_local_path(&pattern, &tokens) else {
             continue;
         };
         for path in expand_glob(&resolved) {
+            if exclude_patterns
+                .iter()
+                .any(|exclude| path_matches_glob(&path, exclude))
+            {
+                continue;
+            }
             if !candidates.iter().any(|seen| same_path(seen, &path)) {
                 candidates.push(path);
             }
@@ -610,21 +664,23 @@ async fn upload_locked(
     let mut plan: Vec<(String, Vec<u8>, String)> = Vec::new(); // hex, bytes, local name
     let mut skipped = 0;
     for path in candidates {
+        let Some(local_name) = tokenize_path(&path, &tokens) else {
+            continue;
+        };
         let Ok(data) = std::fs::read(&path) else {
             continue;
         };
         let hex = md5_hex(&data);
         let size = data.len() as u64;
-        let already_remote = remote
-            .iter()
-            .any(|file| file.size == size && file.md5.trim().eq_ignore_ascii_case(&hex));
+        let already_remote = remote.iter().any(|file| {
+            same_local_name(&file.local_name, &local_name)
+                && file.size == size
+                && file.md5.trim().eq_ignore_ascii_case(&hex)
+        });
         if already_remote {
             skipped += 1;
             continue;
         }
-        let Some(local_name) = tokenize_path(&path, &tokens) else {
-            continue;
-        };
         plan.push((hex, data, local_name));
     }
 
@@ -718,7 +774,7 @@ async fn upload_locked(
         })
         .collect();
     for (index, size, local_name) in &written {
-        files.retain(|file| !file.local_name.eq_ignore_ascii_case(local_name));
+        files.retain(|file| !same_local_name(&file.local_name, local_name));
         files.push(ManifestFile {
             href: resources[*index].clone(),
             size: *size,
@@ -731,18 +787,30 @@ async fn upload_locked(
 
     let manifest = build_manifest(&files);
     let Some(target) = targets.iter().find(|target| target.id == "0") else {
-        return Ok(report);
+        return Err("EA cloud save upload: authorize omitted the manifest target".to_string());
     };
-    let mut request = client
-        .put(&target.url)
-        .header("Content-Type", "text/xml")
-        .body(manifest);
+    let mut request = client.put(&target.url).body(manifest);
+    let has_content_type = target
+        .headers
+        .iter()
+        .any(|(key, _)| key.eq_ignore_ascii_case("content-type"));
+    if !has_content_type {
+        request = request.header("Content-Type", "text/xml");
+    }
     for (key, value) in &target.headers {
         request = request.header(key.as_str(), value.as_str());
     }
-    if let Ok(response) = request.send().await {
-        report.manifest_written = response.status().is_success();
+    let response = request
+        .send()
+        .await
+        .map_err(|error| format!("EA cloud save manifest upload: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "EA cloud save manifest upload: HTTP {}",
+            response.status()
+        ));
     }
+    report.manifest_written = true;
 
     Ok(report)
 }
@@ -756,6 +824,63 @@ pub(crate) fn parse_cloud_config(xml: &str) -> Vec<String> {
             (!text.is_empty()).then_some(text)
         })
         .collect()
+}
+
+/// The exclusion patterns an offer publishes under `SaveFileCriteria`.
+pub(crate) fn parse_cloud_excludes(xml: &str) -> Vec<String> {
+    elements(xml, "exclude")
+        .into_iter()
+        .filter_map(|(_, inner)| {
+            let text = unescape(inner).trim().to_string();
+            (!text.is_empty()).then_some(text)
+        })
+        .collect()
+}
+
+/// Verifies downloaded bytes against the manifest's declared size and MD5
+/// before any local save file is overwritten.
+pub(crate) fn downloaded_matches_manifest(file: &RemoteSave, data: &[u8]) -> bool {
+    if file.size > 0 && data.len() as u64 != file.size {
+        return false;
+    }
+    let expected = file.md5.trim();
+    if !expected.is_empty() && !md5_hex(data).eq_ignore_ascii_case(expected) {
+        return false;
+    }
+    true
+}
+
+/// Normalizes EA manifest local names (`/` vs `\`, ASCII case) for comparison.
+fn same_local_name(left: &str, right: &str) -> bool {
+    let norm = |value: &str| value.trim().replace('/', "\\").to_ascii_lowercase();
+    norm(left) == norm(right)
+}
+
+/// True when `path` matches a resolved `<include>` or `<exclude>` pattern
+/// (including files nested under a matched directory pattern).
+pub(crate) fn path_matches_glob(path: &Path, pattern: &Path) -> bool {
+    let path_parts: Vec<String> = path
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_string())
+        .collect();
+    let pat_parts: Vec<String> = pattern
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_string())
+        .collect();
+    if pat_parts.is_empty() || path_parts.len() < pat_parts.len() {
+        return false;
+    }
+    pat_parts
+        .iter()
+        .zip(path_parts.iter())
+        .all(|(pat, part)| wildcard_match(pat, part))
+}
+
+fn allowed_by_criteria(path: &Path, includes: &[PathBuf], excludes: &[PathBuf]) -> bool {
+    if excludes.iter().any(|exclude| path_matches_glob(path, exclude)) {
+        return false;
+    }
+    includes.is_empty() || includes.iter().any(|include| path_matches_glob(path, include))
 }
 
 /// The manifest the launcher writes back. The root name and namespace match the
@@ -814,7 +939,32 @@ fn expand_glob(pattern: &Path) -> Vec<PathBuf> {
             _ => return Vec::new(),
         }
     }
-    current.into_iter().filter(|path| path.is_file()).collect()
+    let mut files = Vec::new();
+    for entry in current {
+        collect_files_recursive(&entry, &mut files);
+    }
+    files
+}
+
+fn collect_files_recursive(path: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return;
+    };
+    if meta.file_type().is_symlink() {
+        return;
+    }
+    if meta.is_file() {
+        out.push(path.to_path_buf());
+        return;
+    }
+    if meta.is_dir() {
+        let Ok(entries) = std::fs::read_dir(path) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            collect_files_recursive(&entry.path(), out);
+        }
+    }
 }
 
 /// `*` matches any run of characters and `?` exactly one. Names compare without
@@ -848,8 +998,11 @@ pub(crate) fn wildcard_match(pattern: &str, name: &str) -> bool {
 }
 
 /// Turns an absolute path back into the `%Token%` form a manifest carries.
+/// Always prefers the longest matching token root so `%LOCALAPPDATA%` /
+/// `%APPDATA%` / `%Documents%` win over `%USERPROFILE%`.
 pub(crate) fn tokenize_path(path: &Path, tokens: &[(String, String)]) -> Option<String> {
     let text = path.to_string_lossy();
+    let mut best: Option<(usize, String)> = None;
     for (token, value) in tokens {
         let prefix = value.trim_end_matches(['\\', '/']);
         if prefix.is_empty() {
@@ -863,10 +1016,16 @@ pub(crate) fn tokenize_path(path: &Path, tokens: &[(String, String)]) -> Option<
         }
         let rest = &text[prefix.len()..];
         if rest.starts_with('\\') || rest.starts_with('/') {
-            return Some(format!("{token}{rest}"));
+            let candidate = format!("{token}{rest}");
+            if best
+                .as_ref()
+                .is_none_or(|(best_len, _)| prefix.len() > *best_len)
+            {
+                best = Some((prefix.len(), candidate));
+            }
         }
     }
-    None
+    best.map(|(_, value)| value)
 }
 
 /// The MD5 a manifest carries, as lowercase hex.
@@ -902,27 +1061,44 @@ fn snapshot_root(offer_id: &str) -> PathBuf {
         .join(stamp.to_string())
 }
 
-/// Copies one file aside before it is replaced. The parent folder's name rides
-/// along so two `slot1.sav` files from different folders cannot collide.
-fn snapshot_file(root: &Path, path: &Path) -> Result<PathBuf, String> {
-    let name = path
-        .file_name()
-        .ok_or_else(|| format!("EA cloud save: no file name in {}", path.display()))?;
-    let folder = path
-        .parent()
-        .and_then(|parent| parent.file_name())
-        .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let dir = if folder.is_empty() {
-        root.to_path_buf()
+/// Copies one file aside before it is replaced, preserving its relative path
+/// beneath its token root so nested saves with identical parent folder names
+/// (`HeroA\Saves\slot1.sav` vs `HeroB\Saves\slot1.sav`) never collide.
+fn snapshot_file(root: &Path, path: &Path, tokens: &[(String, String)]) -> Result<PathBuf, String> {
+    let rel = if let Some(tokenized) = tokenize_path(path, tokens) {
+        let mut out = PathBuf::new();
+        for seg in tokenized.split(['/', '\\']) {
+            let clean = seg.trim_matches('%');
+            if clean.is_empty() || clean == "." || clean == ".." {
+                continue;
+            }
+            out.push(clean);
+        }
+        out
     } else {
-        root.join(folder)
+        let name = path
+            .file_name()
+            .ok_or_else(|| format!("EA cloud save: no file name in {}", path.display()))?;
+        let folder = path
+            .parent()
+            .and_then(|parent| parent.file_name())
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if folder.is_empty() {
+            PathBuf::from(name)
+        } else {
+            PathBuf::from(folder).join(name)
+        }
     };
+    let target = root.join(&rel);
+    let dir = target
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| root.to_path_buf());
     std::fs::create_dir_all(&dir)
         .map_err(|error| format!("EA cloud save snapshot: {error}"))?;
-    let target = dir.join(name);
     std::fs::copy(path, &target).map_err(|error| format!("EA cloud save snapshot: {error}"))?;
-    Ok(dir)
+    Ok(root.to_path_buf())
 }
 
 /// Writes next to the target and renames, so a half-written file never replaces
@@ -952,6 +1128,32 @@ async fn fetch_manifest(client: &reqwest::Client, url: &str) -> Result<Vec<Remot
         .await
         .map_err(|error| format!("EA cloud save manifest: {error}"))?;
     let status = response.status();
+    if !status.is_success() {
+        return Err(format!("EA cloud save manifest: HTTP {status}"));
+    }
+    let text = response
+        .text()
+        .await
+        .map_err(|error| format!("EA cloud save manifest: {error}"))?;
+    Ok(parse_manifest(&text))
+}
+
+/// First-time cloud uploads may receive HTTP 404 for the manifest before any
+/// save has ever been stored; treat 404 as an empty remote manifest.
+async fn fetch_manifest_for_upload(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<Vec<RemoteSave>, String> {
+    let response = client
+        .get(url)
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await
+        .map_err(|error| format!("EA cloud save manifest: {error}"))?;
+    let status = response.status();
+    if status.as_u16() == 404 {
+        return Ok(Vec::new());
+    }
     if !status.is_success() {
         return Err(format!("EA cloud save manifest: HTTP {status}"));
     }
@@ -1065,7 +1267,7 @@ fn unescape(value: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// Escapes the characters an XML text node cannot carry.
+/// Escapes the characters an XML text node or quoted attribute cannot carry.
 fn escape(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for ch in value.chars() {
@@ -1073,6 +1275,7 @@ fn escape(value: &str) -> String {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
             other => out.push(other),
         }
     }
@@ -1154,25 +1357,68 @@ pub(crate) fn parse_authorize(xml: &str) -> Vec<Target> {
 
 /// Resolves a manifest path, refusing anything outside the folders EA names.
 ///
-/// A path is only accepted when it starts with one of the offer's tokens (so a
-/// bad manifest cannot point at `C:\Windows`), it is absolute, and it walks no
-/// `..` segment.
+/// A path is only accepted when it begins with one of the offer's tokens
+/// (matched case-insensitively, immediately followed by `/` or `\`), joins only
+/// safe relative segments (no `..`, `.`, drive prefix or NUL), resolves inside
+/// an absolute token root, and does not escape that root via an existing
+/// symlink or junction.
 pub(crate) fn safe_local_path(local_name: &str, tokens: &[(String, String)]) -> Option<PathBuf> {
-    let mut resolved = local_name.to_string();
-    let mut matched = false;
+    let trimmed = local_name.trim();
+    let mut matched: Option<(&str, &str)> = None;
     for (token, value) in tokens {
-        if resolved.contains(token.as_str()) {
-            resolved = resolved.replace(token.as_str(), value);
-            matched = true;
+        if token.is_empty() {
+            continue;
+        }
+        let Some(head) = trimmed.get(..token.len()) else {
+            continue;
+        };
+        if !head.eq_ignore_ascii_case(token) {
+            continue;
+        }
+        let rest = &trimmed[token.len()..];
+        if rest.is_empty() || rest.starts_with('/') || rest.starts_with('\\') {
+            matched = Some((value.as_str(), rest));
+            break;
         }
     }
-    if !matched || resolved.contains("..") {
+    let (base_str, rest) = matched?;
+    let base = PathBuf::from(base_str);
+    if !base.is_absolute() {
         return None;
     }
-    let path = PathBuf::from(resolved);
-    if !path.is_absolute() {
-        return None;
+
+    let mut path = base.clone();
+    for segment in rest.split(['/', '\\']) {
+        if segment.is_empty() {
+            continue;
+        }
+        if segment == ".."
+            || segment == "."
+            || segment.contains('\0')
+            || segment.contains(':')
+        {
+            return None;
+        }
+        path.push(segment);
     }
+
+    // Refuse symlink/junction escapes outside the token root when the root and
+    // an existing ancestor are present on disk.
+    if let Ok(canon_base) = std::fs::canonicalize(&base) {
+        let mut cursor = Some(path.as_path());
+        while let Some(ancestor) = cursor {
+            if ancestor.exists() {
+                if let Ok(canon_ancestor) = std::fs::canonicalize(ancestor) {
+                    if !canon_ancestor.starts_with(&canon_base) {
+                        return None;
+                    }
+                }
+                break;
+            }
+            cursor = ancestor.parent();
+        }
+    }
+
     Some(path)
 }
 
@@ -1333,10 +1579,21 @@ mod tests {
         );
     }
 
+    fn sample_docs_root() -> PathBuf {
+        #[cfg(windows)]
+        {
+            PathBuf::from("C:\\Users\\Efe\\Documents")
+        }
+        #[cfg(not(windows))]
+        {
+            PathBuf::from("/home/efe/Documents")
+        }
+    }
+
     fn tokens() -> Vec<(String, String)> {
         vec![(
             "%Documents%".to_string(),
-            "C:\\Users\\Efe\\Documents".to_string(),
+            sample_docs_root().to_string_lossy().to_string(),
         )]
     }
 
@@ -1465,33 +1722,63 @@ mod tests {
 
     #[test]
     fn an_absolute_path_turns_back_into_its_token_form() {
+        let root = sample_docs_root();
         let tokens = tokens();
-        assert_eq!(
-            tokenize_path(
-                Path::new("C:\\Users\\Efe\\Documents\\Game\\save.sav"),
-                &tokens
-            )
-            .as_deref(),
-            Some("%Documents%\\Game\\save.sav")
+        let target = root.join("Game").join("save.sav");
+        let expected = format!(
+            "%Documents%{sep}Game{sep}save.sav",
+            sep = std::path::MAIN_SEPARATOR
         );
+        assert_eq!(tokenize_path(&target, &tokens).as_deref(), Some(expected.as_str()));
+        let lower_target = PathBuf::from(target.to_string_lossy().to_ascii_lowercase());
         assert_eq!(
-            tokenize_path(
-                Path::new("c:\\users\\efe\\documents\\Game\\save.sav"),
-                &tokens
-            )
-            .as_deref(),
-            Some("%Documents%\\Game\\save.sav")
+            tokenize_path(&lower_target, &tokens).as_deref(),
+            Some(expected.to_ascii_lowercase().replace("%documents%", "%Documents%").as_str())
         );
         // A path outside the token roots has no manifest form.
         assert_eq!(tokenize_path(Path::new("D:\\Saves\\save.sav"), &tokens), None);
     }
 
     #[test]
+    fn tokenize_path_prefers_specific_appdata_over_userprofile() {
+        let tokens = vec![
+            ("%USERPROFILE%".to_string(), r"C:\Users\Efe".to_string()),
+            (
+                "%LOCALAPPDATA%".to_string(),
+                r"C:\Users\Efe\AppData\Local".to_string(),
+            ),
+        ];
+        assert_eq!(
+            tokenize_path(
+                Path::new(r"C:\Users\Efe\AppData\Local\Game\slot1.sav"),
+                &tokens
+            )
+            .as_deref(),
+            Some(r"%LOCALAPPDATA%\Game\slot1.sav")
+        );
+    }
+
+    #[test]
     fn a_manifest_path_outside_the_save_folders_is_refused() {
-        // The offer's own token is the only way in.
+        let root = sample_docs_root();
+        // The offer's own token is the only way in (case-insensitive).
         assert_eq!(
             safe_local_path("%Documents%\\Game\\save.sav", &tokens()),
-            Some(PathBuf::from("C:\\Users\\Efe\\Documents\\Game\\save.sav"))
+            Some(root.join("Game").join("save.sav"))
+        );
+        assert_eq!(
+            safe_local_path("%documents%/Game/save..1.sav", &tokens()),
+            Some(root.join("Game").join("save..1.sav"))
+        );
+        // Prefix-adjacent sibling folder must be refused.
+        assert_eq!(
+            safe_local_path("%Documents%Evil\\foo.sav", &tokens()),
+            None
+        );
+        // Embedded token in the middle of a path must be refused.
+        assert_eq!(
+            safe_local_path("/etc/cron.d/%Documents%/evil", &tokens()),
+            None
         );
         // No token at all: an absolute path outside the save roots.
         assert_eq!(safe_local_path("C:\\Windows\\System32\\evil.dll", &tokens()), None);
@@ -1502,5 +1789,78 @@ mod tests {
         );
         // A relative path never resolves.
         assert_eq!(safe_local_path("Game\\save.sav", &tokens()), None);
+    }
+
+    #[test]
+    fn cloud_criteria_includes_directories_and_excludes_patterns() {
+        let xml = r#"<saveFileCriteria>
+            <include>%Documents%\Game\Saves</include>
+            <exclude>%Documents%\Game\Saves\*.tmp</exclude>
+        </saveFileCriteria>"#;
+        let includes: Vec<PathBuf> = parse_cloud_config(xml)
+            .into_iter()
+            .filter_map(|p| safe_local_path(&p, &tokens()))
+            .collect();
+        let excludes: Vec<PathBuf> = parse_cloud_excludes(xml)
+            .into_iter()
+            .filter_map(|p| safe_local_path(&p, &tokens()))
+            .collect();
+        let root = sample_docs_root();
+        assert!(allowed_by_criteria(
+            &root.join("Game").join("Saves").join("slot1.sav"),
+            &includes,
+            &excludes
+        ));
+        assert!(!allowed_by_criteria(
+            &root.join("Game").join("Saves").join("cache.tmp"),
+            &includes,
+            &excludes
+        ));
+        assert!(!allowed_by_criteria(
+            &root.join("Other").join("evil.exe"),
+            &includes,
+            &excludes
+        ));
+    }
+
+    #[test]
+    fn downloaded_integrity_and_xml_quote_escaping_are_enforced() {
+        let data = b"save-bytes";
+        let good = remote(data.len() as u64, &md5_hex(data));
+        assert!(downloaded_matches_manifest(&good, data));
+        assert!(!downloaded_matches_manifest(&good, b"truncated"));
+        assert!(!downloaded_matches_manifest(&remote(data.len() as u64, "deadbeef"), data));
+        assert_eq!(escape(r#"a"b<c>&d"#), "a&quot;b&lt;c&gt;&amp;d");
+    }
+
+    #[test]
+    fn nested_snapshots_with_same_parent_folder_do_not_collide() {
+        let tmp = std::env::temp_dir().join(format!(
+            "efxlve_ea_snap_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let docs = tmp.join("Documents");
+        let a = docs.join("HeroA").join("Saves").join("slot1.sav");
+        let b = docs.join("HeroB").join("Saves").join("slot1.sav");
+        std::fs::create_dir_all(a.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(b.parent().unwrap()).unwrap();
+        std::fs::write(&a, b"hero-a").unwrap();
+        std::fs::write(&b, b"hero-b").unwrap();
+
+        let snap = tmp.join("snap");
+        let toks = vec![("%Documents%".to_string(), docs.to_string_lossy().to_string())];
+        snapshot_file(&snap, &a, &toks).unwrap();
+        snapshot_file(&snap, &b, &toks).unwrap();
+
+        assert_eq!(
+            std::fs::read(snap.join("Documents").join("HeroA").join("Saves").join("slot1.sav")).unwrap(),
+            b"hero-a"
+        );
+        assert_eq!(
+            std::fs::read(snap.join("Documents").join("HeroB").join("Saves").join("slot1.sav")).unwrap(),
+            b"hero-b"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

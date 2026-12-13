@@ -856,7 +856,14 @@ pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> 
             continue;
         };
         let slug = if product_slug.is_empty() { offer.slug.clone() } else { product_slug };
-        let dedupe = if slug.is_empty() { format!("id:{id}") } else { format!("slug:{slug}") };
+        // Add-ons often share their base game's slug: deduplicating DLCs by
+        // slug would either drop the base game (when the DLC sorts first) or
+        // drop every DLC that shares the base game's slug.
+        let dedupe = if dlc || slug.is_empty() {
+            format!("id:{id}")
+        } else {
+            format!("slug:{slug}")
+        };
         if !seen.insert(dedupe) {
             continue;
         }
@@ -881,7 +888,9 @@ pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> 
 
 /// The cached owned entry behind a game slug (playtime works in slugs).
 pub(crate) fn owned_for_slug(slug: &str) -> Option<OwnedGame> {
-    cached_owned().into_iter().find(|game| game.slug == slug)
+    cached_owned()
+        .into_iter()
+        .find(|game| !game.dlc && game.slug == slug)
 }
 
 /// The Origin offer id for a content id, from the cached owned catalog.
@@ -936,7 +945,7 @@ pub(crate) async fn fetch_playtimes(access: &str) -> Result<Vec<(String, u64)>, 
     }
     let mut slugs: Vec<String> = cached_owned()
         .into_iter()
-        .filter(|game| !game.slug.is_empty())
+        .filter(|game| !game.dlc && !game.slug.is_empty())
         .map(|game| game.slug)
         .collect();
     slugs.sort();

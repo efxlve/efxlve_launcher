@@ -328,6 +328,7 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
       if (!id || !dlc) return true;
       // The command resolves the add-on to its base game's folder and returns
       // before the download starts; the progress events carry the add-on id.
+      if (S.eaContentInstalling.has(dlc)) return true;
       S.eaContentInstalling.add(dlc);
       updateEaDlcBoxInPlace(id);
       void eaContentInstall(dlc, null, eaLocale(currentLanguage()))
@@ -347,6 +348,11 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
 
     case "ea-cloud-upload": {
       if (!id) return true;
+      if (S.eaCloudUploading || S.eaCloudRestoring) return true;
+      if (S.runningGames.has(id)) {
+        toast(i18nT("cloud.closeGameFirst"), "err");
+        return true;
+      }
       void (async () => {
         const confirmed = await askConfirm({
           title: i18nT("ea.cloudUpload"),
@@ -377,6 +383,11 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
 
     case "ea-cloud-restore": {
       if (!id) return true;
+      if (S.eaCloudUploading || S.eaCloudRestoring) return true;
+      if (S.runningGames.has(id)) {
+        toast(i18nT("cloud.closeGameFirst"), "err");
+        return true;
+      }
       void (async () => {
         const confirmed = await askConfirm({
           title: i18nT("ea.cloudRestore"),

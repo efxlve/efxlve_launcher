@@ -1828,7 +1828,10 @@ pub async fn ea_content_install(
 pub fn ea_content_cancel(id: String) {
     if let Ok((game, owned, _)) = ea_content_target(&id, None) {
         ea_content::cancel_job(&owned.id);
-        ea_elevated::cancel(&game.id);
+        ea_elevated::cancel(&owned.id);
+        if game.id != owned.id {
+            ea_elevated::cancel(&game.id);
+        }
         return;
     }
     ea_content::cancel_job(&id);
@@ -1975,6 +1978,20 @@ pub fn companion_set_close_after_play(store: String, enabled: bool) -> Result<()
     }
     Ok(())
 }
+/// Resolves a library game id (slug for locally installed EA games, content id,
+/// or Origin offer id) to the linked account's Origin offer id.
+fn resolve_ea_offer_id(id: &str) -> String {
+    if let Some(offer) = discover("ea")
+        .iter()
+        .find(|game| game.id == id)
+        .and_then(ea_owned_row)
+        .map(|row| row.id)
+    {
+        return offer;
+    }
+    ea_login::offer_for_content(id).unwrap_or_else(|| id.to_string())
+}
+
 /// Lists the account's remote cloud saves for one EA game. Read only: the lock
 /// is taken, the manifest is read and the lock is handed straight back.
 #[tauri::command]
@@ -1982,7 +1999,7 @@ pub async fn ea_cloud_status(id: String) -> Result<ea_cloud::CloudStatus, String
     if id.is_empty() {
         return Err("Unknown game".into());
     }
-    let offer = ea_login::offer_for_content(&id).unwrap_or(id);
+    let offer = resolve_ea_offer_id(&id);
     ea_cloud::status(&offer).await
 }
 
@@ -1993,7 +2010,7 @@ pub async fn ea_cloud_restore(id: String) -> Result<ea_cloud::RestoreReport, Str
     if id.is_empty() {
         return Err("Unknown game".into());
     }
-    let offer = ea_login::offer_for_content(&id).unwrap_or(id);
+    let offer = resolve_ea_offer_id(&id);
     ea_cloud::restore(&offer).await
 }
 
@@ -2003,7 +2020,7 @@ pub async fn ea_cloud_upload(id: String) -> Result<ea_cloud::UploadReport, Strin
     if id.is_empty() {
         return Err("Unknown game".into());
     }
-    let offer = ea_login::offer_for_content(&id).unwrap_or(id);
+    let offer = resolve_ea_offer_id(&id);
     ea_cloud::upload(&offer).await
 }
 

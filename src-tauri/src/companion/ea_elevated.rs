@@ -243,6 +243,9 @@ pub(crate) fn run_worker(job_id: &str, game_id: &str, locale: &str) -> i32 {
         Ok(report) => {
             state.phase = "done".into();
             state.done = true;
+            state.files = report.download.files;
+            state.bytes = report.download.bytes;
+            state.skipped = report.download.skipped;
             state.version = report.version;
             state.build_id = report.build_id;
             state.mode = report.mode.as_str().to_string();
@@ -431,13 +434,40 @@ pub(crate) fn run_elevated(program: &std::path::Path, args: &[String]) -> Result
     }
 }
 
-#[cfg(windows)]
+/// Standard Windows MSVCRT command-line argument quoting. Consecutive
+/// backslashes immediately before `"` or the closing `"` must be doubled so
+/// `CommandLineToArgvW` never treats a trailing path separator as an escaped
+/// quote.
+#[cfg(any(windows, test))]
 fn quote_arg(arg: &str) -> String {
-    if arg.is_empty() || arg.chars().any(|ch| ch.is_whitespace() || ch == '"') {
-        format!("\"{}\"", arg.replace('"', "\\\""))
-    } else {
-        arg.to_string()
+    if !arg.is_empty() && !arg.chars().any(|ch| ch.is_whitespace() || ch == '"') {
+        return arg.to_string();
     }
+    let mut out = String::with_capacity(arg.len() + 2);
+    out.push('"');
+    let mut backslashes = 0usize;
+    for ch in arg.chars() {
+        if ch == '\\' {
+            backslashes += 1;
+        } else if ch == '"' {
+            for _ in 0..backslashes * 2 + 1 {
+                out.push('\\');
+            }
+            backslashes = 0;
+            out.push('"');
+        } else {
+            for _ in 0..backslashes {
+                out.push('\\');
+            }
+            backslashes = 0;
+            out.push(ch);
+        }
+    }
+    for _ in 0..backslashes * 2 {
+        out.push('\\');
+    }
+    out.push('"');
+    out
 }
 
 #[cfg(windows)]
@@ -446,9 +476,19 @@ fn launch_worker(
     game_id: &str,
     locale: &str,
 ) -> Result<std::sync::mpsc::Receiver<i32>, String> {
+    if !job_id_ok(job_id) || !clean_game_id(game_id) {
+        return Err("EA elevation: invalid worker arguments".into());
+    }
+    let safe_locale = if clean_locale(locale) { locale } else { "en_US" };
     let exe = std::env::current_exe().map_err(|error| format!("EA elevation: {error}"))?;
     let limit = crate::download_limit::rate_mbps();
-    let params = format!("--ea-content-worker {job_id} \"{game_id}\" \"{locale}\" {limit:.3}");
+    let params = format!(
+        "--ea-content-worker {} {} {} {:.3}",
+        quote_arg(job_id),
+        quote_arg(game_id),
+        quote_arg(safe_locale),
+        limit
+    );
     shell_process(&exe, &params, "runas")
 }
 
@@ -617,6 +657,23 @@ mod tests {
         let mut no_offer = finished;
         no_offer.offer_id.clear();
         assert!(completed_record(&no_offer, "en_US").is_none());
+    }
+
+    #[test]
+    fn quote_arg_escapes_trailing_backslashes_and_inner_quotes() {
+        assert_eq!(quote_arg("en_US"), "en_US");
+        assert_eq!(
+            quote_arg(r"C:\Program Files\EA Games\Dead Space 2\"),
+            r#""C:\Program Files\EA Games\Dead Space 2\\""#
+        );
+        assert_eq!(
+            quote_arg(r#"foo \"bar""#),
+            r#""foo \\\"bar\"""#
+        );
+        assert!(clean_locale("tr_TR"));
+        assert!(!clean_locale("en_US\" --bad"));
+        assert!(clean_game_id("OFB-EAST:55619"));
+        assert!(!clean_game_id("bad\"id"));
     }
 
     #[test]
