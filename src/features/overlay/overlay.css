@@ -954,7 +954,7 @@ body.ov-ghost .ov-widget.is-pinned :is(button, input, select, textarea, a, label
 
 /* The pinned music HUD keeps the cover, title and timeline; the source picker,
    library and volume/open row are interaction-only and go away. */
-body.ov-ghost .ov-widget[data-widget-id="music"] :is(.ov-sp-source-bar, .ov-sp-library, .ov-sp-extras, .ov-pip-strip) {
+body.ov-ghost .ov-widget[data-widget-id="music"] :is(.ov-sp-source-wrap, .ov-sp-source-bar, .ov-media-quick-wrap, .ov-sp-library, .ov-sp-extras, .ov-pip-strip) {
   display: none !important;
 }
 
@@ -3403,6 +3403,7 @@ button.ov-ach-item:hover { background: var(--surface-3); }
    section tabs so the results keep the height. Audio continues; closing search
    brings the player and the sections straight back. */
 #ov-widget-music.ov-yt-searching .ov-sp-player,
+#ov-widget-music.ov-yt-searching .ov-sp-source-wrap,
 #ov-widget-music.ov-yt-searching .ov-sp-source-bar,
 #ov-widget-music.ov-yt-searching .ov-yt-library .ov-sp-tabs {
   display: none;
@@ -3552,10 +3553,196 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #1ed760;
-  box-shadow: 0 0 5px rgba(30, 215, 96, 0.8);
+  background: var(--ok);
   margin-left: 1px;
   flex-shrink: 0;
+}
+
+/* Smart Source Picker & Quick-Launch Media Grid */
+.ov-sp-source-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ov-sp-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.ov-sp-picker-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+}
+
+.ov-sp-picker-btn.active {
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.ov-sp-picker-btn.active svg {
+  transform: rotate(180deg);
+}
+
+.ov-source-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  animation: ov-pop-in 140ms ease-out;
+}
+
+.ov-source-picker-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-bottom: 5px;
+}
+
+.ov-source-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ov-source-picker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.ov-source-picker-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-source-picker-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+}
+
+.ov-source-picker-item.active {
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.ov-source-picker-item.playing {
+  border-color: rgba(47, 179, 109, 0.36);
+}
+
+.ov-media-quick-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.ov-media-quick-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ov-media-quick-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ov-media-quick-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.ov-media-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ov-media-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+}
+
+.ov-media-quick-tile:hover {
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.ov-media-quick-tile:active {
+  transform: scale(0.98);
+}
+
+.ov-media-quick-ic {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.ov-media-quick-tile:hover .ov-media-quick-ic {
+  color: var(--accent);
+}
+
+.ov-media-quick-name {
+  font-size: 11px;
+  font-weight: 500;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ov-sp-tabs {

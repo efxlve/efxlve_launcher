@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "クイック操作",
   "overlay.gameTools": "ゲームツール",
   "overlay.crosshairShort": "照準",
-  "overlay.launcherShort": "ランチャー"
+  "overlay.launcherShort": "ランチャー",
+  "overlay.allSources": "すべてのソース",
+  "overlay.quickMediaHint": "アプリを選んで開くか、このPCで再生を開始してください。"
 }

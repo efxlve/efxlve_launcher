@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "快捷操作",
   "overlay.gameTools": "游戏工具",
   "overlay.crosshairShort": "准星",
-  "overlay.launcherShort": "启动器"
+  "overlay.launcherShort": "启动器",
+  "overlay.allSources": "所有来源",
+  "overlay.quickMediaHint": "选择一个应用打开，或在此电脑上开始播放。"
 }

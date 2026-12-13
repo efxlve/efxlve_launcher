@@ -286,4 +286,34 @@ describe("overlay web app media", () => {
     expect(card.querySelector<HTMLButtonElement>('[data-ov="media-prev"]')?.disabled).toBe(false);
     expect(card.querySelector<HTMLButtonElement>('[data-ov="media-next"]')?.disabled).toBe(false);
   });
+
+  it("renders a single idle surface for Disney+ without duplicating Nothing playing", async () => {
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "web_app_media_snapshot") return [];
+      if (command === "spotify_playback_status") return { running: false, paired: false };
+      return null;
+    });
+    await refreshMedia();
+    setOverlaySourceChoice("disneyplus");
+    await refreshMedia();
+    renderMusicTab();
+    const view = document.getElementById("ov-music-view")!;
+    expect(view.querySelector(".ov-sp-idle")).toBeNull();
+    expect(view.querySelectorAll('[data-ov="sp-open"]').length).toBe(1);
+    expect(view.textContent).toContain(t("apps.disneyPlus"));
+  });
+
+  it("shows the quick-launch media grid when Auto is idle", async () => {
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "web_app_media_snapshot") return [];
+      if (command === "spotify_playback_status") return { running: false, paired: false };
+      return null;
+    });
+    await refreshMedia();
+    renderMusicTab();
+    const view = document.getElementById("ov-music-view")!;
+    expect(view.querySelector(".ov-media-quick-grid")).not.toBeNull();
+    expect(view.querySelectorAll(".ov-media-quick-tile").length).toBeGreaterThanOrEqual(4);
+    expect(view.querySelector('[data-ov="ov-source-picker-toggle"]')).not.toBeNull();
+  });
 });

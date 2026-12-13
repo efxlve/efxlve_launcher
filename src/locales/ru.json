@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "Быстрые действия",
   "overlay.gameTools": "Инструменты игры",
   "overlay.crosshairShort": "Прицел",
-  "overlay.launcherShort": "Лаунчер"
+  "overlay.launcherShort": "Лаунчер",
+  "overlay.allSources": "Все источники",
+  "overlay.quickMediaHint": "Выберите приложение или начните воспроизведение на этом ПК."
 }

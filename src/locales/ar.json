@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "إجراءات سريعة",
   "overlay.gameTools": "أدوات اللعبة",
   "overlay.crosshairShort": "التصويب",
-  "overlay.launcherShort": "المشغّل"
+  "overlay.launcherShort": "المشغّل",
+  "overlay.allSources": "جميع المصادر",
+  "overlay.quickMediaHint": "اختر تطبيقًا لفتحه أو ابدأ التشغيل في أي مكان على هذا الكمبيوتر."
 }

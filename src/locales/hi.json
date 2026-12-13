@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "त्वरित क्रियाएं",
   "overlay.gameTools": "गेम टूल",
   "overlay.crosshairShort": "क्रॉसहेयर",
-  "overlay.launcherShort": "लॉन्चर"
+  "overlay.launcherShort": "लॉन्चर",
+  "overlay.allSources": "सभी स्रोत",
+  "overlay.quickMediaHint": "खोलने के लिए कोई ऐप चुनें या इस पीसी पर कहीं भी प्लेबैक शुरू करें।"
 }

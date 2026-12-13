@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "Actions rapides",
   "overlay.gameTools": "Outils du jeu",
   "overlay.crosshairShort": "Viseur",
-  "overlay.launcherShort": "Lanceur"
+  "overlay.launcherShort": "Lanceur",
+  "overlay.allSources": "Toutes les sources",
+  "overlay.quickMediaHint": "Choisissez une application ou lancez la lecture sur ce PC."
 }

@@ -225,6 +225,18 @@ let autoPauseAt = 0;
 /** Which source/engine was audible on the previous poll. */
 let liveBefore = new Set<string>();
 let spotifyMiniView: "player" | "library" = "player";
+let sourcePickerOpen = false;
+
+export function toggleOverlaySourcePicker(): void {
+  sourcePickerOpen = !sourcePickerOpen;
+  if (musicOpen()) renderMusicTab();
+}
+
+export function closeOverlaySourcePicker(): void {
+  if (!sourcePickerOpen) return;
+  sourcePickerOpen = false;
+  if (musicOpen()) renderMusicTab();
+}
 let lastSpotifyStartAttempt = 0;
 let lastSpotifyVolume = 80;
 
@@ -566,6 +578,7 @@ function pickOverlayMedia(all: OverlayMediaModel[]): OverlayMediaModel | null {
 export function setOverlaySourceChoice(choice: "auto" | OverlaySource): void {
   if (choice !== "auto" && !sourceAvailable(choice)) return;
   overlaySourceChoice = choice;
+  sourcePickerOpen = false;
   if (choice !== "auto" && overlayNow && overlayNow.source !== choice) {
     overlayNow = null;
   }
@@ -847,6 +860,7 @@ export function renderMusicTab(): void {
   const media = getOverlayMedia();
   const sourceBar = sourceTabsHtml();
   const external = externalMedia(media);
+  const idle = !media.active && !external;
   const card = external ? systemPlayerHtml(external) : unifiedPlayerHtml(media);
   const syncWidget = () => {
     const widget = document.getElementById("ov-widget-music");
@@ -861,20 +875,33 @@ export function renderMusicTab(): void {
     wireSourceBarScroll();
   };
 
+  // Auto + nothing playing anywhere: show one purposeful Quick Launch grid
+  // instead of stacking an empty player card above an empty library card.
+  if (idle && overlaySourceChoice === "auto") {
+    el.innerHTML = `
+      ${sourceBar}
+      ${quickLaunchMediaHtml()}
+      ${pipControlStripHtml()}`;
+    syncWidget();
+    return;
+  }
+
   const spotifyPageNoLibrary =
     media.source === "spotify" && media.engine === "page" && !spotifyPaired;
   if (spotifyPageNoLibrary) {
     el.innerHTML = `
       ${sourceBar}
-      ${card}
+      ${idle ? pipControlStripHtml() : card}
       ${overlayLibraryHintHtml(media)}`;
     syncWidget();
     return;
   }
   if (isAnyWebAppId(media.source)) {
+    // When an embedded web app is idle, render ONLY its dedicated launch/channel
+    // surface instead of duplicating "Nothing playing" right above it.
     el.innerHTML = `
       ${sourceBar}
-      ${card}
+      ${idle ? pipControlStripHtml() : card}
       ${webAppPaneHtml(media.source, media.url)}`;
     syncWidget();
     void ensureWebAppBrowse(media.source);
@@ -900,6 +927,43 @@ export function renderMusicTab(): void {
   renderTrackList();
   void ensurePlaylists();
   syncWidget();
+}
+
+function sourceGroupOf(source: OverlaySource): "music" | "media" | "streaming" | "custom" {
+  if (
+    source === "spotify" ||
+    source === "ytmusic" ||
+    source === "applemusic" ||
+    source === "soundcloud" ||
+    source === "tidal" ||
+    source === "deezer"
+  ) {
+    return "music";
+  }
+  if (source === "twitch" || source === "kick") return "streaming";
+  if (isCustomWebAppId(source)) return "custom";
+  return "media";
+}
+
+function quickLaunchMediaHtml(): string {
+  const sources = overlaySources();
+  const tiles = sources
+    .map((src) => {
+      const label = sourceLabel(src);
+      const ic = sourceIcon(src);
+      return `<button type="button" class="ov-media-quick-tile" data-ov="ov-source" data-source="${esc(src)}" title="${esc(label)}">
+        <span class="ov-media-quick-ic">${icon(ic, 18)}</span>
+        <span class="ov-media-quick-name">${esc(label)}</span>
+      </button>`;
+    })
+    .join("");
+  return `<div class="ov-media-quick-wrap">
+    <div class="ov-media-quick-head">
+      <div class="ov-media-quick-title">${esc(t("overlay.noMedia"))}</div>
+      <div class="ov-media-quick-sub">${esc(t("overlay.quickMediaHint"))}</div>
+    </div>
+    <div class="ov-media-quick-grid">${tiles}</div>
+  </div>`;
 }
 
 function overlayLibraryHintHtml(media: OverlayMediaModel): string {
@@ -936,6 +1000,27 @@ function sourceTabsHtml(): string {
   const sources = overlaySources();
   if (sources.length < 2) return "";
   const active = overlaySourceChoice;
+
+  // Keep the top strip concise and scannable: always show Auto, every playing
+  // source, the selected source, and fill remaining quick slots from pinned/top
+  // sources. Every enabled source is one click away in the grouped picker.
+  const quick: OverlaySource[] = [];
+  const addQuick = (s: OverlaySource) => {
+    if (!quick.includes(s) && sources.includes(s)) quick.push(s);
+  };
+  for (const s of sources) {
+    if (sourcePlaying(s)) addQuick(s);
+  }
+  if (active !== "auto") addQuick(active);
+  for (const s of sources) {
+    if (quick.length >= 4) break;
+    if (isAppPinned(s as never)) addQuick(s);
+  }
+  for (const s of sources) {
+    if (quick.length >= 4) break;
+    addQuick(s);
+  }
+
   const pill = (
     value: "auto" | OverlaySource,
     label: string,
@@ -944,14 +1029,49 @@ function sourceTabsHtml(): string {
     const playing = value !== "auto" && sourcePlaying(value);
     return `<button class="ov-sp-tab-btn${active === value ? " active" : ""}${playing ? " playing" : ""}" data-ov="ov-source" data-source="${esc(value)}" type="button">${icon(iconName, 12)} <span>${esc(label)}</span></button>`;
   };
+
+  const showPickerBtn = sources.length > quick.length;
+  let pickerHtml = "";
+  if (sourcePickerOpen && showPickerBtn) {
+    const groups: { key: "music" | "media" | "streaming" | "custom"; label: string }[] = [
+      { key: "music", label: t("apps.groupMusic") },
+      { key: "media", label: t("apps.groupMedia") },
+      { key: "streaming", label: t("apps.groupStreaming") },
+      { key: "custom", label: t("apps.groupCustom") },
+    ];
+    const sections = groups
+      .map((g) => {
+        const items = sources.filter((s) => sourceGroupOf(s) === g.key);
+        if (!items.length) return "";
+        return `<div class="ov-source-picker-group">
+          <div class="ov-source-picker-label">${esc(g.label)}</div>
+          <div class="ov-source-picker-grid">
+            ${items
+              .map((s) => {
+                const playing = sourcePlaying(s);
+                return `<button type="button" class="ov-source-picker-item${active === s ? " active" : ""}${playing ? " playing" : ""}" data-ov="ov-source" data-source="${esc(s)}">
+                  ${icon(sourceIcon(s), 13)}
+                  <span>${esc(sourceLabel(s))}</span>
+                </button>`;
+              })
+              .join("")}
+          </div>
+        </div>`;
+      })
+      .join("");
+    pickerHtml = `<div class="ov-source-picker" id="ov-source-picker">${sections}</div>`;
+  }
+
   return `
-    <div class="ov-sp-tabs-bar ov-sp-source-bar">
-      <button type="button" class="ov-sp-scroll-btn" data-ov="ov-source-scroll-left" aria-label="${esc(t("music.previous"))}" hidden>${icon("chevron-left", 12)}</button>
-      <div class="ov-sp-tabs" id="ov-source-tabs">
-        ${pill("auto", t("overlay.sourceAuto"), "refresh")}
-        ${sources.map((source) => pill(source, sourceLabel(source), sourceIcon(source))).join("")}
+    <div class="ov-sp-source-wrap">
+      <div class="ov-sp-tabs-bar ov-sp-source-bar">
+        <div class="ov-sp-tabs" id="ov-source-tabs">
+          ${pill("auto", t("overlay.sourceAuto"), "refresh")}
+          ${quick.map((source) => pill(source, sourceLabel(source), sourceIcon(source))).join("")}
+        </div>
+        ${showPickerBtn ? `<button type="button" class="ov-sp-picker-btn${sourcePickerOpen ? " active" : ""}" data-ov="ov-source-picker-toggle" title="${esc(t("overlay.allSources"))}" aria-expanded="${sourcePickerOpen ? "true" : "false"}">${icon("chevron-down", 12)} <span>+${sources.length - quick.length}</span></button>` : ""}
       </div>
-      <button type="button" class="ov-sp-scroll-btn" data-ov="ov-source-scroll-right" aria-label="${esc(t("music.next"))}" hidden>${icon("chevron-right", 12)}</button>
+      ${pickerHtml}
     </div>`;
 }
 

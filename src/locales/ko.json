@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "빠른 작업",
   "overlay.gameTools": "게임 도구",
   "overlay.crosshairShort": "조준점",
-  "overlay.launcherShort": "런처"
+  "overlay.launcherShort": "런처",
+  "overlay.allSources": "모든 소스",
+  "overlay.quickMediaHint": "열 앱을 선택하거나 이 PC에서 재생을 시작하세요."
 }

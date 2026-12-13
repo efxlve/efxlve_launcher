@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "Quick actions",
   "overlay.gameTools": "Game tools",
   "overlay.crosshairShort": "Aim",
-  "overlay.launcherShort": "Launcher"
+  "overlay.launcherShort": "Launcher",
+  "overlay.allSources": "All sources",
+  "overlay.quickMediaHint": "Pick an app to open or start playback anywhere on this PC."
 }

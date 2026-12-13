@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "Schnellaktionen",
   "overlay.gameTools": "Spiel-Tools",
   "overlay.crosshairShort": "Fadenkreuz",
-  "overlay.launcherShort": "Launcher"
+  "overlay.launcherShort": "Launcher",
+  "overlay.allSources": "Alle Quellen",
+  "overlay.quickMediaHint": "Wähle eine App aus oder starte die Wiedergabe irgendwo auf diesem PC."
 }

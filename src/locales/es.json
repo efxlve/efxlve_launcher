@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "Acciones rápidas",
   "overlay.gameTools": "Herramientas del juego",
   "overlay.crosshairShort": "Mira",
-  "overlay.launcherShort": "Launcher"
+  "overlay.launcherShort": "Launcher",
+  "overlay.allSources": "Todas las fuentes",
+  "overlay.quickMediaHint": "Elige una app para abrirla o inicia la reproducción en este PC."
 }

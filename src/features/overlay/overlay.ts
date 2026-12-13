@@ -154,6 +154,7 @@ import {
   skipSystemMedia,
   submitWebAppChannel,
   toggleOverlayMediaMute,
+  toggleOverlaySourcePicker,
   toggleSpotifyMiniView,
   toggleOverlayMedia,
   toggleSpotifySearch,
@@ -1262,6 +1263,8 @@ function wireEvents(): void {
       scrollOverlaySourceBar(-1);
     } else if (action === "ov-source-scroll-right") {
       scrollOverlaySourceBar(1);
+    } else if (action === "ov-source-picker-toggle") {
+      toggleOverlaySourcePicker();
     } else if (action === "yt-section") {
       const section = target.closest<HTMLElement>("[data-ov]")?.dataset.section;
       if (section) selectYtSection(section);

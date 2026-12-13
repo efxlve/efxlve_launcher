@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "Hızlı eylemler",
   "overlay.gameTools": "Oyun araçları",
   "overlay.crosshairShort": "Nişangah",
-  "overlay.launcherShort": "Başlatıcı"
+  "overlay.launcherShort": "Başlatıcı",
+  "overlay.allSources": "Tüm kaynaklar",
+  "overlay.quickMediaHint": "Açmak için bir uygulama seçin veya bu bilgisayarda oynatmayı başlatın."
 }

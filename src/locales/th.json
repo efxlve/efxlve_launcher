@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "คำสั่งด่วน",
   "overlay.gameTools": "เครื่องมือเกม",
   "overlay.crosshairShort": "เป้าเล็ง",
-  "overlay.launcherShort": "ลอนเชอร์"
+  "overlay.launcherShort": "ลอนเชอร์",
+  "overlay.allSources": "แหล่งสื่อทั้งหมด",
+  "overlay.quickMediaHint": "เลือกแอปที่ต้องการเปิด หรือเริ่มเล่นสื่อบนพีซีเครื่องนี้"
 }

@@ -364,14 +364,14 @@ export function webAppPaneHtml(service: AnyWebAppId, currentUrl = ""): string {
     const canPip = isPipCapableApp(service);
     return `<div class="ov-sp-library ov-webapp-pane">
       <div class="ov-empty-block">
-        <div class="ov-empty-icon">${icon(iconName, 28)}</div>
+        <div class="ov-empty-icon">${icon(iconName, 26)}</div>
         <div class="ov-empty-title">${esc(label)}</div>
         <div class="ov-empty-desc">${esc(t("overlay.webAppHint"))}</div>
         <div class="ov-webapp-pane-actions">
-          ${canPip && pipTarget ? `<button type="button" class="btn primary small" data-ov="webapp-open-pip" data-service="${esc(service)}" data-url="${esc(pipTarget)}">${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span></button>` : ""}
-          <button type="button" class="btn ${canPip && pipTarget ? "ghost" : "primary"} small" data-ov="sp-open">
+          <button type="button" class="btn primary small" data-ov="sp-open">
             ${icon("external", 13)} <span>${esc(t("overlay.openPlayer"))}</span>
           </button>
+          ${canPip && pipTarget ? `<button type="button" class="btn ghost small" data-ov="webapp-open-pip" data-service="${esc(service)}" data-url="${esc(pipTarget)}">${icon("monitor", 13)} <span>${esc(t("music.pip"))}</span></button>` : ""}
         </div>
       </div>
     </div>`;

@@ -5022,5 +5022,7 @@
   "overlay.quickActions": "Azioni rapide",
   "overlay.gameTools": "Strumenti di gioco",
   "overlay.crosshairShort": "Mirino",
-  "overlay.launcherShort": "Launcher"
+  "overlay.launcherShort": "Launcher",
+  "overlay.allSources": "Tutte le sorgenti",
+  "overlay.quickMediaHint": "Scegli un'app da aprire o avvia la riproduzione su questo PC."
 }
