@@ -233,7 +233,7 @@ pub(crate) fn environment(
 /// is detached: it outlives this call on Windows.
 pub(crate) async fn launch(game: &FoundGame) -> Result<u32, String> {
     match plan(&game.install_path, &game.store_id) {
-        Ok(plan) => launch_plan(plan).await,
+        Ok(plan) => launch_plan(plan, &game.name, &game.install_path).await,
         Err(PlanError::OldDrm) => {
             // Pre-DiP titles carry their executable in EA's legacy catalog
             // (`executePathOverride`), not in the local DiP manifest.
@@ -241,7 +241,7 @@ pub(crate) async fn launch(game: &FoundGame) -> Result<u32, String> {
                 return Err(PlanError::OldDrm.to_string());
             };
             let plan = legacy_plan(&game.install_path, &game.store_id, &execute, &parameters)?;
-            launch_plan(plan).await
+            launch_plan(plan, &game.name, &game.install_path).await
         }
         Err(error) => Err(error.to_string()),
     }
@@ -251,7 +251,7 @@ pub(crate) async fn launch(game: &FoundGame) -> Result<u32, String> {
 /// already resolved the game without a `FoundGame`.
 pub(crate) async fn launch_path(install_path: &str, store_id: &str) -> Result<u32, String> {
     let plan = plan(install_path, store_id).map_err(|err| err.to_string())?;
-    launch_plan(plan).await
+    launch_plan(plan, "", install_path).await
 }
 
 /// Builds a launch plan from the legacy catalog's execute path and arguments.
@@ -359,7 +359,7 @@ fn install_locale(content_id: &str) -> String {
         .unwrap_or_default()
 }
 
-async fn launch_plan(plan: LaunchPlan) -> Result<u32, String> {
+async fn launch_plan(plan: LaunchPlan, name: &str, install_root: &str) -> Result<u32, String> {
     // EAAC/Javelin verifies the EA client service; stopping it for a direct
     // launch is an invalid configuration and the game refuses to start. Those
     // titles keep the normal EA app handoff.
@@ -412,8 +412,14 @@ async fn launch_plan(plan: LaunchPlan) -> Result<u32, String> {
         identity.name.clone()
     };
     let locale = install_locale(&plan.content_id);
+    let facts = super::ea_lsx::LaunchFacts {
+        locale: locale.clone(),
+        name: name.to_string(),
+        version: super::ea_install::installed_version(Path::new(install_root))
+            .unwrap_or_default(),
+    };
     let env = environment(&access, &launch_token, &player, &locale, &plan, &identity);
-    let lease = super::ea_lsx::ensure_started(3216, &access, identity, &locale)?;
+    let lease = super::ea_lsx::ensure_started(3216, &access, identity, facts)?;
 
     // The game asks the EA background service first; with it stopped it uses
     // the LSX port we just opened. The service is put back when the game exits.
