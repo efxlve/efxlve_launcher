@@ -782,17 +782,16 @@ export function renderInstallDialog(): void {
               : ""}
           </div>`}
         </div>
-        <div class="install-footer">
+        ${ubiBlocked
+          ? ""
+          : `<div class="install-footer">
           ${footerAlt ? `<div class="install-footer-alt">${footerAlt}</div>` : ""}
           <div class="install-footer-main">
-            <button type="button" class="btn ghost" data-act="install-cancel">${t("common.cancel")}</button>
-            ${ubiBlocked
-              ? ""
-              : `<button type="button" class="btn primary" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
-                  ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
-                </button>`}
+            <button type="button" class="btn primary" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
+              ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
+            </button>
           </div>
-        </div>
+        </div>`}
       </div>
     </div>`;
 }
