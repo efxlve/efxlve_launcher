@@ -36,6 +36,33 @@ fn current_label() -> String {
         .unwrap_or_else(|| "Unlock".to_string())
 }
 
+/// Estimates display columns for a localized label so full-width CJK and
+/// non-ASCII scripts get enough horizontal room inside the Unlock pill.
+fn label_width_units(text: &str) -> f64 {
+    text.chars()
+        .map(|ch| {
+            let cp = ch as u32;
+            let wide = matches!(
+                cp,
+                0x1100..=0x115F
+                    | 0x2E80..=0x9FFF
+                    | 0xAC00..=0xD7A3
+                    | 0xF900..=0xFAFF
+                    | 0xFE10..=0xFE6F
+                    | 0xFF00..=0xFF60
+                    | 0x20000..=0x2FFFD
+            );
+            if wide {
+                1.75
+            } else if ch.is_ascii() {
+                1.0
+            } else {
+                1.15
+            }
+        })
+        .sum()
+}
+
 /// Computes the physical screen rect `(x, y, width, height)` for the centered
 /// top Unlock pill over a PiP window rect `(left, top, right, bottom)`.
 pub(crate) fn pill_rect_for_pip(
@@ -49,8 +76,8 @@ pub(crate) fn pill_rect_for_pip(
         return None;
     }
     let scale = scale.max(0.5);
-    let label_chars = current_label().chars().count() as f64;
-    let logical_w = (50.0 + label_chars * 7.2).clamp(94.0, 196.0);
+    let units = label_width_units(&current_label());
+    let logical_w = (50.0 + units * 7.2).clamp(94.0, 240.0);
     let pill_w = ((logical_w * scale).round() as i32).min(width.max(48));
     let pill_h = ((26.0 * scale).round() as i32).min(height.max(20));
     let x = left + (width - pill_w) / 2;
@@ -646,6 +673,8 @@ mod imp {
             }
             WM_DESTROY => {
                 clear_gdi_cache();
+                HWND.store(0, Ordering::SeqCst);
+                STARTED.store(false, Ordering::SeqCst);
                 PostQuitMessage(0);
                 0
             }
@@ -768,6 +797,7 @@ mod tests {
         assert_eq!(y2, 32);
 
         assert!(pill_rect_for_pip((10, 10, 10, 10), 1.0).is_none());
+        assert!(super::label_width_units("ロック解除") > super::label_width_units("Unlock"));
     }
 
     #[test]

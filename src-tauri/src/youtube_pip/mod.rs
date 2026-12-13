@@ -679,7 +679,7 @@ async fn open_pip_target(
         slot.clear();
     }
 
-    let initial_keys = vec![
+    let mut initial_keys: Vec<(String, String)> = [
         ("youtube", if service == "youtube" { video_id.clone() } else { watch_key_for_service(&app, "youtube") }),
         ("ytmusic", if service == "ytmusic" { video_id.clone() } else { watch_key_for_service(&app, "ytmusic") }),
         ("twitch", if service == "twitch" { clean_url.clone() } else { watch_key_for_service(&app, "twitch") }),
@@ -695,7 +695,23 @@ async fn open_pip_target(
         ("soundcloud", watch_key_for_service(&app, "soundcloud")),
         ("tidal", watch_key_for_service(&app, "tidal")),
         ("deezer", watch_key_for_service(&app, "deezer")),
-    ];
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect();
+    for custom_id in crate::web_apps::alive_custom_ids(&app) {
+        let key = if service == custom_id {
+            clean_url.clone()
+        } else {
+            watch_key_for_service(&app, &custom_id)
+        };
+        initial_keys.push((custom_id, key));
+    }
+    if crate::web_apps::is_custom_app_id(&service)
+        && !initial_keys.iter().any(|(k, _)| k == &service)
+    {
+        initial_keys.push((service.clone(), clean_url.clone()));
+    }
 
     let handoff_key = if is_youtube_service(&service) {
         video_id.clone()

@@ -32,10 +32,6 @@ const WM_NCHITTEST: u32 = 0x0084;
 #[cfg(windows)]
 const HTTRANSPARENT: isize = -1;
 #[cfg(windows)]
-const VK_LBUTTON: i32 = 0x01;
-#[cfg(windows)]
-const VK_RBUTTON: i32 = 0x02;
-#[cfg(windows)]
 const SWP_TOPMOST_REFRESH: u32 = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0040;
 #[cfg(windows)]
 const RDW_REFRESH_ALL: u32 = 0x0001 | 0x0004 | 0x0080 | 0x0100 | 0x0400;
@@ -80,7 +76,7 @@ extern "system" {
     fn GetCursorPos(point: *mut WinPoint) -> i32;
     fn GetForegroundWindow() -> isize;
     fn GetWindowRect(hwnd: isize, rect: *mut WinRect) -> i32;
-    fn GetAsyncKeyState(v_key: i32) -> i16;
+    fn IsWindow(hwnd: isize) -> i32;
     fn EnumChildWindows(
         parent: isize,
         callback: Option<unsafe extern "system" fn(isize, isize) -> i32>,
@@ -302,11 +298,11 @@ pub(crate) fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
         let mut idle_ticks: u32 = 0;
         loop {
             let delay_ms = if pill_shown {
-                35
-            } else if idle_ticks > 8 {
-                75
+                60
+            } else if idle_ticks > 6 {
+                180
             } else {
-                45
+                80
             };
             tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
             if !IS_OPEN.load(Ordering::SeqCst)
@@ -339,7 +335,7 @@ pub(crate) fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
             idle_ticks = 0;
 
             let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
-            let (rect, btn_down) = unsafe {
+            let rect = unsafe {
                 let mut rc = WinRect {
                     left: 0,
                     top: 0,
@@ -349,12 +345,11 @@ pub(crate) fn watch_unlock_pill_hover(app: AppHandle, lock_gen: u64) {
                 if GetWindowRect(hwnd, &mut rc) == 0 {
                     continue;
                 }
-                let down = (GetAsyncKeyState(VK_LBUTTON) < 0) || (GetAsyncKeyState(VK_RBUTTON) < 0);
-                ((rc.left, rc.top, rc.right, rc.bottom), down)
+                (rc.left, rc.top, rc.right, rc.bottom)
             };
             let in_band = crate::pip_unlock_pill::cursor_in_top_band(cursor, rect, scale);
             let on_pill = pill_shown && crate::pip_unlock_pill::is_cursor_inside(cursor.0, cursor.1);
-            let want_pill = (in_band && (!btn_down || pill_shown)) || on_pill;
+            let want_pill = in_band || on_pill;
 
             if want_pill {
                 if let Some((px, py, pw, ph)) = crate::pip_unlock_pill::pill_rect_for_pip(rect, scale) {
@@ -419,9 +414,14 @@ unsafe fn apply_pip_click_through_hwnd(hwnd: isize, click_through: bool, allow_a
             .map(|mut list| std::mem::take(&mut *list))
             .unwrap_or_default();
         for child in children {
+            if IsWindow(child) == 0 {
+                continue;
+            }
             let child_ex = GetWindowLongPtrW(child, GWL_EXSTYLE);
             SetWindowLongPtrW(child, GWL_EXSTYLE, child_ex & !WS_EX_TRANSPARENT);
         }
+        // WebView2 can recreate child HWNDs while locked; sweep current children too.
+        EnumChildWindows(hwnd, Some(unmark_pip_child), 0);
     }
     if style_changed {
         let show_cmd = if !click_through && allow_activate { 5 } else { 4 };
@@ -467,6 +467,15 @@ unsafe extern "system" fn mark_pip_child(hwnd: isize, _param: isize) -> i32 {
                 list.push(hwnd);
             }
         }
+    }
+    1
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn unmark_pip_child(hwnd: isize, _param: isize) -> i32 {
+    let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if ex & WS_EX_TRANSPARENT != 0 {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !WS_EX_TRANSPARENT);
     }
     1
 }

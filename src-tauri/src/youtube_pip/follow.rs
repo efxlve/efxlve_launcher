@@ -215,7 +215,7 @@ pub(crate) fn detect_player_video_change(
 pub(crate) fn watch_player_changes(
     app: AppHandle,
     pip_gen: u64,
-    initial: Vec<(&'static str, String)>,
+    initial: Vec<(String, String)>,
 ) {
     let mut tracked = initial;
     tauri::async_runtime::spawn(async move {
@@ -237,27 +237,38 @@ pub(crate) fn watch_player_changes(
             if !PIP_AUTO_FOLLOW.load(Ordering::Relaxed) {
                 continue;
             }
+            // Pick up any newly opened custom web apps every ~2.2s so Auto-Follow
+            // tracks custom streaming tabs opened after PiP started too.
+            if tick % 5 == 0 {
+                for custom_id in crate::web_apps::alive_custom_ids(&app) {
+                    if !tracked.iter().any(|(svc, _)| svc == &custom_id) {
+                        let key = watch_key_for_service(&app, &custom_id);
+                        tracked.push((custom_id, key));
+                    }
+                }
+            }
             for (service, last_seen) in &mut tracked {
-                if is_youtube_service(service) {
-                    let Some(snap) = crate::youtube_host::watch_snapshot(&app, service) else {
+                let svc = service.as_str();
+                if is_youtube_service(svc) {
+                    let Some(snap) = crate::youtube_host::watch_snapshot(&app, svc) else {
                         continue;
                     };
                     if let Some(next_video) = detect_player_video_change(
-                        service,
+                        svc,
                         last_seen,
                         &snap.video_id,
                         snap.playing,
                         snap.on_watch_url,
                     ) {
                         if let Ok(url) = build_pip_url(
-                            service,
+                            svc,
                             &next_video,
                             snap.playlist_id.as_deref(),
                             Some(snap.position_ms),
                         ) {
                             if let Err(error) = follow_target(
                                 app.clone(),
-                                (*service).to_string(),
+                                service.clone(),
                                 url,
                                 next_video,
                                 snap.playlist_id.is_some(),
@@ -268,11 +279,11 @@ pub(crate) fn watch_player_changes(
                         }
                     }
                 } else {
-                    let Some(snap) = crate::web_apps::watch_snapshot(&app, service) else {
+                    let Some(snap) = crate::web_apps::watch_snapshot(&app, svc) else {
                         continue;
                     };
                     if detect_player_video_change(
-                        service,
+                        svc,
                         last_seen,
                         &snap.key,
                         snap.playing,
@@ -281,11 +292,11 @@ pub(crate) fn watch_player_changes(
                     .is_some()
                     {
                         if let Ok((url, video_id)) =
-                            build_service_pip_url(service, &snap.url, Some(snap.position_ms))
+                            build_service_pip_url(svc, &snap.url, Some(snap.position_ms))
                         {
                             if let Err(error) = follow_target(
                                 app.clone(),
-                                (*service).to_string(),
+                                service.clone(),
                                 url,
                                 video_id,
                                 false,

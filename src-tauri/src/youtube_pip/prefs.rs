@@ -5,9 +5,13 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 static LOADED: AtomicBool = AtomicBool::new(false);
+/// Serializes disk writes so rapid resize/drag saves never collide on the
+/// temporary file or reorder an older snapshot after a newer one.
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -90,13 +94,16 @@ pub(crate) fn save_async(app: &AppHandle, prefs: PipPrefs) {
     let clean = prefs.sanitize();
     tauri::async_runtime::spawn(async move {
         let _ = tokio::task::spawn_blocking(move || {
+            let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
             if let Ok(text) = serde_json::to_string_pretty(&clean) {
                 let tmp = path.with_extension("json.tmp");
                 if std::fs::write(&tmp, text).is_ok() {
-                    let _ = std::fs::rename(&tmp, &path);
+                    if std::fs::rename(&tmp, &path).is_err() {
+                        let _ = std::fs::remove_file(&tmp);
+                    }
                 }
             }
         })
