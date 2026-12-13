@@ -22,6 +22,7 @@ pub(crate) mod verify;
 pub(crate) mod wire;
 
 pub(crate) use achievements::merge as merge_achievements;
+pub(crate) use launch::LaunchTarget;
 pub(crate) use wire::is_transient_service_close;
 pub(crate) use adopt::{adopt as adopt_game, release as release_game, AdoptedInstall};
 pub(crate) use cloud_saves::download as download_cloud_saves;
@@ -293,7 +294,7 @@ async fn install_game_once(
 
 /// Start a game the launcher installed. A title that imports a Uplay loader is
 /// handed to Ubisoft Connect; the launcher never answers that loader itself.
-pub(crate) async fn launch_game(product_id: u32) -> Result<(), String> {
+pub(crate) async fn launch_game(product_id: u32) -> Result<LaunchTarget, String> {
     // Note the client before either branch runs, so the exit watcher never quits
     // a client the player already had open.
     crate::companion::note_client_launch("ubisoft");

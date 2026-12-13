@@ -696,7 +696,13 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
             install_path.clone(),
             Vec::new(),
         );
-        watch_companion_exit(app.clone(), Some(app_name), game.store.clone(), install_path.clone());
+        watch_companion_exit(
+            app.clone(),
+            Some(app_name),
+            game.store.clone(),
+            install_path.clone(),
+            false,
+        );
     }
     // Riot hands every action to RiotClientServices.exe with a product flag.
     if store == "riot" {
@@ -739,32 +745,41 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
             .find(|row| row.install_dir.eq_ignore_ascii_case(&game.install_path))
         {
             let launched = ubi_direct::launch_game(installed.product_id).await;
-            if launched.is_ok() {
-                track_direct_ubi_session(&app, &installed, Some(&game.id));
+            if let Ok(target) = launched {
+                track_direct_ubi_session(&app, &installed, Some(&game.id), target);
                 schedule_update_check(&app, installed.product_id);
             }
-            return launched;
+            return launched.map(|_| ());
         }
-    }
-    if store == "ubisoft" && close_after_play_enabled("ubisoft") {
-        watch_companion_exit(app.clone(), None, game.store.clone(), install_path);
     }
     if store == "ubisoft" && game.launch_uri.is_empty() && game.launch_exe.is_empty() {
         // A client-installed row carries the product id but no launch protocol.
         // Use it first; the Demux lookup below is only for rows without one.
         if let Ok(id) = game.store_id.parse::<u32>() {
             if id > 0 {
-                return launch::open_game(&format!("uplay://launch/{id}/0"), "");
+                let res = launch::open_game(&format!("uplay://launch/{id}/0"), "");
+                if res.is_ok() {
+                    watch_ubisoft_client_launch(&app, install_path);
+                }
+                return res;
             }
         }
         if ubi_direct_on(&app) {
             if let Some(uri) = ubisoft_uri_for("launch", &game.name).await {
-                return launch::open_game(&uri, "");
+                let res = launch::open_game(&uri, "");
+                if res.is_ok() {
+                    watch_ubisoft_client_launch(&app, install_path);
+                }
+                return res;
             }
         }
     }
     if !game.launch_uri.is_empty() || !game.launch_exe.is_empty() {
-        return launch::open_game(&game.launch_uri, &game.launch_exe);
+        let res = launch::open_game(&game.launch_uri, &game.launch_exe);
+        if res.is_ok() && store == "ubisoft" && game.launch_uri.starts_with("uplay://launch/") {
+            watch_ubisoft_client_launch(&app, install_path);
+        }
+        return res;
     }
     launch::open_client(&store)
 }
@@ -889,18 +904,32 @@ pub(crate) fn schedule_update_check(app: &tauri::AppHandle, product_id: u32) {
     });
 }
 
+/// Watch a Ubisoft Connect launch so Connect's window is minimized once the
+/// game process appears (never during sign-in or updates), and close Connect on
+/// exit if the user enabled close-after-play.
+fn watch_ubisoft_client_launch(
+    app: &tauri::AppHandle,
+    install_path: Option<std::path::PathBuf>,
+) {
+    if install_path.is_none() {
+        return;
+    }
+    watch_companion_exit(app.clone(), None, "ubisoft".to_string(), install_path, true);
+}
+
 /// Direct Ubisoft launches bypass Ubisoft Connect, so the launcher owns the
-/// active-game screenshot hotkey and local session playtime watcher.
+/// active-game screenshot hotkey and local session playtime watcher. Launches
+/// handed to Connect minimize Connect once the game appears and keep Connect's
+/// own screenshot tool and playtime tracking.
 fn track_direct_ubi_session(
     app: &tauri::AppHandle,
     installed: &ubi_installs::InstalledGame,
     card_id: Option<&str>,
+    target: ubi_direct::LaunchTarget,
 ) {
     let install_dir = std::path::PathBuf::from(&installed.install_dir);
-    if installed.client_launch {
-        if close_after_play_enabled("ubisoft") {
-            watch_companion_exit(app.clone(), None, "ubisoft".to_string(), Some(install_dir));
-        }
+    if target == ubi_direct::LaunchTarget::Client {
+        watch_ubisoft_client_launch(app, Some(install_dir));
         return;
     }
     let id = card_id
@@ -925,6 +954,7 @@ fn track_direct_ubi_session(
         Some(app_name),
         "ubisoft".to_string(),
         Some(install_dir),
+        false,
     );
 }
 
@@ -932,13 +962,13 @@ fn track_direct_ubi_session(
 #[tauri::command]
 pub async fn ubi_direct_launch(app: tauri::AppHandle, product_id: u32) -> Result<(), String> {
     let launched = ubi_direct::launch_game(product_id).await;
-    if launched.is_ok() {
+    if let Ok(target) = launched {
         if let Some(installed) = ubi_installs::find(product_id) {
-            track_direct_ubi_session(&app, &installed, None);
+            track_direct_ubi_session(&app, &installed, None, target);
         }
         schedule_update_check(&app, product_id);
     }
-    launched
+    launched.map(|_| ())
 }
 
 /// Forget a direct-install record without touching the game files.
@@ -1848,26 +1878,46 @@ fn watch_companion_exit(
     app_name: Option<String>,
     store: String,
     install_path: Option<std::path::PathBuf>,
+    minimize_client: bool,
 ) {
     tauri::async_runtime::spawn(async move {
         use tauri::Emitter;
         let started = std::time::Instant::now();
         let mut detected_at: Option<std::time::Instant> = None;
+        let mut minimize_passes_left: u8 =
+            if minimize_client && client_diet::should_minimize_on_game_start(&store) {
+                2
+            } else {
+                0
+            };
         let mut missing = 0u32;
         loop {
             if crate::legendary::transfers::is_game_process_running(install_path.as_deref(), &[]) {
                 detected_at.get_or_insert_with(std::time::Instant::now);
                 missing = 0;
+                // Minimize the client only after the real game process is
+                // running so sign-in and update windows are never touched. One
+                // follow-up pass catches a late hand-off raise without fighting
+                // the player if they restore the client later.
+                if minimize_passes_left > 0 {
+                    let _ = client_diet::minimize_client_windows(&store);
+                    minimize_passes_left -= 1;
+                }
             } else if detected_at.is_some() {
                 missing += 1;
                 if missing >= 3 {
                     break;
                 }
             } else if started.elapsed() > std::time::Duration::from_secs(300) {
-                // The client only opened an install prompt; nothing to watch.
+                // The client only opened an install/login prompt; nothing to watch.
                 break;
             }
-            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            let wait_secs = if detected_at.is_none() || minimize_passes_left > 0 {
+                2
+            } else {
+                5
+            };
+            tokio::time::sleep(std::time::Duration::from_secs(wait_secs)).await;
         }
         if let Some(app_name) = &app_name {
             crate::legendary::screenshots::clear_active_running_game(app_name);
@@ -2375,14 +2425,17 @@ pub async fn companion_game_action(
     let Some(game) = discover(&store).into_iter().find(|g| g.id == id) else {
         return Err("Unknown game".into());
     };
+    let install_path = std::path::Path::new(&game.install_path)
+        .is_dir()
+        .then(|| std::path::PathBuf::from(&game.install_path));
     if store == "ubisoft" && action == "launch" && !game.install_path.is_empty() {
         if let Some(installed) = ubi_installs::load()
             .into_iter()
             .find(|row| row.install_dir.eq_ignore_ascii_case(&game.install_path))
         {
             let launched = ubi_direct::launch_game(installed.product_id).await;
-            if launched.is_ok() {
-                track_direct_ubi_session(&app, &installed, Some(&game.id));
+            if let Ok(target) = launched {
+                track_direct_ubi_session(&app, &installed, Some(&game.id), target);
                 schedule_update_check(&app, installed.product_id);
             }
             return launched.map(|_| false);
@@ -2412,14 +2465,21 @@ pub async fn companion_game_action(
             if action == "launch" {
                 if let Ok(id) = game.store_id.parse::<u32>() {
                     if id > 0 {
-                        return launch::open_game(&format!("uplay://launch/{id}/0"), "")
-                            .map(|_| false);
+                        let res = launch::open_game(&format!("uplay://launch/{id}/0"), "");
+                        if res.is_ok() {
+                            watch_ubisoft_client_launch(&app, install_path);
+                        }
+                        return res.map(|_| false);
                     }
                 }
             }
             if ubi_direct_on(&app) {
                 if let Some(uri) = ubisoft_uri_for(&action, &game.name).await {
-                    return launch::open_game(&uri, "").map(|_| false);
+                    let res = launch::open_game(&uri, "");
+                    if res.is_ok() && action == "launch" {
+                        watch_ubisoft_client_launch(&app, install_path);
+                    }
+                    return res.map(|_| false);
                 }
             }
         }
@@ -2448,7 +2508,11 @@ pub async fn companion_game_action(
             launch::open_game(&game.uninstall_uri, "").map(|_| false)
         }
         "launch" if !game.launch_uri.is_empty() || !game.launch_exe.is_empty() => {
-            launch::open_game(&game.launch_uri, &game.launch_exe).map(|_| false)
+            let res = launch::open_game(&game.launch_uri, &game.launch_exe);
+            if res.is_ok() && store == "ubisoft" && game.launch_uri.starts_with("uplay://launch/") {
+                watch_ubisoft_client_launch(&app, install_path);
+            }
+            res.map(|_| false)
         }
         // No install protocol: open the client on the product's own page, where
         // it offers install or uninstall.

@@ -13,7 +13,14 @@ use crate::companion::ubi_installs;
 
 use super::loader;
 
-pub(crate) async fn launch(product_id: u32) -> Result<(), String> {
+/// Whether the launcher started the game directly or handed it to Ubisoft Connect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LaunchTarget {
+    Direct,
+    Client,
+}
+
+pub(crate) async fn launch(product_id: u32) -> Result<LaunchTarget, String> {
     let game = ubi_installs::find(product_id)
         .ok_or_else(|| format!("product {product_id} is not installed by the launcher"))?;
     let install_dir = PathBuf::from(&game.install_dir);
@@ -28,7 +35,7 @@ pub(crate) async fn launch(product_id: u32) -> Result<(), String> {
     loader::restore_originals(&install_dir);
 
     if game.client_launch {
-        return launch_via_client(&game);
+        return launch_via_client(&game).map(|()| LaunchTarget::Client);
     }
 
     let exe = resolve_exe(&install_dir, &game.exe)?;
@@ -47,7 +54,7 @@ pub(crate) async fn launch(product_id: u32) -> Result<(), String> {
             "[ubi-direct] {} imports {}; Ubisoft Connect starts it",
             game.name, loader.name
         );
-        return launch_via_client(&game);
+        return launch_via_client(&game).map(|()| LaunchTarget::Client);
     }
     // An anti-cheat title needs the client even when it imports no loader.
     if crate::overlay::anti_cheat::game_has_anti_cheat(&game.name, Some(&game.install_dir)) {
@@ -55,7 +62,7 @@ pub(crate) async fn launch(product_id: u32) -> Result<(), String> {
             "[ubi-direct] {} uses an anti-cheat service; Ubisoft Connect starts it",
             game.name
         );
-        return launch_via_client(&game);
+        return launch_via_client(&game).map(|()| LaunchTarget::Client);
     }
 
     let mut command = Command::new(&exe);
@@ -66,7 +73,7 @@ pub(crate) async fn launch(product_id: u32) -> Result<(), String> {
     }
     command
         .spawn()
-        .map(|_| ())
+        .map(|_| LaunchTarget::Direct)
         .map_err(|e| format!("starting {}: {e}", exe.display()))
 }
 
