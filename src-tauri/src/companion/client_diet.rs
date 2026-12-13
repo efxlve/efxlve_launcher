@@ -15,7 +15,7 @@ static FOUND_RUNNING: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
 pub(crate) fn client_images(store: &str) -> &'static [&'static str] {
     match store {
         "ea" => &["EADesktop.exe"],
-        "ubisoft" => &["UbisoftConnect.exe"],
+        "ubisoft" => &["upc.exe", "UbisoftConnect.exe"],
         "battlenet" => &["Battle.net.exe"],
         "riot" => &["RiotClientServices.exe", "RiotClient.exe"],
         "epic" => &["EpicGamesLauncher.exe"],
@@ -70,6 +70,7 @@ mod tests {
         for store in ["ea", "ubisoft", "battlenet", "riot", "epic", "gog", "amazon"] {
             assert!(!client_images(store).is_empty(), "{store} has no image");
         }
+        assert!(client_images("ubisoft").contains(&"upc.exe"));
         assert!(client_images("steam").is_empty());
     }
 

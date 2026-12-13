@@ -822,8 +822,15 @@ pub(crate) fn stored_session() -> Option<Session> {
 }
 
 /// Renew the sealed session through the same PUT/remember-me paths the catalog
-/// sync uses, and persist the result. Returns `None` when Ubisoft rejects both.
+/// sync uses, and persist the result. Returns `None` when Ubisoft rejects both
+/// or when Ubisoft Connect is installed/running (minting a session under the
+/// client's app id signs the installed client out).
 pub(crate) async fn refresh_stored_session() -> Option<Session> {
+    if super::ubi_direct::ubisoft_client_running()
+        || crate::companion::client_installed("ubisoft")
+    {
+        return None;
+    }
     let session = stored_session()?;
     let client = http_client().ok()?;
     let mut live = match refresh_session(&client, &session).await {
@@ -851,6 +858,17 @@ pub(crate) enum UbiSync {
     NoSession,
     AuthLost,
     Failed(String),
+}
+
+/// Whether a sync actually obtained new session credentials. Writing the vault
+/// when nothing changed updates `ubi_session.bin`'s timestamp even though no
+/// session was minted.
+fn session_changed(before: &Session, after: &Session) -> bool {
+    before.ticket != after.ticket
+        || before.session_id != after.session_id
+        || before.user_id != after.user_id
+        || before.name != after.name
+        || before.remember != after.remember
 }
 
 /// Only an explicit rejection of the short ticket (with no long-lived token) or
@@ -946,7 +964,9 @@ pub(crate) async fn sync_owned() -> UbiSync {
     write_debug(&log, &mapped);
     match result {
         Ok((count, refreshed)) => {
-            ubi_vault::save(&refreshed);
+            if session_changed(&session, &refreshed) {
+                ubi_vault::save(&refreshed);
+            }
             let after = signature(ubisoft::load_owned());
             if count > 0 && after != before {
                 // The owned set changed: drop stale art so it is re-resolved.
@@ -957,7 +977,9 @@ pub(crate) async fn sync_owned() -> UbiSync {
             }
         }
         Err(err) => {
-            if err == "@t:accounts.ubiLoginFailed" {
+            if err == "@t:accounts.ubiLoginFailed"
+                && !crate::companion::client_installed("ubisoft")
+            {
                 ubi_vault::clear();
                 UbiSync::AuthLost
             } else {
@@ -1613,5 +1635,20 @@ mod tests {
         assert_eq!(parse_playtime(&modes), 10800);
 
         assert_eq!(parse_playtime(&serde_json::json!({})), 0);
+    }
+
+    #[test]
+    fn unchanged_session_does_not_trigger_a_vault_rewrite() {
+        let base = Session {
+            ticket: "T1".into(),
+            session_id: "S1".into(),
+            user_id: "U1".into(),
+            name: "Player".into(),
+            remember: "R1".into(),
+        };
+        assert!(!session_changed(&base, &base.clone()));
+        let mut rotated = base.clone();
+        rotated.ticket = "T2".into();
+        assert!(session_changed(&base, &rotated));
     }
 }
