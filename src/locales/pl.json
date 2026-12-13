@@ -1840,7 +1840,7 @@
   "accounts.note.epic": "Biblioteka i zapisy w chmurze pochodzą z konta Epic; instalacją i aktualizacjami zajmuje się launcher.",
   "accounts.note.gog": "Instalacja, aktualizacje, uruchamianie i usuwanie gier GOG należą do launchera; GOG Galaxy jest opcjonalny i służy tylko do importu biblioteki, tagów i czasu gry.",
   "accounts.note.steam": "Sekcja konta zarządza biblioteką, a sekcja klienta grami zainstalowanymi na tym PC. Zrzuty ekranu zostają w galerii Steam.",
-  "accounts.note.ea": "Launcher tylko uruchamia; pobieranie i usuwanie odbywa się w aplikacji EA.",
+  "accounts.note.ea": "Launcher bezpośrednio instaluje, aktualizuje, naprawia i uruchamia gry oraz dodatki EA, a także synchronizuje zapisy w chmurze EA z panelu Zarządzaj (do zmiany w Ustawienia > Integracje). Tytuły z anti-cheatem i starsze gry przekazuje do EA app.",
   "accounts.note.ubisoft": "Launcher pobiera i aktualizuje gry z CDN Ubisoftu, a Ubisoft Connect je uruchamia (do zmiany w Ustawienia > Integracje). Osiągnięcia pochodzą z lokalnej pamięci Ubisoft Connect, więc grę trzeba raz uruchomić w kliencie.",
   "accounts.note.xbox": "Biblioteka pochodzi z historii tytułów i zainstalowanych pakietów Store; instalacja odbywa się w Microsoft Store.",
   "accounts.note.battlenet": "Brak osiągnięć i oficjalnego czasu gry; liczone są tylko sesje uruchomione z launchera.",

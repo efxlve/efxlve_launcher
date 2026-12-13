@@ -1156,8 +1156,8 @@ export const S = {
   companionBusy: "",
   /** Per-store "close the client after playing" toggles (Integrations page). */
   companionCloseAfterPlay: {} as Record<string, boolean>,
-  /** Opt-in direct EA launch (Integrations page). Experimental; off unless explicitly turned on. */
-  eaDirectEnabled: false,
+  /** Direct EA CDN installs and launches (Integrations page). On by default; off delegates to the EA app. */
+  eaDirectEnabled: true,
   eaDirectLastError: "",
   /** EA base install folder from Settings > Downloads (empty = default). */
   eaInstallDir: "",

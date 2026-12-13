@@ -1840,7 +1840,7 @@
   "accounts.note.epic": "媒體庫與雲端存檔來自你的 Epic 帳戶；安裝與更新由啟動器完成。",
   "accounts.note.gog": "安裝、更新、啟動與卸載由啟動器自行完成；GOG Galaxy 為選用項目，僅用於匯入其遊戲庫、標籤與遊玩時間。",
   "accounts.note.steam": "帳戶部分管理媒體庫；用戶端部分管理此電腦上安裝的遊戲。螢幕擷取留在 Steam 自己的相簿中。",
-  "accounts.note.ea": "啟動器只負責啟動；下載與移除在 EA 應用程式中進行。",
+  "accounts.note.ea": "啟動器可直接安裝、更新、修復並啟動 EA 遊戲與擴充內容，並可在「管理」中同步 EA 雲端存檔（可在「設定 > 整合」中調整）。反作弊與舊版遊戲會交由 EA app 處理。",
   "accounts.note.ubisoft": "啟動器從 Ubisoft CDN 下載並更新遊戲，由 Ubisoft Connect 啟動（可在 設定 > 整合 中變更）。成就來自 Ubisoft Connect 的本機快取，因此需要在用戶端中開啟遊戲一次。",
   "accounts.note.xbox": "媒體庫來自你的遊戲歷程與已安裝的 Store 套件；安裝透過 Microsoft Store 完成。",
   "accounts.note.battlenet": "沒有成就或官方遊戲時間資料；遊戲時間只計算從啟動器啟動的工作階段。",

@@ -3033,7 +3033,7 @@ export async function loadIntegrationsView(force = false): Promise<void> {
     S.steamStatus = steamState;
     S.companionCloseAfterPlay = clientSettings?.closeAfterPlay ?? {};
     S.ubiDirectEnabled = ubiDirectState?.enabled ?? S.ubiDirectEnabled;
-    S.eaDirectEnabled = eaDirect?.enabled ?? false;
+    S.eaDirectEnabled = eaDirect?.enabled ?? S.eaDirectEnabled;
     S.eaDirectLastError = eaDirect?.lastError ?? "";
     syncEosNotice();
     S.settingsIntegrationsLoaded = true;

@@ -79,12 +79,12 @@ const CAPS: Record<string, Cap[]> = {
   ],
   ea: [
     { key: "library", state: "yes" },
-    { key: "install", state: "via" },
-    { key: "uninstall", state: "via" },
+    { key: "install", state: "yes" },
+    { key: "uninstall", state: "yes" },
     { key: "launch", state: "yes" },
     { key: "achievements", state: "yes" },
     { key: "playtime", state: "yes" },
-    { key: "cloud", state: "via" },
+    { key: "cloud", state: "yes" },
     { key: "store", state: "yes" },
     { key: "screenshots", state: "hotkey" },
   ],
@@ -174,10 +174,15 @@ function capabilityRow(cap: Cap): string {
 
 function capsForStore(store: string): Cap[] {
   const base = CAPS[store] || [];
-  if (store !== "ubisoft" || S.ubiDirectEnabled) return base;
-  return base.map((cap) =>
-    cap.key === "install" || cap.key === "uninstall" ? { ...cap, state: "via" } : cap,
-  );
+  if (
+    (store === "ubisoft" && !S.ubiDirectEnabled) ||
+    (store === "ea" && !S.eaDirectEnabled)
+  ) {
+    return base.map((cap) =>
+      cap.key === "install" || cap.key === "uninstall" ? { ...cap, state: "via" } : cap,
+    );
+  }
+  return base;
 }
 
 /**

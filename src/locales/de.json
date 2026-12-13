@@ -1840,7 +1840,7 @@
   "accounts.note.epic": "Bibliothek und Cloud-Speicher kommen aus deinem Epic-Konto; Installieren und Aktualisieren übernimmt der Launcher.",
   "accounts.note.gog": "Der Launcher installiert, aktualisiert, startet und entfernt GOG-Spiele selbst; GOG Galaxy ist optional und nur nötig, um Bibliothek, Tags und Spielzeit zu importieren.",
   "accounts.note.steam": "Der Kontobereich verwaltet die Bibliothek, der Client-Bereich die auf diesem PC installierten Spiele. Screenshots bleiben in Steams eigener Galerie.",
-  "accounts.note.ea": "Der Launcher startet nur; Downloads und Deinstallation laufen in der EA-App.",
+  "accounts.note.ea": "Der Launcher installiert, aktualisiert, repariert und startet EA-Spiele sowie Add-ons direkt und synchronisiert EA-Cloud-Speicherstände über Verwalten (in Einstellungen > Integrationen konfigurierbar). Anti-Cheat- und ältere Titel werden an die EA App übergeben.",
   "accounts.note.ubisoft": "Der Launcher lädt und aktualisiert Spiele über das Ubisoft-CDN, während Ubisoft Connect sie startet (änderbar unter Einstellungen > Integrationen). Erfolge stammen aus dem lokalen Cache von Ubisoft Connect; ein Spiel muss einmal im Client geöffnet werden.",
   "accounts.note.xbox": "Die Bibliothek kommt aus deinem Titelverlauf und installierten Store-Paketen; installiert wird im Microsoft Store.",
   "accounts.note.battlenet": "Es gibt keine Erfolge- oder offizielle Spielzeit-Daten; die Spielzeit zählt nur Launcher-Sitzungen.",

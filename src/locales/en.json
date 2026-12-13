@@ -1978,7 +1978,7 @@
   "accounts.note.epic": "The library and cloud saves come from your Epic account; the launcher does the installing and updating.",
   "accounts.note.gog": "The launcher installs, updates, launches and removes GOG games itself; GOG Galaxy is optional and only needed to import its library, tags and playtime.",
   "accounts.note.steam": "The account section manages the library; the client section manages the games installed on this PC. Screenshots stay in Steam's own gallery.",
-  "accounts.note.ea": "The launcher only launches; downloads and removals happen in the EA app.",
+  "accounts.note.ea": "The launcher installs, updates, repairs and launches EA games and add-ons directly, and syncs EA cloud saves from Manage (configurable in Settings > Integrations). Anti-cheat and legacy titles hand off to the EA app.",
   "accounts.note.ubisoft": "The launcher downloads and updates games from Ubisoft's CDN, while Ubisoft Connect starts them (configurable in Settings > Integrations). Achievements come from the local Ubisoft Connect cache, so a game must be opened once in the client.",
   "accounts.note.xbox": "The library comes from your title history and installed Store packages; installation happens in the Microsoft Store.",
   "accounts.note.battlenet": "There is no achievement or official playtime feed; playtime counts only sessions started from the launcher.",
