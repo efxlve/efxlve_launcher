@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "गेम शुरू होने पर वीडियो अपने-आप रोकें",
   "settings.gamePauseVideoDesc": "गेम शुरू करने पर बैकग्राउंड YouTube, Twitch, Kick और स्ट्रीमिंग टैब रोकता है (PiP विंडो चलती रहती हैं)।",
   "settings.gameDuckMusicTitle": "गेम खेलते समय संगीत की आवाज़ अपने-आप कम करें",
-  "settings.gameDuckMusicDesc": "गेम शुरू होने पर सक्रिय म्यूज़िक प्लेयर की आवाज़ {percent}% करता है और बाहर निकलने पर मूल स्तर पर लौटाता है।"
+  "settings.gameDuckMusicDesc": "गेम शुरू होने पर सक्रिय म्यूज़िक प्लेयर की आवाज़ {percent}% करता है और बाहर निकलने पर मूल स्तर पर लौटाता है।",
+  "xbox.playInCloud": "क्लाउड में खेलें",
+  "xbox.playInCloudHint": "इस Game Pass गेम को सीधे Xbox Cloud Gaming में स्ट्रीम करें",
+  "mini.sleepTimer": "स्लीप टाइमर",
+  "mini.sleepSet": "स्लीप टाइमर {mins} मिनट के लिए सेट किया गया।",
+  "mini.sleepRemaining": "स्लीप टाइमर: {time} शेष (बदलने के लिए क्लिक करें)",
+  "mini.sleepOff": "स्लीप टाइमर बंद कर दिया गया।",
+  "mini.sleepTriggered": "स्लीप टाइमर समाप्त — मीडिया रोक दिया गया।",
+  "music.seekBack15": "15 सेकंड पीछे",
+  "music.seekFwd15": "15 सेकंड आगे",
+  "music.skipIntro": "इंट्रो स्किप करें"
 }

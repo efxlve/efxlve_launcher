@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "Automatycznie wstrzymuj wideo przy starcie gry",
   "settings.gamePauseVideoDesc": "Wstrzymuje w tle karty YouTube, Twitch, Kick i streamingu po uruchomieniu gry (okna PiP nadal odtwarzają).",
   "settings.gameDuckMusicTitle": "Automatycznie ściszaj muzykę podczas gry",
-  "settings.gameDuckMusicDesc": "Ścisza aktywne odtwarzacze muzyki do {percent}% po uruchomieniu gry i przywraca pierwotną głośność po wyjściu."
+  "settings.gameDuckMusicDesc": "Ścisza aktywne odtwarzacze muzyki do {percent}% po uruchomieniu gry i przywraca pierwotną głośność po wyjściu.",
+  "xbox.playInCloud": "Graj w chmurze",
+  "xbox.playInCloudHint": "Uruchom ten tytuł Game Pass bezpośrednio w Xbox Cloud Gaming",
+  "mini.sleepTimer": "Wyłącznik czasowy",
+  "mini.sleepSet": "Wyłącznik ustawiony na {mins} min.",
+  "mini.sleepRemaining": "Wyłącznik: pozostało {time} (kliknij, aby zmienić)",
+  "mini.sleepOff": "Wyłącznik czasowy wyłączony.",
+  "mini.sleepTriggered": "Czas minął — odtwarzanie wstrzymane.",
+  "music.seekBack15": "Cofnij o 15 sekund",
+  "music.seekFwd15": "Przewiń o 15 sekund",
+  "music.skipIntro": "Pomiń intro"
 }

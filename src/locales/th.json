@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "หยุดวิดีโออัตโนมัติเมื่อเปิดเกม",
   "settings.gamePauseVideoDesc": "หยุดแท็บ YouTube, Twitch, Kick และสตรีมมิ่งเบื้องหลังเมื่อเริ่มเกม (หน้าต่าง PiP ยังคงเล่นต่อ)",
   "settings.gameDuckMusicTitle": "ลดเสียงเพลงอัตโนมัติระหว่างเล่นเกม",
-  "settings.gameDuckMusicDesc": "ลดเสียงเครื่องเล่นเพลงที่กำลังเล่นเหลือ {percent}% เมื่อเริ่มเกม และคืนระดับเสียงเดิมเมื่อออกจากเกม"
+  "settings.gameDuckMusicDesc": "ลดเสียงเครื่องเล่นเพลงที่กำลังเล่นเหลือ {percent}% เมื่อเริ่มเกม และคืนระดับเสียงเดิมเมื่อออกจากเกม",
+  "xbox.playInCloud": "เล่นบนคลาวด์",
+  "xbox.playInCloudHint": "สตรีมเกม Game Pass นี้โดยตรงใน Xbox Cloud Gaming",
+  "mini.sleepTimer": "ตั้งเวลาปิด",
+  "mini.sleepSet": "ตั้งเวลาปิดไว้ที่ {mins} นาทีแล้ว",
+  "mini.sleepRemaining": "ตั้งเวลาปิด: เหลือ {time} (คลิกเพื่อเปลี่ยน)",
+  "mini.sleepOff": "ปิดตัวตั้งเวลาแล้ว",
+  "mini.sleepTriggered": "หมดเวลาตั้งปิดแล้ว — หยุดเล่นสื่อชั่วคราว",
+  "music.seekBack15": "ย้อนกลับ 15 วินาที",
+  "music.seekFwd15": "ข้ามไปข้างหน้า 15 วินาที",
+  "music.skipIntro": "ข้ามช่วงเปิดเรื่อง"
 }

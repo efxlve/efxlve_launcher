@@ -99,6 +99,7 @@ pub struct MediaAllSnapshot {
     pub youtube: Option<MediaPageNow>,
     pub web_apps: Vec<WebAppMediaState>,
     pub pip: serde_json::Value,
+    pub unread: HashMap<String, u32>,
 }
 
 #[derive(serde::Serialize)]
@@ -117,6 +118,7 @@ pub struct AppsRuntimeStatus {
     pub playing: Vec<String>,
     pub pip_service: Option<String>,
     pub tracks: HashMap<String, AppTrackSummary>,
+    pub unread: HashMap<String, u32>,
 }
 
 /// Returns every media source's current state plus PiP status in one round-trip.
@@ -132,6 +134,7 @@ pub fn media_all_snapshot(app: AppHandle) -> MediaAllSnapshot {
     let ytmusic = crate::youtube_host::youtube_page_now(app.clone(), "ytmusic".to_string());
     let youtube = crate::youtube_host::youtube_page_now(app.clone(), "youtube".to_string());
     let web_apps = crate::web_apps::web_app_media_snapshot(app.clone());
+    let unread = crate::web_apps::unread_counts(&app);
     let pip = crate::youtube_pip::youtube_pip_state(app);
 
     MediaAllSnapshot {
@@ -142,6 +145,7 @@ pub fn media_all_snapshot(app: AppHandle) -> MediaAllSnapshot {
         youtube,
         web_apps,
         pip,
+        unread,
     }
 }
 
@@ -268,6 +272,7 @@ pub fn apps_runtime_status(app: AppHandle) -> AppsRuntimeStatus {
         playing,
         pip_service,
         tracks,
+        unread: snap.unread,
     }
 }
 

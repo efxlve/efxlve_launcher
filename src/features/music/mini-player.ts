@@ -22,7 +22,9 @@ import { pushNavHistory } from "../../core/nav";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { esc } from "../../core/utils";
+import { toast } from "../../core/toast";
 import { t } from "../../i18n";
+import { formatSleepBadge, nextSleepTimerMinutes } from "./sleep-timer";
 import { setView } from "../store/store-view";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeNotifPanel } from "../notifications/notifications";
@@ -37,6 +39,7 @@ import {
   mediaPageControl,
   mediaPageNow,
   mediaPageSeek,
+  mediaPauseAll,
   mediaPauseOthers,
   webAppMediaControl,
   webAppMediaSnapshot,
@@ -86,6 +89,9 @@ interface MediaCard {
 
 let card: MediaCard | null = null;
 let pipState: PipState | null = null;
+let unreadCounts: Record<string, number> = {};
+let sleepEndsAt = 0;
+let sleepTicker: number | null = null;
 /** Interpolation reference for the card's progress bar. */
 let baseMs = 0;
 let baseAt = 0;
@@ -286,12 +292,14 @@ export function initMiniPlayer(): void {
   const toggle = mini.querySelector<HTMLElement>('[data-mini="toggle"]');
   const next = mini.querySelector<HTMLElement>('[data-mini="next"]');
   const pip = mini.querySelector<HTMLElement>('[data-mini="pip"]');
+  const sleep = mini.querySelector<HTMLElement>('[data-mini="sleep"]');
   // The tooltips and labels live as `data-i18n-*` attributes on the static
   // markup, so a language change refreshes them; nothing here sets them once.
   if (prev) prev.innerHTML = icon("skip-back", 16);
   if (toggle) toggle.innerHTML = icon("play", 16);
   if (next) next.innerHTML = icon("skip-forward", 16);
   if (pip) pip.innerHTML = icon("monitor", 13);
+  if (sleep) sleep.innerHTML = icon("timer", 13);
 
   document.addEventListener("click", (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mini]")?.dataset.mini;
@@ -306,6 +314,8 @@ export function initMiniPlayer(): void {
       else if (card) void control("next");
     } else if (action === "pip") {
       void toggleCardPip();
+    } else if (action === "sleep") {
+      cycleSleepTimer();
     } else if (action === "open") {
       openCurrent();
     }
@@ -478,6 +488,7 @@ async function quickRefresh(): Promise<void> {
     youtube = batched.youtube;
     webState = batched.webApps ?? [];
     pip = batched.pip;
+    unreadCounts = batched.unread ?? {};
   } else {
     const status = await spotifyPlaybackStatus().catch(() => null);
     spotifyRunning = status?.running === true;
@@ -666,6 +677,7 @@ function paint(): void {
   paintPinnedAppDots({
     playing: playingIds,
     pipService: pipState?.open ? String(pipState.service || "") || null : null,
+    unread: unreadCounts,
   });
 
   const title = document.getElementById("sb-mini-title");
@@ -727,6 +739,68 @@ function paint(): void {
   }
 
   paintProgress();
+  paintSleepTimer();
+}
+
+function stopSleepTicker(): void {
+  if (sleepTicker !== null) {
+    window.clearInterval(sleepTicker);
+    sleepTicker = null;
+  }
+}
+
+function paintSleepTimer(): void {
+  const btn = document.querySelector<HTMLElement>('[data-mini="sleep"]');
+  if (!btn) return;
+  const remaining = sleepEndsAt > 0 ? sleepEndsAt - Date.now() : 0;
+  if (remaining <= 0) {
+    btn.classList.remove("active");
+    btn.innerHTML = icon("timer", 13);
+    const label = t("mini.sleepTimer");
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+    return;
+  }
+  const badge = formatSleepBadge(remaining);
+  btn.classList.add("active");
+  btn.innerHTML = `${icon("timer", 12)}<span>${esc(badge)}</span>`;
+  const title = t("mini.sleepRemaining", { time: badge });
+  btn.title = title;
+  btn.setAttribute("aria-label", title);
+}
+
+function cycleSleepTimer(): void {
+  const remainingMins = sleepEndsAt > Date.now() ? (sleepEndsAt - Date.now()) / 60_000 : 0;
+  const nextMins = nextSleepTimerMinutes(remainingMins);
+  stopSleepTicker();
+  if (nextMins <= 0) {
+    sleepEndsAt = 0;
+    paintSleepTimer();
+    toast(t("mini.sleepOff"));
+    return;
+  }
+  sleepEndsAt = Date.now() + nextMins * 60_000;
+  paintSleepTimer();
+  toast(t("mini.sleepSet", { mins: nextMins }), "ok");
+  sleepTicker = window.setInterval(() => {
+    if (sleepEndsAt <= 0) {
+      stopSleepTicker();
+      return;
+    }
+    if (Date.now() >= sleepEndsAt) {
+      sleepEndsAt = 0;
+      stopSleepTicker();
+      paintSleepTimer();
+      void mediaPauseAll()
+        .catch(() => false)
+        .finally(() => {
+          toast(t("mini.sleepTriggered"), "ok");
+          window.setTimeout(() => void quickRefresh(), 500);
+        });
+      return;
+    }
+    paintSleepTimer();
+  }, 1000);
 }
 
 /** Elapsed / total under the bar; `--:--` until a duration is known. */

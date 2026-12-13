@@ -133,7 +133,9 @@ function card(app: AppDef, atPinLimit: boolean): string {
   const dcBadge =
     app.id === "discord"
       ? `<span id="apps-card-dc-badge" class="app-card-dc-badge tabular-nums" hidden></span>`
-      : "";
+      : app.id === "whatsapp" || app.id === "telegram"
+        ? `<span class="app-card-dc-badge app-card-unread-badge tabular-nums" hidden></span>`
+        : "";
 
   return `
     <article class="card app-card${pinned ? " is-pinned" : ""}" data-app="${esc(app.id)}" data-search="${esc(searchIndex)}">
@@ -277,8 +279,9 @@ function patchAppsRuntimeDom(status: AppsRuntimeStatus): void {
   const dcState = getDiscordBadgeState();
   if (dcState.inCall) playingSet.add("discord");
   const pipService = status.pipService || null;
+  const unread = status.unread ?? {};
 
-  paintPinnedAppDots({ playing: playingSet, alive: aliveSet, pipService });
+  paintPinnedAppDots({ playing: playingSet, alive: aliveSet, pipService, unread });
 
   document.querySelectorAll<HTMLElement>(".apps-page .app-card[data-app]").forEach((el) => {
     const id = el.dataset.app;
@@ -349,6 +352,13 @@ function patchAppsRuntimeDom(status: AppsRuntimeStatus): void {
       if (dcBadge) {
         dcBadge.textContent = dcState.unread > 99 ? "99+" : String(dcState.unread);
         dcBadge.hidden = dcState.unread === 0;
+      }
+    } else if (id === "whatsapp" || id === "telegram") {
+      const badge = el.querySelector<HTMLElement>(".app-card-unread-badge");
+      if (badge) {
+        const count = unread[id] ?? 0;
+        badge.textContent = count > 99 ? "99+" : String(count);
+        badge.hidden = count <= 0;
       }
     }
   });

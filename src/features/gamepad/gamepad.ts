@@ -31,6 +31,7 @@ import { stepCouchPage } from "./couch-pages";
 import { isTextEntryTarget } from "./text-entry";
 import { PadNotices, type PadNotice } from "./pad-notices";
 import { PadDirectionInput, type PadDirectionSample } from "./pad-direction";
+import { shouldYieldControllerToCloud } from "./cloud-passthrough";
 
 const IDLE_POLL_MS = 80;
 /** Idle poll for a connected pad: fast enough to catch a tap, slow enough not
@@ -369,6 +370,18 @@ let windowFocused = !isTauri;
  * Stop button of a running game.
  */
 function launcherOwnsController(): boolean {
+  if (
+    shouldYieldControllerToCloud({
+      view: S.view,
+      hasTopOverlay: Boolean(topOverlay()),
+      couchMenuOpen: isCouchMenuOpen(),
+      couchControlsOpen: isCouchControlsOpen(),
+      keyboardOpen: isControllerKeyboardOpen(),
+      paletteOpen: isPaletteOpen(),
+    })
+  ) {
+    return false;
+  }
   return !document.hidden && (windowFocused || document.hasFocus());
 }
 

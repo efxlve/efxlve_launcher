@@ -16,7 +16,7 @@ import { currentLanguage, t } from "../../i18n";
 import { modalRoot } from "../../core/dom";
 import { isGamePinned, syncSidebarGameActive } from "../../core/sidebar-games";
 
-import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, patchLibraryCardDom, xboxStoreActions } from "../../core/game-view";
+import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, patchLibraryCardDom, xboxAccessOf, xboxStoreActions } from "../../core/game-view";
 import { achGameNotificationsEnabled } from "../../core/ach-game-prefs";
 import { hasItchQueued } from "../../core/itch-queue";
 import {
@@ -84,7 +84,7 @@ import { buildSteamRequirements, steamLanguage } from "./steam-details";
 
 import { invalidateLibraryVisibleCache } from "../library/library-view";
 import { fetchAndRenderScreenshots, forgetGameScreenshots, renderDrawerScreenshots, renderMomentsStrip } from "../screenshots/screenshots-view";
-import { overlayAntiCheatOverride } from "../../core/page-visibility";
+import { overlayAntiCheatOverride, webAppPageVisible } from "../../core/page-visibility";
 import { cachedNotes, notesForScope, onNotesChanged } from "../notes/notes-client";
 import { notePreview } from "../notes/markdown";
 import { ensureDrawerNotes, renderDrawerNotes } from "../notes/drawer-notes";
@@ -910,7 +910,17 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
         : installPathIssue(s)
           ? unavailableAction()
           : storePrimary ?? normalPrimary;
+    const xboxAccess = store === "xbox" ? xboxAccessOf(s.appName) : null;
+    const xboxCloudBtn =
+      store === "xbox" &&
+      !s.installed &&
+      !S.runningGames.has(s.appName) &&
+      xboxAccess?.gamePass &&
+      webAppPageVisible("xboxcloud")
+        ? `<button class="btn ghost lg" data-act="open-game-tool-app" data-app="xboxcloud" data-url="${esc(`https://www.xbox.com/play/search?q=${encodeURIComponent((s.originalTitle || s.title).trim())}`)}" title="${esc(t("xbox.playInCloudHint"))}">${icon("xboxcloud", 16)} ${esc(t("xbox.playInCloud"))}</button>`
+        : "";
     return `${primary}
+      ${xboxCloudBtn}
       <button class="btn ghost lg" data-act="manage-game" data-id="${s.appName}">${icon("settings", 16)} ${t("drawer.manage")}</button>
       <button class="btn ghost lg icon-only ${faved ? "faved" : ""}" data-act="epic-fav" data-id="${s.appName}" title="${t("drawer.favTitle")}">${icon("heart", 16)}</button>
       ${moreMenuHtml(s, partner)}

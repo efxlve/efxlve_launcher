@@ -38,6 +38,8 @@ export type WebAppMediaAction =
   | "next"
   | "previous"
   | "seek"
+  | "seekby"
+  | "skipintro"
   | "volume"
   | "mute"
   | "rate"
@@ -340,6 +342,7 @@ export interface MediaAllSnapshot {
   youtube: MediaPageNow | null;
   webApps: WebAppMediaState[];
   pip: PipState;
+  unread?: Record<string, number>;
 }
 
 export interface AppTrackSummary {
@@ -354,6 +357,7 @@ export interface AppsRuntimeStatus {
   playing: string[];
   pipService: string | null;
   tracks: Record<string, AppTrackSummary>;
+  unread?: Record<string, number>;
 }
 
 export const mediaAllSnapshot = () =>
@@ -367,6 +371,8 @@ export const mediaPauseOthers = (winner: string, winnerEngine?: string | null) =
     winner,
     winnerEngine: winnerEngine ?? null,
   });
+
+export const mediaPauseAll = () => invoke<boolean>("media_pause_all");
 
 export const appsSetIdleDiscardMins = (mins: number) =>
   invoke<number>("apps_set_idle_discard_mins", { mins });

@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "Автопауза видео при запуске игры",
   "settings.gamePauseVideoDesc": "Ставит на паузу фоновые вкладки YouTube, Twitch, Kick и стриминга при запуске игры (окна PiP продолжают играть).",
   "settings.gameDuckMusicTitle": "Автоматически снижать громкость музыки в игре",
-  "settings.gameDuckMusicDesc": "Снижает громкость активных музыкальных плееров до {percent}% при запуске игры и возвращает прежнюю при выходе."
+  "settings.gameDuckMusicDesc": "Снижает громкость активных музыкальных плееров до {percent}% при запуске игры и возвращает прежнюю при выходе.",
+  "xbox.playInCloud": "Играть в облаке",
+  "xbox.playInCloudHint": "Запустить эту игру Game Pass напрямую в Xbox Cloud Gaming",
+  "mini.sleepTimer": "Таймер сна",
+  "mini.sleepSet": "Таймер сна установлен на {mins} мин.",
+  "mini.sleepRemaining": "Таймер сна: осталось {time} (нажмите, чтобы изменить)",
+  "mini.sleepOff": "Таймер сна отключён.",
+  "mini.sleepTriggered": "Таймер сна завершён — воспроизведение приостановлено.",
+  "music.seekBack15": "Назад на 15 секунд",
+  "music.seekFwd15": "Вперёд на 15 секунд",
+  "music.skipIntro": "Пропустить заставку"
 }

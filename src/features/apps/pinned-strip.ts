@@ -27,7 +27,8 @@ let lastDotState: {
   playing: Set<string>;
   alive: Set<string>;
   pipService: string | null;
-} = { playing: new Set(), alive: new Set(), pipService: null };
+  unread: Record<string, number>;
+} = { playing: new Set(), alive: new Set(), pipService: null, unread: {} };
 
 function clearDropHighlights(host: HTMLElement): void {
   host.querySelectorAll<HTMLElement>(".sb-app.is-drop-target, .sb-app.is-dragging").forEach((el) => {
@@ -100,6 +101,7 @@ export function initPinnedStripDrag(): void {
 export function clearPinnedAppRuntime(id: string): void {
   lastDotState.playing.delete(id);
   lastDotState.alive.delete(id);
+  delete lastDotState.unread[id];
   if (lastDotState.pipService === id) lastDotState.pipService = null;
   reapplyPinnedAppDots();
 }
@@ -108,11 +110,13 @@ export function paintPinnedAppDots(state: {
   playing: ReadonlySet<string>;
   alive?: ReadonlySet<string>;
   pipService: string | null;
+  unread?: Record<string, number>;
 }): void {
   lastDotState = {
     playing: new Set(state.playing),
     alive: state.alive ? new Set(state.alive) : new Set(lastDotState.alive),
     pipService: state.pipService,
+    unread: state.unread ? { ...state.unread } : lastDotState.unread,
   };
   reapplyPinnedAppDots();
 }
@@ -122,16 +126,24 @@ function reapplyPinnedAppDots(): void {
   if (!host) return;
   host.querySelectorAll<HTMLElement>(".sb-app[data-app]").forEach((btn) => {
     const id = btn.dataset.app;
+    if (!id) return;
     const dot = btn.querySelector<HTMLElement>(".sb-app-dot");
-    if (!id || !dot) return;
-    const isPlaying = lastDotState.playing.has(id);
-    const isPip = lastDotState.pipService === id;
-    const isAlive = lastDotState.alive.has(id);
-    const show = isPlaying || isPip || isAlive;
-    dot.classList.toggle("hidden", !show);
-    dot.classList.toggle("is-playing", isPlaying);
-    dot.classList.toggle("is-pip", !isPlaying && isPip);
-    dot.classList.toggle("is-alive", !isPlaying && !isPip && isAlive);
+    if (dot) {
+      const isPlaying = lastDotState.playing.has(id);
+      const isPip = lastDotState.pipService === id;
+      const isAlive = lastDotState.alive.has(id);
+      const show = isPlaying || isPip || isAlive;
+      dot.classList.toggle("hidden", !show);
+      dot.classList.toggle("is-playing", isPlaying);
+      dot.classList.toggle("is-pip", !isPlaying && isPip);
+      dot.classList.toggle("is-alive", !isPlaying && !isPip && isAlive);
+    }
+    const unreadEl = btn.querySelector<HTMLElement>("[data-app-unread]");
+    if (unreadEl) {
+      const count = lastDotState.unread[id] ?? 0;
+      unreadEl.textContent = count > 99 ? "99+" : String(count);
+      unreadEl.classList.toggle("hidden", count <= 0);
+    }
   });
 }
 

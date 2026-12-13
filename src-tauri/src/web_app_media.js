@@ -13,12 +13,32 @@
   const isTwitch = host === "twitch.tv" || host.endsWith(".twitch.tv");
   const isKick = host === "kick.com" || host.endsWith(".kick.com");
   const isApple = host === "music.apple.com" || host.endsWith(".music.apple.com");
+  const isWhatsApp = host === "web.whatsapp.com";
+  const isTelegram = host === "web.telegram.org";
   if (!/^https?:$/.test(location.protocol) || !host) return;
   if (window.__efxlveWebAppMediaBooted) return;
   window.__efxlveWebAppMediaBooted = true;
 
   let lastRaw = "";
   let lastPublishAt = 0;
+  let lastUnread = -1;
+
+  const parseUnreadCount = () => {
+    const match = String(document.title || "").match(/^\(\s*(\d+)\s*\)/);
+    if (!match) return 0;
+    const count = Number.parseInt(match[1], 10);
+    return Number.isFinite(count) && count > 0 ? Math.min(9999, count) : 0;
+  };
+
+  const reportUnread = () => {
+    if (!isWhatsApp && !isTelegram) return;
+    const count = parseUnreadCount();
+    if (count === lastUnread) return;
+    lastUnread = count;
+    try {
+      location.href = `https://efxlve.local/webapp-unread?count=${count}`;
+    } catch {}
+  };
 
   const siteLabel = isApple
     ? "Apple Music"
@@ -547,6 +567,37 @@
           el.currentTime = Math.max(0, Math.min(1, number)) * el.duration;
         }
         break;
+      case "seekby":
+        if (el && Number.isFinite(number)) {
+          const next = el.currentTime + number;
+          el.currentTime =
+            Number.isFinite(el.duration) && el.duration > 0
+              ? Math.max(0, Math.min(el.duration, next))
+              : Math.max(0, next);
+        }
+        break;
+      case "skipintro": {
+        const direct = document.querySelector(
+          [
+            '[data-uia="player-skip-intro"]',
+            '[data-uia="player-skip-recap"]',
+            ".atvwebplayersdk-skipelement-button",
+            ".skip__button",
+            '[data-testid="skip"]',
+            '[data-testid="skipIntroText"]',
+            'button[class*="skip-intro" i]',
+            'button[class*="SkipButton" i]',
+          ].join(", "),
+        );
+        if (direct instanceof HTMLElement) {
+          direct.click();
+        } else {
+          clickMatchingButton(
+            /skip\s+(intro|recap|opening|credits|preview)|girişi\s+atla|özeti\s+atla|intro\s+überspringen|passer\s+l'intro|saltar\s+intro/i,
+          );
+        }
+        break;
+      }
       case "volume":
         if (el && Number.isFinite(number)) {
           el.volume = Math.max(0, Math.min(1, number));
@@ -691,9 +742,26 @@
     ]) {
       document.addEventListener(event, () => publish(false), true);
     }
-    document.addEventListener("visibilitychange", () => publish(true));
+    document.addEventListener("visibilitychange", () => {
+      publish(true);
+      reportUnread();
+    });
     window.addEventListener("popstate", () => publish(true));
-    window.setInterval(() => publish(false), 1000);
+    if (isWhatsApp || isTelegram) {
+      const titleEl = document.querySelector("title");
+      if (titleEl && typeof MutationObserver !== "undefined") {
+        new MutationObserver(reportUnread).observe(titleEl, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      }
+      reportUnread();
+    }
+    window.setInterval(() => {
+      publish(false);
+      reportUnread();
+    }, 1000);
     publish(true);
   };
 

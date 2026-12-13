@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "ゲーム起動時に動画を自動一時停止",
   "settings.gamePauseVideoDesc": "ゲーム開始時にバックグラウンドのYouTube、Twitch、Kick、動画配信タブを一時停止します（PiP再生は維持）。",
   "settings.gameDuckMusicTitle": "ゲーム中は音楽の音量を自動で下げる",
-  "settings.gameDuckMusicDesc": "ゲーム開始時に再生中の音楽プレイヤーの音量を{percent}%に下げ、終了時に元の音量へ戻します。"
+  "settings.gameDuckMusicDesc": "ゲーム開始時に再生中の音楽プレイヤーの音量を{percent}%に下げ、終了時に元の音量へ戻します。",
+  "xbox.playInCloud": "クラウドでプレイ",
+  "xbox.playInCloudHint": "このGame PassタイトルをXbox Cloud Gamingで直接ストリーミング",
+  "mini.sleepTimer": "スリープタイマー",
+  "mini.sleepSet": "スリープタイマーを{mins}分に設定しました。",
+  "mini.sleepRemaining": "スリープタイマー: 残り{time}（クリックで変更）",
+  "mini.sleepOff": "スリープタイマーをオフにしました。",
+  "mini.sleepTriggered": "スリープタイマー終了 — メディアを一時停止しました。",
+  "music.seekBack15": "15秒戻す",
+  "music.seekFwd15": "15秒送る",
+  "music.skipIntro": "イントロをスキップ"
 }

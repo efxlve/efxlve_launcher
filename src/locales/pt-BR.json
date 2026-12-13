@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "Pausar vídeos automaticamente ao abrir um jogo",
   "settings.gamePauseVideoDesc": "Pausa YouTube, Twitch, Kick e serviços de streaming em segundo plano ao iniciar um jogo (mantém janelas PiP reproduzindo).",
   "settings.gameDuckMusicTitle": "Reduzir o volume da música durante o jogo",
-  "settings.gameDuckMusicDesc": "Reduz o volume dos players de música ativos para {percent}% ao abrir um jogo e restaura o volume original ao sair."
+  "settings.gameDuckMusicDesc": "Reduz o volume dos players de música ativos para {percent}% ao abrir um jogo e restaura o volume original ao sair.",
+  "xbox.playInCloud": "Jogar na nuvem",
+  "xbox.playInCloudHint": "Transmitir este título do Game Pass diretamente no Xbox Cloud Gaming",
+  "mini.sleepTimer": "Temporizador",
+  "mini.sleepSet": "Temporizador definido para {mins} min.",
+  "mini.sleepRemaining": "Temporizador: {time} restante (clique para alterar)",
+  "mini.sleepOff": "Temporizador desativado.",
+  "mini.sleepTriggered": "Temporizador encerrado — mídia pausada.",
+  "music.seekBack15": "Voltar 15 segundos",
+  "music.seekFwd15": "Avançar 15 segundos",
+  "music.skipIntro": "Pular intro"
 }

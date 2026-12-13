@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "Videos beim Spielstart automatisch pausieren",
   "settings.gamePauseVideoDesc": "Pausiert YouTube, Twitch, Kick und Streaming-Tabs im Hintergrund beim Spielstart (PiP-Fenster laufen weiter).",
   "settings.gameDuckMusicTitle": "Musiklautstärke im Spiel automatisch absenken",
-  "settings.gameDuckMusicDesc": "Senkt aktive Musikplayer beim Spielstart auf {percent}% ab und stellt die ursprüngliche Lautstärke beim Beenden wieder her."
+  "settings.gameDuckMusicDesc": "Senkt aktive Musikplayer beim Spielstart auf {percent}% ab und stellt die ursprüngliche Lautstärke beim Beenden wieder her.",
+  "xbox.playInCloud": "In der Cloud spielen",
+  "xbox.playInCloudHint": "Diesen Game-Pass-Titel direkt in Xbox Cloud Gaming streamen",
+  "mini.sleepTimer": "Sleep-Timer",
+  "mini.sleepSet": "Sleep-Timer auf {mins} Min. gestellt.",
+  "mini.sleepRemaining": "Sleep-Timer: noch {time} (zum Ändern klicken)",
+  "mini.sleepOff": "Sleep-Timer deaktiviert.",
+  "mini.sleepTriggered": "Sleep-Timer abgelaufen — Medien pausiert.",
+  "music.seekBack15": "15 Sekunden zurückspulen",
+  "music.seekFwd15": "15 Sekunden vorspulen",
+  "music.skipIntro": "Intro überspringen"
 }

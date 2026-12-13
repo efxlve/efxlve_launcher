@@ -572,7 +572,9 @@ export function paintPinnedApps(): void {
       const badge =
         app.id === "discord"
           ? `<span class="sb-call-icon hidden" id="dc-call" aria-hidden="true"></span><span id="dc-badge" class="sb-count hidden"></span>`
-          : "";
+          : app.id === "whatsapp" || app.id === "telegram"
+            ? `<span class="sb-count hidden tabular-nums" data-app-unread="${esc(app.id)}"></span>`
+            : "";
       return `<button type="button" class="sb-app" draggable="true" data-view="${esc(app.view)}" data-app="${esc(app.id)}"${i18nAttrs} title="${label}" aria-label="${label}">${icon(app.icon, 19)}${badge}<span class="sb-app-dot hidden" aria-hidden="true"></span></button>`;
     })
     .join("");

@@ -11,7 +11,7 @@
 //! sign-in.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
@@ -287,6 +287,7 @@ struct AppState {
     creating: AtomicBool,
     want_visible: AtomicBool,
     last_active: AtomicU64,
+    unread: AtomicU32,
     last_rect: Mutex<Option<(f64, f64, f64, f64)>>,
 }
 
@@ -298,6 +299,7 @@ impl AppState {
             creating: AtomicBool::new(false),
             want_visible: AtomicBool::new(false),
             last_active: AtomicU64::new(0),
+            unread: AtomicU32::new(0),
             last_rect: Mutex::new(None),
         }
     }
@@ -677,6 +679,30 @@ fn webview_index(app: &AppHandle) -> HashMap<String, Webview> {
     map
 }
 
+/// Parses the unread count from `https://efxlve.local/webapp-unread?count=<n>`.
+fn parse_unread_query(url: &url::Url) -> Option<u32> {
+    url.query_pairs()
+        .find(|(k, _)| k == "count")
+        .and_then(|(_, v)| v.parse::<u32>().ok())
+        .map(|n| n.min(9999))
+}
+
+/// Returns non-zero unread counts reported by alive messaging web apps
+/// (WhatsApp Web, Telegram Web).
+pub(crate) fn unread_counts(app: &AppHandle) -> HashMap<String, u32> {
+    let views = webview_index(app);
+    let mut out = HashMap::new();
+    for web_app in [WebApp::WhatsApp, WebApp::Telegram] {
+        if views.contains_key(web_app.label()) {
+            let count = web_app.state().unread.load(Ordering::Relaxed);
+            if count > 0 {
+                out.insert(web_app.as_str().to_string(), count);
+            }
+        }
+    }
+    out
+}
+
 /// Validated Nexus Mods `nxm://` deep link (`nxm://<game>/mods/<modId>/files/<fileId>`).
 #[derive(Debug, PartialEq, Eq)]
 struct NxmLink {
@@ -773,8 +799,13 @@ async fn create_app(
     };
     let app_nav = app.clone();
     let app_popup = app.clone();
+    let nav_service = service.clone();
     let popup_service = service.clone();
     let is_nexus = matches!(service, ServiceTarget::BuiltIn(WebApp::NexusMods));
+    let tracks_unread = matches!(
+        service,
+        ServiceTarget::BuiltIn(WebApp::WhatsApp | WebApp::Telegram)
+    );
     // Never pass `additional_browser_args` to a child webview builder (see the
     // store host). The notifications dropdown arms a click-away on this child,
     // so the app's fake host must never be followed for real.
@@ -800,6 +831,12 @@ async fn create_app(
             }
             if target.path() == "/webapp-browse" {
                 resolve_browse_reply(&target);
+                return false;
+            }
+            if tracks_unread && target.path() == "/webapp-unread" {
+                if let Some(count) = parse_unread_query(&target) {
+                    nav_service.state().unread.store(count, Ordering::Relaxed);
+                }
                 return false;
             }
             // Only the notification overlay's own child may carry `/act`
@@ -975,6 +1012,7 @@ pub fn web_app_destroy_all(app: AppHandle) {
         state.parked.store(false, Ordering::SeqCst);
         state.creating.store(false, Ordering::SeqCst);
         state.want_visible.store(false, Ordering::SeqCst);
+        state.unread.store(0, Ordering::Relaxed);
         if let Some(view) = web_app_target(&app, &service) {
             let _ = view.close();
         }
@@ -1433,6 +1471,8 @@ pub fn web_app_media_control(app: AppHandle, service: String, action: String, va
             | "next"
             | "previous"
             | "seek"
+            | "seekby"
+            | "skipintro"
             | "volume"
             | "mute"
             | "rate"
@@ -1601,6 +1641,7 @@ pub fn web_app_destroy(app: AppHandle, service: String) {
     state.parked.store(false, Ordering::SeqCst);
     state.creating.store(false, Ordering::SeqCst);
     state.want_visible.store(false, Ordering::SeqCst);
+    state.unread.store(0, Ordering::Relaxed);
     if let Some(view) = web_app_target(&app, &service) {
         let _ = view.close();
     }
@@ -1730,7 +1771,8 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
 mod tests {
     use super::{
         browser_url, is_custom_app_id, is_watch_web_app_url, media_now, parse_nxm_url,
-        select_lru_evictions, AppState, CustomEntry, NxmLink, WebApp, PARK_RECT,
+        parse_unread_query, select_lru_evictions, AppState, CustomEntry, NxmLink, WebApp,
+        PARK_RECT,
     };
     use std::sync::Arc;
     use serde_json::json;
@@ -1932,5 +1974,15 @@ mod tests {
         assert!(parse_nxm_url(&parse("nxm://cyberpunk2077/mods/0/files/12")).is_none());
         assert!(parse_nxm_url(&parse("nxm://cyberpunk2077/mods/abc/files/12")).is_none());
         assert!(parse_nxm_url(&parse("nxm://evil.com/notmods/1/files/2")).is_none());
+    }
+
+    #[test]
+    fn unread_query_parser_clamps_and_rejects_bad_values() {
+        let parse = |raw: &str| raw.parse::<url::Url>().unwrap();
+        assert_eq!(parse_unread_query(&parse("https://efxlve.local/webapp-unread?count=0")), Some(0));
+        assert_eq!(parse_unread_query(&parse("https://efxlve.local/webapp-unread?count=7")), Some(7));
+        assert_eq!(parse_unread_query(&parse("https://efxlve.local/webapp-unread?count=50000")), Some(9999));
+        assert_eq!(parse_unread_query(&parse("https://efxlve.local/webapp-unread?count=bad")), None);
+        assert_eq!(parse_unread_query(&parse("https://efxlve.local/webapp-unread")), None);
     }
 }

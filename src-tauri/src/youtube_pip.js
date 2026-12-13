@@ -724,6 +724,28 @@
       case "seek":
         seekRatio(num);
         break;
+      case "seekby":
+        if (el && Number.isFinite(num)) {
+          const next = el.currentTime + num;
+          el.currentTime =
+            Number.isFinite(el.duration) && el.duration > 0
+              ? Math.max(0, Math.min(el.duration, next))
+              : Math.max(0, next);
+        }
+        break;
+      case "skipintro": {
+        const direct = document.querySelector(
+          '[data-uia="player-skip-intro"], [data-uia="player-skip-recap"], .atvwebplayersdk-skipelement-button, .skip__button, [data-testid="skip"], [data-testid="skipIntroText"]',
+        );
+        if (direct instanceof HTMLElement) {
+          direct.click();
+        } else {
+          clickButtonMatching(
+            /skip\s+(intro|recap|opening|credits)|girişi\s+atla|özeti\s+atla|intro\s+überspringen|passer\s+l'intro|saltar\s+intro/i,
+          );
+        }
+        break;
+      }
       case "volume": {
         if (!Number.isFinite(num)) break;
         const pct = Math.max(0, Math.min(100, Math.round(num)));

@@ -128,6 +128,8 @@ import {
   openYtBrowse,
   openYtRowPip,
   overlayMediaControl,
+  overlayMediaSeekBy,
+  overlayMediaSkipIntro,
   paintMediaProgress,
   playAppleMusicQueueIndex,
   playTrack,
@@ -1118,6 +1120,12 @@ function wireEvents(): void {
       void cycleOverlayMediaRate();
     } else if (action === "media-like") {
       void likeOverlayMedia();
+    } else if (action === "media-seek-back") {
+      void overlayMediaSeekBy(-15);
+    } else if (action === "media-seek-fwd") {
+      void overlayMediaSeekBy(15);
+    } else if (action === "media-skip-intro") {
+      void overlayMediaSkipIntro();
     } else if (action === "pip-corner") {
       void controlOverlayPip("corner");
     } else if (action === "pip-opacity") {

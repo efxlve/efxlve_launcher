@@ -5003,5 +5003,15 @@
   "settings.gamePauseVideoTitle": "啟動遊戲時自動暫停影片",
   "settings.gamePauseVideoDesc": "啟動遊戲時暫停背景中的 YouTube、Twitch、Kick 與串流影片分頁（子母畫面視窗維持播放）。",
   "settings.gameDuckMusicTitle": "遊玩時自動降低音樂音量",
-  "settings.gameDuckMusicDesc": "遊戲啟動時將使用中的音樂播放器音量降至 {percent}%，退出遊戲後恢復原本音量。"
+  "settings.gameDuckMusicDesc": "遊戲啟動時將使用中的音樂播放器音量降至 {percent}%，退出遊戲後恢復原本音量。",
+  "xbox.playInCloud": "雲端遊玩",
+  "xbox.playInCloudHint": "在 Xbox Cloud Gaming 中直接串流遊玩此 Game Pass 遊戲",
+  "mini.sleepTimer": "睡眠定時",
+  "mini.sleepSet": "睡眠定時已設為 {mins} 分鐘。",
+  "mini.sleepRemaining": "睡眠定時：剩餘 {time}（點擊切換）",
+  "mini.sleepOff": "睡眠定時已關閉。",
+  "mini.sleepTriggered": "睡眠定時結束 — 已暫停媒體播放。",
+  "music.seekBack15": "倒轉 15 秒",
+  "music.seekFwd15": "快轉 15 秒",
+  "music.skipIntro": "略過片頭"
 }

@@ -1035,18 +1035,21 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
   const embedded = isAnyWebAppId(m.source);
   const canPip = isPipCapableApp(m.source);
   const pipActive = Boolean(canPip && pipState?.open && pipState.service === m.source);
-  const canRate =
+  const isSvod =
     !m.isLive &&
-    (m.source === "youtube" ||
-      m.source === "twitch" ||
-      m.source === "kick" ||
-      m.source === "netflix" ||
+    (m.source === "netflix" ||
       m.source === "primevideo" ||
       m.source === "disneyplus" ||
       m.source === "hbomax" ||
       m.source === "crunchyroll" ||
       m.source === "appletv" ||
-      m.source === "plex" ||
+      m.source === "plex");
+  const canRate =
+    !m.isLive &&
+    (m.source === "youtube" ||
+      m.source === "twitch" ||
+      m.source === "kick" ||
+      isSvod ||
       m.source === "x" ||
       m.source === "reddit" ||
       isCustomWebAppId(m.source));
@@ -1097,6 +1100,7 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
             <input type="range" id="ov-sp-volume" min="0" max="100" value="${m.volumePercent}" />
           </div>` : `<span></span>`}
         <div class="ov-sp-extras-actions">
+          ${isSvod ? `<button class="btn ghost small tabular-nums" data-ov="media-seek-back" title="${esc(t("music.seekBack15"))}">-15s</button><button class="btn ghost small tabular-nums" data-ov="media-seek-fwd" title="${esc(t("music.seekFwd15"))}">+15s</button><button class="btn ghost small" data-ov="media-skip-intro" title="${esc(t("music.skipIntro"))}">${esc(t("music.skipIntro"))}</button>` : ""}
           ${canRate ? `<button class="btn ghost small ov-sp-rate-btn" id="ov-sp-rate" data-ov="media-rate" title="${esc(t("music.speed"))}">${esc(formatRate(m.rate))}</button>` : ""}
           ${!embedded && m.source !== "spotify" ? `<button class="icon-btn small ov-sp-extra-icon" data-ov="media-like" title="${esc(t("music.like"))}">${icon("heart", 12)}</button>` : ""}
           ${canPip ? `<button class="btn ghost small${pipActive ? " active" : ""}" data-ov="media-pip" title="${esc(pipActive ? t("music.pipReturn") : t("music.pip"))}">${icon("monitor", 12)} <span>${esc(t("music.pip"))}</span></button>` : ""}
@@ -1447,6 +1451,22 @@ export async function likeOverlayMedia(): Promise<void> {
   const m = getOverlayMedia();
   if (!m.active || m.source === "spotify" || isAnyWebAppId(m.source)) return;
   await mediaPageControl(m.source as MediaService, "like").catch(() => undefined);
+}
+
+/** Jumps backward/forward by `deltaSeconds` on an SVOD embedded video player. */
+export async function overlayMediaSeekBy(deltaSeconds: number): Promise<void> {
+  const m = getOverlayMedia();
+  if (!m.active || m.isLive || !isAnyWebAppId(m.source)) return;
+  await webAppMediaControl(m.source, "seekby", deltaSeconds).catch(() => undefined);
+  window.setTimeout(() => void refreshMedia(), 400);
+}
+
+/** Triggers the Skip Intro / Skip Recap button inside an SVOD video player. */
+export async function overlayMediaSkipIntro(): Promise<void> {
+  const m = getOverlayMedia();
+  if (!m.active || m.isLive || !isAnyWebAppId(m.source)) return;
+  await webAppMediaControl(m.source, "skipintro").catch(() => undefined);
+  window.setTimeout(() => void refreshMedia(), 600);
 }
 
 /** Opens (or returns from) the floating PiP window for PiP-capable video services. */
