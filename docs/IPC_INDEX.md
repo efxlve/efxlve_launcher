@@ -606,6 +606,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `ubi_default_install_dir` | `ubiDefaultInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_direct_adopt` | `ubiDirectAdopt({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_direct_cancel` | `ubiDirectCancel({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `ubi_direct_check_updates` | `ubiDirectCheckUpdates({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_direct_cloud_saves` | `ubiDirectCloudSaves({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_direct_forget` | `ubiDirectForget({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ubi_direct_import_saves` | `ubiDirectImportSaves({ ... })` | `src-tauri/src/companion/mod.rs` |

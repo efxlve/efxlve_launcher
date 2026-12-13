@@ -6,7 +6,7 @@
  */
 
 import { listen } from "@tauri-apps/api/event";
-import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaContentCheckUpdates, eaDirectStatus, ubiDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore } from "../../companion";
+import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaContentCheckUpdates, eaDirectStatus, ubiDirectCheckUpdates, ubiDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore, type UbiDirectUpdate } from "../../companion";
 import { clearWideArtCache, rebuildAllGamesMap } from "../../core/selectors";
 import { scheduleRender, render, openEpicModal } from "../../core/render";
 import { setView, hideStore } from "../store/store-view";
@@ -211,6 +211,11 @@ async function loadCompanionLibraryOnce(): Promise<void> {
     // row is mapped with the flag so the library renders its Update state once.
     for (const g of games) {
       if (g.store === "ea") g.updateAvailable = Boolean(S.eaContentUpdates[g.id]);
+      if (g.store === "ubisoft" && g.installed) {
+        g.updateAvailable = Boolean(
+          matchingUbiUpdate({ id: g.id, installPath: g.installPath, storeId: g.storeId }),
+        );
+      }
     }
     S.companionSummaries = games.map(companionToItem);
     S.companionStatus = status;
@@ -227,6 +232,42 @@ async function loadCompanionLibraryOnce(): Promise<void> {
   S.libraryDataRev++;
   scheduleRender();
   scheduleCompanionFills();
+}
+
+/** Matches a Ubisoft library row against a pending CDN update record. */
+function matchingUbiUpdate(game: { id: string; installPath?: string | null; storeId?: string | null; key?: string }): UbiDirectUpdate | undefined {
+  const storeId = game.storeId || (game.key ? companionStoreId(game.key) : "");
+  const pathLow = (game.installPath || "").toLowerCase();
+  for (const update of Object.values(S.ubiDirectUpdates)) {
+    if (pathLow && update.installDir.toLowerCase() === pathLow) return update;
+    if (storeId && String(update.productId) === storeId) return update;
+    if (String(update.productId) === game.id || (update.uplayId > 0 && String(update.uplayId) === game.id)) {
+      return update;
+    }
+  }
+  return undefined;
+}
+
+/** Clears a pending Ubisoft update flag once a CDN install/update finishes. */
+export function clearUbiDirectUpdate(productId: number): void {
+  if (S.ubiDirectUpdates[productId]) {
+    delete S.ubiDirectUpdates[productId];
+  }
+  let changed = false;
+  for (const row of S.companionSummaries) {
+    if (row.source !== "ubisoft" || !row.updateAvailable) continue;
+    const storeId = companionStoreId(row.key);
+    if (storeId === String(productId) || row.id === String(productId) || !matchingUbiUpdate(row)) {
+      row.updateAvailable = false;
+      const mapped = S.allGamesMap.get(row.key);
+      if (mapped && mapped !== row) mapped.updateAvailable = false;
+      changed = true;
+    }
+  }
+  if (changed) {
+    S.libraryDataRev++;
+    scheduleRender();
+  }
 }
 
 /**
@@ -264,6 +305,39 @@ async function fillEaUpdates(): Promise<void> {
 }
 
 /**
+ * One background pass over launcher-managed Ubisoft installs. Skipped when
+ * CDN downloads are off or Ubisoft Connect is running so Demux never kicks the
+ * client out; marks outdated installs so Library, Game Page and Downloads show
+ * an Update action.
+ */
+let ubiUpdatesChecked = false;
+async function fillUbiUpdates(): Promise<void> {
+  if (ubiUpdatesChecked || S.offlineMode || !S.ubiDirectEnabled) return;
+  if (!S.companionSummaries.some((game) => game.source === "ubisoft" && game.installed)) return;
+  ubiUpdatesChecked = true;
+  try {
+    const updates = await ubiDirectCheckUpdates();
+    S.ubiDirectUpdates = {};
+    for (const update of updates) S.ubiDirectUpdates[update.productId] = update;
+    let changed = false;
+    for (const row of S.companionSummaries) {
+      if (row.source !== "ubisoft" || !row.installed) continue;
+      const next = Boolean(matchingUbiUpdate(row));
+      if (row.updateAvailable === next) continue;
+      row.updateAvailable = next;
+      changed = true;
+    }
+    if (changed) {
+      rebuildAllGamesMap();
+      S.libraryDataRev++;
+      scheduleRender();
+    }
+  } catch {
+    // Signed out, Connect running, or offline: keep the cards as is.
+  }
+}
+
+/**
  * Cover resolution, store playtime and the paged Xbox achievement pass are all
  * network-heavy. The client catalog already paints the cards, so these run
  * after the window goes idle instead of competing with the first library pass.
@@ -279,6 +353,7 @@ function scheduleCompanionFills(): void {
     void fillCompanionPlaytime();
     void fillXboxAchievements();
     void fillEaUpdates();
+    void fillUbiUpdates();
   };
   const idleHost = window as Window & {
     requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;

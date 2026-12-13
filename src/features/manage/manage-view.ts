@@ -642,7 +642,7 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
       ? `<div data-ubi-update-row>${row(
           t("manage.ubiUpdateTitle"),
           t("manage.ubiUpdateDesc"),
-          `<button class="btn ghost small" data-act="ubi-direct-check-update" data-path="${esc(s.installPath || "")}">${icon("refresh", 13)} ${t("manage.ubiUpdateCheck")}</button>`,
+          `<button class="btn ghost small" data-act="ubi-direct-check-update" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}">${icon("refresh", 13)} ${t("manage.ubiUpdateCheck")}</button>`,
           `<div class="mg-note" data-ubi-update-status hidden></div>`,
         )}</div>`
       : "";

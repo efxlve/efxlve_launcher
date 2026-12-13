@@ -887,7 +887,9 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
         // A launcher-managed EA install has a newer live build; the install
         // dialog resolves it and starts the update in place.
         ? `<button class="btn update lg" data-act="companion-install" data-id="${s.appName}" data-store="ea">${icon("download", 16)} ${t("common.update")}</button>`
-        : s.installed
+        : store === "ubisoft" && s.updateAvailable
+          ? `<button class="btn update lg" data-act="epic-install" data-id="${s.appName}" data-store="ubisoft">${icon("download", 16)} ${t("common.update")}</button>`
+          : s.installed
           ? `<button class="btn play lg" data-act="epic-play" data-id="${s.appName}">${icon("play", 16)} ${t("common.play")}</button>`
           : `<button class="btn install lg" data-act="${store === "ubisoft" ? "epic-install" : "companion-install"}" data-id="${s.appName}" data-store="${store}">${icon("download", 16)} ${t("common.install")}</button>`;
     const primary = S.runningGames.has(s.appName)

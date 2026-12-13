@@ -143,7 +143,9 @@ const isRiot = source === "riot";
                   : item("pick-custom-exe-for", t("customGames.setExe"), "folder")}
     ${item("edit-custom-game", t("common.edit"), "edit")}`
             : `${installed
-                ? item("epic-play", t("common.play"), "play")
+                ? isCompanion && (source === "ea" || source === "ubisoft") && s.updateAvailable
+                  ? companionItem(source === "ubisoft" ? "epic-install" : "companion-install", t("common.update"), "download")
+                  : item("epic-play", t("common.play"), "play")
                 : isCompanion
                   ? companionItem(source === "ubisoft" ? "epic-install" : "companion-install", t("common.install"), "download")
                   : item("epic-install", t("common.install"), "download")}

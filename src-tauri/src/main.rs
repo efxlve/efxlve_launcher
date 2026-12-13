@@ -2623,6 +2623,7 @@ fn main() {
             companion::ubi_save_path,
             companion::ubi_open_saves,
             companion::ubi_direct_update_check,
+            companion::ubi_direct_check_updates,
             companion::ubi_direct_adopt,
             companion::ubi_direct_release,
             companion::ubi_direct_import_saves,

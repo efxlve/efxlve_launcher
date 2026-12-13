@@ -483,7 +483,7 @@ async function openUbiInstallDialog(appName: string): Promise<void> {
   // through the CDN; a client-managed copy stays with Ubisoft Connect.
   if (s.installed && s.installPath) {
     const mode = await ubiDirectLaunchMode(s.installPath).catch(() => null);
-    if (mode !== false) {
+    if (mode === null) {
       void companionGameAction("ubisoft", appName.slice(9), "install").catch((e: unknown) =>
         toast(String(e), "err"),
       );

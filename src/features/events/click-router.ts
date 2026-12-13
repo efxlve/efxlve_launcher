@@ -199,6 +199,7 @@ import { loadIntegrationsView, loadControllerView, loadLaunchersView, loadSettin
 import { loadCompatView } from "../settings/compat-view";
 import { probeUbisoftClientDownloads } from "../downloads/downloads-view";
 import { openInstallDialog, useUbiDirectInstall } from "../install/install-dialog";
+import { closeManagePopup } from "../manage/manage-view";
 import { loadNotesView, handleNotesAction } from "../notes/notes-view";
 import { handleDrawerNotesAction } from "../notes/drawer-notes";
 import { handleIgdbAction } from "./handlers/igdb-handlers";
@@ -1559,6 +1560,7 @@ document.addEventListener("click", (e) => {
     })();
   } else if (act === "ubi-direct-check-update") {
     const path = t.dataset.path || "";
+    const appName = t.dataset.id || "";
     if (!path) return;
     const box = t.closest("[data-ubi-update-row]");
     const status = box?.querySelector<HTMLElement>("[data-ubi-update-status]");
@@ -1584,7 +1586,7 @@ document.addEventListener("click", (e) => {
         }
         showStatus(i18nT("manage.ubiUpdateAvailable"), false);
         if (actions) {
-          actions.innerHTML = `<button class="btn primary small" data-act="ubi-direct-update" data-path="${esc(path)}">${i18nT("manage.ubiUpdateApply")}</button>`;
+          actions.innerHTML = `<button class="btn primary small" data-act="ubi-direct-update" data-id="${esc(appName)}" data-path="${esc(path)}">${i18nT("manage.ubiUpdateApply")}</button>`;
         }
       })
       .catch((e: unknown) => showStatus(localizeMessage(String(e)), false))
@@ -1593,6 +1595,12 @@ document.addEventListener("click", (e) => {
       });
   } else if (act === "ubi-direct-update") {
     const path = t.dataset.path || "";
+    const appName = t.dataset.id || "";
+    if (appName) {
+      closeManagePopup();
+      void openInstallDialog(appName);
+      return;
+    }
     if (!path) return;
     const box = t.closest("[data-ubi-update-row]");
     const status = box?.querySelector<HTMLElement>("[data-ubi-update-status]");

@@ -351,6 +351,85 @@ fn update_state(installed: &str, latest: &str) -> UpdateCheck {
     }
 }
 
+/// One launcher-managed Ubisoft install that is behind the live CDN manifest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct UbiUpdateEntry {
+    pub product_id: u32,
+    pub uplay_id: u32,
+    pub name: String,
+    pub install_dir: String,
+    pub installed_manifest: String,
+    pub latest_manifest: String,
+}
+
+fn find_outdated_records(
+    records: &[crate::companion::ubi_installs::InstalledGame],
+    latest_by_product: &std::collections::HashMap<u32, String>,
+) -> Vec<UbiUpdateEntry> {
+    records
+        .iter()
+        .filter_map(|record| {
+            let latest = latest_by_product.get(&record.product_id)?;
+            let check = update_state(&record.manifest, latest);
+            check.update.then(|| UbiUpdateEntry {
+                product_id: record.product_id,
+                uplay_id: record.uplay_id,
+                name: record.name.clone(),
+                install_dir: record.install_dir.clone(),
+                installed_manifest: check.installed,
+                latest_manifest: check.latest,
+            })
+        })
+        .collect()
+}
+
+/// Check every launcher-managed Ubisoft install against the live CDN manifest
+/// in one Demux session. Reconciles `uplay_install.state` first so games
+/// updated by Ubisoft Connect itself are not reported as outdated.
+pub(crate) async fn check_all_updates() -> Result<Vec<UbiUpdateEntry>, String> {
+    let mut records: Vec<crate::companion::ubi_installs::InstalledGame> =
+        crate::companion::ubi_installs::load()
+            .into_iter()
+            .filter(|record| std::path::Path::new(&record.install_dir).is_dir())
+            .collect();
+    if records.is_empty() {
+        return Ok(Vec::new());
+    }
+    for record in &mut records {
+        let synced = manifest::synced_manifest_id(
+            std::path::Path::new(&record.install_dir),
+            &record.manifest,
+        );
+        if !synced.is_empty() && !synced.eq_ignore_ascii_case(&record.manifest) {
+            record.manifest = synced;
+            crate::companion::ubi_installs::save(record);
+        }
+    }
+    records.retain(|record| !record.manifest.trim().is_empty());
+    if records.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (mut demux, _) = connect().await?;
+    let owned = demux.owned_games().await?;
+    let mut latest_by_product: std::collections::HashMap<u32, String> = owned
+        .into_iter()
+        .filter(|game| game.owned && !game.latest_manifest.is_empty())
+        .map(|game| (game.product_id, game.latest_manifest))
+        .collect();
+    let missing: Vec<u32> = records
+        .iter()
+        .map(|record| record.product_id)
+        .filter(|id| !latest_by_product.contains_key(id))
+        .collect();
+    if !missing.is_empty() {
+        if let Ok(resolved) = demux.latest_manifests(&missing).await {
+            latest_by_product.extend(resolved);
+        }
+    }
+    Ok(find_outdated_records(&records, &latest_by_product))
+}
+
 /// Compare the recorded CDN manifest with the one ownership reports now, so
 /// the Manage panel can tell the user an update exists without hashing files.
 pub(crate) async fn check_update(product_id: u32) -> Result<UpdateCheck, String> {
@@ -456,6 +535,48 @@ mod tests {
             Some("@t:accounts.ubiClientRunning")
         );
         assert_eq!(connect_block_reason(false), None);
+    }
+
+    #[test]
+    fn find_outdated_records_flags_only_mismatched_manifests() {
+        use crate::companion::ubi_installs::InstalledGame;
+        let records = vec![
+            InstalledGame {
+                product_id: 10,
+                uplay_id: 10,
+                name: "Up To Date".into(),
+                install_dir: r"C:\Games\A".into(),
+                manifest: "AAA".into(),
+                ..Default::default()
+            },
+            InstalledGame {
+                product_id: 20,
+                uplay_id: 46,
+                name: "Needs Update".into(),
+                install_dir: r"C:\Games\B".into(),
+                manifest: "OLD".into(),
+                ..Default::default()
+            },
+            InstalledGame {
+                product_id: 30,
+                uplay_id: 30,
+                name: "Unknown Build".into(),
+                install_dir: r"C:\Games\C".into(),
+                manifest: String::new(),
+                ..Default::default()
+            },
+        ];
+        let latest = std::collections::HashMap::from([
+            (10, "aaa".to_string()),
+            (20, "NEW".to_string()),
+            (30, "ANY".to_string()),
+        ]);
+        let updates = find_outdated_records(&records, &latest);
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].product_id, 20);
+        assert_eq!(updates[0].uplay_id, 46);
+        assert_eq!(updates[0].installed_manifest, "OLD");
+        assert_eq!(updates[0].latest_manifest, "NEW");
     }
 
     #[test]

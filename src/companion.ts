@@ -262,6 +262,20 @@ export interface UbiUpdateCheck {
 export const ubiDirectUpdateCheck = (installPath: string) =>
   invoke<UbiUpdateCheck>("ubi_direct_update_check", { installPath });
 
+/** One launcher-managed Ubisoft install behind the live CDN build. */
+export interface UbiDirectUpdate {
+  productId: number;
+  uplayId: number;
+  name: string;
+  installDir: string;
+  installedManifest: string;
+  latestManifest: string;
+}
+
+/** Checks every launcher-managed Ubisoft install against the live CDN manifest. */
+export const ubiDirectCheckUpdates = () =>
+  invoke<UbiDirectUpdate[]>("ubi_direct_check_updates");
+
 /** One install the launcher adopted from Ubisoft Connect. */
 export interface UbiAdoptedInstall {
   productId: number;

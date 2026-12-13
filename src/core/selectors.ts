@@ -495,12 +495,24 @@ export function pendingGameUpdates(): EpicSummary[] {
     if (downloading(g.key)) continue;
     if (g.installed && g.updateAvailable) out.push(libraryItemToSummary(g));
   }
-  // Only launcher-managed EA installs carry this flag; the EA App owns the
-  // rest and reports its own updates.
+  // Only launcher-managed EA and Ubisoft installs carry this flag; client-owned
+  // copies report updates inside their own client.
   for (const g of S.companionSummaries) {
-    if (g.source !== "ea" || !g.updateAvailable || g.downloading) continue;
+    if ((g.source !== "ea" && g.source !== "ubisoft") || !g.installed || !g.updateAvailable || g.downloading) continue;
     if (S.hiddenGames.has(g.key) || S.ignoredUpdates.has(g.key)) continue;
-    if (S.eaContentInstalling.has(g.id)) continue;
+    if (g.source === "ea" && S.eaContentInstalling.has(g.id)) continue;
+    if (g.source === "ubisoft") {
+      const pid = Number(g.id);
+      if (pid > 0 && S.ubiDirectInstalling.has(pid)) continue;
+      const pathLow = (g.installPath || "").toLowerCase();
+      const pending = Object.values(S.ubiDirectUpdates).find(
+        (u) =>
+          (pathLow && u.installDir.toLowerCase() === pathLow) ||
+          String(u.productId) === g.id ||
+          (u.uplayId > 0 && String(u.uplayId) === g.id),
+      );
+      if (pending && S.ubiDirectInstalling.has(pending.productId)) continue;
+    }
     out.push(libraryItemToSummary(g));
   }
   for (const g of S.steamSummaries) {

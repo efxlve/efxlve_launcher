@@ -1163,6 +1163,8 @@ export const S = {
   eaContentInstalling: (new Set<string>()) as Set<string>,
   /** Launcher-managed EA installs with a newer live build, keyed by library id. */
   eaContentUpdates: ({} as Record<string, import("../companion").EaContentUpdate>),
+  /** Launcher-managed Ubisoft installs with a newer live build, keyed by product id. */
+  ubiDirectUpdates: ({} as Record<number, import("../companion").UbiDirectUpdate>),
   steamApiKey: (null) as string | null,
   steamDetails: (new Map()) as Map<string, import("../steam").SteamGameDetails>,
   /** Steam account sign-in (ROADMAP §13). `null` until the first status call. */

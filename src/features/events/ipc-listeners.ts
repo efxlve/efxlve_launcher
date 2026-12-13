@@ -74,7 +74,7 @@ import { advanceGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
 import { syncInstalledWatch } from "../library/installed-watch";
-import { companionStoreId, loadCompanionLibrary, syncCompanionAccounts } from "../library/companion-library";
+import { clearUbiDirectUpdate, companionStoreId, loadCompanionLibrary, syncCompanionAccounts } from "../library/companion-library";
 import { loadCustomGamesLibrary } from "../custom-games/custom-games-library";
 import { onArchiveProgress, onXtoolProgress } from "../archive/archive-actions";
 import type { ArchiveProgress, XtoolProgress } from "../../archive";
@@ -586,6 +586,7 @@ export async function initApp(hooks: {
       noteDownloadFinished();
       S.ubiDirectInstalling.delete(summary.productId);
       delete S.ubiDirectProgress[summary.productId];
+      clearUbiDirectUpdate(summary.productId);
       const row = findUbiCompanionRow(summary.productId);
       if (row) row.downloading = false;
       toast(`${summary.name} · ${t("common.installed")}`, "ok");
@@ -605,8 +606,16 @@ export async function initApp(hooks: {
     });
 
     listenLater<{ productId: number; name: string }>("ubi-direct-update", (event) => {
-      const name = event.payload.name || "Ubisoft";
-      toast(`${name} · ${t("manage.ubiUpdateAvailable")}`, "");
+      const { productId, name } = event.payload;
+      const row = findUbiCompanionRow(productId);
+      if (row && !row.updateAvailable) {
+        row.updateAvailable = true;
+        const mapped = S.allGamesMap.get(row.key);
+        if (mapped && mapped !== row) mapped.updateAvailable = true;
+        S.libraryDataRev++;
+        hooks.scheduleRender();
+      }
+      toast(`${name || "Ubisoft"} · ${t("manage.ubiUpdateAvailable")}`, "");
     });
 
     // EA content installs run in the launcher; the same progress papers both the

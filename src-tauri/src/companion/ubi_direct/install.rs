@@ -775,7 +775,7 @@ where
     let client_launch = ubi_installs::find(product_id)
         .map(|game| game.client_launch)
         .unwrap_or(false);
-    ubi_installs::save(&ubi_installs::InstalledGame {
+    let record = ubi_installs::InstalledGame {
         product_id,
         name: name.clone(),
         install_dir: install_dir.display().to_string(),
@@ -790,7 +790,9 @@ where
         uplay_id,
         client_launch,
         manifest: manifest_id,
-    });
+    };
+    ubi_installs::save(&record);
+    super::launch::seed_install_registry(&record, install_dir);
     Ok(InstallSummary {
         product_id,
         name,

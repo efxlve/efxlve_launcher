@@ -34,13 +34,15 @@ pub(crate) async fn launch(product_id: u32) -> Result<LaunchTarget, String> {
     // loader as `<name>.efxlve-orig`. Put it back before anything reads it.
     loader::restore_originals(&install_dir);
 
+    // Always write the install-path registry keys before either launch path so
+    // Ubisoft Connect locates CDN-installed folders even when `client_launch` is set.
+    seed_install_registry(&game, &install_dir);
+
     if game.client_launch {
         return launch_via_client(&game).map(|()| LaunchTarget::Client);
     }
 
     let exe = resolve_exe(&install_dir, &game.exe)?;
-    seed_registry(product_id, &install_dir);
-    seed_game_registry(&game, &install_dir);
 
     let detected = match loader::detect(&exe) {
         Some(loader) => Some(loader),
@@ -171,6 +173,27 @@ fn resolve_exe(install_dir: &Path, recorded: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("no game executable found under {}", install_dir.display()))
 }
 
+/// Every Ubisoft install registry id that may identify this game (`product_id`
+/// and `uplay_id` when distinct, e.g. Far Cry 3: product 599, Uplay 46).
+fn registry_install_ids(product_id: u32, uplay_id: u32) -> Vec<u32> {
+    let mut ids = Vec::new();
+    for id in [product_id, uplay_id] {
+        if id != 0 && !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// Seed both Ubisoft's `Launcher\Installs\<id>` keys (for `product_id` and
+/// `uplay_id` when distinct) and the game's own `install_reg` value.
+pub(crate) fn seed_install_registry(game: &ubi_installs::InstalledGame, install_dir: &Path) {
+    for id in registry_install_ids(game.product_id, game.uplay_id) {
+        seed_registry(id, install_dir);
+    }
+    seed_game_registry(game, install_dir);
+}
+
 /// Ubisoft titles resolve their install folder from these keys. Per-machine
 /// keys need elevation, so per-user and UAC VirtualStore mirrors are written
 /// alongside them for non-elevated launches.
@@ -291,8 +314,8 @@ fn registry_key_variants(key: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        client_launch_uri, registry_key_variants, resolve_exe, split_register, wow64_key,
-        working_dir,
+        client_launch_uri, registry_install_ids, registry_key_variants, resolve_exe,
+        split_register, wow64_key, working_dir,
     };
     use crate::companion::ubi_installs::InstalledGame;
 
@@ -365,5 +388,12 @@ mod tests {
         assert_eq!(client_launch_uri(&game), "uplay://launch/1651/0");
         game.uplay_id = 0;
         assert_eq!(client_launch_uri(&game), "uplay://launch/80/0");
+    }
+
+    #[test]
+    fn registry_install_ids_includes_distinct_uplay_id() {
+        assert_eq!(registry_install_ids(599, 46), vec![599, 46]);
+        assert_eq!(registry_install_ids(80, 80), vec![80]);
+        assert_eq!(registry_install_ids(80, 0), vec![80]);
     }
 }

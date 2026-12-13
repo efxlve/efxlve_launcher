@@ -574,9 +574,28 @@ export function renderDownloads(): string {
   const steamUpdates = S.steamSummaries
     .filter((g) => g.installed && g.updateAvailable && !g.downloading)
     .map((g) => libraryItemToSummary(g));
-  // Launcher-managed EA installs only; the EA App reports its own copy.
-  const eaUpdates = S.companionSummaries
-    .filter((g) => g.source === "ea" && g.installed && g.updateAvailable && !g.downloading)
+  // Launcher-managed EA and Ubisoft installs only; client-owned copies report
+  // updates inside their own client.
+  const companionUpdates = S.companionSummaries
+    .filter((g) => {
+      if ((g.source !== "ea" && g.source !== "ubisoft") || !g.installed || !g.updateAvailable || g.downloading) {
+        return false;
+      }
+      if (g.source === "ea" && S.eaContentInstalling.has(g.id)) return false;
+      if (g.source === "ubisoft") {
+        const pid = Number(g.id);
+        if (pid > 0 && S.ubiDirectInstalling.has(pid)) return false;
+        const pathLow = (g.installPath || "").toLowerCase();
+        const pending = Object.values(S.ubiDirectUpdates).find(
+          (u) =>
+            (pathLow && u.installDir.toLowerCase() === pathLow) ||
+            String(u.productId) === g.id ||
+            (u.uplayId > 0 && String(u.uplayId) === g.id),
+        );
+        if (pending && S.ubiDirectInstalling.has(pending.productId)) return false;
+      }
+      return true;
+    })
     .map(libraryItemToSummary);
   const updates = [
     ...S.epicSummaries.filter(
@@ -595,7 +614,7 @@ export function renderDownloads(): string {
       .map(libraryItemToSummary)
       .filter((s) => !busyIds.has(s.appName)),
     ...steamUpdates,
-    ...eaUpdates.filter((s) => !busyIds.has(s.appName)),
+    ...companionUpdates.filter((s) => !busyIds.has(s.appName)),
   ];
   const manageBtn = (id: string): string => `<button class="icon-btn" data-act="manage-game" data-id="${id}" title="${t("common.manage")}">${icon("settings", 16)}</button>`;
 

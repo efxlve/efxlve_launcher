@@ -1089,6 +1089,19 @@ pub async fn ubi_direct_update_check(
     ubi_direct::check_update(record.product_id).await
 }
 
+/// Check every launcher-managed Ubisoft install against the live CDN manifest.
+/// Skipped when CDN downloads are off or Ubisoft Connect is running so Demux
+/// never logs the client out.
+#[tauri::command]
+pub async fn ubi_direct_check_updates(
+    app: tauri::AppHandle,
+) -> Result<Vec<ubi_direct::UbiUpdateEntry>, String> {
+    if !ubi_direct_on(&app) || ubi_direct::ubisoft_client_running() {
+        return Ok(Vec::new());
+    }
+    ubi_direct::check_all_updates().await
+}
+
 /// Adopt an install Ubisoft Connect created, without re-downloading it.
 #[tauri::command]
 pub async fn ubi_direct_adopt(

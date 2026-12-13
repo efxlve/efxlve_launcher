@@ -85,8 +85,7 @@ fn move_game_inner(
     game.install_dir = destination.display().to_string();
     ubi_installs::save(&game);
     if update_registry {
-        launch::seed_registry(product_id, &destination);
-        launch::seed_game_registry(&game, &destination);
+        launch::seed_install_registry(&game, &destination);
     }
     Ok(MovedInstall {
         product_id,
