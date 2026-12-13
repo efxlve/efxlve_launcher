@@ -85,6 +85,11 @@ export function webAppForView(view: View): AnyWebAppId | null {
 let activeApp: AnyWebAppId | null = null;
 /** The child webview currently placed in the slot. */
 let visibleApp: AnyWebAppId | null = null;
+/**
+ * The app whose own player is in full screen and therefore covers the window.
+ * The native side owns the window; this only tracks the rectangle to place.
+ */
+let pageFullscreenApp: AnyWebAppId | null = null;
 let lastBounds = "";
 let pageSettled = false;
 let pageSettleTimer: number | null = null;
@@ -162,6 +167,18 @@ if (isTauri) {
   void listen<{ service: string; url: string }>("app-url-remember", (event) => {
     const { service, url } = event.payload;
     if (isAnyWebAppId(service)) rememberWebAppUrl(service, url);
+  }).catch(() => undefined);
+  // The page's own player (Netflix, Prime Video, Disney+, YouTube…) entered or
+  // left full screen. The native host takes the window full screen; the page
+  // is then placed over the whole window instead of the slot.
+  void listen<{ service: string; active: boolean }>("webapp-page-fullscreen", (event) => {
+    const { service, active } = event.payload;
+    if (!isAnyWebAppId(service)) return;
+    pageFullscreenApp = active ? service : null;
+    if (service !== activeApp) return;
+    pageSettled = true;
+    lastBounds = "";
+    scheduleSync();
   }).catch(() => undefined);
   void listen<{ game: string; modId: number }>("nexus-nxm-link", (event) => {
     toast(t("apps.nxmHandedOff", { game: event.payload.game, modId: event.payload.modId }), "ok");
@@ -275,6 +292,7 @@ export function hideWebApps(): void {
   const app = visibleApp ?? activeApp;
   visibleApp = null;
   activeApp = null;
+  pageFullscreenApp = null;
   lastBounds = "";
   pageSettled = false;
   slotObserver?.disconnect();
@@ -310,7 +328,12 @@ function syncWebApp(): void {
     lastBounds = "";
     return;
   }
-  const rect = slot.getBoundingClientRect();
+  const fullscreen = pageFullscreenApp === app;
+  // A player in full screen owns the whole window; the slot no longer decides
+  // its rectangle.
+  const rect = fullscreen
+    ? { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }
+    : slot.getBoundingClientRect();
   if (rect.width < 50 || rect.height < 50) return;
   if (visibleApp && visibleApp !== app) {
     // Switching directly between two web apps (e.g. Twitch -> Kick) bypasses
@@ -335,6 +358,7 @@ function syncWebApp(): void {
     height: bounds.height,
     url: forcedUrl ?? savedWebAppUrl(app),
     forceNavigate: Boolean(forcedUrl),
+    fullscreen,
   })
     .then(() => {
       // The reader may have switched pages while the child was being created.
@@ -345,7 +369,10 @@ function syncWebApp(): void {
       }
       const currentSlot = document.getElementById("web-app-slot");
       if (!currentSlot) return;
-      const currentRect = currentSlot.getBoundingClientRect();
+      const currentRect =
+        pageFullscreenApp === app
+          ? { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }
+          : currentSlot.getBoundingClientRect();
       if (currentRect.width < 50 || currentRect.height < 50) return;
       const currentBounds = childBounds(currentRect);
       const currentKey = `${app}|${currentBounds.x}|${currentBounds.y}|${currentBounds.width}|${currentBounds.height}`;
@@ -463,6 +490,7 @@ function ensureListeners(): void {
       persistWebAppUrl(app);
       visibleApp = null;
       activeApp = null;
+      pageFullscreenApp = null;
       lastBounds = "";
       void invoke("web_app_destroy", { service: app }).catch(() => undefined);
       toast(t("apps.unloadedToast", { app: label }), "ok");

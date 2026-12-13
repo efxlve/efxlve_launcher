@@ -5,6 +5,7 @@
 //! A page that is still making sound stays awake off-screen; silent pages are
 //! suspended when hidden and evicted past the LRU cap or idle threshold.
 
+mod fullscreen;
 mod media;
 mod registry;
 
@@ -191,7 +192,12 @@ async fn create_app(
         height.max(100.0),
         visible,
     )
-    .await?;
+    .await
+    .map(|view| {
+        // A player that goes full screen is the child control's job to report;
+        // the host then grows the window (see `fullscreen`).
+        fullscreen::attach(&view, &service.id(), app);
+    })?;
     if visible {
         crate::notif_overlay::raise_if_open_soon(&window);
     }
@@ -199,6 +205,9 @@ async fn create_app(
 }
 
 fn hide_service(app: &AppHandle, service: &ServiceTarget) {
+    // A page the user was watching full screen gives the window back before it
+    // is parked, or the launcher would stay full screen with a hidden page.
+    fullscreen::leave_for(app, &service.id());
     let state = service.state();
     state.want_visible.store(false, Ordering::SeqCst);
     state.touch();
@@ -245,11 +254,23 @@ pub async fn web_app_show(
     height: f64,
     url: Option<String>,
     force_navigate: Option<bool>,
+    fullscreen: Option<bool>,
 ) -> Result<(), String> {
     let service = ServiceTarget::resolve(&service)?;
     let start = url.and_then(|raw| raw.parse::<url::Url>().ok());
     let state = service.state();
-    state.remember(x, y, width, height);
+    // While the page itself is full screen the window is covered by it and the
+    // slot rectangle the shell reports is stale; the page keeps the whole
+    // client area until it leaves its own full screen.
+    let whole_window = fullscreen == Some(true);
+    if !whole_window {
+        if fullscreen::is_page_fullscreen(&service.id()) {
+            state.want_visible.store(true, Ordering::SeqCst);
+            return Ok(());
+        }
+        // The rectangle the page returns to when its full screen ends.
+        state.remember(x, y, width, height);
+    }
     state.want_visible.store(true, Ordering::SeqCst);
     state.touch();
     if let Some(view) = web_app_target(&app, &service) {
@@ -274,6 +295,7 @@ pub async fn web_app_show(
         if let Some(window) = app.get_window("main") {
             crate::notif_overlay::raise_if_open_soon(&window);
         }
+        fullscreen::flush_pending(&app, &service.id());
         return Ok(());
     }
     if state.creating.swap(true, Ordering::SeqCst) {
@@ -281,7 +303,11 @@ pub async fn web_app_show(
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
             if let Some(view) = web_app_target(&app, &service) {
                 if state.want_visible.load(Ordering::SeqCst) {
-                    let (rx, ry, rw, rh) = state.last();
+                    let (rx, ry, rw, rh) = if whole_window {
+                        (x, y, width, height)
+                    } else {
+                        state.last()
+                    };
                     state.parked.store(false, Ordering::SeqCst);
                     let _ = child_webview::show_at(&view, rx, ry, rw.max(100.0), rh.max(100.0));
                 }
@@ -300,10 +326,15 @@ pub async fn web_app_show(
     if !state.want_visible.load(Ordering::SeqCst) {
         hide_service(&app, &service);
     } else if let Some(view) = web_app_target(&app, &service) {
-        let (rx, ry, rw, rh) = state.last();
+        let (rx, ry, rw, rh) = if whole_window {
+            (x, y, width, height)
+        } else {
+            state.last()
+        };
         state.parked.store(false, Ordering::SeqCst);
         let _ = child_webview::show_at(&view, rx, ry, rw.max(100.0), rh.max(100.0));
     }
+    fullscreen::flush_pending(&app, &service.id());
     Ok(())
 }
 
@@ -320,6 +351,7 @@ pub fn web_app_hide(app: AppHandle, service: String) {
 /// state, so a parked page must not keep playing invisibly behind the shell.
 #[tauri::command]
 pub fn web_app_destroy_all(app: AppHandle) {
+    fullscreen::leave_all(&app);
     for service in ServiceTarget::all_targets() {
         let state = service.state();
         state.suspended.store(false, Ordering::SeqCst);
@@ -483,6 +515,8 @@ pub fn web_app_destroy(app: AppHandle, service: String) {
     let Ok(service) = ServiceTarget::resolve(&service) else {
         return;
     };
+    fullscreen::leave_for(&app, &service.id());
+    fullscreen::forget(&service.id());
     let state = service.state();
     state.suspended.store(false, Ordering::SeqCst);
     state.parked.store(false, Ordering::SeqCst);

@@ -955,7 +955,9 @@ fn app_set_fullscreen(app: AppHandle, enabled: bool) -> Result<bool, String> {
     .unwrap_or_else(|_| Err("fullscreen failed".to_string()))
 }
 
-fn set_fullscreen_mode(app: &AppHandle, enabled: bool) -> Result<bool, String> {
+/// Applies the launcher's own full screen state to the main window. Shared with
+/// an embedded page that takes the window full screen for its own player.
+pub(crate) fn set_fullscreen_mode(app: &AppHandle, enabled: bool) -> Result<bool, String> {
     let window = app
         .get_window("main")
         .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
