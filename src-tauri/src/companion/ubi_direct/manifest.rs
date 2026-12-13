@@ -211,15 +211,6 @@ pub(crate) fn write_local_cache(
     manifest: &Manifest,
     manifest_id: &str,
 ) -> Result<(), String> {
-    let cache = LocalCache {
-        manifest_id: manifest_id.to_string(),
-        manifest: manifest.clone(),
-    };
-    let text = serde_json::to_string(&cache)
-        .map_err(|error| format!("serializing the local manifest: {error}"))?;
-    let path = install_dir.join(LOCAL_CACHE);
-    std::fs::write(&path, text)
-        .map_err(|error| format!("writing {}: {error}", path.display()))?;
     if !manifest.raw_bytes.is_empty() {
         let _ = std::fs::write(
             install_dir.join("uplay_install.manifest"),
@@ -233,7 +224,59 @@ pub(crate) fn write_local_cache(
         push_bytes(&mut state, 1, manifest_id.trim().as_bytes());
         let _ = std::fs::write(install_dir.join("uplay_install.state"), state);
     }
+    let cache = LocalCache {
+        manifest_id: manifest_id.to_string(),
+        manifest: manifest.clone(),
+    };
+    let text = serde_json::to_string(&cache)
+        .map_err(|error| format!("serializing the local manifest: {error}"))?;
+    let path = install_dir.join(LOCAL_CACHE);
+    std::fs::write(&path, text)
+        .map_err(|error| format!("writing {}: {error}", path.display()))?;
     Ok(())
+}
+
+/// Append a sidecar suffix (such as `".efxlve-old"` or `".efxlve-part"`) to
+/// the full file name without replacing the existing extension, so sibling
+/// files like `patch.dat` and `patch.fat` never collide.
+pub(crate) fn sidecar_path(path: &std::path::Path, suffix: &str) -> std::path::PathBuf {
+    let mut raw = path.as_os_str().to_os_string();
+    raw.push(suffix);
+    std::path::PathBuf::from(raw)
+}
+
+/// Read the manifest id recorded by Ubisoft Connect in `uplay_install.state`.
+pub(crate) fn read_connect_state_manifest_id(install_dir: &std::path::Path) -> Option<String> {
+    let state = std::fs::read(install_dir.join("uplay_install.state")).ok()?;
+    first_string_field(&state, 1)
+}
+
+/// Reconcile a recorded manifest id with `uplay_install.state`. When Ubisoft
+/// Connect updates a CDN-installed folder itself, its state file carries the
+/// newer manifest id while `ubi_direct_installs.json` still holds the old one.
+pub(crate) fn synced_manifest_id(install_dir: &std::path::Path, recorded: &str) -> String {
+    let recorded = recorded.trim();
+    if let Some(connect_id) = read_connect_state_manifest_id(install_dir) {
+        if recorded.is_empty() {
+            return connect_id;
+        }
+        if !connect_id.eq_ignore_ascii_case(recorded) {
+            let cache_path = install_dir.join(LOCAL_CACHE);
+            let state_path = install_dir.join("uplay_install.state");
+            let state_newer = match (
+                std::fs::metadata(&state_path).and_then(|m| m.modified()),
+                std::fs::metadata(&cache_path).and_then(|m| m.modified()),
+            ) {
+                (Ok(state_time), Ok(cache_time)) => state_time >= cache_time,
+                (Ok(_), Err(_)) => true,
+                _ => false,
+            };
+            if state_newer {
+                return connect_id;
+            }
+        }
+    }
+    recorded.to_string()
 }
 
 fn read_local_cache(install_dir: &std::path::Path) -> Option<(Manifest, String)> {
@@ -245,17 +288,7 @@ fn read_local_cache(install_dir: &std::path::Path) -> Option<(Manifest, String)>
     Some((cache.manifest, cache.manifest_id))
 }
 
-/// Read the `uplay_install.manifest` an existing Connect install already has,
-/// plus the manifest id from `uplay_install.state`. This is what lets a user
-/// adopt an installed game while the Ubisoft session is offline.
-pub(crate) fn read_local_install(
-    install_dir: &std::path::Path,
-) -> Result<(Manifest, String), String> {
-    // A launcher-written cache is newer than the client's original manifest and
-    // exists even for a launcher-created install with no Connect files.
-    if let Some(cached) = read_local_cache(install_dir) {
-        return Ok(cached);
-    }
+fn read_connect_manifest(install_dir: &std::path::Path) -> Result<(Manifest, String), String> {
     let path = install_dir.join("uplay_install.manifest");
     let bytes = std::fs::read(&path)
         .map_err(|error| format!("reading {}: {error}", path.display()))?;
@@ -273,11 +306,45 @@ pub(crate) fn read_local_install(
     if manifest.files.is_empty() {
         return Err(format!("{} names no files", path.display()));
     }
-    let manifest_id = std::fs::read(install_dir.join("uplay_install.state"))
-        .ok()
-        .and_then(|state| first_string_field(&state, 1))
-        .unwrap_or_default();
+    let manifest_id = read_connect_state_manifest_id(install_dir).unwrap_or_default();
     Ok((manifest, manifest_id))
+}
+
+/// Read the `uplay_install.manifest` an existing Connect install already has,
+/// plus the manifest id from `uplay_install.state`. When Ubisoft Connect has
+/// updated the folder since `efxlve_install.json` was written, Connect's newer
+/// manifest wins over the stale launcher cache.
+pub(crate) fn read_local_install(
+    install_dir: &std::path::Path,
+) -> Result<(Manifest, String), String> {
+    if let Some(cached) = read_local_cache(install_dir) {
+        let connect_manifest = install_dir.join("uplay_install.manifest");
+        if connect_manifest.is_file() {
+            let connect_state_differs = read_connect_state_manifest_id(install_dir)
+                .map(|id| !id.eq_ignore_ascii_case(&cached.1))
+                .unwrap_or(false);
+            let connect_newer = match (
+                std::fs::metadata(&connect_manifest).and_then(|m| m.modified()),
+                std::fs::metadata(install_dir.join(LOCAL_CACHE)).and_then(|m| m.modified()),
+            ) {
+                (Ok(connect_time), Ok(cache_time)) => {
+                    connect_time
+                        .duration_since(cache_time)
+                        .map(|delta| delta > std::time::Duration::from_secs(2))
+                        .unwrap_or(false)
+                        || (connect_state_differs && connect_time >= cache_time)
+                }
+                _ => false,
+            };
+            if connect_newer {
+                if let Ok(fresh) = read_connect_manifest(install_dir) {
+                    return Ok(fresh);
+                }
+            }
+        }
+        return Ok(cached);
+    }
+    read_connect_manifest(install_dir)
 }
 
 fn first_string_field(data: &[u8], target: u32) -> Option<String> {
@@ -495,6 +562,66 @@ mod tests {
         let (read, id) = read_local_install(&root).expect("cached manifest");
         assert_eq!(read, manifest);
         assert_eq!(id, "CACHE123");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sidecar_path_keeps_existing_extension_so_sibling_pairs_never_collide() {
+        let dir = std::path::Path::new(r"C:\Games\Watch_Dogs");
+        assert_eq!(
+            sidecar_path(&dir.join("patch.dat"), ".efxlve-old"),
+            dir.join("patch.dat.efxlve-old")
+        );
+        assert_eq!(
+            sidecar_path(&dir.join("patch.fat"), ".efxlve-old"),
+            dir.join("patch.fat.efxlve-old")
+        );
+        assert_ne!(
+            sidecar_path(&dir.join("patch.dat"), ".efxlve-part"),
+            sidecar_path(&dir.join("patch.fat"), ".efxlve-part")
+        );
+    }
+
+    #[test]
+    fn connect_state_manifest_overrides_stale_cache_after_client_update() {
+        use std::io::Write;
+
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-ubi-connect-sync-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let old_file = file("game.exe", 4, &[0x11], &[slice(4, 4, &[0x11])]);
+        let mut old_chunk = Vec::new();
+        push_bytes(&mut old_chunk, 3, &old_file);
+        let mut old_bytes = Vec::new();
+        push_bytes(&mut old_bytes, 4, &old_chunk);
+        write_local_cache(&root, &parse_manifest(&old_bytes), "OLD_MANIFEST").unwrap();
+
+        // Simulate Ubisoft Connect writing a newer manifest and state file.
+        let new_file = file("game.exe", 8, &[0x22], &[slice(8, 8, &[0x22])]);
+        let mut new_chunk = Vec::new();
+        push_bytes(&mut new_chunk, 3, &new_file);
+        let mut new_bytes = Vec::new();
+        push_bytes(&mut new_bytes, 4, &new_chunk);
+        let mut raw = vec![0u8; 356];
+        {
+            let mut encoder =
+                flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+            encoder.write_all(&new_bytes).unwrap();
+            raw.extend_from_slice(&encoder.finish().unwrap());
+        }
+        std::fs::write(root.join("uplay_install.manifest"), raw).unwrap();
+        let mut state = Vec::new();
+        push_string_field(&mut state, 1, "NEW_MANIFEST");
+        std::fs::write(root.join("uplay_install.state"), state).unwrap();
+
+        assert_eq!(synced_manifest_id(&root, "OLD_MANIFEST"), "NEW_MANIFEST");
+        let (read, id) = read_local_install(&root).expect("connect updated manifest");
+        assert_eq!(id, "NEW_MANIFEST");
+        assert_eq!(read.files[0].size, 8);
         let _ = std::fs::remove_dir_all(&root);
     }
 

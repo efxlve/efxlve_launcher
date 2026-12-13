@@ -354,8 +354,16 @@ fn update_state(installed: &str, latest: &str) -> UpdateCheck {
 /// Compare the recorded CDN manifest with the one ownership reports now, so
 /// the Manage panel can tell the user an update exists without hashing files.
 pub(crate) async fn check_update(product_id: u32) -> Result<UpdateCheck, String> {
-    let record = crate::companion::ubi_installs::find(product_id)
+    let mut record = crate::companion::ubi_installs::find(product_id)
         .ok_or_else(|| format!("product {product_id} is not installed by the launcher"))?;
+    let synced = manifest::synced_manifest_id(
+        std::path::Path::new(&record.install_dir),
+        &record.manifest,
+    );
+    if !synced.is_empty() && !synced.eq_ignore_ascii_case(&record.manifest) {
+        record.manifest = synced;
+        crate::companion::ubi_installs::save(&record);
+    }
     let (mut demux, _) = connect().await?;
     let owned = demux.owned_games().await?;
     let owned_latest = owned
@@ -375,9 +383,10 @@ pub(crate) async fn check_update(product_id: u32) -> Result<UpdateCheck, String>
     Ok(update_state(&record.manifest, &latest))
 }
 
-/// Check every file against the manifest's slice hashes; with `repair`, delete
-/// the rejected files and download only those again. A clean check, or a
-/// successful repair, records the current manifest id for update checks.
+/// Check every file against the manifest's slice hashes; with `repair`, stage
+/// the rejected files and download only their changed slices again. A clean
+/// check, or a successful repair, records the current manifest id for update
+/// checks.
 pub(crate) async fn verify_game(
     app: tauri::AppHandle,
     product_id: u32,
@@ -397,17 +406,39 @@ pub(crate) async fn verify_game(
             format!("{online}; offline verify failed: {local}")
         })?,
     };
-    let mut report = verify::verify(&manifest, &directory);
+    let verify_manifest = manifest.clone();
+    let verify_dir = directory.clone();
+    let mut report = tokio::task::spawn_blocking(move || verify::verify(&verify_manifest, &verify_dir))
+        .await
+        .map_err(|error| error.to_string())?;
     if repair && !report.bad_files.is_empty() {
-        verify::stage_bad(&directory, &report.bad_files);
-        let (mut demux, _) = connect().await?;
-        install::install(&mut demux, product_id, &directory, |progress| {
-            let _ = app.emit("ubi-direct-progress", progress);
-        })
-        .await?;
-        report.repaired = report.bad_files.len();
+        let stage_dir = directory.clone();
+        let bad_files = report.bad_files.clone();
+        let _ = tokio::task::spawn_blocking(move || verify::stage_bad(&stage_dir, &bad_files))
+            .await;
+        let result = async {
+            let (mut demux, _) = connect().await?;
+            install::install(&mut demux, product_id, &directory, |progress| {
+                let _ = app.emit("ubi-direct-progress", progress);
+            })
+            .await
+        }
+        .await;
+        match result {
+            Ok(summary) => {
+                let _ = app.emit("ubi-direct-done", summary);
+                report.repaired = report.bad_files.len();
+            }
+            Err(error) => {
+                let _ = app.emit(
+                    "ubi-direct-failed",
+                    serde_json::json!({ "productId": product_id, "error": &error }),
+                );
+                return Err(error);
+            }
+        }
     }
-    if report.bad_files.is_empty() || report.repaired > 0 {
+    if report.bad_files.is_empty() && !latest_id.is_empty() {
         record.manifest = latest_id;
         crate::companion::ubi_installs::save(&record);
     }

@@ -453,7 +453,9 @@ pub(crate) async fn probe_plan(
         slices: manifest.total_slices(),
         bytes: manifest.total_bytes(),
         download_bytes,
-        client_only: crate::overlay::anti_cheat::game_has_anti_cheat(&name, None),
+        // Ubisoft Connect handles launch and anti-cheat runtime; Efxlve
+        // downloads the CDN files for every owned title.
+        client_only: false,
         compression: match manifest.compression_method {
             1 => "deflate".into(),
             3 => "zstd".into(),
@@ -544,7 +546,7 @@ where
         }
         let file_key = file.name.replace('/', "\\").to_ascii_lowercase();
         let prev_file = prev_files.get(&file_key).copied();
-        let old_path = out_path.with_extension("efxlve-old");
+        let old_path = manifest::sidecar_path(&out_path, ".efxlve-old");
         if let Ok(meta) = tokio::fs::metadata(&out_path).await {
             let slices_unchanged = prev_manifest.is_none()
                 || prev_file
@@ -566,7 +568,7 @@ where
             std::collections::HashMap::new()
         };
 
-        let tmp_path = out_path.with_extension("efxlve-part");
+        let tmp_path = manifest::sidecar_path(&out_path, ".efxlve-part");
         // Resume from the last whole slice in the part file. A kill during a
         // slice leaves a short tail; it is truncated so the next write starts
         // on a slice boundary.
@@ -711,7 +713,10 @@ where
                         } else {
                             0
                         };
-                        on_progress(InstallProgress {
+                        if let Some(prev) = prev_manifest.as_ref() {
+        remove_obsolete_files(install_dir, prev, &manifest);
+    }
+    on_progress(InstallProgress {
                             product_id,
                             done_bytes,
                             total_bytes,
@@ -746,6 +751,9 @@ where
         let _ = tokio::fs::remove_file(&old_path).await;
     }
 
+    if let Some(prev) = prev_manifest.as_ref() {
+        remove_obsolete_files(install_dir, prev, &manifest);
+    }
     on_progress(InstallProgress {
         product_id,
         done_bytes: total_bytes,
@@ -791,6 +799,38 @@ where
         bytes: total_bytes,
         skipped_files,
     })
+}
+
+/// Remove files that belonged to the previous manifest but are absent from the
+/// updated build, leaving launcher/Connect metadata and user files untouched.
+fn remove_obsolete_files(install_dir: &Path, prev: &Manifest, next: &Manifest) -> usize {
+    let wanted: HashSet<String> = next
+        .files
+        .iter()
+        .filter(|file| !file.is_dir)
+        .map(|file| file.name.replace('/', "\\").to_ascii_lowercase())
+        .collect();
+    let mut removed = 0usize;
+    for old in &prev.files {
+        if old.is_dir {
+            continue;
+        }
+        let key = old.name.replace('/', "\\").to_ascii_lowercase();
+        if wanted.contains(&key) {
+            continue;
+        }
+        let Ok(path) = manifest::safe_install_path(install_dir, &old.name) else {
+            continue;
+        };
+        if path.is_file() && std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+        let staged = manifest::sidecar_path(&path, ".efxlve-old");
+        if staged.is_file() {
+            let _ = std::fs::remove_file(&staged);
+        }
+    }
+    removed
 }
 
 /// Scan an existing local file (`<name>.efxlve-old`) against the slice boundaries
@@ -1169,5 +1209,48 @@ mod tests {
         .expect("slice fetch");
         server.await.unwrap();
         assert_eq!(out, data);
+    }
+
+    #[test]
+    fn remove_obsolete_files_drops_only_removed_manifest_entries() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-ubi-obsolete-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        std::fs::write(root.join("data").join("keep.dat"), b"keep").unwrap();
+        std::fs::write(root.join("data").join("old.dat"), b"old").unwrap();
+        std::fs::write(root.join("user.ini"), b"user").unwrap();
+
+        let prev = Manifest {
+            files: vec![
+                ManifestFile {
+                    name: r"data\keep.dat".into(),
+                    size: 4,
+                    ..Default::default()
+                },
+                ManifestFile {
+                    name: r"data\old.dat".into(),
+                    size: 3,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let next = Manifest {
+            files: vec![ManifestFile {
+                name: r"data\keep.dat".into(),
+                size: 4,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+
+        assert_eq!(remove_obsolete_files(&root, &prev, &next), 1);
+        assert!(root.join("data").join("keep.dat").is_file());
+        assert!(!root.join("data").join("old.dat").exists());
+        assert!(root.join("user.ini").is_file());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

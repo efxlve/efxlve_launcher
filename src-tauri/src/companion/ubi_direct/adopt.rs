@@ -56,13 +56,6 @@ async fn adopt_online(
     demux: &mut super::wire::Demux,
 ) -> Result<AdoptedInstall, String> {
     let prepared = install::prepare(demux, product_id).await?;
-    let directory = install_dir.display().to_string();
-    if crate::overlay::anti_cheat::game_has_anti_cheat(&prepared.name, Some(&directory)) {
-        return Err(format!(
-            "{} uses an anti-cheat service; keep it on Ubisoft Connect.",
-            prepared.name
-        ));
-    }
     let exe = if !prepared.exe.is_empty() {
         prepared.exe.clone()
     } else {
@@ -111,12 +104,6 @@ fn adopt_local(
                 .map(str::to_string)
         })
         .unwrap_or_else(|| format!("Ubisoft {product_id}"));
-    let directory = install_dir.display().to_string();
-    if crate::overlay::anti_cheat::game_has_anti_cheat(&name, Some(&directory)) {
-        return Err(format!(
-            "{name} uses an anti-cheat service; keep it on Ubisoft Connect."
-        ));
-    }
     let (local, manifest_id) = manifest::read_local_install(install_dir)?;
     let _ = manifest::write_local_cache(install_dir, &local, &manifest_id);
     let name_slug = crate::companion::scan::slug(&name);
@@ -275,20 +262,47 @@ mod tests {
     }
 
     #[test]
-    fn an_offline_adopt_refuses_an_anti_cheat_title() {
+    fn an_offline_adopt_allows_an_anti_cheat_title() {
+        use crate::companion::proto::{push_bytes, push_varint_field};
+        use std::io::Write;
+
+        let _guard = ubi_installs::test_lock().lock().unwrap();
         let root = std::env::temp_dir().join(format!(
             "efxlve-ubi-offline-ac-{}",
             std::process::id()
         ));
+        let _ = std::fs::remove_dir_all(&root);
         let game = root.join("Tom Clancy's Rainbow Six Siege");
         std::fs::create_dir_all(&game).unwrap();
-        let error = adopt_local(
-            635,
-            &game,
-            Some("Tom Clancy's Rainbow Six Siege"),
-        )
-        .expect_err("anti-cheat titles must stay on the client");
-        assert!(error.contains("anti-cheat"), "{error}");
+        std::fs::write(game.join("RainbowSix.exe"), b"exe").unwrap();
+
+        let mut file = Vec::new();
+        push_bytes(&mut file, 1, b"RainbowSix.exe");
+        push_varint_field(&mut file, 2, 3);
+        let mut chunk = Vec::new();
+        push_bytes(&mut chunk, 3, &file);
+        let mut body = Vec::new();
+        push_bytes(&mut body, 4, &chunk);
+        let mut local = vec![0u8; 356];
+        {
+            let mut encoder =
+                flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+            encoder.write_all(&body).unwrap();
+            local.extend_from_slice(&encoder.finish().unwrap());
+        }
+        std::fs::write(game.join("uplay_install.manifest"), local).unwrap();
+
+        let record_file = root.join("installs.json");
+        let previous = std::env::var_os("EFXLVE_UBI_INSTALLS_FILE");
+        std::env::set_var("EFXLVE_UBI_INSTALLS_FILE", &record_file);
+        let adopted = adopt_local(635, &game, Some("Tom Clancy's Rainbow Six Siege"))
+            .expect("anti-cheat titles can be adopted for CDN updates");
+        assert_eq!(adopted.product_id, 635);
+        assert_eq!(adopted.exe, "RainbowSix.exe");
+        match previous {
+            Some(value) => std::env::set_var("EFXLVE_UBI_INSTALLS_FILE", value),
+            None => std::env::remove_var("EFXLVE_UBI_INSTALLS_FILE"),
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 

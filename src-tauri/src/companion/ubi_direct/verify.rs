@@ -78,7 +78,7 @@ pub(crate) fn stage_bad(install_dir: &Path, bad_files: &[String]) -> usize {
         if !path.is_file() {
             continue;
         }
-        let old = path.with_extension("efxlve-old");
+        let old = manifest::sidecar_path(&path, ".efxlve-old");
         let _ = std::fs::remove_file(&old);
         if std::fs::rename(&path, &old).is_ok() {
             staged += 1;
@@ -175,6 +175,30 @@ mod tests {
         let report = verify(&manifest("game.exe", b"exe"), &root);
         assert_eq!(report.missing, 1);
         assert_eq!(report.checked, 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn stage_bad_keeps_same_stem_files_separate() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-ubi-stage-collision-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("patch.dat"), b"dat-payload").unwrap();
+        std::fs::write(root.join("patch.fat"), b"fat-payload").unwrap();
+
+        let staged = stage_bad(&root, &["patch.dat".into(), "patch.fat".into()]);
+        assert_eq!(staged, 2);
+        assert_eq!(
+            std::fs::read(root.join("patch.dat.efxlve-old")).unwrap(),
+            b"dat-payload"
+        );
+        assert_eq!(
+            std::fs::read(root.join("patch.fat.efxlve-old")).unwrap(),
+            b"fat-payload"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }
