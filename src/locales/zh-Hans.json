@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "没有可导入的经典 Connect 存档",
   "settings.eaDirectTitle": "无需 EA App 使用 EA 游戏",
   "settings.eaDirectDesc": "无需 EA App 即可安装、更新和启动受支持的 EA 游戏。反作弊游戏（Battlefield、FC）仍使用 EA App。",
-  "settings.ubiDirectDesc": "启动器从 Ubisoft CDN 下载并校验文件。游戏启动、授权校验、联机和云端存档由 Ubisoft Connect 负责。",
+  "settings.ubiDirectDesc": "开启：启动器从 Ubisoft CDN 下载并校验文件，由 Ubisoft Connect 启动游戏（授权校验、联机和云端存档仍由 Connect 负责）。由于 Ubisoft 同时只允许一个 Connect 会话，Connect 有时会要求重新登录。关闭：下载也交给 Ubisoft Connect 处理，启动器不使用 Ubisoft 会话。",
   "settings.ubiDirectTitle": "从 CDN 安装 Ubisoft 游戏",
   "settings.eaDirectFailed": "上次直接启动失败：{error}",
   "settings.eaDirectGroup": "EA App",

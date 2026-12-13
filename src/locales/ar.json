@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "لا توجد حفظات Connect كلاسيكية للاستيراد",
   "settings.eaDirectTitle": "استخدم ألعاب EA بدون تطبيق EA",
   "settings.eaDirectDesc": "يثبّت عناوين EA المتوافقة ويحدّثها ويشغّلها دون تطبيق EA. تبقى عناوين anti-cheat (Battlefield وFC) في تطبيق EA.",
-  "settings.ubiDirectDesc": "ينزّل المشغّل الملفات من شبكة CDN الخاصة بـ Ubisoft ويتحقق منها. ويبدأ Ubisoft Connect اللعبة ويتولى الترخيص واللعب عبر الإنترنت والحفظ السحابي.",
+  "settings.ubiDirectDesc": "مفعّل: ينزّل المشغّل الملفات من شبكة CDN الخاصة بـ Ubisoft ويتحقق منها، ويبدأ Ubisoft Connect اللعبة (وتبقى الرخصة واللعب عبر الإنترنت والحفظ السحابي في Connect). ولأن Ubisoft تسمح بجلسة Connect واحدة في كل مرة، قد يطلب Connect تسجيل الدخول مجدداً أحياناً. متوقف: يتولى Ubisoft Connect التنزيلات أيضاً، دون جلسة Ubisoft في المشغّل.",
   "settings.ubiDirectTitle": "تثبيت ألعاب Ubisoft من شبكة CDN",
   "settings.eaDirectFailed": "فشل آخر تشغيل مباشر: {error}",
   "settings.eaDirectGroup": "EA App",

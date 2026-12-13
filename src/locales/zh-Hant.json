@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "沒有可匯入的經典 Connect 存檔",
   "settings.eaDirectTitle": "無需 EA App 使用 EA 遊戲",
   "settings.eaDirectDesc": "無需 EA App 即可安裝、更新和啟動支援的 EA 遊戲。反作弊遊戲（Battlefield、FC）仍使用 EA App。",
-  "settings.ubiDirectDesc": "啟動器從 Ubisoft CDN 下載並校驗檔案。遊戲啟動、授權校驗、連線遊玩與雲端存檔由 Ubisoft Connect 負責。",
+  "settings.ubiDirectDesc": "開啟：啟動器從 Ubisoft CDN 下載並校驗檔案，由 Ubisoft Connect 啟動遊戲（授權校驗、連線遊玩與雲端存檔仍由 Connect 負責）。由於 Ubisoft 同時只允許一個 Connect 工作階段，Connect 有時會要求重新登入。關閉：下載也交由 Ubisoft Connect 處理，啟動器不使用 Ubisoft 工作階段。",
   "settings.ubiDirectTitle": "從 CDN 安裝 Ubisoft 遊戲",
   "settings.eaDirectFailed": "上次直接啟動失敗：{error}",
   "settings.eaDirectGroup": "EA App",

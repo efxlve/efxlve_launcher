@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "आयात करने के लिए कोई क्लासिक Connect सेव नहीं है",
   "settings.eaDirectTitle": "EA App के बिना EA गेम चलाएँ",
   "settings.eaDirectDesc": "संगत EA शीर्षकों को EA App के बिना इंस्टॉल, अपडेट और लॉन्च करता है। anti-cheat शीर्षक (Battlefield, FC) EA App पर रहते हैं।",
-  "settings.ubiDirectDesc": "लॉन्चर Ubisoft के CDN से फ़ाइलें डाउनलोड और सत्यापित करता है। गेम Ubisoft Connect शुरू करता है और लाइसेंस, ऑनलाइन खेल व क्लाउड सेव उसी के पास हैं।",
+  "settings.ubiDirectDesc": "चालू: लॉन्चर Ubisoft के CDN से फ़ाइलें डाउनलोड और सत्यापित करता है और गेम Ubisoft Connect शुरू करता है (लाइसेंस, ऑनलाइन खेल और क्लाउड सेव Connect के पास रहते हैं)। चूँकि Ubisoft एक समय में एक ही Connect सत्र की अनुमति देता है, Connect कभी-कभी फिर से साइन इन करने को कह सकता है। बंद: डाउनलोड भी Ubisoft Connect संभालता है और लॉन्चर कोई Ubisoft सत्र उपयोग नहीं करता।",
   "settings.ubiDirectTitle": "Ubisoft गेम CDN से इंस्टॉल करें",
   "settings.eaDirectFailed": "पिछला डायरेक्ट लॉन्च विफल रहा: {error}",
   "settings.eaDirectGroup": "EA App",

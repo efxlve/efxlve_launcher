@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "Keine klassischen Connect-Speicherstände zum Importieren",
   "settings.eaDirectTitle": "EA-Spiele ohne EA App nutzen",
   "settings.eaDirectDesc": "Installiert, aktualisiert und startet geeignete EA-Titel ohne die EA App. Anti-Cheat-Titel (Battlefield, FC) bleiben in der EA App.",
-  "settings.ubiDirectDesc": "Der Launcher lädt die Dateien von Ubisofts CDN und prüft sie. Ubisoft Connect startet das Spiel und übernimmt Lizenzprüfung, Online-Spiel und Cloud-Speicher.",
+  "settings.ubiDirectDesc": "Ein: Der Launcher lädt und prüft Dateien von Ubisofts CDN und Ubisoft Connect startet das Spiel (Lizenzprüfung, Online-Spiel und Cloud-Speicher bleiben bei Connect). Da Ubisoft nur eine Connect-Sitzung gleichzeitig zulässt, fragt Connect gelegentlich erneut nach der Anmeldung. Aus: Ubisoft Connect übernimmt auch Downloads, ohne eigene Ubisoft-Sitzung im Launcher.",
   "settings.ubiDirectTitle": "Ubisoft-Spiele vom CDN installieren",
   "settings.eaDirectFailed": "Letzter Direktstart fehlgeschlagen: {error}",
   "settings.eaDirectGroup": "EA App",

@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "Aucune sauvegarde Connect classique à importer",
   "settings.eaDirectTitle": "Utiliser les jeux EA sans l'EA App",
   "settings.eaDirectDesc": "Installe, met à jour et lance les titres EA compatibles sans l'EA App. Les titres anti-triche (Battlefield, FC) restent sur l'EA App.",
-  "settings.ubiDirectDesc": "Le lanceur télécharge et vérifie les fichiers depuis le CDN d'Ubisoft. Ubisoft Connect lance le jeu et gère la licence, le jeu en ligne et les sauvegardes cloud.",
+  "settings.ubiDirectDesc": "Activé : le lanceur télécharge et vérifie les fichiers depuis le CDN d'Ubisoft et Ubisoft Connect lance le jeu (licence, jeu en ligne et sauvegardes cloud restent dans Connect). Comme Ubisoft n'autorise qu'une session Connect à la fois, Connect peut occasionnellement redemander de vous connecter. Désactivé : Ubisoft Connect gère aussi les téléchargements, sans session Ubisoft dans le lanceur.",
   "settings.ubiDirectTitle": "Installer les jeux Ubisoft depuis le CDN",
   "settings.eaDirectFailed": "Le dernier lancement direct a échoué : {error}",
   "settings.eaDirectGroup": "EA App",

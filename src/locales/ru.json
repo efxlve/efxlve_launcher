@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "Нет классических сохранений Connect для импорта",
   "settings.eaDirectTitle": "Используйте игры EA без EA App",
   "settings.eaDirectDesc": "Устанавливает, обновляет и запускает поддерживаемые игры EA без EA App. Игры с anti-cheat (Battlefield, FC) остаются в EA App.",
-  "settings.ubiDirectDesc": "Лаунчер скачивает и проверяет файлы с CDN Ubisoft. Ubisoft Connect запускает игру и отвечает за лицензию, сетевую игру и облачные сохранения.",
+  "settings.ubiDirectDesc": "Вкл.: лаунчер скачивает и проверяет файлы с CDN Ubisoft, а Ubisoft Connect запускает игру (лицензия, сетевая игра и облачные сохранения остаются в Connect). Поскольку Ubisoft допускает только один сеанс Connect одновременно, Connect может иногда снова просить вход. Выкл.: загрузки тоже ведёт Ubisoft Connect, без сеанса Ubisoft в лаунчере.",
   "settings.ubiDirectTitle": "Устанавливать игры Ubisoft с CDN",
   "settings.eaDirectFailed": "Последний прямой запуск не удался: {error}",
   "settings.eaDirectGroup": "EA App",

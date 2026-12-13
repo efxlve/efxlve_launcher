@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "インポートできる従来形式の Connect セーブはありません",
   "settings.eaDirectTitle": "EA App なしで EA ゲームを使う",
   "settings.eaDirectDesc": "対応する EA タイトルを EA App なしでインストール、更新、起動します。anti-cheat タイトル（Battlefield、FC）は EA App に残ります。",
-  "settings.ubiDirectDesc": "ランチャーが Ubisoft の CDN からファイルをダウンロードして検証します。ゲームの起動、ライセンス確認、オンラインプレイとクラウドセーブは Ubisoft Connect が担当します。",
+  "settings.ubiDirectDesc": "オン：ランチャーが Ubisoft の CDN からファイルをダウンロードして検証し、Ubisoft Connect がゲームを起動します（ライセンス確認、オンラインプレイ、クラウドセーブは Connect 側で行われます）。Ubisoft は Connect セッションを同時に 1 つしか許可しないため、Connect が時折再サインインを求める場合があります。オフ：ダウンロードも Ubisoft Connect が行い、ランチャーは Ubisoft セッションを使用しません。",
   "settings.ubiDirectTitle": "Ubisoft ゲームを CDN からインストール",
   "settings.eaDirectFailed": "前回の直接起動に失敗しました: {error}",
   "settings.eaDirectGroup": "EA App",

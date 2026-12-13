@@ -242,9 +242,17 @@ check. A title that imports no loader starts directly, so the client stays
 closed for it. Anti-cheat and Connect-only DRM titles always go to the client:
 BattlEye, Denuvo and their licences are not bypassed.
 
-- The install dialog follows one **Settings > Integrations** switch. It shows the
-  compressed download and disk sizes, the default base is
-  `<home>/Games/Ubisoft`, and Settings > Downloads can change that base.
+- The install dialog follows one **Settings > Integrations** switch, on by
+  default (launcher downloads from Ubisoft's CDN; Ubisoft Connect starts the
+  game). Turning it off delegates installs to Ubisoft Connect and disables all
+  Demux and Ubisoft session calls (`ubi_direct_probe`, remote achievements,
+  achievement metadata refresh, background sync, update checks and API
+  playtimes). Because Ubisoft enforces one Connect session per account, the
+  launcher never re-mints or rewrites `ubi_session.bin` on startup while
+  Connect is installed; a fresh session is created only on explicit sign-in
+  from Accounts. The install dialog shows compressed download and disk sizes,
+  the default base is `<home>/Games/Ubisoft`, and Settings > Downloads can
+  change that base.
 - An existing Connect install can be adopted from Manage without moving or
   re-downloading it, moved to a library folder (the record and both registry
   families are updated), and released back with its official loaders restored.
@@ -254,7 +262,10 @@ BattlEye, Denuvo and their licences are not bypassed.
 - A launch writes Connect's own install-state keys and the game's install-path
   registry value first, so the client finds the folder before it starts the game.
   `uplay://launch/<uplay|product id>/0` is the only launch path for a loader
-  title.
+  title. Once the game process appears, `client_diet` minimizes visible Connect
+  (`upc.exe` / `UbisoftConnect.exe`) windows asynchronously without activating
+  them — only when our launch opened or surfaced Connect, never touching login
+  or update prompts.
 - A CDN edge that drops a slice body no longer aborts a multi-gigabyte install:
   the installer re-signs the remaining slice window and continues, and a run
   aborts only after repeated failures at the same point.
@@ -273,8 +284,10 @@ BattlEye, Denuvo and their licences are not bypassed.
   `docs/CLOUD_SAVES.md`. Manage offers **Import Connect saves** for a launcher
   install, and **Ubisoft Connect Cloud** writes a signed slot into the client's
   `<account>/<uplay id>` folder without overwriting a local one.
-- Open: a live cloud-save download round trip on a signed-in account, and hiding
-  the Connect window while the launcher hands it a launch.
+- Open: a live cloud-save download round trip on a signed-in account, and a
+  live desktop pass verifying Connect window minimization with `upc.exe` and an
+  installed Ubisoft game (the Win32 minimizer and launch-state logic are
+  implemented and unit-tested, but need a real installed game pass).
 
 ## Web apps field pass
 

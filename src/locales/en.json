@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "No classic Connect saves to import",
   "settings.eaDirectTitle": "Use EA games without the EA App",
   "settings.eaDirectDesc": "Installs, updates and launches eligible EA titles without the EA App. Anti-cheat titles (Battlefield, FC) stay on the EA App.",
-  "settings.ubiDirectDesc": "The launcher downloads and verifies the files from Ubisoft's CDN. Ubisoft Connect starts the game and owns the licence check, online play and cloud saves.",
+  "settings.ubiDirectDesc": "On: the launcher downloads and verifies files from Ubisoft's CDN, and Ubisoft Connect launches the game (licence check, online play and cloud saves stay in Connect). Because Ubisoft allows one Connect session at a time, Connect may occasionally ask you to sign in again. Off: Ubisoft Connect handles downloads too, with no launcher Ubisoft session.",
   "settings.ubiDirectTitle": "Install Ubisoft games from the CDN",
   "settings.eaDirectFailed": "Last direct launch failed: {error}",
   "settings.eaDirectGroup": "EA App",

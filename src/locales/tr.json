@@ -3934,7 +3934,7 @@
   "manage.ubiImportSavesNone": "İçe aktarılacak klasik Connect kaydı yok",
   "settings.eaDirectTitle": "EA oyunlarını EA App olmadan kullan",
   "settings.eaDirectDesc": "Uygun EA oyunlarını EA App olmadan yükler, günceller ve başlatır. Anti-cheat oyunları (Battlefield, FC) EA App'te kalır.",
-  "settings.ubiDirectDesc": "Launcher dosyaları Ubisoft CDN'inden indirip doğrular. Oyunu Ubisoft Connect başlatır; lisans denetimi, çevrimiçi oyun ve bulut kayıtları onda.",
+  "settings.ubiDirectDesc": "Açık: launcher dosyaları Ubisoft CDN'inden indirip doğrular, oyunu Ubisoft Connect başlatır (lisans denetimi, çevrimiçi oyun ve bulut kayıtları Connect'te kalır). Ubisoft aynı anda tek Connect oturumuna izin verdiği için Connect arada bir tekrar giriş isteyebilir. Kapalı: indirmeleri de Ubisoft Connect yürütür ve launcher Ubisoft oturumu kullanmaz.",
   "settings.ubiDirectTitle": "Ubisoft oyunlarını CDN'den indir",
   "settings.eaDirectFailed": "Son doğrudan başlatma başarısız: {error}",
   "settings.eaDirectGroup": "EA App",
