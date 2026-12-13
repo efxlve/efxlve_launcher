@@ -1,9 +1,10 @@
 //! Adopt an install the official client created, and hand it back again.
 //!
 //! A Connect install already contains every file the CDN manifest lists, so the
-//! launcher only has to record the folder and deploy its shim on the next
-//! launch. Adopting never moves or downloads game data; releasing restores the
-//! official loader DLLs that the shim backed up.
+//! launcher only has to record the folder to manage its files and updates.
+//! Adopting never moves or downloads game data; releasing hands the folder back
+//! to Ubisoft Connect (and restores any `.efxlve-orig` loader backups left by
+//! older builds).
 //!
 //! The ownership service is preferred because it also supplies the product name
 //! and the game's own registry key. When the session is offline, the local
@@ -58,7 +59,7 @@ async fn adopt_online(
     let directory = install_dir.display().to_string();
     if crate::overlay::anti_cheat::game_has_anti_cheat(&prepared.name, Some(&directory)) {
         return Err(format!(
-            "{} uses an anti-cheat service; keep it on Ubisoft Connect. The direct launcher will not bypass it.",
+            "{} uses an anti-cheat service; keep it on Ubisoft Connect.",
             prepared.name
         ));
     }
@@ -113,7 +114,7 @@ fn adopt_local(
     let directory = install_dir.display().to_string();
     if crate::overlay::anti_cheat::game_has_anti_cheat(&name, Some(&directory)) {
         return Err(format!(
-            "{name} uses an anti-cheat service; keep it on Ubisoft Connect. The direct launcher will not bypass it."
+            "{name} uses an anti-cheat service; keep it on Ubisoft Connect."
         ));
     }
     let (local, manifest_id) = manifest::read_local_install(install_dir)?;

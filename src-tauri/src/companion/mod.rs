@@ -1214,7 +1214,8 @@ pub fn ubi_client_downloads() -> Vec<ubisoft::ClientDownload> {
     ubisoft::active_client_downloads()
 }
 
-/// Switch one direct install between the local shim and the official client.
+/// Switch one launcher-managed Ubisoft install between direct launch (when
+/// loaderless) and always handing launch to Ubisoft Connect.
 #[tauri::command]
 pub fn ubi_direct_set_client_launch(install_path: String, enabled: bool) -> Result<(), String> {
     let record = ubi_installs::load()
