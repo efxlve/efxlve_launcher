@@ -192,7 +192,7 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 | itch.io | Yes | Yes | Yes | Yes | No feed | Local | No store cloud |
 | Steam | Yes | Through Steam | Through Steam | Yes | Yes | Yes | Through Steam |
 | Xbox | Yes | Through Xbox | Through Xbox | Yes | Yes | Yes | Through Xbox |
-| EA | Yes | Through EA App / experimental direct | Through EA App / experimental direct | Yes | Yes | Yes | Through EA App |
+| EA | Yes | Launcher (default) or EA App | Launcher (default) or EA App | Yes | Yes | Yes | Through EA App |
 | Ubisoft | Yes | Launcher (default) or Ubisoft Connect | Through Ubisoft Connect | Yes | Yes | Yes | Through Ubisoft |
 | Battle.net | Yes | Through Battle.net | Through Battle.net | Yes | No feed | Local | Through Battle.net |
 | Riot | Yes | Through Riot Client | Through Riot Client | No | No feed | Local | Through Riot |

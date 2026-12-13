@@ -697,8 +697,12 @@ pub fn companion_running_clients() -> Vec<String> {
 
 /// Direct EA launch/install is experimental and starts off; only an explicit
 /// `true` turns it on. `None` is the untouched setting from an older profile.
+/// Direct EA installs, updates and launches are on by default, like Ubisoft's
+/// CDN path: the launcher owns the download and answers the game itself, and
+/// the EA App is the fallback for the titles that still need it. `None` is an
+/// untouched setting from an older profile, which used to be opt-in.
 fn ea_direct_enabled(value: Option<bool>) -> bool {
-    value.unwrap_or(false)
+    value.unwrap_or(true)
 }
 
 #[tauri::command]
@@ -1564,7 +1568,8 @@ async fn ea_content_pending_updates() -> Result<Vec<EaContentUpdate>, String> {
 /// in the background after the library paints; it never downloads game files.
 #[tauri::command]
 pub async fn ea_content_check_updates(app: tauri::AppHandle) -> Result<Vec<EaContentUpdate>, String> {
-    // The direct path is opt-in; with it off the EA App owns updates too.
+    // The direct path owns updates by default; turning it off hands them back
+    // to the EA App.
     if !ea_direct_enabled(crate::load_settings(&app).ea_direct_launch) {
         return Ok(Vec::new());
     }
@@ -2906,8 +2911,11 @@ mod tests {
     }
 
     #[test]
-    fn ea_direct_is_off_unless_explicitly_enabled() {
-        assert!(!ea_direct_enabled(None));
+    fn direct_ea_paths_default_on_and_honor_explicit_setting() {
+        // Untouched profiles, and profiles written before the setting existed,
+        // install and launch without the EA App; explicit false hands the title
+        // back to the client.
+        assert!(ea_direct_enabled(None));
         assert!(ea_direct_enabled(Some(true)));
         assert!(!ea_direct_enabled(Some(false)));
     }

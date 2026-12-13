@@ -820,7 +820,7 @@ function renderIntegrations(): string {
   // service is stopped only for the session, then restored.
   const eaDirectGroup = group(
     row(
-      `${t("settings.eaDirectTitle")} <span class="settings-row-tag">${t("settings.experimentalTag")}</span>`,
+      `${t("settings.eaDirectTitle")}`,
       `${t("settings.eaDirectDesc")}${S.eaDirectLastError ? ` <span class="row-meta">${esc(t("settings.eaDirectFailed", { error: S.eaDirectLastError }))}</span>` : ""}`,
       toggle("toggle-ea-direct", S.eaDirectEnabled),
     ),
