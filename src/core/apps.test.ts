@@ -50,11 +50,23 @@ describe("app shelf", () => {
       "netflix",
       "primevideo",
       "disneyplus",
+      "hbomax",
+      "crunchyroll",
+      "appletv",
+      "plex",
       "soundcloud",
+      "tidal",
+      "deezer",
       "whatsapp",
+      "telegram",
       "x",
       "reddit",
       "geforcenow",
+      "xboxcloud",
+      "steamdb",
+      "hltb",
+      "pcgamingwiki",
+      "nexusmods",
     ]) {
       expect(isWebAppId(id)).toBe(true);
     }
@@ -64,7 +76,19 @@ describe("app shelf", () => {
   });
 
   it("enables PiP only for video, streaming and custom web apps", () => {
-    for (const id of ["youtube", "twitch", "kick", "netflix", "primevideo", "disneyplus", "custom:demo"]) {
+    for (const id of [
+      "youtube",
+      "twitch",
+      "kick",
+      "netflix",
+      "primevideo",
+      "disneyplus",
+      "hbomax",
+      "crunchyroll",
+      "appletv",
+      "plex",
+      "custom:demo",
+    ]) {
       expect(isPipCapableApp(id)).toBe(true);
     }
     for (const id of [
@@ -72,11 +96,19 @@ describe("app shelf", () => {
       "ytmusic",
       "applemusic",
       "soundcloud",
+      "tidal",
+      "deezer",
       "discord",
       "whatsapp",
+      "telegram",
       "x",
       "reddit",
       "geforcenow",
+      "xboxcloud",
+      "steamdb",
+      "hltb",
+      "pcgamingwiki",
+      "nexusmods",
       "notes",
       "screenshots",
       null,

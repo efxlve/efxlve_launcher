@@ -42,6 +42,18 @@ enum WebApp {
     X = 8,
     Reddit = 9,
     GeForceNow = 10,
+    Tidal = 11,
+    Deezer = 12,
+    HboMax = 13,
+    Crunchyroll = 14,
+    AppleTv = 15,
+    Plex = 16,
+    XboxCloud = 17,
+    Telegram = 18,
+    SteamDb = 19,
+    Hltb = 20,
+    PcGamingWiki = 21,
+    NexusMods = 22,
 }
 
 pub(crate) fn is_builtin_web_app(raw: &str) -> bool {
@@ -57,7 +69,7 @@ fn host_matches(host: &str, domain: &str) -> bool {
 }
 
 impl WebApp {
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 23] = [
         Self::AppleMusic,
         Self::Twitch,
         Self::Kick,
@@ -69,6 +81,18 @@ impl WebApp {
         Self::X,
         Self::Reddit,
         Self::GeForceNow,
+        Self::Tidal,
+        Self::Deezer,
+        Self::HboMax,
+        Self::Crunchyroll,
+        Self::AppleTv,
+        Self::Plex,
+        Self::XboxCloud,
+        Self::Telegram,
+        Self::SteamDb,
+        Self::Hltb,
+        Self::PcGamingWiki,
+        Self::NexusMods,
     ];
 
     fn parse(raw: &str) -> Result<Self, String> {
@@ -84,6 +108,18 @@ impl WebApp {
             "x" => Ok(Self::X),
             "reddit" => Ok(Self::Reddit),
             "geforcenow" => Ok(Self::GeForceNow),
+            "tidal" => Ok(Self::Tidal),
+            "deezer" => Ok(Self::Deezer),
+            "hbomax" => Ok(Self::HboMax),
+            "crunchyroll" => Ok(Self::Crunchyroll),
+            "appletv" => Ok(Self::AppleTv),
+            "plex" => Ok(Self::Plex),
+            "xboxcloud" => Ok(Self::XboxCloud),
+            "telegram" => Ok(Self::Telegram),
+            "steamdb" => Ok(Self::SteamDb),
+            "hltb" => Ok(Self::Hltb),
+            "pcgamingwiki" => Ok(Self::PcGamingWiki),
+            "nexusmods" => Ok(Self::NexusMods),
             _ => Err("bad_web_app".to_string()),
         }
     }
@@ -101,6 +137,18 @@ impl WebApp {
             Self::X => "x",
             Self::Reddit => "reddit",
             Self::GeForceNow => "geforcenow",
+            Self::Tidal => "tidal",
+            Self::Deezer => "deezer",
+            Self::HboMax => "hbomax",
+            Self::Crunchyroll => "crunchyroll",
+            Self::AppleTv => "appletv",
+            Self::Plex => "plex",
+            Self::XboxCloud => "xboxcloud",
+            Self::Telegram => "telegram",
+            Self::SteamDb => "steamdb",
+            Self::Hltb => "hltb",
+            Self::PcGamingWiki => "pcgamingwiki",
+            Self::NexusMods => "nexusmods",
         }
     }
 
@@ -117,6 +165,18 @@ impl WebApp {
             Self::X => "webapp-x",
             Self::Reddit => "webapp-reddit",
             Self::GeForceNow => "webapp-geforcenow",
+            Self::Tidal => "webapp-tidal",
+            Self::Deezer => "webapp-deezer",
+            Self::HboMax => "webapp-hbomax",
+            Self::Crunchyroll => "webapp-crunchyroll",
+            Self::AppleTv => "webapp-appletv",
+            Self::Plex => "webapp-plex",
+            Self::XboxCloud => "webapp-xboxcloud",
+            Self::Telegram => "webapp-telegram",
+            Self::SteamDb => "webapp-steamdb",
+            Self::Hltb => "webapp-hltb",
+            Self::PcGamingWiki => "webapp-pcgamingwiki",
+            Self::NexusMods => "webapp-nexusmods",
         }
     }
 
@@ -133,11 +193,23 @@ impl WebApp {
             Self::X => "https://x.com/",
             Self::Reddit => "https://www.reddit.com/",
             Self::GeForceNow => "https://play.geforcenow.com/",
+            Self::Tidal => "https://listen.tidal.com/",
+            Self::Deezer => "https://www.deezer.com/",
+            Self::HboMax => "https://www.hbomax.com/",
+            Self::Crunchyroll => "https://www.crunchyroll.com/",
+            Self::AppleTv => "https://tv.apple.com/",
+            Self::Plex => "https://app.plex.tv/",
+            Self::XboxCloud => "https://www.xbox.com/play",
+            Self::Telegram => "https://web.telegram.org/",
+            Self::SteamDb => "https://steamdb.info/",
+            Self::Hltb => "https://howlongtobeat.com/",
+            Self::PcGamingWiki => "https://www.pcgamingwiki.com/",
+            Self::NexusMods => "https://www.nexusmods.com/",
         }
     }
 
     /// A saved page is only restored on the app's own site (including regional
-    /// login/streaming subdomains for Prime Video, Disney+ and GeForce NOW).
+    /// login/streaming subdomains for Prime Video, Disney+, HBO Max and GeForce NOW).
     fn allows_url(self, url: &url::Url) -> bool {
         if !matches!(url.scheme(), "http" | "https") {
             return false;
@@ -181,6 +253,20 @@ impl WebApp {
                     || host_matches(&host, "gameplus.com.tr")
                     || host_matches(&host, "abya.com")
             }
+            Self::Tidal => host_matches(&host, "tidal.com"),
+            Self::Deezer => host_matches(&host, "deezer.com"),
+            Self::HboMax => host_matches(&host, "hbomax.com") || host_matches(&host, "max.com"),
+            Self::Crunchyroll => host_matches(&host, "crunchyroll.com"),
+            Self::AppleTv => host == "tv.apple.com" || host.ends_with(".tv.apple.com"),
+            Self::Plex => host_matches(&host, "plex.tv") || host_matches(&host, "plex.direct"),
+            Self::XboxCloud => {
+                host_matches(&host, "xbox.com") || host_matches(&host, "xboxlive.com")
+            }
+            Self::Telegram => host_matches(&host, "telegram.org") || host == "t.me",
+            Self::SteamDb => host_matches(&host, "steamdb.info"),
+            Self::Hltb => host_matches(&host, "howlongtobeat.com"),
+            Self::PcGamingWiki => host_matches(&host, "pcgamingwiki.com"),
+            Self::NexusMods => host_matches(&host, "nexusmods.com"),
         }
     }
 
@@ -234,7 +320,19 @@ impl AppState {
     }
 }
 
-static BUILTIN_STATES: [AppState; 11] = [
+static BUILTIN_STATES: [AppState; 23] = [
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
+    AppState::new(),
     AppState::new(),
     AppState::new(),
     AppState::new(),
@@ -536,6 +634,14 @@ pub(crate) fn is_oauth_popup_url(url: &url::Url) -> bool {
         || host == "m.facebook.com"
         || host == "login.live.com"
         || host == "login.microsoftonline.com"
+        || host == "auth.hbomax.com"
+        || host == "auth.max.com"
+        || host == "sso.crunchyroll.com"
+        || host == "login.tidal.com"
+        || host == "auth.tidal.com"
+        || host == "connect.deezer.com"
+        || host == "steamcommunity.com"
+        || host == "users.nexusmods.com"
         || host == "challenges.cloudflare.com"
         || host == "hcaptcha.com"
         || host.ends_with(".hcaptcha.com")
@@ -853,7 +959,7 @@ pub(crate) fn is_watch_web_app_url(service: &str, url: &url::Url) -> bool {
         return false;
     }
     match app {
-        WebApp::AppleMusic | WebApp::SoundCloud => true,
+        WebApp::AppleMusic | WebApp::SoundCloud | WebApp::Tidal | WebApp::Deezer => true,
         WebApp::Netflix => url.path().starts_with("/watch"),
         WebApp::PrimeVideo => {
             let p = url.path().to_ascii_lowercase();
@@ -863,7 +969,30 @@ pub(crate) fn is_watch_web_app_url(service: &str, url: &url::Url) -> bool {
             let p = url.path().to_ascii_lowercase();
             p.contains("/play/") || p.contains("/video/")
         }
-        WebApp::WhatsApp | WebApp::X | WebApp::Reddit | WebApp::GeForceNow => true,
+        WebApp::HboMax => {
+            let p = url.path().to_ascii_lowercase();
+            p.contains("/video/watch") || p.contains("/player/") || p.contains("/watch")
+        }
+        WebApp::Crunchyroll => url.path().to_ascii_lowercase().contains("/watch/"),
+        WebApp::AppleTv => {
+            let p = url.path().to_ascii_lowercase();
+            p.contains("/episode/")
+                || p.contains("/movie/")
+                || p.contains("/show/")
+                || p.contains("/sporting-event/")
+                || p.contains("/watch")
+        }
+        WebApp::Plex
+        | WebApp::WhatsApp
+        | WebApp::X
+        | WebApp::Reddit
+        | WebApp::GeForceNow
+        | WebApp::XboxCloud
+        | WebApp::Telegram
+        | WebApp::SteamDb
+        | WebApp::Hltb
+        | WebApp::PcGamingWiki
+        | WebApp::NexusMods => true,
         WebApp::Twitch | WebApp::Kick => {
             if url
                 .host_str()
@@ -1569,6 +1698,22 @@ mod tests {
         assert!(WebApp::WhatsApp.allows_url(&parse("https://web.whatsapp.com/")));
         assert!(WebApp::Reddit.allows_url(&parse("https://www.reddit.com/r/gaming")));
         assert!(WebApp::SoundCloud.allows_url(&parse("https://soundcloud.com/discover")));
+        assert!(is_watch_web_app_url("hbomax", &parse("https://play.hbomax.com/video/watch/abc")));
+        assert!(is_watch_web_app_url("hbomax", &parse("https://play.max.com/video/watch/abc")));
+        assert!(!is_watch_web_app_url("hbomax", &parse("https://www.hbomax.com/")));
+        assert!(is_watch_web_app_url("crunchyroll", &parse("https://www.crunchyroll.com/watch/G123/ep-1")));
+        assert!(!is_watch_web_app_url("crunchyroll", &parse("https://www.crunchyroll.com/videos/popular")));
+        assert!(is_watch_web_app_url("appletv", &parse("https://tv.apple.com/us/episode/pilot/umc.cmc.123")));
+        assert!(!is_watch_web_app_url("appletv", &parse("https://tv.apple.com/")));
+        assert!(is_watch_web_app_url("plex", &parse("https://app.plex.tv/desktop/")));
+        assert!(WebApp::Tidal.allows_url(&parse("https://listen.tidal.com/album/123")));
+        assert!(WebApp::Deezer.allows_url(&parse("https://www.deezer.com/us/playlist/123")));
+        assert!(WebApp::XboxCloud.allows_url(&parse("https://www.xbox.com/en-US/play")));
+        assert!(WebApp::Telegram.allows_url(&parse("https://web.telegram.org/a/")));
+        assert!(WebApp::SteamDb.allows_url(&parse("https://steamdb.info/charts/")));
+        assert!(WebApp::Hltb.allows_url(&parse("https://howlongtobeat.com/game/123")));
+        assert!(WebApp::PcGamingWiki.allows_url(&parse("https://www.pcgamingwiki.com/wiki/Home")));
+        assert!(WebApp::NexusMods.allows_url(&parse("https://www.nexusmods.com/skyrimspecialedition")));
     }
 
     #[test]

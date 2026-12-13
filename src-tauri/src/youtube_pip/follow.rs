@@ -199,7 +199,7 @@ pub(crate) fn detect_player_video_change(
     }
     let active = match service {
         "ytmusic" => on_watch_url || playing,
-        "applemusic" | "soundcloud" => playing,
+        "applemusic" | "soundcloud" | "tidal" | "deezer" => playing,
         _ => on_watch_url,
     };
     if !active {

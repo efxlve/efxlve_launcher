@@ -35,11 +35,23 @@ export type WebAppId =
   | "netflix"
   | "primevideo"
   | "disneyplus"
+  | "hbomax"
+  | "crunchyroll"
+  | "appletv"
+  | "plex"
   | "soundcloud"
+  | "tidal"
+  | "deezer"
   | "whatsapp"
+  | "telegram"
   | "x"
   | "reddit"
-  | "geforcenow";
+  | "geforcenow"
+  | "xboxcloud"
+  | "steamdb"
+  | "hltb"
+  | "pcgamingwiki"
+  | "nexusmods";
 
 export const BUILTIN_WEB_APP_IDS: readonly WebAppId[] = [
   "applemusic",
@@ -48,22 +60,40 @@ export const BUILTIN_WEB_APP_IDS: readonly WebAppId[] = [
   "netflix",
   "primevideo",
   "disneyplus",
+  "hbomax",
+  "crunchyroll",
+  "appletv",
+  "plex",
   "soundcloud",
+  "tidal",
+  "deezer",
   "whatsapp",
+  "telegram",
   "x",
   "reddit",
   "geforcenow",
+  "xboxcloud",
+  "steamdb",
+  "hltb",
+  "pcgamingwiki",
+  "nexusmods",
 ];
 
 /** Built-in web apps that appear permanently in the in-game Overlay media source bar. */
 export const OVERLAY_MEDIA_WEB_APPS: readonly WebAppId[] = [
   "applemusic",
   "soundcloud",
+  "tidal",
+  "deezer",
   "twitch",
   "kick",
   "netflix",
   "primevideo",
   "disneyplus",
+  "hbomax",
+  "crunchyroll",
+  "appletv",
+  "plex",
 ];
 
 /** Any embedded web app hosted by `web_apps.rs`: built-in or user-added custom. */
@@ -86,6 +116,10 @@ const PIP_CAPABLE_BUILTINS: ReadonlySet<string> = new Set<string>([
   "netflix",
   "primevideo",
   "disneyplus",
+  "hbomax",
+  "crunchyroll",
+  "appletv",
+  "plex",
 ]);
 
 /** True when the app is a video/streaming destination that supports floating PiP. */
@@ -158,6 +192,24 @@ export const APPS: readonly AppDef[] = [
     keywords: "soundcloud music muzik indie mix remix",
   },
   {
+    id: "tidal",
+    view: "tidal",
+    icon: "tidal",
+    labelKey: "apps.tidal",
+    descKey: "apps.presetTidal",
+    group: "music",
+    keywords: "tidal hifi lossless flac music muzik",
+  },
+  {
+    id: "deezer",
+    view: "deezer",
+    icon: "deezer",
+    labelKey: "apps.deezer",
+    descKey: "apps.presetDeezer",
+    group: "music",
+    keywords: "deezer music muzik podcast playlist flow",
+  },
+  {
     id: "youtube",
     view: "youtube",
     icon: "youtube",
@@ -194,6 +246,42 @@ export const APPS: readonly AppDef[] = [
     keywords: "disney plus marvel pixar star wars film dizi",
   },
   {
+    id: "hbomax",
+    view: "hbomax",
+    icon: "hbomax",
+    labelKey: "apps.hboMax",
+    descKey: "apps.presetMax",
+    group: "media",
+    keywords: "hbo max warner blutv film dizi movie series stream",
+  },
+  {
+    id: "crunchyroll",
+    view: "crunchyroll",
+    icon: "crunchyroll",
+    labelKey: "apps.crunchyroll",
+    descKey: "apps.presetCrunchyroll",
+    group: "media",
+    keywords: "crunchyroll anime manga stream dizi video",
+  },
+  {
+    id: "appletv",
+    view: "appletv",
+    icon: "appletv",
+    labelKey: "apps.appleTv",
+    descKey: "apps.presetAppleTv",
+    group: "media",
+    keywords: "apple tv plus originals film dizi movie series",
+  },
+  {
+    id: "plex",
+    view: "plex",
+    icon: "plex",
+    labelKey: "apps.plex",
+    descKey: "apps.presetPlex",
+    group: "media",
+    keywords: "plex media server film dizi movie library stream",
+  },
+  {
     id: "twitch",
     view: "twitch",
     icon: "twitch",
@@ -221,6 +309,15 @@ export const APPS: readonly AppDef[] = [
     keywords: "geforce now nvidia gfn cloud gaming bulut oyun gameplus",
   },
   {
+    id: "xboxcloud",
+    view: "xboxcloud",
+    icon: "xboxcloud",
+    labelKey: "apps.xboxCloud",
+    descKey: "apps.presetXboxCloud",
+    group: "streaming",
+    keywords: "xbox cloud gaming xcloud game pass bulut oyun",
+  },
+  {
     id: "discord",
     view: "discord",
     icon: "discord",
@@ -239,6 +336,15 @@ export const APPS: readonly AppDef[] = [
     keywords: "whatsapp web chat mesaj sohbet",
   },
   {
+    id: "telegram",
+    view: "telegram",
+    icon: "telegram",
+    labelKey: "apps.telegram",
+    descKey: "apps.presetTelegram",
+    group: "social",
+    keywords: "telegram web chat mesaj sohbet kanal channel",
+  },
+  {
     id: "x",
     view: "x",
     icon: "twitter",
@@ -255,6 +361,42 @@ export const APPS: readonly AppDef[] = [
     descKey: "apps.presetReddit",
     group: "social",
     keywords: "reddit forum community topluluk rehber guide",
+  },
+  {
+    id: "steamdb",
+    view: "steamdb",
+    icon: "steamdb",
+    labelKey: "apps.steamDb",
+    descKey: "apps.presetSteamDb",
+    group: "tools",
+    keywords: "steamdb steam price fiyat charts patch notes stats",
+  },
+  {
+    id: "hltb",
+    view: "hltb",
+    icon: "hltb",
+    labelKey: "apps.hltb",
+    descKey: "apps.presetHltb",
+    group: "tools",
+    keywords: "howlongtobeat hltb sure playtime backlog completion",
+  },
+  {
+    id: "pcgamingwiki",
+    view: "pcgamingwiki",
+    icon: "pcgamingwiki",
+    labelKey: "apps.pcGamingWiki",
+    descKey: "apps.presetPcGamingWiki",
+    group: "tools",
+    keywords: "pcgamingwiki pcgw fix wiki save location ultrawide fov",
+  },
+  {
+    id: "nexusmods",
+    view: "nexusmods",
+    icon: "nexusmods",
+    labelKey: "apps.nexusMods",
+    descKey: "apps.presetNexusMods",
+    group: "tools",
+    keywords: "nexus mods modding mod indir download",
   },
   {
     id: "notes",

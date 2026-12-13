@@ -1827,11 +1827,23 @@ function renderAppearance(): string {
       row(t("apps.netflix"), t("apps.presetNetflix"), toggle("toggle-webapp-page", webAppPageVisible("netflix"), 'data-app="netflix"')) +
       row(t("apps.primeVideo"), t("apps.presetPrimeVideo"), toggle("toggle-webapp-page", webAppPageVisible("primevideo"), 'data-app="primevideo"')) +
       row(t("apps.disneyPlus"), t("apps.presetDisneyPlus"), toggle("toggle-webapp-page", webAppPageVisible("disneyplus"), 'data-app="disneyplus"')) +
+      row(t("apps.hboMax"), t("apps.presetMax"), toggle("toggle-webapp-page", webAppPageVisible("hbomax"), 'data-app="hbomax"')) +
+      row(t("apps.crunchyroll"), t("apps.presetCrunchyroll"), toggle("toggle-webapp-page", webAppPageVisible("crunchyroll"), 'data-app="crunchyroll"')) +
+      row(t("apps.appleTv"), t("apps.presetAppleTv"), toggle("toggle-webapp-page", webAppPageVisible("appletv"), 'data-app="appletv"')) +
+      row(t("apps.plex"), t("apps.presetPlex"), toggle("toggle-webapp-page", webAppPageVisible("plex"), 'data-app="plex"')) +
       row(t("apps.soundcloud"), t("apps.presetSoundCloud"), toggle("toggle-webapp-page", webAppPageVisible("soundcloud"), 'data-app="soundcloud"')) +
+      row(t("apps.tidal"), t("apps.presetTidal"), toggle("toggle-webapp-page", webAppPageVisible("tidal"), 'data-app="tidal"')) +
+      row(t("apps.deezer"), t("apps.presetDeezer"), toggle("toggle-webapp-page", webAppPageVisible("deezer"), 'data-app="deezer"')) +
       row(t("apps.whatsapp"), t("apps.presetWhatsApp"), toggle("toggle-webapp-page", webAppPageVisible("whatsapp"), 'data-app="whatsapp"')) +
+      row(t("apps.telegram"), t("apps.presetTelegram"), toggle("toggle-webapp-page", webAppPageVisible("telegram"), 'data-app="telegram"')) +
       row(t("apps.x"), t("apps.presetX"), toggle("toggle-webapp-page", webAppPageVisible("x"), 'data-app="x"')) +
       row(t("apps.reddit"), t("apps.presetReddit"), toggle("toggle-webapp-page", webAppPageVisible("reddit"), 'data-app="reddit"')) +
       row(t("apps.geforceNow"), t("apps.presetGeForceNow"), toggle("toggle-webapp-page", webAppPageVisible("geforcenow"), 'data-app="geforcenow"')) +
+      row(t("apps.xboxCloud"), t("apps.presetXboxCloud"), toggle("toggle-webapp-page", webAppPageVisible("xboxcloud"), 'data-app="xboxcloud"')) +
+      row(t("apps.steamDb"), t("apps.presetSteamDb"), toggle("toggle-webapp-page", webAppPageVisible("steamdb"), 'data-app="steamdb"')) +
+      row(t("apps.hltb"), t("apps.presetHltb"), toggle("toggle-webapp-page", webAppPageVisible("hltb"), 'data-app="hltb"')) +
+      row(t("apps.pcGamingWiki"), t("apps.presetPcGamingWiki"), toggle("toggle-webapp-page", webAppPageVisible("pcgamingwiki"), 'data-app="pcgamingwiki"')) +
+      row(t("apps.nexusMods"), t("apps.presetNexusMods"), toggle("toggle-webapp-page", webAppPageVisible("nexusmods"), 'data-app="nexusmods"')) +
       row(t("settings.showMiniPlayerTitle"), t("settings.showMiniPlayerDesc"), toggle("toggle-mini-player", miniPlayerVisible())) +
       row(t("settings.showDiscordTitle"), t("settings.showDiscordDesc"), toggle("toggle-discord-page", discordPageVisible())) +
       row(t("notes.sidebarTitle"), t("notes.sidebarDesc"), toggle("toggle-notes-sidebar", notesSidebarVisible())) +

@@ -416,7 +416,13 @@ function webAppModel(app: AnyWebAppId): OverlayMediaModel | null {
 
 /** A live stream or video site has no track to skip; music apps keep next/previous. */
 function canSkipTracks(source: OverlaySource): boolean {
-  return !isAnyWebAppId(source) || source === "applemusic" || source === "soundcloud";
+  return (
+    !isAnyWebAppId(source) ||
+    source === "applemusic" ||
+    source === "soundcloud" ||
+    source === "tidal" ||
+    source === "deezer"
+  );
 }
 
 function isYtSource(source: OverlaySource): source is MediaService {
@@ -1037,6 +1043,10 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
       m.source === "netflix" ||
       m.source === "primevideo" ||
       m.source === "disneyplus" ||
+      m.source === "hbomax" ||
+      m.source === "crunchyroll" ||
+      m.source === "appletv" ||
+      m.source === "plex" ||
       m.source === "x" ||
       m.source === "reddit" ||
       isCustomWebAppId(m.source));
@@ -1388,6 +1398,10 @@ export async function cycleOverlayMediaRate(): Promise<void> {
     m.source !== "netflix" &&
     m.source !== "primevideo" &&
     m.source !== "disneyplus" &&
+    m.source !== "hbomax" &&
+    m.source !== "crunchyroll" &&
+    m.source !== "appletv" &&
+    m.source !== "plex" &&
     m.source !== "x" &&
     m.source !== "reddit" &&
     !isCustomWebAppId(m.source)

@@ -39,11 +39,23 @@ const DEFAULT_HOME: Record<WebAppId, string> = {
   netflix: "https://www.netflix.com/",
   primevideo: "https://www.primevideo.com/",
   disneyplus: "https://www.disneyplus.com/",
+  hbomax: "https://www.hbomax.com/",
+  crunchyroll: "https://www.crunchyroll.com/",
+  appletv: "https://tv.apple.com/",
+  plex: "https://app.plex.tv/",
   soundcloud: "https://soundcloud.com/",
+  tidal: "https://listen.tidal.com/",
+  deezer: "https://www.deezer.com/",
   whatsapp: "https://web.whatsapp.com/",
+  telegram: "https://web.telegram.org/",
   x: "https://x.com/",
   reddit: "https://www.reddit.com/",
   geforcenow: "https://play.geforcenow.com/",
+  xboxcloud: "https://www.xbox.com/play",
+  steamdb: "https://steamdb.info/",
+  hltb: "https://howlongtobeat.com/",
+  pcgamingwiki: "https://www.pcgamingwiki.com/",
+  nexusmods: "https://www.nexusmods.com/",
 };
 
 const NON_CHANNEL_SEGMENTS = new Set([

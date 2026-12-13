@@ -86,19 +86,28 @@ describe("custom web apps", () => {
 
   it("migrates previously added preset custom apps to built-ins without duplicates", () => {
     addCustomWebApp({ name: "Netflix", url: "https://www.netflix.com/", slug: "netflix" });
+    addCustomWebApp({ name: "Max", url: "https://www.max.com/", slug: "max" });
     addCustomWebApp({ name: "My Wiki", url: "https://wiki.example.com/", slug: "mywiki" });
-    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "custom:netflix"]));
+    localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "custom:netflix", "custom:max"]));
     localStorage.setItem(
       WEB_APP_URLS_KEY,
-      JSON.stringify({ "custom:netflix": "https://www.netflix.com/watch/123" }),
+      JSON.stringify({
+        "custom:netflix": "https://www.netflix.com/watch/123",
+        "custom:max": "https://play.max.com/video/watch/456",
+      }),
     );
 
     migratePromotedCustomApps();
 
     expect(loadCustomWebApps().map((a) => a.id)).toEqual(["custom:mywiki"]);
-    expect(JSON.parse(localStorage.getItem(PINNED_APPS_KEY) ?? "[]")).toEqual(["spotify", "netflix"]);
+    expect(JSON.parse(localStorage.getItem(PINNED_APPS_KEY) ?? "[]")).toEqual([
+      "spotify",
+      "netflix",
+      "hbomax",
+    ]);
     expect(JSON.parse(localStorage.getItem(WEB_APP_URLS_KEY) ?? "{}")).toEqual({
       netflix: "https://www.netflix.com/watch/123",
+      hbomax: "https://play.max.com/video/watch/456",
     });
   });
 });

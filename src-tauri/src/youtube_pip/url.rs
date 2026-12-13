@@ -46,16 +46,52 @@ pub(crate) fn infer_service_from_url(url: &url::Url) -> Option<&'static str> {
         Some("primevideo")
     } else if host == "disneyplus.com" || host.ends_with(".disneyplus.com") {
         Some("disneyplus")
+    } else if host == "hbomax.com"
+        || host.ends_with(".hbomax.com")
+        || host == "max.com"
+        || host.ends_with(".max.com")
+    {
+        Some("hbomax")
+    } else if host == "crunchyroll.com" || host.ends_with(".crunchyroll.com") {
+        Some("crunchyroll")
+    } else if host == "tv.apple.com" || host.ends_with(".tv.apple.com") {
+        Some("appletv")
+    } else if host == "plex.tv"
+        || host.ends_with(".plex.tv")
+        || host == "plex.direct"
+        || host.ends_with(".plex.direct")
+    {
+        Some("plex")
     } else if host == "soundcloud.com" || host.ends_with(".soundcloud.com") {
         Some("soundcloud")
+    } else if host == "tidal.com" || host.ends_with(".tidal.com") {
+        Some("tidal")
+    } else if host == "deezer.com" || host.ends_with(".deezer.com") {
+        Some("deezer")
     } else if host == "whatsapp.com" || host.ends_with(".whatsapp.com") {
         Some("whatsapp")
+    } else if host == "telegram.org" || host.ends_with(".telegram.org") || host == "t.me" {
+        Some("telegram")
     } else if host == "x.com" || host.ends_with(".x.com") || host == "twitter.com" || host.ends_with(".twitter.com") {
         Some("x")
     } else if host == "reddit.com" || host.ends_with(".reddit.com") {
         Some("reddit")
     } else if host == "geforcenow.com" || host.ends_with(".geforcenow.com") {
         Some("geforcenow")
+    } else if host == "xbox.com"
+        || host.ends_with(".xbox.com")
+        || host == "xboxlive.com"
+        || host.ends_with(".xboxlive.com")
+    {
+        Some("xboxcloud")
+    } else if host == "steamdb.info" || host.ends_with(".steamdb.info") {
+        Some("steamdb")
+    } else if host == "howlongtobeat.com" || host.ends_with(".howlongtobeat.com") {
+        Some("hltb")
+    } else if host == "pcgamingwiki.com" || host.ends_with(".pcgamingwiki.com") {
+        Some("pcgamingwiki")
+    } else if host == "nexusmods.com" || host.ends_with(".nexusmods.com") {
+        Some("nexusmods")
     } else {
         None
     }

@@ -43,11 +43,23 @@ const WEB_APPS: Record<WebAppId, WebAppDef> = {
   netflix: { labelKey: "apps.netflix", url: "https://www.netflix.com/" },
   primevideo: { labelKey: "apps.primeVideo", url: "https://www.primevideo.com/" },
   disneyplus: { labelKey: "apps.disneyPlus", url: "https://www.disneyplus.com/" },
+  hbomax: { labelKey: "apps.hboMax", url: "https://www.hbomax.com/" },
+  crunchyroll: { labelKey: "apps.crunchyroll", url: "https://www.crunchyroll.com/" },
+  appletv: { labelKey: "apps.appleTv", url: "https://tv.apple.com/" },
+  plex: { labelKey: "apps.plex", url: "https://app.plex.tv/" },
   soundcloud: { labelKey: "apps.soundcloud", url: "https://soundcloud.com/" },
+  tidal: { labelKey: "apps.tidal", url: "https://listen.tidal.com/" },
+  deezer: { labelKey: "apps.deezer", url: "https://www.deezer.com/" },
   whatsapp: { labelKey: "apps.whatsapp", url: "https://web.whatsapp.com/" },
+  telegram: { labelKey: "apps.telegram", url: "https://web.telegram.org/" },
   x: { labelKey: "apps.x", url: "https://x.com/" },
   reddit: { labelKey: "apps.reddit", url: "https://www.reddit.com/" },
   geforcenow: { labelKey: "apps.geforceNow", url: "https://play.geforcenow.com/" },
+  xboxcloud: { labelKey: "apps.xboxCloud", url: "https://www.xbox.com/play" },
+  steamdb: { labelKey: "apps.steamDb", url: "https://steamdb.info/" },
+  hltb: { labelKey: "apps.hltb", url: "https://howlongtobeat.com/" },
+  pcgamingwiki: { labelKey: "apps.pcGamingWiki", url: "https://www.pcgamingwiki.com/" },
+  nexusmods: { labelKey: "apps.nexusMods", url: "https://www.nexusmods.com/" },
 };
 
 function webAppMeta(app: AnyWebAppId): { label: string; url: string } | null {
@@ -385,7 +397,11 @@ function ensureListeners(): void {
         // Twitch/Kick homepages have no stream to isolate — tell the user
         // clearly instead of loading the browse directory into tiny PiP.
         if (
-          (app === "applemusic" || app === "soundcloud" || isCustomWebAppId(app)) &&
+          (app === "applemusic" ||
+            app === "soundcloud" ||
+            app === "tidal" ||
+            app === "deezer" ||
+            isCustomWebAppId(app)) &&
           !String(error).includes("blockedAntiCheat")
         ) {
           const fallback = savedWebAppUrl(app) || meta?.url;

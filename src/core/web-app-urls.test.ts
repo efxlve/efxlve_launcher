@@ -33,6 +33,18 @@ describe("web app last-page memory", () => {
     );
     expect(isRestorableWebAppUrl("disneyplus", "https://registerdisney.go.com/signup")).toBe(true);
     expect(isRestorableWebAppUrl("geforcenow", "https://abya.com/")).toBe(true);
+    expect(isRestorableWebAppUrl("hbomax", "https://play.hbomax.com/video/watch/123")).toBe(true);
+    expect(isRestorableWebAppUrl("hbomax", "https://play.max.com/video/watch/123")).toBe(true);
+    expect(isRestorableWebAppUrl("crunchyroll", "https://www.crunchyroll.com/watch/G123")).toBe(true);
+    expect(isRestorableWebAppUrl("appletv", "https://tv.apple.com/us/show/severance")).toBe(true);
+    expect(isRestorableWebAppUrl("appletv", "https://www.apple.com/iphone/")).toBe(false);
+    expect(isRestorableWebAppUrl("plex", "https://app.plex.tv/desktop/")).toBe(true);
+    expect(isRestorableWebAppUrl("xboxcloud", "https://www.xbox.com/en-US/play")).toBe(true);
+    expect(isRestorableWebAppUrl("telegram", "https://web.telegram.org/k/")).toBe(true);
+    expect(isRestorableWebAppUrl("steamdb", "https://steamdb.info/charts/")).toBe(true);
+    expect(isRestorableWebAppUrl("hltb", "https://howlongtobeat.com/")).toBe(true);
+    expect(isRestorableWebAppUrl("pcgamingwiki", "https://www.pcgamingwiki.com/wiki/Home")).toBe(true);
+    expect(isRestorableWebAppUrl("nexusmods", "https://www.nexusmods.com/")).toBe(true);
   });
 
   it("strips the state fragment and auth query values before storing", () => {

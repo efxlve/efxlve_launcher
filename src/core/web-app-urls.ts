@@ -41,8 +41,15 @@ const ALLOWED_HOSTS: Record<WebAppId | "youtube" | "ytmusic", (host: string) => 
     matchesDomain(host, "disneyplus.com") ||
     matchesDomain(host, "disney.com") ||
     matchesDomain(host, "go.com"),
+  hbomax: (host) => matchesDomain(host, "hbomax.com") || matchesDomain(host, "max.com"),
+  crunchyroll: (host) => matchesDomain(host, "crunchyroll.com"),
+  appletv: (host) => host === "tv.apple.com" || host.endsWith(".tv.apple.com"),
+  plex: (host) => matchesDomain(host, "plex.tv") || matchesDomain(host, "plex.direct"),
   soundcloud: (host) => matchesDomain(host, "soundcloud.com"),
+  tidal: (host) => matchesDomain(host, "tidal.com"),
+  deezer: (host) => matchesDomain(host, "deezer.com"),
   whatsapp: (host) => matchesDomain(host, "whatsapp.com"),
+  telegram: (host) => matchesDomain(host, "telegram.org") || host === "t.me",
   x: (host) => matchesDomain(host, "x.com") || matchesDomain(host, "twitter.com"),
   reddit: (host) => matchesDomain(host, "reddit.com"),
   geforcenow: (host) =>
@@ -50,6 +57,11 @@ const ALLOWED_HOSTS: Record<WebAppId | "youtube" | "ytmusic", (host: string) => 
     matchesDomain(host, "nvidia.com") ||
     matchesDomain(host, "gameplus.com.tr") ||
     matchesDomain(host, "abya.com"),
+  xboxcloud: (host) => matchesDomain(host, "xbox.com") || matchesDomain(host, "xboxlive.com"),
+  steamdb: (host) => matchesDomain(host, "steamdb.info"),
+  hltb: (host) => matchesDomain(host, "howlongtobeat.com"),
+  pcgamingwiki: (host) => matchesDomain(host, "pcgamingwiki.com"),
+  nexusmods: (host) => matchesDomain(host, "nexusmods.com"),
   youtube: (host) => host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com",
   ytmusic: (host) => host === "music.youtube.com",
 };

@@ -688,7 +688,13 @@ async fn open_pip_target(
         ("netflix", if service == "netflix" { clean_url.clone() } else { watch_key_for_service(&app, "netflix") }),
         ("primevideo", if service == "primevideo" { clean_url.clone() } else { watch_key_for_service(&app, "primevideo") }),
         ("disneyplus", if service == "disneyplus" { clean_url.clone() } else { watch_key_for_service(&app, "disneyplus") }),
+        ("hbomax", if service == "hbomax" { clean_url.clone() } else { watch_key_for_service(&app, "hbomax") }),
+        ("crunchyroll", if service == "crunchyroll" { clean_url.clone() } else { watch_key_for_service(&app, "crunchyroll") }),
+        ("appletv", if service == "appletv" { clean_url.clone() } else { watch_key_for_service(&app, "appletv") }),
+        ("plex", if service == "plex" { clean_url.clone() } else { watch_key_for_service(&app, "plex") }),
         ("soundcloud", watch_key_for_service(&app, "soundcloud")),
+        ("tidal", watch_key_for_service(&app, "tidal")),
+        ("deezer", watch_key_for_service(&app, "deezer")),
     ];
 
     let handoff_key = if is_youtube_service(&service) {

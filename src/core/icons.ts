@@ -115,10 +115,22 @@ export type IconName =
   | "netflix"
   | "primevideo"
   | "disneyplus"
+  | "hbomax"
+  | "crunchyroll"
+  | "appletv"
+  | "plex"
   | "soundcloud"
+  | "tidal"
+  | "deezer"
   | "whatsapp"
+  | "telegram"
   | "reddit"
   | "geforcenow"
+  | "xboxcloud"
+  | "steamdb"
+  | "hltb"
+  | "pcgamingwiki"
+  | "nexusmods"
   | "unlock"
   | "home"
   | "store"
@@ -331,10 +343,22 @@ const BRAND_ALIASES: Record<string, string> = {
   netflix: "Netflix",
   primevideo: "PrimeVideo",
   disneyplus: "DisneyPlus",
+  hbomax: "HboMax",
+  crunchyroll: "Crunchyroll",
+  appletv: "AppleTv",
+  plex: "Plex",
   soundcloud: "SoundCloud",
+  tidal: "Tidal",
+  deezer: "Deezer",
   whatsapp: "WhatsApp",
+  telegram: "Telegram",
   reddit: "Reddit",
   geforcenow: "GeForceNow",
+  xboxcloud: "XboxCloud",
+  steamdb: "SteamDb",
+  hltb: "Hltb",
+  pcgamingwiki: "PcGamingWiki",
+  nexusmods: "NexusMods",
 };
 
 /** Serializes one of the filled `BRAND_ICONS` into an SVG body string. */
@@ -511,6 +535,191 @@ export const BRAND_ICONS: Icons = {
         fill: "currentColor",
         stroke: "none",
         d: "M10.4 8.2V6.6c.5-.04 1.03-.06 1.6-.06 4.4 0 7.7 2.55 9.2 5.46-1.65 3.05-4.85 5.4-9.2 5.4-.62 0-1.15-.05-1.6-.13v-1.7c.48.1 1.02.16 1.6.16 3.35 0 5.95-1.75 7.25-3.73-1.2-1.9-3.65-3.8-7.25-3.8-.58 0-1.1.04-1.6.1Zm-1.5 7.2V8.6C6.1 9.15 4.2 10.6 3.1 12c1.1 1.4 3 2.85 5.8 3.4Zm0-8.65V5.1C5.1 5.65 2.25 8.15.8 12c1.45 3.85 4.3 6.35 8.1 6.9v-1.65C5.9 16.7 3.6 14.7 2.35 12c1.25-2.7 3.55-4.7 6.55-5.25ZM12 10.1a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z",
+      },
+    ],
+  ],
+  HboMax: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M0.8 7.5H3v3.5h2.4V7.5h2.2v9H5.4V13H3v3.5H0.8v-9Z",
+      },
+    ],
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        "fill-rule": "evenodd",
+        d: "M8.4 7.5h3.2c1.55 0 2.65.9 2.65 2.25 0 .9-.48 1.6-1.25 1.95.98.3 1.55 1.1 1.55 2.15 0 1.5-1.15 2.65-2.85 2.65H8.4v-9Zm2.1 1.8v1.65h1c.52 0 .85-.32.85-.82s-.33-.83-.85-.83h-1Zm0 3.35v2.05h1.15c.6 0 .98-.38.98-1.02s-.38-1.03-.98-1.03h-1.15Z",
+      },
+    ],
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        "fill-rule": "evenodd",
+        d: "M19.3 7.8a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4Zm0 2.1a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2Z",
+      },
+    ],
+    [
+      "circle",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        cx: "19.3",
+        cy: "12",
+        r: "1.15",
+      },
+    ],
+  ],
+  Crunchyroll: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        "fill-rule": "evenodd",
+        d: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1.3 2.5a6.7 6.7 0 1 0 0 13.4 6.7 6.7 0 0 0 0-13.4Z",
+      },
+    ],
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        "fill-rule": "evenodd",
+        d: "M14.1 7.8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm1.7.7a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2Z",
+      },
+    ],
+  ],
+  AppleTv: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M1.2 9.4h1.6V7h2.1v2.4h1.9v1.85H4.9v3.55c0 .7.35 1 1 1h.9v1.85H5.4c-1.75 0-2.6-.85-2.6-2.6v-3.8H1.2V9.4Zm6.2 0h2.25l1.65 5.45 1.65-5.45h2.25l-2.8 8.25h-2.2L7.4 9.4Zm11.2-.8h1.8v2.6h2.6v1.8h-2.6v2.6h-1.8V13H16v-1.8h2.6V8.6Z",
+      },
+    ],
+  ],
+  Plex: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M6.5 2h5.2L19 12l-7.3 10H6.5L13.8 12 6.5 2Z",
+      },
+    ],
+  ],
+  Tidal: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M4.5 5 8 8.5 4.5 12 1 8.5 4.5 5Zm7.5 0 3.5 3.5L12 12 8.5 8.5 12 5Zm7.5 0L23 8.5 19.5 12 16 8.5 19.5 5ZM12 12.5 15.5 16 12 19.5 8.5 16 12 12.5Z",
+      },
+    ],
+  ],
+  Deezer: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M2 17.5h4v2.1H2v-2.1Zm5.5 0h4v2.1h-4v-2.1Zm0-3.2h4v2.1h-4v-2.1ZM13 17.5h4v2.1h-4v-2.1Zm0-3.2h4v2.1h-4v-2.1Zm0-3.2h4v2.1h-4v-2.1Zm5.5 6.4h4v2.1h-4v-2.1Zm0-3.2h4v2.1h-4v-2.1Zm0-3.2h4v2.1h-4v-2.1Zm0-3.2h4V10h-4V7.9Zm0-3.2h4v2.1h-4V4.7Z",
+      },
+    ],
+  ],
+  XboxCloud: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M6.24 4.07A9.8 9.8 0 0 1 17.76 4.07C15.8 4.45 13.8 5.4 12 6.85 10.2 5.4 8.2 4.45 6.24 4.07ZM4.49 18.3A9.8 9.8 0 0 1 5.07 5.07C6.7 6.05 8.4 7.7 9.75 9.6 7.3 12.2 5.2 15.4 4.49 18.3Zm14.44-13.23A9.8 9.8 0 0 1 19.51 18.3C18.8 15.4 16.7 12.2 14.25 9.6 15.6 7.7 17.3 6.05 18.93 5.07Zm-.9 14.65A9.8 9.8 0 0 1 5.97 19.72C7.2 16.4 9.5 13.3 12 11.4c2.5 1.9 4.8 5 6.03 8.32Z",
+      },
+    ],
+  ],
+  Telegram: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M21.9 3.6c.4-.15.8.2.72.62l-3.15 15.1c-.12.56-.74.84-1.22.52l-4.7-3.46-2.36 2.27c-.27.26-.72.12-.78-.25l-.45-3.95 8.8-7.95c.2-.18-.04-.47-.27-.32l-10.9 6.86-4.55-1.42c-.55-.17-.58-.93-.04-1.14L21.9 3.6Z",
+      },
+    ],
+  ],
+  SteamDb: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M12 3C7.03 3 3 4.57 3 6.5S7.03 10 12 10s9-1.57 9-3.5S16.97 3 12 3ZM3 9.2v4c0 1.93 4.03 3.5 9 3.5s9-1.57 9-3.5v-4c-1.85 1.38-5.18 2.2-9 2.2s-7.15-.82-9-2.2Zm0 6.3v2C3 19.43 7.03 21 12 21s9-1.57 9-3.5v-2c-1.85 1.38-5.18 2.2-9 2.2s-7.15-.82-9-2.2Z",
+      },
+    ],
+  ],
+  Hltb: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M9 2h6v2H9V2Z",
+      },
+    ],
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        "fill-rule": "evenodd",
+        d: "M12 5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Zm0 2.4a6.1 6.1 0 1 0 0 12.2 6.1 6.1 0 0 0 0-12.2Z",
+      },
+    ],
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M11.1 9h1.8v4.1l3 1.75-.9 1.55-3.9-2.25V9Z",
+      },
+    ],
+  ],
+  PcGamingWiki: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        "fill-rule": "evenodd",
+        d: "M4 3.5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Zm2.4 3.3h2l1.2 4.6L11 6.8h2l1.4 4.6 1.2-4.6h2l-2.1 7.4h-2L12 9.5l-1.5 4.7h-2L6.4 6.8Z",
+      },
+    ],
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        d: "M10.5 17.5h3v1.6h3v1.7H7.5v-1.7h3v-1.6Z",
+      },
+    ],
+  ],
+  NexusMods: [
+    [
+      "path",
+      {
+        fill: "currentColor",
+        stroke: "none",
+        "fill-rule": "evenodd",
+        d: "M12 2 3.34 7v10L12 22l8.66-5V7L12 2ZM7.8 16.6V7.4h2.3l3.8 5.2V7.4h2.3v9.2h-2.3l-3.8-5.2v5.2H7.8Z",
       },
     ],
   ],

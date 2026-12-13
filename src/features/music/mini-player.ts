@@ -448,7 +448,9 @@ function syncPresence(): void {
       card.source === "spotify" ||
       card.source === "ytmusic" ||
       card.source === "applemusic" ||
-      card.source === "soundcloud"
+      card.source === "soundcloud" ||
+      card.source === "tidal" ||
+      card.source === "deezer"
         ? "listening"
         : "watching",
   });
@@ -640,7 +642,9 @@ function skippable(source: MiniSource): boolean {
     source === "ytmusic" ||
     source === "youtube" ||
     source === "applemusic" ||
-    source === "soundcloud"
+    source === "soundcloud" ||
+    source === "tidal" ||
+    source === "deezer"
   );
 }
 

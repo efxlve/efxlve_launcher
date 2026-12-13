@@ -32,17 +32,41 @@
             ? "Prime Video"
             : host.endsWith("disneyplus.com")
               ? "Disney+"
-              : host.endsWith("soundcloud.com")
-                ? "SoundCloud"
-                : host.endsWith("whatsapp.com")
-                  ? "WhatsApp"
-                  : host === "x.com" || host.endsWith(".x.com") || host.endsWith("twitter.com")
-                    ? "X"
-                    : host.endsWith("reddit.com")
-                      ? "Reddit"
-                      : host.endsWith("geforcenow.com")
-                        ? "GeForce NOW"
-                        : host;
+              : host.endsWith("hbomax.com") || host.endsWith("max.com")
+                ? "HBO Max"
+                : host.endsWith("crunchyroll.com")
+                  ? "Crunchyroll"
+                  : host === "tv.apple.com" || host.endsWith(".tv.apple.com")
+                    ? "Apple TV+"
+                    : host.endsWith("plex.tv") || host.endsWith("plex.direct")
+                      ? "Plex"
+                      : host.endsWith("soundcloud.com")
+                        ? "SoundCloud"
+                        : host.endsWith("tidal.com")
+                          ? "Tidal"
+                          : host.endsWith("deezer.com")
+                            ? "Deezer"
+                            : host.endsWith("whatsapp.com")
+                              ? "WhatsApp"
+                              : host.endsWith("telegram.org") || host === "t.me"
+                                ? "Telegram"
+                                : host === "x.com" || host.endsWith(".x.com") || host.endsWith("twitter.com")
+                                  ? "X"
+                                  : host.endsWith("reddit.com")
+                                    ? "Reddit"
+                                    : host.endsWith("geforcenow.com")
+                                      ? "GeForce NOW"
+                                      : host.endsWith("xbox.com") || host.endsWith("xboxlive.com")
+                                        ? "Xbox Cloud Gaming"
+                                        : host.endsWith("steamdb.info")
+                                          ? "SteamDB"
+                                          : host.endsWith("howlongtobeat.com")
+                                            ? "HowLongToBeat"
+                                            : host.endsWith("pcgamingwiki.com")
+                                              ? "PCGamingWiki"
+                                              : host.endsWith("nexusmods.com")
+                                                ? "Nexus Mods"
+                                                : host;
 
   const visible = (el) => Boolean(el && el.getClientRects && el.getClientRects().length);
 

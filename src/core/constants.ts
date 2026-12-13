@@ -254,11 +254,23 @@ export const SHOW_KICK_KEY = "efxlve-show-kick";
 export const SHOW_NETFLIX_KEY = "efxlve-show-netflix";
 export const SHOW_PRIME_VIDEO_KEY = "efxlve-show-primevideo";
 export const SHOW_DISNEY_PLUS_KEY = "efxlve-show-disneyplus";
+export const SHOW_HBO_MAX_KEY = "efxlve-show-hbomax";
+export const SHOW_CRUNCHYROLL_KEY = "efxlve-show-crunchyroll";
+export const SHOW_APPLE_TV_KEY = "efxlve-show-appletv";
+export const SHOW_PLEX_KEY = "efxlve-show-plex";
 export const SHOW_SOUNDCLOUD_KEY = "efxlve-show-soundcloud";
+export const SHOW_TIDAL_KEY = "efxlve-show-tidal";
+export const SHOW_DEEZER_KEY = "efxlve-show-deezer";
 export const SHOW_WHATSAPP_KEY = "efxlve-show-whatsapp";
+export const SHOW_TELEGRAM_KEY = "efxlve-show-telegram";
 export const SHOW_X_KEY = "efxlve-show-x";
 export const SHOW_REDDIT_KEY = "efxlve-show-reddit";
 export const SHOW_GEFORCE_NOW_KEY = "efxlve-show-geforcenow";
+export const SHOW_XBOX_CLOUD_KEY = "efxlve-show-xboxcloud";
+export const SHOW_STEAMDB_KEY = "efxlve-show-steamdb";
+export const SHOW_HLTB_KEY = "efxlve-show-hltb";
+export const SHOW_PCGAMINGWIKI_KEY = "efxlve-show-pcgamingwiki";
+export const SHOW_NEXUSMODS_KEY = "efxlve-show-nexusmods";
 /** Last same-site page per embedded web app (JSON object, fragment stripped). */
 export const WEB_APP_URLS_KEY = "efxlve-webapp-urls";
 /** User-added custom web apps (JSON array of CustomWebApp). */
