@@ -453,6 +453,8 @@ export const S = {
   /** Read-only EA cloud save summary, loaded by the Manage panel. */
   eaCloudCache: (new Map()) as Map<string, import("../companion").EaCloudStatus>,
   eaCloudLoading: (new Set()) as Set<string>,
+  /** The EA game whose cloud saves are being restored right now. */
+  eaCloudRestoring: (null) as string | null,
   /** Add-ons the account owns for an EA game, loaded by the Manage panel. */
   eaDlcCache: (new Map()) as Map<string, import("../companion").EaDlc[]>,
   eaDlcLoading: (new Set()) as Set<string>,

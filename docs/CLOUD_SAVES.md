@@ -240,6 +240,14 @@ same size and MD5 counts as in sync, a different one is a difference, and no
 file at all means the save only exists in the cloud. A manifest entry without a
 size or a hash skips that check instead of marking every file different.
 
+A restore uses the same read lock and writes locally. The launcher sends
+`PUT /lock/authorize/<pid>` with the hrefs of the files that differ or are
+missing, receives one S3 target per request, copies each file it is about to
+replace into `<app data>\ea-saves\<offer>\<timestamp>\`, and only then writes the
+downloaded body next to the target and renames it into place. A target is only
+used when the manifest path resolves inside one of the save folders, an S3 error
+answer is never written to disk, and the lock goes back whatever happens.
+
 ---
 
 ## 4. User flows

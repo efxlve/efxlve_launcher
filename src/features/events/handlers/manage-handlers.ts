@@ -17,7 +17,7 @@ import { openInstalledOptions } from "../../dlc/selective-install";
 import { gogCloudRestore, gogCloudUpload, gogVerifyGame } from "../../../gog";
 import { askConfirm } from "../../../core/confirm-dialog";
 import { nileCreateDesktopShortcut, nileVerify } from "../../../nile";
-import { eaContentInstall } from "../../../companion";
+import { eaCloudRestore, eaContentInstall } from "../../../companion";
 import { eaLocale } from "../../install/install-dialog";
 import {
   closeManagePopup,
@@ -29,6 +29,7 @@ import {
   setManageSearchOpen,
   setManageTab,
   updateEaDlcBoxInPlace,
+  updateEaCloudBoxInPlace,
   updateGogCloudBoxInPlace,
   updateManageModalInputsInPlace,
   updateManageSyncBar,
@@ -341,6 +342,32 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
     case "ea-dlc-refresh": {
       if (!id) return true;
       refreshEaDlcs(id);
+      return true;
+    }
+
+    case "ea-cloud-restore": {
+      if (!id) return true;
+      void (async () => {
+        const confirmed = await askConfirm({
+          title: i18nT("ea.cloudRestore"),
+          body: i18nT("ea.cloudRestoreConfirm"),
+          confirm: i18nT("ea.cloudRestore"),
+          cancel: i18nT("common.cancel"),
+        });
+        if (!confirmed) return;
+        S.eaCloudRestoring = id;
+        updateEaCloudBoxInPlace(id);
+        try {
+          const result = await eaCloudRestore(id.slice(4));
+          toast(i18nT("ea.cloudRestoreDone", { count: result.restored }), "ok");
+        } catch (error) {
+          toast(localizeMessage(String(error)), "err");
+        } finally {
+          S.eaCloudRestoring = null;
+          // Re-read the manifest so the counts reflect the files just written.
+          refreshEaCloud(id);
+        }
+      })();
       return true;
     }
 

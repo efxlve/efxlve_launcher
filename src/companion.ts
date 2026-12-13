@@ -659,6 +659,21 @@ export interface EaCloudStatus {
 export const eaCloudStatus = (id: string) =>
   invoke<EaCloudStatus>("ea_cloud_status", { id });
 
+/** What a cloud restore did. */
+export interface EaRestoreReport {
+  restored: number;
+  bytes: number;
+  /** Left alone: already in sync, refused by the launcher, or failed. */
+  skipped: number;
+  /** Folder the replaced files were copied into first; empty when none. */
+  snapshot: string;
+  released: boolean;
+}
+
+/** Replaces the differing local saves with the cloud copies. */
+export const eaCloudRestore = (id: string) =>
+  invoke<EaRestoreReport>("ea_cloud_restore", { id });
+
 /** One add-on the account owns for an EA game. */
 export interface EaDlc {
   /** Origin offer id; `eaContentPlan` and `eaContentInstall` take it. */

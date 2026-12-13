@@ -781,7 +781,13 @@ function renderEaCloudBox(appName: string): string {
     differing: data.differing,
     missing: data.missing,
   })}</div>`;
-  return `<div class="mg-inline tabular-nums">${data.files.length} ${t("ach.files")} · ${esc(fmtBytes(data.bytes))}</div>${compare}${warning}${refresh}`;
+  // Only offer a restore when there is something to restore: a write path over
+  // files that already match is a risk with no reward.
+  const restore =
+    data.differing + data.missing > 0
+      ? `<div class="mg-inline"><button class="btn ghost small" data-act="ea-cloud-restore" data-id="${esc(appName)}" ${S.eaCloudRestoring === appName ? "disabled" : ""}>${icon("download", 13)} ${t("ea.cloudRestore")}</button></div>`
+      : "";
+  return `<div class="mg-inline tabular-nums">${data.files.length} ${t("ach.files")} · ${esc(fmtBytes(data.bytes))}</div>${compare}${restore}${warning}${refresh}`;
 }
 
 export function updateEaCloudBoxInPlace(appName: string): void {

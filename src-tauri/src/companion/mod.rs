@@ -1988,6 +1988,17 @@ pub async fn ea_cloud_status(id: String) -> Result<ea_cloud::CloudStatus, String
     ea_cloud::status(&offer).await
 }
 
+/// Replaces the differing and missing local saves of one EA game with the cloud
+/// copies. Every file it replaces is snapshotted first.
+#[tauri::command]
+pub async fn ea_cloud_restore(id: String) -> Result<ea_cloud::RestoreReport, String> {
+    if id.is_empty() {
+        return Err("Unknown game".into());
+    }
+    let offer = ea_login::offer_for_content(&id).unwrap_or(id);
+    ea_cloud::restore(&offer).await
+}
+
 /// One add-on the account owns for a game.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

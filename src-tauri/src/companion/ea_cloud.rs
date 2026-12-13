@@ -41,6 +41,10 @@ pub struct RemoteSave {
     pub md5: String,
     /// The service's own timestamp when it carries one.
     pub modified: String,
+    /// The S3 target the restore path authorizes. Never sent to the UI: it is a
+    /// short-lived read link and the webview has no use for it.
+    #[serde(skip)]
+    pub(crate) href: String,
 }
 
 /// What the Manage page shows for one title.
@@ -144,6 +148,7 @@ pub(crate) fn parse_manifest(xml: &str) -> Vec<RemoteSave> {
                 modified: attribute(head, "lastModified")
                     .or_else(|| attribute(head, "last_modified"))
                     .unwrap_or_default(),
+                href: attribute(head, "href").unwrap_or_default(),
             })
         })
         .collect()
@@ -175,36 +180,7 @@ pub(crate) async fn status(offer_id: &str) -> Result<CloudStatus, String> {
         .build()
         .map_err(|error| format!("EA cloud save client: {error}"))?;
 
-    let response = client
-        .post(lock_url(&identity.player_id, &key))
-        .header(AUTH_HEADER, &access)
-        .header("Content-Length", "0")
-        .body(String::new())
-        .send()
-        .await
-        .map_err(|error| format!("EA cloud save lock: {error}"))?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(match status.as_u16() {
-            // 423: another machine, or the game itself, holds the lock.
-            423 => "Another machine is syncing this game's cloud saves".to_string(),
-            404 => "EA has no cloud saves for this title".to_string(),
-            _ => format!("EA cloud save lock: HTTP {status}"),
-        });
-    }
-    let lock = response
-        .headers()
-        .get(LOCK_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-    let sync_xml = response
-        .text()
-        .await
-        .map_err(|error| format!("EA cloud save lock: {error}"))?;
-    if lock.is_empty() {
-        return Err("EA cloud save lock: the answer carried no lock id".into());
-    }
+    let (lock, sync_xml) = lock_read(&client, &access, &identity.player_id, &key).await?;
 
     let read = match manifest_url(&sync_xml) {
         Some(url) => fetch_manifest(&client, &url).await,
@@ -240,6 +216,47 @@ pub(crate) async fn status(offer_id: &str) -> Result<CloudStatus, String> {
         differing,
         missing,
     })
+}
+
+/// Takes the account's read lock for one title and returns the lock id with the
+/// manifest answer. The caller must hand the lock back.
+async fn lock_read(
+    client: &reqwest::Client,
+    access: &str,
+    user_id: &str,
+    key: &str,
+) -> Result<(String, String), String> {
+    let response = client
+        .post(lock_url(user_id, key))
+        .header(AUTH_HEADER, access)
+        .header("Content-Length", "0")
+        .body(String::new())
+        .send()
+        .await
+        .map_err(|error| format!("EA cloud save lock: {error}"))?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(match status.as_u16() {
+            // 423: another machine, or the game itself, holds the lock.
+            423 => "Another machine is syncing this game's cloud saves".to_string(),
+            404 => "EA has no cloud saves for this title".to_string(),
+            _ => format!("EA cloud save lock: HTTP {status}"),
+        });
+    }
+    let lock = response
+        .headers()
+        .get(LOCK_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let sync_xml = response
+        .text()
+        .await
+        .map_err(|error| format!("EA cloud save lock: {error}"))?;
+    if lock.is_empty() {
+        return Err("EA cloud save lock: the answer carried no lock id".into());
+    }
+    Ok((lock, sync_xml))
 }
 
 fn home_dir() -> PathBuf {
@@ -314,6 +331,223 @@ fn compare(remote: &RemoteSave, local: Option<(u64, String)>) -> LocalState {
         return LocalState::Differing;
     }
     LocalState::Matched
+}
+
+/// What a restore did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreReport {
+    /// Files replaced by the cloud copy.
+    pub restored: usize,
+    pub bytes: u64,
+    /// Entries that were not restored: ones already in sync, ones whose local
+    /// path the launcher refused to touch, and ones the service failed to
+    /// hand a target for. Their files are untouched.
+    pub skipped: usize,
+    /// Where the replaced files were copied before the write, empty when there
+    /// was nothing to replace.
+    pub snapshot: String,
+    /// The lock was handed back. False means it will expire on its own.
+    pub released: bool,
+}
+
+/// Replaces the differing and missing local saves with the cloud copies.
+///
+/// The service side is still a read lock; the write is local. Each file is
+/// copied into a snapshot folder before it is replaced, and a download that
+/// answers with an error never reaches the disk.
+pub(crate) async fn restore(offer_id: &str) -> Result<RestoreReport, String> {
+    let Some(owned) = super::ea_login::cached_owned()
+        .into_iter()
+        .find(|row| row.id.eq_ignore_ascii_case(offer_id))
+    else {
+        return Err("This EA game is not in the linked account".into());
+    };
+    if owned.cloud_config.trim().is_empty() {
+        return Err("@t:ea.cloudUnsupported".into());
+    }
+    let Some(key) = sync_key(&owned.master_title_id, &owned.multiplayer_id) else {
+        return Err("@t:ea.cloudUnsupported".into());
+    };
+
+    let access = super::ea_login::ensure_access().await?;
+    let identity: EaIdentity = super::ea_login::identity(&access).await?;
+    if identity.player_id.is_empty() {
+        return Err("EA did not report an account id".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|error| format!("EA cloud save client: {error}"))?;
+
+    let (lock, sync_xml) = lock_read(&client, &access, &identity.player_id, &key).await?;
+    // The lock is handed back on every path, including a failed restore.
+    let result = restore_locked(&client, &access, &lock, &sync_xml, &owned.id, &identity).await;
+    let released = release(&client, &identity.player_id, &lock, &access).await;
+    let mut report = result?;
+    report.released = released;
+    Ok(report)
+}
+
+async fn restore_locked(
+    client: &reqwest::Client,
+    access: &str,
+    lock: &str,
+    sync_xml: &str,
+    offer_id: &str,
+    identity: &EaIdentity,
+) -> Result<RestoreReport, String> {
+    let Some(url) = manifest_url(sync_xml) else {
+        return Err("EA cloud save lock: the answer carried no manifest".to_string());
+    };
+    let files = fetch_manifest(client, &url).await?;
+    let tokens = local_tokens(&home_dir());
+
+    let mut wanted: Vec<(usize, RemoteSave, PathBuf)> = Vec::new();
+    for (index, file) in files.iter().enumerate() {
+        let Some(path) = safe_local_path(&file.local_name, &tokens) else {
+            continue;
+        };
+        if file.href.is_empty() || compare(file, local_digest(&path)) == LocalState::Matched {
+            continue;
+        }
+        wanted.push((index, file.clone(), path));
+    }
+
+    let mut report = RestoreReport {
+        restored: 0,
+        bytes: 0,
+        skipped: files.len() - wanted.len(),
+        snapshot: String::new(),
+        released: false,
+    };
+    if wanted.is_empty() {
+        return Ok(report);
+    }
+
+    let entries: Vec<(usize, &str)> = wanted
+        .iter()
+        .map(|(index, file, _)| (*index, file.href.as_str()))
+        .collect();
+    let response = client
+        .put(format!("{CLOUDSYNC}/lock/authorize/{}", identity.player_id))
+        .header(AUTH_HEADER, access)
+        .header(LOCK_HEADER, lock)
+        .header("Content-Type", "application/xml")
+        .body(authorize_body(&entries))
+        .send()
+        .await
+        .map_err(|error| format!("EA cloud save authorize: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "EA cloud save authorize: HTTP {}",
+            response.status()
+        ));
+    }
+    let text = response
+        .text()
+        .await
+        .map_err(|error| format!("EA cloud save authorize: {error}"))?;
+    let targets = parse_authorize(&text);
+
+    let snapshot_root = snapshot_root(offer_id);
+    for (index, _file, path) in wanted {
+        let id = index.to_string();
+        let Some((_, url)) = targets.iter().find(|(key, _)| key == &id) else {
+            report.skipped += 1;
+            continue;
+        };
+        let Ok(response) = client.get(url).send().await else {
+            report.skipped += 1;
+            continue;
+        };
+        // S3 answers a stale target with an error body. Writing it would
+        // corrupt the save, so the status decides before the bytes are read.
+        if !response.status().is_success() {
+            report.skipped += 1;
+            continue;
+        }
+        let Ok(data) = response.bytes().await else {
+            report.skipped += 1;
+            continue;
+        };
+        if path.is_file() {
+            let folder = snapshot_file(&snapshot_root, &path)?;
+            report.snapshot = folder.to_string_lossy().to_string();
+        }
+        if write_atomic(&path, &data).is_err() {
+            report.skipped += 1;
+            continue;
+        }
+        report.restored += 1;
+        report.bytes += data.len() as u64;
+    }
+
+    Ok(report)
+}
+
+/// The folder a restore copies the files it is about to replace into.
+fn snapshot_root(offer_id: &str) -> PathBuf {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    let safe: String = offer_id
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    super::accounts::data_dir()
+        .join("ea-saves")
+        .join(safe)
+        .join(stamp.to_string())
+}
+
+/// Copies one file aside before it is replaced. The parent folder's name rides
+/// along so two `slot1.sav` files from different folders cannot collide.
+fn snapshot_file(root: &Path, path: &Path) -> Result<PathBuf, String> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| format!("EA cloud save: no file name in {}", path.display()))?;
+    let folder = path
+        .parent()
+        .and_then(|parent| parent.file_name())
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let dir = if folder.is_empty() {
+        root.to_path_buf()
+    } else {
+        root.join(folder)
+    };
+    std::fs::create_dir_all(&dir)
+        .map_err(|error| format!("EA cloud save snapshot: {error}"))?;
+    let target = dir.join(name);
+    std::fs::copy(path, &target).map_err(|error| format!("EA cloud save snapshot: {error}"))?;
+    Ok(dir)
+}
+
+/// Writes next to the target and renames, so a half-written file never replaces
+/// a save that was fine a moment ago.
+fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("EA cloud save write: {error}"))?;
+    }
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "save".to_string());
+    let temp = path.with_file_name(format!("{name}.efxlve-tmp"));
+    std::fs::write(&temp, data).map_err(|error| format!("EA cloud save write: {error}"))?;
+    std::fs::rename(&temp, path).map_err(|error| {
+        let _ = std::fs::remove_file(&temp);
+        format!("EA cloud save write: {error}")
+    })
 }
 
 async fn fetch_manifest(client: &reqwest::Client, url: &str) -> Result<Vec<RemoteSave>, String> {
@@ -437,6 +671,78 @@ fn unescape(value: &str) -> String {
         .replace("&amp;", "&")
 }
 
+/// Escapes the characters an XML text node cannot carry.
+fn escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// The `<requests>` body of a `/lock/authorize` call.
+///
+/// Maxima builds the same document and renames the serializer's root to
+/// `requests`, so the root name here is not a guess.
+pub(crate) fn authorize_body(entries: &[(usize, &str)]) -> String {
+    let mut body = String::from("<requests>");
+    for (index, href) in entries {
+        body.push_str(&format!(
+            r#"<request id="{index}"><verb>GET</verb><resource>{}</resource></request>"#,
+            escape(href)
+        ));
+    }
+    body.push_str("</requests>");
+    body
+}
+
+/// The S3 targets an authorize answer carries, as request id → url.
+///
+/// Only `https` targets are accepted; anything else is dropped rather than
+/// downloaded.
+pub(crate) fn parse_authorize(xml: &str) -> Vec<(String, String)> {
+    elements(xml, "request")
+        .into_iter()
+        .filter_map(|(head, inner)| {
+            let id = attribute(head, "id")?;
+            let url = unescape(text_of(inner, "url")?.trim());
+            if !url.starts_with("https://") {
+                return None;
+            }
+            Some((id, url))
+        })
+        .collect()
+}
+
+/// Resolves a manifest path, refusing anything outside the folders EA names.
+///
+/// A path is only accepted when it starts with one of the offer's tokens (so a
+/// bad manifest cannot point at `C:\Windows`), it is absolute, and it walks no
+/// `..` segment.
+pub(crate) fn safe_local_path(local_name: &str, tokens: &[(String, String)]) -> Option<PathBuf> {
+    let mut resolved = local_name.to_string();
+    let mut matched = false;
+    for (token, value) in tokens {
+        if resolved.contains(token.as_str()) {
+            resolved = resolved.replace(token.as_str(), value);
+            matched = true;
+        }
+    }
+    if !matched || resolved.contains("..") {
+        return None;
+    }
+    let path = PathBuf::from(resolved);
+    if !path.is_absolute() {
+        return None;
+    }
+    Some(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -531,6 +837,7 @@ mod tests {
             size,
             md5: md5.into(),
             modified: String::new(),
+            href: String::new(),
         }
     }
 
@@ -586,5 +893,58 @@ mod tests {
             substitute_tokens("%Nope%\\save.sav", &tokens),
             "%Nope%\\save.sav"
         );
+    }
+
+    fn tokens() -> Vec<(String, String)> {
+        vec![(
+            "%Documents%".to_string(),
+            "C:\\Users\\Efe\\Documents".to_string(),
+        )]
+    }
+
+    #[test]
+    fn the_authorize_body_asks_for_each_href_in_id_order() {
+        let body = authorize_body(&[
+            (0, "https://s3.example.com/a?x=1&y=2"),
+            (3, "https://s3.example.com/b"),
+        ]);
+        assert_eq!(
+            body,
+            r#"<requests><request id="0"><verb>GET</verb><resource>https://s3.example.com/a?x=1&amp;y=2</resource></request><request id="3"><verb>GET</verb><resource>https://s3.example.com/b</resource></request></requests>"#
+        );
+    }
+
+    #[test]
+    fn the_authorize_answer_maps_each_id_to_its_target() {
+        let xml = r#"<requests>
+            <request id="0">
+              <url>https://s3.example.com/a?x=1&amp;y=2</url>
+              <headers><header key="X-Amz-Signature" value="abc"/></headers>
+            </request>
+            <request id="7"><url>http://insecure.example.com/b</url></request>
+            <request id="8"></request>
+        </requests>"#;
+        let targets = parse_authorize(xml);
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].0, "0");
+        assert_eq!(targets[0].1, "https://s3.example.com/a?x=1&y=2");
+    }
+
+    #[test]
+    fn a_manifest_path_outside_the_save_folders_is_refused() {
+        // The offer's own token is the only way in.
+        assert_eq!(
+            safe_local_path("%Documents%\\Game\\save.sav", &tokens()),
+            Some(PathBuf::from("C:\\Users\\Efe\\Documents\\Game\\save.sav"))
+        );
+        // No token at all: an absolute path outside the save roots.
+        assert_eq!(safe_local_path("C:\\Windows\\System32\\evil.dll", &tokens()), None);
+        // A walk back out of the folder is refused even with the token.
+        assert_eq!(
+            safe_local_path("%Documents%\\..\\..\\Windows\\evil.dll", &tokens()),
+            None
+        );
+        // A relative path never resolves.
+        assert_eq!(safe_local_path("Game\\save.sav", &tokens()), None);
     }
 }
