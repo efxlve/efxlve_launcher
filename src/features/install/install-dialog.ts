@@ -729,7 +729,7 @@ export function renderInstallDialog(): void {
             </div>
           </div>
 
-          ${isEa && S.installDialogEaOoa ? `<div class="install-ea-note">${icon("shield", 14)}<span>${esc(t("ea.launchNeedsClient"))}</span></div>` : ""}
+          ${isEa && S.installDialogEaOoa ? `<div class="install-ea-note is-direct">${icon("check", 14)}<span>${esc(t("ea.launchNeedsClient"))}</span></div>` : ""}
           ${isEa && S.installDialogEaLegacy ? `<div class="install-ea-note is-direct">${icon("check", 14)}<span>${esc(t("ea.launchMode.directDesc"))}</span></div>` : ""}
           ${ubiBlocked
             ? `<div class="install-ea-note">${icon("alert-triangle", 14)}<span>${esc(t("accounts.ubiClientRunning"))}</span></div>`

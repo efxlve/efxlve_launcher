@@ -82,12 +82,20 @@ pub(crate) fn hash_input(version: u32) -> Result<String, String> {
     Ok(data)
 }
 
-/// The version of `Core/Activation.dll`, mapped to EA's hash generation.
+/// Locates `Core/Activation.dll` or `Core/Activation64.dll` inside `root`.
+fn activation_dll(root: &Path) -> Option<std::path::PathBuf> {
+    ["Core/Activation.dll", "Core/Activation64.dll"]
+        .into_iter()
+        .map(|relative| root.join(relative))
+        .find(|path| path.is_file())
+}
+
+/// The version of `Core/Activation.dll` / `Core/Activation64.dll`, mapped to
+/// EA's hash generation.
 pub(crate) fn activation_version(root: &Path) -> Result<u32, String> {
-    let dll = root.join("Core/Activation.dll");
-    if !dll.is_file() {
+    let Some(dll) = activation_dll(root) else {
         return Ok(1);
-    }
+    };
     version_from_path(&dll)
 }
 
@@ -95,10 +103,8 @@ pub(crate) fn activation_version(root: &Path) -> Result<u32, String> {
 fn version_from_path(dll: &Path) -> Result<u32, String> {
     use std::os::windows::process::CommandExt;
 
-    let script = format!(
-        "(Get-Item '{}').VersionInfo.ProductVersion",
-        dll.display()
-    );
+    let escaped = dll.display().to_string().replace('\'', "''");
+    let script = format!("(Get-Item -LiteralPath '{escaped}').VersionInfo.ProductVersion");
     let mut cmd = std::process::Command::new("powershell");
     cmd.args([
         "-NoProfile",
@@ -254,5 +260,25 @@ mod tests {
             r"PCI\VEN_10DE&DEV_2504&SUBSYS_00000000&REV_A1"
         );
         assert_eq!(gpu_id(""), "None");
+    }
+
+    #[test]
+    fn activation_dll_finds_both_32bit_and_64bit_libraries() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-ea-activation-dll-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("Core")).unwrap();
+        assert!(activation_dll(&root).is_none());
+
+        let dll64 = root.join("Core").join("Activation64.dll");
+        std::fs::write(&dll64, b"x").unwrap();
+        assert_eq!(activation_dll(&root), Some(dll64.clone()));
+
+        let dll32 = root.join("Core").join("Activation.dll");
+        std::fs::write(&dll32, b"x").unwrap();
+        assert_eq!(activation_dll(&root), Some(dll32));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

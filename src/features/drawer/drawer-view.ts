@@ -2058,7 +2058,7 @@ interface EaLaunchModeMeta {
 }
 
 function eaLaunchModeMeta(mode: EaDirectProbe["mode"]): EaLaunchModeMeta {
-  if (mode === "direct" || mode === "legacy-direct") {
+  if (mode === "direct" || mode === "legacy-direct" || mode === "ooa") {
     return { title: t("ea.launchMode.directTitle") };
   }
   if (mode === "legacy") {
@@ -2115,7 +2115,7 @@ function storeLabelForSource(source: string): string {
 }
 
 function eaLaunchModeRequired(probe: EaDirectProbe): boolean {
-  return probe.mode !== "direct" && probe.mode !== "legacy-direct" && probe.mode !== "unavailable";
+  return probe.mode === "eaac" || probe.mode === "legacy";
 }
 
 function eaNoticeContent(
