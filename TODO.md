@@ -88,8 +88,10 @@ Open work only. Delete the item when it lands.
   the game's `Cleanup.exe`. A launcher-owned folder without a registry record is
   removed directly. Program Files uninstallers may still need an elevated
   launcher.
-- EA cloud saves are not synced by the launcher, so `README.md` keeps that
-  column at "Through EA App". There is no verified endpoint for them yet.
+- EA cloud saves are read only. `ea_cloud_status` takes the account lock, lists
+  the remote saves for one offer and hands the lock straight back; the protocol
+  is in `docs/CLOUD_SAVES.md`. Still open: the Manage row, a comparison against
+  the local save folder, restore, upload, and a pass against a live account.
 - `GetAllGameInfo` reports the launch's own name, version and language. No local
   source carries a release date, so the response sends the protocol's zero
   sentinel instead of another title's date; wire a real date when the owned

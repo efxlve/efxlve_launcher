@@ -207,6 +207,32 @@ snapshots the current folder first. When the detector misses a game's folder,
 set it in Manage before restoring or uploading; a location without a local
 folder stays list-only.
 
+### EA cloud saves
+
+EA names a title's cloud saves `{primaryMasterTitleId}_{multiplayerId}`, and the
+offer publishes the folders a game writes to in `cloudSaveConfigurationOverride`
+(an XML `SaveFileCriteria` list of globs). Both fields arrive on the same
+`legacyOffers` record as `executePathOverride`, so `ea_login` keeps them on the
+cached owned row.
+
+`companion/ea_cloud.rs` reads the copy and nothing more:
+
+1. `POST https://cloudsync.juno.ea.com/lock/read/<pid>/<key>` with
+   `X-Origin-AuthToken` and an empty body. The answer carries
+   `x-origin-sync-lock` and `<sync><host/><root/><manifest/></sync>`.
+2. The `<manifest>` text is a short-lived S3 URL. Fetching it returns
+   `<manifest xmlns="http://origin.com/cloudsaves/manifest">` with one
+   `<file href size md5><localName/></file>` per remote save.
+3. `DELETE https://cloudsync.juno.ea.com/lock/delete/<pid>` with
+   `X-Origin-AuthToken` and `X-Origin-Sync-Lock` releases the lock. The service
+   expires it after five to ten minutes, but a held lock keeps the game from
+   syncing, so the release runs on every path, failures included.
+
+The lock is read-only: the launcher takes it, reads the manifest and hands it
+back. It never authorizes a download and never uploads, so a bug here costs a
+status line and not a save. A title whose offer publishes no configuration
+reports "EA publishes no cloud saves for this title" instead of an empty list.
+
 ---
 
 ## 4. User flows

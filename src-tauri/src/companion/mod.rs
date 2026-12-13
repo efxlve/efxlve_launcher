@@ -11,6 +11,7 @@ mod battlenet;
 mod client_diet;
 mod covers;
 mod ea;
+mod ea_cloud;
 mod ea_content;
 mod ea_direct;
 mod ea_elevated;
@@ -1927,6 +1928,16 @@ pub fn companion_set_close_after_play(store: String, enabled: bool) -> Result<()
         let _ = std::fs::write(path, text);
     }
     Ok(())
+}
+/// Lists the account's remote cloud saves for one EA game. Read only: the lock
+/// is taken, the manifest is read and the lock is handed straight back.
+#[tauri::command]
+pub async fn ea_cloud_status(id: String) -> Result<ea_cloud::CloudStatus, String> {
+    if id.is_empty() {
+        return Err("Unknown game".into());
+    }
+    let offer = ea_login::offer_for_content(&id).unwrap_or(id);
+    ea_cloud::status(&offer).await
 }
 
 /// Clears the screenshot hotkey's active game once the process exits, adds the

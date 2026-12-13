@@ -623,6 +623,34 @@ export const eaContentVerify = (id: string, path?: string | null) =>
 export const eaContentUninstall = (id: string) =>
   invoke<void>("ea_content_uninstall", { id });
 
+/** One save EA keeps in the cloud for this account and title. */
+export interface EaCloudSave {
+  /** The path inside the game's save folder. */
+  localName: string;
+  size: number;
+  md5: string;
+  /** The service's own timestamp, empty when it carries none. */
+  modified: string;
+}
+
+/**
+ * What the account has in EA's cloud for one title. `supported` is false when
+ * the offer publishes no cloud save configuration; `reason` says why, or why a
+ * read failed.
+ */
+export interface EaCloudStatus {
+  supported: boolean;
+  reason: string;
+  files: EaCloudSave[];
+  bytes: number;
+  /** The lock was taken and handed back; false means it will expire instead. */
+  released: boolean;
+}
+
+/** Lists the account's remote EA cloud saves. Never downloads or uploads one. */
+export const eaCloudStatus = (id: string) =>
+  invoke<EaCloudStatus>("ea_cloud_status", { id });
+
 export const companionResolveCovers = (
   queries: { store: string; id: string; name: string; storeId: string; cover?: string }[],
 ) => invoke<CompanionCoverHit[]>("companion_resolve_covers", { queries });

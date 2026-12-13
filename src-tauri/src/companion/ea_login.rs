@@ -63,6 +63,15 @@ pub(crate) struct OwnedGame {
     /// Arguments the legacy offer carries for the execute path.
     #[serde(default)]
     pub execute_parameters: String,
+    /// Cloud sync key parts: EA names a title's cloud saves
+    /// `{master_title_id}_{multiplayer_id}`.
+    #[serde(default)]
+    pub master_title_id: String,
+    #[serde(default)]
+    pub multiplayer_id: String,
+    /// The save-folder globs the offer publishes, as XML (`SaveFileCriteria`).
+    #[serde(default)]
+    pub cloud_config: String,
 }
 
 fn owned_cache_path() -> PathBuf {
@@ -652,6 +661,10 @@ struct OfferInfo {
     game_type: String,
     execute_path_override: String,
     execute_parameters: String,
+    /// Cloud sync key parts and the save-folder globs the offer publishes.
+    master_title_id: String,
+    multiplayer_id: String,
+    cloud_config: String,
 }
 
 /// Add-ons are sold as their own entitlements; only games belong in the library.
@@ -698,7 +711,7 @@ pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> 
     for chunk in ids.chunks(OFFER_ID_BATCH) {
         let list = serde_json::to_string(chunk).unwrap_or_else(|_| "[]".into());
         let query = format!(
-            "query{{legacyOffers(offerIds:{list},locale:\"DEFAULT\"){{offerId:id contentId displayName displayType achievementSetOverride executePathOverride executeParameters}} gameProducts(offerIds:{list},locale:\"DEFAULT\"){{items{{id name originOfferId gameSlug baseItem{{title gameType}}}}}}}}"
+            "query{{legacyOffers(offerIds:{list},locale:\"DEFAULT\"){{offerId:id contentId displayName displayType achievementSetOverride executePathOverride executeParameters primaryMasterTitleId multiplayerId cloudSaveConfigurationOverride}} gameProducts(offerIds:{list},locale:\"DEFAULT\"){{items{{id name originOfferId gameSlug baseItem{{title gameType}}}}}}}}"
         );
         let Ok(value) = graphql(access, &query).await else {
             continue;
@@ -729,6 +742,14 @@ pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> 
                     .to_string();
                 entry.execute_parameters = offer
                     .get("executeParameters")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                entry.master_title_id = json_id(offer.get("primaryMasterTitleId")).unwrap_or_default();
+                entry.multiplayer_id = json_id(offer.get("multiplayerId")).unwrap_or_default();
+                entry.cloud_config = offer
+                    .get("cloudSaveConfigurationOverride")
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .trim()
@@ -787,6 +808,9 @@ pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> 
             achievement_set: offer.achievement_set.clone(),
             execute_path_override: offer.execute_path_override.clone(),
             execute_parameters: offer.execute_parameters.clone(),
+            master_title_id: offer.master_title_id.clone(),
+            multiplayer_id: offer.multiplayer_id.clone(),
+            cloud_config: offer.cloud_config.clone(),
         });
     }
     games.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
@@ -1185,6 +1209,9 @@ mod tests {
             achievement_set: "123_456_789".into(),
             execute_path_override: String::new(),
             execute_parameters: String::new(),
+            master_title_id: "194814".into(),
+            multiplayer_id: "64053".into(),
+            cloud_config: String::new(),
         };
         let title = ea::normalize_title(&owned.name);
         let existing = games.iter_mut().find(|game| {
