@@ -642,9 +642,12 @@ function renderUbiDirect(): string {
     : scanning
       ? ""
       : `<button class="btn ghost small" data-view="accounts">${icon("user", 13)} ${t("settings.nileAccount")}</button>`;
+  const sessionNote = S.ubiDirectError
+    ? ` <span class="row-meta">${esc(localizeMessage(S.ubiDirectError))}</span>`
+    : "";
   return row(
     `${t("settings.ubiDirectTitle")} <span class="settings-row-tag">${t("settings.experimentalTag")}</span>`,
-    `${t("settings.ubiDirectDesc")}${account}`,
+    `${t("settings.ubiDirectDesc")}${account}${sessionNote}`,
     `${accountAction}${toggle("toggle-ubi-direct", S.ubiDirectEnabled)}`,
   );
 }
@@ -3057,9 +3060,14 @@ export function refreshUbiDirectProbe(reportError = false): void {
   void ubiDirectProbe()
     .then((probe) => {
       S.ubiDirect = probe;
+      S.ubiDirectError = "";
     })
     .catch((error: unknown) => {
-      if (reportError) toast(String(error), "err");
+      // A dead session is a state, not a one-off failure: the row keeps the
+      // message visible instead of a toast that scrolls away.
+      const message = String(error);
+      S.ubiDirectError = message.startsWith("@t:accounts.ubiSessionConflict") ? message : "";
+      if (reportError && !S.ubiDirectError) toast(String(error), "err");
     })
     .finally(() => {
       S.ubiDirectLoading = false;

@@ -36,6 +36,10 @@ export function progressToast(msg: string): ProgressToast {
 
 /** Show a toast. `kind` selects the visual state (ok/err/neutral). */
 export function toast(msg: string, kind: "ok" | "err" | "" = ""): void {
+  // A dead Ubisoft session is a persistent state, not a failed action: the
+  // Accounts and Integrations rows report it once. Repeating it as a toast on
+  // every Ubisoft game page is noise the player cannot act on there.
+  if (msg.startsWith("@t:accounts.ubiSessionConflict")) return;
   const el = document.createElement("div");
   el.className = `toast ${kind}`;
   el.textContent = localizeMessage(msg);
