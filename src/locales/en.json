@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Aim",
   "overlay.launcherShort": "Launcher",
   "overlay.allSources": "All sources",
-  "overlay.quickMediaHint": "Pick an app to open or start playback anywhere on this PC."
+  "overlay.quickMediaHint": "Pick an app to open or start playback anywhere on this PC.",
+  "overlay.perfStripMode": "Toggle compact strip mode",
+  "overlay.ghostOpacityQuick": "Cycle pinned HUD opacity"
 }

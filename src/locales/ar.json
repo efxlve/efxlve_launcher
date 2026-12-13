@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "التصويب",
   "overlay.launcherShort": "المشغّل",
   "overlay.allSources": "جميع المصادر",
-  "overlay.quickMediaHint": "اختر تطبيقًا لفتحه أو ابدأ التشغيل في أي مكان على هذا الكمبيوتر."
+  "overlay.quickMediaHint": "اختر تطبيقًا لفتحه أو ابدأ التشغيل في أي مكان على هذا الكمبيوتر.",
+  "overlay.perfStripMode": "تبديل وضع الشريط المدمج",
+  "overlay.ghostOpacityQuick": "تبديل شفافية شاشة HUD المثبتة"
 }

@@ -917,6 +917,95 @@
   display: none;
 }
 
+/* Double-click header to shade/collapse widget to a slim bar */
+.ov-widget.is-shaded {
+  height: 38px !important;
+  min-height: 38px !important;
+}
+
+.ov-widget.is-shaded .ov-widget-header {
+  border-bottom: none;
+  border-radius: 14px;
+}
+
+.ov-widget.is-shaded .ov-widget-body,
+.ov-widget.is-shaded .ov-widget-resizer {
+  display: none !important;
+}
+
+.ov-widget-opacity-btn[hidden] {
+  display: none;
+}
+
+/* Magnetic drag alignment guides */
+.ov-snap-guide {
+  position: fixed;
+  pointer-events: none;
+  z-index: 950;
+  background: var(--accent-border);
+}
+
+.ov-snap-guide[hidden] {
+  display: none;
+}
+
+.ov-snap-v {
+  top: 64px;
+  bottom: 8px;
+  width: 1px;
+}
+
+.ov-snap-h {
+  left: 8px;
+  right: 8px;
+  height: 1px;
+}
+
+/* Compact Performance Telemetry Strip mode (ideal for Ghost HUD pinning) */
+.ov-widget.is-perf-strip {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.ov-widget.is-perf-strip .ov-widget-body {
+  padding: 8px 12px;
+  overflow: hidden;
+}
+
+.ov-perf-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ov-perf-strip-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-perf-strip-k {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.ov-perf-strip-v {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ov-perf-strip-v.warn {
+  color: var(--warn);
+}
+
+.ov-perf-strip-v.err {
+  color: var(--err);
+}
+
 /* --- Ghost mode: pinned cards stay over the game, everything else goes ---
    Rust makes the whole window click-through. The page still has to drop the
    scrim, the bar and every unpinned card, and stop painting affordances the
@@ -1255,8 +1344,8 @@ body.ov-ghost .ov-widget[data-widget-id="music"] :is(.ov-sp-source-wrap, .ov-sp-
 }
 
 .ov-perf-sub {
-  font-size: 10px;
-  color: var(--text-3);
+  font-size: 10.5px;
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

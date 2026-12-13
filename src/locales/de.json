@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Fadenkreuz",
   "overlay.launcherShort": "Launcher",
   "overlay.allSources": "Alle Quellen",
-  "overlay.quickMediaHint": "Wähle eine App aus oder starte die Wiedergabe irgendwo auf diesem PC."
+  "overlay.quickMediaHint": "Wähle eine App aus oder starte die Wiedergabe irgendwo auf diesem PC.",
+  "overlay.perfStripMode": "Kompakten Streifenmodus umschalten",
+  "overlay.ghostOpacityQuick": "HUD-Deckkraft durchschalten"
 }

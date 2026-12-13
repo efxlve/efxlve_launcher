@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "準星",
   "overlay.launcherShort": "啟動器",
   "overlay.allSources": "所有來源",
-  "overlay.quickMediaHint": "選擇應用程式開啟，或在此電腦上開始播放。"
+  "overlay.quickMediaHint": "選擇應用程式開啟，或在此電腦上開始播放。",
+  "overlay.perfStripMode": "切換精簡長條模式",
+  "overlay.ghostOpacityQuick": "切換釘選 HUD 透明度"
 }

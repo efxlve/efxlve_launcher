@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "เป้าเล็ง",
   "overlay.launcherShort": "ลอนเชอร์",
   "overlay.allSources": "แหล่งสื่อทั้งหมด",
-  "overlay.quickMediaHint": "เลือกแอปที่ต้องการเปิด หรือเริ่มเล่นสื่อบนพีซีเครื่องนี้"
+  "overlay.quickMediaHint": "เลือกแอปที่ต้องการเปิด หรือเริ่มเล่นสื่อบนพีซีเครื่องนี้",
+  "overlay.perfStripMode": "สลับโหมดแถบกะทัดรัด",
+  "overlay.ghostOpacityQuick": "สลับความโปร่งใสของ HUD ที่ปักหมุด"
 }

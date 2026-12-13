@@ -470,7 +470,12 @@ export function shellHtml(): string {
 
       <!-- Floating Widgets Container -->
       <div class="ov-widgets-container" id="ov-widgets-container">
-        ${D().allTabs().filter((tab) => tab.id !== "browser").map((tab) => `
+        <div class="ov-snap-guide ov-snap-v" id="ov-snap-v" hidden></div>
+        <div class="ov-snap-guide ov-snap-h" id="ov-snap-h" hidden></div>
+        ${D().allTabs().filter((tab) => tab.id !== "browser").map((tab) => {
+          const hudOn = localStorage.getItem(OVERLAY_HUD_KEY) === "true";
+          const pinned = D().isWidgetPinned(tab.id);
+          return `
           <section class="ov-widget" id="ov-widget-${tab.id}" data-widget-id="${tab.id}">
             <header class="ov-widget-header" data-widget-drag="${tab.id}">
               <div class="ov-widget-title">
@@ -478,12 +483,17 @@ export function shellHtml(): string {
                 <span>${esc(tab.id === "discord" ? t("overlay.discordSocial") : tab.id === "chat" ? t("overlay.discordChat") : t(tab.key))}</span>
               </div>
               <div class="ov-widget-header-actions">
+                ${tab.id === "perf" ? `
+                  <button type="button" class="ov-widget-tool-btn${hudOn ? " active" : ""}" id="ov-perf-hud-btn" data-ov="quick-toggle-hud" title="${esc(t("overlay.hudTitle"))}">HUD</button>
+                  <button type="button" class="ov-widget-tool-btn" data-ov="perf-toggle-strip" title="${esc(t("overlay.perfStripMode"))}">${icon("minimize-2", 12)}</button>
+                ` : ""}
                 ${tab.id === "music" ? `
                   <button class="ov-widget-tool-btn ov-sp-mini-toggle-btn" id="ov-sp-mini-toggle-btn" data-ov="sp-toggle-mini-view" title="${esc(t("overlay.library"))}">
                     ${icon("list", 12)}
                   </button>
                 ` : ""}
-                <button class="ov-widget-tool-btn ov-widget-pin-btn${D().isWidgetPinned(tab.id) ? " is-pinned" : ""}" data-ov-widget-pin="${tab.id}" title="${esc(D().isWidgetPinned(tab.id) ? t("overlay.widgetUnpin") : t("overlay.widgetPin"))}">
+                <button type="button" class="ov-widget-tool-btn ov-widget-opacity-btn" data-ov-widget-opacity="${tab.id}" title="${esc(t("overlay.ghostOpacityQuick"))}"${pinned ? "" : " hidden"}>100%</button>
+                <button class="ov-widget-tool-btn ov-widget-pin-btn${pinned ? " is-pinned" : ""}" data-ov-widget-pin="${tab.id}" title="${esc(pinned ? t("overlay.widgetUnpin") : t("overlay.widgetPin"))}">
                   ${icon("pin", 12)}
                 </button>
                 <button class="ov-widget-tool-btn ov-widget-close-btn" data-ov-widget-close="${tab.id}" title="${esc(t("common.close"))}">
@@ -493,8 +503,8 @@ export function shellHtml(): string {
             </header>
             <div class="ov-widget-body" id="ov-widget-${tab.id}-body" data-ov-view="${tab.id}"></div>
             <div class="ov-widget-resizer" data-widget-resize="${tab.id}" title="${esc(t("overlay.widgetResize"))}"></div>
-          </section>
-        `).join("")}
+          </section>`;
+        }).join("")}
       </div>
 
       <!-- Screenshot Lightbox Modal -->

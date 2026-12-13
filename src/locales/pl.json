@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Celownik",
   "overlay.launcherShort": "Launcher",
   "overlay.allSources": "Wszystkie źródła",
-  "overlay.quickMediaHint": "Wybierz aplikację lub uruchom odtwarzanie na tym komputerze."
+  "overlay.quickMediaHint": "Wybierz aplikację lub uruchom odtwarzanie na tym komputerze.",
+  "overlay.perfStripMode": "Przełącz kompaktowy pasek",
+  "overlay.ghostOpacityQuick": "Zmień przezroczystość przypiętego HUD"
 }

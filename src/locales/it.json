@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Mirino",
   "overlay.launcherShort": "Launcher",
   "overlay.allSources": "Tutte le sorgenti",
-  "overlay.quickMediaHint": "Scegli un'app da aprire o avvia la riproduzione su questo PC."
+  "overlay.quickMediaHint": "Scegli un'app da aprire o avvia la riproduzione su questo PC.",
+  "overlay.perfStripMode": "Attiva/disattiva modalità striscia compatta",
+  "overlay.ghostOpacityQuick": "Cambia opacità HUD fissato"
 }

@@ -100,12 +100,28 @@ export function setWidgetPinned(tab: TabId, pinned: boolean): void {
   syncPinnedToRust();
 }
 
+const GHOST_OPACITY_STEPS = [1, 0.8, 0.6, 0.4] as const;
+
+export function cycleGhostOpacity(tab: TabId): number {
+  const current = ghostOpacity(tab);
+  const next = GHOST_OPACITY_STEPS.find((step) => step < current - 0.05) ?? 1;
+  setGhostOpacity(tab, next);
+  applyWidgetPinState(tab);
+  return next;
+}
+
 export function applyWidgetPinState(tab: TabId): void {
   const pinned = isWidgetPinned(tab);
+  const op = ghostOpacity(tab);
   const widget = document.getElementById(`ov-widget-${tab}`);
   if (widget) {
     widget.classList.toggle("is-pinned", pinned);
-    widget.style.setProperty("--ghost-opacity", String(ghostOpacity(tab)));
+    widget.style.setProperty("--ghost-opacity", String(op));
+  }
+  const opBtn = document.querySelector<HTMLElement>(`[data-ov-widget-opacity="${tab}"]`);
+  if (opBtn) {
+    opBtn.textContent = `${Math.round(op * 100)}%`;
+    opBtn.hidden = !pinned;
   }
   const btn = document.querySelector<HTMLElement>(`[data-ov-widget-pin="${tab}"]`);
   if (!btn) return;
@@ -357,6 +373,117 @@ export function resetWidgetLayout(): void {
 }
 
 
+export interface SnapRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface SnapResult {
+  x: number;
+  y: number;
+  guideX: number | null;
+  guideY: number | null;
+}
+
+const SNAP_THRESHOLD = 12;
+const SIBLING_GAP = 12;
+
+/**
+ * Magnetically snaps a dragged widget to viewport margins, horizontal center,
+ * and neighboring open widget edges within `SNAP_THRESHOLD` pixels.
+ */
+export function snapWidgetPosition(
+  rawX: number,
+  rawY: number,
+  w: number,
+  h: number,
+  siblings: readonly SnapRect[],
+  viewport: { w: number; h: number },
+): SnapResult {
+  const minX = WIDGET_MARGIN;
+  const maxX = Math.max(WIDGET_MARGIN, viewport.w - w - WIDGET_MARGIN);
+  const minY = OVERLAY_SAFE_TOP;
+  const maxY = Math.max(OVERLAY_SAFE_TOP, viewport.h - h - WIDGET_MARGIN);
+
+  let x = Math.max(minX, Math.min(maxX, rawX));
+  let y = Math.max(minY, Math.min(maxY, rawY));
+  let guideX: number | null = null;
+  let guideY: number | null = null;
+  let bestDx = SNAP_THRESHOLD + 1;
+  let bestDy = SNAP_THRESHOLD + 1;
+
+  const trySnapX = (candidateX: number, guide: number) => {
+    const clamped = Math.max(minX, Math.min(maxX, candidateX));
+    const dist = Math.abs(x - clamped);
+    if (dist < bestDx) {
+      bestDx = dist;
+      x = clamped;
+      guideX = guide;
+    }
+  };
+
+  const trySnapY = (candidateY: number, guide: number) => {
+    const clamped = Math.max(minY, Math.min(maxY, candidateY));
+    const dist = Math.abs(y - clamped);
+    if (dist < bestDy) {
+      bestDy = dist;
+      y = clamped;
+      guideY = guide;
+    }
+  };
+
+  // Viewport margins & center
+  trySnapX(minX, minX);
+  trySnapX(maxX, viewport.w - WIDGET_MARGIN);
+  trySnapX(Math.round((viewport.w - w) / 2), Math.round(viewport.w / 2));
+  trySnapY(minY, minY);
+  trySnapY(maxY, viewport.h - WIDGET_MARGIN);
+
+  // Open sibling edges and clean 12px adjacency
+  for (const s of siblings) {
+    trySnapX(s.x, s.x);
+    trySnapX(s.x + s.w - w, s.x + s.w);
+    trySnapX(s.x + s.w + SIBLING_GAP, s.x + s.w + SIBLING_GAP);
+    trySnapX(s.x - w - SIBLING_GAP, s.x - SIBLING_GAP);
+
+    trySnapY(s.y, s.y);
+    trySnapY(s.y + s.h - h, s.y + s.h);
+    trySnapY(s.y + s.h + SIBLING_GAP, s.y + s.h + SIBLING_GAP);
+    trySnapY(s.y - h - SIBLING_GAP, s.y - SIBLING_GAP);
+  }
+
+  return { x, y, guideX, guideY };
+}
+
+function setSnapGuides(guideX: number | null, guideY: number | null): void {
+  const v = document.getElementById("ov-snap-v");
+  const h = document.getElementById("ov-snap-h");
+  if (v) {
+    v.hidden = guideX === null;
+    if (guideX !== null) v.style.left = `${guideX}px`;
+  }
+  if (h) {
+    h.hidden = guideY === null;
+    if (guideY !== null) h.style.top = `${guideY}px`;
+  }
+}
+
+export function toggleWidgetShaded(tab: TabId): void {
+  const el = document.getElementById(`ov-widget-${tab}`);
+  if (!el || isWidgetPinned(tab)) return;
+  const shaded = !el.classList.contains("is-shaded");
+  el.classList.toggle("is-shaded", shaded);
+  if (shaded) {
+    el.style.height = "38px";
+  } else {
+    const saved = loadWidgetSize(tab);
+    el.style.height = `${saved.h}px`;
+    syncWidgetSizeClasses(tab, el.offsetWidth || saved.w, saved.h);
+  }
+}
+
 let draggingTab: TabId | null = null;
 let dragStartX = 0;
 let dragStartY = 0;
@@ -372,12 +499,21 @@ export function finishWidgetDrag(): void {
   document.querySelectorAll(".ov-widget-header.is-dragging").forEach((header) => {
     header.classList.remove("is-dragging");
   });
+  setSnapGuides(null, null);
   draggingTab = null;
 }
 
 export function initWidgetDragging(): void {
   if (draggingInitialized) return;
   draggingInitialized = true;
+
+  document.addEventListener("dblclick", (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target || target.closest("button, input, a")) return;
+    const header = target.closest<HTMLElement>("[data-widget-drag]");
+    const tabId = header?.dataset.widgetDrag as TabId | undefined;
+    if (tabId) toggleWidgetShaded(tabId);
+  });
 
   document.addEventListener("mousedown", (e) => {
     const target = e.target as HTMLElement | null;
@@ -428,11 +564,31 @@ export function initWidgetDragging(): void {
     const width = el.offsetWidth || 320;
     const height = el.offsetHeight || 300;
 
-    const newX = Math.max(WIDGET_MARGIN, Math.min(Math.max(WIDGET_MARGIN, winW - width - WIDGET_MARGIN), widgetStartLeft + dx));
-    const newY = Math.max(OVERLAY_SAFE_TOP, Math.min(Math.max(OVERLAY_SAFE_TOP, winH - height - WIDGET_MARGIN), widgetStartTop + dy));
+    const siblings: SnapRect[] = [];
+    for (const tab of tabList()) {
+      if (tab === draggingTab) continue;
+      const sib = document.getElementById(`ov-widget-${tab}`);
+      if (!sib || sib.style.display === "none") continue;
+      siblings.push({
+        x: sib.offsetLeft,
+        y: sib.offsetTop,
+        w: sib.offsetWidth || 320,
+        h: sib.offsetHeight || 300,
+      });
+    }
 
-    el.style.left = `${newX}px`;
-    el.style.top = `${newY}px`;
+    const snapped = snapWidgetPosition(
+      widgetStartLeft + dx,
+      widgetStartTop + dy,
+      width,
+      height,
+      siblings,
+      { w: winW, h: winH },
+    );
+
+    el.style.left = `${snapped.x}px`;
+    el.style.top = `${snapped.y}px`;
+    setSnapGuides(snapped.guideX, snapped.guideY);
   });
 
   window.addEventListener("mouseup", finishWidgetDrag);

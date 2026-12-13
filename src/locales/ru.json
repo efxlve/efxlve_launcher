@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Прицел",
   "overlay.launcherShort": "Лаунчер",
   "overlay.allSources": "Все источники",
-  "overlay.quickMediaHint": "Выберите приложение или начните воспроизведение на этом ПК."
+  "overlay.quickMediaHint": "Выберите приложение или начните воспроизведение на этом ПК.",
+  "overlay.perfStripMode": "Компактная полоса мониторинга",
+  "overlay.ghostOpacityQuick": "Переключить прозрачность HUD"
 }

@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Viseur",
   "overlay.launcherShort": "Lanceur",
   "overlay.allSources": "Toutes les sources",
-  "overlay.quickMediaHint": "Choisissez une application ou lancez la lecture sur ce PC."
+  "overlay.quickMediaHint": "Choisissez une application ou lancez la lecture sur ce PC.",
+  "overlay.perfStripMode": "Basculer le mode bandeau compact",
+  "overlay.ghostOpacityQuick": "Changer l'opacité du HUD épinglé"
 }

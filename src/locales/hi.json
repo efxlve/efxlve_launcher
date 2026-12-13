@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "क्रॉसहेयर",
   "overlay.launcherShort": "लॉन्चर",
   "overlay.allSources": "सभी स्रोत",
-  "overlay.quickMediaHint": "खोलने के लिए कोई ऐप चुनें या इस पीसी पर कहीं भी प्लेबैक शुरू करें।"
+  "overlay.quickMediaHint": "खोलने के लिए कोई ऐप चुनें या इस पीसी पर कहीं भी प्लेबैक शुरू करें।",
+  "overlay.perfStripMode": "कॉम्पैक्ट स्ट्रिप मोड टॉगल करें",
+  "overlay.ghostOpacityQuick": "पिन किए गए HUD की पारदर्शिता बदलें"
 }

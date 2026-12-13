@@ -49,6 +49,39 @@ export function configurePerformance(next: PerformanceDeps): void {
   deps = next;
 }
 
+const PERF_STRIP_KEY = "efxlve-ov-perf-strip";
+
+export function isPerfStripMode(): boolean {
+  try {
+    return localStorage.getItem(PERF_STRIP_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function togglePerfStripMode(): boolean {
+  const next = !isPerfStripMode();
+  try {
+    localStorage.setItem(PERF_STRIP_KEY, String(next));
+  } catch {
+    /* ignore */
+  }
+  const widget = document.getElementById("ov-widget-perf");
+  if (widget) widget.classList.toggle("is-perf-strip", next);
+  const btn = document.querySelector<HTMLElement>('[data-ov="perf-toggle-strip"]');
+  if (btn) btn.classList.toggle("active", next);
+  renderPerf();
+  return next;
+}
+
+export function applyPerfStripClass(): void {
+  const active = isPerfStripMode();
+  const widget = document.getElementById("ov-widget-perf");
+  if (widget) widget.classList.toggle("is-perf-strip", active);
+  const btn = document.querySelector<HTMLElement>('[data-ov="perf-toggle-strip"]');
+  if (btn) btn.classList.toggle("active", active);
+}
+
 let metrics: MetricsSample | null = null;
 let activePerfMetric: PerfMetric = "cpu";
 let fpsHistory: number[] = [];
@@ -236,11 +269,13 @@ function getTelemetryReadings(m: MetricsSample | null) {
   const cpuPower = m?.cpuPowerW != null ? `${Math.round(m.cpuPowerW)}W` : "";
   const gpuTemp = m?.gpuTempC != null ? `${Math.round(m.gpuTempC)}°C` : "";
   const gpuPower = m?.gpuPowerW != null ? `${Math.round(m.gpuPowerW)}W` : "";
-  const cpuSub = [m?.cpuGhz ? `${m.cpuGhz.toFixed(2)} GHz` : t("overlay.perfProcessor"), cpuTemp, cpuPower]
-    .filter(Boolean)
-    .join(" · ");
+  const cpuClock = m?.cpuGhz ? `${m.cpuGhz.toFixed(1)} GHz` : "";
+  // Keep card sub-labels to at most two compact sensor tokens so temps never clip.
+  const cpuParts = [cpuTemp, cpuPower, cpuClock].filter(Boolean);
+  const cpuSub = cpuParts.length > 0 ? cpuParts.slice(0, 2).join(" · ") : t("overlay.perfProcessor");
+  const gpuParts = [gpuTemp, gpuPower].filter(Boolean);
   const gpuState = m?.running ? t("overlay.perfGpuActive") : t("overlay.perfGpuSystem");
-  const gpuSub = [gpuState, gpuTemp, gpuPower].filter(Boolean).join(" · ");
+  const gpuSub = gpuParts.length > 0 ? gpuParts.join(" · ") : gpuState;
   const ramSub = ramUsed > 0 ? fmtMb(ramUsed) : t("overlay.perfMemory");
   const vramSub = vramUsed > 0 ? fmtMb(vramUsed) : t("overlay.perfMemory");
   const ramSubTitle = `${fmtMb(ramUsed)} / ${fmtMb(ramTotal)}`;
@@ -390,6 +425,18 @@ export function renderPerf(): void {
   if (!el) return;
   const m = metrics;
   const t = getTelemetryReadings(m);
+  applyPerfStripClass();
+
+  if (isPerfStripMode()) {
+    el.innerHTML = `
+      <div class="ov-perf-strip" id="ov-perf-strip">
+        ${IS_WINDOWS ? `<div class="ov-perf-strip-cell"><span class="ov-perf-strip-k">FPS</span><b class="ov-perf-strip-v" id="ov-strip-fps">${t.fpsVal != null ? String(t.fpsVal) : "--"}</b></div>` : ""}
+        <div class="ov-perf-strip-cell"><span class="ov-perf-strip-k">CPU</span><b class="ov-perf-strip-v ${t.cpuStatus}" id="ov-strip-cpu">${t.cpuVal}%</b></div>
+        ${IS_WINDOWS ? `<div class="ov-perf-strip-cell"><span class="ov-perf-strip-k">GPU</span><b class="ov-perf-strip-v ${t.gpuStatus}" id="ov-strip-gpu">${t.gpuVal}%</b></div>` : ""}
+        <div class="ov-perf-strip-cell"><span class="ov-perf-strip-k">RAM</span><b class="ov-perf-strip-v ${t.ramStatus}" id="ov-strip-ram">${t.ramPct}%</b></div>
+      </div>`;
+    return;
+  }
 
   el.innerHTML = `
     <div class="ov-perf">
@@ -580,8 +627,10 @@ export function drawPerfCanvas(): void {
           const [px, py] = points[i - 1];
           ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
         }
+        const accent =
+          getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ffffff";
         ctx.lineTo(points[points.length - 1][0], points[points.length - 1][1]);
-        ctx.strokeStyle = "#ffffff";
+        ctx.strokeStyle = accent;
         ctx.lineWidth = 1.75;
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
@@ -593,11 +642,11 @@ export function drawPerfCanvas(): void {
         ctx.fillStyle = grad;
         ctx.fill();
 
-        // Sharp solid white point on latest reading
+        // Sharp solid accent point on latest reading
         const [lastX, lastY] = points[points.length - 1];
         ctx.beginPath();
         ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = accent;
         ctx.fill();
       }
     }
@@ -662,6 +711,15 @@ export function updateMetricsUi(): void {
   const m = metrics;
   updateFpsNotice();
   updatePerfEmptyStates();
+
+  if (perfOpen() && document.getElementById("ov-perf-strip")) {
+    const t = getTelemetryReadings(m);
+    setText("ov-strip-fps", t.fpsVal != null ? String(t.fpsVal) : "--");
+    setText("ov-strip-cpu", `${t.cpuVal}%`);
+    setText("ov-strip-gpu", `${t.gpuVal}%`);
+    setText("ov-strip-ram", `${t.ramPct}%`);
+    return;
+  }
 
   if (perfOpen() && document.getElementById("ov-chip-val-cpu")) {
     const t = getTelemetryReadings(m);

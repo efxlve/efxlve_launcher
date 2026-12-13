@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "照準",
   "overlay.launcherShort": "ランチャー",
   "overlay.allSources": "すべてのソース",
-  "overlay.quickMediaHint": "アプリを選んで開くか、このPCで再生を開始してください。"
+  "overlay.quickMediaHint": "アプリを選んで開くか、このPCで再生を開始してください。",
+  "overlay.perfStripMode": "コンパクトストリップ表示を切り替え",
+  "overlay.ghostOpacityQuick": "固定HUDの不透明度を切り替え"
 }

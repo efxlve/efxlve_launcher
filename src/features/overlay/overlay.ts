@@ -79,6 +79,7 @@ import {
   renderPerf,
   resetPerformanceSession,
   setPerformanceMetric,
+  togglePerfStripMode,
   updateMetricsUi,
   type MetricsSample,
   type PerfMetric,
@@ -175,6 +176,7 @@ import {
   applyWidgetPinState,
   clampWidgetsIntoView,
   configureWidgets,
+  cycleGhostOpacity,
   ghostOpacity,
   initWidgetDragging,
   initWidgetResizing,
@@ -845,6 +847,13 @@ function wireEvents(): void {
       return;
     }
 
+    // Widget header quick Ghost HUD opacity cycle
+    const widgetOpacityBtn = target.closest<HTMLElement>("[data-ov-widget-opacity]");
+    if (widgetOpacityBtn?.dataset.ovWidgetOpacity) {
+      cycleGhostOpacity(widgetOpacityBtn.dataset.ovWidgetOpacity as TabId);
+      return;
+    }
+
     // Widget header pin button
     const widgetPinBtn = target.closest<HTMLElement>("[data-ov-widget-pin]");
     if (widgetPinBtn?.dataset.ovWidgetPin) {
@@ -1022,7 +1031,11 @@ function wireEvents(): void {
       document.querySelectorAll<HTMLInputElement>('input[data-ov-toggle="hud"]').forEach((chk) => {
         chk.checked = next;
       });
+      document.getElementById("ov-perf-hud-btn")?.classList.toggle("active", next);
       refreshRecentGamesPill();
+      return;
+    } else if (action === "perf-toggle-strip") {
+      togglePerfStripMode();
       return;
     } else if (action === "quick-toggle-crosshair") {
       commitCrosshair({ ...activeCrosshair(), enabled: !activeCrosshair().enabled }, true);

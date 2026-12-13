@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Nişangah",
   "overlay.launcherShort": "Başlatıcı",
   "overlay.allSources": "Tüm kaynaklar",
-  "overlay.quickMediaHint": "Açmak için bir uygulama seçin veya bu bilgisayarda oynatmayı başlatın."
+  "overlay.quickMediaHint": "Açmak için bir uygulama seçin veya bu bilgisayarda oynatmayı başlatın.",
+  "overlay.perfStripMode": "Kompakt şerit modunu aç/kapat",
+  "overlay.ghostOpacityQuick": "Sabitli HUD saydamlığını değiştir"
 }

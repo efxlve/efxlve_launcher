@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "Mira",
   "overlay.launcherShort": "Launcher",
   "overlay.allSources": "Todas as fontes",
-  "overlay.quickMediaHint": "Escolha um app para abrir ou inicie a reprodução neste PC."
+  "overlay.quickMediaHint": "Escolha um app para abrir ou inicie a reprodução neste PC.",
+  "overlay.perfStripMode": "Alternar modo faixa compacta",
+  "overlay.ghostOpacityQuick": "Alternar opacidade do HUD fixado"
 }

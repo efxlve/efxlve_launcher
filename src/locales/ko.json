@@ -5024,5 +5024,7 @@
   "overlay.crosshairShort": "조준점",
   "overlay.launcherShort": "런처",
   "overlay.allSources": "모든 소스",
-  "overlay.quickMediaHint": "열 앱을 선택하거나 이 PC에서 재생을 시작하세요."
+  "overlay.quickMediaHint": "열 앱을 선택하거나 이 PC에서 재생을 시작하세요.",
+  "overlay.perfStripMode": "컴팩트 스트립 모드 전환",
+  "overlay.ghostOpacityQuick": "고정 HUD 투명도 순환"
 }
