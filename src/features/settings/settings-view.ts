@@ -631,7 +631,7 @@ function renderLaunchers(): string {
 
 function renderUbiDirect(): string {
   return row(
-    `${t("settings.ubiDirectTitle")} <span class="settings-row-tag">${t("settings.experimentalTag")}</span>`,
+    t("settings.ubiDirectTitle"),
     t("settings.ubiDirectDesc"),
     toggle("toggle-ubi-direct", S.ubiDirectEnabled),
   );
