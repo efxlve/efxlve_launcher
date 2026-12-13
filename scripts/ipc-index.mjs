@@ -13,6 +13,7 @@ function walk(dir, out = []) {
 }
 
 const rows = [];
+const seen = new Set();
 for (const file of walk(join("src-tauri", "src"))) {
   const lines = readFileSync(file, "utf8").split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
@@ -22,8 +23,12 @@ for (const file of walk(join("src-tauri", "src"))) {
     const match = next.match(/\bfn\s+([A-Za-z0-9_]+)/);
     if (!match) continue;
     const rust = match[1];
+    const rel = relative(".", file).replaceAll("\\", "/");
+    const dedupKey = `${rust}|${rel}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
     const js = rust.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-    rows.push({ rust, js, file: relative(".", file).replaceAll("\\", "/") });
+    rows.push({ rust, js, file: rel });
   }
 }
 rows.sort((a, b) => a.rust.localeCompare(b.rust));

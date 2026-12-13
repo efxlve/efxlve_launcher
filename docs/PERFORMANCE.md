@@ -89,6 +89,10 @@ the window is hidden.
 | Picture renditions | The cache resizes wide pictures to the width the page paints (hero 1600, screenshot 640, cover 480, thumbnail 240) and stores that JPEG variant | Full-size covers and screenshots were decoded and carried over IPC even when painted at a fraction of their size |
 | Main webview | The shell renderer stays awake; its memory target drops while hidden or minimized, and the child store, Spotify, Discord and overlay pages suspend individually (a Spotify page that is producing sound is parked off-screen instead, so its audio keeps playing) | Suspending the main controller with child webviews made WebView2 recover the renderer, which reloaded the page and reset the view |
 | Store webviews | Parked storefronts are suspended with the hidden or minimized window and resumed when the store returns; prewarmed pages that never painted are left alone | The three warm storefronts kept their timers and renderers alive behind the library, and the active store stayed visible to WebView2 when the window was minimized |
+| Overlay bundle | Decoupled `toast.ts` from `dom.ts` and `ach-game-prefs.ts` from `state.ts` via a registered title lookup | Cut the overlay's static module graph from 249 to 53 modules and shrank the shared `crosshair` chunk from ~1.36 MB (355 kB gzip) to ~88 kB (28 kB gzip) |
+| Embedded web apps memory | Cap hidden silent background webviews at 4 (LRU eviction remembering URLs) and optionally release all idle silent tabs when a game starts | Browsing across 20+ built-in apps cannot accumulate unbounded WebView2 renderer processes, and launching a game immediately reclaims RAM |
+| Apple Music shadow query | Walk known MusicKit shadow host tags instead of `querySelectorAll("*")` inside `web_app_media.js` | Avoids scanning thousands of DOM nodes on every 1 s media poll |
+| PiP click-through watch | Removed global `GetAsyncKeyState` mouse-button polling and slowed idle cursor checks to 180 ms | Eliminates unnecessary 15 Hz wakeups while a locked PiP window sits in the corner |
 
 ## Remaining opportunities
 
@@ -102,11 +106,6 @@ the window is hidden.
   are separate chunks loaded when their section opens. The outer Settings page
   still ships in the main chunk because its action handlers import the library
   graph; splitting that surface is the next step.
-- **Shared shell/overlay chunk.** The `crosshair` chunk is ~1.35 MB minified
-  (it carries the store, screenshot and shared shell graph for both windows).
-  Splitting it needs dynamic imports at the page/action boundary, not another
-  `manualChunks` bucket; moving whole feature folders into one bucket made the
-  chunk larger in the measured build.
 
 - **Custom cover renditions.** The game page and its panels ask the picture cache
   for sized renditions, but the library grid still paints the source URL
