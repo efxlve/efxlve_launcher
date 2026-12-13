@@ -450,6 +450,9 @@ export const S = {
   gogCloudLoading: (new Set()) as Set<string>,
   gogCloudRestoring: (null) as string | null,
   gogCloudUploading: (null) as string | null,
+  /** Read-only EA cloud save summary, loaded by the Manage panel. */
+  eaCloudCache: (new Map()) as Map<string, import("../companion").EaCloudStatus>,
+  eaCloudLoading: (new Set()) as Set<string>,
   /** Official GOG product screenshots, shown beside local captures. */
   gogStoreShots: (new Map()) as Map<string, string[]>,
   gogStoreShotsLoading: (new Set()) as Set<string>,

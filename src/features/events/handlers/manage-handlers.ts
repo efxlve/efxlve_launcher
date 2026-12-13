@@ -24,6 +24,7 @@ import {
   resetVerifyInPlace,
   setManageSearchOpen,
   setManageTab,
+  refreshEaCloud,
   updateGogCloudBoxInPlace,
   updateManageModalInputsInPlace,
   updateManageSyncBar,
@@ -314,6 +315,12 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
           updateGogCloudBoxInPlace(id);
         }
       })();
+      return true;
+    }
+
+    case "ea-cloud-refresh": {
+      if (!id) return true;
+      refreshEaCloud(id);
       return true;
     }
 

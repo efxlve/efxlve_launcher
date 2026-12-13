@@ -11,7 +11,7 @@ import { IS_WINDOWS } from "../../core/platform";
 import { customTitleOf, displayTitleOf, lastPlayedLabel, rawOf, sourceOfKey, storeKeysForTitle, summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc, fmtBytes, fmtPlaytime } from "../../core/utils";
-import { formatSyncStamp, t } from "../../i18n";
+import { formatSyncStamp, localizeMessage, t } from "../../i18n";
 
 import { epicGetGameSettings, getThirdPartyLauncher, requiresThirdPartyLauncher, type EpicSummary, type GameLocalSettings } from "../../epic";
 import { nileGameSettings } from "../../nile";
@@ -19,7 +19,7 @@ import { gogCloudSaves, gogSavePath } from "../../gog";
 import type { GameSource } from "../../core/types";
 import { renderBackupListHtml } from "../drawer/drawer-widgets";
 import { storeVersionLabel } from "../drawer/external-versions";
-import { ubiDirectLaunchMode, ubiSavePath } from "../../companion";
+import { eaCloudStatus, ubiDirectLaunchMode, ubiSavePath } from "../../companion";
 import { renderManageCloudBackupRow, updateManageCloudRowInPlace } from "../cloud-backup/cloud-backup-view";
 import { initCloudBackupSettings, loadCloudBackupsAction } from "../cloud-backup/cloud-backup-actions";
 import { hydrateUpscalerPanel, upscalerGroup } from "../upscalers/upscaler-panel";
@@ -617,7 +617,15 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
           </div>
           <div id="manage-cloud-container" class="manage-cloud-container">${renderManageCloudBackupRow(s.appName)}</div>
         `)
-      : "";
+      : source === "ea" && s.installed
+        ? group("saves", "cloud", t("manage.groupSaves"), `
+            <div class="row mg-row stack">
+              <div class="mg-title">${t("ea.cloudTitle")}</div>
+              <div class="mg-desc">${t("ea.cloudDesc")}</div>
+              <div id="ea-cloud-box" class="mg-desc">${renderEaCloudBox(s.appName)}</div>
+            </div>
+          `)
+        : "";
   const updates =
     source === "ubisoft" && s.installed
       ? `<div data-ubi-update-row>${row(
@@ -706,6 +714,66 @@ export function updateGogCloudBoxInPlace(appName: string): void {
   const box = document.getElementById("gog-cloud-box");
   if (!box) return;
   box.innerHTML = renderGogCloudBox(appName);
+}
+
+/**
+ * EA cloud saves are read-only here: the launcher takes the account lock, lists
+ * the remote files and hands the lock back. Uploads and restores stay in the EA
+ * App, so a failure costs a status line and never a save.
+ */
+function ensureEaCloud(appName: string, force = false): void {
+  if (!force && (S.eaCloudCache.has(appName) || S.eaCloudLoading.has(appName))) return;
+  if (force) S.eaCloudCache.delete(appName);
+  S.eaCloudLoading.add(appName);
+  eaCloudStatus(appName.slice(4))
+    .then((data) => S.eaCloudCache.set(appName, data))
+    .catch((error: unknown) =>
+      S.eaCloudCache.set(appName, {
+        supported: false,
+        reason: localizeMessage(String(error)),
+        files: [],
+        bytes: 0,
+        released: false,
+      }),
+    )
+    .finally(() => {
+      S.eaCloudLoading.delete(appName);
+      updateEaCloudBoxInPlace(appName);
+    });
+}
+
+function renderEaCloudBox(appName: string): string {
+  const data = S.eaCloudCache.get(appName);
+  if (!data) {
+    ensureEaCloud(appName);
+    return `<span class="mg-inline">${icon("refresh", 13, "spin")} ${t("cloud.statusChecking")}</span>`;
+  }
+  const refresh = `<div class="mg-inline"><button class="btn ghost small" data-act="ea-cloud-refresh" data-id="${esc(appName)}">${icon("refresh", 13)} ${t("ea.cloudRefresh")}</button></div>`;
+  if (!data.supported) {
+    const line = data.reason ? localizeMessage(data.reason) : t("ea.cloudUnsupported");
+    return `<div class="mg-inline">${esc(line)}</div>${refresh}`;
+  }
+  if (data.files.length === 0) {
+    return `<div class="mg-inline">${t("ea.cloudEmpty")}</div>${refresh}`;
+  }
+  // A lock the service did not hand back is worth saying out loud: it blocks
+  // the game's own sync until it expires.
+  const warning = data.released
+    ? ""
+    : `<div class="mg-note">${t("ea.cloudLockWarning")}</div>`;
+  return `<div class="mg-inline tabular-nums">${data.files.length} ${t("ach.files")} · ${esc(fmtBytes(data.bytes))}</div>${warning}${refresh}`;
+}
+
+export function updateEaCloudBoxInPlace(appName: string): void {
+  if (S.currentModalAppName !== appName) return;
+  const box = document.getElementById("ea-cloud-box");
+  if (!box) return;
+  box.innerHTML = renderEaCloudBox(appName);
+}
+
+/** Re-reads the account's cloud list; the lock is taken again for the manifest. */
+export function refreshEaCloud(appName: string): void {
+  ensureEaCloud(appName, true);
 }
 
 /**

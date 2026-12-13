@@ -47,7 +47,8 @@ pub struct RemoteSave {
 pub struct CloudStatus {
     /// False when the offer publishes no cloud save configuration.
     pub supported: bool,
-    /// Why the title is unsupported, or why the read failed; empty on success.
+    /// Why the title is unsupported (a `@t:` translation marker) or why the
+    /// read failed (a developer string); empty on success.
     pub reason: String,
     pub files: Vec<RemoteSave>,
     pub bytes: u64,
@@ -56,10 +57,12 @@ pub struct CloudStatus {
 }
 
 impl CloudStatus {
-    fn unsupported(reason: &str) -> Self {
+    /// A title EA keeps no cloud saves for. The wording lives in the locales:
+    /// both a missing configuration and a missing key read the same to a player.
+    fn unsupported() -> Self {
         Self {
             supported: false,
-            reason: reason.to_string(),
+            reason: "@t:ea.cloudUnsupported".to_string(),
             files: Vec::new(),
             bytes: 0,
             released: false,
@@ -136,14 +139,10 @@ pub(crate) async fn status(offer_id: &str) -> Result<CloudStatus, String> {
         return Err("This EA game is not in the linked account".into());
     };
     if owned.cloud_config.trim().is_empty() {
-        return Ok(CloudStatus::unsupported(
-            "EA publishes no cloud saves for this title",
-        ));
+        return Ok(CloudStatus::unsupported());
     }
     let Some(key) = sync_key(&owned.master_title_id, &owned.multiplayer_id) else {
-        return Ok(CloudStatus::unsupported(
-            "EA publishes no cloud save key for this title",
-        ));
+        return Ok(CloudStatus::unsupported());
     };
 
     let access = super::ea_login::ensure_access().await?;
@@ -328,6 +327,15 @@ fn unescape(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_title_without_cloud_saves_asks_the_ui_for_its_wording() {
+        let status = CloudStatus::unsupported();
+        assert!(!status.supported);
+        assert_eq!(status.reason, "@t:ea.cloudUnsupported");
+        assert!(status.files.is_empty());
+        assert_eq!(status.bytes, 0);
+    }
 
     #[test]
     fn a_title_needs_both_halves_of_its_cloud_key() {
