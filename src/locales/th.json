@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "บันทึก ให้คะแนน และจัดระเบียบรายการเกมของคุณ",
   "apps.presetBluesky": "ฟีดโซเชียลแบบเปิดและชุมชนเกมเมอร์",
   "apps.presetChatGpt": "ผู้ช่วย AI สำหรับไกด์ บิลด์ และการแก้ปัญหา",
-  "apps.presetNotion": "โน้ต วิกิ และพื้นที่วางแผนเกม"
+  "apps.presetNotion": "โน้ต วิกิ และพื้นที่วางแผนเกม",
+  "apps.nxmHandedOff": "ส่งม็อด Nexus #{modId} ({game}) ไปยังตัวจัดการม็อดของคุณแล้ว",
+  "apps.nxmNoHandler": "ไม่พบตัวจัดการม็อด nxm:// ที่ลงทะเบียนไว้ (เช่น Vortex หรือ Mod Organizer 2) โปรดใช้การดาวน์โหลดด้วยตนเองแทน"
 }

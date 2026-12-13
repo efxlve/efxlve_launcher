@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "अपना गेम बैकलॉग लॉग, रेट और व्यवस्थित करें",
   "apps.presetBluesky": "खुला सोशल फ़ीड और गेमिंग समुदाय",
   "apps.presetChatGpt": "गाइड, बिल्ड और समस्या निवारण के लिए AI सहायक",
-  "apps.presetNotion": "नोट्स, विकी और गेम प्लानिंग वर्कस्पेस"
+  "apps.presetNotion": "नोट्स, विकी और गेम प्लानिंग वर्कस्पेस",
+  "apps.nxmHandedOff": "Nexus मॉड #{modId} ({game}) को आपके मॉड मैनेजर में भेज दिया गया है।",
+  "apps.nxmNoHandler": "कोई nxm:// मॉड मैनेजर (जैसे Vortex या Mod Organizer 2) पंजीकृत नहीं है। इसके बजाय मैनुअल डाउनलोड का उपयोग करें।"
 }

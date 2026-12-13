@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "積みゲーの記録・評価・整理",
   "apps.presetBluesky": "オープンなSNSフィードとゲームコミュニティ",
   "apps.presetChatGpt": "攻略・ビルド・トラブル解決のAIアシスタント",
-  "apps.presetNotion": "メモ・Wiki・ゲーム計画ワークスペース"
+  "apps.presetNotion": "メモ・Wiki・ゲーム計画ワークスペース",
+  "apps.nxmHandedOff": "Nexus Mod #{modId}（{game}）をModマネージャーに送信しました。",
+  "apps.nxmNoHandler": "nxm://対応のModマネージャー（VortexやMod Organizer 2など）が登録されていません。手動ダウンロードをご利用ください。"
 }

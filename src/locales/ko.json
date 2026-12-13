@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "게임 백로그 기록, 평가 및 정리",
   "apps.presetBluesky": "오픈 소셜 피드 및 게이밍 커뮤니티",
   "apps.presetChatGpt": "공략, 빌드 및 문제 해결을 위한 AI 어시스턴트",
-  "apps.presetNotion": "노트, 위키 및 게임 계획 워크스페이스"
+  "apps.presetNotion": "노트, 위키 및 게임 계획 워크스페이스",
+  "apps.nxmHandedOff": "Nexus 모드 #{modId}({game})를 모드 관리자로 보냈습니다.",
+  "apps.nxmNoHandler": "등록된 nxm:// 모드 관리자(Vortex 또는 Mod Organizer 2 등)가 없습니다. 수동 다운로드를 사용하세요."
 }

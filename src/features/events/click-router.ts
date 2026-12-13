@@ -87,6 +87,7 @@ import {
   submitCustomWebAppForm,
 } from "../apps/custom-web-app-modal";
 import { openAppInBrowser, openAppInPip, unloadAppTab } from "../apps/app-actions";
+import { openWebAppAtUrl } from "../apps/web-app-view";
 import {
   clearAppsSearch,
   refreshAppsRuntime,
@@ -1137,6 +1138,15 @@ document.addEventListener("click", (e) => {
     openHideGamesModal();
   } else if ((act === "open-external-url" || act === "open-critic-url") && t.dataset.url) {
     void openUrl(t.dataset.url);
+  } else if (act === "open-game-tool-app" && isWebAppId(t.dataset.app) && t.dataset.url) {
+    const app = t.dataset.app;
+    const url = t.dataset.url;
+    if (isTauri && webAppPageVisible(app)) {
+      closeGamePage();
+      if (!openWebAppAtUrl(app, url)) void openUrl(url);
+    } else {
+      void openUrl(url);
+    }
   } else if (act === "hide-game" && id) {
     hideGameIds([id]);
   } else if (act === "unhide-game" && id) {

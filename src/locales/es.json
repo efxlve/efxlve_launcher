@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "Registra, puntúa y organiza tu lista de juegos",
   "apps.presetBluesky": "Red social abierta y comunidades de videojuegos",
   "apps.presetChatGpt": "Asistente de IA para guías, builds y soporte",
-  "apps.presetNotion": "Notas, wikis y espacios de planificación"
+  "apps.presetNotion": "Notas, wikis y espacios de planificación",
+  "apps.nxmHandedOff": "Mod de Nexus #{modId} ({game}) enviado a tu gestor de mods.",
+  "apps.nxmNoHandler": "No hay ningún gestor de mods nxm:// registrado (como Vortex o Mod Organizer 2). Usa la descarga manual."
 }

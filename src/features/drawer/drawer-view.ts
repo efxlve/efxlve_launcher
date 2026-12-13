@@ -28,6 +28,7 @@ import {
 } from "../../core/store-achievement-prefs";
 import { emptyPanel, emptyState, epicPlatinumIcon, filledTrophy, icon, loadingState, platinumCup, type IconName } from "../../core/icons";
 import { modSourceLinks } from "../../core/mod-sources";
+import { gameToolLinks } from "../../core/game-tools";
 import { updateNavHistoryUi, updatePageHeader } from "../../core/nav";
 import { cachedImage, warmImages, IMAGE_COVER_WIDTH, IMAGE_HERO_WIDTH, IMAGE_SHOT_WIDTH } from "../../core/picture-cache";
 import { recordSessionSummary, sessionSummaryFor, sessionWhen } from "../../core/session-summary";
@@ -2184,31 +2185,43 @@ const STEAM_CAT_WORKSHOP = 30;
 /** The rows inside the link card; repainted when Steam details arrive late. */
 function gameLinkRows(s: EpicSummary): string {
   const storeTitle = s.originalTitle || s.title;
-  const query = encodeURIComponent(storeTitle.trim());
   const steamApp = s.appName.startsWith("steam::") ? s.appName.slice(7) : "";
-  const steamUrl = /^\d+$/.test(steamApp)
-    ? `https://steamdb.info/app/${steamApp}/`
-    : `https://steamdb.info/search/?a=app&q=${query}`;
   // The mod rows come from the shared table, so every store's game page opens
   // the same checked pages instead of a search the site no longer honours.
   // An app id means the game is on Steam, not that it takes workshop items:
   // the store category is the only signal that says the workshop exists.
   const categories = S.steamDetails.get(s.appName)?.categories ?? [];
-  const modRows = modSourceLinks({
+  const externalModRows = modSourceLinks({
     title: storeTitle,
     steamAppId: steamApp,
     hasWorkshop: categories.includes(STEAM_CAT_WORKSHOP),
-  }).map((link) => ({ label: link.label, url: link.url }));
-  const links = [
-    ...modRows,
-    { label: t("drawer.pcgamingwiki"), url: `https://www.pcgamingwiki.com/w/index.php?search=${query}` },
-    { label: t("drawer.steamdb"), url: steamUrl },
-  ];
+  })
+    .filter((link) => link.key !== "nexus")
+    .map((link) => ({ label: link.label, url: link.url, app: null as string | null }));
+
+  const toolRows = gameToolLinks({ title: storeTitle, steamAppId: steamApp }).map((tool) => ({
+    label:
+      tool.app === "pcgamingwiki"
+        ? t("drawer.pcgamingwiki")
+        : tool.app === "steamdb"
+          ? t("drawer.steamdb")
+          : tool.app === "hltb"
+            ? t("apps.hltb")
+            : tool.label,
+    url: tool.url,
+    app: tool.app as string | null,
+  }));
+
+  const links = [...externalModRows, ...toolRows];
   return links
-    .map(
-      (link) => `<button type="button" class="gp-link-row" data-act="open-external-url" data-url="${esc(link.url)}" title="${esc(link.label)}">
-        <span>${esc(link.label)}</span>${icon("external", 11)}
-      </button>`,
+    .map((link) =>
+      link.app
+        ? `<button type="button" class="gp-link-row" data-act="open-game-tool-app" data-app="${esc(link.app)}" data-url="${esc(link.url)}" title="${esc(link.label)}">
+            <span>${esc(link.label)}</span>${icon("external", 11)}
+          </button>`
+        : `<button type="button" class="gp-link-row" data-act="open-external-url" data-url="${esc(link.url)}" title="${esc(link.label)}">
+            <span>${esc(link.label)}</span>${icon("external", 11)}
+          </button>`,
     )
     .join("");
 }

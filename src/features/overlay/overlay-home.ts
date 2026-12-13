@@ -7,6 +7,7 @@
  */
 
 import { OVERLAY_HUD_KEY } from "../../core/constants";
+import { gameToolLinks } from "../../core/game-tools";
 import { anyMediaPageVisible } from "../../core/page-visibility";
 import { icon } from "../../core/icons";
 import { esc, fmtDecimal1 } from "../../core/utils";
@@ -72,7 +73,16 @@ export function renderHome(): void {
     renderHomeLauncher(el);
     return;
   }
-  const { store } = D().splitKey(D().context().appName);
+  const { store, id } = D().splitKey(D().context().appName);
+  const activeTitle = D().context().title.trim();
+  const contextToolChips = activeTitle
+    ? gameToolLinks({ title: activeTitle, steamAppId: store === "steam" ? id : "" })
+        .map(
+          (tool) =>
+            `<button class="ov-chip-btn" data-ov="browser-open" data-url="${esc(tool.url)}" title="${esc(`${tool.label} — ${activeTitle}`)}">${icon(tool.icon, 12)} <span>${esc(tool.shortLabel)}</span></button>`,
+        )
+        .join("")
+    : "";
   const m = metricsSample();
   const currentFps = m?.fps != null ? Math.round(m.fps) : "—";
   const hudActive = localStorage.getItem(OVERLAY_HUD_KEY) === "true";
@@ -162,12 +172,11 @@ export function renderHome(): void {
           <button class="btn primary small" data-ov="home-browser-go" title="${esc(t("overlay.tabBrowser"))}">${icon("chevron-right", 14)}</button>
         </div>
         <div class="ov-home-browser-chips">
+          ${contextToolChips}
           <button class="ov-chip-btn" data-ov="browser-open" data-url="https://www.google.com">${icon("search", 12)} <span>Google</span></button>
           <button class="ov-chip-btn" data-ov="browser-open" data-url="https://www.youtube.com">${icon("play", 12)} <span>YouTube</span></button>
-          <button class="ov-chip-btn" data-ov="browser-open" data-url="https://www.fandom.com">${icon("gamepad-2", 12)} <span>Wiki</span></button>
           <button class="ov-chip-btn" data-ov="browser-open" data-url="https://www.reddit.com/r/gaming">${icon("globe", 12)} <span>Reddit</span></button>
           <button class="ov-chip-btn" data-ov="browser-open" data-url="https://discord.com/app">${icon("discord", 12)} <span>Discord</span></button>
-          <button class="ov-chip-btn" data-ov="browser-open" data-url="https://steamcommunity.com">${icon("users", 12)} <span>Steam</span></button>
         </div>
         <button class="btn ghost small full" data-ov="browser-open">
           ${icon("external", 13)} <span>${esc(t("overlay.tabBrowser"))}</span>

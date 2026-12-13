@@ -677,6 +677,80 @@ fn webview_index(app: &AppHandle) -> HashMap<String, Webview> {
     map
 }
 
+/// Validated Nexus Mods `nxm://` deep link (`nxm://<game>/mods/<modId>/files/<fileId>`).
+#[derive(Debug, PartialEq, Eq)]
+struct NxmLink {
+    game: String,
+    mod_id: u64,
+    file_id: u64,
+}
+
+/// Validates a Nexus Mods `nxm://` URL so arbitrary protocol links or path
+/// segments are never forwarded to the OS shell.
+fn parse_nxm_url(url: &url::Url) -> Option<NxmLink> {
+    if !url.scheme().eq_ignore_ascii_case("nxm") {
+        return None;
+    }
+    let game = url.host_str()?.trim();
+    if game.is_empty()
+        || game.len() > 64
+        || !game
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return None;
+    }
+    let segs: Vec<&str> = url
+        .path_segments()?
+        .filter(|s| !s.is_empty())
+        .collect();
+    if segs.len() < 4 || segs[0] != "mods" || segs[2] != "files" {
+        return None;
+    }
+    let mod_id = segs[1].parse::<u64>().ok()?;
+    let file_id = segs[3].parse::<u64>().ok()?;
+    if mod_id == 0 || file_id == 0 {
+        return None;
+    }
+    Some(NxmLink {
+        game: game.to_ascii_lowercase(),
+        mod_id,
+        file_id,
+    })
+}
+
+/// Routes a validated `nxm://` download link clicked inside Nexus Mods to the
+/// OS-registered mod manager (Vortex / MO2) and notifies the main window.
+fn handle_nxm_link(app: &AppHandle, target: &url::Url) {
+    let Some(parsed) = parse_nxm_url(target) else {
+        return;
+    };
+    match app.opener().open_url(target.as_str(), None::<&str>) {
+        Ok(()) => {
+            let _ = app.emit_to(
+                "main",
+                "nexus-nxm-link",
+                json!({
+                    "game": parsed.game,
+                    "modId": parsed.mod_id,
+                    "fileId": parsed.file_id,
+                }),
+            );
+        }
+        Err(_) => {
+            let _ = app.emit_to(
+                "main",
+                "nexus-nxm-no-handler",
+                json!({
+                    "game": parsed.game,
+                    "modId": parsed.mod_id,
+                    "fileId": parsed.file_id,
+                }),
+            );
+        }
+    }
+}
+
 async fn create_app(
     app: &AppHandle,
     service: ServiceTarget,
@@ -700,12 +774,17 @@ async fn create_app(
     let app_nav = app.clone();
     let app_popup = app.clone();
     let popup_service = service.clone();
+    let is_nexus = matches!(service, ServiceTarget::BuiltIn(WebApp::NexusMods));
     // Never pass `additional_browser_args` to a child webview builder (see the
     // store host). The notifications dropdown arms a click-away on this child,
     // so the app's fake host must never be followed for real.
     let builder = WebviewBuilder::new(service.label(), WebviewUrl::External(url))
         .initialization_script(WEB_APP_MEDIA_SCRIPT)
         .on_navigation(move |target| {
+            if is_nexus && target.scheme().eq_ignore_ascii_case("nxm") {
+                handle_nxm_link(&app_nav, &target);
+                return false;
+            }
             if target.host_str() != Some("efxlve.local") {
                 // A child of the main window shares its capability scope. Keep
                 // it on web content so a remote page cannot navigate itself
@@ -729,6 +808,10 @@ async fn create_app(
             false
         })
         .on_new_window(move |target_url, _features| {
+            if is_nexus && target_url.scheme().eq_ignore_ascii_case("nxm") {
+                handle_nxm_link(&app_popup, &target_url);
+                return tauri::webview::NewWindowResponse::Deny;
+            }
             if !matches!(target_url.scheme(), "http" | "https") {
                 return tauri::webview::NewWindowResponse::Deny;
             }
@@ -810,6 +893,7 @@ pub async fn web_app_show(
     width: f64,
     height: f64,
     url: Option<String>,
+    force_navigate: Option<bool>,
 ) -> Result<(), String> {
     let service = ServiceTarget::resolve(&service)?;
     let start = url.and_then(|raw| raw.parse::<url::Url>().ok());
@@ -821,6 +905,19 @@ pub async fn web_app_show(
         state.parked.store(false, Ordering::SeqCst);
         if state.suspended.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
+        }
+        if force_navigate == Some(true) {
+            if let Some(target_url) = start.filter(|u| service.allows_url(u)) {
+                let same_url = view
+                    .url()
+                    .ok()
+                    .and_then(browser_url)
+                    .map(|cur| cur == target_url.as_str())
+                    .unwrap_or(false);
+                if !same_url {
+                    let _ = view.navigate(target_url);
+                }
+            }
         }
         child_webview::show_at(&view, x, y, width.max(100.0), height.max(100.0))?;
         if let Some(window) = app.get_window("main") {
@@ -1632,8 +1729,8 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
 #[cfg(test)]
 mod tests {
     use super::{
-        browser_url, is_custom_app_id, is_watch_web_app_url, media_now, select_lru_evictions,
-        AppState, CustomEntry, WebApp, PARK_RECT,
+        browser_url, is_custom_app_id, is_watch_web_app_url, media_now, parse_nxm_url,
+        select_lru_evictions, AppState, CustomEntry, NxmLink, WebApp, PARK_RECT,
     };
     use std::sync::Arc;
     use serde_json::json;
@@ -1818,5 +1915,22 @@ mod tests {
         );
         assert!(select_lru_evictions(&tabs, 6).is_empty());
         assert_eq!(select_lru_evictions(&tabs, 0).len(), 6);
+    }
+
+    #[test]
+    fn nxm_url_parser_validates_strict_format() {
+        let parse = |raw: &str| raw.parse::<url::Url>().unwrap();
+        assert_eq!(
+            parse_nxm_url(&parse("nxm://cyberpunk2077/mods/107/files/98765?key=abc&expires=123")),
+            Some(NxmLink {
+                game: "cyberpunk2077".to_string(),
+                mod_id: 107,
+                file_id: 98765,
+            })
+        );
+        assert!(parse_nxm_url(&parse("https://www.nexusmods.com/games/cyberpunk2077")).is_none());
+        assert!(parse_nxm_url(&parse("nxm://cyberpunk2077/mods/0/files/12")).is_none());
+        assert!(parse_nxm_url(&parse("nxm://cyberpunk2077/mods/abc/files/12")).is_none());
+        assert!(parse_nxm_url(&parse("nxm://evil.com/notmods/1/files/2")).is_none());
     }
 }

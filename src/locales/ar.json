@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "سجّل وقيّم ونظّم قائمة ألعابك",
   "apps.presetBluesky": "خلاصة اجتماعية مفتوحة ومجتمعات ألعاب",
   "apps.presetChatGpt": "مساعد ذكاء اصطناعي للأدلة وحل المشكلات",
-  "apps.presetNotion": "ملاحظات وويكي ومساحات تخطيط"
+  "apps.presetNotion": "ملاحظات وويكي ومساحات تخطيط",
+  "apps.nxmHandedOff": "تم إرسال تعديل Nexus رقم #{modId} ({game}) إلى مدير التعديلات لديك.",
+  "apps.nxmNoHandler": "لا يوجد مدير تعديلات nxm:// مسجّل (مثل Vortex أو Mod Organizer 2). استخدم التنزيل اليدوي بدلاً من ذلك."
 }

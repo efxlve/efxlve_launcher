@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "Spiele-Backlog erfassen, bewerten und organisieren",
   "apps.presetBluesky": "Offener Social-Feed und Gaming-Communities",
   "apps.presetChatGpt": "KI-Assistent für Guides, Builds und Fehlerbehebung",
-  "apps.presetNotion": "Notizen, Wikis und Planungs-Workspaces"
+  "apps.presetNotion": "Notizen, Wikis und Planungs-Workspaces",
+  "apps.nxmHandedOff": "Nexus-Mod #{modId} ({game}) wurde an deinen Mod-Manager gesendet.",
+  "apps.nxmNoHandler": "Kein nxm://-Mod-Manager (wie Vortex oder Mod Organizer 2) registriert. Nutze stattdessen den manuellen Download."
 }

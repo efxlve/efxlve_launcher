@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "記錄、評分並整理你的待玩遊戲清單",
   "apps.presetBluesky": "開放社群動態與遊戲社群",
   "apps.presetChatGpt": "攻略、配裝與疑難排解 AI 助手",
-  "apps.presetNotion": "筆記、Wiki 與遊戲規劃工作區"
+  "apps.presetNotion": "筆記、Wiki 與遊戲規劃工作區",
+  "apps.nxmHandedOff": "已將 Nexus 模組 #{modId}（{game}）傳送至模組管理器。",
+  "apps.nxmNoHandler": "尚未註冊 nxm:// 模組管理器（如 Vortex 或 Mod Organizer 2）。請改用手動下載。"
 }

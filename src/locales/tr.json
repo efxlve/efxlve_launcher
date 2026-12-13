@@ -4995,5 +4995,7 @@
   "apps.presetBackloggd": "Oyun listeni kaydet, puanla ve düzenle",
   "apps.presetBluesky": "Açık sosyal akış ve oyun toplulukları",
   "apps.presetChatGpt": "Rehberler, dizilimler ve sorun giderme için yapay zekâ",
-  "apps.presetNotion": "Notlar, wikiler ve oyun planlama alanları"
+  "apps.presetNotion": "Notlar, wikiler ve oyun planlama alanları",
+  "apps.nxmHandedOff": "Nexus modu #{modId} ({game}) mod yöneticinize gönderildi.",
+  "apps.nxmNoHandler": "Kayıtlı bir nxm:// mod yöneticisi (Vortex veya Mod Organizer 2 gibi) bulunamadı. Bunun yerine Manuel İndirme kullanın."
 }

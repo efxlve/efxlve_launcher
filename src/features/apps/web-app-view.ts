@@ -93,6 +93,29 @@ let syncRaf: number | null = null;
 let settleTimer: number | null = null;
 let listenersReady = false;
 let destroyedListening = false;
+/** One-shot URL requested by a contextual deep link (Game Page -> Tools app). */
+const pendingForcedUrl = new Map<AnyWebAppId, string>();
+
+/**
+ * Opens an embedded built-in web app directly at a specific validated URL.
+ * Returns false when running outside Tauri or when that app is disabled in
+ * Settings so the caller can fall back to the external browser.
+ */
+export function openWebAppAtUrl(app: WebAppId, url: string): boolean {
+  if (!isTauri || !webAppAvailable(app)) return false;
+  rememberWebAppUrl(app, url);
+  pendingForcedUrl.set(app, url);
+  if (S.view === app) {
+    lastBounds = "";
+    pageSettled = true;
+    scheduleSync();
+    return true;
+  }
+  setView(app);
+  pushNavHistory({ view: app });
+  render();
+  return true;
+}
 
 function persistWebAppUrl(app: AnyWebAppId): void {
   if (!isTauri) return;
@@ -139,6 +162,12 @@ if (isTauri) {
   void listen<{ service: string; url: string }>("app-url-remember", (event) => {
     const { service, url } = event.payload;
     if (isAnyWebAppId(service)) rememberWebAppUrl(service, url);
+  }).catch(() => undefined);
+  void listen<{ game: string; modId: number }>("nexus-nxm-link", (event) => {
+    toast(t("apps.nxmHandedOff", { game: event.payload.game, modId: event.payload.modId }), "ok");
+  }).catch(() => undefined);
+  void listen("nexus-nxm-no-handler", () => {
+    toast(t("apps.nxmNoHandler"), "err");
   }).catch(() => undefined);
 }
 
@@ -292,8 +321,10 @@ function syncWebApp(): void {
     lastBounds = "";
   }
   const bounds = childBounds(rect);
+  const forcedUrl = pendingForcedUrl.get(app) ?? null;
+  if (forcedUrl) pendingForcedUrl.delete(app);
   const key = `${app}|${bounds.x}|${bounds.y}|${bounds.width}|${bounds.height}`;
-  if (visibleApp === app && key === lastBounds) return;
+  if (visibleApp === app && key === lastBounds && !forcedUrl) return;
   visibleApp = app;
   lastBounds = key;
   void invoke("web_app_show", {
@@ -302,7 +333,8 @@ function syncWebApp(): void {
     y: bounds.y,
     width: bounds.width,
     height: bounds.height,
-    url: savedWebAppUrl(app),
+    url: forcedUrl ?? savedWebAppUrl(app),
+    forceNavigate: Boolean(forcedUrl),
   })
     .then(() => {
       // The reader may have switched pages while the child was being created.
