@@ -124,6 +124,23 @@ fn connect_block_reason(client_running: bool) -> Option<&'static str> {
     client_running.then_some("@t:accounts.ubiClientRunning")
 }
 
+/// True when a Demux connection error indicates a rejected or expired ticket
+/// rather than a network, DNS, TLS, timeout, or outdated-client fault.
+fn is_ubi_auth_error(error: &str) -> bool {
+    let lower = error.to_ascii_lowercase();
+    lower.contains("@t:accounts.ubiloginfailed")
+        || lower.contains("rejected the ticket")
+        || lower.contains("no authenticate_rsp")
+        || lower.contains("ubisoft 401")
+        || lower.contains("ubisoft 403")
+        || lower.contains("unauthorized")
+        || lower.contains("forbidden")
+        || lower.contains("expired=true")
+        || lower.contains("multiplelogin")
+        || lower.contains("invalid ticket")
+        || lower.contains("session expired")
+}
+
 /// The stored ticket is usually already scoped to the launcher app id. Try it
 /// first; refresh the session and exchange the ticket only when Demux rejects
 /// it. Never connect to Demux while Ubisoft Connect is running: a second live
@@ -145,9 +162,13 @@ async fn connect() -> Result<(wire::Demux, ubisoft_login::Session), String> {
             // minted session is a second Connect on the same account: Ubisoft
             // answers by signing the installed client out ("accessed from
             // another location"). Never re-mint a session behind the player's
-            // back while that client is on the machine.
+            // back while that client is on the machine, but preserve transport
+            // and offline errors instead of misreporting them as session conflicts.
             if crate::companion::client_installed("ubisoft") {
-                return Err("@t:accounts.ubiSessionConflict".to_string());
+                if is_ubi_auth_error(&first) {
+                    return Err("@t:accounts.ubiSessionConflict".to_string());
+                }
+                return Err(first);
             }
             let refreshed = ubisoft_login::refresh_stored_session()
                 .await
@@ -353,17 +374,42 @@ pub(crate) async fn install_game(
             },
         );
     }
-    let _slot = install_lock().lock().await;
+    let _slot = tokio::select! {
+        biased;
+        _ = install::wait_cancelled(product_id) => {
+            return Err("@t:dl.cancelled".to_string());
+        }
+        guard = install_lock().lock() => guard,
+    };
     if install::cancelled(product_id) {
         return Err("@t:dl.cancelled".to_string());
     }
     match install_game_once(app.clone(), product_id, install_dir.clone()).await {
-        Err(error) if wire::is_transient_service_close(&error) => {
-            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        Err(error)
+            if !install::cancelled(product_id) && wire::is_transient_service_close(&error) =>
+        {
+            tokio::select! {
+                biased;
+                _ = install::wait_cancelled(product_id) => {
+                    return Err("@t:dl.cancelled".to_string());
+                }
+                _ = tokio::time::sleep(std::time::Duration::from_millis(300)) => {}
+            }
+            if install::cancelled(product_id) {
+                return Err("@t:dl.cancelled".to_string());
+            }
             install_game_once(app, product_id, install_dir).await
         }
         other => other,
     }
+}
+
+fn recorded_exe_path(install_dir: &std::path::Path, exe: &str) -> Option<std::path::PathBuf> {
+    let trimmed = exe.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    manifest::safe_install_path(install_dir, trimmed).ok()
 }
 
 async fn install_game_once(
@@ -373,8 +419,11 @@ async fn install_game_once(
 ) -> Result<install::InstallSummary, String> {
     use tauri::Emitter;
     // A folder the removed shim touched keeps the official loader as
-    // `<name>.efxlve-orig`; restore it so the manifest check sees its own file.
-    loader::restore_originals(&install_dir);
+    // `<name>.efxlve-orig`; restore it in both the root and exe subdirectory
+    // so the manifest check sees its own file.
+    let recorded_exe = crate::companion::ubi_installs::find(product_id)
+        .and_then(|record| recorded_exe_path(&install_dir, &record.exe));
+    loader::restore_all_originals(&install_dir, recorded_exe.as_deref());
     let (mut demux, _) = connect().await?;
     install::install(&mut demux, product_id, &install_dir, move |progress| {
         let _ = app.emit("ubi-direct-progress", progress);
@@ -385,9 +434,6 @@ async fn install_game_once(
 /// Start a game the launcher installed. A title that imports a Uplay loader is
 /// handed to Ubisoft Connect; the launcher never answers that loader itself.
 pub(crate) async fn launch_game(product_id: u32) -> Result<LaunchTarget, String> {
-    // Note the client before either branch runs, so the exit watcher never quits
-    // a client the player already had open.
-    crate::companion::note_client_launch("ubisoft");
     launch::launch(product_id).await
 }
 
@@ -467,6 +513,10 @@ fn find_outdated_records(
 /// in one Demux session. Reconciles `uplay_install.state` first so games
 /// updated by Ubisoft Connect itself are not reported as outdated.
 pub(crate) async fn check_all_updates() -> Result<Vec<UbiUpdateEntry>, String> {
+    // Never open a competing Demux socket while a CDN install or repair is active.
+    if is_downloading() {
+        return Ok(Vec::new());
+    }
     let mut records: Vec<crate::companion::ubi_installs::InstalledGame> =
         crate::companion::ubi_installs::load()
             .into_iter()
@@ -554,7 +604,8 @@ pub(crate) async fn verify_game(
     let mut record = crate::companion::ubi_installs::find(product_id)
         .ok_or_else(|| format!("product {product_id} is not installed by the launcher"))?;
     let directory = std::path::PathBuf::from(&record.install_dir);
-    loader::restore_originals(&directory);
+    let recorded_exe = recorded_exe_path(&directory, &record.exe);
+    loader::restore_all_originals(&directory, recorded_exe.as_deref());
     let (manifest, latest_id) = match connect().await {
         Ok((mut demux, _)) => {
             let prepared = install::prepare(&mut demux, product_id).await?;
@@ -574,7 +625,18 @@ pub(crate) async fn verify_game(
             return Err("@t:dl.alreadyQueued".to_string());
         };
         install::clear_cancel(product_id);
-        let _slot = install_lock().lock().await;
+        let _slot = tokio::select! {
+            biased;
+            _ = install::wait_cancelled(product_id) => {
+                let error = "@t:dl.cancelled".to_string();
+                let _ = app.emit(
+                    "ubi-direct-failed",
+                    serde_json::json!({ "productId": product_id, "error": &error }),
+                );
+                return Err(error);
+            }
+            guard = install_lock().lock() => guard,
+        };
         if install::cancelled(product_id) {
             let error = "@t:dl.cancelled".to_string();
             let _ = app.emit(
@@ -583,12 +645,14 @@ pub(crate) async fn verify_game(
             );
             return Err(error);
         }
-        let stage_dir = directory.clone();
-        let bad_files = report.bad_files.clone();
-        let _ = tokio::task::spawn_blocking(move || verify::stage_bad(&stage_dir, &bad_files))
-            .await;
         let result = async {
+            // Connect to Demux before staging bad files into `.efxlve-old`,
+            // so a failed or blocked connection never leaves files moved aside.
             let (mut demux, _) = connect().await?;
+            let stage_dir = directory.clone();
+            let bad_files = report.bad_files.clone();
+            let _ = tokio::task::spawn_blocking(move || verify::stage_bad(&stage_dir, &bad_files))
+                .await;
             install::install(&mut demux, product_id, &directory, |progress| {
                 let _ = app.emit("ubi-direct-progress", progress);
             })
@@ -638,6 +702,23 @@ mod tests {
         }
         assert!(!is_downloading());
         assert!(ActiveInstallGuard::try_enter(101).is_some());
+    }
+
+    #[test]
+    fn auth_error_classifier_preserves_transport_and_outdated_errors() {
+        assert!(is_ubi_auth_error(
+            "Demux rejected the ticket (expired=true, banned=false)"
+        ));
+        assert!(is_ubi_auth_error("@t:accounts.ubiLoginFailed"));
+        assert!(is_ubi_auth_error("Ubisoft 401"));
+        assert!(!is_ubi_auth_error(
+            "connecting to dmx.upc.ubisoft.com:443: No such host is known"
+        ));
+        assert!(!is_ubi_auth_error("Demux TLS handshake: unexpected EOF"));
+        assert!(!is_ubi_auth_error("timed out waiting for a Demux response"));
+        assert!(!is_ubi_auth_error(
+            "Demux says this client build is outdated; set EFXLVE_UBI_DEMUX_VERSION"
+        ));
     }
 
     #[test]

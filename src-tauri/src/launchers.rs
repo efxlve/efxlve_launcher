@@ -493,6 +493,9 @@ pub async fn launcher_delegate(
         }
     };
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    if action == "launch" {
+        crate::companion::note_client_launch(&store);
+    }
     spawn_client(&exe, &arg_refs)?;
     if action == "launch" {
         if let Some(game) = game {

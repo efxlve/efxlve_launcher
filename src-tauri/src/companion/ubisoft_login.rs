@@ -989,6 +989,14 @@ pub(crate) async fn sync_owned() -> UbiSync {
     }
 }
 
+/// True when an entitlements response error indicates a rejected/expired ticket
+/// rather than an offline, DNS, timeout, or Ubisoft 5xx server failure.
+fn is_auth_error(error: &str) -> bool {
+    error == "@t:accounts.ubiLoginFailed"
+        || error == "Ubisoft 401"
+        || error == "Ubisoft 403"
+}
+
 async fn import_inner(
     session: &Session,
     log: &mut Vec<serde_json::Value>,
@@ -1016,11 +1024,16 @@ async fn import_inner(
     let (mut games, entitlements_ok) = match collect_entitlements(&client, &live, log).await {
         Ok(games) => (games, true),
         Err(err) => {
+            let auth_err = is_auth_error(&err);
             first_error = Some(err);
             // The captured ticket can be stale; one more session POST is the
             // plugin's fallback before it gives up. A machine with Ubisoft
             // Connect installed must not mint one: that signs the client out.
-            if crate::companion::client_installed("ubisoft") {
+            // Network/DNS/5xx errors stay intact instead of being reported as
+            // session conflicts.
+            if !auth_err {
+                (Vec::new(), false)
+            } else if crate::companion::client_installed("ubisoft") {
                 first_error = Some("@t:accounts.ubiSessionConflict".to_string());
                 (Vec::new(), false)
             } else if let Some(next) = post_session(&client, &live).await {
@@ -1650,5 +1663,15 @@ mod tests {
         let mut rotated = base.clone();
         rotated.ticket = "T2".into();
         assert!(session_changed(&base, &rotated));
+    }
+
+    #[test]
+    fn auth_error_detection_preserves_network_and_5xx_errors() {
+        assert!(is_auth_error("@t:accounts.ubiLoginFailed"));
+        assert!(is_auth_error("Ubisoft 401"));
+        assert!(is_auth_error("Ubisoft 403"));
+        assert!(!is_auth_error("Ubisoft 503"));
+        assert!(!is_auth_error("Ubisoft 500"));
+        assert!(!is_auth_error("error sending request for url (https://public-ubiservices.ubi.com): dns error"));
     }
 }

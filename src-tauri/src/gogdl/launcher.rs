@@ -126,6 +126,7 @@ pub async fn gog_launch_game(app: AppHandle, game_id: String) -> Result<String, 
         cmd.creation_flags(CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS);
     }
 
+    crate::companion::note_client_launch("gog");
     let child = cmd
         .spawn()
         .map_err(|e| format!("Failed to spawn game process: {e}"))?;

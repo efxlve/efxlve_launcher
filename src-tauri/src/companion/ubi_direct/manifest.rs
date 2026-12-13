@@ -288,24 +288,40 @@ fn read_local_cache(install_dir: &std::path::Path) -> Option<(Manifest, String)>
     Some((cache.manifest, cache.manifest_id))
 }
 
+fn inflate_connect_manifest(bytes: &[u8]) -> Option<Manifest> {
+    let try_offset = |offset: usize| -> Option<Manifest> {
+        let slice = bytes.get(offset..)?;
+        let mut inflated = Vec::new();
+        flate2::read::ZlibDecoder::new(slice)
+            .read_to_end(&mut inflated)
+            .ok()?;
+        let manifest = parse_manifest(&inflated);
+        (!manifest.files.is_empty()).then_some(manifest)
+    };
+    if bytes.len() > MANIFEST_HEADER {
+        if let Some(manifest) = try_offset(MANIFEST_HEADER) {
+            return Some(manifest);
+        }
+    }
+    for (index, window) in bytes.windows(2).enumerate() {
+        if index == MANIFEST_HEADER {
+            continue;
+        }
+        if window[0] == 0x78 && matches!(window[1], 0x01 | 0x5e | 0x9c | 0xda) {
+            if let Some(manifest) = try_offset(index) {
+                return Some(manifest);
+            }
+        }
+    }
+    None
+}
+
 fn read_connect_manifest(install_dir: &std::path::Path) -> Result<(Manifest, String), String> {
     let path = install_dir.join("uplay_install.manifest");
     let bytes = std::fs::read(&path)
         .map_err(|error| format!("reading {}: {error}", path.display()))?;
-    let start = bytes
-        .windows(2)
-        .position(|window| {
-            window[0] == 0x78 && matches!(window[1], 0x01 | 0x9c | 0xda)
-        })
-        .ok_or_else(|| format!("{} has no zlib manifest body", path.display()))?;
-    let mut inflated = Vec::new();
-    flate2::read::ZlibDecoder::new(&bytes[start..])
-        .read_to_end(&mut inflated)
-        .map_err(|error| format!("inflating {}: {error}", path.display()))?;
-    let manifest = parse_manifest(&inflated);
-    if manifest.files.is_empty() {
-        return Err(format!("{} names no files", path.display()));
-    }
+    let manifest = inflate_connect_manifest(&bytes)
+        .ok_or_else(|| format!("{} has no valid zlib manifest body", path.display()))?;
     let manifest_id = read_connect_state_manifest_id(install_dir).unwrap_or_default();
     Ok((manifest, manifest_id))
 }
@@ -732,5 +748,32 @@ mod tests {
         assert_eq!(manifest.files.len(), 1);
         assert_eq!(manifest.files[0].name, "bin\\game.exe");
         assert_eq!(manifest.compression_method, 3);
+    }
+
+    #[test]
+    fn read_connect_manifest_ignores_zlib_magic_bytes_inside_signature_header() {
+        use std::io::Write;
+
+        let one = file("bin\\game.exe", 4, &[0x11], &[slice(4, 8, &[0x22])]);
+        let mut chunk = Vec::new();
+        push_bytes(&mut chunk, 3, &one);
+        let mut manifest_bytes = Vec::new();
+        push_bytes(&mut manifest_bytes, 4, &chunk);
+
+        let mut body = vec![0u8; MANIFEST_HEADER];
+        // Plant false-positive zlib headers inside the 356-byte signature prefix.
+        body[12] = 0x78;
+        body[13] = 0x9c;
+        body[14] = 0xFF;
+        body[80] = 0x78;
+        body[81] = 0xda;
+        let mut encoder =
+            flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(&manifest_bytes).unwrap();
+        body.extend_from_slice(&encoder.finish().unwrap());
+
+        let parsed = inflate_connect_manifest(&body).expect("header-first inflation");
+        assert_eq!(parsed.files.len(), 1);
+        assert_eq!(parsed.files[0].name, "bin\\game.exe");
     }
 }

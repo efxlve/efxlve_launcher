@@ -31,8 +31,13 @@ pub(crate) async fn launch(product_id: u32) -> Result<LaunchTarget, String> {
         ));
     }
     // A folder the removed compatibility shim touched still keeps the official
-    // loader as `<name>.efxlve-orig`. Put it back before anything reads it.
-    loader::restore_originals(&install_dir);
+    // loader as `<name>.efxlve-orig`. Put it back in both the root and the
+    // executable subdirectory before anything reads it.
+    let exe_hint = (!game.exe.trim().is_empty())
+        .then(|| super::manifest::safe_install_path(&install_dir, &game.exe).ok())
+        .flatten()
+        .or_else(|| resolve_exe(&install_dir, &game.exe).ok());
+    loader::restore_all_originals(&install_dir, exe_hint.as_deref());
 
     // Always write the install-path registry keys before either launch path so
     // Ubisoft Connect locates CDN-installed folders even when `client_launch` is set.
@@ -118,6 +123,9 @@ fn launch_via_client(game: &ubi_installs::InstalledGame) -> Result<(), String> {
     if !crate::companion::client_installed("ubisoft") {
         return Err("@t:accounts.clientMissing".to_string());
     }
+    // Note Ubisoft Connect only on the client hand-off path so direct launches
+    // never overwrite client-diet state or close a client opened by the player.
+    crate::companion::note_client_launch("ubisoft");
     crate::companion::launch::open_game(&client_launch_uri(game), "")
 }
 
@@ -266,6 +274,7 @@ fn split_register(register: &str) -> Option<(String, String)> {
     Some((key.to_string(), value.to_string()))
 }
 
+#[cfg(any(windows, test))]
 fn wow64_key(key: &str) -> Option<String> {
     let upper = key.to_uppercase();
     if upper.contains("WOW6432NODE") {
@@ -282,6 +291,7 @@ fn wow64_key(key: &str) -> Option<String> {
     }
 }
 
+#[cfg(any(windows, test))]
 fn registry_key_variants(key: &str) -> Vec<String> {
     let mut keys = vec![key.to_string()];
     if let Some(wow64) = wow64_key(key) {

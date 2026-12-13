@@ -101,11 +101,29 @@ fn cancel_set() -> &'static Mutex<HashSet<u32>> {
     SET.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
-/// Ask a running install to stop after the current slice. The part file stays
-/// on disk, so the next install resumes from it.
+fn cancel_notify() -> &'static tokio::sync::Notify {
+    static NOTIFY: OnceLock<tokio::sync::Notify> = OnceLock::new();
+    NOTIFY.get_or_init(tokio::sync::Notify::new)
+}
+
+/// Ask a running or queued install to stop. The part file stays on disk, so
+/// the next install resumes from it.
 pub(crate) fn cancel(product_id: u32) {
     if let Ok(mut set) = cancel_set().lock() {
         set.insert(product_id);
+    }
+    cancel_notify().notify_waiters();
+}
+
+/// Resolves immediately if `product_id` is already cancelled, or as soon as
+/// `cancel(product_id)` is called.
+pub(super) async fn wait_cancelled(product_id: u32) {
+    loop {
+        let notified = cancel_notify().notified();
+        if cancelled(product_id) {
+            return;
+        }
+        notified.await;
     }
 }
 
@@ -476,7 +494,13 @@ pub(crate) async fn install<F>(
 where
     F: FnMut(InstallProgress) + Send,
 {
+    if cancelled(product_id) {
+        return Err("@t:dl.cancelled".to_string());
+    }
     let prepared = prepare(demux, product_id).await?;
+    if cancelled(product_id) {
+        return Err("@t:dl.cancelled".to_string());
+    }
     let Prepared {
         manifest,
         manifest_id,
@@ -491,7 +515,6 @@ where
     } = prepared;
 
     let total_bytes = manifest.total_bytes();
-    clear_cancel(product_id);
     let emit_step = (total_bytes / 200).max(4 * 1024 * 1024);
     let mut done_bytes = 0u64;
     let mut last_emit = 0u64;
@@ -730,6 +753,14 @@ where
                 }
             }
         }
+
+        {
+            use tokio::io::AsyncWriteExt;
+            out.flush()
+                .await
+                .map_err(|e| format!("flushing {}: {e}", tmp_path.display()))?;
+        }
+        drop(out);
 
         let written = tokio::fs::metadata(&tmp_path)
             .await
@@ -1257,5 +1288,22 @@ mod tests {
         assert!(!root.join("data").join("old.dat").exists());
         assert!(root.join("user.ini").is_file());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn wait_cancelled_wakes_queued_waiters_immediately() {
+        const PRODUCT: u32 = 9_999_042;
+        clear_cancel(PRODUCT);
+        let waiter = tokio::spawn(async move {
+            wait_cancelled(PRODUCT).await;
+        });
+        tokio::task::yield_now().await;
+        cancel(PRODUCT);
+        tokio::time::timeout(Duration::from_secs(2), waiter)
+            .await
+            .expect("queued waiter must wake on cancel")
+            .expect("waiter task succeeded");
+        assert!(cancelled(PRODUCT));
+        clear_cancel(PRODUCT);
     }
 }

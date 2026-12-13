@@ -688,12 +688,20 @@ pub async fn ubi_close_client() -> Result<(), String> {
 /// Store clients running right now (used to guard Ubisoft Demux installs while
 /// Connect is open).
 #[tauri::command]
-pub fn companion_running_clients() -> Vec<String> {
-    ["ubisoft", "ea", "battlenet", "epic", "gog", "riot", "amazon"]
-        .into_iter()
-        .filter(|store| client_diet::client_running(store))
-        .map(str::to_string)
-        .collect()
+pub async fn companion_running_clients() -> Vec<String> {
+    tokio::task::spawn_blocking(|| {
+        client_diet::running_clients(&[
+            "ubisoft",
+            "ea",
+            "battlenet",
+            "epic",
+            "gog",
+            "riot",
+            "amazon",
+        ])
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// Direct EA installs, updates and launches are on by default, like Ubisoft's
@@ -704,15 +712,40 @@ fn ea_direct_enabled(value: Option<bool>) -> bool {
     value.unwrap_or(true)
 }
 
+fn track_companion_session(
+    app: &tauri::AppHandle,
+    game: &FoundGame,
+    install_path: Option<std::path::PathBuf>,
+    minimize_client: bool,
+    close_client: bool,
+) {
+    if game.store == "ubisoft" {
+        return;
+    }
+    let app_name = format!("{}::{}", game.store, game.id);
+    crate::legendary::screenshots::set_active_running_game(
+        &app_name,
+        &game.name,
+        install_path.clone(),
+        Vec::new(),
+    );
+    watch_companion_exit(
+        app.clone(),
+        Some(app_name),
+        game.store.clone(),
+        install_path,
+        minimize_client,
+        close_client,
+    );
+}
+
 #[tauri::command]
 pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) -> Result<(), String> {
     if !accounts::is_store(&store) || id.is_empty() {
         return Err("Unknown game".into());
     }
-    // Note the client's state before the hand-off, so the exit watcher never
-    // quits a client the player already had open.
-    client_diet::note_launch(&store);
     let Some(game) = discover(&store).into_iter().find(|g| g.id == id) else {
+        client_diet::note_launch(&store);
         return launch::open_client(&store);
     };
     let settings = crate::load_settings(&app);
@@ -726,32 +759,9 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     let install_path = std::path::Path::new(&game.install_path)
         .is_dir()
         .then(|| std::path::PathBuf::from(&game.install_path));
-    if game.store != "ubisoft" {
-        let app_name = format!("{}::{}", game.store, game.id);
-        crate::legendary::screenshots::set_active_running_game(
-            &app_name,
-            &game.name,
-            install_path.clone(),
-            Vec::new(),
-        );
-        watch_companion_exit(
-            app.clone(),
-            Some(app_name),
-            game.store.clone(),
-            install_path.clone(),
-            game.store == "ea",
-        );
-    }
-    // Riot hands every action to RiotClientServices.exe with a product flag.
-    if store == "riot" {
-        return match riot::action_command(&id, "launch") {
-            Some((exe, args)) => launch::run_command(&exe, &args),
-            None => launch::open_client(&store),
-        };
-    }
     // The opt-in EA path reads the game's own installer manifest and starts it
-    // with the account token. The watcher above already covers the session; a
-    // missing fact falls back to the client handoff below.
+    // with the account token, without touching the EA App. Only a fallback to
+    // the EA App below notes the client state or minimizes/closes it.
     if direct {
         // A running EA App already owns the client connection; a direct launch
         // would only fight it for port 3216 and leave the game on a black
@@ -760,7 +770,10 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
         let managed = ea_install::managed_root(std::path::Path::new(&game.install_path));
         if !ea_direct::ea_app_open() || managed {
             match ea_direct::launch(&game).await {
-                Ok(_) => return Ok(()),
+                Ok(_) => {
+                    track_companion_session(&app, &game, install_path, false, false);
+                    return Ok(());
+                }
                 Err(err) => {
                     ea_direct::remember_error(&err);
                     // A launcher-owned install is not registered with the EA App.
@@ -792,6 +805,20 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
             return launched.map(|_| ());
         }
     }
+    // Note the client's state right before a client-mediated hand-off, so the
+    // exit watcher never quits or minimizes a client the player already had open.
+    client_diet::note_launch(&store);
+    // Riot hands every action to RiotClientServices.exe with a product flag.
+    if store == "riot" {
+        let res = match riot::action_command(&id, "launch") {
+            Some((exe, args)) => launch::run_command(&exe, &args),
+            None => launch::open_client(&store),
+        };
+        if res.is_ok() {
+            track_companion_session(&app, &game, install_path, false, true);
+        }
+        return res;
+    }
     if store == "ubisoft" && game.launch_uri.is_empty() && game.launch_exe.is_empty() {
         // A client-installed row carries the product id but no launch protocol.
         // Use it first; the Demux lookup below is only for rows without one.
@@ -816,12 +843,20 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     }
     if !game.launch_uri.is_empty() || !game.launch_exe.is_empty() {
         let res = launch::open_game(&game.launch_uri, &game.launch_exe);
-        if res.is_ok() && store == "ubisoft" && game.launch_uri.starts_with("uplay://launch/") {
-            watch_ubisoft_client_launch(&app, install_path);
+        if res.is_ok() {
+            if store == "ubisoft" && game.launch_uri.starts_with("uplay://launch/") {
+                watch_ubisoft_client_launch(&app, install_path);
+            } else {
+                track_companion_session(&app, &game, install_path, game.store == "ea", true);
+            }
         }
         return res;
     }
-    launch::open_client(&store)
+    let res = launch::open_client(&store);
+    if res.is_ok() {
+        track_companion_session(&app, &game, install_path, game.store == "ea", true);
+    }
+    res
 }
 
 /// Direct Ubisoft CDN installs are on by default (A2): the launcher
@@ -909,7 +944,7 @@ pub async fn ubi_direct_plan(
 /// A direct install has no client auto-updater: check after the game is already
 /// starting, so a slow CDN response never delays the launch.
 pub(crate) fn schedule_update_check(app: &tauri::AppHandle, product_id: u32) {
-    if !ubi_direct_on(app) {
+    if !ubi_direct_on(app) || ubi_direct::is_downloading() {
         return;
     }
     // Launches can repeat quickly while a user tests a title; a half-hour
@@ -954,7 +989,14 @@ fn watch_ubisoft_client_launch(
     if install_path.is_none() {
         return;
     }
-    watch_companion_exit(app.clone(), None, "ubisoft".to_string(), install_path, true);
+    watch_companion_exit(
+        app.clone(),
+        None,
+        "ubisoft".to_string(),
+        install_path,
+        true,
+        true,
+    );
 }
 
 /// Direct Ubisoft launches bypass Ubisoft Connect, so the launcher owns the
@@ -994,6 +1036,7 @@ fn track_direct_ubi_session(
         Some(app_name),
         "ubisoft".to_string(),
         Some(install_dir),
+        false,
         false,
     );
 }
@@ -1919,16 +1962,25 @@ fn is_close_after_play_store(store: &str) -> bool {
     accounts::is_store(store) || matches!(store, "epic" | "gog" | "amazon")
 }
 
-/// Quits a store client by image name. The clients expose no quit command, so
-/// this is a forced tree kill; it only runs when the user opted in.
+/// Quits a store client by image name. Ubisoft Connect is terminated without
+/// `/T` (targeting only `upc.exe`, `UbisoftConnect.exe`, and `UplayWebCore.exe`)
+/// so child game processes launched via Steam or Epic are never killed.
 fn close_client(store: &str) {
-    let images = client_diet::client_images(store);
+    let (images, kill_tree): (&[&str], bool) = if store == "ubisoft" {
+        (&["upc.exe", "UbisoftConnect.exe", "UplayWebCore.exe"], false)
+    } else {
+        (client_diet::client_images(store), true)
+    };
     if images.is_empty() {
         return;
     }
     for image in images {
         let mut cmd = std::process::Command::new("taskkill");
-        cmd.args(["/IM", image, "/T", "/F"]);
+        if kill_tree {
+            cmd.args(["/IM", image, "/T", "/F"]);
+        } else {
+            cmd.args(["/IM", image, "/F"]);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -2092,6 +2144,7 @@ fn watch_companion_exit(
     store: String,
     install_path: Option<std::path::PathBuf>,
     minimize_client: bool,
+    close_client: bool,
 ) {
     tauri::async_runtime::spawn(async move {
         use tauri::Emitter;
@@ -2137,7 +2190,9 @@ fn watch_companion_exit(
         }
         if let Some(detected) = detected_at {
             // Opt-in: quit the store client now that its game has closed.
-            close_client_if_enabled(&store);
+            if close_client {
+                close_client_if_enabled(&store);
+            }
             if let Some(app_name) = &app_name {
                 let seconds = detected.elapsed().as_secs();
                 if seconds >= 5 {
@@ -2632,9 +2687,6 @@ pub async fn companion_game_action(
     if !accounts::is_store(&store) || id.is_empty() {
         return Err("Unknown game".into());
     }
-    if action == "launch" {
-        client_diet::note_launch(&store);
-    }
     let Some(game) = discover(&store).into_iter().find(|g| g.id == id) else {
         return Err("Unknown game".into());
     };
@@ -2655,6 +2707,9 @@ pub async fn companion_game_action(
             }
             return launched.map(|_| false);
         }
+    }
+    if action == "launch" {
+        client_diet::note_launch(&store);
     }
     if store == "ubisoft" && action == "uninstall" && !game.install_path.is_empty() {
         if let Some(installed) = ubi_installs::load()

@@ -608,6 +608,7 @@ pub async fn nile_launch(app: AppHandle, id: String) -> Result<String, String> {
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
+    crate::companion::note_client_launch("amazon");
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("Nile could not launch the game: {e}"))?;

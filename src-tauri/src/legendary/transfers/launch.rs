@@ -1110,6 +1110,7 @@ pub(super) async fn spawn_launched(
     if epic_handoff.is_none() && !extra_args.contains(&"--offline") {
         ensure_eos_service().await;
     }
+    crate::companion::note_client_launch("epic");
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
 
     let install_path: Option<PathBuf> = installed_entry

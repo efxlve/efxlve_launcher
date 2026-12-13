@@ -164,6 +164,15 @@ pub(crate) fn candidate_dirs(install_dir: &Path, exe: Option<&Path>) -> Vec<Path
     directories
 }
 
+/// Put every loader backup back in both the install root and the executable's
+/// subdirectory (for titles whose binary lives under `bin/` or `Binaries/Win64/`).
+pub(crate) fn restore_all_originals(install_dir: &Path, exe: Option<&Path>) -> usize {
+    candidate_dirs(install_dir, exe)
+        .into_iter()
+        .map(|directory| restore_originals(&directory))
+        .sum()
+}
+
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     if needle.is_empty() || haystack.len() < needle.len() {
         return false;
@@ -288,6 +297,24 @@ mod tests {
         assert!(!root.join("uplay_r1_loader.dll.efxlve-orig").exists());
         assert!(!has_originals(&root));
         assert_eq!(restore_originals(&root), 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn restore_all_originals_covers_exe_subdirectory() {
+        let root = temp_dir("restore-sub");
+        let bin = root.join("Binaries").join("Win64");
+        std::fs::create_dir_all(&bin).unwrap();
+        let exe = bin.join("Game.exe");
+        std::fs::write(&exe, b"exe").unwrap();
+        std::fs::write(bin.join("upc_r2_loader64.dll"), b"shim").unwrap();
+        std::fs::write(bin.join("upc_r2_loader64.dll.efxlve-orig"), b"official").unwrap();
+        assert_eq!(restore_all_originals(&root, Some(&exe)), 1);
+        assert_eq!(
+            std::fs::read(bin.join("upc_r2_loader64.dll")).unwrap(),
+            b"official"
+        );
+        assert!(!bin.join("upc_r2_loader64.dll.efxlve-orig").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 

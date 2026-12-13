@@ -59,6 +59,33 @@ pub(crate) fn client_running(store: &str) -> bool {
     !client_pids(store).is_empty()
 }
 
+/// Which of `stores` have a running client right now, using a single process
+/// snapshot instead of scanning the OS process table once per store.
+pub(crate) fn running_clients(stores: &[&str]) -> Vec<String> {
+    if stores.is_empty() {
+        return Vec::new();
+    }
+    use sysinfo::{ProcessesToUpdate, System};
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::All, true);
+    let names: Vec<String> = system
+        .processes()
+        .values()
+        .map(|process| process.name().to_string_lossy().into_owned())
+        .collect();
+    stores
+        .iter()
+        .filter(|store| {
+            let images = client_images(store);
+            !images.is_empty()
+                && names
+                    .iter()
+                    .any(|name| images.iter().any(|image| name.eq_ignore_ascii_case(image)))
+        })
+        .map(|store| (*store).to_string())
+        .collect()
+}
+
 /// Remember whether this store's client was already running (and already had a
 /// visible, non-minimized window) before the launch. The newest launch wins.
 pub(crate) fn note_launch(store: &str) -> bool {
@@ -121,6 +148,7 @@ pub(crate) fn minimize_client_windows(store: &str) -> usize {
 
 /// Ignore tiny 0x0 / helper / message windows that CEF/Qt clients keep hidden
 /// or off-screen.
+#[cfg(any(windows, test))]
 fn is_app_window_size(width: i32, height: i32) -> bool {
     width >= 100 && height >= 100
 }
@@ -229,6 +257,12 @@ mod tests {
     #[test]
     fn a_store_without_a_noted_launch_is_unknown() {
         assert_eq!(started_by_launch("no-such-store"), None);
+    }
+
+    #[test]
+    fn running_clients_ignores_unknown_and_empty_store_lists() {
+        assert!(super::running_clients(&[]).is_empty());
+        assert!(super::running_clients(&["steam", "no-such-store"]).is_empty());
     }
 
     #[test]
