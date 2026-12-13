@@ -888,6 +888,13 @@ pub(crate) async fn sync_owned() -> UbiSync {
         // The client owns the live session. Rotating it here makes Connect
         // report a second sign-in and log the user out.
         session.clone()
+    } else if crate::companion::client_installed("ubisoft") {
+        // The launcher signs in with the client's own app id, so a rotated
+        // session is a second Connect on the account: Ubisoft answers by
+        // signing the installed client out ("accessed from another location").
+        // Even a closed client is signed in, so use the stored ticket as-is and
+        // let a dead ticket surface instead of re-minting one.
+        session.clone()
     } else {
         let put = refresh_session(&client, &session).await;
         let put_rejected = matches!(&put, RefreshOutcome::Rejected);
@@ -989,8 +996,12 @@ async fn import_inner(
         Err(err) => {
             first_error = Some(err);
             // The captured ticket can be stale; one more session POST is the
-            // plugin's fallback before it gives up.
-            if let Some(next) = post_session(&client, &live).await {
+            // plugin's fallback before it gives up. A machine with Ubisoft
+            // Connect installed must not mint one: that signs the client out.
+            if crate::companion::client_installed("ubisoft") {
+                first_error = Some("@t:accounts.ubiSessionConflict".to_string());
+                (Vec::new(), false)
+            } else if let Some(next) = post_session(&client, &live).await {
                 live = next;
                 match collect_entitlements(&client, &live, log).await {
                     Ok(games) => (games, true),
@@ -1274,19 +1285,27 @@ pub(crate) async fn playtimes() -> Vec<PlaytimeRow> {
     let Ok(client) = http_client() else {
         return Vec::new();
     };
-    let live = refresh_session(&client, &session).await;
-    let mut live = match live {
-        RefreshOutcome::Renewed(next) => Some(next),
-        _ => None,
-    };
-    if live.is_none() {
-        live = post_session(&client, &session).await;
-    }
-    if live.is_none() {
-        if let RefreshOutcome::Renewed(next) = refresh_remember(&client, &session).await {
-            live = Some(next);
+    let live = if crate::companion::client_installed("ubisoft") {
+        // The launcher signs in with the client's own app id: a minted session
+        // signs the installed client out. Use the stored one and let a dead
+        // ticket answer empty instead.
+        Some(session.clone())
+    } else {
+        let refreshed = refresh_session(&client, &session).await;
+        let mut live = match refreshed {
+            RefreshOutcome::Renewed(next) => Some(next),
+            _ => None,
+        };
+        if live.is_none() {
+            live = post_session(&client, &session).await;
         }
-    }
+        if live.is_none() {
+            if let RefreshOutcome::Renewed(next) = refresh_remember(&client, &session).await {
+                live = Some(next);
+            }
+        }
+        live
+    };
     let Some(live) = live else {
         return Vec::new();
     };
