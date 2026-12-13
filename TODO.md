@@ -30,8 +30,10 @@ Open work only. Delete the item when it lands.
   under `ProgramData`. Use it as the reference title for the remaining handlers.
 - EA anti-cheat titles (Battlefield, FC) stay on the EA App. Javelin rejects a
   stopped background service with `EC:10701`; do not attempt to bypass it.
-  Direct install, update and repair also refuse those titles. The only supported
-  improvement is an EA App runtime the launcher starts and closes itself.
+  Direct install, update and repair also refuse those titles. The hand-off now
+  drops the EA App window to the tray once the game process appears. Whether
+  `EABackgroundService` alone, without `EADesktop.exe`, satisfies Javelin is
+  still untested on a real title.
 - Non-EAAC installs, updates and repairs run through the content service:
   `ea_content.rs` resolves the live build, reads the ZIP central directory,
   streams entries with CRC checks, resumes from verified files and reports
