@@ -109,13 +109,13 @@ pub(crate) fn cancel(product_id: u32) {
     }
 }
 
-fn clear_cancel(product_id: u32) {
+pub(crate) fn clear_cancel(product_id: u32) {
     if let Ok(mut set) = cancel_set().lock() {
         set.remove(&product_id);
     }
 }
 
-fn cancelled(product_id: u32) -> bool {
+pub(crate) fn cancelled(product_id: u32) -> bool {
     cancel_set()
         .lock()
         .map(|set| set.contains(&product_id))

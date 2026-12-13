@@ -1037,7 +1037,8 @@ fn has_active_download(app: &AppHandle) -> bool {
         Ok(task) => task.is_some(),
         Err(_) => true,
     };
-    epic || gog || nile || itch
+    let ubisoft = companion::ubi_direct_downloading();
+    epic || gog || nile || itch || ubisoft
 }
 
 /// True while any game is running. Closing the window must keep the screenshot

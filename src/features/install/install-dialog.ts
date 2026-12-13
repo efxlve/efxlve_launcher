@@ -12,6 +12,7 @@ import { clientName, delegateClientAction, delegateEnabled, delegatedStoreOf, in
 import { installRoot } from "../../core/dom";
 import { epicArt, epicDlProgress } from "../../core/game-view";
 import { icon } from "../../core/icons";
+import { updateBadge } from "../../core/nav";
 import { IS_WINDOWS } from "../../core/platform";
 import { rawOf, summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
@@ -496,6 +497,7 @@ async function openUbiInstallDialog(appName: string): Promise<void> {
     S.ubiInstallProductId = productId;
     S.ubiInstallName = title;
     S.ubiDirectInstalling.add(productId);
+    S.ubiDirectApps[productId] = { appName, title };
     S.ubiDirectProgress[productId] = {
       productId,
       doneBytes: 0,
@@ -506,10 +508,13 @@ async function openUbiInstallDialog(appName: string): Promise<void> {
       totalFiles: 0,
       file: "",
     };
+    updateBadge("progress");
     setView("downloads");
     void ubiDirectInstall(productId, s.installPath).catch((e: unknown) => {
       S.ubiDirectInstalling.delete(productId);
       delete S.ubiDirectProgress[productId];
+      delete S.ubiDirectApps[productId];
+      updateBadge("full");
       toast(localizeMessage(String(e)), "err");
       scheduleRender();
     });
@@ -842,6 +847,7 @@ export async function confirmInstall(): Promise<void> {
       return;
     }
     S.ubiDirectInstalling.add(productId);
+    S.ubiDirectApps[productId] = { appName, title: name || summaryOf(appName)?.title || `#${productId}` };
     S.ubiDirectProgress[productId] = {
       productId,
       doneBytes: 0,
@@ -852,12 +858,15 @@ export async function confirmInstall(): Promise<void> {
       totalFiles: 0,
       file: "",
     };
+    updateBadge("progress");
     setView("downloads");
     try {
       await ubiDirectInstall(productId, finalDir || undefined);
     } catch (e) {
       S.ubiDirectInstalling.delete(productId);
       delete S.ubiDirectProgress[productId];
+      delete S.ubiDirectApps[productId];
+      updateBadge("full");
       toast(localizeMessage(`${name}: ${String(e)}`), "err");
       scheduleRender();
     }

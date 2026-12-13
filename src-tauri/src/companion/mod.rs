@@ -1242,6 +1242,10 @@ pub fn ubi_direct_set_client_launch(install_path: String, enabled: bool) -> Resu
     }
 }
 
+pub(crate) fn ubi_direct_downloading() -> bool {
+    ubi_direct::is_downloading()
+}
+
 /// Start a direct install in the background. Progress arrives on
 /// `ubi-direct-progress`, completion on `ubi-direct-done`, and a failure on
 /// `ubi-direct-failed`.

@@ -32,10 +32,45 @@ pub(crate) use saves::{
     path_for_product as save_path_for_product,
 };
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::OnceLock;
+
 use serde::Serialize;
 
 use super::ubisoft;
 use super::ubisoft_login;
+
+/// Count of queued or running Ubisoft CDN installs/repairs, read by the close
+/// guard so closing the launcher never kills an active transfer silently.
+static ACTIVE_INSTALLS: AtomicUsize = AtomicUsize::new(0);
+
+/// Serializes Ubisoft CDN downloads: Demux allows only one live socket per
+/// account, so two parallel installs would disconnect each other.
+static INSTALL_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+fn install_lock() -> &'static tokio::sync::Mutex<()> {
+    INSTALL_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+struct ActiveInstallGuard;
+
+impl ActiveInstallGuard {
+    fn enter() -> Self {
+        ACTIVE_INSTALLS.fetch_add(1, Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for ActiveInstallGuard {
+    fn drop(&mut self) {
+        ACTIVE_INSTALLS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// True while a Ubisoft CDN install or repair is active or waiting in line.
+pub(crate) fn is_downloading() -> bool {
+    ACTIVE_INSTALLS.load(Ordering::SeqCst) > 0
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -272,12 +307,20 @@ async fn plan_game_once(
     install::probe_plan(&mut demux, product_id, &install_dir).await
 }
 
-/// Download and verify every file of an owned product.
+/// Download and verify every file of an owned product. Serialized through
+/// `INSTALL_LOCK` so a second Ubisoft download waits instead of opening a
+/// competing Demux socket.
 pub(crate) async fn install_game(
     app: tauri::AppHandle,
     product_id: u32,
     install_dir: std::path::PathBuf,
 ) -> Result<install::InstallSummary, String> {
+    install::clear_cancel(product_id);
+    let _active = ActiveInstallGuard::enter();
+    let _slot = install_lock().lock().await;
+    if install::cancelled(product_id) {
+        return Err("@t:dl.cancelled".to_string());
+    }
     match install_game_once(app.clone(), product_id, install_dir.clone()).await {
         Err(error) if wire::is_transient_service_close(&error) => {
             tokio::time::sleep(std::time::Duration::from_millis(300)).await;
@@ -491,6 +534,17 @@ pub(crate) async fn verify_game(
         .await
         .map_err(|error| error.to_string())?;
     if repair && !report.bad_files.is_empty() {
+        install::clear_cancel(product_id);
+        let _active = ActiveInstallGuard::enter();
+        let _slot = install_lock().lock().await;
+        if install::cancelled(product_id) {
+            let error = "@t:dl.cancelled".to_string();
+            let _ = app.emit(
+                "ubi-direct-failed",
+                serde_json::json!({ "productId": product_id, "error": &error }),
+            );
+            return Err(error);
+        }
         let stage_dir = directory.clone();
         let bad_files = report.bad_files.clone();
         let _ = tokio::task::spawn_blocking(move || verify::stage_bad(&stage_dir, &bad_files))
@@ -527,6 +581,21 @@ pub(crate) async fn verify_game(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn active_install_guard_tracks_running_transfers() {
+        assert!(!is_downloading());
+        {
+            let _first = ActiveInstallGuard::enter();
+            assert!(is_downloading());
+            {
+                let _second = ActiveInstallGuard::enter();
+                assert!(is_downloading());
+            }
+            assert!(is_downloading());
+        }
+        assert!(!is_downloading());
+    }
 
     #[test]
     fn demux_refuses_to_connect_while_ubisoft_connect_is_running() {

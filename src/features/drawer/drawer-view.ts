@@ -77,6 +77,7 @@ import {
 
 export const steamAchSourceCache = new Map<string, AchievementSourceConfig>();
 import { companionAchievements, eaDirectProbe, ubiDirectLaunchMode, type EaDirectProbe } from "../../companion";
+import { companionStoreId } from "../library/companion-library";
 import { xboxServiceNotice } from "../accounts/xbox-service-notice";
 import { buildSteamRequirements, steamLanguage } from "./steam-details";
 
@@ -874,10 +875,19 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
   if (isCompanionApp(s.appName)) {
     const store = sourceOfKey(s.appName);
     const ubiKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
-    const direct = store === "ubisoft"
-      ? S.ubiDirect?.games.find((game) => ubiKey(game.name) === ubiKey(s.originalTitle || s.title))
-      : undefined;
-    const directProgress = direct ? S.ubiDirectProgress[direct.productId] : undefined;
+    const directProductId = (() => {
+      if (store !== "ubisoft") return 0;
+      for (const productId of S.ubiDirectInstalling) {
+        if (S.ubiDirectApps[productId]?.appName === s.appName) return productId;
+      }
+      const stored = Number(companionStoreId(s.appName));
+      if (stored > 0 && S.ubiDirectInstalling.has(stored)) return stored;
+      const rawId = Number(s.appName.slice("ubisoft::".length));
+      if (rawId > 0 && S.ubiDirectInstalling.has(rawId)) return rawId;
+      const hit = S.ubiDirect?.games.find((game) => ubiKey(game.name) === ubiKey(s.originalTitle || s.title));
+      return hit && S.ubiDirectInstalling.has(hit.productId) ? hit.productId : 0;
+    })();
+    const directProgress = directProductId ? S.ubiDirectProgress[directProductId] : undefined;
     // Xbox titles the Store library does not own offer a purchase or a new
     // Game Pass subscription instead of a download the licence would refuse.
     const storePrimary = store === "xbox" ? xboxStoreActions(s, "lg") : null;

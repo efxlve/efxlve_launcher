@@ -39,9 +39,10 @@ export function downloadBadgeCounts(scope: "full" | "progress" = "full"): Downlo
   for (const g of S.steamGames) if (g.downloading) steam++;
   let itch = 0;
   for (const progress of S.itchProgress.values()) if (!progress.done) itch++;
+  const ubisoft = S.ubiDirectInstalling.size;
   if (scope === "full" || lastPendingUpdates < 0) lastPendingUpdates = pendingGameUpdates().length;
   const queued = S.dlQueueStatus.queue.length;
-  const downloads = active + queued + steam + itch + itchQueuedCount();
+  const downloads = active + queued + steam + itch + itchQueuedCount() + ubisoft;
   return {
     active,
     queued,

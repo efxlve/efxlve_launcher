@@ -119,7 +119,7 @@ import { scheduleProfileUploads } from "../cloud-backup/profile-sync-actions";
 import { initContextMenu } from "../context-menu/context-menu";
 import { initCollectionTabs, refreshLibraryResultsInPlace } from "../library/library-view";
 import { syncCaseCustomStoreColors } from "../library/case-colors";
-import { drawSpeedCanvas, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer } from "../downloads/downloads-view";
+import { drawSpeedCanvas, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer, ubiDirectRowMeta } from "../downloads/downloads-view";
 import {
   fetchAndRenderAchievements,
   noteStoreUnlockSeen,
@@ -526,6 +526,11 @@ export async function initApp(hooks: {
     });
 
     const findUbiCompanionRow = (productId: number) => {
+      const trackedKey = S.ubiDirectApps[productId]?.appName;
+      if (trackedKey) {
+        const exact = S.companionSummaries.find((game) => game.key === trackedKey);
+        if (exact) return exact;
+      }
       const pid = String(productId);
       const probeTitle = S.ubiDirect?.games.find((game) => game.productId === productId)?.name.toLowerCase();
       return S.companionSummaries.find(
@@ -540,10 +545,14 @@ export async function initApp(hooks: {
     listenLater<UbiDirectProgress>("ubi-direct-progress", (event) => {
       const progress = event.payload;
       noteDownloadActivity();
+      const wasActive = S.ubiDirectInstalling.has(progress.productId);
       S.ubiDirectInstalling.add(progress.productId);
       S.ubiDirectProgress[progress.productId] = progress;
       const row = findUbiCompanionRow(progress.productId);
       if (row) {
+        if (!S.ubiDirectApps[progress.productId]) {
+          S.ubiDirectApps[progress.productId] = { appName: row.key, title: row.title };
+        }
         row.downloading = true;
         row.bytesDownloaded = progress.doneBytes;
         row.bytesToDownload = progress.totalBytes;
@@ -555,6 +564,7 @@ export async function initApp(hooks: {
         }
         patchLibraryCardDom(row.key);
       }
+      if (!wasActive) updateBadge("progress");
       const pct = progress.totalBytes > 0
         ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100))
         : 0;
@@ -574,7 +584,7 @@ export async function initApp(hooks: {
         `[data-ubi-direct-meta="${progress.productId}"]`,
       );
       if (metaEl) {
-        metaEl.textContent = `${fmtBytes(progress.doneBytes)} / ${fmtBytes(progress.totalBytes)}${progress.file ? ` · ${progress.file}` : ""}`;
+        metaEl.textContent = ubiDirectRowMeta(progress);
       }
       if (!bar && !pageBar) {
         hooks.scheduleRender();
@@ -584,11 +594,18 @@ export async function initApp(hooks: {
     listenLater<UbiDirectSummary>("ubi-direct-done", (event) => {
       const summary = event.payload;
       noteDownloadFinished();
+      const row = findUbiCompanionRow(summary.productId);
       S.ubiDirectInstalling.delete(summary.productId);
       delete S.ubiDirectProgress[summary.productId];
+      delete S.ubiDirectApps[summary.productId];
       clearUbiDirectUpdate(summary.productId);
-      const row = findUbiCompanionRow(summary.productId);
-      if (row) row.downloading = false;
+      if (row) {
+        row.downloading = false;
+        const mapped = S.allGamesMap.get(row.key);
+        if (mapped && mapped !== row) mapped.downloading = false;
+        pushRecentInstall(row.key, summary.bytes);
+      }
+      updateBadge("full");
       toast(`${summary.name} · ${t("common.installed")}`, "ok");
       void loadCompanionLibrary();
       hooks.scheduleRender();
@@ -597,10 +614,16 @@ export async function initApp(hooks: {
     listenLater<{ productId: number; error: string }>("ubi-direct-failed", (event) => {
       const failure = event.payload;
       noteDownloadInterrupted();
+      const row = findUbiCompanionRow(failure.productId);
       S.ubiDirectInstalling.delete(failure.productId);
       delete S.ubiDirectProgress[failure.productId];
-      const row = findUbiCompanionRow(failure.productId);
-      if (row) row.downloading = false;
+      delete S.ubiDirectApps[failure.productId];
+      if (row) {
+        row.downloading = false;
+        const mapped = S.allGamesMap.get(row.key);
+        if (mapped && mapped !== row) mapped.downloading = false;
+      }
+      updateBadge("full");
       toast(localizeMessage(failure.error), "err");
       hooks.scheduleRender();
     });

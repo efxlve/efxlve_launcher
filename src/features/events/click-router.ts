@@ -1630,14 +1630,11 @@ document.addEventListener("click", (e) => {
         if (button?.isConnected) button.disabled = false;
       });
   } else if (act === "ubi-direct-open") {
-    // The game page's primary button: leave the drawer and land on the section
-    // instead of only mutating state (which no render followed).
+    // The game page's Downloading button opens the Downloads queue.
     closeAllModals();
-    S.settingsSection = "integrations";
-    setView("settings");
-    pushNavHistory({ view: "settings", settingsSection: "integrations" });
+    setView("downloads");
+    pushNavHistory({ view: "downloads" });
     render();
-    void loadSettingsView();
   } else if (act === "epic-play" && id) {    void epicPlay(id);
   } else if (act === "epic-stop" && id) {
     void epicStop(id);

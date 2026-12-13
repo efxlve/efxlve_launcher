@@ -903,6 +903,8 @@ export const S = {
   ubiDirect: (null) as import("../companion").UbiDirectProbe | null,
   ubiDirectProgress: ({} as Record<number, import("../companion").UbiDirectProgress>),
   ubiDirectInstalling: (new Set<number>()) as Set<number>,
+  /** Library key and title for each active Ubisoft CDN install, keyed by product id. */
+  ubiDirectApps: ({} as Record<number, { appName: string; title: string }>),
   /**
    * Xbox package family names whose Store install the launcher is watching.
    * The Store runs the deploy; the launcher only reports when it lands.

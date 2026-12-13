@@ -27,7 +27,8 @@ import { gogQueuedInstalls } from "./gog-queue";
 import { amazonQueuedInstalls } from "./amazon-queue";
 import { itchQueuedInstalls } from "../../core/itch-queue";
 import type { ItchProgressEvent } from "../../itch";
-import { ubiClientDownloads } from "../../companion";
+import { ubiClientDownloads, type UbiDirectProgress } from "../../companion";
+import { companionStoreId } from "../library/companion-library";
 import { scheduleRender } from "../../core/render";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
 
@@ -60,11 +61,45 @@ export function patchItchDownloadRow(progress: ItchProgressEvent): void {
 }
 let ubiClientPoll: number | null = null;
 
+/** Formats the live meta line for a Ubisoft CDN download row. */
+export function ubiDirectRowMeta(job: UbiDirectProgress): string {
+  const speed = job.bytesPerSecond > 0 ? fmtSpeed(job.bytesPerSecond, S.speedInBits) : "";
+  const eta = job.etaSeconds > 0 ? t("move.eta", { eta: fmtEta(job.etaSeconds) }) : "";
+  const files = job.totalFiles > 0 ? `${job.filesDone}/${job.totalFiles}` : "";
+  return [
+    `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`,
+    speed,
+    eta,
+    files,
+    job.file,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** True when this Ubisoft library item is currently downloading via our CDN path. */
+function isUbiCdnDownloading(game: { key: string; id: string; title: string }): boolean {
+  if (S.ubiDirectInstalling.size === 0) return false;
+  const storeId = companionStoreId(game.key);
+  const titleKey = ubiClientKey(game.title);
+  for (const productId of S.ubiDirectInstalling) {
+    const tracked = S.ubiDirectApps[productId];
+    if (tracked && tracked.appName === game.key) return true;
+    const pid = String(productId);
+    if (game.id === pid || storeId === pid) return true;
+    const probeName = S.ubiDirect?.games.find((item) => item.productId === productId)?.name;
+    if (probeName && ubiClientKey(probeName) === titleKey) return true;
+  }
+  return false;
+}
+
 /** Patch the library's Ubisoft rows from the live client download folders. */
 function patchUbiClientDownloads(rows: { name: string; bytes: number }[]): void {
   let changed = false;
   for (const game of S.companionSummaries) {
     if (game.source !== "ubisoft") continue;
+    // Leave launcher-owned CDN downloads alone; they do not write under Connect's `uplay_download`.
+    if (isUbiCdnDownloading(game)) continue;
     const hit = rows.find((row) => ubiClientKey(row.name) === ubiClientKey(game.title));
     if (hit) {
       if (game.bytesDownloaded !== hit.bytes || !game.downloading) {
@@ -766,7 +801,7 @@ export function renderDownloads(): string {
   // send the user to the client for the exact percentage. The probe runs when
   // the view is entered (`probeUbisoftClientDownloads`), never from a render.
   const ubiClientDownloading = S.companionSummaries.filter(
-    (game) => game.source === "ubisoft" && game.downloading,
+    (game) => game.source === "ubisoft" && game.downloading && !isUbiCdnDownloading(game),
   );
   const ubiClientRows = ubiClientDownloading
     .map((game) => {
@@ -788,18 +823,16 @@ export function renderDownloads(): string {
     .sort((left, right) => left.productId - right.productId);
   const ubiRows = ubiJobs
     .map((job) => {
-      const name = S.ubiDirect?.games.find((game) => game.productId === job.productId)?.name || `#${job.productId}`;
+      const pid = String(job.productId);
+      const name =
+        S.ubiDirectApps[job.productId]?.title ||
+        S.ubiDirect?.games.find((game) => game.productId === job.productId)?.name ||
+        S.companionSummaries.find(
+          (game) => game.source === "ubisoft" && (game.id === pid || companionStoreId(game.key) === pid),
+        )?.title ||
+        `#${job.productId}`;
       const pct = job.totalBytes > 0 ? Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100)) : 0;
-      const speed = job.bytesPerSecond > 0 ? fmtSpeed(job.bytesPerSecond, S.speedInBits) : "";
-      const eta = job.etaSeconds > 0 ? t("move.eta", { eta: fmtEta(job.etaSeconds) }) : "";
-      const files = job.totalFiles > 0 ? `${job.filesDone}/${job.totalFiles}` : "";
-      const meta = [
-        `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`,
-        speed,
-        eta,
-        files,
-        job.file,
-      ].filter(Boolean).join(" · ");
+      const meta = ubiDirectRowMeta(job);
       return `<div class="row">
         <div class="row-main">
           <div class="row-title">${esc(name)}</div>
