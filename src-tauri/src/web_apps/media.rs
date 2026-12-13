@@ -85,6 +85,30 @@ pub(crate) struct WebAppWatchSnapshot {
     pub on_watch_url: bool,
 }
 
+/// Restores volume on an existing awake web app without waking a suspended tab.
+pub(crate) fn set_volume_if_awake(app: &AppHandle, service: &str, volume_01: f64) {
+    let Ok(target) = ServiceTarget::resolve(service) else {
+        return;
+    };
+    if !volume_01.is_finite() {
+        return;
+    }
+    let clamped = volume_01.clamp(0.0, 1.0);
+    let id = target.id();
+    if crate::youtube_pip::owns_service(app, &id) {
+        let _ = crate::youtube_pip::control_pip(app, "volume", Some((clamped * 100.0).clamp(0.0, 100.0)));
+        return;
+    }
+    if target.state().suspended.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(view) = web_app_target(app, &target) {
+        let _ = view.eval(&format!(
+            "window.__efxlveWebAppMediaControl && window.__efxlveWebAppMediaControl(\"volume\", {clamped})"
+        ));
+    }
+}
+
 /// Pauses an existing web app tab without waking a destroyed or suspended one.
 pub(crate) fn pause_if_alive(app: &AppHandle, service: &str) {
     let Ok(service) = ServiceTarget::resolve(service) else {
@@ -132,10 +156,9 @@ pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(
     Some((clean, pos_ms))
 }
 
-/// Lightweight snapshot of a web app tab for the PiP follower loop.
+/// Lightweight snapshot of a web app tab (built-in or custom) for the PiP follower loop.
 pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWatchSnapshot> {
-    let parsed = WebApp::parse(service).ok()?;
-    let target = ServiceTarget::BuiltIn(parsed);
+    let target = ServiceTarget::resolve(service).ok()?;
     if target.state().suspended.load(Ordering::SeqCst) {
         return None;
     }
@@ -143,10 +166,14 @@ pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWat
     let raw_url = view.url().ok()?;
     let clean = browser_url(raw_url)?;
     let parsed_clean = url::Url::parse(&clean).ok()?;
-    if !parsed.allows_url(&parsed_clean) {
+    if !target.allows_url(&parsed_clean) {
         return None;
     }
     let state_val = media_state(&view);
+    let has_media = state_val
+        .as_ref()
+        .map(|v| bool_field(v, "hasMedia"))
+        .unwrap_or(false);
     let playing = state_val
         .as_ref()
         .map(|v| bool_field(v, "playing"))
@@ -156,29 +183,39 @@ pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWat
         .as_ref()
         .map(|v| number_field(v, "positionMs").max(0.0).round() as u64)
         .unwrap_or(0);
-    let on_watch_url = is_watch_web_app_url(service, &parsed_clean);
-    let key = match parsed {
-        WebApp::AppleMusic | WebApp::SoundCloud | WebApp::Tidal | WebApp::Deezer => {
-            let title = state_val
-                .as_ref()
-                .map(|v| text_field(v, "title"))
-                .unwrap_or_default();
-            let artist = state_val
-                .as_ref()
-                .map(|v| text_field(v, "artist"))
-                .unwrap_or_default();
-            if !title.is_empty() {
-                format!("{title}|{artist}")
-            } else {
-                String::new()
-            }
+    let (on_watch_url, key) = match target {
+        ServiceTarget::BuiltIn(parsed) => {
+            let on_watch = is_watch_web_app_url(service, &parsed_clean);
+            let k = match parsed {
+                WebApp::AppleMusic | WebApp::SoundCloud | WebApp::Tidal | WebApp::Deezer => {
+                    let title = state_val
+                        .as_ref()
+                        .map(|v| text_field(v, "title"))
+                        .unwrap_or_default();
+                    let artist = state_val
+                        .as_ref()
+                        .map(|v| text_field(v, "artist"))
+                        .unwrap_or_default();
+                    if !title.is_empty() {
+                        format!("{title}|{artist}")
+                    } else {
+                        String::new()
+                    }
+                }
+                _ => {
+                    if on_watch {
+                        clean.clone()
+                    } else {
+                        String::new()
+                    }
+                }
+            };
+            (on_watch, k)
         }
-        _ => {
-            if on_watch_url {
-                clean.clone()
-            } else {
-                String::new()
-            }
+        ServiceTarget::Custom(_) => {
+            let on_watch = playing || has_media;
+            let k = if on_watch { clean.clone() } else { String::new() };
+            (on_watch, k)
         }
     };
     Some(WebAppWatchSnapshot {

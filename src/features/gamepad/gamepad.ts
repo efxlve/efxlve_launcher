@@ -31,7 +31,7 @@ import { stepCouchPage } from "./couch-pages";
 import { isTextEntryTarget } from "./text-entry";
 import { PadNotices, type PadNotice } from "./pad-notices";
 import { PadDirectionInput, type PadDirectionSample } from "./pad-direction";
-import { shouldYieldControllerToCloud } from "./cloud-passthrough";
+import { isCloudEscapeChord, shouldYieldControllerToCloud } from "./cloud-passthrough";
 
 const IDLE_POLL_MS = 80;
 /** Idle poll for a connected pad: fast enough to catch a tap, slow enough not
@@ -369,19 +369,18 @@ let windowFocused = !isTauri;
  * press there used to reach whatever the launcher had focused, including the
  * Stop button of a running game.
  */
+function isCloudPassThroughActive(): boolean {
+  return shouldYieldControllerToCloud({
+    view: S.view,
+    hasTopOverlay: Boolean(topOverlay()),
+    couchMenuOpen: isCouchMenuOpen(),
+    couchControlsOpen: isCouchControlsOpen(),
+    keyboardOpen: isControllerKeyboardOpen(),
+    paletteOpen: isPaletteOpen(),
+  });
+}
+
 function launcherOwnsController(): boolean {
-  if (
-    shouldYieldControllerToCloud({
-      view: S.view,
-      hasTopOverlay: Boolean(topOverlay()),
-      couchMenuOpen: isCouchMenuOpen(),
-      couchControlsOpen: isCouchControlsOpen(),
-      keyboardOpen: isControllerKeyboardOpen(),
-      paletteOpen: isPaletteOpen(),
-    })
-  ) {
-    return false;
-  }
   return !document.hidden && (windowFocused || document.hasFocus());
 }
 
@@ -584,6 +583,21 @@ function gamepadLoop(): void {
 
   const mask = padButtonsMask(gp);
   const sample = padSample(gp, mask);
+
+  if (isCloudPassThroughActive()) {
+    // Yield all gameplay buttons to the cloud streaming webview, but keep
+    // Guide / Select+Start as an escape chord so couch/handheld users can
+    // always reopen the Couch Menu or leave the cloud view.
+    if (isCloudEscapeChord(mask, prevButtons, BTN_SELECT, BTN_START, BTN_GUIDE)) {
+      if (S.isFullscreen) openCouchMenu();
+      else setView("apps");
+      pulse(gp, "back");
+    }
+    prevButtons = mask;
+    padDirection.reset();
+    schedulePoll(IDLE_PAD_POLL_MS);
+    return;
+  }
 
   if (!padArmed) {
     // Keep the snapshot current without acting on it, so the first press after

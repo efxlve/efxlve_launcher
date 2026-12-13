@@ -101,7 +101,7 @@ pub(crate) fn infer_service_from_url(url: &url::Url) -> Option<&'static str> {
 /// their sign-in/consent/player domains). Clicking any unrelated third-party
 /// link opens in the default browser instead of stranding PiP.
 pub(crate) fn is_allowed_pip_navigation(url: &url::Url) -> bool {
-    if matches!(url.scheme(), "about" | "blob" | "data") {
+    if matches!(url.scheme(), "about" | "blob") {
         return true;
     }
     if !matches!(url.scheme(), "http" | "https") {

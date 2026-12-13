@@ -794,6 +794,29 @@ pub fn youtube_page_now(app: AppHandle, service: String) -> Option<MediaPageNow>
     Some(now)
 }
 
+/// Restores volume on an existing awake YouTube/YT Music page without waking a suspended tab.
+pub(crate) fn set_volume_if_awake(app: &AppHandle, service: &str, volume_pct: f64) {
+    let Ok(parsed) = Service::parse(service) else {
+        return;
+    };
+    if !volume_pct.is_finite() {
+        return;
+    }
+    let clamped = volume_pct.clamp(0.0, 100.0);
+    if crate::youtube_pip::owns_service(app, parsed.as_str()) {
+        let _ = crate::youtube_pip::control_pip(app, "volume", Some(clamped));
+        return;
+    }
+    if parsed.state().suspended.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(view) = player(app, parsed) {
+        let _ = view.eval(&format!(
+            "window.__efxlveMediaControl && window.__efxlveMediaControl(\"volume\", {clamped})"
+        ));
+    }
+}
+
 /// Drives the page's own player (`playpause`, `next`, `previous`, `skipad`,
 /// `seek`, `volume`, `mute`, `rate`, `like`).
 #[tauri::command]

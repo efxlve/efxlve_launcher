@@ -544,18 +544,12 @@ pub(crate) fn on_game_stopped(app: &AppHandle) {
                 Some(clamped_pct.round() as i64),
             );
         } else if source == "ytmusic" {
-            let _ = crate::youtube_host::youtube_page_control(
-                app.clone(),
-                "ytmusic".to_string(),
-                "volume".to_string(),
-                Some(clamped_pct),
-            );
+            crate::youtube_host::set_volume_if_awake(app, "ytmusic", clamped_pct);
         } else {
-            crate::web_apps::web_app_media_control(
-                app.clone(),
-                source,
-                "volume".to_string(),
-                Some((clamped_pct / 100.0).clamp(0.0, 1.0)),
+            crate::web_apps::set_volume_if_awake(
+                app,
+                &source,
+                (clamped_pct / 100.0).clamp(0.0, 1.0),
             );
         }
     }

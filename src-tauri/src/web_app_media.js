@@ -21,7 +21,7 @@
 
   let lastRaw = "";
   let lastPublishAt = 0;
-  let lastUnread = -1;
+  let lastUnread = 0;
 
   const parseUnreadCount = () => {
     const match = String(document.title || "").match(/^\(\s*(\d+)\s*\)/);

@@ -18,7 +18,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::{child_webview, webview_power};
 
 pub use media::{WebAppMediaNow, WebAppMediaState};
-pub(crate) use media::{media_url_and_position, pause_if_alive, watch_snapshot};
+pub(crate) use media::{media_url_and_position, pause_if_alive, set_volume_if_awake, watch_snapshot};
 pub use registry::CustomWebAppInput;
 pub(crate) use registry::{
     alive_builtin_ids, alive_custom_ids, alive_extra_ids, allows_any_builtin_url,
@@ -302,6 +302,19 @@ pub async fn web_app_show(
         for _ in 0..40 {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
             if let Some(view) = web_app_target(&app, &service) {
+                if force_navigate == Some(true) {
+                    if let Some(target_url) = start.as_ref().filter(|u| service.allows_url(u)) {
+                        let same_url = view
+                            .url()
+                            .ok()
+                            .and_then(browser_url)
+                            .map(|cur| cur == target_url.as_str())
+                            .unwrap_or(false);
+                        if !same_url {
+                            let _ = view.navigate(target_url.clone());
+                        }
+                    }
+                }
                 if state.want_visible.load(Ordering::SeqCst) {
                     let (rx, ry, rw, rh) = if whole_window {
                         (x, y, width, height)

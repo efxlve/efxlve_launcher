@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isCloudGamingView, shouldYieldControllerToCloud } from "./cloud-passthrough";
+import {
+  isCloudEscapeChord,
+  isCloudGamingView,
+  shouldYieldControllerToCloud,
+} from "./cloud-passthrough";
 
 describe("cloud gamepad pass-through", () => {
   it("recognizes GeForce NOW and Xbox Cloud Gaming views", () => {
@@ -26,5 +30,17 @@ describe("cloud gamepad pass-through", () => {
     expect(shouldYieldControllerToCloud({ ...clean, keyboardOpen: true })).toBe(false);
     expect(shouldYieldControllerToCloud({ ...clean, paletteOpen: true })).toBe(false);
     expect(shouldYieldControllerToCloud({ ...clean, view: "epic" })).toBe(false);
+  });
+
+  it("detects Guide or Select+Start escape chord on rising edge only", () => {
+    const SEL = 8;
+    const START = 9;
+    const GUIDE = 16;
+    const chord = (1 << SEL) | (1 << START);
+    expect(isCloudEscapeChord(1 << GUIDE, 0, SEL, START, GUIDE)).toBe(true);
+    expect(isCloudEscapeChord(1 << GUIDE, 1 << GUIDE, SEL, START, GUIDE)).toBe(false);
+    expect(isCloudEscapeChord(chord, 1 << SEL, SEL, START, GUIDE)).toBe(true);
+    expect(isCloudEscapeChord(chord, chord, SEL, START, GUIDE)).toBe(false);
+    expect(isCloudEscapeChord(1 << START, 0, SEL, START, GUIDE)).toBe(false);
   });
 });

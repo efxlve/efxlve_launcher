@@ -91,6 +91,7 @@ let card: MediaCard | null = null;
 let pipState: PipState | null = null;
 let unreadCounts: Record<string, number> = {};
 let sleepEndsAt = 0;
+let sleepStepMins = 0;
 let sleepTicker: number | null = null;
 /** Interpolation reference for the card's progress bar. */
 let baseMs = 0;
@@ -770,25 +771,32 @@ function paintSleepTimer(): void {
 }
 
 function cycleSleepTimer(): void {
-  const remainingMins = sleepEndsAt > Date.now() ? (sleepEndsAt - Date.now()) / 60_000 : 0;
-  const nextMins = nextSleepTimerMinutes(remainingMins);
+  const active = sleepEndsAt > Date.now();
+  const baseMins = active
+    ? Math.max(sleepStepMins, (sleepEndsAt - Date.now()) / 60_000)
+    : 0;
+  const nextMins = nextSleepTimerMinutes(baseMins);
   stopSleepTicker();
   if (nextMins <= 0) {
     sleepEndsAt = 0;
+    sleepStepMins = 0;
     paintSleepTimer();
     toast(t("mini.sleepOff"));
     return;
   }
+  sleepStepMins = nextMins;
   sleepEndsAt = Date.now() + nextMins * 60_000;
   paintSleepTimer();
   toast(t("mini.sleepSet", { mins: nextMins }), "ok");
   sleepTicker = window.setInterval(() => {
     if (sleepEndsAt <= 0) {
+      sleepStepMins = 0;
       stopSleepTicker();
       return;
     }
     if (Date.now() >= sleepEndsAt) {
       sleepEndsAt = 0;
+      sleepStepMins = 0;
       stopSleepTicker();
       paintSleepTimer();
       void mediaPauseAll()

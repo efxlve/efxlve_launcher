@@ -784,12 +784,14 @@ async fn open_pip_target(
         tauri::WindowEvent::Resized(_) => remember_window_size(&event_window.as_ref().window()),
         tauri::WindowEvent::Moved(_) => remember_window_pos(&event_window.as_ref().window()),
         tauri::WindowEvent::Destroyed => {
-            crate::pip_unlock_pill::hide();
-            CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst);
-            IS_OPEN.store(false, Ordering::SeqCst);
-            PIP_CLICK_THROUGH.store(false, Ordering::SeqCst);
-            reset_win32_hooks();
-            persist_prefs(&persist_app);
+            if WINDOW_GEN.load(Ordering::SeqCst) == pip_gen {
+                crate::pip_unlock_pill::hide();
+                CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst);
+                IS_OPEN.store(false, Ordering::SeqCst);
+                PIP_CLICK_THROUGH.store(false, Ordering::SeqCst);
+                reset_win32_hooks();
+                persist_prefs(&persist_app);
+            }
         }
         _ => {}
     });
@@ -1019,6 +1021,7 @@ mod tests {
         assert!(is_allowed_pip_navigation(&tw));
         assert!(is_allowed_pip_navigation(&::url::Url::parse("https://accounts.google.com/v3").unwrap()));
         assert!(!is_allowed_pip_navigation(&::url::Url::parse("https://sponsor.example.com/offer").unwrap()));
+        assert!(!is_allowed_pip_navigation(&::url::Url::parse("data:text/html,<h1>x</h1>").unwrap()));
     }
 
     #[test]

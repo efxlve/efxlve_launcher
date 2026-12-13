@@ -8,8 +8,9 @@ export type SleepTimerMinutes = (typeof SLEEP_TIMER_STEPS)[number];
 
 /** Cycles Off -> 15m -> 30m -> 45m -> 60m -> Off. */
 export function nextSleepTimerMinutes(currentMins: number): SleepTimerMinutes {
+  const effective = currentMins > 0 ? Math.ceil(currentMins) : 0;
   for (const step of SLEEP_TIMER_STEPS) {
-    if (step > currentMins) return step;
+    if (step > effective) return step;
   }
   return 0;
 }

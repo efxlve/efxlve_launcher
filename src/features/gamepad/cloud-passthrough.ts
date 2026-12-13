@@ -30,3 +30,21 @@ export function shouldYieldControllerToCloud(state: CloudPassthroughState): bool
     !state.paletteOpen
   );
 }
+
+/**
+ * Escape chord checked even during cloud-gaming pass-through so couch/handheld
+ * players without a keyboard can always summon the Couch Menu (or leave the
+ * cloud view) via Guide or pressing View/Select + Menu/Start together.
+ */
+export function isCloudEscapeChord(
+  mask: number,
+  prevMask: number,
+  btnSelect: number,
+  btnStart: number,
+  btnGuide: number,
+): boolean {
+  const guideEdge = (mask & (1 << btnGuide)) !== 0 && (prevMask & (1 << btnGuide)) === 0;
+  if (guideEdge) return true;
+  const chordBit = (1 << btnSelect) | (1 << btnStart);
+  return (mask & chordBit) === chordBit && (prevMask & chordBit) !== chordBit;
+}

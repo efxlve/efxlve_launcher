@@ -466,10 +466,12 @@ pub fn overlay_set_active_game(
         }
     }
     let disabled = disabled || (anti_cheat && !allowed);
-    let (stopped, switched) = if let Ok(mut s) = STATE.lock() {
+    let has_app = !app_name.is_empty();
+    let (stopped, switched, is_new_game) = if let Ok(mut s) = STATE.lock() {
         // A ghost HUD belongs to the game it was pinned over; a new game must
         // not inherit the old one's cards.
-        let switched = !s.game_app.is_empty() && s.game_app != app_name;
+        let same_game = !s.game_app.is_empty() && s.game_app == app_name;
+        let switched = !s.game_app.is_empty() && !same_game;
         s.game_app = app_name;
         s.game_title = title;
         s.game_install = install;
@@ -477,10 +479,18 @@ pub fn overlay_set_active_game(
         s.anti_cheat_allowed = anti_cheat && allowed;
         s.anti_cheat_notifications_allowed = anti_cheat && notifications_allowed;
         s.game_disabled = disabled;
-        (disabled, switched)
+        (disabled, switched, has_app && !same_game)
     } else {
-        (disabled, false)
+        (disabled, false, has_app)
     };
+    // Game-aware media/memory automation runs for every tracked game start,
+    // including anti-cheat or overlay-disabled titles.
+    if is_new_game {
+        let app_auto = app.clone();
+        tauri::async_runtime::spawn(async move {
+            crate::media_bus::on_game_started(&app_auto);
+        });
+    }
     if stopped {
         teardown(&app);
     } else {
@@ -507,10 +517,6 @@ pub fn overlay_set_active_game(
         // visible again, and any already-open PiP snaps over the game monitor.
         crosshair::restore();
         crate::youtube_pip::reassert_over_game(&app);
-        let app_auto = app.clone();
-        tauri::async_runtime::spawn(async move {
-            crate::media_bus::on_game_started(&app_auto);
-        });
         // Anti-cheat with notifications muted: destroy any toast renderer a
         // previous game left parked, so this session has no extra WebView2.
         if anti_cheat && !notifications_allowed {
