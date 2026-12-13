@@ -119,6 +119,14 @@ export async function openInstallDialog(appName: string): Promise<void> {
   }
 
   if (appName.startsWith("ea::")) {
+    // Turning the direct path off hands installs back to the EA App, the same
+    // way the library card's install action already routes them.
+    if (!S.eaDirectEnabled) {
+      void companionGameAction("ea", appName.slice(4), "install").catch((e: unknown) =>
+        toast(localizeMessage(String(e)), "err"),
+      );
+      return;
+    }
     await openEaInstallDialog(appName);
     return;
   }
