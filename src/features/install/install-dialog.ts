@@ -308,7 +308,7 @@ function splitInstallRoot(path: string): { dir: string; folder: string } {
 }
 
 /** EA's installer locale names, from the launcher's language codes. */
-function eaLocale(language: string): string {
+export function eaLocale(language: string): string {
   const map: Record<string, string> = {
     ar: "ar_SA",
     de: "de_DE",

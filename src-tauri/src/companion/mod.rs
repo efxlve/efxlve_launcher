@@ -1988,6 +1988,46 @@ pub async fn ea_cloud_status(id: String) -> Result<ea_cloud::CloudStatus, String
     ea_cloud::status(&offer).await
 }
 
+/// One add-on the account owns for a game.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EaDlc {
+    /// Origin offer id; `ea_content_plan` and `ea_content_install` take it.
+    pub id: String,
+    pub name: String,
+    /// The launcher installed this add-on into the game's folder.
+    pub installed: bool,
+}
+
+/// Lists the add-ons the account owns for one EA game. Read only: the game page
+/// decides what to install and hands the id back to the content path.
+#[tauri::command]
+pub fn ea_dlc_list(id: String) -> Vec<EaDlc> {
+    let games = discover("ea");
+    let game = games.iter().find(|game| game.id == id);
+    let key = game
+        .and_then(ea_owned_row)
+        .map(|row| row.id)
+        .unwrap_or_else(|| id.clone());
+    let root = game.map(|game| game.install_path.clone()).unwrap_or_default();
+    ea_login::dlcs_for_base(&key)
+        .into_iter()
+        .map(|dlc| {
+            let installed = ea_content::recorded_install(&dlc.id)
+                .map(|record| {
+                    root.is_empty()
+                        || same_install_root(&record.root, std::path::Path::new(&root))
+                })
+                .unwrap_or(false);
+            EaDlc {
+                id: dlc.id,
+                name: dlc.name,
+                installed,
+            }
+        })
+        .collect()
+}
+
 /// Clears the screenshot hotkey's active game once the process exits, adds the
 /// session to the locally tracked playtime, and quits the client when the user
 /// asked for it. The client protocol returns before the game window exists, so

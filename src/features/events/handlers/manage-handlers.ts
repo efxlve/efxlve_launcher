@@ -4,7 +4,7 @@
  */
 
 import { progressToast, toast } from "../../../core/toast";
-import { formatSyncStamp, localizeMessage, t as i18nT } from "../../../i18n";
+import { currentLanguage, formatSyncStamp, localizeMessage, t as i18nT } from "../../../i18n";
 import { S } from "../../../core/state";
 import { esc, fmtBytes, parseEnvText } from "../../../core/utils";
 import { rawOf, summaryOf } from "../../../core/selectors";
@@ -17,14 +17,18 @@ import { openInstalledOptions } from "../../dlc/selective-install";
 import { gogCloudRestore, gogCloudUpload, gogVerifyGame } from "../../../gog";
 import { askConfirm } from "../../../core/confirm-dialog";
 import { nileCreateDesktopShortcut, nileVerify } from "../../../nile";
+import { eaContentInstall } from "../../../companion";
+import { eaLocale } from "../../install/install-dialog";
 import {
   closeManagePopup,
   manageSearchOpen,
   openManagePopup,
+  refreshEaCloud,
+  refreshEaDlcs,
   resetVerifyInPlace,
   setManageSearchOpen,
   setManageTab,
-  refreshEaCloud,
+  updateEaDlcBoxInPlace,
   updateGogCloudBoxInPlace,
   updateManageModalInputsInPlace,
   updateManageSyncBar,
@@ -315,6 +319,28 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
           updateGogCloudBoxInPlace(id);
         }
       })();
+      return true;
+    }
+
+    case "ea-dlc-install": {
+      const dlc = t.dataset.dlc;
+      if (!id || !dlc) return true;
+      // The command resolves the add-on to its base game's folder and returns
+      // before the download starts; the progress events carry the add-on id.
+      S.eaContentInstalling.add(dlc);
+      updateEaDlcBoxInPlace(id);
+      void eaContentInstall(dlc, null, eaLocale(currentLanguage()))
+        .catch((error: unknown) => {
+          S.eaContentInstalling.delete(dlc);
+          toast(localizeMessage(String(error)), "err");
+        })
+        .finally(() => updateEaDlcBoxInPlace(id));
+      return true;
+    }
+
+    case "ea-dlc-refresh": {
+      if (!id) return true;
+      refreshEaDlcs(id);
       return true;
     }
 

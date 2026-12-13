@@ -185,6 +185,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `ea_direct_probe` | `eaDirectProbe({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_direct_set_enabled` | `eaDirectSetEnabled({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_direct_status` | `eaDirectStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `ea_dlc_list` | `eaDlcList({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_install_dir` | `eaInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_login_hide` | `eaLoginHide({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `ea_login_open` | `eaLoginOpen({ ... })` | `src-tauri/src/companion/mod.rs` |

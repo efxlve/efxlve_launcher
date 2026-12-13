@@ -19,7 +19,7 @@ import { gogCloudSaves, gogSavePath } from "../../gog";
 import type { GameSource } from "../../core/types";
 import { renderBackupListHtml } from "../drawer/drawer-widgets";
 import { storeVersionLabel } from "../drawer/external-versions";
-import { eaCloudStatus, ubiDirectLaunchMode, ubiSavePath } from "../../companion";
+import { eaCloudStatus, eaDlcList, ubiDirectLaunchMode, ubiSavePath } from "../../companion";
 import { renderManageCloudBackupRow, updateManageCloudRowInPlace } from "../cloud-backup/cloud-backup-view";
 import { initCloudBackupSettings, loadCloudBackupsAction } from "../cloud-backup/cloud-backup-actions";
 import { hydrateUpscalerPanel, upscalerGroup } from "../upscalers/upscaler-panel";
@@ -48,7 +48,7 @@ function row(title: string, desc: string, actions: string, extra = "", descId = 
 }
 
 /** Left-rail sections of the manage panel. */
-type ManageTab = "files" | "saves" | "cover" | "launch" | "playtime" | "library" | "graphics" | "danger" | "steam-launch";
+type ManageTab = "files" | "saves" | "addons" | "cover" | "launch" | "playtime" | "library" | "graphics" | "danger" | "steam-launch";
 
 /**
  * One titled block of the panel. Every group is also a tab: the rail switches
@@ -626,6 +626,17 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
             </div>
           `)
         : "";
+  // Add-ons have no library row of their own: they are listed here and install
+  // into this game's folder, one content offer at a time.
+  const addons =
+    source === "ea" && s.installed
+      ? group("addons", "package", t("manage.groupAddons"), `
+          <div class="row mg-row stack">
+            <div class="mg-desc">${t("ea.addonsDesc")}</div>
+            <div id="ea-dlc-box" class="mg-desc">${renderEaDlcBox(s.appName)}</div>
+          </div>
+        `)
+      : "";
   const updates =
     source === "ubisoft" && s.installed
       ? `<div data-ubi-update-row>${row(
@@ -650,6 +661,7 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
     <div class="manage-tab-content">
       ${group("files", "folder", t("manage.groupFiles"), `${files}${verify}${eaContent}${release}${adopt}${move}${updates}${s.installed ? archiveManageRow(s) : ""}${installSizeRow(s.installSize, s.installed, s.appName)}`)}
       ${saves}
+      ${addons}
       ${group("cover", "image", t("manage.groupCover"), row(t("manage.coverTitle"), t("manage.coverDesc"),
         `<button class="btn ghost small" data-act="open-custom-cover" data-target="cover" data-id="${s.appName}">${icon("image", 13)} ${t("manage.coverChange")}</button>`))}
       ${group("playtime", "clock", t("manage.groupPlaytime"), row(`${t("manage.totalPlaytime")}: <span class="tabular-nums">${esc(playtime)}</span>`, "", "", playtimeBreakdownHtml(s.appName, s.title)), t("manage.totalPlaytime"))}
@@ -774,6 +786,65 @@ export function updateEaCloudBoxInPlace(appName: string): void {
 /** Re-reads the account's cloud list; the lock is taken again for the manifest. */
 export function refreshEaCloud(appName: string): void {
   ensureEaCloud(appName, true);
+}
+
+/**
+ * Add-ons are listed from the owned catalog and installed through the content
+ * service into the base game's folder, one offer at a time.
+ */
+function ensureEaDlcs(appName: string, force = false): void {
+  if (!force && (S.eaDlcCache.has(appName) || S.eaDlcLoading.has(appName))) return;
+  if (force) S.eaDlcCache.delete(appName);
+  S.eaDlcLoading.add(appName);
+  eaDlcList(appName.slice(4))
+    .then((items) => S.eaDlcCache.set(appName, items))
+    .catch(() => S.eaDlcCache.set(appName, []))
+    .finally(() => {
+      S.eaDlcLoading.delete(appName);
+      updateEaDlcBoxInPlace(appName);
+    });
+}
+
+function renderEaDlcBox(appName: string): string {
+  const items = S.eaDlcCache.get(appName);
+  if (!items) {
+    ensureEaDlcs(appName);
+    return `<span class="mg-inline">${icon("refresh", 13, "spin")} ${t("cloud.statusChecking")}</span>`;
+  }
+  const refresh = `<div class="mg-inline"><button class="btn ghost small" data-act="ea-dlc-refresh" data-id="${esc(appName)}">${icon("refresh", 13)} ${t("ea.addonsRefresh")}</button></div>`;
+  if (items.length === 0) {
+    return `<div class="mg-inline">${t("ea.addonsEmpty")}</div>${refresh}`;
+  }
+  const rows = items
+    .map((dlc) => {
+      const busy = S.eaContentInstalling.has(dlc.id);
+      const action = busy
+        ? `<button class="btn ghost small" disabled>${icon("download", 13)} ${t("ea.addonsInstalling")}</button>`
+        : dlc.installed
+          ? `<button class="btn ghost small" disabled>${icon("check", 13)} ${t("ea.addonsInstalled")}</button>`
+          : `<button class="btn ghost small" data-act="ea-dlc-install" data-id="${esc(appName)}" data-dlc="${esc(dlc.id)}">${icon("download", 13)} ${t("ea.addonsInstall")}</button>`;
+      return `
+        <div class="row mg-row">
+          <div class="row-main">
+            <div class="mg-title">${esc(dlc.name)}</div>
+          </div>
+          <div class="row-actions">${action}</div>
+        </div>`;
+    })
+    .join("");
+  return `${rows}${refresh}`;
+}
+
+export function updateEaDlcBoxInPlace(appName: string): void {
+  if (S.currentModalAppName !== appName) return;
+  const box = document.getElementById("ea-dlc-box");
+  if (!box) return;
+  box.innerHTML = renderEaDlcBox(appName);
+}
+
+/** Re-reads the add-on list, for a catalog change or a finished install. */
+export function refreshEaDlcs(appName: string): void {
+  ensureEaDlcs(appName, true);
 }
 
 /**

@@ -653,6 +653,18 @@ export interface EaCloudStatus {
 export const eaCloudStatus = (id: string) =>
   invoke<EaCloudStatus>("ea_cloud_status", { id });
 
+/** One add-on the account owns for an EA game. */
+export interface EaDlc {
+  /** Origin offer id; `eaContentPlan` and `eaContentInstall` take it. */
+  id: string;
+  name: string;
+  /** The launcher installed it into the game's folder. */
+  installed: boolean;
+}
+
+/** Lists the add-ons the account owns for one game. Read only. */
+export const eaDlcList = (id: string) => invoke<EaDlc[]>("ea_dlc_list", { id });
+
 export const companionResolveCovers = (
   queries: { store: string; id: string; name: string; storeId: string; cover?: string }[],
 ) => invoke<CompanionCoverHit[]>("companion_resolve_covers", { queries });

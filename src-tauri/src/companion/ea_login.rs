@@ -703,6 +703,32 @@ fn find_base<'a>(owned: &'a [OwnedGame], id: &str) -> Option<&'a OwnedGame> {
         .find(|row| !row.dlc && row.master_title_id.trim().eq_ignore_ascii_case(master))
 }
 
+/// The add-ons the owned list holds for one base game, by name.
+///
+/// The same master title id that links an add-on to its game groups every
+/// add-on of that game, which is exactly what `addonSearch` takes on the wire.
+fn find_dlcs<'a>(owned: &'a [OwnedGame], id: &str) -> Vec<&'a OwnedGame> {
+    let Some(base) = owned.iter().find(|row| !row.dlc && matches(id, row)) else {
+        return Vec::new();
+    };
+    let master = base.master_title_id.trim();
+    if master.is_empty() {
+        return Vec::new();
+    }
+    let mut found: Vec<&OwnedGame> = owned
+        .iter()
+        .filter(|row| row.dlc && row.master_title_id.trim().eq_ignore_ascii_case(master))
+        .collect();
+    found.sort_by_key(|row| row.name.to_lowercase());
+    found
+}
+
+/// The add-ons the account owns for one game.
+pub(crate) fn dlcs_for_base(id: &str) -> Vec<OwnedGame> {
+    let owned = cached_owned();
+    find_dlcs(&owned, id).into_iter().cloned().collect()
+}
+
 /// The add-on behind an id and the game it installs into, when both are owned.
 pub(crate) fn dlc_target(id: &str) -> Option<(OwnedGame, OwnedGame)> {
     let owned = cached_owned();
@@ -1388,5 +1414,33 @@ mod tests {
         ];
         let base = find_base(&owned, "DLC").expect("base");
         assert_eq!(base.id, "base");
+    }
+
+    #[test]
+    fn the_add_ons_of_a_game_are_the_ones_with_its_master_title() {
+        let owned = vec![
+            owned_row("base", "100", "194814", false),
+            owned_row("Zeta Pack", "201", "194814", true),
+            owned_row("Alpha Pack", "200", "194814", true),
+            owned_row("Other Game Pack", "300", "999", true),
+        ];
+        let ids: Vec<&str> = find_dlcs(&owned, "base")
+            .iter()
+            .map(|row| row.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["Alpha Pack", "Zeta Pack"]);
+        // The base answers to its content id as well.
+        assert_eq!(find_dlcs(&owned, "100").len(), 2);
+        // An add-on is not a base, so it never lists siblings.
+        assert!(find_dlcs(&owned, "Alpha Pack").is_empty());
+    }
+
+    #[test]
+    fn a_game_without_a_master_title_lists_no_add_ons() {
+        let owned = vec![
+            owned_row("bare", "1", "", false),
+            owned_row("dlc", "2", "", true),
+        ];
+        assert!(find_dlcs(&owned, "bare").is_empty());
     }
 }
