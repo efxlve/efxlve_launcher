@@ -721,7 +721,9 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     // The screenshot hotkey needs to know which game is on screen. The install
     // folder is enough to match the process; client protocols do not expose the
     // executable name. Ubisoft Connect has its own F12 screenshot tool, so only
-    // its close-after-play watcher is worth spawning.
+    // its close-after-play watcher is worth spawning. An EA title that still
+    // has to hand off to the EA App (anti-cheat, legacy) drops that window to
+    // the tray once the game itself is running.
     let install_path = std::path::Path::new(&game.install_path)
         .is_dir()
         .then(|| std::path::PathBuf::from(&game.install_path));
@@ -738,7 +740,7 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
             Some(app_name),
             game.store.clone(),
             install_path.clone(),
-            false,
+            game.store == "ea",
         );
     }
     // Riot hands every action to RiotClientServices.exe with a product flag.
@@ -1932,7 +1934,9 @@ pub fn companion_set_close_after_play(store: String, enabled: bool) -> Result<()
 /// the watcher waits for a process first, then for it to disappear. Riot and
 /// Battle.net can spend minutes updating before the game window appears, hence
 /// the long grace. `app_name` is `None` for stores whose screenshot tool stays
-/// the client's own (Ubisoft).
+/// the client's own (Ubisoft). `minimize_client` drops the client window this
+/// launch opened to the tray once the game itself runs, so an EA title that
+/// needs the EA App never leaves that window over the running game.
 fn watch_companion_exit(
     app: tauri::AppHandle,
     app_name: Option<String>,
