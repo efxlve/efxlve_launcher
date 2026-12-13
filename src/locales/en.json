@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "EA publishes no cloud saves for this game.",
   "ea.cloudLockWarning": "The cloud lock could not be released; EA drops it in a few minutes.",
   "ea.cloudRefresh": "Refresh",
+  "ea.dlcNeedsBase": "Install the base game first. This add-on is placed in its folder.",
   "lib.coverSize": "Grid density",
   "lib.coverSizeAuto": "Auto",
   "lib.coverSizeAutoDesc": "Follows the window",

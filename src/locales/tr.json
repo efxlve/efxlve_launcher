@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "EA bu oyun için bulut kaydı yayınlamıyor.",
   "ea.cloudLockWarning": "Bulut kilidi bırakılamadı; EA birkaç dakika içinde kendisi bırakır.",
   "ea.cloudRefresh": "Yenile",
+  "ea.dlcNeedsBase": "Önce ana oyunu kurun. Bu eklenti onun klasörüne yerleşir.",
   "lib.coverSize": "Izgara yoğunluğu",
   "lib.coverSizeAuto": "Otomatik",
   "lib.coverSizeAutoDesc": "Pencereyi takip eder",

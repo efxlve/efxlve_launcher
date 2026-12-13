@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "EA ne propose pas de sauvegarde cloud pour ce jeu.",
   "ea.cloudLockWarning": "Le verrou cloud n'a pas pu être libéré ; EA le libérera dans quelques minutes.",
   "ea.cloudRefresh": "Actualiser",
+  "ea.dlcNeedsBase": "Installez d'abord le jeu de base. Cet add-on est placé dans son dossier.",
   "lib.coverSize": "Densité de la grille",
   "lib.coverSizeAuto": "Auto",
   "lib.coverSizeAutoDesc": "Suit la fenêtre",

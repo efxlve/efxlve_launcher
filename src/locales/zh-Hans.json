@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "EA 未为此游戏提供云存档。",
   "ea.cloudLockWarning": "无法释放云存档锁；EA 会在几分钟后释放。",
   "ea.cloudRefresh": "刷新",
+  "ea.dlcNeedsBase": "请先安装基础游戏。此附加内容会被放入其文件夹。",
   "lib.coverSize": "网格密度",
   "lib.coverSizeAuto": "自动",
   "lib.coverSizeAutoDesc": "跟随窗口",

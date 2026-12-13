@@ -43,7 +43,7 @@ static VERIFIER: Mutex<Option<String>> = Mutex::new(None);
 static SESSION: Mutex<Option<EaTokens>> = Mutex::new(None);
 
 /// One owned game from the EA account service.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct OwnedGame {
     /// Origin offer id, the stable account-side identity.
     pub id: String,
@@ -72,6 +72,10 @@ pub(crate) struct OwnedGame {
     /// The save-folder globs the offer publishes, as XML (`SaveFileCriteria`).
     #[serde(default)]
     pub cloud_config: String,
+    /// True for an add-on. It has no library row of its own: it installs into
+    /// the folder of the game it belongs to.
+    #[serde(default)]
+    pub dlc: bool,
 }
 
 fn owned_cache_path() -> PathBuf {
@@ -676,6 +680,37 @@ pub(crate) fn is_dlc(display_type: &str, game_type: &str) -> bool {
     matches!(game_type.to_lowercase().as_str(), "extra_content" | "expansion")
 }
 
+/// An owned row answers to its offer id and to its content id.
+fn matches(id: &str, row: &OwnedGame) -> bool {
+    row.id.eq_ignore_ascii_case(id)
+        || (!row.content_id.is_empty() && row.content_id.eq_ignore_ascii_case(id))
+}
+
+/// Picks the base game an add-on installs into out of the owned list.
+///
+/// EA keys add-ons by master title id: `addonSearch` takes it as its first
+/// argument, and an owned add-on reports the same `primaryMasterTitleId` as the
+/// game it belongs to. A row without one cannot be linked, and neither can an
+/// add-on whose base is not in the account.
+fn find_base<'a>(owned: &'a [OwnedGame], id: &str) -> Option<&'a OwnedGame> {
+    let dlc = owned.iter().find(|row| row.dlc && matches(id, row))?;
+    let master = dlc.master_title_id.trim();
+    if master.is_empty() {
+        return None;
+    }
+    owned
+        .iter()
+        .find(|row| !row.dlc && row.master_title_id.trim().eq_ignore_ascii_case(master))
+}
+
+/// The add-on behind an id and the game it installs into, when both are owned.
+pub(crate) fn dlc_target(id: &str) -> Option<(OwnedGame, OwnedGame)> {
+    let owned = cached_owned();
+    let base = find_base(&owned, id)?.clone();
+    let dlc = owned.into_iter().find(|row| row.dlc && matches(id, row))?;
+    Some((dlc, base))
+}
+
 /// The owned catalog: entitlements first, then the offer details (content id,
 /// achievement set, slug) in bounded batches.
 pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> {
@@ -784,9 +819,9 @@ pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> 
     let mut seen = std::collections::HashSet::new();
     for (id, product_name, product_slug) in entitlements {
         let offer = offers.get(&id).cloned().unwrap_or_default();
-        if is_dlc(&offer.display_type, &offer.game_type) {
-            continue;
-        }
+        // Add-ons stay in the owned list: they are not library rows, but the
+        // content service installs them into the game they belong to.
+        let dlc = is_dlc(&offer.display_type, &offer.game_type);
         let name = if !product_name.is_empty() {
             product_name
         } else if !offer.display_name.is_empty() {
@@ -811,6 +846,7 @@ pub(crate) async fn fetch_owned(access: &str) -> Result<Vec<OwnedGame>, String> 
             master_title_id: offer.master_title_id.clone(),
             multiplayer_id: offer.multiplayer_id.clone(),
             cloud_config: offer.cloud_config.clone(),
+            dlc,
         });
     }
     games.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
@@ -1092,6 +1128,11 @@ pub(crate) fn achievements_response(items: Vec<EaAchievement>) -> GameAchievemen
 /// identity (and its playtime); only the missing deep links are filled in.
 pub(crate) fn merge_owned(games: &mut Vec<FoundGame>) {
     for owned in cached_owned() {
+        // An add-on is not a game: its files live in the base game's folder and
+        // it carries no launch or install entry of its own.
+        if owned.dlc {
+            continue;
+        }
         let title = ea::normalize_title(&owned.name);
         let existing = games.iter_mut().find(|game| {
             (!owned.content_id.is_empty()
@@ -1212,6 +1253,7 @@ mod tests {
             master_title_id: "194814".into(),
             multiplayer_id: "64053".into(),
             cloud_config: String::new(),
+            dlc: false,
         };
         let title = ea::normalize_title(&owned.name);
         let existing = games.iter_mut().find(|game| {
@@ -1298,5 +1340,53 @@ mod tests {
         assert!(!safe_offer_id("id\"} extra{"));
         assert!(!safe_offer_id(""));
         assert!(!safe_offer_id(&"x".repeat(65)));
+    }
+
+    fn owned_row(id: &str, content: &str, master: &str, dlc: bool) -> OwnedGame {
+        OwnedGame {
+            id: id.into(),
+            name: id.into(),
+            content_id: content.into(),
+            master_title_id: master.into(),
+            dlc,
+            ..OwnedGame::default()
+        }
+    }
+
+    #[test]
+    fn an_add_on_resolves_to_the_game_with_its_master_title() {
+        let owned = vec![
+            owned_row("Origin.OFR.50.0001", "100", "194814", false),
+            owned_row("Origin.OFR.50.0002", "200", "194814", true),
+            owned_row("Origin.OFR.50.0003", "300", "999", true),
+        ];
+        let base = find_base(&owned, "Origin.OFR.50.0002").expect("base by offer id");
+        assert_eq!(base.id, "Origin.OFR.50.0001");
+        // The content id answers the same way as the offer id.
+        let base = find_base(&owned, "200").expect("base by content id");
+        assert_eq!(base.id, "Origin.OFR.50.0001");
+        // An add-on whose base is not in the account has no link.
+        assert!(find_base(&owned, "Origin.OFR.50.0003").is_none());
+        // A game is not an add-on, so it never resolves to itself.
+        assert!(find_base(&owned, "Origin.OFR.50.0001").is_none());
+    }
+
+    #[test]
+    fn an_add_on_without_a_master_title_cannot_be_linked() {
+        let owned = vec![
+            owned_row("base", "1", "194814", false),
+            owned_row("dlc", "2", "", true),
+        ];
+        assert!(find_base(&owned, "dlc").is_none());
+    }
+
+    #[test]
+    fn the_base_lookup_ignores_case_and_padding() {
+        let owned = vec![
+            owned_row("base", "1", " ABC ", false),
+            owned_row("dlc", "2", "abc", true),
+        ];
+        let base = find_base(&owned, "DLC").expect("base");
+        assert_eq!(base.id, "base");
     }
 }

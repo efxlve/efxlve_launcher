@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "لا توفر EA حفظًا سحابيًا لهذه اللعبة.",
   "ea.cloudLockWarning": "تعذر تحرير قفل السحابة؛ ستقوم EA بتحريره خلال دقائق.",
   "ea.cloudRefresh": "تحديث",
+  "ea.dlcNeedsBase": "ثبّت اللعبة الأساسية أولًا. توضع هذه الإضافة في مجلدها.",
   "lib.coverSize": "كثافة الشبكة",
   "lib.coverSizeAuto": "تلقائي",
   "lib.coverSizeAutoDesc": "يتبع النافذة",

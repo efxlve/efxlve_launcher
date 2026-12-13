@@ -1365,6 +1365,8 @@ pub struct EaContentPlan {
     /// The package ships the OOA activation runtime. Files can be installed
     /// here, but the game itself hands its launch to the EA App.
     pub ooa: bool,
+    /// This plan installs an add-on into the folder of its base game.
+    pub dlc: bool,
     /// A pre-DiP/disc package; its installer must run through the EA App.
     pub legacy: bool,
     /// The pre-DiP package has the `<executable>` installer block, so the
@@ -1412,7 +1414,12 @@ struct EaContentProgress {
 
 /// The owned catalog row behind an installed or catalog EA game.
 fn ea_owned_row(game: &FoundGame) -> Option<ea_login::OwnedGame> {
-    let owned = ea_login::cached_owned();
+    // An add-on is not a game's account row: it carries no launch entry and its
+    // title and slug belong to the add-on, so it never backs a library row.
+    let owned: Vec<_> = ea_login::cached_owned()
+        .into_iter()
+        .filter(|row| !row.dlc)
+        .collect();
     if let Some(row) = owned.iter().find(|row| row.id == game.id) {
         return Some(row.clone());
     }
@@ -1453,13 +1460,44 @@ fn same_install_root(recorded: &str, root: &std::path::Path) -> bool {
 
 /// Resolves the library row and its folder. An explicit path wins over the
 /// discovered install path, then the default EA library folder.
+/// The library row an owned entry resolves to, by offer id, content id or title.
+fn library_row_for(games: &[FoundGame], owned: &ea_login::OwnedGame) -> Option<FoundGame> {
+    let title = ea::normalize_title(&owned.name);
+    games
+        .iter()
+        .find(|game| {
+            game.id == owned.id
+                || (!owned.content_id.is_empty()
+                    && game.store_id.split(',').any(|part| part.trim() == owned.content_id))
+                || (!title.is_empty() && ea::normalize_title(&game.name) == title)
+        })
+        .cloned()
+}
+
 fn ea_content_target(    id: &str,
     path: Option<String>,
 ) -> Result<(FoundGame, ea_login::OwnedGame, std::path::PathBuf), String> {
     if id.is_empty() {
         return Err("Unknown game".into());
     }
-    let game = discover("ea")
+    let games = discover("ea");
+    // An add-on is not a library row. It ships into the game it belongs to, so
+    // the base supplies the folder and the add-on supplies the package; the
+    // base has to be installed already or there is nothing to add to.
+    if let Some((dlc, base)) = ea_login::dlc_target(id) {
+        let game =
+            library_row_for(&games, &base).ok_or_else(|| "@t:ea.dlcNeedsBase".to_string())?;
+        let root = path
+            .filter(|path| !path.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                (!game.install_path.is_empty())
+                    .then(|| std::path::PathBuf::from(&game.install_path))
+            })
+            .ok_or_else(|| "@t:ea.dlcNeedsBase".to_string())?;
+        return Ok((game, dlc, root));
+    }
+    let game = games
         .into_iter()
         .find(|game| game.id == id)
         .ok_or_else(|| "Unknown game".to_string())?;
@@ -1484,8 +1522,15 @@ pub async fn ea_content_plan(
     let (game, owned, root) = ea_content_target(&id, path)?;
     let access = ea_login::ensure_access().await?;
     let plan = ea_content::plan_install(&access, &owned.id, &root).await?;
-    let installed_version = ea_install::installed_version(&root).unwrap_or_default();
-    let installed = ea_install::has_install(&root);
+    // An add-on lands in a folder that already holds its base game, so the
+    // base's version says nothing about whether the add-on is installed.
+    let dlc = owned.dlc;
+    let installed_version = if dlc {
+        String::new()
+    } else {
+        ea_install::installed_version(&root).unwrap_or_default()
+    };
+    let installed = !dlc && ea_install::has_install(&root);
     let local_build = ea_content::recorded_install(&owned.id)
         .filter(|record| same_install_root(&record.root, &root))
         .map(|record| record.build_id)
@@ -1500,7 +1545,8 @@ pub async fn ea_content_plan(
     Ok(EaContentPlan {
         id: game.id,
         offer_id: owned.id,
-        name: game.name,
+        name: if dlc { owned.name } else { game.name },
+        dlc,
         build_id: plan.build_id.clone(),
         version: plan.version.clone(),
         update_available: installed && changed,
@@ -1693,8 +1739,10 @@ pub async fn ea_content_install(
             && !game.install_path.is_empty()
             && same_install_root(&game.install_path, &root)
         {
-            let job_game = game.id.clone();
-            let job_name = game.name.clone();
+            // The worker re-resolves the target from this id, so an add-on has
+            // to travel as its own offer id and not as the base game's row.
+            let job_game = if owned.dlc { owned.id.clone() } else { game.id.clone() };
+            let job_name = if owned.dlc { owned.name.clone() } else { game.name.clone() };
             tauri::async_runtime::spawn(async move {
                 ea_elevated::install(app, job_game, job_name, locale).await;
             });
@@ -1705,8 +1753,8 @@ pub async fn ea_content_install(
             root.display()
         ));
     }
-    let game_id = game.id.clone();
-    let name = game.name.clone();
+    let game_id = if owned.dlc { owned.id.clone() } else { game.id.clone() };
+    let name = if owned.dlc { owned.name.clone() } else { game.name.clone() };
     let offer_id = owned.id.clone();
     tauri::async_runtime::spawn(async move {
         use tauri::Emitter;
@@ -2617,6 +2665,7 @@ mod tests {
             update_available: update,
             eaac,
             ooa: false,
+            dlc: false,
             legacy: false,
             legacy_installable: false,
             root: String::new(),

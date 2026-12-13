@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "A EA não oferece saves na nuvem para este jogo.",
   "ea.cloudLockWarning": "Não foi possível liberar o bloqueio da nuvem; a EA o libera em alguns minutos.",
   "ea.cloudRefresh": "Atualizar",
+  "ea.dlcNeedsBase": "Instale o jogo base primeiro. Este complemento vai para a pasta dele.",
   "lib.coverSize": "Densidade da grade",
   "lib.coverSizeAuto": "Auto",
   "lib.coverSizeAutoDesc": "Segue a janela",

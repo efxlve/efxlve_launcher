@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "このゲームには EA のクラウドセーブがありません。",
   "ea.cloudLockWarning": "クラウドのロックを解除できませんでした。数分後に EA が解除します。",
   "ea.cloudRefresh": "更新",
+  "ea.dlcNeedsBase": "先にベースゲームをインストールしてください。このアドオンはそのフォルダーに配置されます。",
   "lib.coverSize": "グリッド密度",
   "lib.coverSizeAuto": "自動",
   "lib.coverSizeAutoDesc": "ウィンドウに合わせる",

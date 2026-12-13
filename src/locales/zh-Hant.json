@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "EA 未為此遊戲提供雲端存檔。",
   "ea.cloudLockWarning": "無法釋放雲端鎖定；EA 會在幾分鐘後釋放。",
   "ea.cloudRefresh": "重新整理",
+  "ea.dlcNeedsBase": "請先安裝基礎遊戲。此外掛內容會放入其資料夾。",
   "lib.coverSize": "格線密度",
   "lib.coverSizeAuto": "自動",
   "lib.coverSizeAutoDesc": "跟隨視窗",

@@ -3959,6 +3959,7 @@
   "ea.cloudUnsupported": "EA no ofrece partidas en la nube para este juego.",
   "ea.cloudLockWarning": "No se pudo liberar el bloqueo de la nube; EA lo liberará en unos minutos.",
   "ea.cloudRefresh": "Actualizar",
+  "ea.dlcNeedsBase": "Instala primero el juego base. Este complemento se coloca en su carpeta.",
   "lib.coverSize": "Densidad de la cuadrícula",
   "lib.coverSizeAuto": "Auto",
   "lib.coverSizeAutoDesc": "Sigue la ventana",

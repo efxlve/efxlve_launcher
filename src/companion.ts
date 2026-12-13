@@ -558,6 +558,8 @@ export interface EaContentPlan {
   updateAvailable: boolean;
   eaac: boolean;
   ooa: boolean;
+  /** This plan installs an add-on into its base game's folder. */
+  dlc: boolean;
   legacy: boolean;
   legacyInstallable: boolean;
   root: string;
