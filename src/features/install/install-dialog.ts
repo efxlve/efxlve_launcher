@@ -662,9 +662,9 @@ export function renderInstallDialog(): void {
   // The direct dialog is the default, but a first-time user may want the
   // official client to own the install. Keep that path one click away.
   const clientInstall = isUbi
-    ? `<button type="button" class="btn ghost small" data-act="install-client" data-id="${esc(appName)}">${icon("external", 13)} ${t("accounts.ubiClientInstall")}</button>`
+    ? `<button type="button" class="btn ghost" data-act="install-client" data-id="${esc(appName)}">${icon("external", 14)} ${t("accounts.ubiClientInstall")}</button>`
     : isEa
-      ? `<button type="button" class="btn ghost small" data-act="install-client" data-id="${esc(appName)}">${icon("external", 13)} ${t("accounts.eaClientInstall")}</button>`
+      ? `<button type="button" class="btn ghost" data-act="install-client" data-id="${esc(appName)}">${icon("external", 14)} ${t("accounts.eaClientInstall")}</button>`
       : "";
   const s = summaryOf(appName);
   if (!s) return;
@@ -692,11 +692,20 @@ export function renderInstallDialog(): void {
       ].join("")
     : "";
   const options = sections ? `<div class="install-options">${sections}</div>` : "";
+  const gogImportBtn = isGog
+    ? `<button type="button" class="btn ghost" data-act="gog-import-existing" data-id="${esc(appName)}">${t("settings.importInstalled")}</button>`
+    : "";
+  const footerAlt = ubiBlocked ? "" : gogImportBtn || clientInstall;
+  const dialogTitle = ubiBlocked
+    ? esc(t("external.ubisoftTitle"))
+    : opts?.hasOptions
+      ? esc(t("install.titleWithGame", { game: s.title }))
+      : t("install.title");
   installRoot.innerHTML = `
     <div class="selective-overlay" data-act="install-overlay-close">
       <div class="selective-dialog install-dialog">
         <div class="selective-header">
-          <h2>${opts?.hasOptions ? esc(t("install.titleWithGame", { game: s.title })) : t("install.title")}</h2>
+          <h2>${dialogTitle}</h2>
           <button class="manage-head-close" data-act="install-cancel" title="${t("common.close")}">${icon("x", 16)}</button>
         </div>
         <div class="install-body">
@@ -704,17 +713,27 @@ export function renderInstallDialog(): void {
             <div class="install-cover">${epicArt(s)}</div>
             <div class="install-game-info">
               <div class="install-game-title">${esc(s.title)}</div>
-              ${ubiBlocked ? "" : `<div class="install-game-stats${loading ? " is-loading" : ""}">
-                <span>${t("selective.downloadSize")}: ${sizeValue(downloadBytes)}</span>
-                <span>${t("selective.storageSize")}: ${sizeValue(diskBytes)}</span>
-              </div>`}
+              ${ubiBlocked
+                ? `<div class="install-game-sub">${esc(t("accounts.ubiDirectInstallHint"))}</div>`
+                : `<div class="install-game-stats${loading ? " is-loading" : ""}">
+                    <span>${t("selective.downloadSize")}: ${sizeValue(downloadBytes)}</span>
+                    <span>${t("selective.storageSize")}: ${sizeValue(diskBytes)}</span>
+                  </div>`}
             </div>
           </div>
 
           ${isEa && S.installDialogEaOoa ? `<div class="install-ea-note">${icon("shield", 14)}<span>${esc(t("ea.launchNeedsClient"))}</span></div>` : ""}
           ${isEa && S.installDialogEaLegacy ? `<div class="install-ea-note is-direct">${icon("check", 14)}<span>${esc(t("ea.launchMode.directDesc"))}</span></div>` : ""}
           ${ubiBlocked
-            ? `<div class="install-ea-note">${icon("alert-triangle", 14)}<span>${esc(t("accounts.ubiClientRunning"))}</span></div>`
+            ? `<div class="install-ea-note">${icon("alert-triangle", 14)}<span>${esc(t("accounts.ubiClientRunning"))}</span></div>
+               <div class="install-choice-actions">
+                 <button type="button" class="btn primary install-choice-btn" data-act="install-close-ubi-client" data-id="${esc(appName)}" data-gp-default ${S.installDialogUbiClosingClient ? "disabled" : ""}>
+                   ${icon("download", 14)} ${t("accounts.ubiCloseAndContinue")}
+                 </button>
+                 <button type="button" class="btn ghost install-choice-btn" data-act="install-client" data-id="${esc(appName)}">
+                   ${icon("external", 14)} ${t("accounts.ubiClientInstall")}
+                 </button>
+               </div>`
             : isUbi
               ? `<div class="install-ea-note is-direct">${icon("shield", 14)}<span>${esc(t("accounts.ubiDirectDetail5"))}</span></div>`
               : ""}
@@ -725,7 +744,7 @@ export function renderInstallDialog(): void {
               ${icon("folder", 14)}
               <input id="install-dir-input" class="install-path-input" value="${esc(S.installDialogDir)}" spellcheck="false" autocomplete="off" />
             </div>
-            <button type="button" class="install-browse-btn" data-act="install-browse">${t("common.browse")}</button>
+            <button type="button" class="btn ghost" data-act="install-browse">${t("common.browse")}</button>
           </div>
           ${isGog
             ? `<div class="install-final-path">${t("gog.folderNote")}</div>`
@@ -764,17 +783,15 @@ export function renderInstallDialog(): void {
           </div>`}
         </div>
         <div class="install-footer">
-          ${isGog ? `<button type="button" class="btn ghost small" data-act="gog-import-existing" data-id="${esc(appName)}">${t("settings.importInstalled")}</button>` : ""}
-          ${clientInstall}
-          <span style="flex:1"></span>
-          <button type="button" class="install-cancel-btn" data-act="install-cancel">${t("common.cancel")}</button>
-          ${ubiBlocked
-            ? `<button type="button" class="install-confirm-btn" data-act="install-close-ubi-client" data-id="${esc(appName)}" data-gp-default ${S.installDialogUbiClosingClient ? "disabled" : ""}>
-                ${icon("download", 14)} ${t("accounts.ubiCloseAndContinue")}
-              </button>`
-            : `<button type="button" class="install-confirm-btn" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
-                ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
-              </button>`}
+          ${footerAlt ? `<div class="install-footer-alt">${footerAlt}</div>` : ""}
+          <div class="install-footer-main">
+            <button type="button" class="btn ghost" data-act="install-cancel">${t("common.cancel")}</button>
+            ${ubiBlocked
+              ? ""
+              : `<button type="button" class="btn primary" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
+                  ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
+                </button>`}
+          </div>
         </div>
       </div>
     </div>`;
