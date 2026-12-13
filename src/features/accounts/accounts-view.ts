@@ -10,13 +10,10 @@
  */
 
 import { emptyState, icon } from "../../core/icons";
-import { render, scheduleRender } from "../../core/render";
+import { render } from "../../core/render";
 import { avatarFor, getCustomAvatar, S } from "../../core/state";
 import { esc } from "../../core/utils";
 import { localizeMessage, t } from "../../i18n";
-import { invoke } from "@tauri-apps/api/core";
-import { isTauri } from "../../core/constants";
-import { discordPageVisible, spotifyPageVisible } from "../../core/page-visibility";
 import { amazonDownloadActive } from "../auth/amazon-auth-actions";
 import { itchDownloadActive } from "../auth/itch-auth-actions";
 import { storeLogo } from "../store/store-logos";
@@ -206,57 +203,6 @@ function infoBox(key: string): string {
 /** Section caption that groups the cards. */
 function groupTitle(key: string): string {
   return `<h3 class="section-title acc-group-title">${t(key)}</h3>`;
-}
-
-/** Spotify is managed on the Music page, not as a store account. */
-function spotifyCard(): string {
-  return `
-    <section class="card acc-card">
-      <div class="acc-card-head">
-        <span class="acc-store-mark">${storeLogo("spotify")}</span>
-        <div class="row-main">
-          <div class="acc-store-name">Spotify</div>
-          <div class="row-meta">${t("accounts.spotifyDesc")}</div>
-        </div>
-        ${spotifyPageVisible() ? `<button class="btn ghost small" data-view="spotify">${icon("spotify", 14)} ${t("accounts.openMusic")}</button>` : ""}
-      </div>
-    </section>`;
-}
-
-/** Discord lives on its own page; the card mirrors the SDK session. */
-let discordSdkCache: { status: string; me?: { name?: string } | null } | null = null;
-let discordSdkLoading = false;
-
-function ensureDiscordSdkState(): void {
-  if (discordSdkCache || discordSdkLoading || !isTauri) return;
-  discordSdkLoading = true;
-  void invoke<{ status: string; me?: { name?: string } | null }>("discord_sdk_state")
-    .then((state) => {
-      discordSdkCache = state;
-      if (S.view === "accounts" || (S.view === "settings" && S.settingsSection === "account")) scheduleRender();
-    })
-    .catch(() => undefined)
-    .finally(() => {
-      discordSdkLoading = false;
-    });
-}
-
-function discordCard(): string {
-  ensureDiscordSdkState();
-  const ready = discordSdkCache?.status === "ready";
-  const name = discordSdkCache?.me?.name ?? "";
-  return `
-    <section class="card acc-card">
-      <div class="acc-card-head">
-        <span class="acc-store-mark">${storeLogo("discord")}</span>
-        <div class="row-main">
-          <div class="acc-store-name">Discord</div>
-          <div class="row-meta">${name ? esc(name) : t("accounts.discordDesc")}</div>
-        </div>
-        <span class="chip ${ready ? "ok" : ""}">${ready ? t("settings.connected") : t("accounts.discordIdle")}</span>
-        ${discordPageVisible() ? `<button class="btn ghost small" data-view="discord">${icon("discord", 14)} ${t("accounts.openDiscord")}</button>` : ""}
-      </div>
-    </section>`;
 }
 
 /** In-place DOM update for the connecting sequence inside the Epic card. */
@@ -956,9 +902,8 @@ function companionCard(store: "ea" | "ubisoft" | "xbox" | "battlenet" | "riot", 
 }
 
 /**
- * Account cards, grouped so the page reads as three short lists instead of one
- * long wall: stores the launcher manages itself, stores that live in their own
- * client, and the two integrations that are on the way.
+ * Account cards, grouped into two short lists instead of one long wall: stores
+ * the launcher manages itself, and stores that live in their own client.
  */
 function accountCards(): string {
   return `
@@ -975,10 +920,7 @@ function accountCards(): string {
     ${companionCard("battlenet", "Battle.net")}
     ${companionCard("ubisoft", "Ubisoft Connect")}
     ${companionCard("ea", "EA App")}
-    ${companionCard("riot", "Riot Games")}
-    ${groupTitle("accounts.groupServices")}
-    ${spotifyCard()}
-    ${discordCard()}`;
+    ${companionCard("riot", "Riot Games")}`;
 }
 
 /** Account list, switch, add and sign-out, embedded in Settings. */
