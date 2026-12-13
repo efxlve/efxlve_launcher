@@ -249,7 +249,7 @@ Technical documents:
 
 Efxlve Launcher exists because a lot of open-source people shared their work. The in-app legal notice (Settings → About) carries the trademark and data-source details.
 
-**Store backends:** [legendary](https://github.com/legendary-gl/legendary) (Epic), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) (GOG), [Nile](https://github.com/imLinguin/nile) (Amazon), [butler](https://github.com/itchio/butler) (itch.io), [Comet](https://github.com/imLinguin/comet) (GOG Galaxy achievements), [xtool](https://github.com/Razor12911/xtool) (optional archive precompressor), [SteamGridDB](https://www.steamgriddb.com/) (cover art).
+**Store backends:** [legendary](https://github.com/legendary-gl/legendary) (Epic), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) (GOG), [Nile](https://github.com/imLinguin/nile) (Amazon), [butler](https://github.com/itchio/butler) (itch.io), [Comet](https://github.com/imLinguin/comet) (GOG Galaxy achievements), [Maxima](https://github.com/ArmchairDevelopers/Maxima) (EA App content, LSX and licence protocol), [xtool](https://github.com/Razor12911/xtool) (optional archive precompressor), [SteamGridDB](https://www.steamgriddb.com/) (cover art).
 
 **Inspiration and interface:** [Hydra Launcher](https://github.com/hydralauncher/hydra), [Heroic Games Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher), [Playnite](https://github.com/JosefNemec/Playnite), [steam-case-covers](https://github.com/diegobergonsi/steam-case-covers).
 

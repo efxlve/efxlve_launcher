@@ -3,9 +3,10 @@
 //! The EA app downloads a game as one remote ZIP. The central directory at the
 //! end of the archive lists every file with its CRC, sizes and local header
 //! offset; the client reads that directory with HTTP range requests and then
-//! fetches one entry at a time. This module is the first slice of that path:
-//! resolve a build, resolve its download URL, read the ZIP manifest and pull a
-//! single entry with CRC verification. It does not install a game yet.
+//! fetches the entries. This module resolves the live build and its download
+//! URL, reads the central directory, streams entries with CRC checks, resumes
+//! from the files already verified, reports progress and records the installed
+//! build. `ea_install` runs the package's own `touchup.exe` afterwards.
 //!
 //! The protocol shapes follow Maxima (GPL-3.0); no Maxima binary is used.
 
