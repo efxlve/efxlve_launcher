@@ -1729,8 +1729,6 @@
   "lib.logoutEpic": "تسجيل الخروج من Epic",
   "lib.logoutHint": "عند مشكلات الجلسة، تسجيل الخروج ثم الدخول مجددًا برمز يصلح الأمر.",
   "lib.gameCount": "{count} لعبة",
-  "lib.clientsOpen": "عملاء المتاجر العاملون في الخلفية",
-  "lib.noClient": "لا يوجد عميل متجر مفتوح",
   "lib.hidden": "أُخفيت اللعبة",
   "lib.hideGamesTip": "إخفاء الألعاب",
   "lib.hideListTitle": "إخفاء الألعاب",

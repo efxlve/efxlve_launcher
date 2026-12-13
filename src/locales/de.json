@@ -1729,8 +1729,6 @@
   "lib.logoutEpic": "Von Epic abmelden",
   "lib.logoutHint": "Bei Sitzungsproblemen hilft Abmelden und erneutes Anmelden mit einem Code.",
   "lib.gameCount": "{count} Spiele",
-  "lib.clientsOpen": "Store-Clients, die im Hintergrund laufen",
-  "lib.noClient": "Kein Store-Client geöffnet",
   "lib.hidden": "Spiel ausgeblendet",
   "lib.hideGamesTip": "Spiele ausblenden",
   "lib.hideListTitle": "Spiele ausblenden",

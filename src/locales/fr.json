@@ -1729,8 +1729,6 @@
   "lib.logoutEpic": "Se déconnecter d'Epic",
   "lib.logoutHint": "En cas de problème de session, se déconnecter puis se reconnecter avec un code corrige la situation.",
   "lib.gameCount": "{count} jeux",
-  "lib.clientsOpen": "Clients de boutique actifs en arrière-plan",
-  "lib.noClient": "Aucun client de boutique ouvert",
   "lib.hidden": "Jeu masqué",
   "lib.hideGamesTip": "Masquer des jeux",
   "lib.hideListTitle": "Masquer des jeux",

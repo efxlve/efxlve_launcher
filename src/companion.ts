@@ -362,7 +362,7 @@ export const companionUnlink = (store: CompanionStore) =>
 export const companionOpenClient = (store: CompanionStore) =>
   invoke<void>("companion_open_client", { store });
 
-/** Store clients running right now, for the client-diet readout. */
+/** Store clients running right now. */
 export const companionRunningClients = () =>
   invoke<string[]>("companion_running_clients");
 

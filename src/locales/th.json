@@ -1729,8 +1729,6 @@
   "lib.logoutEpic": "ออกจาก Epic",
   "lib.logoutHint": "ถ้าเซสชันมีปัญหา การลงชื่อออกแล้วเข้าใหม่ด้วยรหัสจะแก้ได้",
   "lib.gameCount": "{count} เกม",
-  "lib.clientsOpen": "ไคลเอนต์ร้านค้าที่ทำงานอยู่เบื้องหลัง",
-  "lib.noClient": "ไม่มีไคลเอนต์ร้านค้าเปิดอยู่",
   "lib.hidden": "ซ่อนเกมแล้ว",
   "lib.hideGamesTip": "ซ่อนเกม",
   "lib.hideListTitle": "ซ่อนเกม",

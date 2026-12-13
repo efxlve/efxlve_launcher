@@ -1867,8 +1867,6 @@
   "lib.logoutEpic": "Epic से साइन आउट करें",
   "lib.logoutHint": "सत्र समस्याओं पर, साइन आउट करके कोड के साथ फिर से साइन इन करने से समस्या हल हो जाती है।",
   "lib.gameCount": "{count} गेम",
-  "lib.clientsOpen": "बैकग्राउंड में चल रहे स्टोर क्लाइंट",
-  "lib.noClient": "कोई स्टोर क्लाइंट खुला नहीं है",
   "lib.hidden": "गेम छिपाया गया",
   "lib.hideGamesTip": "गेम छिपाएं",
   "lib.hideListTitle": "गेम छिपाएं",
