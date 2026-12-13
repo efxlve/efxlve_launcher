@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "スリープタイマー終了 — メディアを一時停止しました。",
   "music.seekBack15": "15秒戻す",
   "music.seekFwd15": "15秒送る",
-  "music.skipIntro": "イントロをスキップ"
+  "music.skipIntro": "イントロをスキップ",
+  "overlay.layoutPresets": "レイアウト",
+  "overlay.presetMinimal": "ミニマル（パフォーマンス）",
+  "overlay.presetMedia": "メディア＋パフォーマンス",
+  "overlay.presetCockpit": "フルコックピット",
+  "overlay.presetHideAll": "すべてのウィジェットを隠す",
+  "overlay.quickActions": "クイック操作",
+  "overlay.gameTools": "ゲームツール",
+  "overlay.crosshairShort": "照準",
+  "overlay.launcherShort": "ランチャー"
 }

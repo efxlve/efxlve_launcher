@@ -162,6 +162,7 @@ interface MusicDeps {
   viewEl: (tab: "music") => HTMLElement | null;
   renderHome: () => void;
   syncWidgetSizeClasses: (tab: string, w: number, h: number) => void;
+  onMediaUpdate?: () => void;
 }
 
 const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const;
@@ -351,6 +352,37 @@ function idleOverlayModel(source: OverlaySource): OverlayMediaModel {
 export function getOverlayMedia(): OverlayMediaModel {
   if (overlayNow?.active) return overlayNow;
   return idleOverlayModel(idleSource());
+}
+
+/** Compact summary for the topbar live mini-media pill (launcher + SMTC). */
+export function getTopbarMediaSummary(): {
+  active: boolean;
+  playing: boolean;
+  title: string;
+  canNext: boolean;
+  isSystem: boolean;
+} {
+  const m = getOverlayMedia();
+  const external = externalMedia(m);
+  if (external) {
+    return {
+      active: true,
+      playing: external.isPlaying,
+      title: external.title || systemAppLabel(external.app),
+      canNext: external.canNext,
+      isSystem: true,
+    };
+  }
+  if (m.active) {
+    return {
+      active: true,
+      playing: m.isPlaying,
+      title: m.title || m.sourceLabel,
+      canNext: canSkipTracks(m.source) || Boolean(m.isAd && m.canSkipAd),
+      isSystem: false,
+    };
+  }
+  return { active: false, playing: false, title: "", canNext: false, isSystem: false };
 }
 
 function ytModel(service: MediaService): OverlayMediaModel | null {
@@ -705,10 +737,12 @@ export async function refreshMedia(): Promise<void> {
     lastMediaKey = key;
     if (musicOpen()) renderMusicTab();
     else deps?.renderHome();
+    deps?.onMediaUpdate?.();
     return;
   }
   patchSourcePills();
   patchMediaSurfaces();
+  deps?.onMediaUpdate?.();
 }
 
 function patchSourcePills(): void {

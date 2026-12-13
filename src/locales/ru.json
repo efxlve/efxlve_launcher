@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "Таймер сна завершён — воспроизведение приостановлено.",
   "music.seekBack15": "Назад на 15 секунд",
   "music.seekFwd15": "Вперёд на 15 секунд",
-  "music.skipIntro": "Пропустить заставку"
+  "music.skipIntro": "Пропустить заставку",
+  "overlay.layoutPresets": "Макеты",
+  "overlay.presetMinimal": "Минимум (Мониторинг)",
+  "overlay.presetMedia": "Медиа + Мониторинг",
+  "overlay.presetCockpit": "Полный набор",
+  "overlay.presetHideAll": "Скрыть все виджеты",
+  "overlay.quickActions": "Быстрые действия",
+  "overlay.gameTools": "Инструменты игры",
+  "overlay.crosshairShort": "Прицел",
+  "overlay.launcherShort": "Лаунчер"
 }

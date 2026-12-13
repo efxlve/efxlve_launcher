@@ -8,7 +8,10 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { OVERLAY_HUD_KEY } from "../../core/constants";
+import { loadCrosshair } from "../../core/crosshair";
+import { gameToolLinks } from "../../core/game-tools";
 import { icon } from "../../core/icons";
+import { HAS_NATIVE_CAPTURE } from "../../core/platform";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 
@@ -94,12 +97,12 @@ export function initBatteryMonitoring(): void {
 export function paintBattery(): void {
   const el = document.getElementById("ov-topbar-battery");
   if (!el) return;
-  const showPct = showBatteryPercent();
   if (!cachedBattery) {
-    el.innerHTML = `<span class="ov-battery-icon">${icon("battery", 15)}</span>`;
-    el.title = t("common.battery");
+    el.style.display = "none";
     return;
   }
+  const showPct = showBatteryPercent();
+  el.style.display = "inline-flex";
   const ic = cachedBattery.charging ? icon("battery-charging", 15) : icon("battery", 15);
   el.innerHTML = `
     <span class="ov-battery-icon">${ic}</span>
@@ -118,6 +121,7 @@ interface RecentGameInfo {
 }
 
 let recentMenuOpen = false;
+let layoutMenuOpen = false;
 
 export function inferStoreLabel(appName: string): string {
   if (appName.startsWith("steam::")) return "Steam";
@@ -185,10 +189,15 @@ export function recentGamesPillHtml(): string {
   const list = getRecentGames();
   const isPlaying = !D().launcherMode() && Boolean(D().context().title);
   const activeTitle = isPlaying ? D().context().title : "";
+  const activeAppName = isPlaying ? D().context().appName : "";
   const pillTitle = activeTitle.split(/\s+[–—-]\s+/)[0].trim() || activeTitle;
   const activeGame = isPlaying
-    ? list.find((g) => g.appName === D().context().appName) || { appName: D().context().appName, title: D().context().title, coverUrl: "" }
+    ? list.find((g) => g.appName === activeAppName) || { appName: activeAppName, title: activeTitle, coverUrl: "" }
     : null;
+  const steamId = activeAppName.startsWith("steam::") ? activeAppName.slice(7) : "";
+  const toolLinks = isPlaying ? gameToolLinks({ title: activeTitle, steamAppId: steamId }) : [];
+  const hudActive = localStorage.getItem(OVERLAY_HUD_KEY) === "true";
+  const crosshairOn = loadCrosshair().enabled;
 
   return `
     <button class="ov-topbar-game-hub-btn ${isPlaying ? "is-playing" : ""}" id="ov-topbar-game-hub-btn" data-ov="toggle-recent-menu" title="${esc(t("profile.recentGamesTitle"))}">
@@ -209,9 +218,41 @@ export function recentGamesPillHtml(): string {
       <span class="ov-hub-arrow">${icon("chevron-down", 11)}</span>
     </button>
     <div class="ov-quick-launch-popover" id="ov-recent-dropdown"${recentMenuOpen ? "" : ' style="display:none"'}>
+      ${toolLinks.length > 0 ? `
+        <div class="ov-quick-section">
+          <div class="ov-quick-section-label">${esc(t("overlay.gameTools"))}</div>
+          <div class="ov-context-tools-grid">
+            ${toolLinks.map((tool) => `
+              <button type="button" class="ov-context-tool-btn" data-ov="browser-open" data-url="${esc(tool.url)}" title="${esc(`${tool.label} — ${activeTitle}`)}">
+                ${icon(tool.icon, 13)}
+                <span>${esc(tool.shortLabel)}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+      <div class="ov-quick-section">
+        <div class="ov-quick-section-label">${esc(t("overlay.quickActions"))}</div>
+        <div class="ov-quick-actions-row">
+          <button type="button" class="ov-quick-action-btn${hudActive ? " active" : ""}" data-ov="quick-toggle-hud" title="${esc(t("overlay.hudTitle"))}">
+            ${icon("activity", 13)}<span>HUD</span>
+          </button>
+          <button type="button" class="ov-quick-action-btn${crosshairOn ? " active" : ""}" data-ov="quick-toggle-crosshair" title="${esc(t("overlay.crosshairTitle"))}">
+            ${icon("crosshair", 13)}<span>${esc(t("overlay.crosshairShort"))}</span>
+          </button>
+          ${HAS_NATIVE_CAPTURE ? `
+            <button type="button" class="ov-quick-action-btn" data-ov="clip-toggle" title="${esc(t("overlay.tabClips"))}">
+              ${icon("video", 13)}<span>${esc(t("overlay.tabClips"))}</span>
+            </button>
+          ` : ""}
+          <button type="button" class="ov-quick-action-btn" data-ov="launcher" title="${esc(t("overlay.openLauncher"))}">
+            ${icon("external", 13)}<span>${esc(t("overlay.launcherShort"))}</span>
+          </button>
+        </div>
+      </div>
       <div class="ov-quick-header">
         <div class="ov-quick-header-title">
-          ${icon("sparkles", 13)}
+          ${icon("gamepad-2", 13)}
           <span>${esc(t("profile.recentGamesTitle"))}</span>
         </div>
         <span class="ov-quick-header-badge">${list.length} ${esc(t("profile.games"))}</span>
@@ -230,7 +271,7 @@ export function recentGamesPillHtml(): string {
                 <span class="ov-quick-card-title">${esc(g.title)}</span>
                 <div class="ov-quick-card-tags">
                   ${isCurrent
-                    ? `<span class="ov-quick-tag is-running">● ${esc(t("overlay.running"))}</span>`
+                    ? `<span class="ov-quick-tag is-running">${esc(t("overlay.running"))}</span>`
                     : `<span class="ov-quick-tag is-store">${esc(storeLabel)}</span>`
                   }
                 </div>
@@ -253,7 +294,9 @@ export function refreshRecentGamesPill(): void {
 }
 
 export function toggleRecentMenu(): void {
+  closeLayoutMenu();
   recentMenuOpen = !recentMenuOpen;
+  if (recentMenuOpen) refreshRecentGamesPill();
   const menu = document.getElementById("ov-recent-dropdown");
   if (menu) menu.style.display = recentMenuOpen ? "flex" : "none";
 }
@@ -262,6 +305,62 @@ export function closeRecentMenu(): void {
   recentMenuOpen = false;
   const menu = document.getElementById("ov-recent-dropdown");
   if (menu) menu.style.display = "none";
+}
+
+export function toggleLayoutMenu(): void {
+  closeRecentMenu();
+  layoutMenuOpen = !layoutMenuOpen;
+  const menu = document.getElementById("ov-layout-dropdown");
+  if (menu) menu.style.display = layoutMenuOpen ? "flex" : "none";
+}
+
+export function closeLayoutMenu(): void {
+  layoutMenuOpen = false;
+  const menu = document.getElementById("ov-layout-dropdown");
+  if (menu) menu.style.display = "none";
+}
+
+export function isLayoutMenuOpen(): boolean {
+  return layoutMenuOpen;
+}
+
+export interface TopbarStatusSnapshot {
+  mediaActive: boolean;
+  mediaPlaying: boolean;
+  mediaTitle: string;
+  mediaCanNext: boolean;
+  musicWidgetOpen: boolean;
+  clipRecording?: boolean;
+  discordInCall?: boolean;
+}
+
+/** Updates topbar live dots and the compact mini-media pill in place. */
+export function patchTopbarStatus(state: TopbarStatusSnapshot): void {
+  const musicBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="music"]');
+  if (musicBtn) musicBtn.classList.toggle("is-live", state.mediaPlaying);
+  const clipBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="clip"]');
+  if (clipBtn) clipBtn.classList.toggle("is-recording", Boolean(state.clipRecording));
+  const dcBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="discord"]');
+  if (dcBtn) dcBtn.classList.toggle("is-live", Boolean(state.discordInCall));
+
+  const pill = document.getElementById("ov-topbar-mini-media");
+  if (!pill) return;
+  const showMini = state.mediaActive && !state.musicWidgetOpen;
+  pill.hidden = !showMini;
+  if (!showMini) return;
+  pill.classList.toggle("is-playing", state.mediaPlaying);
+  const toggleBtn = pill.querySelector<HTMLElement>('[data-ov="topbar-media-toggle"]');
+  if (toggleBtn) {
+    toggleBtn.innerHTML = icon(state.mediaPlaying ? "pause" : "play", 12);
+    toggleBtn.title = t("music.playPause");
+  }
+  const titleEl = pill.querySelector<HTMLElement>(".ov-topbar-mini-title");
+  if (titleEl) {
+    titleEl.textContent = state.mediaTitle;
+    titleEl.title = state.mediaTitle;
+  }
+  const nextBtn = pill.querySelector<HTMLElement>('[data-ov="topbar-media-next"]');
+  if (nextBtn) nextBtn.hidden = !state.mediaCanNext;
 }
 
 export async function launchRecentGame(appName: string): Promise<void> {
@@ -299,13 +398,12 @@ export async function launchRecentGame(appName: string): Promise<void> {
 /* ---------- Shell HTML Template ---------- */
 
 export function shellHtml(): string {
-  const hudActive = localStorage.getItem(OVERLAY_HUD_KEY) === "true";
   const tabs = D().visibleTabs();
   const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
   const padConnected = Boolean(gamepads.find((p) => p && p.connected));
   return `
     <div class="ov" id="ov-shell">
-      <!-- Floating Top Widget Bar (Xbox Game Bar style) -->
+      <!-- Floating Command Bar -->
       <header class="ov-topbar" id="ov-topbar">
         <div class="ov-topbar-recent-wrap" id="ov-topbar-recent-wrap">
           ${recentGamesPillHtml()}
@@ -315,22 +413,44 @@ export function shellHtml(): string {
 
         <div class="ov-topbar-widgets" id="ov-topbar-widgets">
           ${tabs.map((tab) => `
-            <button class="ov-topbar-btn ${D().isWidgetOpen(tab.id) ? "active" : ""}" data-ov-widget-toggle="${tab.id}" title="${esc(t(tab.key))}">
+            <button class="ov-topbar-btn ${D().isWidgetOpen(tab.id) ? "active" : ""}" data-ov-widget-toggle="${tab.id}" title="${esc(t(tab.key))}" aria-label="${esc(t(tab.key))}">
               ${icon(tab.icon, 15)}
               <span class="ov-topbar-btn-label">${esc(t(tab.key))}</span>
+              <span class="ov-topbar-live-dot" aria-hidden="true"></span>
             </button>
           `).join("")}
         </div>
 
+        <div class="ov-topbar-mini-media" id="ov-topbar-mini-media" hidden>
+          <button type="button" class="ov-topbar-mini-btn" data-ov="topbar-media-toggle" title="${esc(t("music.playPause"))}" aria-label="${esc(t("music.playPause"))}">${icon("play", 12)}</button>
+          <button type="button" class="ov-topbar-mini-open" data-ov-widget-toggle="music" title="${esc(t("nav.media"))}">
+            <span class="ov-topbar-mini-title"></span>
+          </button>
+          <button type="button" class="ov-topbar-mini-btn" data-ov="topbar-media-next" title="${esc(t("music.next"))}" aria-label="${esc(t("music.next"))}">${icon("skip-forward", 12)}</button>
+        </div>
+
         <div class="ov-topbar-divider"></div>
+
+        <div class="ov-layout-wrap">
+          <button type="button" class="ov-topbar-btn ov-topbar-icon-only" data-ov="toggle-layout-menu" title="${esc(t("overlay.layoutPresets"))}" aria-label="${esc(t("overlay.layoutPresets"))}">
+            ${icon("layers", 15)}
+          </button>
+          <div class="ov-layout-popover" id="ov-layout-dropdown" style="display:none">
+            <div class="ov-layout-head">${esc(t("overlay.layoutPresets"))}</div>
+            <button type="button" class="ov-layout-item" data-ov="layout-preset" data-preset="minimal">${icon("activity", 13)}<span>${esc(t("overlay.presetMinimal"))}</span></button>
+            <button type="button" class="ov-layout-item" data-ov="layout-preset" data-preset="media">${icon("music", 13)}<span>${esc(t("overlay.presetMedia"))}</span></button>
+            <button type="button" class="ov-layout-item" data-ov="layout-preset" data-preset="cockpit">${icon("layers", 13)}<span>${esc(t("overlay.presetCockpit"))}</span></button>
+            <div class="ov-layout-sep"></div>
+            <button type="button" class="ov-layout-item" data-ov="layout-preset" data-preset="hide-all">${icon("x", 13)}<span>${esc(t("overlay.presetHideAll"))}</span></button>
+            <button type="button" class="ov-layout-item" data-ov="layout-preset" data-preset="reset">${icon("refresh", 13)}<span>${esc(t("overlay.resetLayoutAction"))}</span></button>
+          </div>
+        </div>
 
         <div class="ov-topbar-clock">
           <span id="ov-clock-time">00:00</span><span class="ov-clock-sec" id="ov-clock-sec" style="${showClockSeconds() ? "" : "display:none"}">:00</span>
         </div>
 
-        <div class="ov-topbar-divider"></div>
-
-        <div class="ov-topbar-battery" id="ov-topbar-battery" title="${esc(t("common.battery"))}">
+        <div class="ov-topbar-battery" id="ov-topbar-battery" style="${cachedBattery ? "display:inline-flex" : "display:none"}" title="${esc(t("common.battery"))}">
           <span class="ov-battery-icon">${icon("battery", 15)}</span>
           ${showBatteryPercent() && cachedBattery ? `<span class="ov-battery-level">${cachedBattery.level}%</span>` : ""}
         </div>
@@ -339,11 +459,11 @@ export function shellHtml(): string {
           ${icon("gamepad-2", 15)}
         </div>
 
-        <button class="ov-topbar-btn ov-topbar-settings-btn ${D().isWidgetOpen("settings") ? "active" : ""}" data-ov-widget-toggle="settings" title="${esc(t("overlay.tabSettings"))}">
+        <button class="ov-topbar-btn ov-topbar-settings-btn ${D().isWidgetOpen("settings") ? "active" : ""}" data-ov-widget-toggle="settings" title="${esc(t("overlay.tabSettings"))}" aria-label="${esc(t("overlay.tabSettings"))}">
           ${icon("settings", 15)}
         </button>
 
-        <button class="ov-topbar-btn ov-topbar-close-btn" data-ov="close" title="${esc(t("common.close"))}">
+        <button class="ov-topbar-btn ov-topbar-close-btn" data-ov="close" title="${esc(t("common.close"))}" aria-label="${esc(t("common.close"))}">
           ${icon("x", 15)}
         </button>
       </header>

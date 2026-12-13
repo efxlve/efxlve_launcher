@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "หมดเวลาตั้งปิดแล้ว — หยุดเล่นสื่อชั่วคราว",
   "music.seekBack15": "ย้อนกลับ 15 วินาที",
   "music.seekFwd15": "ข้ามไปข้างหน้า 15 วินาที",
-  "music.skipIntro": "ข้ามช่วงเปิดเรื่อง"
+  "music.skipIntro": "ข้ามช่วงเปิดเรื่อง",
+  "overlay.layoutPresets": "เลย์เอาต์",
+  "overlay.presetMinimal": "มินิมอล (ประสิทธิภาพ)",
+  "overlay.presetMedia": "สื่อ + ประสิทธิภาพ",
+  "overlay.presetCockpit": "ครบทุกแผง",
+  "overlay.presetHideAll": "ซ่อนวิดเจ็ตทั้งหมด",
+  "overlay.quickActions": "คำสั่งด่วน",
+  "overlay.gameTools": "เครื่องมือเกม",
+  "overlay.crosshairShort": "เป้าเล็ง",
+  "overlay.launcherShort": "ลอนเชอร์"
 }

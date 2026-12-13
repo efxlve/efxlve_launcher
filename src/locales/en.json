@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "Sleep timer finished — media paused.",
   "music.seekBack15": "Rewind 15 seconds",
   "music.seekFwd15": "Forward 15 seconds",
-  "music.skipIntro": "Skip Intro"
+  "music.skipIntro": "Skip Intro",
+  "overlay.layoutPresets": "Layouts",
+  "overlay.presetMinimal": "Minimal (Performance)",
+  "overlay.presetMedia": "Media + Performance",
+  "overlay.presetCockpit": "Full Cockpit",
+  "overlay.presetHideAll": "Hide all widgets",
+  "overlay.quickActions": "Quick actions",
+  "overlay.gameTools": "Game tools",
+  "overlay.crosshairShort": "Aim",
+  "overlay.launcherShort": "Launcher"
 }

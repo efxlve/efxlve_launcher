@@ -118,6 +118,7 @@ import {
   cycleOverlayShuffle,
   ensureSpotifyEngine,
   getOverlayMedia,
+  getTopbarMediaSummary,
   goBackYtBrowse,
   launchWebAppTarget,
   likeOverlayMedia,
@@ -198,16 +199,20 @@ import {
   type Dir,
 } from "./overlay-controller";
 import {
+  closeLayoutMenu,
   closeRecentMenu,
   configureChrome,
   initBatteryMonitoring,
+  isLayoutMenuOpen,
   isRecentMenuOpen,
   launchRecentGame,
   paintBattery,
+  patchTopbarStatus,
   refreshRecentGamesPill,
   shellHtml,
   showBatteryPercent,
   showClockSeconds,
+  toggleLayoutMenu,
   toggleRecentMenu,
 } from "./overlay-chrome";
 import { applyOverlayAccent, initOverlayAccentSync } from "./overlay-accent";
@@ -553,6 +558,44 @@ function openWidget(tab: TabId, render = true): void {
   } else if (tab === "music") {
     void refreshMedia();
   }
+  syncTopbarStatus();
+}
+
+function syncTopbarStatus(): void {
+  const summary = getTopbarMediaSummary();
+  patchTopbarStatus({
+    mediaActive: summary.active,
+    mediaPlaying: summary.playing,
+    mediaTitle: summary.title,
+    mediaCanNext: summary.canNext,
+    musicWidgetOpen: isWidgetOpen("music"),
+  });
+}
+
+function applyWorkspacePreset(preset: string): void {
+  closeLayoutMenu();
+  const allowed = new Set(visibleTabs().map((tab) => tab.id));
+  if (preset === "reset") {
+    resetWidgetLayout();
+    return;
+  }
+  const desired: TabId[] =
+    preset === "minimal"
+      ? ["perf"]
+      : preset === "media"
+        ? ["perf", "music"]
+        : preset === "cockpit"
+          ? ["perf", "music", "audio", "notes"]
+          : [];
+  const nextSet = new Set<TabId>(desired.filter((id) => allowed.has(id)));
+  for (const tab of [...openWidgets]) {
+    if (!nextSet.has(tab)) closeWidget(tab);
+  }
+  for (const tab of nextSet) {
+    if (!openWidgets.has(tab)) openWidget(tab);
+  }
+  if (preset !== "hide-all") resetWidgetLayout();
+  syncTopbarStatus();
 }
 
 function closeWidget(tab: TabId): void {
@@ -576,6 +619,7 @@ function closeWidget(tab: TabId): void {
   if (tab === "discord" && !isWidgetOpen("discord")) {
     void invoke("discord_voice_watch_stop").catch(() => undefined);
   }
+  syncTopbarStatus();
 }
 
 function toggleWidget(tab: TabId): void {
@@ -889,9 +933,12 @@ function wireEvents(): void {
       closeShotFilterPopover();
     }
 
-    // Close recent games menu when clicking outside
+    // Close recent games / layout menus when clicking outside
     if (isRecentMenuOpen() && !target.closest(".ov-topbar-recent-wrap")) {
       closeRecentMenu();
+    }
+    if (isLayoutMenuOpen() && !target.closest(".ov-layout-wrap")) {
+      closeLayoutMenu();
     }
 
     // Tab button
@@ -960,12 +1007,43 @@ function wireEvents(): void {
     } else if (action === "toggle-recent-menu") {
       toggleRecentMenu();
       return;
+    } else if (action === "toggle-layout-menu") {
+      toggleLayoutMenu();
+      return;
+    } else if (action === "layout-preset") {
+      const preset = actionEl.dataset.preset;
+      if (preset) applyWorkspacePreset(preset);
+      return;
+    } else if (action === "quick-toggle-hud") {
+      const next = localStorage.getItem(HUD_KEY) !== "true";
+      localStorage.setItem(HUD_KEY, String(next));
+      void invoke("overlay_set_hud", { enabled: next });
+      document.querySelectorAll<HTMLInputElement>('input[data-ov-toggle="hud"]').forEach((chk) => {
+        chk.checked = next;
+      });
+      refreshRecentGamesPill();
+      return;
+    } else if (action === "quick-toggle-crosshair") {
+      commitCrosshair({ ...activeCrosshair(), enabled: !activeCrosshair().enabled }, true);
+      refreshRecentGamesPill();
+      return;
+    } else if (action === "topbar-media-toggle") {
+      const summary = getTopbarMediaSummary();
+      if (summary.isSystem) toggleSystemMedia();
+      else toggleOverlayMedia();
+      return;
+    } else if (action === "topbar-media-next") {
+      const summary = getTopbarMediaSummary();
+      if (summary.isSystem) skipSystemMedia(1);
+      else skipOverlayMedia(1);
+      return;
     } else if (action === "launch-recent-game") {
       const id = target.closest<HTMLElement>("[data-ov]")?.dataset.id;
       if (id) void launchRecentGame(id);
       return;
     }
     else if (action === "browser-open" || action === "open-browser-window") {
+      closeRecentMenu();
       const el = target.closest<HTMLElement>("[data-ov]");
       const url = el?.dataset.url || null;
       void invoke("overlay_browser_open", { url });
@@ -1587,6 +1665,7 @@ async function boot(): Promise<void> {
     viewEl: (tab) => viewEl(tab),
     renderHome: renderHomeSafe,
     syncWidgetSizeClasses: (tab, w, h) => syncWidgetSizeClasses(tab as TabId, w, h),
+    onMediaUpdate: syncTopbarStatus,
   });
   configureDiscord({
     viewEl: (tab) => viewEl(tab),

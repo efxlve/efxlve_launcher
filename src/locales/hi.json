@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "स्लीप टाइमर समाप्त — मीडिया रोक दिया गया।",
   "music.seekBack15": "15 सेकंड पीछे",
   "music.seekFwd15": "15 सेकंड आगे",
-  "music.skipIntro": "इंट्रो स्किप करें"
+  "music.skipIntro": "इंट्रो स्किप करें",
+  "overlay.layoutPresets": "लेआउट",
+  "overlay.presetMinimal": "मिनिमल (प्रदर्शन)",
+  "overlay.presetMedia": "मीडिया + प्रदर्शन",
+  "overlay.presetCockpit": "पूर्ण कॉकपिट",
+  "overlay.presetHideAll": "सभी विजेट छिपाएं",
+  "overlay.quickActions": "त्वरित क्रियाएं",
+  "overlay.gameTools": "गेम टूल",
+  "overlay.crosshairShort": "क्रॉसहेयर",
+  "overlay.launcherShort": "लॉन्चर"
 }

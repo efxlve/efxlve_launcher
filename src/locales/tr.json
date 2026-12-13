@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "Uyku zamanlayıcısı bitti — medya duraklatıldı.",
   "music.seekBack15": "15 saniye geri sar",
   "music.seekFwd15": "15 saniye ileri sar",
-  "music.skipIntro": "Girişi Atla"
+  "music.skipIntro": "Girişi Atla",
+  "overlay.layoutPresets": "Düzenler",
+  "overlay.presetMinimal": "Sade (Performans)",
+  "overlay.presetMedia": "Medya + Performans",
+  "overlay.presetCockpit": "Tam Kokpit",
+  "overlay.presetHideAll": "Tüm widget'ları gizle",
+  "overlay.quickActions": "Hızlı eylemler",
+  "overlay.gameTools": "Oyun araçları",
+  "overlay.crosshairShort": "Nişangah",
+  "overlay.launcherShort": "Başlatıcı"
 }

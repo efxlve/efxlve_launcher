@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "Temporizador finalizado — medios en pausa.",
   "music.seekBack15": "Retroceder 15 segundos",
   "music.seekFwd15": "Avanzar 15 segundos",
-  "music.skipIntro": "Saltar intro"
+  "music.skipIntro": "Saltar intro",
+  "overlay.layoutPresets": "Diseños",
+  "overlay.presetMinimal": "Mínimo (Rendimiento)",
+  "overlay.presetMedia": "Medios + Rendimiento",
+  "overlay.presetCockpit": "Panel completo",
+  "overlay.presetHideAll": "Ocultar todos los widgets",
+  "overlay.quickActions": "Acciones rápidas",
+  "overlay.gameTools": "Herramientas del juego",
+  "overlay.crosshairShort": "Mira",
+  "overlay.launcherShort": "Launcher"
 }

@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "انتهى مؤقّت النوم — تم إيقاف الوسائط مؤقتًا.",
   "music.seekBack15": "ترجيع 15 ثانية",
   "music.seekFwd15": "تقديم 15 ثانية",
-  "music.skipIntro": "تخطّي المقدمة"
+  "music.skipIntro": "تخطّي المقدمة",
+  "overlay.layoutPresets": "التخطيطات",
+  "overlay.presetMinimal": "بسيط (الأداء)",
+  "overlay.presetMedia": "الوسائط + الأداء",
+  "overlay.presetCockpit": "لوحة كاملة",
+  "overlay.presetHideAll": "إخفاء جميع الأدوات",
+  "overlay.quickActions": "إجراءات سريعة",
+  "overlay.gameTools": "أدوات اللعبة",
+  "overlay.crosshairShort": "التصويب",
+  "overlay.launcherShort": "المشغّل"
 }

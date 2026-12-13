@@ -450,8 +450,246 @@
 }
 
 .ov-topbar-btn-label {
+  display: none;
   font-size: 12px;
   white-space: nowrap;
+}
+
+.ov-topbar-btn.active .ov-topbar-btn-label {
+  display: inline;
+}
+
+.ov-topbar-btn.active {
+  padding: 0 11px;
+}
+
+.ov-topbar-live-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  display: none;
+  pointer-events: none;
+}
+
+.ov-topbar-btn.is-live .ov-topbar-live-dot {
+  display: block;
+}
+
+.ov-topbar-btn.is-recording .ov-topbar-live-dot {
+  display: block;
+  background: var(--err);
+}
+
+.ov-topbar-icon-only {
+  width: 30px;
+  padding: 0;
+}
+
+/* Compact live mini-media capsule inside the top bar (shown when Player widget is closed) */
+.ov-topbar-mini-media {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-width: 210px;
+}
+
+.ov-topbar-mini-media[hidden] {
+  display: none;
+}
+
+.ov-topbar-mini-media.is-playing {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+}
+
+.ov-topbar-mini-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease-out;
+}
+
+.ov-topbar-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ov-topbar-mini-btn[hidden] {
+  display: none;
+}
+
+.ov-topbar-mini-open {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 0 4px;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 136px;
+  text-align: left;
+}
+
+.ov-topbar-mini-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Workspace Layout Popover */
+.ov-layout-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ov-layout-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 210px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(15, 16, 20, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 1002;
+  animation: ov-pop-in 140ms ease-out;
+}
+
+.ov-layout-head {
+  padding: 5px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.ov-layout-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.ov-layout-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.ov-layout-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+  margin: 4px 4px;
+}
+
+/* Contextual Game Tools & Quick Actions inside Game Hub Popover */
+.ov-quick-section {
+  padding: 4px 4px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ov-quick-section-label {
+  padding: 2px 6px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.ov-context-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ov-context-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.ov-context-tool-btn:hover {
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.ov-quick-actions-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ov-quick-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.ov-quick-action-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+}
+
+.ov-quick-action-btn.active {
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--accent);
 }
 
 .ov-topbar-close-btn {

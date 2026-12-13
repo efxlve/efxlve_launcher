@@ -5013,5 +5013,14 @@
   "mini.sleepTriggered": "睡眠定時結束 — 已暫停媒體播放。",
   "music.seekBack15": "倒轉 15 秒",
   "music.seekFwd15": "快轉 15 秒",
-  "music.skipIntro": "略過片頭"
+  "music.skipIntro": "略過片頭",
+  "overlay.layoutPresets": "版面配置",
+  "overlay.presetMinimal": "極簡（效能）",
+  "overlay.presetMedia": "媒體 + 效能",
+  "overlay.presetCockpit": "完整面板",
+  "overlay.presetHideAll": "隱藏所有小工具",
+  "overlay.quickActions": "快速操作",
+  "overlay.gameTools": "遊戲工具",
+  "overlay.crosshairShort": "準星",
+  "overlay.launcherShort": "啟動器"
 }
