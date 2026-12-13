@@ -93,9 +93,9 @@ const CAPS: Record<string, Cap[]> = {
   ],
   ubisoft: [
     { key: "library", state: "yes" },
-    { key: "install", state: "via" },
-    { key: "uninstall", state: "via" },
-    { key: "launch", state: "yes" },
+    { key: "install", state: "yes" },
+    { key: "uninstall", state: "yes" },
+    { key: "launch", state: "via" },
     { key: "achievements", state: "yes" },
     { key: "playtime", state: "yes" },
     { key: "cloud", state: "via" },
@@ -175,12 +175,20 @@ function capabilityRow(cap: Cap): string {
   </div>`;
 }
 
+function capsForStore(store: string): Cap[] {
+  const base = CAPS[store] || [];
+  if (store !== "ubisoft" || S.ubiDirectEnabled) return base;
+  return base.map((cap) =>
+    cap.key === "install" || cap.key === "uninstall" ? { ...cap, state: "via" } : cap,
+  );
+}
+
 /**
  * Collapsed support matrix. The cards stay short; the detail a curious user
  * needs (what the store supports, what the client keeps) is one click away.
  */
 function supportDetails(store: string): string {
-  const caps = CAPS[store] || [];
+  const caps = capsForStore(store);
   if (caps.length === 0) return "";
   const note = t(`accounts.note.${store}`);
   return `<details class="acc-details">

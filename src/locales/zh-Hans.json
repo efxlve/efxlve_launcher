@@ -1843,7 +1843,7 @@
   "accounts.note.gog": "安装、更新、启动和卸载由启动器自行完成；GOG Galaxy 是可选项，仅用于导入其游戏库、标签和游玩时间。",
   "accounts.note.steam": "账户部分管理库；客户端部分管理此电脑上安装的游戏。截图保留在 Steam 自己的画廊中。",
   "accounts.note.ea": "启动器只负责启动；下载和卸载在 EA 应用中进行。",
-  "accounts.note.ubisoft": "成就来自 Ubisoft Connect 的本地缓存，因此需要在客户端中打开一次游戏。",
+  "accounts.note.ubisoft": "启动器从 Ubisoft CDN 下载并更新游戏，由 Ubisoft Connect 启动（可在 设置 > 集成 中更改）。成就来自 Ubisoft Connect 的本地缓存，因此需要在客户端中打开一次游戏。",
   "accounts.note.xbox": "库来自你的游戏历史记录和已安装的 Store 包；安装通过 Microsoft Store 完成。",
   "accounts.note.battlenet": "没有成就或官方游戏时间数据；游戏时间只统计从启动器启动的会话。",
   "accounts.note.riot": "四款游戏均免费；安装 Riot 客户端后库中即会显示。",

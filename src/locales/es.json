@@ -1843,7 +1843,7 @@
   "accounts.note.gog": "El launcher instala, actualiza, inicia y desinstala los juegos de GOG por sí mismo; GOG Galaxy es opcional y solo se necesita para importar su biblioteca, etiquetas y tiempo de juego.",
   "accounts.note.steam": "La sección de cuenta gestiona la biblioteca; la del cliente, los juegos instalados en este PC. Las capturas se quedan en la galería de Steam.",
   "accounts.note.ea": "El launcher solo inicia; las descargas y desinstalaciones ocurren en la EA app.",
-  "accounts.note.ubisoft": "Los logros vienen de la caché local de Ubisoft Connect; hay que abrir el juego una vez en el cliente.",
+  "accounts.note.ubisoft": "El launcher descarga y actualiza los juegos desde el CDN de Ubisoft, mientras que Ubisoft Connect los inicia (configurable en Ajustes > Integraciones). Los logros vienen de la caché local de Ubisoft Connect; hay que abrir el juego una vez en el cliente.",
   "accounts.note.xbox": "La biblioteca viene de tu historial de títulos y de los paquetes instalados; la instalación ocurre en Microsoft Store.",
   "accounts.note.battlenet": "No hay logros ni tiempo de juego oficial; el tiempo solo cuenta las sesiones iniciadas desde el launcher.",
   "accounts.note.riot": "Los cuatro títulos son gratuitos; la biblioteca aparece en cuanto se instala el cliente de Riot.",

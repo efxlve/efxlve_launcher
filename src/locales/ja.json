@@ -1843,7 +1843,7 @@
   "accounts.note.gog": "インストール、更新、起動、削除はランチャーが自前で行います。GOG Galaxy は任意で、ライブラリ・タグ・プレイ時間のインポートにのみ必要です。",
   "accounts.note.steam": "アカウント欄はライブラリを、クライアント欄はこの PC にインストール済みのゲームを管理します。スクリーンショットは Steam のギャラリーに残ります。",
   "accounts.note.ea": "ランチャーは起動のみを行い、ダウンロードと削除は EA アプリで行います。",
-  "accounts.note.ubisoft": "実績は Ubisoft Connect のローカルキャッシュから取得するため、ゲームを一度クライアントで起動する必要があります。",
+  "accounts.note.ubisoft": "ランチャーが Ubisoft の CDN からゲームをダウンロード・更新し、Ubisoft Connect が起動します（設定 > 連携で変更可能）。実績は Ubisoft Connect のローカルキャッシュから取得するため、ゲームを一度クライアントで起動する必要があります。",
   "accounts.note.xbox": "ライブラリはタイトル履歴とインストール済み Store パッケージから取得し、インストールは Microsoft Store で行います。",
   "accounts.note.battlenet": "実績や公式のプレイ時間データはありません。プレイ時間はランチャーから起動した分のみです。",
   "accounts.note.riot": "4 タイトルはすべて無料です。Riot クライアントをインストールするとライブラリに表示されます。",
