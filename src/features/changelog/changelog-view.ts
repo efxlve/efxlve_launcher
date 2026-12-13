@@ -39,7 +39,10 @@ export const CHANGELOG_DATA: ChangelogRelease[] = [
       "changelog.release107.added1",
       "changelog.release107.added2",
     ],
-    improved: ["changelog.release107.improved1"],
+    improved: [
+      "changelog.release107.improved1",
+      "changelog.release107.improved2",
+    ],
     fixed: ["changelog.release107.fixed1"],
   },
   {
