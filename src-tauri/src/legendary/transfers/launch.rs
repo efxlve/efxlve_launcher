@@ -403,6 +403,11 @@ mod win_process {
     /// that fast on a normal desktop.
     const LIVE_CACHE_TTL: Duration = Duration::from_secs(30);
 
+    /// One toolhelp row: pid, image name, image path (when it can be read) and
+    /// the pid of its parent. The parent link is what follows a store entry
+    /// point into the client it starts from another folder.
+    type ProcessRow = (u32, String, Option<String>, u32);
+
     #[repr(C)]
     struct PROCESSENTRY32W {
         dw_size: DWORD,
@@ -584,14 +589,13 @@ mod win_process {
     /// screenshot hotkey call `game_process_pids`, and each call used to open
     /// every process to read its image path: hundreds of handles a second. The
     /// list does not change meaningfully inside a second, so one snapshot
-    /// serves them all. Rows are `(pid, exe name, image path)`; the path is
-    /// `None` when the process refuses to open.
-    fn process_snapshot() -> std::sync::Arc<Vec<(u32, String, Option<String>)>> {
+    /// serves them all. Rows are `(pid, exe name, image path, parent pid)`; the
+    /// path is `None` when the process refuses to open.
+    fn process_snapshot() -> std::sync::Arc<Vec<ProcessRow>> {
         use std::sync::{Arc, Mutex, OnceLock};
         use std::time::{Duration, Instant};
 
-        static CACHE: OnceLock<Mutex<Option<(Instant, Arc<Vec<(u32, String, Option<String>)>>)>>> =
-            OnceLock::new();
+        static CACHE: OnceLock<Mutex<Option<(Instant, Arc<Vec<ProcessRow>>)>>> = OnceLock::new();
         const TTL: Duration = Duration::from_secs(1);
 
         let cache = CACHE.get_or_init(|| Mutex::new(None));
@@ -611,7 +615,7 @@ mod win_process {
     }
 
     /// Reads the process list once, path included.
-    fn walk_processes() -> Vec<(u32, String, Option<String>)> {
+    fn walk_processes() -> Vec<ProcessRow> {
         let mut rows = Vec::new();
         unsafe {
             let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -649,7 +653,12 @@ mod win_process {
                     }
                     CloseHandle(h_proc);
                 }
-                rows.push((entry.th32_process_id, exe_name, full_path));
+                rows.push((
+                    entry.th32_process_id,
+                    exe_name,
+                    full_path,
+                    entry.th32_parent_process_id,
+                ));
 
                 if Process32NextW(snapshot, &mut entry) == 0 {
                     break;
@@ -662,8 +671,9 @@ mod win_process {
     }
 
     /// PIDs whose image name matches a candidate exe, or whose full path sits
-    /// inside the install folder. Used both to detect a running game and to
-    /// stop it (Steam-style) without killing unrelated processes.
+    /// inside the install folder, plus every process those started. Used both
+    /// to detect a running game and to stop it (Steam-style) without killing
+    /// unrelated processes.
     pub fn process_name_snapshot() -> std::sync::Arc<Vec<String>> {
         process_names()
     }
@@ -693,8 +703,9 @@ mod win_process {
                 .map(|s| s.replace('/', "\\").trim_end_matches('\\').to_lowercase())
         });
 
+        let snapshot = process_snapshot();
         let mut pids = Vec::new();
-        for (pid, exe_name, full_path) in process_snapshot().iter() {
+        for (pid, exe_name, full_path, _parent) in snapshot.iter() {
             let is_self = *pid == self_pid
                 || full_path
                     .as_ref()
@@ -733,12 +744,113 @@ mod win_process {
                 pids.push(*pid);
             }
         }
+        include_descendants(&mut pids, &snapshot, self_pid);
         pids
+    }
+
+    /// Adds the process tree under every matched PID.
+    ///
+    /// A store entry point is often a launcher of its own: an Epic build boots
+    /// the publisher's launcher, the player picks an install folder, and that
+    /// launcher starts the real client from there. The client's image sits
+    /// outside the registered folder, but it is still this session, so the
+    /// screenshot hotkey, the overlay and Stop follow the parent link instead
+    /// of losing the game the moment it leaves the folder on disk.
+    ///
+    /// Host processes the launcher may start (a browser for its support page)
+    /// are skipped, so an unrelated window can never be taken for the game.
+    fn include_descendants(pids: &mut Vec<u32>, rows: &[ProcessRow], self_pid: u32) {
+        if pids.is_empty() {
+            return;
+        }
+        let mut children: HashMap<u32, Vec<(u32, &str)>> = HashMap::new();
+        for (pid, exe_name, _path, parent) in rows {
+            children
+                .entry(*parent)
+                .or_default()
+                .push((*pid, exe_name.as_str()));
+        }
+        let mut seen: std::collections::HashSet<u32> = pids.iter().copied().collect();
+        let mut pending = pids.clone();
+        while let Some(parent) = pending.pop() {
+            let Some(list) = children.get(&parent) else {
+                continue;
+            };
+            for (child, exe_name) in list {
+                if *child == self_pid || !seen.insert(*child) || super::shared_host_exe(exe_name) {
+                    continue;
+                }
+                pids.push(*child);
+                pending.push(*child);
+            }
+        }
     }
 
     #[cfg(test)]
     mod tests {
-        use super::{cached_live_pids, forget_live_pids, live_cache_key, remember_live_pids};
+        use super::{
+            cached_live_pids, forget_live_pids, include_descendants, live_cache_key,
+            remember_live_pids, ProcessRow,
+        };
+
+        #[test]
+        fn a_client_started_by_a_matched_launcher_joins_the_session() {
+            // An Epic wrapper boots the publisher's launcher, which starts the
+            // real client from a folder of its own (Silver Palace is one).
+            let rows: Vec<ProcessRow> = vec![
+                (
+                    10,
+                    "elementalauncher.exe".to_string(),
+                    Some("c:\\epic\\silverpalace\\elementalauncher.exe".to_string()),
+                    4,
+                ),
+                (
+                    11,
+                    "silverpalace-win64-shipping.exe".to_string(),
+                    Some("d:\\silverpalace\\game\\silverpalace-win64-shipping.exe".to_string()),
+                    10,
+                ),
+                (
+                    12,
+                    "silverpalace-helper.exe".to_string(),
+                    Some("d:\\silverpalace\\game\\helper\\silverpalace-helper.exe".to_string()),
+                    11,
+                ),
+                // The launcher's support page is not part of the game.
+                (
+                    13,
+                    "chrome.exe".to_string(),
+                    Some("c:\\program files\\chrome\\chrome.exe".to_string()),
+                    11,
+                ),
+                // An unrelated process keeps its own tree.
+                (
+                    14,
+                    "notepad.exe".to_string(),
+                    Some("c:\\windows\\notepad.exe".to_string()),
+                    4,
+                ),
+            ];
+            let mut pids = vec![10];
+            include_descendants(&mut pids, &rows, 999);
+            assert_eq!(pids, vec![10, 11, 12]);
+        }
+
+        #[test]
+        fn a_process_whose_parent_is_gone_is_not_invented() {
+            let rows: Vec<ProcessRow> = vec![(
+                21,
+                "game.exe".to_string(),
+                Some("d:\\game\\game.exe".to_string()),
+                20,
+            )];
+            let mut pids = Vec::new();
+            include_descendants(&mut pids, &rows, 999);
+            assert!(pids.is_empty());
+            let mut pids = vec![21];
+            include_descendants(&mut pids, &rows, 999);
+            assert_eq!(pids, vec![21]);
+        }
 
         #[test]
         fn a_live_pid_is_answered_without_a_process_walk() {

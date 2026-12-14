@@ -149,8 +149,11 @@ and a black desktop grab is retried through Desktop Duplication. Still open:
 - An administrator game blocks `GetAsyncKeyState` from the normal launcher
   process (UIPI); only a signed `uiAccess` build or an elevated helper sees the
   key.
-- A Steam title whose main executable lives outside its install folder (a game
-  owned and started by another client) is not matched by PID.
+- A launcher's client is followed through the process tree even when it is
+  installed outside the registered folder, which covers the Epic wrapper that
+  boots a publisher launcher (Silver Palace). The chain needs a live ancestor:
+  a client the launcher detaches (it exits first, or starts it through an
+  elevated broker) is still not matched by PID.
 - A game on a non-primary monitor is still captured from the primary display.
 - With the default F12, Steam's own screenshot key captures the same frame;
   Steam titles need a different launcher key.
