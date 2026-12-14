@@ -27,12 +27,14 @@ describe("overlay shell", () => {
 });
 
 describe("overlay topbar now-playing pill", () => {
-  it("sits in the status cluster and paints cover, artist and progress", () => {
+  it("sits between Recently Played and the widget tabs", () => {
     configure();
     document.body.innerHTML = shellHtml();
     const pill = document.getElementById("ov-topbar-mini-media")!;
-    // The pill belongs next to the clock, not between the widget tabs.
-    expect(pill.nextElementSibling?.classList.contains("ov-topbar-clock")).toBe(true);
+    const recent = document.getElementById("ov-topbar-recent-wrap")!;
+    const tabs = document.getElementById("ov-topbar-widgets")!;
+    expect(recent.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pill.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     patchTopbarStatus({
       mediaActive: true,

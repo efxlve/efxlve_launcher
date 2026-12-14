@@ -443,6 +443,22 @@ export function shellHtml(): string {
 
         <div class="ov-topbar-divider"></div>
 
+        <div class="ov-topbar-mini-media" id="ov-topbar-mini-media" hidden>
+          <button type="button" class="ov-topbar-mini-cover" data-ov-widget-toggle="music" title="${esc(t("nav.media"))}" aria-label="${esc(t("nav.media"))}">
+            <img class="ov-topbar-mini-art" id="ov-topbar-mini-art" alt="" hidden />
+            <span class="ov-topbar-mini-note" id="ov-topbar-mini-note">${icon("music", 11)}</span>
+          </button>
+          <button type="button" class="ov-topbar-mini-open" data-ov-widget-toggle="music" title="${esc(t("nav.media"))}">
+            <span class="ov-topbar-mini-title" id="ov-topbar-mini-title"></span>
+            <span class="ov-topbar-mini-artist" id="ov-topbar-mini-artist" hidden></span>
+          </button>
+          <button type="button" class="ov-topbar-mini-btn" data-ov="topbar-media-toggle" title="${esc(t("music.playPause"))}" aria-label="${esc(t("music.playPause"))}">${icon("play", 12)}</button>
+          <button type="button" class="ov-topbar-mini-btn" data-ov="topbar-media-next" title="${esc(t("music.next"))}" aria-label="${esc(t("music.next"))}">${icon("skip-forward", 12)}</button>
+          <span class="ov-topbar-mini-progress" id="ov-topbar-mini-progress" hidden><span class="ov-topbar-mini-fill" id="ov-topbar-mini-fill"></span></span>
+        </div>
+
+        <div class="ov-topbar-divider"></div>
+
         <div class="ov-topbar-widgets" id="ov-topbar-widgets">
           ${tabs.map((tab) => `
             <button class="ov-topbar-btn ${D().isWidgetOpen(tab.id) ? "active" : ""}" data-ov-widget-toggle="${tab.id}" title="${esc(t(tab.key))}" aria-label="${esc(t(tab.key))}">
@@ -472,20 +488,6 @@ export function shellHtml(): string {
             <button type="button" class="ov-layout-item" data-ov="layout-preset" data-preset="hide-all">${icon("x", 13)}<span>${esc(t("overlay.presetHideAll"))}</span></button>
             <button type="button" class="ov-layout-item" data-ov="layout-preset" data-preset="reset">${icon("refresh", 13)}<span>${esc(t("overlay.resetLayoutAction"))}</span></button>
           </div>
-        </div>
-
-        <div class="ov-topbar-mini-media" id="ov-topbar-mini-media" hidden>
-          <button type="button" class="ov-topbar-mini-cover" data-ov-widget-toggle="music" title="${esc(t("nav.media"))}" aria-label="${esc(t("nav.media"))}">
-            <img class="ov-topbar-mini-art" id="ov-topbar-mini-art" alt="" hidden />
-            <span class="ov-topbar-mini-note" id="ov-topbar-mini-note">${icon("music", 11)}</span>
-          </button>
-          <button type="button" class="ov-topbar-mini-open" data-ov-widget-toggle="music" title="${esc(t("nav.media"))}">
-            <span class="ov-topbar-mini-title" id="ov-topbar-mini-title"></span>
-            <span class="ov-topbar-mini-artist" id="ov-topbar-mini-artist" hidden></span>
-          </button>
-          <button type="button" class="ov-topbar-mini-btn" data-ov="topbar-media-toggle" title="${esc(t("music.playPause"))}" aria-label="${esc(t("music.playPause"))}">${icon("play", 12)}</button>
-          <button type="button" class="ov-topbar-mini-btn" data-ov="topbar-media-next" title="${esc(t("music.next"))}" aria-label="${esc(t("music.next"))}">${icon("skip-forward", 12)}</button>
-          <span class="ov-topbar-mini-progress" id="ov-topbar-mini-progress" hidden><span class="ov-topbar-mini-fill" id="ov-topbar-mini-fill"></span></span>
         </div>
 
         <div class="ov-topbar-clock">
