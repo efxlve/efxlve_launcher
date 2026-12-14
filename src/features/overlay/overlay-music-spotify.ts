@@ -117,6 +117,20 @@ export function retryButtonHtml(): string {
   return `<button class="btn ghost small" data-ov="sp-refresh-library">${icon("refresh", 13)} ${esc(t("overlay.retry"))}</button>`;
 }
 
+/** Backend codes become a sentence the player can act on. */
+function spotifyErrorText(raw: string): string {
+  if (raw === "not_running") return t("overlay.spotifyNotRunning");
+  return raw.slice(0, 140);
+}
+
+/** The Connect receiver being off is fixed on the Player page, not by retrying. */
+function spotifyErrorAction(raw: string): string {
+  if (raw === "not_running") {
+    return `<button class="btn ghost small" data-ov="sp-open">${icon("external", 13)} ${esc(t("overlay.openPlayer"))}</button>`;
+  }
+  return retryButtonHtml();
+}
+
 export function renderPlaylistList(): void {
   const host = document.getElementById("ov-sp-playlist-list");
   if (!host) return;
@@ -128,8 +142,8 @@ export function renderPlaylistList(): void {
     host.innerHTML = emptyBlockHtml(
       "alert-triangle",
       t("overlay.playlistsError"),
-      playlistsError.slice(0, 140),
-      retryButtonHtml(),
+      spotifyErrorText(playlistsError),
+      spotifyErrorAction(playlistsError),
     );
     return;
   }
@@ -186,8 +200,8 @@ export function renderTrackList(): void {
     host.innerHTML = emptyBlockHtml(
       "alert-triangle",
       t("overlay.playlistsError"),
-      tracksError.slice(0, 140),
-      retryButtonHtml(),
+      spotifyErrorText(tracksError),
+      spotifyErrorAction(tracksError),
     );
     return;
   }

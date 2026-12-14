@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "Autorisation de lecture unique ouverte dans votre navigateur : confirmez-la pour écouter Spotify sur cet ordinateur.",
   "overlay.openSpotify": "Ouvrir dans Spotify",
   "overlay.playlistsError": "Impossible de charger les playlists",
+  "overlay.spotifyNotRunning": "Spotify Connect n'est pas actif. Lancez-le depuis la page Player, puis réessayez.",
   "overlay.noPlaylists": "Aucune playlist trouvée",
   "overlay.tracks": "pistes",
   "overlay.library": "Bibliothèque",

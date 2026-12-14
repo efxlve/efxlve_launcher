@@ -875,12 +875,25 @@ export function renderMusicTab(): void {
     wireSourceBarScroll();
   };
 
-  // Auto + nothing playing anywhere: show one purposeful Quick Launch grid
+  // Auto + nothing from the launcher: show one purposeful Quick Launch grid
   // instead of stacking an empty player card above an empty library card.
   if (idle && overlaySourceChoice === "auto") {
     el.innerHTML = `
       ${sourceBar}
       ${quickLaunchMediaHtml()}
+      ${pipControlStripHtml()}`;
+    syncWidget();
+    return;
+  }
+
+  // A card owned by another app (Chrome, a game overlay…) has no launcher
+  // library under it. Asking the Spotify engine for playlists there only
+  // produced a "not running" error under a card the user never asked to browse.
+  if (external && !media.active && overlaySourceChoice === "auto") {
+    el.innerHTML = `
+      ${sourceBar}
+      ${card}
+      ${quickLaunchMediaHtml(false)}
       ${pipControlStripHtml()}`;
     syncWidget();
     return;
@@ -945,7 +958,7 @@ function sourceGroupOf(source: OverlaySource): "music" | "media" | "streaming" |
   return "media";
 }
 
-function quickLaunchMediaHtml(): string {
+function quickLaunchMediaHtml(showHead = true): string {
   const sources = overlaySources();
   const tiles = sources
     .map((src) => {
@@ -958,10 +971,12 @@ function quickLaunchMediaHtml(): string {
     })
     .join("");
   return `<div class="ov-media-quick-wrap">
-    <div class="ov-media-quick-head">
+    ${showHead
+      ? `<div class="ov-media-quick-head">
       <div class="ov-media-quick-title">${esc(t("overlay.noMedia"))}</div>
       <div class="ov-media-quick-sub">${esc(t("overlay.quickMediaHint"))}</div>
-    </div>
+    </div>`
+      : ""}
     <div class="ov-media-quick-grid">${tiles}</div>
   </div>`;
 }

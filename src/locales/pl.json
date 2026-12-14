@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "Jednorazowa zgoda na odtwarzanie została otwarta w przeglądarce: zatwierdź ją, aby słuchać Spotify na tym komputerze.",
   "overlay.openSpotify": "Otwórz w Spotify",
   "overlay.playlistsError": "Nie udało się załadować playlist",
+  "overlay.spotifyNotRunning": "Spotify Connect nie jest uruchomiony. Uruchom go na stronie Player i spróbuj ponownie.",
   "overlay.noPlaylists": "Nie znaleziono playlist",
   "overlay.tracks": "utwory",
   "overlay.library": "Biblioteka",

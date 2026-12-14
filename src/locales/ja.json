@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "ブラウザで1回限りの再生承認画面を開きました。このコンピューターで Spotify を聴くには承認してください。",
   "overlay.openSpotify": "Spotify で開く",
   "overlay.playlistsError": "プレイリストを読み込めませんでした",
+  "overlay.spotifyNotRunning": "Spotify Connect が起動していません。Player ページで開始してから、もう一度お試しください。",
   "overlay.noPlaylists": "プレイリストが見つかりません",
   "overlay.tracks": "曲",
   "overlay.library": "ライブラリ",

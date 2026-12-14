@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "تم فتح إذن التشغيل لمرة واحدة في متصفحك: وافق عليه لسماع Spotify على هذا الكمبيوتر.",
   "overlay.openSpotify": "الفتح في Spotify",
   "overlay.playlistsError": "تعذّر تحميل قوائم التشغيل",
+  "overlay.spotifyNotRunning": "Spotify Connect غير قيد التشغيل. شغّله من صفحة Player ثم أعد المحاولة.",
   "overlay.noPlaylists": "لم يتم العثور على قوائم تشغيل",
   "overlay.tracks": "مسارًا",
   "overlay.library": "المكتبة",

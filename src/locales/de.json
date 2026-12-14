@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "Einmalige Wiedergabebestätigung im Browser geöffnet: Bestätige sie, um Spotify auf diesem Computer zu hören.",
   "overlay.openSpotify": "In Spotify öffnen",
   "overlay.playlistsError": "Playlists konnten nicht geladen werden",
+  "overlay.spotifyNotRunning": "Spotify Connect läuft nicht. Starte es auf der Player-Seite und versuche es erneut.",
   "overlay.noPlaylists": "Keine Playlists gefunden",
   "overlay.tracks": "Titel",
   "overlay.library": "Bibliothek",

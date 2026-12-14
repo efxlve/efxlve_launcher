@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "การอนุมัติการเล่นแบบครั้งเดียวเปิดขึ้นในเบราว์เซอร์ของคุณ: อนุมัติเพื่อฟัง Spotify บนคอมพิวเตอร์นี้",
   "overlay.openSpotify": "เปิดใน Spotify",
   "overlay.playlistsError": "ไม่สามารถโหลดเพลย์ลิสต์ได้",
+  "overlay.spotifyNotRunning": "Spotify Connect ยังไม่ทำงาน เปิดใช้งานในหน้า Player แล้วลองอีกครั้ง",
   "overlay.noPlaylists": "ไม่พบเพลย์ลิสต์",
   "overlay.tracks": "แทร็ก",
   "overlay.library": "คลัง",

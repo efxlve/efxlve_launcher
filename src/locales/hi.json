@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "आपके ब्राउज़र में एकमुश्त प्लेबैक स्वीकृति खोली गई: इस कंप्यूटर पर Spotify सुनने के लिए इसे स्वीकृत करें।",
   "overlay.openSpotify": "Spotify में खोलें",
   "overlay.playlistsError": "प्लेलिस्ट लोड नहीं की जा सकीं",
+  "overlay.spotifyNotRunning": "Spotify Connect नहीं चल रहा है। इसे Player पेज में शुरू करें और फिर से कोशिश करें।",
   "overlay.noPlaylists": "कोई प्लेलिस्ट नहीं मिली",
   "overlay.tracks": "ट्रैक",
   "overlay.library": "लाइब्रेरी",

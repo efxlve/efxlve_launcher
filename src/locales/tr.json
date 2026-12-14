@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "Tek seferlik çalma onayı tarayıcıda açıldı: bu bilgisayarda müzik çalması için onayla.",
   "overlay.openSpotify": "Spotify'da aç",
   "overlay.playlistsError": "Çalma listeleri alınamadı",
+  "overlay.spotifyNotRunning": "Spotify Connect çalışmıyor. Player sayfasında başlatıp yeniden dene.",
   "overlay.noPlaylists": "Çalma listesi bulunamadı",
   "overlay.tracks": "şarkı",
   "overlay.library": "Kütüphane",

@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "В браузере открыто однократное подтверждение воспроизведения: подтвердите его, чтобы слушать Spotify на этом компьютере.",
   "overlay.openSpotify": "Открыть в Spotify",
   "overlay.playlistsError": "Не удалось загрузить плейлисты",
+  "overlay.spotifyNotRunning": "Spotify Connect не запущен. Запустите его на странице Player и повторите попытку.",
   "overlay.noPlaylists": "Плейлисты не найдены",
   "overlay.tracks": "треков",
   "overlay.library": "Библиотека",

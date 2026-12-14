@@ -87,6 +87,36 @@ describe("overlay web app media", () => {
     expect(view.querySelector('[data-ov="media-pip"]')).not.toBeNull();
   });
 
+  it("keeps another app's session alone instead of opening the Spotify library", async () => {
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "web_app_media_snapshot") return [];
+      if (command === "system_media_now") {
+        return {
+          title: "Some Video",
+          artist: "Pixnu",
+          album: "",
+          artUrl: "",
+          isPlaying: true,
+          positionMs: 1000,
+          durationMs: 60_000,
+          canSeek: true,
+          canNext: false,
+          canPrevious: false,
+          app: "chrome",
+        };
+      }
+      if (command === "spotify_playback_status") return { running: false, paired: false };
+      return null;
+    });
+    await refreshMedia();
+    renderMusicTab();
+    const view = document.getElementById("ov-music-view")!;
+    expect(view.textContent).toContain("Some Video");
+    expect(view.querySelector("#ov-sp-playlist-list")).toBeNull();
+    const commands = tauri.invoke.mock.calls.map((call) => call[0]);
+    expect(commands).not.toContain("spotify_playback_playlists");
+  });
+
   it("opens PiP directly for Twitch, Kick and Apple Music from the overlay", async () => {
     await refreshMedia();
     const { openMediaPip } = await import("./overlay-music");

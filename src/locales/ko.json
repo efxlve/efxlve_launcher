@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "브라우저에서 1회성 재생 승인 창이 열렸습니다. 이 컴퓨터에서 Spotify를 들으려면 승인하세요.",
   "overlay.openSpotify": "Spotify에서 열기",
   "overlay.playlistsError": "재생목록을 불러올 수 없습니다",
+  "overlay.spotifyNotRunning": "Spotify Connect가 실행 중이 아닙니다. Player 페이지에서 시작한 뒤 다시 시도하세요.",
   "overlay.noPlaylists": "재생목록을 찾을 수 없습니다",
   "overlay.tracks": "곡",
   "overlay.library": "라이브러리",

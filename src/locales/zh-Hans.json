@@ -2518,6 +2518,7 @@
   "music.playbackPairingToast": "已在浏览器中打开一次性播放授权：请同意授权以在此电脑上收听 Spotify。",
   "overlay.openSpotify": "在 Spotify 中打开",
   "overlay.playlistsError": "无法加载播放列表",
+  "overlay.spotifyNotRunning": "Spotify Connect 未运行。请在 Player 页面启动后重试。",
   "overlay.noPlaylists": "未找到播放列表",
   "overlay.tracks": "首曲目",
   "overlay.library": "媒体库",
