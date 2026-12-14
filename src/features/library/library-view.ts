@@ -363,6 +363,9 @@ function libraryBaseItems(prefer?: ReadonlySet<string>): EpicSummary[] {
   if (S.enabledStores.has("amazon")) {
     for (const g of S.amazonSummaries) push(withOverride(libraryItemToSummary(g)));
   }
+  if (S.enabledStores.has("itch")) {
+    for (const g of S.itchSummaries) push(withOverride(libraryItemToSummary(g)));
+  }
   if (S.enabledStores.has("steam")) {
     for (const g of S.steamSummaries) push(withOverride(libraryItemToSummary(g)));
   }

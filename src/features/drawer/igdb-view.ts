@@ -260,6 +260,8 @@ function ownedAppFor(title: string): string {
   const entries: Array<{ title: string; appName?: string; key?: string }> = [
     ...S.epicSummaries,
     ...S.gogSummaries,
+    ...S.amazonSummaries,
+    ...S.itchSummaries,
     ...S.steamSummaries,
     ...S.companionSummaries,
     ...sharedSummaries(),

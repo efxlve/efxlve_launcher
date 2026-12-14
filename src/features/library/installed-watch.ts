@@ -22,6 +22,7 @@ function installedGames(): InstalledWatchGame[] {
   for (const s of S.epicSummaries) if (s.installed) push(s.appName, s.installPath, s.title);
   for (const g of S.gogSummaries) if (g.installed) push(g.key, g.installPath, g.title);
   for (const g of S.amazonSummaries) if (g.installed) push(g.key, g.installPath, g.title);
+  for (const g of S.itchSummaries) if (g.installed) push(g.key, g.installPath, g.title);
   for (const g of S.companionSummaries) if (g.installed) push(g.key, g.installPath, g.title);
   // Custom games can be started outside the launcher too; the process watcher
   // gives them the same Running state and local playtime as a shortcut launch.

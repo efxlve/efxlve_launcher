@@ -79,6 +79,7 @@ async function run(): Promise<void> {
         ...S.steamSummaries.map((entry) => ({ id: entry.key, installed: entry.installed })),
         ...S.gogSummaries.map((entry) => ({ id: entry.key, installed: entry.installed })),
         ...S.amazonSummaries.map((entry) => ({ id: entry.key, installed: entry.installed })),
+        ...S.itchSummaries.map((entry) => ({ id: entry.key, installed: entry.installed })),
       ];
       for (const entry of installed) {
         if (ids.length >= PREFETCH_GAMES) break;

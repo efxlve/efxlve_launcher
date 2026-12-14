@@ -34,6 +34,7 @@ export function syncRecentGamesCache(): void {
         ...S.steamSummaries.map((s) => ({ appName: s.key, title: s.title, installed: s.installed, cover: s.coverUrl })),
         ...S.gogSummaries.map((s) => ({ appName: s.key, title: s.title, installed: s.installed, cover: s.coverUrl })),
         ...S.amazonSummaries.map((s) => ({ appName: s.key, title: s.title, installed: s.installed, cover: s.coverUrl })),
+        ...S.itchSummaries.map((s) => ({ appName: s.key, title: s.title, installed: s.installed, cover: s.coverUrl })),
         ...S.companionSummaries.map((s) => ({ appName: s.key, title: s.title, installed: s.installed, cover: s.coverUrl })),
         ...S.customSummaries.map((s) => ({ appName: s.key, title: s.title, installed: s.installed, cover: s.coverUrl })),
       ];

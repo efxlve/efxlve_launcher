@@ -68,6 +68,7 @@ function installedKeyList(): string[] {
   }
   for (const g of S.gogSummaries) add(g.key, g.installed);
   for (const g of S.amazonSummaries) add(g.key, g.installed);
+  for (const g of S.itchSummaries) add(g.key, g.installed);
   for (const g of S.steamSummaries) add(g.key, g.installed);
   for (const g of S.companionSummaries) add(g.key, g.installed);
   for (const g of S.customSummaries) add(g.key, g.installed);
@@ -127,6 +128,7 @@ function installedGameEntries(): SidebarGame[] {
   }
   for (const g of S.gogSummaries) if (g.installed) add(g.key, g.title, g.coverUrl);
   for (const g of S.amazonSummaries) if (g.installed) add(g.key, g.title, g.coverUrl);
+  for (const g of S.itchSummaries) if (g.installed) add(g.key, g.title, g.coverUrl);
   for (const g of S.steamSummaries) {
     if (g.installed) add(g.key, g.title, cachedSteamCover(g.id) || g.coverUrl);
   }

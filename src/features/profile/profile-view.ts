@@ -388,6 +388,7 @@ function isStoreConnected(store: StoreKind): boolean {
   if (store === "gog") return !!S.gogAccount;
   if (store === "steam") return steamConnected();
   if (store === "amazon") return Boolean(S.amazonStatus?.logged_in);
+  if (store === "itch") return Boolean(S.itchStatus?.loggedIn || S.itchAccount);
   return S.companionStatus.some((s) => s.store === store && s.linked);
 }
 
@@ -487,6 +488,7 @@ export function recentApps(scope: "all" | StoreKind, limit = 16): string[] {
   for (const g of S.gogSummaries) if (g.installed && push(g.key)) return out;
   for (const g of S.steamSummaries) if (g.installed && push(g.key)) return out;
   for (const a of S.amazonSummaries) if (a.installed && push(a.key)) return out;
+  for (const i of S.itchSummaries) if (i.installed && push(i.key)) return out;
   for (const c of S.companionSummaries) if (c.installed && push(c.key)) return out;
   return out;
 }
@@ -621,6 +623,32 @@ function buildSteamProfileGames(): ProfileGameRecord[] {
 function buildAmazonProfileGames(): ProfileGameRecord[] {
   const games: ProfileGameRecord[] = [];
   for (const item of S.amazonSummaries) {
+    const ach = achSummaryOf(item.key);
+    const totalAch = ach && ach.supported ? (ach.total_achievements || 0) : 0;
+    const userUnlocked = ach && ach.supported ? (ach.user_unlocked || 0) : 0;
+    const pct = totalAch > 0 ? Math.round((userUnlocked / totalAch) * 100) : 0;
+    games.push({
+      sandbox_id: item.key,
+      app_name: item.key,
+      app_title: displayTitleOf(item.key, item.title),
+      cover: item.coverUrl,
+      total_unlocked: userUnlocked,
+      total_achievements: totalAch,
+      total_xp: ach?.user_xp || 0,
+      total_product_xp: ach?.total_xp || 0,
+      is_platinum: (ach?.is_platinum || false) || (totalAch > 0 && pct >= 100),
+      unlocked_percent: pct,
+      last_unlocked_date: null,
+      progress_known: ach ? ach.progress_known !== false : false,
+    });
+  }
+  return games;
+}
+
+/** itch.io achievement rows from the on-disk summary cache. */
+function buildItchProfileGames(): ProfileGameRecord[] {
+  const games: ProfileGameRecord[] = [];
+  for (const item of S.itchSummaries) {
     const ach = achSummaryOf(item.key);
     const totalAch = ach && ach.supported ? (ach.total_achievements || 0) : 0;
     const userUnlocked = ach && ach.supported ? (ach.user_unlocked || 0) : 0;
@@ -866,6 +894,7 @@ function profileListGamesFrom(
     if (selection.account.kind === "gog") return buildGogProfileGames();
     if (selection.account.kind === "steam") return buildSteamProfileGames();
     if (selection.account.kind === "amazon") return buildAmazonProfileGames();
+    if (selection.account.kind === "itch") return buildItchProfileGames();
     if (selection.account.kind === "custom") return buildCustomProfileGames();
     return buildCompanionProfileGames(selection.account.kind);
   }
@@ -875,8 +904,9 @@ function profileListGamesFrom(
   if ((scope === "all" || scope === "gog") && (S.gogAccount || S.gogSummaries.length > 0)) games.push(...buildGogProfileGames());
   if ((scope === "all" || scope === "steam") && S.steamSummaries.length > 0) games.push(...buildSteamProfileGames());
   if ((scope === "all" || scope === "amazon") && S.amazonSummaries.length > 0) games.push(...buildAmazonProfileGames());
+  if ((scope === "all" || scope === "itch") && S.itchSummaries.length > 0) games.push(...buildItchProfileGames());
   if ((scope === "all" || scope === "custom") && S.customSummaries.length > 0) games.push(...buildCustomProfileGames());
-  if (scope === "all" || (scope !== "epic" && scope !== "gog" && scope !== "steam" && scope !== "amazon" && scope !== "custom")) {
+  if (scope === "all" || (scope !== "epic" && scope !== "gog" && scope !== "steam" && scope !== "amazon" && scope !== "itch" && scope !== "custom")) {
     games.push(...buildCompanionProfileGames(scope === "all" ? undefined : scope));
   }
   return games;

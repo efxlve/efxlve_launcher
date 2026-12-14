@@ -894,6 +894,7 @@ export function totalLibraryGamesCount(): number {
   for (const s of S.epicSummaries) add(s.appName, s.title);
   for (const g of S.gogSummaries) add(g.key, g.title);
   for (const g of S.amazonSummaries) add(g.key, g.title);
+  for (const g of S.itchSummaries) add(g.key, g.title);
   for (const g of S.steamSummaries) add(g.key, g.title);
   for (const g of S.companionSummaries) add(g.key, g.title);
   if (S.showSharedLibrary) {
