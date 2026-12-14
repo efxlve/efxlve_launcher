@@ -14,7 +14,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { appFor, appLabel, isAnyWebAppId, isWebAppId, type AnyWebAppId } from "../../core/apps";
 import { customWebAppById, isCustomWebAppId } from "../../core/custom-web-apps";
-import { isPipCapableApp } from "../apps/app-actions";
 import { isTauri } from "../../core/constants";
 import { mediaPageVisible, miniPlayerVisible, webAppPageVisible } from "../../core/page-visibility";
 import { icon, type IconName } from "../../core/icons";
@@ -22,9 +21,7 @@ import { pushNavHistory } from "../../core/nav";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { esc } from "../../core/utils";
-import { toast } from "../../core/toast";
 import { t } from "../../i18n";
-import { formatSleepBadge, nextSleepTimerMinutes } from "./sleep-timer";
 import { setView } from "../store/store-view";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeNotifPanel } from "../notifications/notifications";
@@ -39,18 +36,13 @@ import {
   mediaPageControl,
   mediaPageNow,
   mediaPageSeek,
-  mediaPauseAll,
   mediaPauseOthers,
   webAppMediaControl,
   webAppMediaSnapshot,
-  youtubePipCurrent,
-  youtubePipOpenUrl,
-  youtubePipReturn,
   youtubePipState,
   type MediaPageAction,
   type MediaPageNow,
   type MediaService,
-  type PipService,
   type PipState,
   type WebAppMediaNow,
 } from "./media-client";
@@ -90,9 +82,6 @@ interface MediaCard {
 let card: MediaCard | null = null;
 let pipState: PipState | null = null;
 let unreadCounts: Record<string, number> = {};
-let sleepEndsAt = 0;
-let sleepStepMins = 0;
-let sleepTicker: number | null = null;
 /** Interpolation reference for the card's progress bar. */
 let baseMs = 0;
 let baseAt = 0;
@@ -292,15 +281,11 @@ export function initMiniPlayer(): void {
   const prev = mini.querySelector<HTMLElement>('[data-mini="prev"]');
   const toggle = mini.querySelector<HTMLElement>('[data-mini="toggle"]');
   const next = mini.querySelector<HTMLElement>('[data-mini="next"]');
-  const pip = mini.querySelector<HTMLElement>('[data-mini="pip"]');
-  const sleep = mini.querySelector<HTMLElement>('[data-mini="sleep"]');
   // The tooltips and labels live as `data-i18n-*` attributes on the static
   // markup, so a language change refreshes them; nothing here sets them once.
   if (prev) prev.innerHTML = icon("skip-back", 16);
   if (toggle) toggle.innerHTML = icon("play", 16);
   if (next) next.innerHTML = icon("skip-forward", 16);
-  if (pip) pip.innerHTML = icon("monitor", 13);
-  if (sleep) sleep.innerHTML = icon("timer", 13);
 
   document.addEventListener("click", (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mini]")?.dataset.mini;
@@ -313,10 +298,6 @@ export function initMiniPlayer(): void {
     } else if (action === "next") {
       if (card?.isAd && card.canSkipAd) void skipAd();
       else if (card) void control("next");
-    } else if (action === "pip") {
-      void toggleCardPip();
-    } else if (action === "sleep") {
-      cycleSleepTimer();
     } else if (action === "open") {
       openCurrent();
     }
@@ -591,22 +572,6 @@ async function control(action: "play" | "pause" | "next" | "previous"): Promise<
   window.setTimeout(() => void quickRefresh(), 400);
 }
 
-/** Opens or returns PiP for the active sidebar card (all 5 non-Spotify sources). */
-async function toggleCardPip(): Promise<void> {
-  const shown = card;
-  if (!shown || !isPipCapableApp(shown.source)) return;
-  const service = shown.source as PipService;
-  if (pipState?.open && pipState.service === service) {
-    await youtubePipReturn().catch(() => undefined);
-    window.setTimeout(() => void quickRefresh(), 500);
-    return;
-  }
-  await youtubePipCurrent(service)
-    .catch(() => (shown.url ? youtubePipOpenUrl(service, shown.url, shown.positionMs) : undefined))
-    .catch(() => undefined);
-  window.setTimeout(() => void quickRefresh(), 600);
-}
-
 /** Presses the page's own "skip ad" while a skippable ad is running. */
 async function skipAd(): Promise<void> {
   if (!card || card.source === "spotify" || isAnyWebAppId(card.source)) return;
@@ -688,19 +653,9 @@ function paint(): void {
   const prev = document.querySelector<HTMLElement>('[data-mini="prev"]');
   const toggle = document.querySelector<HTMLElement>('[data-mini="toggle"]');
   const next = document.querySelector<HTMLElement>('[data-mini="next"]');
-  const pip = document.querySelector<HTMLElement>('[data-mini="pip"]');
   if (!title || !artist || !art || !toggle) return;
   const canSkip = card ? skippable(card.source) : true;
-  const canPip = Boolean(card && isPipCapableApp(card.source));
-  const pipActive = Boolean(canPip && pipState?.open && pipState.service === card?.source);
   if (prev) prev.hidden = !canSkip;
-  if (pip) {
-    pip.hidden = !canPip;
-    pip.classList.toggle("active", pipActive);
-    const pipTitle = pipActive ? t("music.pipReturn") : t("music.pip");
-    pip.title = pipTitle;
-    pip.setAttribute("aria-label", pipTitle);
-  }
 
   if (!card) {
     title.textContent = t("mini.nothing");
@@ -740,75 +695,6 @@ function paint(): void {
   }
 
   paintProgress();
-  paintSleepTimer();
-}
-
-function stopSleepTicker(): void {
-  if (sleepTicker !== null) {
-    window.clearInterval(sleepTicker);
-    sleepTicker = null;
-  }
-}
-
-function paintSleepTimer(): void {
-  const btn = document.querySelector<HTMLElement>('[data-mini="sleep"]');
-  if (!btn) return;
-  const remaining = sleepEndsAt > 0 ? sleepEndsAt - Date.now() : 0;
-  if (remaining <= 0) {
-    btn.classList.remove("active");
-    btn.innerHTML = icon("timer", 13);
-    const label = t("mini.sleepTimer");
-    btn.title = label;
-    btn.setAttribute("aria-label", label);
-    return;
-  }
-  const badge = formatSleepBadge(remaining);
-  btn.classList.add("active");
-  btn.innerHTML = `${icon("timer", 12)}<span>${esc(badge)}</span>`;
-  const title = t("mini.sleepRemaining", { time: badge });
-  btn.title = title;
-  btn.setAttribute("aria-label", title);
-}
-
-function cycleSleepTimer(): void {
-  const active = sleepEndsAt > Date.now();
-  const baseMins = active
-    ? Math.max(sleepStepMins, (sleepEndsAt - Date.now()) / 60_000)
-    : 0;
-  const nextMins = nextSleepTimerMinutes(baseMins);
-  stopSleepTicker();
-  if (nextMins <= 0) {
-    sleepEndsAt = 0;
-    sleepStepMins = 0;
-    paintSleepTimer();
-    toast(t("mini.sleepOff"));
-    return;
-  }
-  sleepStepMins = nextMins;
-  sleepEndsAt = Date.now() + nextMins * 60_000;
-  paintSleepTimer();
-  toast(t("mini.sleepSet", { mins: nextMins }), "ok");
-  sleepTicker = window.setInterval(() => {
-    if (sleepEndsAt <= 0) {
-      sleepStepMins = 0;
-      stopSleepTicker();
-      return;
-    }
-    if (Date.now() >= sleepEndsAt) {
-      sleepEndsAt = 0;
-      sleepStepMins = 0;
-      stopSleepTicker();
-      paintSleepTimer();
-      void mediaPauseAll()
-        .catch(() => false)
-        .finally(() => {
-          toast(t("mini.sleepTriggered"), "ok");
-          window.setTimeout(() => void quickRefresh(), 500);
-        });
-      return;
-    }
-    paintSleepTimer();
-  }, 1000);
 }
 
 /** Elapsed / total under the bar; `--:--` until a duration is known. */

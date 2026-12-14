@@ -359,51 +359,6 @@ pub fn media_pause_others(app: AppHandle, winner: String, winner_engine: Option<
     true
 }
 
-/// Pauses every currently playing media source across Spotify, YouTube and
-/// embedded web apps (used by the mini-player sleep timer).
-#[tauri::command]
-pub fn media_pause_all(app: AppHandle) -> bool {
-    let snap = media_all_snapshot(app.clone());
-    let mut paused_any = false;
-
-    if snap
-        .spotify_page
-        .as_ref()
-        .is_some_and(|p| p.audio || p.playing)
-    {
-        crate::spotify_host::spotify_page_control(app.clone(), "pause".to_string());
-        paused_any = true;
-    }
-    if snap.spotify_now.as_ref().is_some_and(|r| r.is_playing) {
-        let _ = crate::spotify::playback::spotify_playback_control("pause".to_string(), None);
-        paused_any = true;
-    }
-    for (svc, opt) in [("ytmusic", &snap.ytmusic), ("youtube", &snap.youtube)] {
-        if opt.as_ref().is_some_and(|n| n.audio || n.playing) {
-            let _ = crate::youtube_host::youtube_page_control(
-                app.clone(),
-                svc.to_string(),
-                "pause".to_string(),
-                None,
-            );
-            paused_any = true;
-        }
-    }
-    for entry in &snap.web_apps {
-        if entry.now.audio || entry.now.playing {
-            crate::web_apps::web_app_media_control(
-                app.clone(),
-                entry.service.clone(),
-                "pause".to_string(),
-                None,
-            );
-            paused_any = true;
-        }
-    }
-
-    paused_any
-}
-
 #[tauri::command]
 pub fn apps_set_game_automation(config: GameAutomationConfig) -> GameAutomationConfig {
     let clean = config.sanitized();

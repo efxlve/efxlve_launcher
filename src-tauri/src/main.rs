@@ -2903,7 +2903,6 @@ fn main() {
             media_bus::media_all_snapshot,
             media_bus::apps_runtime_status,
             media_bus::media_pause_others,
-            media_bus::media_pause_all,
             media_bus::apps_set_idle_discard_mins,
             media_bus::apps_get_idle_discard_mins,
             media_bus::apps_set_game_automation,

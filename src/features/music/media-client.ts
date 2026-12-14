@@ -372,8 +372,6 @@ export const mediaPauseOthers = (winner: string, winnerEngine?: string | null) =
     winnerEngine: winnerEngine ?? null,
   });
 
-export const mediaPauseAll = () => invoke<boolean>("media_pause_all");
-
 export const appsSetIdleDiscardMins = (mins: number) =>
   invoke<number>("apps_set_idle_discard_mins", { mins });
 
