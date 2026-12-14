@@ -366,11 +366,20 @@ export function getOverlayMedia(): OverlayMediaModel {
   return idleOverlayModel(idleSource());
 }
 
+/** 0–1 playback position, or -1 when the length is unknown (live, buffering). */
+function progressRatio(positionMs: number, durationMs: number): number {
+  if (!Number.isFinite(positionMs) || !Number.isFinite(durationMs) || durationMs <= 0) return -1;
+  return Math.min(1, Math.max(0, positionMs / durationMs));
+}
+
 /** Compact summary for the topbar live mini-media pill (launcher + SMTC). */
 export function getTopbarMediaSummary(): {
   active: boolean;
   playing: boolean;
   title: string;
+  artist: string;
+  art: string;
+  progress: number;
   canNext: boolean;
   isSystem: boolean;
 } {
@@ -381,6 +390,9 @@ export function getTopbarMediaSummary(): {
       active: true,
       playing: external.isPlaying,
       title: external.title || systemAppLabel(external.app),
+      artist: external.artist,
+      art: external.artUrl,
+      progress: progressRatio(external.positionMs, external.durationMs),
       canNext: external.canNext,
       isSystem: true,
     };
@@ -390,11 +402,23 @@ export function getTopbarMediaSummary(): {
       active: true,
       playing: m.isPlaying,
       title: m.title || m.sourceLabel,
+      artist: m.artist,
+      art: m.artUrl,
+      progress: progressRatio(m.positionMs, m.durationMs),
       canNext: canSkipTracks(m.source) || Boolean(m.isAd && m.canSkipAd),
       isSystem: false,
     };
   }
-  return { active: false, playing: false, title: "", canNext: false, isSystem: false };
+  return {
+    active: false,
+    playing: false,
+    title: "",
+    artist: "",
+    art: "",
+    progress: -1,
+    canNext: false,
+    isSystem: false,
+  };
 }
 
 function ytModel(service: MediaService): OverlayMediaModel | null {
