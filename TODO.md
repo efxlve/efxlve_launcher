@@ -317,6 +317,11 @@ for it.
 
 ## Web apps field pass
 
+- Full Screen pointer mode: on Windows (WebView2) and Linux (WebKitGTK), open
+  Spotify, a streaming web app, Discord and a storefront, move the pointer with
+  the left stick/D-pad, click with A, scroll with the right stick and return
+  with B; confirm the child cursor hides when leaving Full Screen, the Store
+  LB/RB storefront switches work, and cloud gaming still passes the pad through.
 - Apple Music: sign in and confirm playback in the embedded page on Windows
   (WebView2) and Linux (WebKitGTK). DRM support varies by platform; the header's
   Open in browser is the fallback.

@@ -255,6 +255,7 @@ async fn create_player(
     let builder = WebviewBuilder::new(service.label(), WebviewUrl::External(url))
         .initialization_script(MEDIA_EXTENSION_SCRIPT)
         .initialization_script(MEDIA_LIBRARY_SCRIPT)
+        .initialization_script(crate::couch_pointer::POINTER_SCRIPT)
         .on_navigation(move |target| {
             if target.host_str() != Some("efxlve.local") {
                 return crate::child_webview::is_allowed_child_scheme(target.scheme());

@@ -133,6 +133,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `controller_bridge_stop` | `controllerBridgeStop({ ... })` | `src-tauri/src/controller_bridge.rs` |
 | `controller_connected_pads` | `controllerConnectedPads({ ... })` | `src-tauri/src/controller.rs` |
 | `controller_support_status` | `controllerSupportStatus({ ... })` | `src-tauri/src/controller.rs` |
+| `couch_pointer_action` | `couchPointerAction({ ... })` | `src-tauri/src/couch_pointer.rs` |
 | `custom_games_add` | `customGamesAdd({ ... })` | `src-tauri/src/custom_games.rs` |
 | `custom_games_edit` | `customGamesEdit({ ... })` | `src-tauri/src/custom_games.rs` |
 | `custom_games_import_folder` | `customGamesImportFolder({ ... })` | `src-tauri/src/custom_games.rs` |

@@ -157,11 +157,10 @@ function paintDiscordBadge(): void {
     appsCall.classList.toggle("hidden", !showCallOnApps);
     appsCall.title = t("overlay.discordVoiceTitle");
   }
-  const cardBadge = document.getElementById("apps-card-dc-badge");
-  if (cardBadge) {
+  document.querySelectorAll<HTMLElement>(".apps-page .apps-card-dc-badge").forEach((cardBadge) => {
     cardBadge.textContent = unreadText;
     cardBadge.hidden = discordUnread === 0;
-  }
+  });
   void invoke("app_set_taskbar_badge", { count: discordUnread }).catch(() => undefined);
 }
 
@@ -184,6 +183,7 @@ export function updatePageHeader(): void {
   if (title) {
     const game = S.currentModalAppName ? S.epicSummariesMap.get(S.currentModalAppName)?.title : null;
     const titles: Partial<Record<View, string>> = {
+      home: t("nav.home"),
       library: t("nav.library"),
       store: t("nav.store"),
       downloads: t("nav.downloads"),
@@ -396,6 +396,13 @@ export function replaceNavHistory(item: NavHistoryItem): void {
   const next = replaceNavEntry({ entries: navHistory, index: navHistoryIdx }, item);
   navHistory = next.entries;
   navHistoryIdx = next.index;
+  updateNavHistoryUi();
+}
+
+/** Starts a fresh back stack, used when Full Screen Mode enters or leaves its Home. */
+export function resetNavHistory(item: NavHistoryItem): void {
+  navHistory = [{ view: item.view, appName: null, collectionId: null, settingsSection: item.settingsSection ?? null }];
+  navHistoryIdx = 0;
   updateNavHistoryUi();
 }
 

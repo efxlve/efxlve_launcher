@@ -152,6 +152,7 @@ async fn create_player(
     let app_popup = app.clone();
     let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
         .initialization_script(SPOTIFY_EXTENSION_SCRIPT)
+        .initialization_script(crate::couch_pointer::POINTER_SCRIPT)
         .on_navigation(move |target| {
             if target.host_str() != Some("efxlve.local") {
                 return crate::child_webview::is_allowed_child_scheme(target.scheme());

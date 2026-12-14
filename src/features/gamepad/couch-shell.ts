@@ -9,12 +9,14 @@
  */
 
 import { icon, type IconName } from "../../core/icons";
-import { appForView, appLabel, availableApps } from "../../core/apps";
+import { appFor, appForView, appLabel, availableApps, isAppPinned, type AppId } from "../../core/apps";
+import { isEmbeddedChildView } from "../../core/page-visibility";
 import { S } from "../../core/state";
 import { getActiveAppIconUrl } from "../../core/app-icon";
 import { downloadBadgeCounts } from "../../core/download-badge";
 import { esc } from "../../core/utils";
 import { currentLanguage, t } from "../../i18n";
+import { isPipCapableApp, isUnloadableApp } from "../apps/app-actions";
 import { releaseStoreOverlay, holdStoreOverlay } from "../store/store-view";
 import {
   isControllerKeyboardOpen,
@@ -63,6 +65,7 @@ function pageTitle(): string {
   if (live) return live;
   if (S.view === "store") return t("nav.store");
   const key: Record<string, string> = {
+    home: "nav.home",
     library: "nav.library",
     downloads: "nav.downloads",
     apps: "nav.apps",
@@ -127,10 +130,13 @@ export function refreshCouchBar(): void {
   }
 
   const appView = appForView(S.view) !== undefined;
+  const profileViews = new Set(["profile", "settings", "accounts", "tips"]);
   el.querySelectorAll<HTMLElement>("[data-couch-view]").forEach((item) => {
     // Apps owns every app page in the couch bar: there is no per-app tile here.
     const active =
-      item.dataset.couchView === S.view || (appView && item.dataset.couchView === "apps");
+      item.dataset.couchView === S.view ||
+      (appView && item.dataset.couchView === "apps") ||
+      (profileViews.has(S.view) && item.dataset.couchView === "profile");
     item.classList.toggle("active", active);
     if (active) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -147,15 +153,7 @@ export function refreshCouchBar(): void {
   const brandIcon = el.querySelector<HTMLImageElement>("[data-couch-brand-icon]");
   const brandUrl = getActiveAppIconUrl();
   if (brandIcon && brandIcon.getAttribute("src") !== brandUrl) brandIcon.src = brandUrl;
-
-  // Entering a non-library page should start on its tab, not on the Back
-  // button. The library keeps its first cover as the default stop.
-  if (S.view !== "library") {
-    const activeNav = el.querySelector<HTMLElement>(
-      "[data-couch-view].active, [data-couch-store].active",
-    );
-    activeNav?.setAttribute("data-gp-default", "");
-  }
+  syncCouchSubbar();
 
   // The hidden sidebar counts downloads and waiting updates together. The top
   // bar separates them: a number badge only for moving/queued work, and an
@@ -253,34 +251,30 @@ function mountBar(): void {
       <span class="couch-page-title" data-couch-title></span>
     </div>
     <nav class="couch-nav" aria-label="${esc(t("couch.pages"))}">
+      ${navButton("home", "home", t("nav.home"), "home")}
       <button type="button" class="couch-nav-item" data-act="open-store" data-couch-store data-gp-item data-gp-key="couch:nav:store">
         ${icon("store", 17)}<span>${esc(t("nav.store"))}</span>
       </button>
       ${navButton("library", "layout-grid", t("nav.library"), "library")}
       ${navButton("downloads", "download", t("nav.downloads"), "downloads", true)}
       ${navButton("apps", "package", t("nav.apps"), "apps")}
-      ${navButton("profile", "user", t("palette.cmdProfile"), "profile")}
-      ${navButton("settings", "settings", t("nav.settings"), "settings")}
     </nav>
     <div class="couch-status">
       <span class="couch-status-chip couch-running hidden" data-couch-running></span>
-      <button type="button" class="couch-status-chip couch-net online" data-couch-net data-act="toggle-offline-mode" data-gp-item data-gp-key="couch:net">
-        <span class="couch-net-dot" aria-hidden="true"></span><span data-couch-net-label>${esc(t("nav.online"))}</span>
-      </button>
       <span class="couch-status-chip couch-controller hidden" data-couch-controller>
         ${icon("gamepad-2", 14)}
         <span class="couch-pad-name" data-couch-pad-name></span>
         <span class="couch-pad-battery hidden" data-couch-battery></span>
       </span>
       <span class="couch-clock tabular-nums" data-couch-clock></span>
+      <button type="button" class="couch-icon-btn couch-profile-btn" data-view="profile" data-couch-view="profile" data-gp-item data-gp-key="couch:nav:profile" title="${esc(t("palette.cmdProfile"))}" aria-label="${esc(t("palette.cmdProfile"))}">
+        ${icon("user", 17)}
+      </button>
       <button type="button" id="couch-notif-btn" class="couch-icon-btn couch-bell" data-act="toggle-notifications" data-gp-item data-gp-key="couch:notifications" title="${esc(t("notif.title"))}" aria-label="${esc(t("notif.title"))}">
         ${icon("bell", 18)}<span class="couch-badge hidden" data-couch-notif></span>
       </button>
       <button type="button" class="couch-icon-btn couch-menu-btn" data-act="open-couch-menu" data-gp-item data-gp-key="couch:menu" title="${esc(t("couch.menu"))}" aria-label="${esc(t("couch.menu"))}">
         ${icon("menu", 17)}<span>${esc(t("couch.menuButton"))}</span>
-      </button>
-      <button type="button" class="couch-icon-btn couch-exit-btn" data-act="toggle-fullscreen-mode" data-gp-item data-gp-key="couch:exit" title="${esc(t("fullscreen.exit"))}" aria-label="${esc(t("fullscreen.exit"))}">
-        ${icon("minimize-2", 16)}
       </button>
     </div>`;
   root.appendChild(el);
@@ -293,6 +287,39 @@ function mountBar(): void {
     }
   }
   refreshCouchBar();
+}
+
+/**
+ * Shows the desktop page header as a slim contextual sub-bar only when the
+ * current page has page-specific tools (store tabs, profile tabs, library
+ * actions). Full Screen never keeps the desktop title, back arrow or global
+ * search: those duplicate the couch bar and the controller buttons.
+ */
+export function syncCouchSubbar(): void {
+  if (!S.isFullscreen) {
+    document.body.classList.remove("couch-has-subbar");
+    return;
+  }
+  const embeddedApp = isEmbeddedChildView(S.view) && S.view !== "store";
+  if (embeddedApp) {
+    document.body.classList.remove("couch-has-subbar");
+    return;
+  }
+  const toolSelectors = [
+    "#store-tabs-bar",
+    "#profile-tabs",
+    "#lib-header-add-btn",
+    "#lib-header-import-btn",
+    "#lib-header-filter-btn",
+    "#store-calendar-btn",
+    "#store-launcher-btn",
+    "#profile-screenshot-btn",
+  ];
+  const hasTools = toolSelectors.some((selector) => {
+    const el = document.querySelector<HTMLElement>(selector);
+    return Boolean(el && !el.hidden);
+  });
+  document.body.classList.toggle("couch-has-subbar", hasTools);
 }
 
 /** Mount or tear down the couch presentation with Full Screen Mode itself. */
@@ -314,7 +341,7 @@ export function setCouchUiActive(on: boolean): void {
     window.clearInterval(clockTimer);
     clockTimer = 0;
   }
-  document.body.classList.remove("couch-ui");
+  document.body.classList.remove("couch-ui", "couch-has-subbar");
 }
 
 /* ----------------------------------------------------------------------- */
@@ -332,16 +359,186 @@ function menuItem(opts: {
   active?: boolean;
   defaultFocus?: boolean;
 }): string {
-  const target = opts.view ? `data-view="${opts.view}"` : `data-act="${opts.act ?? ""}"`;
-  return `<button type="button" class="couch-menu-item${opts.active ? " is-active" : ""}" ${target} ${opts.attrs ?? ""} data-gp-item data-gp-key="couch:menu:${opts.gpKey}"${opts.defaultFocus ? " data-gp-default" : ""}>
+  const target = opts.view
+    ? `data-view="${esc(opts.view)}"`
+    : opts.act
+      ? `data-act="${esc(opts.act)}"`
+      : "";
+  return `<button type="button" class="couch-menu-item${opts.active ? " is-active" : ""}" ${target} ${opts.attrs ?? ""} data-gp-item data-gp-key="couch:menu:${esc(opts.gpKey)}"${opts.defaultFocus ? " data-gp-default" : ""}>
     <span class="couch-menu-icon">${icon(opts.iconName, 20)}</span>
     <span class="couch-menu-label"><b>${esc(opts.label)}</b>${opts.desc ? `<small>${esc(opts.desc)}</small>` : ""}</span>
     ${opts.active ? `<span class="couch-menu-active">${icon("check", 14)}</span>` : ""}
   </button>`;
 }
 
+function actionAttrsFromButton(button: HTMLButtonElement): string {
+  const pairs: Array<[string, string | undefined]> = [
+    ["data-webapp", button.dataset.webapp],
+    ["data-music", button.dataset.music],
+    ["data-discord-act", button.dataset.discordAct],
+    ["data-act", button.dataset.act],
+    ["data-view", button.dataset.view],
+    ["data-settings-section", button.dataset.settingsSection],
+    ["data-settings-detail", button.dataset.settingsDetail],
+    ["data-url", button.dataset.url],
+    ["data-app", button.dataset.app],
+  ];
+  const attrs = pairs
+    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+    .map(([name, value]) => `${name}="${esc(value)}"`)
+    .join(" ");
+  // Feature listeners (web apps, music, Discord) own the action itself. The
+  // marker lets the click router close the couch sheet first without running a
+  // second handler.
+  if (!button.dataset.act && !button.dataset.view) {
+    return `${attrs} data-act="couch-app-action"`;
+  }
+  return attrs;
+}
+
+function actionIconForButton(button: HTMLButtonElement): IconName {
+  if (button.dataset.webapp === "pip" || button.dataset.music === "player-pip") return "monitor";
+  if (button.dataset.webapp === "browser" || button.dataset.music === "player-browser" || button.dataset.act === "open-external-url") return "external";
+  if (button.dataset.webapp === "reload" || button.dataset.music === "player-reload" || button.dataset.discordAct === "reload") return "refresh";
+  if (button.dataset.webapp === "unload" || button.dataset.music === "player-unload" || button.dataset.discordAct === "unload") return "x";
+  if (button.dataset.webapp === "back" || button.dataset.music === "player-back") return "arrow-left";
+  if (button.dataset.music === "player-pair") return "music";
+  if (button.dataset.music === "player-start") return "play";
+  if (button.dataset.view === "settings") return "settings";
+  return "chevron-right";
+}
+
+function menuAppSurfaceActions(): string {
+  if (!isEmbeddedChildView(S.view) || S.view === "store") return "";
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("#page-header-actions button"));
+  const items: string[] = [
+    menuItem({
+      label: t("couch.backToApps"),
+      desc: t("nav.apps"),
+      iconName: "arrow-left",
+      act: "couch-app-back",
+      gpKey: "app-back",
+      defaultFocus: true,
+    }),
+  ];
+  buttons.forEach((button, index) => {
+    const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
+    if (!label) return;
+    items.push(
+      menuItem({
+        label,
+        iconName: actionIconForButton(button),
+        attrs: actionAttrsFromButton(button),
+        gpKey: `app-action:${index}`,
+      }),
+    );
+  });
+  if (!items.length) return "";
+  return `<div class="couch-menu-group">
+    <div class="couch-menu-group-title">${esc(t("couch.appActions"))}</div>
+    <div class="couch-menu-grid">${items.join("")}</div>
+  </div>`;
+}
+
+function focusedAppsCardId(): string | null {
+  const card = document.querySelector<HTMLElement>(
+    ".apps-page .app-card.gp-focused, .apps-page .app-card:has(.gp-focused)",
+  );
+  return card?.dataset.app ?? null;
+}
+
+function menuAppsContextActions(): string {
+  if (S.view !== "apps") return "";
+  const items: string[] = [];
+  const focusedId = focusedAppsCardId();
+  const app = focusedId ? appFor(focusedId) : undefined;
+  if (app) {
+    const pinned = isAppPinned(app.id as AppId);
+    items.push(
+      menuItem({
+        label: pinned ? t("apps.unpin") : t("apps.pin"),
+        iconName: "pin",
+        act: "toggle-app-pin",
+        attrs: `data-app="${esc(app.id)}"`,
+        gpKey: "ctx-pin",
+      }),
+    );
+    if (app.id !== "notes" && app.id !== "screenshots") {
+      items.push(
+        menuItem({
+          label: t("webapp.openBrowser"),
+          iconName: "external",
+          act: "app-open-browser",
+          attrs: `data-app="${esc(app.id)}"`,
+          gpKey: "ctx-browser",
+        }),
+      );
+    }
+    if (isPipCapableApp(app.id)) {
+      items.push(
+        menuItem({
+          label: t("music.pip"),
+          iconName: "monitor",
+          act: "app-card-pip",
+          attrs: `data-app="${esc(app.id)}"`,
+          gpKey: "ctx-pip",
+        }),
+      );
+    }
+    if (isUnloadableApp(app.id)) {
+      items.push(
+        menuItem({
+          label: t("apps.unloadTab"),
+          iconName: "x",
+          act: "app-card-unload",
+          attrs: `data-app="${esc(app.id)}"`,
+          gpKey: "ctx-unload",
+        }),
+      );
+    }
+    if (app.custom) {
+      items.push(
+        menuItem({
+          label: t("apps.editWebApp"),
+          iconName: "edit",
+          act: "edit-custom-webapp",
+          attrs: `data-app="${esc(app.id)}"`,
+          gpKey: "ctx-edit",
+        }),
+        menuItem({
+          label: t("apps.removeWebApp"),
+          iconName: "trash",
+          act: "remove-custom-webapp",
+          attrs: `data-app="${esc(app.id)}"`,
+          gpKey: "ctx-remove",
+        }),
+      );
+    }
+    items.push(
+      menuItem({
+        label: t("apps.manageApps"),
+        iconName: "sliders",
+        act: "toggle-apps-manage",
+        gpKey: "ctx-manage",
+      }),
+      menuItem({
+        label: t("apps.addWebApp"),
+        iconName: "plus",
+        act: "open-add-webapp",
+        gpKey: "ctx-add",
+      }),
+    );
+  }
+  if (!items.length) return "";
+  return `<div class="couch-menu-group">
+    <div class="couch-menu-group-title">${esc(t("couch.appActions"))}</div>
+    <div class="couch-menu-grid">${items.join("")}</div>
+  </div>`;
+}
+
 function menuPages(): string {
   const items = [
+    menuItem({ label: t("nav.home"), iconName: "home", view: "home", gpKey: "home", active: S.view === "home" }),
     menuItem({ label: t("nav.store"), iconName: "store", act: "open-store", gpKey: "store", active: S.view === "store" }),
     menuItem({ label: t("nav.library"), iconName: "layout-grid", view: "library", gpKey: "library", active: S.view === "library" }),
     menuItem({ label: t("lib.collections"), iconName: "layers", act: "open-collections", gpKey: "collections" }),
@@ -395,10 +592,13 @@ export function openCouchMenu(): void {
         <span class="couch-sheet-sub">${esc(clockText())}</span>
       </header>
       <div class="couch-menu-body">
+        ${menuAppsContextActions()}
+        ${menuAppSurfaceActions()}
         <div class="couch-menu-group">
           <div class="couch-menu-group-title">${esc(t("couch.actions"))}</div>
           <div class="couch-menu-grid">
-            ${menuItem({ label: t("palette.searchGames"), desc: t("couch.searchHint"), iconName: "search", act: "open-palette", gpKey: "search", defaultFocus: S.runningGames.size === 0 })}
+            ${menuItem({ label: t("palette.searchGames"), desc: t("couch.searchHint"), iconName: "search", act: "open-palette", gpKey: "search", defaultFocus: S.runningGames.size === 0 && !(S.view === "apps" && focusedAppsCardId()) && !(isEmbeddedChildView(S.view) && S.view !== "store") })}
+            ${S.view === "store" && !document.getElementById("store-launcher-btn")?.hidden ? menuItem({ label: t("store.openClient"), iconName: "external", act: "open-store-client", gpKey: "store-client" }) : ""}
             ${hasPad ? menuItem({ label: t("couch.controls"), desc: t("couch.controlsHint"), iconName: "keyboard", act: "open-couch-controls", attrs: `data-return-menu="1"`, gpKey: "controls" }) : ""}
             ${menuItem({ label: t("palette.cmdOffline"), desc: S.offlineMode ? t("nav.offline") : t("nav.online"), iconName: S.offlineMode ? "wifi" : "wifi-off", act: "toggle-offline-mode", gpKey: "offline" })}
             ${menuItem({ label: t("fullscreen.exit"), desc: t("couch.exitDesc"), iconName: "minimize-2", act: "toggle-fullscreen-mode", gpKey: "exit" })}
@@ -447,6 +647,7 @@ function controlsMarkup(): string {
     controlRow(faceGlyph(kind, "y"), t("palette.searchGames"), t("couch.searchHint")),
     controlRow(`${bumperGlyph(kind, "l")}${bumperGlyph(kind, "r")}`, t("gamepad.tabs"), t("couch.tabsHint")),
     controlRow(`${triggerGlyph(kind, "l")}${triggerGlyph(kind, "r")}`, t("couch.pages"), t("couch.pageHint")),
+    controlRow(`${systemGlyph("L")}${systemGlyph("R")}`, t("couch.pointer"), t("couch.pointerHint")),
     controlRow(systemGlyph("Menu"), t("couch.menuButton"), t("couch.menuDesc")),
   ];
   return rows.join("");

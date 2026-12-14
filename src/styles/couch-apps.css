@@ -1,0 +1,257 @@
+/* ==========================================================================
+   Full Screen Apps Hub: large tiles grouped as Pinned, Recent and categories.
+   Menu/Start exposes secondary actions so no hover-only controls are needed.
+   ========================================================================== */
+
+.couch-apps-page {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding-bottom: 8px;
+}
+
+.couch-apps-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.couch-apps-heading {
+  min-width: 0;
+}
+
+.couch-apps-heading h1 {
+  margin: 0 0 4px;
+  font-size: clamp(28px, 2.5vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.couch-apps-heading p {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.couch-apps-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.couch-apps-search {
+  min-width: 230px;
+}
+
+.couch-apps-search .apps-search-input {
+  height: 42px;
+  padding: 0 34px 0 36px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.couch-apps-search .apps-search-ic {
+  inset-inline-start: 12px;
+}
+
+.couch-apps-search .apps-search-clear {
+  inset-inline-end: 9px;
+  width: 24px;
+  height: 24px;
+}
+
+.couch-apps-tool {
+  min-height: 42px;
+  padding-inline: 14px;
+  font-size: 13.5px;
+  border-radius: 10px;
+}
+
+.couch-app-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.couch-app-shelf[hidden] {
+  display: none;
+}
+
+.couch-apps-group {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin: 0;
+}
+
+.couch-apps-group[hidden] {
+  display: none;
+}
+
+.couch-apps-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.couch-apps-group-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.couch-apps-group-head .couch-home-section-title {
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+.couch-app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.couch-app-grid-pinned .couch-app-card {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-1));
+}
+
+.card.app-card.couch-app-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 112px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  contain: layout paint;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.card.app-card.couch-app-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.card.app-card.couch-app-card.is-pinned {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+}
+
+.card.app-card.couch-app-card::before {
+  display: none;
+}
+
+.card.app-card.couch-app-card .app-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+}
+
+.card.app-card.couch-app-card .app-mark svg {
+  width: 26px;
+  height: 26px;
+}
+
+.card.app-card.couch-app-card .app-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+  width: auto;
+}
+
+.card.app-card.couch-app-card .app-card-name {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.card.app-card.couch-app-card .app-card-desc {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+  -webkit-line-clamp: 2;
+}
+
+.card.app-card.couch-app-card .app-card-now {
+  font-size: 12.5px;
+}
+
+.couch-app-card-flag {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  display: inline-flex;
+  color: var(--accent);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.couch-app-card-flag svg {
+  width: 13px;
+  height: 13px;
+}
+
+.couch-app-card.gp-focused {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 2px !important;
+  transform: scale(1.025) !important;
+  z-index: 5 !important;
+}
+
+body.fullscreen-mode .couch-apps-page .apps-manage-drawer {
+  margin: 0;
+  padding: 18px 20px;
+  border-radius: 14px;
+}
+
+body.fullscreen-mode .couch-apps-page .apps-manage-grid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+body.fullscreen-mode .couch-apps-page .apps-manage-item {
+  min-height: 48px;
+  padding: 10px 12px;
+}
+
+body.fullscreen-mode .couch-apps-page .apps-manage-name {
+  font-size: 13.5px;
+}
+
+html.pad-input body.fullscreen-mode .couch-app-card .app-quick-btn,
+html.pad-input body.fullscreen-mode .couch-app-card .app-remove-btn {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .couch-app-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+
+  .couch-apps-tools {
+    width: 100%;
+  }
+
+  .couch-apps-search {
+    flex: 1 1 220px;
+  }
+}

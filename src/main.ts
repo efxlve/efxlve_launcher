@@ -43,6 +43,7 @@ import { initApp } from "./features/events/ipc-listeners";
 import { refreshGamepadFocus, updateGamepadHud } from "./features/gamepad/gamepad";
 import { updateFullscreenUi } from "./features/gamepad/fullscreen-mode";
 import { closeCouchControls, closeCouchMenu, refreshCouchBar } from "./features/gamepad/couch-shell";
+import { renderCouchHome } from "./features/gamepad/couch-home";
 import { closeControllerKeyboard } from "./features/gamepad/on-screen-keyboard";
 import { closeHideGamesModal } from "./features/library/hide-games";
 import { closeReleaseCalendar } from "./features/library/release-calendar";
@@ -208,6 +209,10 @@ function render(): void {
   const webAppView = webAppForView(S.view) !== null;
   document.body.classList.toggle("media-page", mediaView);
   document.body.classList.toggle("web-app-page", webAppView);
+  // Full Screen layout hooks: store/embedded views reserve the bottom prompt
+  // strip while Home owns its own console page.
+  document.body.classList.toggle("store-page", S.view === "store");
+  document.body.classList.toggle("home-page", S.view === "home");
   // The Discord page is an embedded web client: it owns the whole content area.
   document.body.classList.toggle("discord-page", S.view === "discord");
   syncChristmasTheme();
@@ -282,7 +287,8 @@ function render(): void {
   const libStripScroll =
     S.view === "library" ? document.querySelector<HTMLElement>(".lib-filters")?.scrollLeft ?? 0 : 0;
   const pageHtml =
-    S.view === "library" ? renderEpic()
+    S.view === "home" ? renderCouchHome()
+    : S.view === "library" ? renderEpic()
     : S.view === "downloads" ? renderDownloads()
     : S.view === "profile" ? renderProfile()
     : S.view === "accounts" ? renderAccounts()

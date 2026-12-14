@@ -10,6 +10,7 @@ mod compat;
 mod companion;
 mod controller;
 mod controller_bridge;
+mod couch_pointer;
 mod discord_host;
 mod webview_power;
 mod web_apps;
@@ -2875,6 +2876,7 @@ fn main() {
             youtube_host::youtube_search,
             youtube_host::youtube_library_items,
             youtube_host::youtube_play_media,
+            couch_pointer::couch_pointer_action,
             web_apps::web_app_show,
             web_apps::web_app_hide,
             web_apps::web_app_destroy_all,

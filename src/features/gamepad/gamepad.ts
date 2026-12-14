@@ -12,12 +12,14 @@ import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
 import type { ControllerKind } from "../../core/types";
+import { appFor, appLabel, paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
+import { isEmbeddedChildView } from "../../core/page-visibility";
 import { controllerConnectedPads, controllerSupportStatus, type ConnectedController } from "../../epic";
 import { closeNotifPanel, pushNotification } from "../notifications/notifications";
 import { hideContextMenu } from "../context-menu/context-menu";
 import { setFullscreenMode, toggleFullscreenMode } from "./fullscreen-mode";
 import { closeAllModals, render } from "../../core/render";
-import { closeGamePage, pushNavHistory } from "../../core/nav";
+import { canNavBack, closeGamePage, navGoBack, pushNavHistory } from "../../core/nav";
 import { toggleFav } from "../../core/game-view";
 import { closePalette, isPaletteOpen, openPalette } from "../palette/palette";
 import { setView } from "../store/store-view";
@@ -31,7 +33,15 @@ import { stepCouchPage } from "./couch-pages";
 import { isTextEntryTarget } from "./text-entry";
 import { PadNotices, type PadNotice } from "./pad-notices";
 import { PadDirectionInput, type PadDirectionSample } from "./pad-direction";
-import { isCloudEscapeChord, shouldYieldControllerToCloud } from "./cloud-passthrough";
+import { isCloudEscapeChord, isCloudGamingView, shouldYieldControllerToCloud } from "./cloud-passthrough";
+import { couchHintIds, type CouchHintId } from "./couch-hints";
+import {
+  clickCouchPointer,
+  couchPointerView,
+  moveCouchPointer,
+  scrollCouchPointer,
+  syncCouchPointer,
+} from "./couch-pointer";
 
 const IDLE_POLL_MS = 80;
 /** Idle poll for a connected pad: fast enough to catch a tap, slow enough not
@@ -113,7 +123,77 @@ export function ensureGamepadHud(): HTMLElement {
 
 let lastHudKey = "";
 
+function focusedAppKind(): "app" | "app-pinned" | "game" | "other" | null {
+  if (!currentFocusedEl) return null;
+  const card = currentFocusedEl.closest<HTMLElement>(".app-card");
+  if (card) return card.classList.contains("is-pinned") ? "app-pinned" : "app";
+  if (currentFocusedEl.closest(".pcard, .lrow")) return "game";
+  return "other";
+}
+
+function hudGlyphsForHint(id: CouchHintId, kind: ControllerKind, swap: boolean): string {
+  const confirm = faceGlyph(kind, swap ? "b" : "a");
+  const back = faceGlyph(kind, swap ? "a" : "b");
+  switch (id) {
+    case "select":
+      return confirm;
+    case "back":
+      return back;
+    case "favorite":
+      return faceGlyph(kind, "x");
+    case "pin":
+    case "unpin":
+      return faceGlyph(kind, "x");
+    case "search":
+      return faceGlyph(kind, "y");
+    case "tabs":
+    case "stores":
+      return bumperGlyphs(kind);
+    case "pages":
+      return triggerGlyphs(kind);
+    case "menu":
+      return systemGlyph("Menu");
+    case "guide":
+      return systemGlyph("Guide");
+    case "pointer":
+      return systemGlyph("L");
+    case "scroll":
+      return systemGlyph("R");
+  }
+}
+
+function hudLabelForHint(id: CouchHintId): string {
+  switch (id) {
+    case "select":
+      return t("gamepad.select");
+    case "back":
+      return t("common.back");
+    case "favorite":
+      return t("gamepad.favorite");
+    case "pin":
+      return t("apps.pin");
+    case "unpin":
+      return t("apps.unpin");
+    case "search":
+      return t("palette.searchGames");
+    case "tabs":
+      return t("gamepad.tabs");
+    case "stores":
+      return t("nav.store");
+    case "pages":
+      return t("couch.pages");
+    case "menu":
+    case "guide":
+      return t("couch.menuButton");
+    case "pointer":
+      return t("couch.pointer");
+    case "scroll":
+      return t("couch.scroll");
+  }
+}
+
 export function updateGamepadHud(active = true): void {
+  syncCouchPointer();
   const hud = ensureGamepadHud();
   if (
     !active ||
@@ -129,26 +209,30 @@ export function updateGamepadHud(active = true): void {
 
   hud.classList.remove("hidden");
   const kind = S.gamepadKind;
-  const hudKey = `${S.isFullscreen ? "f" : "w"}|${S.fullscreenModeEnabled ? "on" : "off"}|${S.view}|${S.appLanguage}|${kind}|${S.fullscreenSwapAB ? "swap" : ""}|${S.fullscreenHints ? "hints" : ""}`;
+  const swap = S.fullscreenSwapAB && S.isFullscreen;
+  const focusedKind = focusedAppKind();
+  const hasTabs = Boolean(
+    document.querySelector("#profile-tabs:not([hidden]) .tab, #view .tabs .tab, #view .lib-filters .lib-filter"),
+  );
+  const ids = couchHintIds({
+    view: S.view,
+    fullscreen: S.isFullscreen,
+    focusedKind,
+    hasTabs,
+    embedded: isEmbeddedChildView(S.view),
+    cloud: isCloudGamingView(S.view),
+  });
+  const hintKey = ids.join(",");
+  const hudKey = `${S.isFullscreen ? "f" : "w"}|${S.fullscreenModeEnabled ? "on" : "off"}|${S.view}|${S.appLanguage}|${kind}|${swap ? "swap" : ""}|${S.fullscreenHints ? "hints" : ""}|${hintKey}|${focusedKind ?? ""}`;
   if (hudKey === lastHudKey) return;
   lastHudKey = hudKey;
 
-  const confirm = faceGlyph(kind, S.fullscreenSwapAB && S.isFullscreen ? "b" : "a");
-  const back = faceGlyph(kind, S.fullscreenSwapAB && S.isFullscreen ? "a" : "b");
-  const items = [
-    hudItem(confirm, t("gamepad.select")),
-    hudItem(back, t("common.back")),
-    hudItem(faceGlyph(kind, "x"), t("gamepad.favorite")),
-    hudItem(faceGlyph(kind, "y"), t("palette.searchGames")),
-    hudItem(bumperGlyphs(kind), t("gamepad.tabs")),
-  ];
-  if (S.isFullscreen) {
-    items.push(hudItem(triggerGlyphs(kind), t("couch.pages")));
-    items.push(hudItem(systemGlyph("Menu"), t("couch.menuButton")));
-  } else if (S.fullscreenModeEnabled) {
+  const items = ids.map((id) =>
+    hudItem(hudGlyphsForHint(id, kind, swap), hudLabelForHint(id)),
+  );
+  if (!S.isFullscreen && S.fullscreenModeEnabled) {
     items.push(hudItem(systemGlyph("Menu"), t("fullscreen.mode")));
   }
-  items.push(hudItem(systemGlyph("D-Pad"), t("gamepad.navigate")));
   hud.innerHTML = items.join("");
 }
 
@@ -246,21 +330,43 @@ function backAction(): void {
     return;
   }
 
-  // 3. Return to library if in another view
-  if (S.view !== "library") {
-    setView("library");
+  // 3. Back follows the page history. A console Back from an app page returns
+  // to Apps, not straight to the library; only an empty stack falls back Home.
+  if (S.isFullscreen) {
+    if (canNavBack()) {
+      navGoBack();
+    } else if (S.view !== "home") {
+      setView("home");
+      render();
+    }
     return;
   }
-
-  // 4. In library and fullscreen -> exit fullscreen
-  if (S.isFullscreen) {
-    void setFullscreenMode(false);
+  const current = S.view;
+  if (current !== "library") {
+    setView("library");
   }
 }
 
 function quickFavoriteAction(): void {
-  if (!currentFocusedEl) return;
-  const appName = currentFocusedEl.dataset.id || currentFocusedEl.dataset.libItem || currentFocusedEl.dataset.app;
+  // In Full Screen Apps, X pins/unpins the focused app instead of touching the
+  // game favorites set with an app id.
+  if (S.isFullscreen && S.view === "apps") {
+    const card = currentFocusedEl?.closest<HTMLElement>(".app-card");
+    const appId = card?.dataset.app;
+    if (!appId) return;
+    const result = toggleAppPin(appId as AppId);
+    if (result === "limit") {
+      toast(t("apps.pinLimit", { count: 10 }), "err");
+      return;
+    }
+    const app = appFor(appId);
+    paintPinnedApps();
+    render();
+    if (app) toast(t(result === "pinned" ? "apps.pin" : "apps.unpin", { name: appLabel(app) }), "ok");
+    return;
+  }
+  if (S.view !== "library" || !currentFocusedEl) return;
+  const appName = currentFocusedEl.dataset.id || currentFocusedEl.dataset.libItem;
   if (appName) {
     toggleFav(appName);
     // The card leaves a favorites-only grid; a stale focus ring would point at
@@ -271,6 +377,19 @@ function quickFavoriteAction(): void {
     }
     toast(t("gamepad.favorite"), "ok");
   }
+}
+
+/** LB/RB walk the visible storefront tabs while the store child owns the pad. */
+function switchStoreTab(forward: boolean): void {
+  const tabs = Array.from(
+    document.querySelectorAll<HTMLElement>("#store-switcher [data-store]:not([hidden])"),
+  ).filter(isVisibleEl);
+  if (tabs.length < 2) return;
+  const activeIdx = tabs.findIndex((tab) => tab.classList.contains("active"));
+  let nextIdx = (activeIdx >= 0 ? activeIdx : 0) + (forward ? 1 : -1);
+  if (nextIdx >= tabs.length) nextIdx = 0;
+  if (nextIdx < 0) nextIdx = tabs.length - 1;
+  tabs[nextIdx].click();
 }
 
 function switchFilterTab(forward: boolean): void {
@@ -311,7 +430,7 @@ function switchFilterTab(forward: boolean): void {
   }, 80);
 }
 
-/** LT/RT walk the five pages the couch top bar offers. */
+/** LT/RT walk the couch page ring (Home, Store, Library, Downloads, Apps, Profile, Settings). */
 function cycleCouchPage(direction: -1 | 1): void {
   if (topOverlay()) return;
   const next = stepCouchPage(S.view, direction);
@@ -626,55 +745,105 @@ function gamepadLoop(): void {
   const confirmButton = couchSwap ? BTN_B : BTN_A;
   const backButton = couchSwap ? BTN_A : BTN_B;
 
+  // Embedded native pages own the cursor in Full Screen Mode; their right
+  // stick scroll is forwarded to the child page below.
+  const pointerView = couchPointerView();
+
   // The classic shell keeps the ring where it is while the right stick scrolls
   // a long settings page or an open dialog; the pad has no wheel.
   const ry = gp.axes[3] ?? 0;
-  if (S.isFullscreen && !dirResult.activeDir && Math.abs(ry) > 0.3) {
+  if (S.isFullscreen && !pointerView && !dirResult.activeDir && Math.abs(ry) > 0.3) {
     scrollFocusedPane(Math.round(ry * 22));
+  }
+
+  const idle = mask === 0 && dirResult.activeDir === null;
+
+  // Keyboard and couch sheets own the pad while open; their overlay controls
+  // are the only focus candidates, so directional steps go to the focus engine.
+  if (isControllerKeyboardOpen() || isCouchMenuOpen() || isCouchControlsOpen()) {
+    if (dirResult.step) {
+      moveGamepadFocus(dirResult.step);
+      if (dirResult.isInitial) pulse(gp, "move");
+    }
+    if (isControllerKeyboardOpen()) {
+      if (justPressed(mask, confirmButton)) {
+        activateFocused();
+        pulse(gp, "select");
+      }
+      if (justPressed(mask, backButton)) {
+        closeControllerKeyboard();
+        pulse(gp, "back");
+      }
+      if (justPressed(mask, BTN_X)) controllerKeyboardPress("backspace");
+      if (justPressed(mask, BTN_Y)) controllerKeyboardPress("space");
+      if (justPressed(mask, BTN_LB)) controllerKeyboardPress("shift");
+      if (justPressed(mask, BTN_RB)) controllerKeyboardPress("layout");
+      if (justPressed(mask, BTN_START)) controllerKeyboardPress("done");
+    } else {
+      if (justPressed(mask, confirmButton)) {
+        activateFocused();
+        pulse(gp, "select");
+      }
+      if (justPressed(mask, backButton) || justPressed(mask, BTN_START)) {
+        backAction();
+        pulse(gp, "back");
+      }
+    }
+    prevButtons = mask;
+    schedulePoll(idle ? IDLE_PAD_POLL_MS : 0);
+    return;
+  }
+
+  // Embedded native pages (web apps, media, Discord, Store) own the cursor in
+  // Full Screen Mode; cloud gaming keeps its native pass-through above.
+  if (pointerView && !topOverlay()) {
+    const dpadActive = sample.up || sample.down || sample.left || sample.right;
+    if (!dpadActive) {
+      const lx = Math.abs(sample.lx) > 0.22 ? sample.lx : 0;
+      const ly = Math.abs(sample.ly) > 0.22 ? sample.ly : 0;
+      if (lx || ly) moveCouchPointer(lx * 14, ly * 14);
+    } else if (dirResult.step) {
+      const dx = dirResult.step === "left" ? -32 : dirResult.step === "right" ? 32 : 0;
+      const dy = dirResult.step === "up" ? -32 : dirResult.step === "down" ? 32 : 0;
+      moveCouchPointer(dx, dy);
+    }
+    const rx = gp.axes[2] ?? 0;
+    const scrollY = gp.axes[3] ?? 0;
+    if (Math.abs(rx) > 0.2 || Math.abs(scrollY) > 0.2) {
+      scrollCouchPointer(
+        (Math.abs(rx) > 0.2 ? rx : 0) * 16,
+        (Math.abs(scrollY) > 0.2 ? scrollY : 0) * 20,
+      );
+    }
+    if (justPressed(mask, confirmButton)) {
+      clickCouchPointer();
+      pulse(gp, "select");
+    }
+    if (justPressed(mask, backButton)) {
+      backAction();
+      pulse(gp, "back");
+    }
+    if (justPressed(mask, BTN_START) || justPressed(mask, BTN_GUIDE)) {
+      openCouchMenu();
+      pulse(gp, "select");
+    }
+    if (justPressed(mask, BTN_Y) || justPressed(mask, BTN_SELECT)) {
+      openPalette();
+    }
+    if (pointerView === "store") {
+      if (justPressed(mask, BTN_LB)) switchStoreTab(false);
+      if (justPressed(mask, BTN_RB)) switchStoreTab(true);
+    }
+    prevButtons = mask;
+    const moving = dpadActive || Math.abs(sample.lx) > 0.22 || Math.abs(sample.ly) > 0.22 || Math.abs(rx) > 0.2 || Math.abs(scrollY) > 0.2;
+    schedulePoll(moving || mask !== 0 ? 0 : IDLE_PAD_POLL_MS);
+    return;
   }
 
   if (dirResult.step) {
     moveGamepadFocus(dirResult.step);
     if (dirResult.isInitial) pulse(gp, "move");
-  }
-
-  const idle = mask === 0 && dirResult.activeDir === null;
-
-  // The on-screen keyboard is its own input mode: A types, B closes it, and
-  // X/Y/LB/RB keep the hands on the pad while typing.
-  if (isControllerKeyboardOpen()) {
-    if (justPressed(mask, confirmButton)) {
-      activateFocused();
-      pulse(gp, "select");
-    }
-    if (justPressed(mask, backButton)) {
-      closeControllerKeyboard();
-      pulse(gp, "back");
-    }
-    if (justPressed(mask, BTN_X)) controllerKeyboardPress("backspace");
-    if (justPressed(mask, BTN_Y)) controllerKeyboardPress("space");
-    if (justPressed(mask, BTN_LB)) controllerKeyboardPress("shift");
-    if (justPressed(mask, BTN_RB)) controllerKeyboardPress("layout");
-    if (justPressed(mask, BTN_START)) controllerKeyboardPress("done");
-    prevButtons = mask;
-    schedulePoll(idle ? IDLE_PAD_POLL_MS : 0);
-    return;
-  }
-
-  // A couch sheet owns the pad while it is open. X/Y/LB/RB must not reach the
-  // page behind the menu.
-  if (isCouchMenuOpen() || isCouchControlsOpen()) {
-    if (justPressed(mask, confirmButton)) {
-      activateFocused();
-      pulse(gp, "select");
-    }
-    if (justPressed(mask, backButton) || justPressed(mask, BTN_START)) {
-      backAction();
-      pulse(gp, "back");
-    }
-    prevButtons = mask;
-    schedulePoll(idle ? IDLE_PAD_POLL_MS : 0);
-    return;
+    updateGamepadHud(S.gamepadPolling);
   }
 
   // Button actions

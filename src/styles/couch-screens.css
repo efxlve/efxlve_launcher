@@ -1,0 +1,193 @@
+/* ==========================================================================
+   Full Screen Mode screen pass: larger targets and calmer rhythm for the
+   desktop pages that keep their own renderers (Library, Store, Downloads,
+   Profile, Settings) under the single console shell.
+   ========================================================================== */
+
+body.fullscreen-mode #totop {
+  display: none !important;
+}
+
+body.fullscreen-mode .page {
+  max-width: 1600px;
+}
+
+body.fullscreen-mode .page-title {
+  font-size: clamp(24px, 2.2vw, 32px);
+}
+
+body.fullscreen-mode .page-sub {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+/* Contextual sub-bar: store tabs and library/profile tools get comfortable
+   controller targets without bringing back the desktop page title/search. */
+body.fullscreen-mode.couch-has-subbar #store-tabs-bar .tab,
+body.fullscreen-mode.couch-has-subbar #profile-tabs .tab {
+  min-height: 40px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+
+body.fullscreen-mode.couch-has-subbar .store-tabs-arrow {
+  width: 38px;
+  height: 38px;
+}
+
+/* Library */
+body.fullscreen-mode .lib-head {
+  gap: 14px;
+}
+
+body.fullscreen-mode .lib-tools .btn,
+body.fullscreen-mode .lib-head .btn,
+body.fullscreen-mode .lib-filters .tab,
+body.fullscreen-mode .lib-tab {
+  min-height: 42px;
+  font-size: 14px;
+}
+
+body.fullscreen-mode .lib-filter-panel {
+  border-radius: 14px;
+}
+
+body.fullscreen-mode .lib-facet-row,
+body.fullscreen-mode .lib-filter-panel .btn {
+  min-height: 40px;
+  font-size: 13.5px;
+}
+
+/* Downloads */
+body.fullscreen-mode .dl-page {
+  max-width: 1500px;
+}
+
+body.fullscreen-mode .dl-active {
+  padding: 20px;
+  gap: 22px;
+  border-radius: 16px;
+}
+
+body.fullscreen-mode .dl-active-title {
+  font-size: 19px;
+}
+
+body.fullscreen-mode .dl-metric-value {
+  font-size: 15px;
+}
+
+body.fullscreen-mode .dl-section .lrow,
+body.fullscreen-mode .dl-page .lrow {
+  min-height: 64px;
+}
+
+body.fullscreen-mode .dl-row-open {
+  min-height: 56px;
+}
+
+body.fullscreen-mode .dl-page .section-title {
+  font-size: 19px;
+}
+
+/* Profile / Settings: dense desktop forms stay, with larger targets and
+   readable descriptions at living-room distance. */
+body.fullscreen-mode .settings-page {
+  max-width: 1500px;
+}
+
+body.fullscreen-mode .settings-nav-item {
+  min-height: 46px;
+  padding: 10px 12px;
+  font-size: 14.5px;
+}
+
+body.fullscreen-mode .settings-row {
+  padding: 15px 16px;
+  gap: 14px;
+}
+
+body.fullscreen-mode .settings-row-title {
+  font-size: 15.5px;
+}
+
+body.fullscreen-mode .settings-row-desc {
+  font-size: 13.5px;
+  line-height: 1.5;
+  max-width: 72ch;
+}
+
+body.fullscreen-mode .settings-row .switch {
+  transform: scale(1.1);
+  transform-origin: center;
+}
+
+body.fullscreen-mode .settings-row input[type="text"],
+body.fullscreen-mode .settings-row input[type="number"],
+body.fullscreen-mode .settings-row select,
+body.fullscreen-mode .settings-row textarea {
+  min-height: 42px;
+  font-size: 14px;
+}
+
+body.fullscreen-mode .profile-page {
+  max-width: 1500px;
+}
+
+body.fullscreen-mode .profile-tabs .tab {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+/* Dialogs and app-management forms opened from the couch shell. */
+body.fullscreen-mode .modal .btn,
+body.fullscreen-mode .playtime-dialog .btn,
+body.fullscreen-mode .playtime-overlay .btn {
+  min-height: 42px;
+  padding-inline: 16px;
+  font-size: 14px;
+}
+
+body.fullscreen-mode .modal .input,
+body.fullscreen-mode .playtime-dialog .input,
+body.fullscreen-mode .webapp-modal-body .input {
+  min-height: 42px;
+  font-size: 14px;
+}
+
+body.fullscreen-mode .webapp-modal-dialog {
+  max-width: 680px;
+  width: min(680px, 94vw);
+}
+
+body.fullscreen-mode .webapp-preset-grid {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+body.fullscreen-mode .webapp-preset-chip {
+  min-height: 46px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+body.fullscreen-mode .webapp-icon-opt {
+  height: 42px;
+}
+
+body.fullscreen-mode .switch.gp-focused {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 3px !important;
+  border-radius: 999px;
+}
+
+/* Store loading / error surfaces fill the reserved child area cleanly. */
+body.fullscreen-mode.store-page .store-loading-screen {
+  min-height: 100%;
+  border-radius: 0;
+}
+
+/* Scrollbars stay discreet on television-sized pages. */
+body.fullscreen-mode #view {
+  scrollbar-width: thin;
+}

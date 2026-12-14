@@ -5077,5 +5077,19 @@
   "settings.caseBadgeFoilpack": "Busta sigillata",
   "settings.caseBadgeCyberdeck": "Custodia corazzata",
   "settings.caseBadgeWalnut": "Noce e ottone",
-  "settings.caseBadgePhosphor": "Vinile luminoso"
+  "settings.caseBadgePhosphor": "Vinile luminoso",
+  "nav.home": "Home",
+  "couch.homeEmptyTitle": "Your library is empty",
+  "couch.homeEmptyDesc": "Connect a store or add a custom game to fill this screen.",
+  "couch.homeRecentApps": "Recent apps",
+  "couch.homeNoDownloads": "No active downloads",
+  "couch.backToApps": "Back to Apps",
+  "couch.appActions": "App actions",
+  "couch.pointer": "Pointer",
+  "couch.scroll": "Scroll",
+  "couch.pointerHint": "Left stick moves the pointer, A clicks, right stick scrolls the app.",
+  "changelog.release108.added1": "Full Screen Mode opens on a console Home with Continue, recent games, pinned apps and download status.",
+  "changelog.release108.improved1": "Apps uses large controller-first tiles with pin, search and an action sheet; embedded apps fill the screen without the desktop header.",
+  "changelog.release108.improved2": "A virtual pointer lets a controller move, click and scroll inside Spotify, streaming apps, Discord and stores.",
+  "changelog.release108.fixed1": "Back returns to the previous app page instead of the library, and Full Screen hints only show controls that work."
 }

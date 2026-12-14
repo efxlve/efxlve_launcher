@@ -76,7 +76,8 @@ import { handleFinishAction, noteDownloadInterrupted } from "../downloads/finish
 import { esc } from "../../core/utils";
 import { icon } from "../../core/icons";
 import { discordPageVisible, mediaPageVisible, mediaSourceOfView, miniPlayerVisible, notesSidebarVisible, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, webAppVisibilityKey, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
-import { isWebAppId, MAX_PINNED_APPS, paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
+import { appForView, isWebAppId, MAX_PINNED_APPS, paintPinnedApps, toggleAppPin, type AppId, type WebAppId } from "../../core/apps";
+import { rememberRecentApp } from "../../core/recent-apps";
 import { loadGameAutomation, updateGameAutomation } from "../../core/game-automation";
 import { customWebAppById, isCustomWebAppId, removeCustomWebApp } from "../../core/custom-web-apps";
 import {
@@ -99,6 +100,7 @@ import { toggleFav } from "../../core/game-view";
 import { SIDEBAR_GAME_SLOTS, toggleGamePin, updateSidebarGames } from "../../core/sidebar-games";
 import { repaintGameActions } from "../drawer/drawer-view";
 import {
+  canNavBack,
   clearDiscordUnread,
   closeGamePage,
   navGoBack,
@@ -440,6 +442,8 @@ document.addEventListener("click", (e) => {
     }
     setView(targetView);
     pushNavHistory({ view: targetView, settingsSection });
+    const openedApp = appForView(targetView);
+    if (openedApp) rememberRecentApp(openedApp.id);
     if (S.view === "library") void bootEpic();
     if (S.view === "profile") {
       // A fresh entry always lands on the combined profile, unfiltered.
@@ -493,6 +497,9 @@ document.addEventListener("click", (e) => {
   // Dialog containers carry this marker so a click on their body never closes
   // the modal they live in. Handle it before any domain handler.
   if (act === "prevent-modal-close") return;
+  // The couch app action sheet closes the sheet first; the feature listener
+  // (data-webapp / data-music / data-discord-act) owns the real action.
+  if (act === "couch-app-action") return;
 
   if (act === "archive-open-for-game" && id) {
     openArchiveForGame(id);
@@ -577,6 +584,14 @@ document.addEventListener("click", (e) => {
   if (act === "close") {
     if (targetEl === t || t.matches(".hub-back-btn, .drawer-close, .mclose") || targetEl.closest(".hub-back-btn, .drawer-close, .mclose")) {
       closeGamePage();
+    }
+  } else if (act === "couch-app-back") {
+    if (canNavBack()) {
+      navGoBack();
+    } else {
+      setView("apps");
+      pushNavHistory({ view: "apps" });
+      render();
     }
   } else if (act === "page-back") {
     if (S.currentModalAppName) {

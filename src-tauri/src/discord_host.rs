@@ -978,6 +978,7 @@ async fn create_view(app: &AppHandle, width: f64, height: f64) -> Result<(), Str
     // Always installed: the client's webpack require is captured before its
     // runtime can replace or drop the global.
     builder = builder.initialization_script(VOICE_HOOK_SCRIPT);
+    builder = builder.initialization_script(crate::couch_pointer::POINTER_SCRIPT);
     // On Windows/macOS, create the child outside the client area while it boots
     // so it runs unthrottled behind the loading note. On Linux, attach into the
     // `GtkOverlay`: directly in the slot when the user is on the Discord page,

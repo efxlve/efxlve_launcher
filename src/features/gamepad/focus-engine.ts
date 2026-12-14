@@ -7,6 +7,7 @@
  */
 
 import { S } from "../../core/state";
+import { isEmbeddedChildView } from "../../core/page-visibility";
 
 /* ========================================================================= */
 /*  Spatial 2D Focus Engine                                                  */
@@ -226,6 +227,13 @@ export function getNavigableElements(): HTMLElement[] {
       return [primary, ...controls.filter((el) => el !== primary)];
     }
     return controls;
+  }
+
+  // 1b. In Full Screen Mode an embedded child (web apps, media, Discord, store)
+  // owns the controller through the pointer bridge; there is no DOM ring to
+  // draw behind the native child. Dialogs and couch sheets were handled above.
+  if (S.isFullscreen && isEmbeddedChildView(S.view)) {
+    return [];
   }
 
   // 2. The standalone game drawer, when it is not hosted in #modal-root.

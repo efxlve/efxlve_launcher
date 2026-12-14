@@ -24,6 +24,9 @@
 @import "./web-app.css";
 @import "./discord.css";
 @import "./fullscreen-mode.css";
+@import "./couch-home.css";
+@import "./couch-apps.css";
+@import "./couch-screens.css";
 
 @import "./theme-system.css";
 @import "./ach-card.css";

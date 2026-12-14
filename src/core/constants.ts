@@ -285,6 +285,8 @@ export const SHOW_NOTES_SIDEBAR_KEY = "efxlve-notes-sidebar";
 export const SHOW_SCREENSHOTS_SIDEBAR_KEY = "efxlve-screenshots-sidebar";
 /** App ids pinned to the sidebar strip (JSON array, pin order). */
 export const PINNED_APPS_KEY = "efxlve-pinned-apps";
+/** Recently opened app ids, newest first (console Home / Apps shelves). */
+export const RECENT_APPS_KEY = "efxlve-recent-apps";
 /** Game keys pinned to the sidebar (JSON array, pin order). */
 export const PINNED_GAMES_KEY = "efxlve-pinned-games";
 

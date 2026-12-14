@@ -60,6 +60,11 @@ pub fn web_app_open_in_launcher(app: AppHandle, service: String) -> Result<(), S
 /// Page script shared by all embedded web apps (`web_app_media.js`).
 const WEB_APP_MEDIA_SCRIPT: &str = include_str!("../web_app_media.js");
 
+/// Child webview label for a built-in or custom web app service.
+pub(crate) fn web_app_label_for(service: &str) -> Option<String> {
+    ServiceTarget::resolve(service).ok().map(|target| target.label())
+}
+
 /// Routes a validated `nxm://` download link clicked inside Nexus Mods to the
 /// OS-registered mod manager (Vortex / MO2) and notifies the main window.
 fn handle_nxm_link(app: &AppHandle, target: &url::Url) {
@@ -126,6 +131,7 @@ async fn create_app(
     // so the app's fake host must never be followed for real.
     let builder = WebviewBuilder::new(service.label(), WebviewUrl::External(url))
         .initialization_script(WEB_APP_MEDIA_SCRIPT)
+        .initialization_script(crate::couch_pointer::POINTER_SCRIPT)
         .on_navigation(move |target| {
             if is_nexus && target.scheme().eq_ignore_ascii_case("nxm") {
                 handle_nxm_link(&app_nav, &target);

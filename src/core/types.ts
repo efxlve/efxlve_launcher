@@ -7,6 +7,7 @@
 
 /** Top-level application view/route. */
 export type View =
+  | "home"
   | "library"
   | "downloads"
   | "settings"

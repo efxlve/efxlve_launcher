@@ -96,6 +96,16 @@ export function isWebAppView(view: View): boolean {
   );
 }
 
+/** True when the view is painted by a native child webview rather than the main DOM. */
+export function isEmbeddedChildView(view: View): boolean {
+  return (
+    view === "store" ||
+    view === "discord" ||
+    mediaSourceOfView(view) !== null ||
+    isWebAppView(view)
+  );
+}
+
 /** Whether an embedded web app still has a tile in the shelf. */
 export function webAppPageVisible(app: WebAppId): boolean {
   return localStorage.getItem(WEB_APP_VISIBILITY_KEYS[app]) !== "false";

@@ -59,7 +59,7 @@ Windows is the primary target. Linux and macOS builds ship with every release; n
 Every release includes `SHA256SUMS.txt`. Compare the SHA-256 hash of the file you downloaded with its line in that file. On Windows:
 
 ```powershell
-Get-FileHash .\Efxlve.Launcher_1.0.7_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Efxlve.Launcher_1.0.8_x64-setup.exe -Algorithm SHA256
 ```
 
 On Linux or macOS:

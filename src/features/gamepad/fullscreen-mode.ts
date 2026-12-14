@@ -13,8 +13,21 @@ import { handleWindowResize } from "../../core/window";
 import { t } from "../../i18n";
 import { icon } from "../../core/icons";
 import { toast } from "../../core/toast";
+import { resetNavHistory } from "../../core/nav";
+import { render } from "../../core/render";
+import type { View } from "../../core/types";
+import { setView } from "../store/store-view";
 import { initGamepadFocus, updateGamepadHud } from "./gamepad";
 import { setCouchUiActive } from "./couch-shell";
+import { hideCouchPointer } from "./couch-pointer";
+
+/** Desktop view Full Screen Mode left behind; Home returns to it on exit. */
+let returnView: View | null = null;
+
+function desktopReturnView(): View {
+  if (!returnView || returnView === "home" || returnView === "store") return "library";
+  return returnView;
+}
 
 export function isFullscreenMode(): boolean {
   return S.isFullscreen;
@@ -56,10 +69,13 @@ export async function setFullscreenMode(on: boolean): Promise<void> {
   }
 
   document.body.classList.toggle("fullscreen-mode", on);
-  setCouchUiActive(on);
-  updateFullscreenUi();
-
   if (on) {
+    if (S.view !== "home") returnView = S.view;
+    setCouchUiActive(true);
+    updateFullscreenUi();
+    setView("home");
+    resetNavHistory({ view: "home" });
+    render();
     initGamepadFocus();
     // The top bar and hint strip teach the mode after this; one toast on the
     // first controller entry explains the Back button without repeating it.
@@ -71,6 +87,21 @@ export async function setFullscreenMode(on: boolean): Promise<void> {
     } catch {
       /* A private profile can reject storage; the hint is optional. */
     }
+  } else {
+    hideCouchPointer();
+    if (S.view === "home") {
+      const target = desktopReturnView();
+      setView(target);
+      resetNavHistory({ view: target });
+    } else {
+      // Keep the page the player finished on, but drop the console-only Home
+      // entries from the desktop back stack.
+      resetNavHistory({ view: S.view });
+    }
+    returnView = null;
+    setCouchUiActive(false);
+    updateFullscreenUi();
+    render();
   }
   updateGamepadHud(S.gamepadPolling);
 }

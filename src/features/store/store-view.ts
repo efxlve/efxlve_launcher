@@ -61,17 +61,26 @@ export function setEmbeddedStoreRect(reader: (() => StoreRect) | null): void {
   embeddedStoreRect = reader;
 }
 
+/** Bottom prompt strip reserved under an embedded child in Full Screen Mode. */
+function couchHintBand(): number {
+  if (!S.isFullscreen) return 0;
+  const raw = getComputedStyle(document.body).getPropertyValue("--couch-hint-h");
+  const px = Number.parseFloat(raw);
+  return Number.isFinite(px) ? px : 72;
+}
+
 /** Store webview bounds: the #content area, in the logical pixels the native child expects. */
 export function storeRect(): StoreRect {
   const r = document.getElementById("content")?.getBoundingClientRect();
   const x = r ? r.left : 0;
   const y = r ? r.top : 0;
-  const height = r ? r.height : window.innerHeight;
+  const band = couchHintBand();
+  const height = Math.max(100, (r ? r.height : window.innerHeight) - band);
   return childBounds({
     x,
     y,
     width: Math.max(100, window.innerWidth - x),
-    height: Math.max(100, height),
+    height,
     bottom: Math.max(0, window.innerHeight - y - height),
   });
 }
@@ -1086,7 +1095,8 @@ export function hideStore(): void {
 export function setView(next: View): void {
   if (next !== "store") {
     hideStore();
-    S.lastNonStoreView = next;
+    // The Full Screen-only Home is not a desktop fallback for leaving the store.
+    if (next !== "home") S.lastNonStoreView = next;
   }
   S.view = next;
 }

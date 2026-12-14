@@ -146,6 +146,15 @@ fn remember_applied_bounds(x: f64, y: f64, width: f64, height: f64) {
 
 static ACTIVE_STORE_LABEL: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
+/// Label of the storefront currently shown in the embedded store child.
+pub(crate) fn active_store_label() -> Option<String> {
+    ACTIVE_STORE_LABEL
+        .lock()
+        .ok()
+        .map(|label| label.clone())
+        .filter(|label| !label.is_empty())
+}
+
 /// Storefront hosted in the embedded store view. `epic` additionally gets the
 /// owned-library decoration; every other storefront is a plain web storefront.
 fn store_id_for_url(url: &str) -> &'static str {
@@ -835,6 +844,7 @@ fn create_store_builder(
         builder = builder.initialization_script(steam_boot_script(steam_currency, steam_rate));
         builder = builder.initialization_script(guarded_script("currency", STEAM_EXTENSION_SCRIPT));
     }
+    builder = builder.initialization_script(crate::couch_pointer::POINTER_SCRIPT);
     builder
 }
 
