@@ -3117,14 +3117,14 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 .ov-sp-progress-fill {
   height: 100%;
   border-radius: 2px;
-  background: #1ed760;
+  background: var(--accent);
   width: 0;
   transition: width 150ms linear;
-  box-shadow: 0 0 6px rgba(30, 215, 96, 0.35);
+  box-shadow: 0 0 6px var(--accent-border);
 }
 
 .ov-sp-progress:hover .ov-sp-progress-fill {
-  background: #1fdf64;
+  filter: brightness(1.12);
 }
 
 .ov-sp-times {
@@ -3163,7 +3163,7 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 }
 
 .ov-sp-ctrl-btn.active {
-  color: #1ed760;
+  color: var(--accent);
 }
 
 .ov-sp-ctrl-btn.repeat-track {
@@ -3177,7 +3177,7 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   right: 2px;
   font-size: 8px;
   font-weight: 700;
-  color: #1ed760;
+  color: var(--accent);
   line-height: 1;
 }
 
@@ -3189,27 +3189,28 @@ button.ov-ach-item:hover { background: var(--surface-3); }
   align-items: center;
   justify-content: center;
   padding: 0 !important;
-  background: #1ed760 !important;
-  color: #000000 !important;
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
   border: none;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(30, 215, 96, 0.4);
+  box-shadow: 0 2px 8px var(--accent-border);
   transition: transform var(--ease), box-shadow var(--ease), filter var(--ease);
 }
 
 .ov-sp-play-btn svg {
-  color: #000000 !important;
+  color: var(--on-accent) !important;
 }
 
 .ov-sp-play-btn svg rect,
 .ov-sp-play-btn svg polygon {
-  fill: #000000 !important;
+  fill: currentColor !important;
 }
 
 .ov-sp-play-btn:hover {
   transform: scale(1.06);
-  background: #1fdf64 !important;
-  box-shadow: 0 4px 14px rgba(30, 215, 96, 0.55);
+  background: var(--accent) !important;
+  filter: brightness(1.08);
+  box-shadow: 0 4px 14px var(--accent-border);
 }
 
 .ov-sp-extras {
@@ -3253,7 +3254,7 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 }
 
 .ov-sp-volume input[type="range"]::-webkit-slider-thumb:hover {
-  background: #1ed760;
+  background: var(--accent);
 }
 
 .ov-sp-open-btn {
@@ -3885,8 +3886,8 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 }
 
 .ov-sp-tab-btn.active .ov-sp-count-pill {
-  background: rgba(30, 215, 96, 0.16);
-  color: #1ed760;
+  background: var(--accent-tint);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -3916,8 +3917,8 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 }
 
 .ov-sp-action-btn.active {
-  color: #1ed760;
-  background: rgba(30, 215, 96, 0.12);
+  color: var(--accent);
+  background: var(--accent-tint);
 }
 
 .ov-sp-search-box {
@@ -4185,13 +4186,13 @@ button.ov-ach-item:hover { background: var(--surface-3); }
 }
 
 .ov-sp-track.playing {
-  background: rgba(30, 215, 96, 0.12);
-  border-color: rgba(30, 215, 96, 0.22);
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
 }
 
 .ov-sp-track.playing .ov-sp-row-name,
 .ov-sp-track.playing .ov-sp-track-index {
-  color: #1ed760;
+  color: var(--accent);
   font-weight: 600;
 }
 
