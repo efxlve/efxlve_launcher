@@ -228,10 +228,11 @@ cached owned row.
    expires it after five to ten minutes, but a held lock keeps the game from
    syncing, so the release runs on every path, failures included.
 
-The lock is read-only: the launcher takes it, reads the manifest and hands it
-back. It never authorizes a download and never uploads, so a bug here costs a
-status line and not a save. A title whose offer publishes no configuration
-reports "EA publishes no cloud saves for this title" instead of an empty list.
+The status check takes a read lock, reads the manifest and hands it back; it
+never downloads or uploads. Restore reuses the read lock to authorize downloads
+and writes the returned files, while upload takes the write lock; both return
+the lock on every path. A title whose offer publishes no configuration reports
+"EA publishes no cloud saves for this title" instead of an empty list.
 
 Each manifest entry names the file on this PC, with `%Documents%`,
 `%SavedGames%`, `%USERPROFILE%`, `%LOCALAPPDATA%` or `%APPDATA%` standing in for

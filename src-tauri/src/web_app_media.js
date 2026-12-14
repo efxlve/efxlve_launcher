@@ -386,6 +386,19 @@
     return false;
   };
 
+  /** The page URL without the launcher's state fragment or an OAuth hash token. */
+  const pageUrl = () => {
+    const h = location.hash.slice(1);
+    if (h.startsWith("efxlve-webapp=")) return location.href.split("#")[0];
+    if (
+      !/^[!/@]/.test(h) &&
+      /(?:^|&)(?:access_token|refresh_token|id_token|token|code|state|error)=/i.test(h)
+    ) {
+      return location.href.split("#")[0];
+    }
+    return location.href;
+  };
+
   const snapshot = () => {
     const mk = musicKit();
     // Skip expensive Shadow DOM walks on Apple Music whenever MusicKit already
@@ -416,7 +429,7 @@
         volumePercent: Math.round((muted ? 0 : vol) * 100),
         muted,
         rate: 1,
-        url: location.href.split("#")[0],
+        url: pageUrl(),
       };
     }
 
@@ -441,7 +454,7 @@
       volumePercent: el ? Math.round((el.muted ? 0 : el.volume) * 100) : 100,
       muted: Boolean(el && el.muted),
       rate: el && Number.isFinite(el.playbackRate) ? el.playbackRate : 1,
-      url: location.href.split("#")[0],
+      url: pageUrl(),
     };
   };
 
@@ -452,13 +465,24 @@
     return Boolean(h && !h.startsWith("efxlve-webapp="));
   };
 
+  // The navigation bridge below uses a fake URL; sites that guard unsaved
+  // state with beforeunload must not see that internal navigation.
+  window.addEventListener(
+    "beforeunload",
+    (event) => {
+      if (!window.__efxlveWebAppLeaving) return;
+      window.__efxlveWebAppLeaving = false;
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+
   const publish = (force) => {
     if (!document.body) return;
     const now = Date.now();
-    if (!force && now - lastPublishAt < 900) return;
+    const interval = foreignFragment() ? 2000 : 900;
+    if (!force && now - lastPublishAt < interval) return;
     lastPublishAt = now;
-    // Never replace an auth token or a deep link in the site's own fragment.
-    if (foreignFragment()) return;
     let snapshotValue = null;
     try {
       snapshotValue = snapshot();
@@ -467,7 +491,7 @@
     }
     // A page that has never had a media element stays untouched; only a state
     // this script already published needs a "nothing playing" update.
-    if (!snapshotValue.hasMedia && !ownsFragment()) return;
+    if (!snapshotValue.hasMedia && !ownsFragment() && !lastRaw) return;
     let raw = "";
     try {
       raw = JSON.stringify(snapshotValue);
@@ -476,6 +500,22 @@
     }
     if (raw === lastRaw) return;
     lastRaw = raw;
+    if (foreignFragment()) {
+      // Do not replace the site's own hash route (Plex, custom SPA pages).
+      // Send the state through the intercepted navigation bridge instead.
+      const token = (window.__efxlveWebAppLeaveSeq || 0) + 1;
+      window.__efxlveWebAppLeaveSeq = token;
+      window.__efxlveWebAppLeaving = true;
+      try {
+        location.href = `https://efxlve.local/webapp-media?data=${encodeURIComponent(raw)}`;
+      } catch {
+        window.__efxlveWebAppLeaving = false;
+      }
+      window.setTimeout(() => {
+        if (window.__efxlveWebAppLeaveSeq === token) window.__efxlveWebAppLeaving = false;
+      }, 1000);
+      return;
+    }
     try {
       history.replaceState(
         history.state,

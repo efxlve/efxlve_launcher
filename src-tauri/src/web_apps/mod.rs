@@ -132,6 +132,9 @@ async fn create_app(
                 return false;
             }
             if target.host_str() != Some("efxlve.local") {
+                // A real page navigation invalidates any media snapshot the
+                // previous page sent through the bridge.
+                nav_service.state().clear_media();
                 // A child of the main window shares its capability scope. Keep
                 // it on web content so a remote page cannot navigate itself
                 // into the launcher's local origin or a local file.
@@ -146,6 +149,19 @@ async fn create_app(
             }
             if target.path() == "/webapp-browse" {
                 resolve_browse_reply(&target);
+                return false;
+            }
+            if target.path() == "/webapp-media" {
+                if let Some(raw) = target
+                    .query_pairs()
+                    .find(|(key, _)| key == "data")
+                    .map(|(_, value)| value.into_owned())
+                {
+                    if serde_json::from_str::<Value>(&raw).is_ok() {
+                        nav_service.state().set_media(raw);
+                        nav_service.state().touch();
+                    }
+                }
                 return false;
             }
             if tracks_unread && target.path() == "/webapp-unread" {
@@ -215,7 +231,7 @@ fn hide_service(app: &AppHandle, service: &ServiceTarget) {
         return;
     };
     state.parked.store(true, Ordering::SeqCst);
-    if webview_power::is_playing_audio(&view) || fragment_playing(&view) {
+    if webview_power::is_playing_audio(&view) || fragment_playing(service, &view) {
         if state.suspended.swap(false, Ordering::SeqCst) {
             let _ = webview_power::resume(&view);
         }
@@ -332,6 +348,9 @@ pub async fn web_app_show(
         }
         return Ok(());
     }
+    state.suspended.store(false, Ordering::SeqCst);
+    state.parked.store(false, Ordering::SeqCst);
+    state.clear_media();
     let result = create_app(&app, service.clone(), x, y, width, height, true, start).await;
     state.creating.store(false, Ordering::SeqCst);
     result?;
@@ -372,6 +391,7 @@ pub fn web_app_destroy_all(app: AppHandle) {
         state.creating.store(false, Ordering::SeqCst);
         state.want_visible.store(false, Ordering::SeqCst);
         state.unread.store(0, Ordering::Relaxed);
+        state.clear_media();
         if let Some(view) = web_app_target(&app, &service) {
             let _ = view.close();
         }
@@ -449,6 +469,8 @@ pub(crate) async fn resume_media_url(
     }
     let (x, y, width, height) = state.last();
     let visible = state.want_visible.load(Ordering::SeqCst);
+    state.suspended.store(false, Ordering::SeqCst);
+    state.clear_media();
     create_app(app, parsed.clone(), x, y, width, height, visible, Some(url)).await?;
     if !visible {
         if let Some(view) = web_app_target(app, &parsed) {
@@ -536,6 +558,7 @@ pub fn web_app_destroy(app: AppHandle, service: String) {
     state.creating.store(false, Ordering::SeqCst);
     state.want_visible.store(false, Ordering::SeqCst);
     state.unread.store(0, Ordering::Relaxed);
+    state.clear_media();
     if let Some(view) = web_app_target(&app, &service) {
         let _ = view.close();
     }
@@ -563,7 +586,7 @@ pub(crate) fn reap_idle(app: &AppHandle, max_idle_secs: u64) {
             state.touch();
             continue;
         }
-        if webview_power::is_playing_audio(view) || fragment_playing(view) {
+        if webview_power::is_playing_audio(view) || fragment_playing(&service, view) {
             state.touch();
             continue;
         }
@@ -603,7 +626,7 @@ pub(crate) fn evict_lru_silent(app: &AppHandle, keep_id: Option<&str>, max_keep:
         if state.want_visible.load(Ordering::SeqCst) || crate::youtube_pip::owns_service(app, &id) {
             continue;
         }
-        if webview_power::is_playing_audio(view) || fragment_playing(view) {
+        if webview_power::is_playing_audio(view) || fragment_playing(&service, view) {
             continue;
         }
         candidates.push((id, state.last_active.load(Ordering::Relaxed)));
@@ -632,7 +655,7 @@ pub(crate) fn set_idle_suspended(app: &AppHandle, suspended: bool) {
         };
         let state = service.state();
         if suspended {
-            if webview_power::is_playing_audio(view) || fragment_playing(view) {
+            if webview_power::is_playing_audio(view) || fragment_playing(&service, view) {
                 continue;
             }
             if !state.suspended.load(Ordering::SeqCst) && webview_power::suspend(view) {
@@ -656,6 +679,19 @@ mod tests {
         browser_url, is_custom_app_id, is_watch_web_app_url, parse_nxm_url, parse_unread_query,
         select_lru_evictions, AppState, CustomEntry, NxmLink, WebApp, PARK_RECT,
     };
+
+    #[test]
+    fn bridged_media_state_can_be_stored_and_cleared() {
+        let state = AppState::new();
+        assert!(state.media_json().is_none());
+        state.set_media(r#"{"hasMedia":true,"playing":true}"#.to_string());
+        assert_eq!(
+            state.media_json().as_deref(),
+            Some(r#"{"hasMedia":true,"playing":true}"#)
+        );
+        state.clear_media();
+        assert!(state.media_json().is_none());
+    }
 
     #[test]
     fn services_parse_and_use_distinct_labels() {

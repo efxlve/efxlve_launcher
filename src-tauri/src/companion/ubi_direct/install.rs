@@ -592,21 +592,16 @@ where
         };
 
         let tmp_path = manifest::sidecar_path(&out_path, ".efxlve-part");
-        // Resume from the last whole slice in the part file. A kill during a
-        // slice leaves a short tail; it is truncated so the next write starts
-        // on a slice boundary.
+        // Resume from the last whole slice in the part file, verifying each
+        // full slice's content hash first. A kill during a slice leaves a short
+        // tail; a stale or corrupt prefix is truncated to the last valid slice.
         let mut start_index = 0usize;
         if let Ok(meta) = tokio::fs::metadata(&tmp_path).await {
             let part_size = meta.len();
-            let mut prefix = 0u64;
-            for (index, slice) in file.slices.iter().enumerate() {
-                if prefix + u64::from(slice.size) <= part_size {
-                    prefix += u64::from(slice.size);
-                    start_index = index + 1;
-                } else {
-                    break;
-                }
-            }
+            let (prefix, verified_index) = verified_part_prefix(&tmp_path, &file.slices)
+                .await
+                .unwrap_or((0, 0));
+            start_index = verified_index;
             if prefix != part_size {
                 if let Ok(handle) = tokio::fs::OpenOptions::new()
                     .write(true)
@@ -867,6 +862,51 @@ fn remove_obsolete_files(install_dir: &Path, prev: &Manifest, next: &Manifest) -
         }
     }
     removed
+}
+
+/// Bytes and slice count at the start of a `.efxlve-part` file whose complete
+/// slices still match the current manifest's decompressed SHA-1 hashes.
+async fn verified_part_prefix(
+    path: &Path,
+    slices: &[ManifestSlice],
+) -> std::io::Result<(u64, usize)> {
+    use tokio::io::AsyncReadExt;
+    let mut file = tokio::fs::File::open(path).await?;
+    let part_size = file.metadata().await?.len();
+    let mut offset = 0u64;
+    let mut verified = 0usize;
+    let mut buf = vec![0u8; 64 * 1024];
+    for (index, slice) in slices.iter().enumerate() {
+        let size = u64::from(slice.size);
+        if offset + size > part_size {
+            break;
+        }
+        let mut hasher = Sha1::new();
+        let mut remaining = size;
+        let mut complete = true;
+        while remaining > 0 {
+            let want = remaining.min(buf.len() as u64) as usize;
+            match file.read(&mut buf[..want]).await {
+                Ok(0) | Err(_) => {
+                    complete = false;
+                    break;
+                }
+                Ok(read) => {
+                    hasher.update(&buf[..read]);
+                    remaining -= read as u64;
+                }
+            }
+        }
+        if !complete {
+            break;
+        }
+        if !slice.content_sha1.is_empty() && hasher.finalize().as_slice() != slice.content_sha1.as_slice() {
+            break;
+        }
+        offset += size;
+        verified = index + 1;
+    }
+    Ok((offset, verified))
 }
 
 /// Scan an existing local file (`<name>.efxlve-old`) against the slice boundaries
@@ -1245,6 +1285,35 @@ mod tests {
         .expect("slice fetch");
         server.await.unwrap();
         assert_eq!(out, data);
+    }
+
+    #[tokio::test]
+    async fn part_resume_stops_at_the_first_corrupt_slice() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-ubi-part-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("game.dat.efxlve-part");
+        let s0 = b"first-slice-ok";
+        let s1 = b"second-slice-corrupt";
+        let s2 = b"third-slice";
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(s0);
+        bytes.extend_from_slice(b"second-slice-BROKEN");
+        bytes.extend_from_slice(s2);
+        std::fs::write(&path, bytes).unwrap();
+        let make_slice = |data: &[u8]| ManifestSlice {
+            size: data.len() as u32,
+            content_sha1: sha1_bytes(data),
+            ..Default::default()
+        };
+        let slices = vec![make_slice(s0), make_slice(s1), make_slice(s2)];
+        let (prefix, count) = verified_part_prefix(&path, &slices).await.unwrap();
+        assert_eq!(count, 1);
+        assert_eq!(prefix, s0.len() as u64);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

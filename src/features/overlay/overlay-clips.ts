@@ -124,7 +124,7 @@ export async function refreshClipWidget(fetch: boolean): Promise<void> {
  *  widget itself closed. */
 function syncClipIndicator(): void {
   const running = clipState?.running ?? false;
-  const btn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="clip"]');
+  const btn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="clip"]');
   if (btn) btn.classList.toggle("is-recording", running);
 }
 

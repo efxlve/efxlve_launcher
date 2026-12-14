@@ -56,7 +56,9 @@
   };
 
   let leaving = false;
+  let fakeSeq = 0;
   let lastFragment = "";
+  let lastBridgeAt = 0;
   let clickThrough = false;
   let canClickThrough = true;
   let autoFollow = true;
@@ -87,11 +89,12 @@
   );
 
   const fake = (path, params) => {
+    const token = ++fakeSeq;
     leaving = true;
     const query = new URLSearchParams(params).toString();
     location.href = "https://efxlve.local/" + path + (query ? "?" + query : "");
     window.setTimeout(() => {
-      leaving = false;
+      if (fakeSeq === token) leaving = false;
     }, 1500);
   };
 
@@ -421,6 +424,19 @@
     return visible(btn) ? btn : null;
   };
 
+  /** The page URL without the launcher's state fragment or an OAuth hash token. */
+  const pageUrl = () => {
+    const h = location.hash.slice(1);
+    if (h.startsWith("efxlve=")) return location.href.split("#")[0];
+    if (
+      !/^[!/@]/.test(h) &&
+      /(?:^|&)(?:access_token|refresh_token|id_token|token|code|state|error)=/i.test(h)
+    ) {
+      return location.href.split("#")[0];
+    }
+    return location.href;
+  };
+
   const buildSnapshot = () => {
     const svc = detectService();
     const videoId = currentVideoId();
@@ -481,7 +497,7 @@
       isLive,
       isAd,
       canSkipAd: Boolean(skipAdButton()),
-      url: location.href.split("#")[0],
+      url: pageUrl(),
     };
   };
 
@@ -635,6 +651,16 @@
     const payload = JSON.stringify(snap);
     const nextHash = "#efxlve=" + encodeURIComponent(payload);
     if (nextHash !== lastFragment) {
+      const hash = location.hash.slice(1);
+      if (hash && !hash.startsWith("efxlve=")) {
+        // Preserve the site's own hash route; send state through the bridge.
+        const now = Date.now();
+        if (now - lastBridgeAt < 2000) return;
+        lastFragment = nextHash;
+        lastBridgeAt = now;
+        fake("pip-state", { data: payload });
+        return;
+      }
       lastFragment = nextHash;
       try {
         history.replaceState(history.state, "", location.pathname + location.search + nextHash);

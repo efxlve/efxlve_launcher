@@ -272,9 +272,10 @@ export interface UbiDirectUpdate {
   latestManifest: string;
 }
 
-/** Checks every launcher-managed Ubisoft install against the live CDN manifest. */
+/** Checks every launcher-managed Ubisoft install against the live CDN manifest.
+ * Returns null when the check was skipped (Connect running, transfer active or CDN installs off). */
 export const ubiDirectCheckUpdates = () =>
-  invoke<UbiDirectUpdate[]>("ubi_direct_check_updates");
+  invoke<UbiDirectUpdate[] | null>("ubi_direct_check_updates");
 
 /** One install the launcher adopted from Ubisoft Connect. */
 export interface UbiAdoptedInstall {
@@ -665,6 +666,8 @@ export interface EaRestoreReport {
   bytes: number;
   /** Left alone: already in sync, refused by the launcher, or failed. */
   skipped: number;
+  /** Entries that could not be restored; also counted in skipped. */
+  failed: number;
   /** Folder the replaced files were copied into first; empty when none. */
   snapshot: string;
   released: boolean;
@@ -680,6 +683,8 @@ export interface EaUploadReport {
   bytes: number;
   /** Local saves the cloud already had, by hash and size. */
   skipped: number;
+  /** Local saves whose upload failed; they stay out of the manifest. */
+  failed: number;
   /** A new manifest was written; false leaves the cloud untouched. */
   manifestWritten: boolean;
   released: boolean;

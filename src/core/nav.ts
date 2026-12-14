@@ -10,6 +10,7 @@ import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
 import { closeModal, dlBadge } from "./dom";
 import { appAvailable, appForView, appLabel } from "./apps";
+import { isCustomWebAppId } from "./custom-web-apps";
 import { updateSidebarGames } from "./sidebar-games";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
 import { totalLibraryGamesCount } from "./selectors";
@@ -455,8 +456,16 @@ function applyNavHistory(item: NavHistoryItem): void {
     } else {
       closeAllModals();
       // Never reopen an app disabled in Settings through Back/Forward history.
+      // Notes and Screenshots stay reachable from Settings even when their
+      // sidebar tile is off, and a removed custom app falls back to the shelf.
       const targetApp = appForView(item.view);
-      const targetView = targetApp && !appAvailable(targetApp) ? "apps" : item.view;
+      const removedCustom = isCustomWebAppId(item.view) && !targetApp;
+      const switchedOff =
+        Boolean(targetApp) &&
+        !appAvailable(targetApp!) &&
+        targetApp!.id !== "notes" &&
+        targetApp!.id !== "screenshots";
+      const targetView = removedCustom || switchedOff ? "apps" : item.view;
       if (targetView === "store") {
         void openStoreUrl(S.lastStoreUrl, S.storeMode);
       } else {

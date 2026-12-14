@@ -22,9 +22,18 @@ pub(crate) fn next_opacity_percent(current: u8) -> u8 {
     OPACITY_STEPS[(idx + 1) % OPACITY_STEPS.len()]
 }
 
+/// Drops the launcher's own state fragment while preserving a site's hash
+/// route (Plex, custom SPAs) that the page needs to restore the same view.
 pub(crate) fn clean_url_without_fragment(url: &url::Url) -> String {
     let mut copy = url.clone();
-    copy.set_fragment(None);
+    if copy
+        .fragment()
+        .is_some_and(|fragment| {
+            fragment.starts_with("efxlve=") || fragment.starts_with("efxlve-webapp=")
+        })
+    {
+        copy.set_fragment(None);
+    }
     copy.to_string()
 }
 
@@ -173,7 +182,12 @@ pub(crate) fn build_service_pip_url(
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err("bad_url".to_string());
     }
-    parsed.set_fragment(None);
+    if parsed
+        .fragment()
+        .is_some_and(|fragment| fragment.starts_with("efxlve-webapp="))
+    {
+        parsed.set_fragment(None);
+    }
 
     if is_youtube_service(service) {
         let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
@@ -256,11 +270,15 @@ fn default_rate() -> f64 {
     1.0
 }
 
+pub(crate) fn parse_pip_fragment_json(raw: &str) -> Option<PipFragment> {
+    serde_json::from_str::<PipFragment>(raw).ok()
+}
+
 pub(crate) fn parse_pip_fragment(url: &url::Url) -> Option<PipFragment> {
     let frag = url.fragment()?;
     url::form_urlencoded::parse(frag.as_bytes())
         .find(|(key, _)| key == "efxlve")
-        .and_then(|(_, value)| serde_json::from_str::<PipFragment>(&value).ok())
+        .and_then(|(_, value)| parse_pip_fragment_json(&value))
 }
 
 pub(crate) struct ReturnHint {

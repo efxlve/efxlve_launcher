@@ -82,6 +82,11 @@ function deps(): SettingsDeps {
   return currentDeps;
 }
 
+/** Current game context, or empty when quick actions run before Settings ever rendered. */
+function contextAppName(): string {
+  return currentDeps?.context().appName ?? "";
+}
+
 /* 9. Settings View */
 const CROSSHAIR_PROFILES_KEY = "efxlve-overlay-crosshair-profiles";
 const CLOCK_SECONDS_KEY = "efxlve-overlay-clock-seconds";
@@ -130,32 +135,36 @@ function saveCrosshairProfiles(map: Record<string, CrosshairConfig>): void {
 }
 
 /** The game's override when it has one, otherwise the global settings. */
-export function activeCrosshair(appName = deps().context().appName): CrosshairConfig {
-  if (!appName) return loadCrosshair();
-  return loadCrosshairProfiles()[appName] ?? loadCrosshair();
+export function activeCrosshair(appName?: string): CrosshairConfig {
+  const name = appName ?? contextAppName();
+  if (!name) return loadCrosshair();
+  return loadCrosshairProfiles()[name] ?? loadCrosshair();
 }
 
 function hasCrosshairProfile(): boolean {
-  return Boolean(deps().context().appName && loadCrosshairProfiles()[deps().context().appName]);
+  const app = contextAppName();
+  return Boolean(app && loadCrosshairProfiles()[app]);
 }
 
 /** Writes the global settings, and the game's override when one exists. */
 function saveCrosshairForContext(next: CrosshairConfig): void {
   saveCrosshair(next);
-  if (!deps().context().appName) return;
+  const app = contextAppName();
+  if (!app) return;
   const map = loadCrosshairProfiles();
-  if (!map[deps().context().appName]) return;
-  map[deps().context().appName] = next;
+  if (!map[app]) return;
+  map[app] = next;
   saveCrosshairProfiles(map);
 }
 
 function setCrosshairProfile(on: boolean): void {
-  if (!deps().context().appName) return;
+  const app = contextAppName();
+  if (!app) return;
   const map = loadCrosshairProfiles();
-  if (on) map[deps().context().appName] = activeCrosshair();
-  else delete map[deps().context().appName];
+  if (on) map[app] = activeCrosshair(app);
+  else delete map[app];
   saveCrosshairProfiles(map);
-  applyCrosshairConfig(activeCrosshair());
+  applyCrosshairConfig(activeCrosshair(app));
 }
 
 /** Saves and pushes the crosshair settings. `repaint` is for the shape/colour
@@ -168,10 +177,10 @@ export function commitCrosshair(next: CrosshairConfig, repaint = false): void {
   saveCrosshairForContext(next);
   applyCrosshairConfig(next);
   setCrosshairVisible(next.enabled);
-  if (repaint && deps().isSettingsOpen()) {
-    const body = deps().settingsBody();
+  if (repaint && currentDeps?.isSettingsOpen()) {
+    const body = currentDeps.settingsBody();
     const scroll = body?.scrollTop ?? 0;
-    deps().repaint();
+    currentDeps.repaint();
     if (body) body.scrollTop = scroll;
   }
 }

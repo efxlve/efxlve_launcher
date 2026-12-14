@@ -10,8 +10,11 @@ use tauri::{AppHandle, Manager};
 
 static LOADED: AtomicBool = AtomicBool::new(false);
 /// Serializes disk writes so rapid resize/drag saves never collide on the
-/// temporary file or reorder an older snapshot after a newer one.
+/// temporary file.
 static SAVE_LOCK: Mutex<()> = Mutex::new(());
+/// Latest queued save sequence; an older task that reaches the lock after a
+/// newer save was queued drops its stale snapshot instead of overwriting it.
+static SAVE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -92,9 +95,13 @@ pub(crate) fn save_async(app: &AppHandle, prefs: PipPrefs) {
         return;
     };
     let clean = prefs.sanitize();
+    let seq = SAVE_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn(async move {
         let _ = tokio::task::spawn_blocking(move || {
             let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            if SAVE_SEQ.load(Ordering::SeqCst) != seq {
+                return;
+            }
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }

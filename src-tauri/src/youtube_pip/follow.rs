@@ -9,8 +9,9 @@ use super::url::{
 };
 use super::win32::raise_topmost_noactivate;
 use super::{
-    active_game_hwnd, close_window, sync_bar_badges, CURRENT_SERVICE, CURRENT_TITLE, CURRENT_URL,
-    CURRENT_VIDEO, IS_OPEN, PIP_AUTO_FOLLOW, PIP_SCRIPT, WINDOW_GEN, WINDOW_LABEL,
+    active_game_hwnd, clear_pip_state, close_window, sync_bar_badges, CURRENT_SERVICE,
+    CURRENT_TITLE, CURRENT_URL, CURRENT_VIDEO, IS_OPEN, PIP_AUTO_FOLLOW, PIP_SCRIPT, WINDOW_GEN,
+    WINDOW_LABEL,
 };
 
 pub(crate) fn pause_source_tab(app: &AppHandle, service: &str) {
@@ -124,6 +125,7 @@ pub(crate) fn follow_target(
         }
     }
 
+    clear_pip_state();
     if let Ok(mut slot) = CURRENT_SERVICE.lock() {
         *slot = service;
     }

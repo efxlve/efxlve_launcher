@@ -562,7 +562,7 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
   const pt = S.playtimeMap.get(s.appName);
   const playtime = playtimeTotalLabel(s.appName, s.title);
   const verify =
-    source === "ubisoft" && s.installed
+    source === "ubisoft" && s.installed && S.ubiDirectEnabled
       ? `<div data-ubi-verify-row>${row(
           t("manage.verifyTitle"),
           t("manage.verifyDesc"),
@@ -612,7 +612,7 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
             <div class="mg-desc"><span class="mg-path" data-ubi-save-path>${t("manage.ubiSaveFolderChecking")}</span></div>
             <div class="mg-inline">
               <button class="btn ghost small" data-act="ubi-open-saves" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}" data-title="${esc(s.title)}">${icon("folder", 13)} ${t("manage.openFolder")}</button>
-              <button class="btn ghost small" data-act="ubi-direct-cloud-saves" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}" data-title="${esc(s.title)}" title="${esc(t("feat.ubiCloudTip"))}">${icon("cloud", 13)} ${t("feat.ubiCloud")}</button>
+              ${S.ubiDirectEnabled ? `<button class="btn ghost small" data-act="ubi-direct-cloud-saves" data-id="${esc(s.appName)}" data-path="${esc(s.installPath || "")}" data-title="${esc(s.title)}" title="${esc(t("feat.ubiCloudTip"))}">${icon("cloud", 13)} ${t("feat.ubiCloud")}</button>` : ""}
             </div>
           </div>
           <div id="manage-cloud-container" class="manage-cloud-container">${renderManageCloudBackupRow(s.appName)}</div>
@@ -638,7 +638,7 @@ function companionManageBody(s: EpicSummary, source: GameSource): string {
         `)
       : "";
   const updates =
-    source === "ubisoft" && s.installed
+    source === "ubisoft" && s.installed && S.ubiDirectEnabled
       ? `<div data-ubi-update-row>${row(
           t("manage.ubiUpdateTitle"),
           t("manage.ubiUpdateDesc"),
@@ -722,16 +722,16 @@ function renderGogCloudBox(appName: string): string {
 }
 
 export function updateGogCloudBoxInPlace(appName: string): void {
-  if (S.currentModalAppName !== appName) return;
+  if (openManageAppName !== appName) return;
   const box = document.getElementById("gog-cloud-box");
   if (!box) return;
   box.innerHTML = renderGogCloudBox(appName);
 }
 
 /**
- * EA cloud saves are read-only here: the launcher takes the account lock, lists
- * the remote files and hands the lock back. Uploads and restores stay in the EA
- * App, so a failure costs a status line and never a save.
+ * EA cloud saves: status takes a read lock, lists the remote files and hands
+ * the lock back. Restore snapshots files before writing; upload rewrites the
+ * manifest only after the new files land.
  */
 function ensureEaCloud(appName: string, force = false): void {
   if (!force && (S.eaCloudCache.has(appName) || S.eaCloudLoading.has(appName))) return;
@@ -796,7 +796,7 @@ function renderEaCloudBox(appName: string): string {
 }
 
 export function updateEaCloudBoxInPlace(appName: string): void {
-  if (S.currentModalAppName !== appName) return;
+  if (openManageAppName !== appName) return;
   const box = document.getElementById("ea-cloud-box");
   if (!box) return;
   box.innerHTML = renderEaCloudBox(appName);
@@ -855,10 +855,31 @@ function renderEaDlcBox(appName: string): string {
 }
 
 export function updateEaDlcBoxInPlace(appName: string): void {
-  if (S.currentModalAppName !== appName) return;
+  if (openManageAppName !== appName) return;
   const box = document.getElementById("ea-dlc-box");
   if (!box) return;
   box.innerHTML = renderEaDlcBox(appName);
+}
+
+/**
+ * Refreshes or repaints the open Manage add-on box after an install event.
+ * A finished install also invalidates the cached catalog row for its base
+ * game so the next paint reads `installed: true` from the backend.
+ */
+export function syncEaDlcAfterInstall(dlcId: string, refresh: boolean): void {
+  for (const [appName, items] of [...S.eaDlcCache]) {
+    if (!items.some((item) => item.id === dlcId)) continue;
+    if (openManageAppName !== appName) {
+      if (refresh) S.eaDlcCache.delete(appName);
+      continue;
+    }
+    if (refresh) {
+      ensureEaDlcs(appName, true);
+      updateEaDlcBoxInPlace(appName);
+    } else {
+      updateEaDlcBoxInPlace(appName);
+    }
+  }
 }
 
 /** Re-reads the add-on list, for a catalog change or a finished install. */

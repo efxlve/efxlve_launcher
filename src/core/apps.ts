@@ -522,17 +522,25 @@ function savePinnedApps(next: AppId[]): void {
 
 export type PinToggleResult = "pinned" | "unpinned" | "limit";
 
-/** Adds or removes one pin, refusing additions past `MAX_PINNED_APPS`. */
+/** Adds or removes one pin, refusing additions past `MAX_PINNED_APPS` active pins. */
 export function toggleAppPin(id: AppId): PinToggleResult {
   const current = pinnedApps();
   if (current.includes(id)) {
     savePinnedApps(current.filter((entry) => entry !== id));
     return "unpinned";
   }
-  if (current.length >= MAX_PINNED_APPS) {
+  const available = new Set(availableApps().map((app) => app.id));
+  const activeCount = current.filter((entry) => available.has(entry)).length;
+  if (activeCount >= MAX_PINNED_APPS) {
     return "limit";
   }
-  savePinnedApps([...current, id]);
+  let next = [...current, id];
+  if (next.length > MAX_PINNED_APPS) {
+    // Switched-off apps stay pinned while there is room, but a new pin must
+    // not be blocked by a hidden one that cannot be unpinned from the strip.
+    next = next.filter((entry) => entry === id || available.has(entry));
+  }
+  savePinnedApps(next);
   return "pinned";
 }
 
@@ -552,8 +560,9 @@ export function reorderPinnedApps(fromId: AppId, toId: AppId): boolean {
 
 /**
  * Repaints the icon strip under the places. Pins whose app is switched off
- * stay stored but leave the strip; switching the app back on brings the pin
- * back without asking again.
+ * stay stored but leave the strip while there is room for them; switching the
+ * app back on brings the pin back without asking again. A new pin may reclaim
+ * a slot from those hidden pins so it can never be blocked by them.
  */
 export function paintPinnedApps(): void {
   const host = document.getElementById("sb-pinned");

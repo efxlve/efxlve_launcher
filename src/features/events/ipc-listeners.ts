@@ -131,7 +131,7 @@ import {
 } from "../drawer/drawer-view";
 import { rememberCloudSync } from "../drawer/drawer-widgets";
 import { initGamepadSupport, updateGamepadHud } from "../gamepad/gamepad";
-import { resetVerifyInPlace, updateManageSyncBar, updateVerifyProgressInPlace } from "../manage/manage-view";
+import { resetVerifyInPlace, syncEaDlcAfterInstall, updateManageSyncBar, updateVerifyProgressInPlace } from "../manage/manage-view";
 import { checkMtuAfterSyncFailure } from "../manage/mtu-guard";
 import { applyMovedGamePath } from "../move-game/move-game-actions";
 import { initEosInstall } from "../eos/eos-install";
@@ -704,6 +704,7 @@ export async function initApp(hooks: {
         toast(`${done.name || t("common.installed")} · ${t("common.installed")}`, "ok");
       }
       void loadCompanionLibrary();
+      syncEaDlcAfterInstall(done.id, true);
       hooks.scheduleRender();
     });
 
@@ -714,6 +715,7 @@ export async function initApp(hooks: {
       delete S.eaContentProgress[failure.id];
       const row = S.companionSummaries.find((game) => game.key === `ea::${failure.id}`);
       if (row) row.downloading = false;
+      syncEaDlcAfterInstall(failure.id, false);
       const cancelled = failure.error.includes("cancelled");
       toast(
         cancelled ? t("ea.cancelled") : localizeMessage(failure.error),

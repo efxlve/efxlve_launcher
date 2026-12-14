@@ -27,7 +27,8 @@ use prefs::PipPrefs;
 use url::{
     build_pip_url, build_service_pip_url, clean_url_without_fragment, corner_position,
     infer_service_from_url, is_allowed_pip_navigation, is_supported_service, is_web_app_service,
-    is_youtube_service, next_opacity_percent, parse_pip_fragment, parse_pip_return_query,
+    is_youtube_service, next_opacity_percent, parse_pip_fragment, parse_pip_fragment_json,
+    parse_pip_return_query, PipFragment,
 };
 use win32::{
     apply_pip_click_through_on_ui_thread, hide_notopmost_immediately, launcher_is_foreground,
@@ -53,6 +54,27 @@ pub(crate) static CURRENT_SERVICE: Mutex<String> = Mutex::new(String::new());
 pub(crate) static CURRENT_VIDEO: Mutex<String> = Mutex::new(String::new());
 pub(crate) static CURRENT_URL: Mutex<String> = Mutex::new(String::new());
 pub(crate) static CURRENT_TITLE: Mutex<String> = Mutex::new(String::new());
+/// Last PiP snapshot sent through the navigation bridge for hash-routed sites.
+static PIP_STATE: Mutex<Option<String>> = Mutex::new(None);
+
+pub(crate) fn clear_pip_state() {
+    if let Ok(mut slot) = PIP_STATE.lock() {
+        *slot = None;
+    }
+}
+
+fn live_pip_fragment(app: &AppHandle) -> Option<PipFragment> {
+    let from_url = app
+        .get_webview(WINDOW_LABEL)
+        .and_then(|view| view.url().ok())
+        .and_then(|url| parse_pip_fragment(&url));
+    from_url.or_else(|| {
+        PIP_STATE
+            .lock()
+            .ok()
+            .and_then(|slot| slot.as_deref().and_then(parse_pip_fragment_json))
+    })
+}
 static PIP_LABELS: Mutex<PipLabels> = Mutex::new(PipLabels {
     unlock: None,
     opacity: None,
@@ -175,7 +197,7 @@ pub(crate) fn live_media_now(
     }
     let view = app.get_webview(WINDOW_LABEL)?;
     let url = view.url().ok()?;
-    let frag = parse_pip_fragment(&url)?;
+    let frag = live_pip_fragment(app)?;
     let audio = crate::webview_power::is_playing_audio(&view);
     let clean_url = if !frag.url.is_empty() {
         frag.url
@@ -216,7 +238,7 @@ pub(crate) fn live_web_app_now(
     }
     let view = app.get_webview(WINDOW_LABEL)?;
     let url = view.url().ok()?;
-    let frag = parse_pip_fragment(&url)?;
+    let frag = live_pip_fragment(app)?;
     if frag.title.trim().is_empty() {
         return None;
     }
@@ -428,10 +450,7 @@ pub fn youtube_pip_state(app: AppHandle) -> serde_json::Value {
         .lock()
         .map(|slot| slot.clone())
         .unwrap_or_default();
-    let live = app
-        .get_webview(WINDOW_LABEL)
-        .and_then(|view| view.url().ok())
-        .and_then(|url| parse_pip_fragment(&url));
+    let live = live_pip_fragment(&app);
     let service = live
         .as_ref()
         .map(|f| f.service.as_str())
@@ -614,6 +633,7 @@ pub fn close_window(app: &AppHandle) {
     CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst);
     PIP_CLICK_THROUGH.store(false, Ordering::SeqCst);
     IS_OPEN.store(false, Ordering::SeqCst);
+    clear_pip_state();
     if let Some(window) = app.get_window(WINDOW_LABEL) {
         remember_window_size(&window);
         remember_window_pos(&window);
@@ -678,6 +698,7 @@ async fn open_pip_target(
 ) -> Result<(), String> {
     let pip_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let clean_url = clean_url_without_fragment(&url);
+    clear_pip_state();
 
     pause_source_tab(&app, &service);
 
@@ -799,11 +820,15 @@ async fn open_pip_target(
         tauri::WindowEvent::Resized(_) => remember_window_size(&event_window.as_ref().window()),
         tauri::WindowEvent::Moved(_) => remember_window_pos(&event_window.as_ref().window()),
         tauri::WindowEvent::Destroyed => {
-            if WINDOW_GEN.load(Ordering::SeqCst) == pip_gen {
+            // The window is reused across opens, so the creation-time
+            // generation is stale after the first reuse. Clean up whenever the
+            // destroyed window is no longer the live PiP host.
+            if persist_app.get_window(WINDOW_LABEL).is_none() {
                 crate::pip_unlock_pill::hide();
                 CLICK_THROUGH_GEN.fetch_add(1, Ordering::SeqCst);
                 IS_OPEN.store(false, Ordering::SeqCst);
                 PIP_CLICK_THROUGH.store(false, Ordering::SeqCst);
+                clear_pip_state();
                 reset_win32_hooks();
                 persist_prefs(&persist_app);
             }
@@ -821,6 +846,7 @@ async fn open_pip_target(
 fn handle_pip_navigation(app: &AppHandle, target: &::url::Url) -> bool {
     if target.host_str() != Some("efxlve.local") {
         if is_allowed_pip_navigation(target) {
+            clear_pip_state();
             return true;
         }
         if matches!(target.scheme(), "http" | "https") {
@@ -856,6 +882,19 @@ fn handle_pip_navigation(app: &AppHandle, target: &::url::Url) -> bool {
                     eprintln!("[youtube-pip] {error}");
                 }
             });
+        }
+        "/pip-state" => {
+            if let Some(raw) = target
+                .query_pairs()
+                .find(|(key, _)| key == "data")
+                .map(|(_, value)| value.into_owned())
+            {
+                if parse_pip_fragment_json(&raw).is_some() {
+                    if let Ok(mut slot) = PIP_STATE.lock() {
+                        *slot = Some(raw);
+                    }
+                }
+            }
         }
         "/pip-drag" => {
             if let Some(window) = app.get_window(WINDOW_LABEL) {
@@ -996,8 +1035,9 @@ fn pip_placement(app: &AppHandle) -> (f64, f64, f64, f64) {
 mod tests {
     use super::follow::detect_player_video_change;
     use super::url::{
-        build_pip_url, build_service_pip_url, corner_position, infer_service_from_url,
-        is_allowed_pip_navigation, next_opacity_percent, parse_pip_return, parse_pip_return_query,
+        build_pip_url, build_service_pip_url, clean_url_without_fragment, corner_position,
+        infer_service_from_url, is_allowed_pip_navigation, next_opacity_percent, parse_pip_return,
+        parse_pip_return_query,
     };
     use super::PIP_SCRIPT;
 
@@ -1037,6 +1077,22 @@ mod tests {
         assert!(is_allowed_pip_navigation(&::url::Url::parse("https://accounts.google.com/v3").unwrap()));
         assert!(!is_allowed_pip_navigation(&::url::Url::parse("https://sponsor.example.com/offer").unwrap()));
         assert!(!is_allowed_pip_navigation(&::url::Url::parse("data:text/html,<h1>x</h1>").unwrap()));
+    }
+
+    #[test]
+    fn site_hash_routes_survive_pip_urls_and_launcher_state_is_stripped() {
+        let site = "https://app.plex.tv/desktop/#!/server/abc/details?key=%2Flibrary";
+        let parsed = ::url::Url::parse(site).unwrap();
+        let (pip, _) = build_service_pip_url("plex", site, None).unwrap();
+        assert_eq!(pip.as_str(), site);
+        assert_eq!(clean_url_without_fragment(&parsed), site);
+
+        let stateful = "https://www.twitch.tv/channel#efxlve-webapp=%7B%22a%22%3A1%7D";
+        let (pip, _) = build_service_pip_url("twitch", stateful, None).unwrap();
+        assert_eq!(pip.as_str(), "https://www.twitch.tv/channel");
+        let clean = clean_url_without_fragment(&::url::Url::parse(stateful).unwrap());
+        assert_eq!(clean, "https://www.twitch.tv/channel");
+        assert!(PIP_SCRIPT.contains("pip-state"));
     }
 
     #[test]

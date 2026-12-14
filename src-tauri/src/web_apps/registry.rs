@@ -273,6 +273,10 @@ pub(super) struct AppState {
     pub(super) last_active: AtomicU64,
     pub(super) unread: AtomicU32,
     pub(super) last_rect: Mutex<Option<(f64, f64, f64, f64)>>,
+    /// Last media snapshot sent through the `efxlve.local/webapp-media` bridge.
+    /// Used when a site owns the URL fragment (SPA hash routes, anchors) and
+    /// the page cannot carry `#efxlve-webapp=` without breaking its route.
+    pub(super) media: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -285,7 +289,24 @@ impl AppState {
             last_active: AtomicU64::new(0),
             unread: AtomicU32::new(0),
             last_rect: Mutex::new(None),
+            media: Mutex::new(None),
         }
+    }
+
+    pub(super) fn clear_media(&self) {
+        if let Ok(mut slot) = self.media.lock() {
+            *slot = None;
+        }
+    }
+
+    pub(super) fn set_media(&self, raw: String) {
+        if let Ok(mut slot) = self.media.lock() {
+            *slot = Some(raw);
+        }
+    }
+
+    pub(super) fn media_json(&self) -> Option<String> {
+        self.media.lock().ok().and_then(|slot| slot.clone())
     }
 
     pub(super) fn touch(&self) {
@@ -483,12 +504,15 @@ pub(super) fn sync_custom(app: AppHandle, apps: Vec<CustomWebAppInput>) {
             let slug = item.id.strip_prefix("custom:").unwrap_or("app");
             let label = format!("webapp-custom-{slug}");
             let previous = old_map.get(&item.id);
+            // An edited URL must not leave the old page or its suspended/parked
+            // state on screen. Close the old view and give the new address a
+            // fresh state so the first show does not start suspended.
+            let url_changed = previous.is_some_and(|old| old.home_url != parsed.as_str());
             let state = previous
+                .filter(|_| !url_changed)
                 .map(|old| Arc::clone(&old.state))
                 .unwrap_or_else(|| Arc::new(AppState::new()));
-            // An edited URL must not leave the old page on screen. Close it and
-            // let the frontend rebuild the slot from the new registry entry.
-            if previous.is_some_and(|old| old.home_url != parsed.as_str()) {
+            if url_changed {
                 close_targets.push((label.clone(), item.id.clone()));
             }
             next_map.insert(

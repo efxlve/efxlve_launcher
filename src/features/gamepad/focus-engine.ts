@@ -55,7 +55,11 @@ function focusKeyOf(el: HTMLElement): string {
       ? "card"
       : el.classList.contains("lrow")
         ? "row"
-        : "id";
+        : el.classList.contains("sb-game")
+          ? "sidebar"
+          : el.classList.contains("dl-row-open")
+            ? "download"
+            : "id";
     return `${kind}:${el.dataset.id}:${el.dataset.act || ""}`;
   }
   if (el.dataset.libItem) return `lib:${el.dataset.libItem}`;

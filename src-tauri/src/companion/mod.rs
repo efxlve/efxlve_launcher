@@ -932,9 +932,13 @@ pub async fn ubi_direct_probe(app: tauri::AppHandle) -> Result<ubi_direct::UbiDi
 /// layout. This is the confirmation step before a direct install.
 #[tauri::command]
 pub async fn ubi_direct_plan(
+    app: tauri::AppHandle,
     product_id: u32,
     path: Option<String>,
 ) -> Result<ubi_direct::install::InstallPlan, String> {
+    if !ubi_direct_on(&app) {
+        return Err("Ubisoft direct installs are turned off".to_string());
+    }
     let dir = path
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| ubi_direct::install::default_install_dir(product_id));
@@ -1082,6 +1086,9 @@ pub async fn ubi_direct_verify(
     install_path: String,
     repair: bool,
 ) -> Result<ubi_direct::verify::VerifyReport, String> {
+    if !ubi_direct_on(&app) {
+        return Err("Ubisoft direct installs are turned off".to_string());
+    }
     let record = ubi_installs::load()
         .into_iter()
         .find(|record| record.install_dir.eq_ignore_ascii_case(&install_path))
@@ -1128,8 +1135,12 @@ pub fn ubi_open_saves(
 /// Compare the installed build with the current Ubisoft CDN manifest.
 #[tauri::command]
 pub async fn ubi_direct_update_check(
+    app: tauri::AppHandle,
     install_path: String,
 ) -> Result<ubi_direct::UpdateCheck, String> {
+    if !ubi_direct_on(&app) {
+        return Err("Ubisoft direct installs are turned off".to_string());
+    }
     let record = ubi_installs::load()
         .into_iter()
         .find(|record| record.install_dir.eq_ignore_ascii_case(&install_path))
@@ -1138,25 +1149,32 @@ pub async fn ubi_direct_update_check(
 }
 
 /// Check every launcher-managed Ubisoft install against the live CDN manifest.
-/// Skipped when CDN downloads are off or Ubisoft Connect is running so Demux
-/// never logs the client out.
+/// Skipped (`None`) when CDN downloads are off, a CDN transfer is active or
+/// Ubisoft Connect is running so Demux never logs the client out.
 #[tauri::command]
 pub async fn ubi_direct_check_updates(
     app: tauri::AppHandle,
-) -> Result<Vec<ubi_direct::UbiUpdateEntry>, String> {
-    if !ubi_direct_on(&app) || ubi_direct::ubisoft_client_running() {
-        return Ok(Vec::new());
+) -> Result<Option<Vec<ubi_direct::UbiUpdateEntry>>, String> {
+    if !ubi_direct_on(&app)
+        || ubi_direct::ubisoft_client_running()
+        || ubi_direct::is_downloading()
+    {
+        return Ok(None);
     }
-    ubi_direct::check_all_updates().await
+    ubi_direct::check_all_updates().await.map(Some)
 }
 
 /// Adopt an install Ubisoft Connect created, without re-downloading it.
 #[tauri::command]
 pub async fn ubi_direct_adopt(
+    app: tauri::AppHandle,
     product_id: u32,
     install_path: String,
     title: Option<String>,
 ) -> Result<ubi_direct::AdoptedInstall, String> {
+    if !ubi_direct_on(&app) {
+        return Err("Ubisoft direct installs are turned off".to_string());
+    }
     ubi_direct::adopt_game(
         product_id,
         std::path::Path::new(&install_path),
@@ -1197,7 +1215,17 @@ pub fn ubi_direct_import_saves(install_path: String) -> Result<usize, String> {
 /// Download the slots Ubisoft keeps in its own cloud into the game's save
 /// folder. Read-only: the cloud copy is never replaced and a local slot wins.
 #[tauri::command]
-pub async fn ubi_direct_cloud_saves(install_path: String) -> Result<usize, String> {
+pub async fn ubi_direct_cloud_saves(
+    app: tauri::AppHandle,
+    install_path: String,
+) -> Result<usize, String> {
+    if !ubi_direct_on(&app) {
+        return Err("Ubisoft direct installs are turned off".to_string());
+    }
+    cloud_saves_for_path(install_path).await
+}
+
+async fn cloud_saves_for_path(install_path: String) -> Result<usize, String> {
     let install = std::path::PathBuf::from(&install_path);
     let direct = ubi_installs::load()
         .into_iter()
@@ -1303,6 +1331,9 @@ pub async fn ubi_direct_install(
     product_id: u32,
     path: Option<String>,
 ) -> Result<(), String> {
+    if !ubi_direct_on(&app) {
+        return Err("Ubisoft direct installs are turned off".to_string());
+    }
     let dir = path
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| ubi_direct::install::default_install_dir(product_id));
@@ -3066,7 +3097,7 @@ mod tests {
             })
             .expect("Rainbow Six install");
         println!("path={}", game.install_path);
-        let count = ubi_direct_cloud_saves(game.install_path)
+        let count = cloud_saves_for_path(game.install_path)
             .await
             .expect("cloud save command");
         println!("{count} new cloud slot(s)");

@@ -44,7 +44,7 @@ import {
   SHOW_YTMUSIC_KEY,
 } from "./constants";
 import type { WebAppId } from "./apps";
-import { loadCustomWebApps } from "./custom-web-apps";
+import { customWebAppById, isCustomWebAppId, loadCustomWebApps } from "./custom-web-apps";
 import type { View } from "./types";
 
 /** Player sources, in the default tab order. */
@@ -88,9 +88,12 @@ export function webAppVisibilityKey(app: WebAppId): string {
   return WEB_APP_VISIBILITY_KEYS[app];
 }
 
-/** True on one of the built-in embedded web app pages. */
+/** True on one of the built-in or custom embedded web app pages. */
 export function isWebAppView(view: View): boolean {
-  return view in WEB_APP_VISIBILITY_KEYS;
+  return (
+    view in WEB_APP_VISIBILITY_KEYS ||
+    (isCustomWebAppId(view) && Boolean(customWebAppById(view)))
+  );
 }
 
 /** Whether an embedded web app still has a tile in the shelf. */

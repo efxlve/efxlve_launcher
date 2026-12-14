@@ -60,17 +60,27 @@ pub struct WebAppMediaNow {
     pub url: String,
 }
 
-pub(super) fn media_state(view: &Webview) -> Option<Value> {
-    let url = view.url().ok()?;
-    let fragment = url.fragment()?;
-    let value = url::form_urlencoded::parse(fragment.as_bytes())
-        .find(|(key, _)| key == "efxlve-webapp")
-        .map(|(_, value)| value)?;
-    serde_json::from_str(value.as_ref()).ok()
+pub(super) fn media_state(view: &Webview, service: &ServiceTarget) -> Option<Value> {
+    if let Ok(url) = view.url() {
+        if let Some(fragment) = url.fragment() {
+            if let Some(value) = url::form_urlencoded::parse(fragment.as_bytes())
+                .find(|(key, _)| key == "efxlve-webapp")
+                .and_then(|(_, value)| serde_json::from_str::<Value>(value.as_ref()).ok())
+            {
+                return Some(value);
+            }
+        }
+    }
+    // Hash-routed pages cannot carry our state fragment without breaking their
+    // own route; they publish through the navigation bridge instead.
+    service
+        .state()
+        .media_json()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
 }
 
-pub(super) fn fragment_playing(view: &Webview) -> bool {
-    media_state(view)
+pub(super) fn fragment_playing(service: &ServiceTarget, view: &Webview) -> bool {
+    media_state(view, service)
         .map(|value| bool_field(&value, "playing"))
         .unwrap_or(false)
 }
@@ -135,7 +145,7 @@ pub(crate) fn media_url_and_position(app: &AppHandle, service: &str) -> Option<(
     if !parsed.allows_url(&parsed_clean) {
         return None;
     }
-    let state = media_state(&view);
+    let state = media_state(&view, &parsed);
     let has_media = state
         .as_ref()
         .map(|val| bool_field(val, "hasMedia"))
@@ -169,7 +179,7 @@ pub(crate) fn watch_snapshot(app: &AppHandle, service: &str) -> Option<WebAppWat
     if !target.allows_url(&parsed_clean) {
         return None;
     }
-    let state_val = media_state(&view);
+    let state_val = media_state(&view, &target);
     let has_media = state_val
         .as_ref()
         .map(|v| bool_field(v, "hasMedia"))
@@ -299,7 +309,7 @@ fn app_media_state(
         }
     }
     let view = views.get(&service.label())?;
-    let value = media_state(view)?;
+    let value = media_state(view, service)?;
     let suspended = service.state().suspended.load(Ordering::SeqCst);
     let audio = !suspended && webview_power::is_playing_audio(view);
     media_now(&value, suspended, audio)

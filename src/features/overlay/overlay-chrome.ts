@@ -8,7 +8,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { OVERLAY_HUD_KEY } from "../../core/constants";
-import { loadCrosshair } from "../../core/crosshair";
+import { activeCrosshair } from "./overlay-settings";
 import { gameToolLinks } from "../../core/game-tools";
 import { icon } from "../../core/icons";
 import { HAS_NATIVE_CAPTURE } from "../../core/platform";
@@ -197,7 +197,7 @@ export function recentGamesPillHtml(): string {
   const steamId = activeAppName.startsWith("steam::") ? activeAppName.slice(7) : "";
   const toolLinks = isPlaying ? gameToolLinks({ title: activeTitle, steamAppId: steamId }) : [];
   const hudActive = localStorage.getItem(OVERLAY_HUD_KEY) === "true";
-  const crosshairOn = loadCrosshair().enabled;
+  const crosshairOn = activeCrosshair(activeAppName).enabled;
 
   return `
     <button class="ov-topbar-game-hub-btn ${isPlaying ? "is-playing" : ""}" id="ov-topbar-game-hub-btn" data-ov="toggle-recent-menu" title="${esc(t("profile.recentGamesTitle"))}">
@@ -340,11 +340,11 @@ export interface TopbarStatusSnapshot {
 
 /** Updates topbar live dots and the compact mini-media pill in place. */
 export function patchTopbarStatus(state: TopbarStatusSnapshot): void {
-  const musicBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="music"]');
+  const musicBtn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="music"]');
   if (musicBtn) musicBtn.classList.toggle("is-live", state.mediaPlaying);
-  const clipBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="clip"]');
+  const clipBtn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="clip"]');
   if (clipBtn) clipBtn.classList.toggle("is-recording", Boolean(state.clipRecording));
-  const dcBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="discord"]');
+  const dcBtn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="discord"]');
   if (dcBtn) dcBtn.classList.toggle("is-live", Boolean(state.discordInCall));
 
   const pill = document.getElementById("ov-topbar-mini-media");

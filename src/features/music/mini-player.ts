@@ -320,10 +320,16 @@ export function initMiniPlayer(): void {
       return ratio;
     };
     seek(event.clientX);
-    const move = (ev: PointerEvent) => seek(ev.clientX);
-    const up = (ev: PointerEvent) => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
+    };
+    const cancel = () => cleanup();
+    const move = (ev: PointerEvent) => seek(ev.clientX);
+    const up = (ev: PointerEvent) => {
+      cleanup();
       const ratio = seek(ev.clientX);
       seekHoldUntil = Date.now() + 1200;
       void seekCard(shown, ratio).catch(() => undefined);
@@ -331,6 +337,8 @@ export function initMiniPlayer(): void {
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
   });
 
   window.setInterval(() => {

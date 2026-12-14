@@ -349,6 +349,19 @@ pub(super) fn shared_host_exe(name: &str) -> bool {
             | "explorer.exe"
             | "efxlve-launcher.exe"
             | "legendary.exe"
+            | "eadesktop.exe"
+            | "eabackgroundservice.exe"
+            | "origin.exe"
+            | "upc.exe"
+            | "ubisoftconnect.exe"
+            | "battle.net.exe"
+            | "riotclientservices.exe"
+            | "riotclient.exe"
+            | "epicgameslauncher.exe"
+            | "galaxyclient.exe"
+            | "amazon games.exe"
+            | "amazongames.exe"
+            | "steam.exe"
             | "rockstar-games-launcher.exe"
             | "rockstar-games-epic.exe"
             | "social-club-setup.exe"
@@ -821,6 +834,14 @@ mod win_process {
                     13,
                     "chrome.exe".to_string(),
                     Some("c:\\program files\\chrome\\chrome.exe".to_string()),
+                    11,
+                ),
+                // A store client started by the launcher is not the game and
+                // must not keep it running after the game exits.
+                (
+                    15,
+                    "upc.exe".to_string(),
+                    Some("c:\\program files\\ubisoft\\upc.exe".to_string()),
                     11,
                 ),
                 // An unrelated process keeps its own tree.

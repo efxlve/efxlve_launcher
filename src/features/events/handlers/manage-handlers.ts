@@ -365,12 +365,19 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
         updateEaCloudBoxInPlace(id);
         try {
           const result = await eaCloudUpload(id.slice(4));
-          toast(
-            result.uploaded > 0
-              ? i18nT("ea.cloudUploadDone", { count: result.uploaded })
-              : i18nT("ea.cloudUploadNone"),
-            result.uploaded > 0 ? "ok" : "",
-          );
+          if (result.failed > 0) {
+            toast(
+              i18nT("ea.cloudUploadPartial", { uploaded: result.uploaded, failed: result.failed }),
+              result.uploaded > 0 ? "" : "err",
+            );
+          } else {
+            toast(
+              result.uploaded > 0
+                ? i18nT("ea.cloudUploadDone", { count: result.uploaded })
+                : i18nT("ea.cloudUploadNone"),
+              result.uploaded > 0 ? "ok" : "",
+            );
+          }
         } catch (error) {
           toast(localizeMessage(String(error)), "err");
         } finally {
@@ -400,7 +407,14 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
         updateEaCloudBoxInPlace(id);
         try {
           const result = await eaCloudRestore(id.slice(4));
-          toast(i18nT("ea.cloudRestoreDone", { count: result.restored }), "ok");
+          if (result.failed > 0) {
+            toast(
+              i18nT("ea.cloudRestorePartial", { restored: result.restored, failed: result.failed }),
+              result.restored > 0 ? "" : "err",
+            );
+          } else {
+            toast(i18nT("ea.cloudRestoreDone", { count: result.restored }), "ok");
+          }
         } catch (error) {
           toast(localizeMessage(String(error)), "err");
         } finally {

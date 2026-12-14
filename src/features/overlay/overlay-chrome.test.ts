@@ -2,12 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { configureChrome, patchTopbarStatus, shellHtml } from "./overlay-chrome";
 
-function configure(): void {
+function configure(tabs = [] as { id: string; icon: "music"; key: string }[]): void {
   configureChrome({
     context: () => ({ appName: "steam::1", title: "Test Game" }),
     launcherMode: () => false,
-    visibleTabs: () => [],
-    allTabs: () => [],
+    visibleTabs: () => tabs,
+    allTabs: () => tabs,
     isWidgetOpen: () => false,
     isWidgetPinned: () => false,
   });
@@ -74,5 +74,23 @@ describe("overlay topbar now-playing pill", () => {
     expect(pill.querySelector<HTMLElement>(".ov-topbar-mini-artist")?.hidden).toBe(true);
     expect(pill.querySelector<HTMLElement>("#ov-topbar-mini-progress")?.hidden).toBe(true);
     expect(pill.querySelector<HTMLElement>("#ov-topbar-mini-note")?.hidden).toBe(false);
+  });
+
+  it("puts the live dot on the topbar button, not the mini-media cover", () => {
+    configure([{ id: "music", icon: "music", key: "overlay.tabSpotify" }]);
+    document.body.innerHTML = shellHtml();
+    const cover = document.querySelector<HTMLElement>(".ov-topbar-mini-cover")!;
+    const topbarBtn = document.querySelector<HTMLElement>(".ov-topbar-btn[data-ov-widget-toggle=\"music\"]")!;
+
+    patchTopbarStatus({
+      mediaActive: false,
+      mediaPlaying: true,
+      mediaTitle: "Bad Romance",
+      mediaCanNext: false,
+      musicWidgetOpen: true,
+    });
+
+    expect(topbarBtn.classList.contains("is-live")).toBe(true);
+    expect(cover.classList.contains("is-live")).toBe(false);
   });
 });

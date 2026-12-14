@@ -16,8 +16,8 @@ import { controllerConnectedPads, controllerSupportStatus, type ConnectedControl
 import { closeNotifPanel, pushNotification } from "../notifications/notifications";
 import { hideContextMenu } from "../context-menu/context-menu";
 import { setFullscreenMode, toggleFullscreenMode } from "./fullscreen-mode";
-import { closeAllModals } from "../../core/render";
-import { closeGamePage } from "../../core/nav";
+import { closeAllModals, render } from "../../core/render";
+import { closeGamePage, pushNavHistory } from "../../core/nav";
 import { toggleFav } from "../../core/game-view";
 import { closePalette, isPaletteOpen, openPalette } from "../palette/palette";
 import { setView } from "../store/store-view";
@@ -589,8 +589,13 @@ function gamepadLoop(): void {
     // Guide / Select+Start as an escape chord so couch/handheld users can
     // always reopen the Couch Menu or leave the cloud view.
     if (isCloudEscapeChord(mask, prevButtons, BTN_SELECT, BTN_START, BTN_GUIDE)) {
-      if (S.isFullscreen) openCouchMenu();
-      else setView("apps");
+      if (S.isFullscreen) {
+        openCouchMenu();
+      } else {
+        setView("apps");
+        pushNavHistory({ view: "apps" });
+        render();
+      }
       pulse(gp, "back");
     }
     prevButtons = mask;

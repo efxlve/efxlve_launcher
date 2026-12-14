@@ -317,12 +317,26 @@ async function fillEaUpdates(): Promise<void> {
  * an Update action.
  */
 let ubiUpdatesChecked = false;
+let ubiUpdatesRetry: number | null = null;
+function retryUbiUpdatesLater(): void {
+  if (ubiUpdatesRetry !== null) return;
+  ubiUpdatesRetry = window.setTimeout(() => {
+    ubiUpdatesRetry = null;
+    void fillUbiUpdates();
+  }, 5 * 60_000);
+}
 async function fillUbiUpdates(): Promise<void> {
   if (ubiUpdatesChecked || S.offlineMode || !S.ubiDirectEnabled) return;
   if (!S.companionSummaries.some((game) => game.source === "ubisoft" && game.installed)) return;
-  ubiUpdatesChecked = true;
   try {
     const updates = await ubiDirectCheckUpdates();
+    // null means the backend skipped the check (Connect running, CDN transfer
+    // active or option off). Keep existing flags and try again later.
+    if (updates === null) {
+      retryUbiUpdatesLater();
+      return;
+    }
+    ubiUpdatesChecked = true;
     S.ubiDirectUpdates = {};
     for (const update of updates) S.ubiDirectUpdates[update.productId] = update;
     let changed = false;
@@ -339,7 +353,9 @@ async function fillUbiUpdates(): Promise<void> {
       scheduleRender();
     }
   } catch {
-    // Signed out, Connect running, or offline: keep the cards as is.
+    // Signed out, transient service error or offline: keep the cards as is
+    // and retry instead of latching the pass for the whole session.
+    retryUbiUpdatesLater();
   }
 }
 

@@ -388,6 +388,9 @@ pub struct RestoreReport {
     /// path the launcher refused to touch, and ones the service failed to
     /// hand a target for. Their files are untouched.
     pub skipped: usize,
+    /// Entries that could not be restored (network, target, verification or
+    /// write failure). They are also counted in `skipped`.
+    pub failed: usize,
     /// Where the replaced files were copied before the write, empty when there
     /// was nothing to replace.
     pub snapshot: String,
@@ -483,6 +486,7 @@ async fn restore_locked(
         restored: 0,
         bytes: 0,
         skipped: files.len() - wanted.len(),
+        failed: 0,
         snapshot: String::new(),
         released: false,
     };
@@ -526,24 +530,29 @@ async fn restore_locked(
         let id = index.to_string();
         let Some(target) = targets.iter().find(|target| target.id == id) else {
             report.skipped += 1;
+            report.failed += 1;
             continue;
         };
         let Ok(response) = client.get(&target.url).send().await else {
             report.skipped += 1;
+            report.failed += 1;
             continue;
         };
         // S3 answers a stale target with an error body. Writing it would
         // corrupt the save, so the status decides before the bytes are read.
         if !response.status().is_success() {
             report.skipped += 1;
+            report.failed += 1;
             continue;
         }
         let Ok(data) = response.bytes().await else {
             report.skipped += 1;
+            report.failed += 1;
             continue;
         };
         if !downloaded_matches_manifest(&file, &data) {
             report.skipped += 1;
+            report.failed += 1;
             continue;
         }
         if path.is_file() {
@@ -552,10 +561,14 @@ async fn restore_locked(
         }
         if write_atomic(&path, &data).is_err() {
             report.skipped += 1;
+            report.failed += 1;
             continue;
         }
         report.restored += 1;
         report.bytes += data.len() as u64;
+    }
+    if report.restored == 0 && report.failed > 0 {
+        return Err("@t:ea.cloudRestoreFailed".to_string());
     }
 
     Ok(report)
@@ -570,6 +583,8 @@ pub struct UploadReport {
     pub bytes: u64,
     /// Local saves the cloud already had, by hash and size.
     pub skipped: usize,
+    /// Local saves whose upload failed; they are left out of the manifest.
+    pub failed: usize,
     /// A new manifest was written. False leaves the cloud exactly as it was.
     pub manifest_written: bool,
     /// The lock was handed back. False means it will expire on its own.
@@ -688,6 +703,7 @@ async fn upload_locked(
         uploaded: 0,
         bytes: 0,
         skipped,
+        failed: 0,
         manifest_written: false,
         released: false,
     };
@@ -740,9 +756,11 @@ async fn upload_locked(
     let targets = parse_authorize(&text);
 
     let mut written: Vec<(usize, u64, String)> = Vec::new(); // plan index, size, local name
+    let mut failed = 0usize;
     for (index, (_, data, local_name)) in plan.iter().enumerate() {
         let id = (index + 1).to_string();
         let Some(target) = targets.iter().find(|target| target.id == id) else {
+            failed += 1;
             continue;
         };
         let mut request = client.put(&target.url).body(data.clone());
@@ -750,16 +768,19 @@ async fn upload_locked(
             request = request.header(key.as_str(), value.as_str());
         }
         let Ok(response) = request.send().await else {
+            failed += 1;
             continue;
         };
         if !response.status().is_success() {
+            failed += 1;
             continue;
         }
         written.push((index, data.len() as u64, local_name.clone()));
     }
+    report.failed = failed;
 
     if written.is_empty() {
-        return Ok(report);
+        return Err("@t:ea.cloudUploadFailed".to_string());
     }
 
     // The manifest goes last: a target the launcher could not upload must never

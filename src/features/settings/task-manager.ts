@@ -1388,7 +1388,8 @@ export function handleTaskAction(act: string | undefined, el: HTMLElement, targe
       const service = taskWebAppService(id);
       const mediaService =
         id === "youtube_player" ? "youtube" : id === "ytmusic_player" ? "ytmusic" : null;
-      const stoppedView = service ?? mediaService;
+      const stoppedView =
+        service ?? mediaService ?? (id === "spotify_player" ? "spotify" : null);
       const remember = service
         ? isAnyWebAppId(service)
           ? invoke<string | null>("web_app_current_url", { service })

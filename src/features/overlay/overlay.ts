@@ -558,7 +558,7 @@ function openWidget(tab: TabId, render = true): void {
   }
   applyWidgetPinState(tab);
 
-  const toggleBtn = document.querySelector<HTMLElement>(`[data-ov-widget-toggle="${tab}"]`);
+  const toggleBtn = document.querySelector<HTMLElement>(`.ov-topbar-btn[data-ov-widget-toggle="${tab}"]`);
   if (toggleBtn) toggleBtn.classList.add("active");
 
   if (render) renderWidgetContent(tab);
@@ -628,7 +628,8 @@ function toggleHudQuick(): void {
 }
 
 function toggleCrosshairQuick(): void {
-  commitCrosshair({ ...activeCrosshair(), enabled: !activeCrosshair().enabled }, true);
+  const current = activeCrosshair(context.appName);
+  commitCrosshair({ ...current, enabled: !current.enabled }, true);
   refreshRecentGamesPill();
 }
 
@@ -847,6 +848,11 @@ function closeWidget(tab: TabId): void {
   saveOpenWidgets();
   syncPinnedToRust();
 
+  if (tab === "browser") {
+    void invoke("overlay_browser_close");
+    const browserBtn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="browser"]');
+    if (browserBtn) browserBtn.classList.remove("active");
+  }
   if (tab === "clip") stopClipPolling();
   if (tab === "audio") stopAudioPolling();
   if (tab === "ach") {
@@ -857,7 +863,7 @@ function closeWidget(tab: TabId): void {
   const widget = document.getElementById(`ov-widget-${tab}`);
   if (widget) widget.style.display = "none";
 
-  const toggleBtn = document.querySelector<HTMLElement>(`[data-ov-widget-toggle="${tab}"]`);
+  const toggleBtn = document.querySelector<HTMLElement>(`.ov-topbar-btn[data-ov-widget-toggle="${tab}"]`);
   if (toggleBtn) toggleBtn.classList.remove("active");
 
   if (tab === "discord" && !isWidgetOpen("discord")) {
@@ -868,7 +874,7 @@ function closeWidget(tab: TabId): void {
 
 function toggleWidget(tab: TabId): void {
   if (tab === "browser") {
-    const toggleBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="browser"]');
+    const toggleBtn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="browser"]');
     const currentlyActive = toggleBtn?.classList.contains("active");
     if (currentlyActive) {
       void invoke("overlay_browser_close");
@@ -1161,14 +1167,14 @@ function wireEvents(): void {
     const crosshairShapeBtn = target.closest<HTMLElement>('[data-ov="crosshair-shape"]');
     if (crosshairShapeBtn?.dataset.shape) {
       commitCrosshair(
-        { ...activeCrosshair(), shape: crosshairShapeBtn.dataset.shape as CrosshairShape },
+        { ...activeCrosshair(context.appName), shape: crosshairShapeBtn.dataset.shape as CrosshairShape },
         true,
       );
       return;
     }
     const crosshairColorBtn = target.closest<HTMLElement>('[data-ov="crosshair-color"]');
     if (crosshairColorBtn?.dataset.color) {
-      commitCrosshair({ ...activeCrosshair(), color: crosshairColorBtn.dataset.color }, true);
+      commitCrosshair({ ...activeCrosshair(context.appName), color: crosshairColorBtn.dataset.color }, true);
       return;
     }
 
@@ -1762,7 +1768,7 @@ function restoreOpenWidgets(): void {
   openWidgets = loadOpenWidgets();
   for (const tab of TABS) {
     const widget = document.getElementById(`ov-widget-${tab.id}`);
-    const toggleBtn = document.querySelector<HTMLElement>(`[data-ov-widget-toggle="${tab.id}"]`);
+    const toggleBtn = document.querySelector<HTMLElement>(`.ov-topbar-btn[data-ov-widget-toggle="${tab.id}"]`);
     if (!widget) continue;
 
     const pos = loadWidgetPos(tab.id);
@@ -1851,7 +1857,7 @@ async function onOpen(payload: OpenPayload): Promise<void> {
   restoreOpenWidgets();
 
   // Sync browser button and state
-  const browserBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="browser"]');
+  const browserBtn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="browser"]');
   void invoke<boolean>("overlay_browser_is_open")
     .then((isOpen) => {
       const active = Boolean(isOpen);
@@ -2039,7 +2045,7 @@ async function boot(): Promise<void> {
   await listen<{ open: boolean }>("overlay-browser-state", (event) => {
     const isOpen = Boolean(event.payload?.open);
     if (!isOpen) browserBounds = null;
-    const toggleBtn = document.querySelector<HTMLElement>('[data-ov-widget-toggle="browser"]');
+    const toggleBtn = document.querySelector<HTMLElement>('.ov-topbar-btn[data-ov-widget-toggle="browser"]');
     if (toggleBtn) toggleBtn.classList.toggle("active", isOpen);
     if (isOpen) {
       openWidgets.add("browser");

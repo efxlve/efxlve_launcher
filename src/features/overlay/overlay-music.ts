@@ -118,6 +118,7 @@ import {
   rememberStreamRecent,
   removeStreamRecent,
   resetWebAppPaneState,
+  safeOverlayArtUrl,
   setWebAppChannelDraft,
   submitWebAppChannel,
   webAppPaneHtml,
@@ -270,6 +271,21 @@ interface OverlayMediaModel {
   videoId?: string;
 }
 
+/** Public HTTPS artwork, or a raster data URL from the OS media session. */
+function safeOverlayPlayerArt(raw: string | null | undefined): string {
+  if (!raw) return "";
+  if (/^data:image\/(?:png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(raw)) return raw;
+  return safeOverlayArtUrl(raw);
+}
+
+/** CSS-safe `url('...')` for the player card hero backdrop. */
+export function overlayHeroArtCss(raw: string): string {
+  const safe = safeOverlayPlayerArt(raw);
+  if (!safe) return "";
+  const escaped = safe.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/[\r\n]/g, "");
+  return `url('${escaped}')`;
+}
+
 function formatRate(rate: number): string {
   const clean = Number.isFinite(rate) && rate > 0 ? rate : 1;
   return `${Number(clean.toFixed(2))}×`;
@@ -321,8 +337,10 @@ function systemAppLabel(app: string): string {
 /** The external session wins while it is audible and the launcher is not. */
 function externalMedia(m: OverlayMediaModel): SystemMediaNow | null {
   if (!systemNow) return null;
-  if (!m.active) return systemNow;
-  return !m.isPlaying && systemNow.isPlaying ? systemNow : null;
+  const chosen = !m.active ? systemNow : !m.isPlaying && systemNow.isPlaying ? systemNow : null;
+  if (!chosen) return null;
+  const artUrl = safeOverlayPlayerArt(chosen.artUrl);
+  return artUrl === chosen.artUrl ? chosen : { ...chosen, artUrl };
 }
 
 function idleSource(): OverlaySource {
@@ -432,7 +450,7 @@ function ytModel(service: MediaService): OverlayMediaModel | null {
     title: now.title || t("overlay.noMedia"),
     artist: now.artist || (now.isLive ? t("music.live") : ""),
     album: now.album,
-    artUrl: now.art,
+    artUrl: safeOverlayPlayerArt(now.art),
     isPlaying: Boolean(now.audio || now.playing),
     positionMs: now.positionMs,
     durationMs: now.durationMs,
@@ -463,7 +481,7 @@ function webAppModel(app: AnyWebAppId): OverlayMediaModel | null {
     title: now.title || sourceLabel(app),
     artist: now.artist || (now.isLive ? t("music.live") : ""),
     album: now.album,
-    artUrl: now.art,
+    artUrl: safeOverlayPlayerArt(now.art),
     isPlaying: Boolean(now.audio || now.playing),
     positionMs: now.positionMs,
     durationMs: now.durationMs,
@@ -510,7 +528,7 @@ function spotifyPageModel(): OverlayMediaModel | null {
     title: spotifyPage.title || t("overlay.noMedia"),
     artist: spotifyPage.artist,
     album: spotifyPage.album,
-    artUrl: spotifyPage.art,
+    artUrl: safeOverlayPlayerArt(spotifyPage.art),
     isPlaying: Boolean(spotifyPage.audio || spotifyPage.playing),
     positionMs: spotifyPage.positionMs,
     durationMs: spotifyPage.durationMs,
@@ -542,7 +560,7 @@ function spotifyReceiverModel(): OverlayMediaModel | null {
     title: spotifyNow.title || t("overlay.noMedia"),
     artist: spotifyNow.artist,
     album: spotifyNow.album,
-    artUrl: spotifyNow.artUrl,
+    artUrl: safeOverlayPlayerArt(spotifyNow.artUrl),
     isPlaying: spotifyNow.isPlaying,
     positionMs: spotifyNow.progressMs,
     durationMs: spotifyNow.durationMs,
@@ -1162,8 +1180,9 @@ export function scrollOverlaySourceBar(dir: -1 | 1): void {
 
 function systemPlayerHtml(s: SystemMediaNow): string {
   const app = systemAppLabel(s.app);
-  const art = s.artUrl
-    ? `<img class="ov-sp-art" id="ov-sp-art" src="${esc(s.artUrl)}" alt="" />`
+  const artUrl = safeOverlayPlayerArt(s.artUrl);
+  const art = artUrl
+    ? `<img class="ov-sp-art" id="ov-sp-art" src="${esc(artUrl)}" alt="" />`
     : `<div class="ov-sp-art ov-sp-art-system" id="ov-sp-art">${icon("monitor", 30)}</div>`;
   return `
     <div class="ov-card ov-sp-player ov-sp-system">
@@ -1249,12 +1268,14 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
   const placeholder = m.isSpotify
     ? `<div class="ov-sp-art ov-sp-art-spotify" id="ov-sp-art">${spotifyLogoSvg(32)}</div>`
     : `<div class="ov-sp-art" id="ov-sp-art">${icon(sourceIcon(m.source), 30)}</div>`;
+  const artUrl = safeOverlayPlayerArt(m.artUrl);
+  const heroArt = overlayHeroArtCss(artUrl);
 
   return `
-    <div class="ov-card ov-sp-player"${m.artUrl ? ` style="--ov-hero-art:url('${esc(m.artUrl)}')"` : ""}>
+    <div class="ov-card ov-sp-player"${heroArt ? ` style="--ov-hero-art:${esc(heroArt)}"` : ""}>
       <div class="ov-sp-player-main">
-        ${m.artUrl
-          ? `<img class="ov-sp-art" id="ov-sp-art" src="${esc(m.artUrl)}" alt="" />`
+        ${artUrl
+          ? `<img class="ov-sp-art" id="ov-sp-art" src="${esc(artUrl)}" alt="" />`
           : placeholder}
         <div class="ov-sp-info">
           <div class="ov-sp-meta-top">
@@ -1310,12 +1331,13 @@ export function unifiedPlayerHtml(m: OverlayMediaModel): string {
 
 function patchArt(
   id: string,
-  artUrl: string,
+  rawArtUrl: string,
   placeholderSvg: string,
   placeholderClass: string,
 ): void {
   const el = document.getElementById(id);
   if (!el) return;
+  const artUrl = safeOverlayPlayerArt(rawArtUrl);
   if (artUrl) {
     if (el.tagName !== "IMG") {
       el.outerHTML = `<img class="${placeholderClass}" id="${id}" src="${esc(artUrl)}" alt="" />`;

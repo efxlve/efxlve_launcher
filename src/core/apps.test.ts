@@ -144,6 +144,30 @@ describe("app shelf", () => {
     expect(pinnedApps()).toHaveLength(MAX_PINNED_APPS - 1);
   });
 
+  it("lets a new pin reclaim a slot held by a switched-off pin", () => {
+    localStorage.setItem(
+      PINNED_APPS_KEY,
+      JSON.stringify([
+        "spotify",
+        "ytmusic",
+        "youtube",
+        "discord",
+        "applemusic",
+        "twitch",
+        "kick",
+        "netflix",
+        "primevideo",
+        "disneyplus",
+      ]),
+    );
+    localStorage.setItem(SHOW_DISCORD_KEY, "false");
+    expect(toggleAppPin("hbomax")).toBe("pinned");
+    const pins = pinnedApps();
+    expect(pins).toHaveLength(MAX_PINNED_APPS);
+    expect(pins).toContain("hbomax");
+    expect(pins).not.toContain("discord");
+  });
+
   it("reorders pinned apps cleanly", () => {
     localStorage.setItem(PINNED_APPS_KEY, JSON.stringify(["spotify", "youtube", "twitch", "discord"]));
     expect(reorderPinnedApps("discord", "youtube")).toBe(true);

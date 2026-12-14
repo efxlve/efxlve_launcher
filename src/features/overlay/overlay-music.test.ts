@@ -11,6 +11,7 @@ import {
   getOverlayMedia,
   mediaCardInnerHtml,
   mediaCardTitleHtml,
+  overlayHeroArtCss,
   refreshMedia,
   renderMusicTab,
   resetMusicSession,
@@ -345,5 +346,21 @@ describe("overlay web app media", () => {
     expect(view.querySelector(".ov-media-quick-grid")).not.toBeNull();
     expect(view.querySelectorAll(".ov-media-quick-tile").length).toBeGreaterThanOrEqual(4);
     expect(view.querySelector('[data-ov="ov-source-picker-toggle"]')).not.toBeNull();
+  });
+
+  it("builds a quote-safe CSS hero backdrop and rejects scripting URLs", () => {
+    expect(overlayHeroArtCss("https://i.scdn.co/image/abc")).toBe(
+      "url('https://i.scdn.co/image/abc')",
+    );
+    const injected = overlayHeroArtCss(
+      "https://example.test/a');background:url(https://evil.test/x);'",
+    );
+    expect(injected).toBe("url('https://example.test/a\\');background:url(https://evil.test/x);\\'')");
+    expect([...injected.matchAll(/(?<!\\)'/g)].length).toBe(2);
+    expect(overlayHeroArtCss("javascript:alert(1)")).toBe("");
+    expect(overlayHeroArtCss("data:image/svg+xml,<svg onload=alert(1)>")).toBe("");
+    expect(overlayHeroArtCss("data:image/png;base64,AAAA")).toBe(
+      "url('data:image/png;base64,AAAA')",
+    );
   });
 });

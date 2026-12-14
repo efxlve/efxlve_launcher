@@ -6,7 +6,7 @@
  * a burst of failures cannot flood the screen. A click dismisses early.
  */
 
-import { localizeMessage } from "../i18n";
+import { localizeMessage, t } from "../i18n";
 
 function toastContainer(): HTMLElement | null {
   return document.getElementById("toasts");
@@ -42,7 +42,7 @@ export function toast(msg: string, kind: "ok" | "err" | "" = ""): void {
   // A dead Ubisoft session is a persistent state, not a failed action: the
   // Accounts and Integrations rows report it once. Repeating it as a toast on
   // every Ubisoft game page is noise the player cannot act on there.
-  if (msg.startsWith("@t:accounts.ubiSessionConflict")) return;
+  if (msg.startsWith("@t:accounts.ubiSessionConflict") || msg === t("accounts.ubiSessionConflict")) return;
   const host = toastContainer();
   if (!host) return;
   const el = document.createElement("div");

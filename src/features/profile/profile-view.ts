@@ -357,6 +357,7 @@ export function switchAct(kind: StoreKind): string {
   if (kind === "gog") return "gog-account-switch";
   if (kind === "steam") return "steam-account-switch";
   if (kind === "amazon") return "amazon-account-switch";
+  if (kind === "itch") return "itch-switch";
   // Companion stores keep a single account; the Accounts page manages it.
   return "";
 }
@@ -436,6 +437,13 @@ export function profileAccounts(): ProfileAccount[] {
     push("amazon", S.amazonAccountId, S.amazonStatus?.username || "", true, "Amazon Games");
   } else if (S.amazonStatus?.logged_in) {
     push("amazon", S.amazonStatus.user_id || "amazon", S.amazonStatus.username || "", true, "Amazon Games");
+  }
+  for (const acc of S.itchSavedAccounts || []) {
+    const name = acc.user?.displayName || acc.user?.username || "";
+    push("itch", String(acc.profileId), name, acc.profileId === S.itchAccountId, "itch.io");
+  }
+  if (S.itchAccountId !== null) {
+    push("itch", String(S.itchAccountId), S.itchAccount || S.itchStatus?.user?.displayName || S.itchStatus?.user?.username || "", true, "itch.io");
   }
   return out;
 }
