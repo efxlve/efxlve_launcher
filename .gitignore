@@ -50,3 +50,5 @@ AGENTS.local.md
 # Icon concept scratch files (not app assets)
 _icon-concepts/
 
+# Local yt-dlp session cookie jars must never be committed
+/cookies.txt

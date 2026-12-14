@@ -361,6 +361,11 @@ function reconcileEaBackedCopies(): void {
       title: game.title,
       installed: game.installed,
     })),
+    ...S.itchSummaries.map((game) => ({
+      key: game.key,
+      title: game.title,
+      installed: game.installed,
+    })),
     ...S.steamSummaries.map((game) => ({
       key: game.key,
       title: game.title,

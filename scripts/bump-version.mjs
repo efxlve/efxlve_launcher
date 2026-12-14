@@ -13,8 +13,11 @@ const targets = [
   ["package.json", /"version": "[^"]+"/, `"version": "${version}"`],
   ["src-tauri/tauri.conf.json", /"version": "[^"]+"/, `"version": "${version}"`],
   ["src-tauri/Cargo.toml", /^version = "[^"]+"/m, `version = "${version}"`],
-  // README links to the release page and name the bundles generically, so it
-  // carries no version literal to rewrite.
+  // package-lock mirrors the two root version fields; dependency versions must
+  // stay untouched.
+  ["package-lock.json", /("name": "efxlve-launcher",\s*"version": ")[^"]+"/, `$1${version}"`],
+  // README's checksum example names the current Windows installer.
+  ["README.md", /Efxlve\.Launcher_\d+\.\d+\.\d+_x64-setup\.exe/, `Efxlve.Launcher_${version}_x64-setup.exe`],
   // The winbar shows this until `getVersion()` answers, and the browser preview
   // never gets an answer, so both literals follow the release.
   ["src/core/state.ts", /appVersion: "\d+\.\d+\.\d+"/, `appVersion: "${version}"`],

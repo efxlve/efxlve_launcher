@@ -2099,6 +2099,8 @@ function storeLabelForSource(source: string): string {
       return "GOG";
     case "amazon":
       return "Amazon Games";
+    case "itch":
+      return "itch.io";
     case "ea":
       return "EA App";
     case "ubisoft":
@@ -2674,6 +2676,7 @@ function achievementStoreLabel(appName: string): string {
     case "riot": return "Riot Client";
     case "gog": return "GOG";
     case "amazon": return "Amazon Games";
+    case "itch": return "itch.io";
     case "steam": return "Steam";
     default: return "Epic Games";
   }

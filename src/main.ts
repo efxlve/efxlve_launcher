@@ -96,7 +96,6 @@ registerAchTitleLookup((appName) => S.allGamesMap.get(appName)?.title);
 void hydrateThemeScenes().then((ready) => {
   if (!ready) return;
   applySurface(S.surface, false);
-registerAchTitleLookup((appName) => S.allGamesMap.get(appName)?.title);
   scheduleRender();
 });
 applyGameScene();

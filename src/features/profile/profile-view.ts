@@ -1554,7 +1554,7 @@ export function renderProfile(): string {
 
   const epicGames = buildEpicProfileGames();
   const epicHasAny = Boolean(S.playerProfileData) || epicGames.some(trackedGame);
-  const hasAnyData = epicHasAny || S.gogSummaries.length > 0 || steamConnected() || S.amazonSummaries.length > 0 || S.companionSummaries.length > 0;
+  const hasAnyData = epicHasAny || S.gogSummaries.length > 0 || steamConnected() || S.amazonSummaries.length > 0 || S.itchSummaries.length > 0 || S.companionSummaries.length > 0;
   if (S.profileLoading && !hasAnyData) {
     const loading = `<div class="empty-state"><span class="spinner"></span><h3>${t("profile.loadingTitle")}</h3><p>${t("profile.loadingDesc")}</p></div>`;
     return `<div class="page profile-page">${profileTabPanel(loading)}</div>`;

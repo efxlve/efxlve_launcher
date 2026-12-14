@@ -306,6 +306,7 @@ function primaryPurchaseTitles(): Set<string> {
   for (const s of S.epicSummaries) add(s.title);
   for (const g of S.gogSummaries) add(g.title);
   for (const g of S.amazonSummaries) add(g.title);
+  for (const g of S.itchSummaries) add(g.title);
   for (const g of S.steamSummaries) add(g.title);
   return titles;
 }
@@ -1648,13 +1649,15 @@ export function renderEpic(): string {
     S.epicSummaries.length > 0 ||
     S.gogSummaries.length > 0 ||
     S.amazonSummaries.length > 0 ||
+    S.itchSummaries.length > 0 ||
     S.steamSummaries.length > 0 ||
     S.companionSummaries.length > 0 ||
     S.customSummaries.length > 0;
   const isAnyConnected =
     (S.epicPhase === "library" && Boolean(S.epicAccount)) ||
     (S.gogPhase === "library" && Boolean(S.gogAccount)) ||
-    Boolean(S.amazonAccountId);
+    Boolean(S.amazonAccountId) ||
+    Boolean(S.itchStatus?.loggedIn || S.itchAccount);
 
   if (S.epicPhase === "checking" && S.gogPhase === "checking") {
     return renderSkeletonLibrary();

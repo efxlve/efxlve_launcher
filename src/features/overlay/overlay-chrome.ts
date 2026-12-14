@@ -411,6 +411,10 @@ export async function launchRecentGame(appName: string): Promise<void> {
       await invoke("steam_game_action", { appId: id, action: "launch" });
     } else if (store === "amazon") {
       await invoke("nile_launch", { id });
+    } else if (store === "itch") {
+      const gameId = Number(id);
+      if (!Number.isSafeInteger(gameId)) throw new Error("bad itch id");
+      await invoke("itch_launch", { gameId });
     } else if (store === "custom") {
       await invoke("custom_games_launch", { id });
     } else if (store === "ea" || store === "ubisoft" || store === "xbox" || store === "battlenet" || store === "riot") {
