@@ -7,10 +7,15 @@
    language so the mode reads as one surface.
    ========================================================================== */
 
+body.fullscreen-mode.couch-hints-on {
+  --couch-hint-band: var(--couch-hint-h);
+}
+
 body.fullscreen-mode {
   --couch-bar-h: 62px;
   --couch-subbar-h: 48px;
   --couch-hint-h: 72px;
+  --couch-hint-band: 0px;
   --couch-safe: clamp(20px, 2.6vw, 48px);
   --couch-ring: color-mix(in srgb, var(--accent) 78%, transparent);
   --couch-sheet-bg: color-mix(in srgb, var(--surface-1) 94%, transparent);
@@ -114,7 +119,7 @@ body.fullscreen-mode.couch-has-subbar #page-header .page-filter-btn {
 
 body.fullscreen-mode #view {
   --view-pad-top: 24px;
-  padding: var(--view-pad-top) var(--couch-safe) calc(var(--couch-hint-h) + 18px);
+  padding: var(--view-pad-top) var(--couch-safe) calc(var(--couch-hint-band) + 24px);
   scroll-padding-block: 120px;
 }
 
@@ -125,7 +130,7 @@ body.fullscreen-mode.media-page #view,
 body.fullscreen-mode.web-app-page #view,
 body.fullscreen-mode.discord-page #view,
 body.fullscreen-mode.store-page #view {
-  padding: 0 0 var(--couch-hint-h) 0;
+  padding: 0 0 var(--couch-hint-band) 0;
   overflow: hidden;
   scrollbar-gutter: auto;
 }
@@ -1258,6 +1263,7 @@ body.fullscreen-mode .pcard.gp-focused .pcard-art {
 /* Full Screen Mode gives the same bar a wider, multi-row couch layout. */
 body.fullscreen-mode .gamepad-hud-bar {
   bottom: 14px;
+  width: max-content;
   max-width: calc(100vw - 32px);
   flex-wrap: wrap;
   justify-content: center;

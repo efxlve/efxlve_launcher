@@ -18,6 +18,8 @@ export let lastFocusedKey = "";
 /** Last control per page or dialog, so leaving and returning lands where it did. */
 const focusMemory = new Map<string, string>();
 let lastScopeKey = "";
+/** A ring existed before entering an embedded child with no DOM candidates. */
+let focusSuspended = false;
 
 function focusScopeKey(): string {
   const overlay = topOverlay();
@@ -278,6 +280,7 @@ export function setFocus(el: HTMLElement | null): void {
   if (currentFocusedEl) {
     currentFocusedEl.classList.remove("gp-focused");
   }
+  focusSuspended = false;
   currentFocusedEl = el;
   lastFocusedKey = el ? focusKeyOf(el) : "";
   if (!lastScopeKey) lastScopeKey = focusScopeKey();
@@ -303,18 +306,23 @@ export function setGamepadFocus(el: HTMLElement | null): void {
  * alone instead of being handed a focus outline on every repaint.
  */
 export function refreshGamepadFocus(): void {
-  if (!currentFocusedEl && !lastFocusedKey) return;
+  if (!currentFocusedEl && !lastFocusedKey && !focusSuspended) return;
   const candidates = getNavigableElements();
   if (candidates.length === 0) {
+    // Embedded children own the pad through the pointer bridge. Remember that
+    // a ring was active so returning to a DOM page restores it immediately.
     setFocus(null);
+    focusSuspended = true;
     return;
   }
   // A page or dialog change restores that scope's own last control. This is
   // what makes closing a confirm return to the button that opened it and
   // returning to a page resume where the player left it.
   const scope = focusScopeKey();
-  if (scope !== lastScopeKey) {
-    rememberFocus();
+  const resumed = focusSuspended;
+  focusSuspended = false;
+  if (scope !== lastScopeKey || resumed) {
+    if (scope !== lastScopeKey) rememberFocus();
     lastScopeKey = scope;
     const remembered = focusMemory.get(scope);
     const restored = remembered

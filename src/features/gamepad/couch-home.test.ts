@@ -23,4 +23,28 @@ describe("couch home", () => {
     expect(html).toContain("couch-home-empty");
     expect(html).toContain("couch-home-status");
   });
+
+  it("shows one recent card per game title in combined mode and keeps copies separate on request", () => {
+    const make = (appName: string, title: string) => ({
+      appName,
+      title,
+      installed: true,
+    });
+    S.epicSummaries = [
+      make("epic-1", "Same Game") as never,
+      make("epic-2", "Same Game") as never,
+    ] as never;
+    S.epicSummariesMap = new Map();
+    S.epicGamesRawMap = new Map();
+    S.playtimeMap = new Map();
+    S.separateCopies = false;
+    const combined = renderCouchHome();
+    expect(combined).toContain("home:game:epic-1");
+    expect(combined).not.toContain("home:game:epic-2");
+
+    S.separateCopies = true;
+    const separate = renderCouchHome();
+    expect(separate).toContain("home:game:epic-1");
+    expect(separate).toContain("home:game:epic-2");
+  });
 });

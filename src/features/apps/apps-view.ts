@@ -213,7 +213,9 @@ function renderCouchAppsPage(): string {
   const pins = pinnedApps()
     .map((id) => byId.get(id))
     .filter((app): app is AppDef => Boolean(app));
-  const recent = recentApps().filter((app) => byId.has(app.id)).slice(0, 6);
+  const recent = recentApps()
+    .filter((app) => byId.has(app.id) && !pins.some((pinned) => pinned.id === app.id))
+    .slice(0, 6);
 
   let defaultPlaced = false;
   const nextDefault = (): boolean => {

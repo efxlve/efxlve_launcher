@@ -64,9 +64,9 @@ export function setEmbeddedStoreRect(reader: (() => StoreRect) | null): void {
 /** Bottom prompt strip reserved under an embedded child in Full Screen Mode. */
 function couchHintBand(): number {
   if (!S.isFullscreen) return 0;
-  const raw = getComputedStyle(document.body).getPropertyValue("--couch-hint-h");
+  const raw = getComputedStyle(document.body).getPropertyValue("--couch-hint-band");
   const px = Number.parseFloat(raw);
-  return Number.isFinite(px) ? px : 72;
+  return Number.isFinite(px) ? px : 0;
 }
 
 /** Store webview bounds: the #content area, in the logical pixels the native child expects. */

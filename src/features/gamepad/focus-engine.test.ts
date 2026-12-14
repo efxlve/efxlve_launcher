@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { S } from "../../core/state";
-import { currentFocusedEl, getNavigableElements, moveGamepadFocus, setFocus } from "./focus-engine";
+import { currentFocusedEl, getNavigableElements, moveGamepadFocus, refreshGamepadFocus, setFocus } from "./focus-engine";
 
 interface Box {
   left: number;
@@ -509,6 +509,49 @@ describe("gamepad focus engine dialogs", () => {
 
     setFocus(first);
     moveGamepadFocus("down");
+    expect(currentFocusedEl).toBe(second);
+  });
+});
+
+describe("gamepad focus across embedded children", () => {
+  afterEach(() => {
+    S.isFullscreen = false;
+    S.view = "library";
+    setFocus(null);
+    document.body.innerHTML = "";
+  });
+
+  it("restores the Apps tile ring after returning from a pointer-driven app", () => {
+    document.body.innerHTML = "";
+    S.isFullscreen = true;
+    S.view = "apps";
+    S.currentModalAppName = null;
+    const view = document.createElement("section");
+    view.id = "view";
+    const first = setBox(document.createElement("button"), { left: 20, top: 100, width: 200, height: 80 });
+    first.className = "card app-card";
+    first.dataset.view = "spotify";
+    first.dataset.gpKey = "app:spotify:pinned";
+    first.setAttribute("data-gp-default", "");
+    const second = setBox(document.createElement("button"), { left: 240, top: 100, width: 200, height: 80 });
+    second.className = "card app-card";
+    second.dataset.view = "twitch";
+    second.dataset.gpKey = "app:twitch:group";
+    view.append(first, second);
+    document.body.appendChild(view);
+
+    // settle the scope first, then remember the second tile as Apps' focus
+    setFocus(first);
+    refreshGamepadFocus();
+    setFocus(second);
+    // Entering an embedded view clears the DOM ring but suspends the scope.
+    S.view = "spotify";
+    refreshGamepadFocus();
+    expect(currentFocusedEl).toBeNull();
+    // Returning to Apps restores the remembered tile immediately, without
+    // spending the next D-pad press just to put a ring back on screen.
+    S.view = "apps";
+    refreshGamepadFocus();
     expect(currentFocusedEl).toBe(second);
   });
 });

@@ -317,11 +317,12 @@ for it.
 
 ## Web apps field pass
 
-- Full Screen pointer mode: on Windows (WebView2) and Linux (WebKitGTK), open
-  Spotify, a streaming web app, Discord and a storefront, move the pointer with
-  the left stick/D-pad, click with A, scroll with the right stick and return
-  with B; confirm the child cursor hides when leaving Full Screen, the Store
-  LB/RB storefront switches work, and cloud gaming still passes the pad through.
+- Full Screen pointer mode: a physical controller pass with Xbox, DualSense and
+  Switch remains for Home, Apps, Spotify/web apps, Discord and Store LB/RB on
+  the Windows Tauri window, plus the pointer script on Linux/macOS WebKitGTK.
+  Automated coverage exists for the pointer script DOM actions, controller
+  hints/focus restore and Rust bridge; the Tauri window layout and child
+  placement are verified on Windows.
 - Apple Music: sign in and confirm playback in the embedded page on Windows
   (WebView2) and Linux (WebKitGTK). DRM support varies by platform; the header's
   Open in browser is the fallback.

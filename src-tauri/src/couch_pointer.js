@@ -110,14 +110,28 @@
       buttons: extra && extra.buttons ? extra.buttons : 0,
       detail: 1,
     };
-    try {
-      if (type.indexOf("pointer") === 0 && typeof PointerEvent === "function") {
-        return new PointerEvent(type, Object.assign({ pointerId: 1, pointerType: "mouse", isPrimary: true }, init));
+    function build(ctor, options) {
+      try {
+        return new ctor(type, options);
+      } catch (_) {
+        var noView = Object.assign({}, options);
+        delete noView.view;
+        try {
+          return new ctor(type, noView);
+        } catch (_) {
+          return null;
+        }
       }
-      return new MouseEvent(type, init);
-    } catch (_) {
-      return null;
     }
+    if (type.indexOf("pointer") === 0 && typeof PointerEvent === "function") {
+      var pointerEv = build(
+        PointerEvent,
+        Object.assign({ pointerId: 1, pointerType: "mouse", isPrimary: true }, init),
+      );
+      if (pointerEv) return pointerEv;
+    }
+    if (typeof MouseEvent === "function") return build(MouseEvent, init);
+    return null;
   }
 
   function dispatch(el, type, buttons) {

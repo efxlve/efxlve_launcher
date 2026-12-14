@@ -6,7 +6,7 @@
  * the download card from the badge arithmetic the shell already uses.
  */
 
-import { allStoreSummaries, compareLibraryRecent, epicWideArt, libraryPlaytime } from "../../core/selectors";
+import { allStoreSummaries, canonicalGameTitle, compareLibraryRecent, epicWideArt, libraryPlaytime } from "../../core/selectors";
 import { appAvailable, appFor, appLabel, availableApps, pinnedApps, type AppDef } from "../../core/apps";
 import { downloadBadgeCounts } from "../../core/download-badge";
 import { epicArt } from "../../core/game-view";
@@ -72,9 +72,19 @@ function emptyHtml(): string {
 }
 
 export function renderCouchHome(): string {
-  const games = allStoreSummaries()
+  const rawGames = allStoreSummaries()
     .filter((game) => !S.hiddenGames.has(game.appName))
     .sort(compareLibraryRecent);
+  // The combined library shows one cover per game title; Home mirrors that so
+  // a title owned on two stores does not fill two recent slots.
+  const seenTitles = new Set<string>();
+  const games = rawGames.filter((game) => {
+    if (S.separateCopies) return true;
+    const key = canonicalGameTitle(game.title) || game.title.toLowerCase();
+    if (seenTitles.has(key)) return false;
+    seenTitles.add(key);
+    return true;
+  });
   const installed = games.filter((game) => game.installed);
   const recentGames = (installed.length ? installed : games).slice(0, 10);
   const hero = recentGames[0];

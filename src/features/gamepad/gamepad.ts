@@ -22,7 +22,7 @@ import { closeAllModals, render } from "../../core/render";
 import { canNavBack, closeGamePage, navGoBack, pushNavHistory } from "../../core/nav";
 import { toggleFav } from "../../core/game-view";
 import { closePalette, isPaletteOpen, openPalette } from "../palette/palette";
-import { setView } from "../store/store-view";
+import { setView, syncStoreViewSize } from "../store/store-view";
 import { currentFocusedEl, getNavigableElements, initGamepadFocus, isVisibleEl, lastFocusedKey, moveGamepadFocus, refreshGamepadFocus, setFocus, topOverlay, visibleIn } from "./focus-engine";
 import { libraryFiltersFavorites, refreshLibraryResultsInPlace } from "../library/library-view";
 export { initGamepadFocus, moveGamepadFocus, refreshGamepadFocus, setGamepadFocus } from "./focus-engine";
@@ -194,6 +194,12 @@ function hudLabelForHint(id: CouchHintId): string {
 
 export function updateGamepadHud(active = true): void {
   syncCouchPointer();
+  // Only reserve the bottom prompt band while a controller actually shows it;
+  // keyboard/mouse Full Screen users keep embedded pages edge-to-edge.
+  const hintsOn = Boolean(S.isFullscreen && S.fullscreenHints && S.gamepadPolling);
+  const bandChanged = document.body.classList.contains("couch-hints-on") !== hintsOn;
+  document.body.classList.toggle("couch-hints-on", hintsOn);
+  if (bandChanged && S.isFullscreen && S.view === "store") syncStoreViewSize();
   const hud = ensureGamepadHud();
   if (
     !active ||
