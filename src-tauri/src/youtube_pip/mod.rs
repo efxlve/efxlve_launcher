@@ -1089,6 +1089,7 @@ mod tests {
         }
         assert!(PIP_SCRIPT.contains(".html5-video-container"));
         assert!(PIP_SCRIPT.contains("data-efxlve-pip-stage"));
+        assert!(PIP_SCRIPT.contains("data-efxlve-pip-main"));
         assert!(PIP_SCRIPT.contains("__efxlvePipControl"));
         assert!(PIP_SCRIPT.contains("__efxlvePipConfig"));
         assert!(PIP_SCRIPT.contains("--efxlve-pip-alpha"));

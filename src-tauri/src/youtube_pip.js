@@ -119,6 +119,12 @@
       const ytVid = document.querySelector("#movie_player video, #song-video video");
       if (ytVid) return ytVid;
     }
+    if (svc === "custom") {
+      // The pinned PiP video must also be the one the bar and the overlay
+      // control, otherwise a silent preview beside it would take the input.
+      const pinned = customMainVideo();
+      if (pinned) return pinned;
+    }
     const nodes = deepQueryAll("video, audio").filter(
       (el) => el.readyState > 0 || el.currentSrc || el.src,
     );
@@ -128,6 +134,23 @@
       const byArea = area(b) - area(a);
       if (byArea) return byArea;
       return Number(!b.paused && !b.ended) - Number(!a.paused && !a.ended);
+    })[0];
+  };
+
+  /**
+   * The video a streaming/custom watch page must show in the PiP frame. A
+   * playing element wins over a silent preview that happens to be larger, and
+   * a video laid out at 0×0 (still booting) is skipped.
+   */
+  const customMainVideo = () => {
+    const nodes = deepQueryAll("video").filter(
+      (el) => (el.clientWidth > 0 && el.clientHeight > 0) || (!el.paused && !el.ended),
+    );
+    if (!nodes.length) return null;
+    return nodes.sort((a, b) => {
+      const playing = Number(!b.paused && !b.ended) - Number(!a.paused && !a.ended);
+      if (playing) return playing;
+      return (b.clientWidth || 0) * (b.clientHeight || 0) - (a.clientWidth || 0) * (a.clientHeight || 0);
     })[0];
   };
 
@@ -805,6 +828,9 @@
     document.querySelectorAll("[data-efxlve-pip-ancestor]").forEach((el) => {
       el.removeAttribute("data-efxlve-pip-ancestor");
     });
+    document.querySelectorAll("[data-efxlve-pip-main]").forEach((el) => {
+      el.removeAttribute("data-efxlve-pip-main");
+    });
   };
 
   const findStreamStage = (svc) => {
@@ -823,17 +849,31 @@
       if (direct && direct.querySelector("video")) return direct;
     }
     if (svc === "custom") {
-      const vid = mainMedia();
-      if (!vid || vid.tagName !== "VIDEO" || vid.clientWidth < 180 || vid.clientHeight < 100) {
-        return null;
-      }
-      let best = vid.parentElement;
-      let cur = vid.parentElement;
-      for (let i = 0; i < 4 && cur && cur !== document.body; i += 1) {
-        if (cur.querySelector("button")) {
-          best = cur;
-          if (cur.clientHeight > 0 && cur.clientHeight <= window.innerHeight * 1.1) break;
+      const vid = customMainVideo();
+      if (!vid) {
+        // A site that plays inside a child frame cannot be reached from here;
+        // the frame itself becomes the stage and fills the window.
+        let frame = null;
+        for (const node of document.querySelectorAll("iframe")) {
+          if (!visible(node) || node.clientWidth < 160 || node.clientHeight < 90) continue;
+          if (
+            !frame ||
+            node.clientWidth * node.clientHeight > frame.clientWidth * frame.clientHeight
+          ) {
+            frame = node;
+          }
         }
+        return frame;
+      }
+      // A streaming watch page can keep its <video> in a compact box while the
+      // player chrome fills the page. Climb to the outermost wrapper that still
+      // fits the window so the player is framed, not a corner preview.
+      const limit = window.innerHeight * 1.1;
+      let best = vid.parentElement || vid;
+      let cur = vid.parentElement;
+      for (let i = 0; i < 10 && cur && cur !== document.body; i += 1) {
+        if (cur.clientHeight > limit) break;
+        best = cur;
         cur = cur.parentElement;
       }
       return best;
@@ -857,6 +897,17 @@
     return best;
   };
 
+  /** Marks every ancestor that could trap or clip a fixed-position player. */
+  const markStageAncestors = (start) => {
+    let parent = start;
+    while (parent && parent !== document.body && parent !== document.documentElement) {
+      if (parent.getAttribute("data-efxlve-pip-ancestor") !== "1") {
+        parent.setAttribute("data-efxlve-pip-ancestor", "1");
+      }
+      parent = parent.parentElement;
+    }
+  };
+
   const markPipStage = () => {
     const svc = detectService();
     if (document.documentElement) {
@@ -874,12 +925,18 @@
     }
     // Neutralize any ancestor transform/contain/overflow that would trap
     // `position: fixed` on the player stage.
-    let parent = stage.parentElement;
-    while (parent && parent !== document.body && parent !== document.documentElement) {
-      if (parent.getAttribute("data-efxlve-pip-ancestor") !== "1") {
-        parent.setAttribute("data-efxlve-pip-ancestor", "1");
+    markStageAncestors(stage.parentElement);
+    if (svc === "custom") {
+      const vid = customMainVideo();
+      if (vid && vid.getAttribute("data-efxlve-pip-main") !== "1") {
+        document
+          .querySelectorAll("[data-efxlve-pip-main]")
+          .forEach((node) => node.removeAttribute("data-efxlve-pip-main"));
+        vid.setAttribute("data-efxlve-pip-main", "1");
       }
-      parent = parent.parentElement;
+      // The video itself must not be trapped by a transformed or clipped box
+      // between it and the stage.
+      if (vid) markStageAncestors(vid.parentElement);
     }
     document.documentElement?.setAttribute("data-efxlve-pip-has-stage", "1");
   };
@@ -1167,6 +1224,32 @@
       max-width: none !important;
       max-height: none !important;
       object-fit: contain !important;
+    }
+    /* A streaming watch page (Disney+, Netflix, Prime Video…) lays its own
+       player out for the tiny window: the video can end up in a corner box
+       with the chrome spread around it. Pin the playing video to the frame so
+       PiP always shows the picture, whatever wrapper the site measured. */
+    html[data-efxlve-pip-service="custom"][data-efxlve-pip-has-stage="1"] [data-efxlve-pip-stage="1"] {
+      overflow: visible !important;
+      transform: none !important;
+    }
+    html[data-efxlve-pip-service="custom"] video[data-efxlve-pip-main="1"] {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      object-fit: contain !important;
+      background: #000 !important;
+      transform: none !important;
+      zoom: 1 !important;
     }
   `;
 
