@@ -2339,7 +2339,7 @@ function renderAbout(): string {
       link(DISCORD_INVITE_URL, storeLogo("discord", 14, "about-link-logo"), t("settings.aboutDiscord"), "discord.gg/3TY8hNTx5M"),
       t("settings.aboutLinksTitle"),
     )}
-    <div class="settings-about-legal" data-search="about legal disclaimer privacy drm licenses exophase steam epic gog amazon igdb">
+    <div class="settings-about-legal" data-search="about legal disclaimer trademark copyright dmca takedown privacy drm licenses gpl mit apps webview streaming netflix disney prime hbo crunchyroll apple plex spotify tidal deezer soundcloud youtube twitch kick geforce xbox discord whatsapp telegram reddit nexus steamdb hltb pcgamingwiki itch butler legendary gogdl nile comet librespot ludusavi rclone xtool dlss fsr xess exophase retroachievements powerpyx steam epic gog amazon igdb">
       <h3 class="section-title">${icon("shield-check", 14)} ${t("settings.aboutDisclaimerTitle")}</h3>
       <div class="about-legal-grid">
         <div class="card about-legal-card">
@@ -2352,10 +2352,19 @@ function renderAbout(): string {
         </div>
         <div class="card about-legal-card">
           <div class="about-legal-card-head">
+            <span class="about-legal-card-icon">${icon("monitor", 14)}</span>
+            <h4 class="about-legal-card-title">${t("settings.aboutWebAppsTitle")}</h4>
+          </div>
+          <p class="about-legal-card-text">${t("settings.aboutWebAppsNotice")}</p>
+          <p class="about-legal-card-text">${t("settings.aboutCustomWebAppsNotice")}</p>
+        </div>
+        <div class="card about-legal-card">
+          <div class="about-legal-card-head">
             <span class="about-legal-card-icon">${icon("lock", 14)}</span>
             <h4 class="about-legal-card-title">${t("settings.aboutDrmTitle")}</h4>
           </div>
           <p class="about-legal-card-text">${t("settings.aboutDrmNotice")}</p>
+          <p class="about-legal-card-text">${t("settings.aboutBinariesNotice")}</p>
         </div>
         <div class="card about-legal-card">
           <div class="about-legal-card-head">
@@ -2381,6 +2390,7 @@ function renderAbout(): string {
           <p class="about-legal-card-text">${t("settings.aboutThirdParty")}</p>
           <p class="about-legal-card-text">${t("settings.aboutThemes")}</p>
           <p class="about-legal-card-text">${t("settings.aboutOpenSource")}</p>
+          <p class="about-legal-card-text">${t("settings.aboutTakedownNotice")}</p>
         </div>
       </div>
     </div>`;
