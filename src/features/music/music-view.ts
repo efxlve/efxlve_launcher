@@ -201,12 +201,12 @@ function paintHeaderActions(): void {
   const unloadBtn = `<button type="button" class="btn ghost small icon-only" data-music="player-unload" title="${esc(t("apps.unloadTab"))}" aria-label="${esc(t("apps.unloadTab"))}">${icon("x", 14)}</button>`;
   if (source !== "spotify") {
     const pipBtn = isPipCapableApp(source)
-      ? `<button type="button" class="btn ghost small" data-music="player-pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>`
+      ? `<button type="button" class="btn ghost small" data-music="player-pip" title="${esc(t("webapp.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("webapp.pip"))}</span></button>`
       : "";
     host.innerHTML =
-      `<button type="button" class="btn ghost small icon-only" data-music="player-back" title="${esc(t("music.back"))}" aria-label="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>` +
       pipBtn +
       browserBtn +
+      `<button type="button" class="btn ghost small icon-only" data-music="player-back" title="${esc(t("music.back"))}" aria-label="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>` +
       reloadBtn +
       unloadBtn;
     host.classList.add("has-actions");

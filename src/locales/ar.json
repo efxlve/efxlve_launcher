@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "البث",
   "webapp.reload": "إعادة تحميل",
   "webapp.openBrowser": "فتح في المتصفح",
+  "webapp.pip": "صورة داخل صورة",
   "webapp.desktopOnly": "يعمل هذا التطبيق في مشغل سطح المكتب.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

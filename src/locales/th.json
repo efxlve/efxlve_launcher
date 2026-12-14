@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "สตรีมมิ่ง",
   "webapp.reload": "โหลดใหม่",
   "webapp.openBrowser": "เปิดในเบราว์เซอร์",
+  "webapp.pip": "ภาพซ้อนภาพ",
   "webapp.desktopOnly": "แอปนี้ทำงานในตัวเรียกโปรแกรมบนเดสก์ท็อป",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "Streaming",
   "webapp.reload": "Odśwież",
   "webapp.openBrowser": "Otwórz w przeglądarce",
+  "webapp.pip": "Obraz w obrazie",
   "webapp.desktopOnly": "Ta aplikacja działa w launcherze na komputerze.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

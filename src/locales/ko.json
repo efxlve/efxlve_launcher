@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "스트리밍",
   "webapp.reload": "새로고침",
   "webapp.openBrowser": "브라우저에서 열기",
+  "webapp.pip": "화면 속 화면",
   "webapp.desktopOnly": "이 앱은 데스크톱 런처에서 실행됩니다.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

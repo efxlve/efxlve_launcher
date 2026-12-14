@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "स्ट्रीमिंग",
   "webapp.reload": "फिर लोड करें",
   "webapp.openBrowser": "ब्राउज़र में खोलें",
+  "webapp.pip": "पिक्चर-इन-पिक्चर",
   "webapp.desktopOnly": "यह ऐप डेस्कटॉप लॉन्चर में चलता है।",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

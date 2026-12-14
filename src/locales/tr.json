@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "Yayın",
   "webapp.reload": "Yenile",
   "webapp.openBrowser": "Tarayıcıda aç",
+  "webapp.pip": "Resim içinde resim",
   "webapp.desktopOnly": "Bu uygulama masaüstü başlatıcıda çalışır.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

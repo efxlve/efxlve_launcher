@@ -3,9 +3,10 @@
  *
  * Each app is a normal page inside a native child webview. The site owns its
  * player and its own navigation; the launcher only places the page, parks it
- * off-screen when it leaves the view, and offers Back / Reload / Open in
- * browser in the header. A page that is still making sound stays awake, so
- * music and streams keep playing while the launcher is elsewhere.
+ * off-screen when it leaves the view, and offers Picture in Picture / Open in
+ * browser / Back / Reload / Close in the header. A page that is still making
+ * sound stays awake, so music and streams keep playing while the launcher is
+ * elsewhere.
  */
 
 import { invoke } from "@tauri-apps/api/core";
@@ -212,12 +213,12 @@ function paintHeaderActions(): void {
   const host = document.getElementById("page-header-actions");
   if (!host || !activeApp) return;
   const pipBtn = isPipCapableApp(activeApp)
-    ? `<button type="button" class="btn ghost small" data-webapp="pip" title="${esc(t("music.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("music.pip"))}</span></button>`
+    ? `<button type="button" class="btn ghost small" data-webapp="pip" title="${esc(t("webapp.pip"))}">${icon("monitor", 14)} <span class="webapp-action-label">${esc(t("webapp.pip"))}</span></button>`
     : "";
   host.innerHTML = `
-    <button type="button" class="btn ghost small icon-only" data-webapp="back" title="${esc(t("music.back"))}" aria-label="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>
     ${pipBtn}
     <button type="button" class="btn ghost small" data-webapp="browser" title="${esc(t("webapp.openBrowser"))}">${icon("external", 14)} <span class="webapp-action-label">${esc(t("webapp.openBrowser"))}</span></button>
+    <button type="button" class="btn ghost small icon-only" data-webapp="back" title="${esc(t("music.back"))}" aria-label="${esc(t("music.back"))}">${icon("arrow-left", 14)}</button>
     <button type="button" class="btn ghost small icon-only" data-webapp="reload" title="${esc(t("webapp.reload"))}" aria-label="${esc(t("webapp.reload"))}">${icon("refresh", 14)}</button>
     <button type="button" class="btn ghost small icon-only" data-webapp="unload" title="${esc(t("apps.unloadTab"))}" aria-label="${esc(t("apps.unloadTab"))}">${icon("x", 14)}</button>`;
   host.classList.add("has-actions");

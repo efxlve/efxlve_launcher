@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "配信",
   "webapp.reload": "再読み込み",
   "webapp.openBrowser": "ブラウザで開く",
+  "webapp.pip": "ピクチャーインピクチャー",
   "webapp.desktopOnly": "このアプリはデスクトップランチャーで動作します。",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

@@ -1,6 +1,7 @@
 /* ==========================================================================
    Embedded web apps (Apple Music, Twitch, Kick): the site fills the content
-   area while the launcher header keeps Back / Reload / Open in browser.
+   area while the launcher header keeps the app actions: Picture in Picture,
+   open in browser, back, reload and close.
    ========================================================================== */
 
 body.web-app-page #view {

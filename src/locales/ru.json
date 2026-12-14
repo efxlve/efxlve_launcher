@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "Стриминг",
   "webapp.reload": "Обновить",
   "webapp.openBrowser": "Открыть в браузере",
+  "webapp.pip": "Картинка в картинке",
   "webapp.desktopOnly": "Это приложение работает в настольном лаунчере.",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",

@@ -4899,6 +4899,7 @@
   "apps.groupStreaming": "直播",
   "webapp.reload": "重新加载",
   "webapp.openBrowser": "在浏览器中打开",
+  "webapp.pip": "画中画",
   "webapp.desktopOnly": "此应用在桌面启动器中运行。",
   "task.job.apple_music_app": "Apple Music (WebView2)",
   "task.job.twitch_app": "Twitch (WebView2)",
