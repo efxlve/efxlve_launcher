@@ -38,6 +38,23 @@
     return "PiP";
   };
 
+  // A streaming service watch page is a movie or an episode, not a live
+  // stream: its media element can report an infinite duration while the MSE
+  // pipeline boots, which used to flip the card to "Live".
+  const SVOD_HOSTS = [
+    "netflix.com",
+    "primevideo.com",
+    "disneyplus.com",
+    "hbomax.com",
+    "max.com",
+    "crunchyroll.com",
+    "tv.apple.com",
+  ];
+  const isSvodSite = () => {
+    const host = location.hostname.toLowerCase().replace(/^www\./, "");
+    return SVOD_HOSTS.some((domain) => host === domain || host.endsWith("." + domain));
+  };
+
   let leaving = false;
   let lastFragment = "";
   let clickThrough = false;
@@ -85,6 +102,25 @@
     } catch {
       return "";
     }
+  };
+
+  /**
+   * A media element's length in seconds. An MSE player can leave `duration`
+   * at Infinity for a VOD too; its seekable range still knows the real length,
+   * so the card gets a timeline instead of "Live" and 0:00.
+   */
+  const mediaDuration = (el) => {
+    if (!el) return 0;
+    if (Number.isFinite(el.duration) && el.duration > 0) return el.duration;
+    try {
+      const ranges = el.seekable;
+      if (ranges && ranges.length) {
+        const start = ranges.start(0);
+        const end = ranges.end(ranges.length - 1);
+        if (Number.isFinite(start) && Number.isFinite(end) && end > start) return end - start;
+      }
+    } catch {}
+    return 0;
   };
 
   const deepQueryAll = (selector, root = document, depth = 0) => {
@@ -334,6 +370,7 @@
 
   const detectLive = (svc, el) => {
     if (svc === "applemusic" || svc === "ytmusic") return false;
+    if (isSvodSite()) return false;
     if (svc === "youtube") {
       const player = document.getElementById("movie_player");
       try {
@@ -414,10 +451,7 @@
       playing = Boolean(!el.paused && !el.ended && el.readyState > 1);
       positionMs = Number.isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
       isLive = detectLive(svc, el);
-      durationMs =
-        !isLive && Number.isFinite(el.duration) && el.duration > 0
-          ? Math.round(el.duration * 1000)
-          : 0;
+      durationMs = !isLive ? Math.round(mediaDuration(el) * 1000) : 0;
       muted = Boolean(el.muted);
       volumePercent = Math.round((muted ? 0 : el.volume) * 100);
       rate = Number.isFinite(el.playbackRate) && el.playbackRate > 0 ? el.playbackRate : 1;
@@ -624,8 +658,9 @@
       return;
     }
     const el = mainMedia();
-    if (el && Number.isFinite(el.duration) && el.duration > 0) {
-      el.currentTime = clamped * el.duration;
+    const length = mediaDuration(el);
+    if (el && length > 0) {
+      el.currentTime = clamped * length;
     }
   };
 
@@ -750,10 +785,8 @@
       case "seekby":
         if (el && Number.isFinite(num)) {
           const next = el.currentTime + num;
-          el.currentTime =
-            Number.isFinite(el.duration) && el.duration > 0
-              ? Math.max(0, Math.min(el.duration, next))
-              : Math.max(0, next);
+          const length = mediaDuration(el);
+          el.currentTime = length > 0 ? Math.max(0, Math.min(length, next)) : Math.max(0, next);
         }
         break;
       case "skipintro": {

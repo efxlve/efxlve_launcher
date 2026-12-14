@@ -274,6 +274,10 @@
         const value = text(part && part.text);
         if (value && !parts.includes(value)) parts.push(value);
       }
+      // The first row carries the labels a player can act on ("Private",
+      // "Playlist", channel, views, date). Later rows only repeat the card's
+      // call to action, e.g. "View full playlist", so stop there.
+      if (parts.length) break;
     }
     return parts.slice(0, 3).join(" · ");
   };
