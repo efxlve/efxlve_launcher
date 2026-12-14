@@ -677,13 +677,17 @@ async fn fetch_entitlements(
     serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
+/// The catalog answers at most 50 spaces per call, so an account is read in
+/// chunks. The flag is false when a chunk did not answer: the caller then holds
+/// a subset, not the account's whole list, and must not treat it as one.
 async fn fetch_catalog(
     client: &reqwest::Client,
     session: &Session,
     space_ids: &[String],
     log: &mut Vec<serde_json::Value>,
-) -> Vec<ubisoft::OwnedGame> {
+) -> (Vec<ubisoft::OwnedGame>, bool) {
     let mut games = Vec::new();
+    let mut complete = true;
     for chunk in space_ids.chunks(CATALOG_BATCH) {
         let response = client
             .get(CATALOG_URL)
@@ -691,40 +695,49 @@ async fn fetch_catalog(
             .headers(headers(session, UBI_APP_ID, UBI_GENOME_ID, &[("Ubi-RequestedPlatformType", "uplay")]))
             .send()
             .await;
-        let Ok(response) = response else { continue };
+        let Ok(response) = response else {
+            complete = false;
+            continue;
+        };
         let status = response.status();
-        let Ok(text) = response.text().await else { continue };
+        let Ok(text) = response.text().await else {
+            complete = false;
+            continue;
+        };
         log_step(log, "catalog", status.as_u16(), &text);
         if !status.is_success() {
+            complete = false;
             continue;
         }
         let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+            complete = false;
             continue;
         };
         games.extend(catalog_games(&value));
     }
-    games
+    (games, complete)
 }
 
 /// The entitlement API plus its catalog lookup, the fork's owned-games path.
+/// The flag reports whether every catalog chunk answered.
 async fn collect_entitlements(
     client: &reqwest::Client,
     session: &Session,
     log: &mut Vec<serde_json::Value>,
-) -> Result<Vec<ubisoft::OwnedGame>, String> {
+) -> Result<(Vec<ubisoft::OwnedGame>, bool), String> {
     let entitlements = fetch_entitlements(client, session, log).await?;
     let products = entitlement_products(&entitlements);
     if products.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), true));
     }
     let space_ids: Vec<String> = products.iter().map(|(space, _)| space.clone()).collect();
-    let mut games = fetch_catalog(client, session, &space_ids, log).await;
+    let (mut games, complete) = fetch_catalog(client, session, &space_ids, log).await;
     for game in &mut games {
         if let Some((_, product_id)) = products.iter().find(|(space, _)| space == &game.id) {
             game.product_id = *product_id;
         }
     }
-    Ok(games)
+    Ok((games, complete))
 }
 
 /// `AllGames` GraphQL, the FriendsOfGalaxy plugin's owned-games path.
@@ -781,6 +794,47 @@ fn merge_graphql(
     }
 }
 
+/// Fresh account rows plus what the cache already knows.
+///
+/// A fresh row keeps the art and blurb it arrived with and takes the cached
+/// copy for whatever it left empty. When the answer is a subset of the account
+/// (a catalog chunk failed, or the entitlement call fell back to GraphQL), the
+/// rows it does not mention stay cached: a dropped connection must never erase
+/// a game or its cover. Only a complete answer may drop a row the account no
+/// longer has.
+fn merge_cached(
+    mut fresh: Vec<ubisoft::OwnedGame>,
+    cached: &[ubisoft::OwnedGame],
+    authoritative: bool,
+) -> Vec<ubisoft::OwnedGame> {
+    for game in &mut fresh {
+        let Some(old) = cached.iter().find(|row| row.id == game.id) else {
+            continue;
+        };
+        if game.cover.is_empty() {
+            game.cover = old.cover.clone();
+        }
+        if game.hero.is_empty() {
+            game.hero = old.hero.clone();
+        }
+        if game.description.is_empty() {
+            game.description = old.description.clone();
+        }
+        if game.product_id == 0 {
+            game.product_id = old.product_id;
+        }
+    }
+    if !authoritative {
+        for old in cached {
+            if fresh.iter().any(|row| row.id == old.id) {
+                continue;
+            }
+            fresh.push(old.clone());
+        }
+    }
+    fresh
+}
+
 /// Owned games from the account API, ready for the local cache.
 ///
 /// Used right after the overlay sign-in; on success the refreshable session is
@@ -803,8 +857,12 @@ pub(crate) async fn import_owned(session: &Session) -> Result<usize, String> {
     match result {
         Ok((count, live)) => {
             // The account catalog now provides the art; stale Steam-search
-            // covers for this store must not survive.
-            super::covers::clear_store("ubisoft");
+            // covers for this store must not survive. An import that carries no
+            // box art at all (the GraphQL fallback) keeps them instead: they
+            // are the only covers those rows have.
+            if ubisoft::load_owned().iter().any(|game| !game.cover.is_empty()) {
+                super::covers::clear_store("ubisoft");
+            }
             ubi_vault::save(&live);
             Ok(count)
         }
@@ -970,7 +1028,11 @@ pub(crate) async fn sync_owned() -> UbiSync {
             let after = signature(ubisoft::load_owned());
             if count > 0 && after != before {
                 // The owned set changed: drop stale art so it is re-resolved.
-                super::covers::clear_store("ubisoft");
+                // Keep the Steam covers when the import brought no catalog art;
+                // they are the only covers those rows have.
+                if ubisoft::load_owned().iter().any(|game| !game.cover.is_empty()) {
+                    super::covers::clear_store("ubisoft");
+                }
                 UbiSync::Updated(count)
             } else {
                 UbiSync::Unchanged(count)
@@ -1020,9 +1082,10 @@ async fn import_inner(
     let mut first_error = None;
     // A successful entitlement call is the PC licence list. The GraphQL list
     // also carries store claims the client cannot install, so it is only used
-    // as the ownership source when the entitlement call itself failed.
-    let (mut games, entitlements_ok) = match collect_entitlements(&client, &live, log).await {
-        Ok(games) => (games, true),
+    // as the ownership source when the entitlement call itself failed. The
+    // third value says whether every catalog chunk answered.
+    let (mut games, entitlements_ok, catalog_complete) = match collect_entitlements(&client, &live, log).await {
+        Ok((games, complete)) => (games, true, complete),
         Err(err) => {
             let auth_err = is_auth_error(&err);
             first_error = Some(err);
@@ -1032,21 +1095,21 @@ async fn import_inner(
             // Network/DNS/5xx errors stay intact instead of being reported as
             // session conflicts.
             if !auth_err {
-                (Vec::new(), false)
+                (Vec::new(), false, false)
             } else if crate::companion::client_installed("ubisoft") {
                 first_error = Some("@t:accounts.ubiSessionConflict".to_string());
-                (Vec::new(), false)
+                (Vec::new(), false, false)
             } else if let Some(next) = post_session(&client, &live).await {
                 live = next;
                 match collect_entitlements(&client, &live, log).await {
-                    Ok(games) => (games, true),
+                    Ok((games, complete)) => (games, true, complete),
                     Err(err) => {
                         first_error = Some(err);
-                        (Vec::new(), false)
+                        (Vec::new(), false, false)
                     }
                 }
             } else {
-                (Vec::new(), false)
+                (Vec::new(), false, false)
             }
         }
     };
@@ -1069,6 +1132,12 @@ async fn import_inner(
         }
         return Ok((0, live));
     }
+    // Only a complete entitlement answer is the whole account. A failed chunk
+    // or the GraphQL fallback is a subset, and saving it as-is dropped the rows
+    // it did not cover: after a dropped connection those games kept their local
+    // client row but lost the catalog art for good.
+    let authoritative = entitlements_ok && catalog_complete;
+    let games = merge_cached(games, &ubisoft::load_owned(), authoritative);
     ubisoft::save_owned(&games);
     Ok((games.len(), live))
 }
@@ -1613,6 +1682,47 @@ mod tests {
         );
         assert_eq!(fallback.len(), 1);
         assert_eq!(fallback[0].id, "space-fenyx");
+    }
+
+    #[test]
+    fn a_partial_catalog_answer_keeps_cached_rows_and_their_art() {
+        let mut watch_dogs = owned("space-wd", "Watch Dogs", 274);
+        watch_dogs.cover = "https://cdn/wd.jpg".into();
+        watch_dogs.hero = "https://cdn/wd-wide.jpg".into();
+        let mut far_cry = owned("space-fc", "Far Cry 5", 0);
+        far_cry.cover = "https://cdn/fc5.jpg".into();
+        let cached = vec![watch_dogs, far_cry];
+
+        // The chunk that covered Far Cry 5 failed: the fresh list only has Watch
+        // Dogs, and it arrived without art.
+        let fresh = vec![owned("space-wd", "Watch Dogs", 0)];
+        let merged = merge_cached(fresh, &cached, false);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].cover, "https://cdn/wd.jpg");
+        assert_eq!(merged[0].hero, "https://cdn/wd-wide.jpg");
+        assert_eq!(merged[0].product_id, 274);
+        assert_eq!(merged[1].id, "space-fc");
+        assert_eq!(merged[1].cover, "https://cdn/fc5.jpg");
+    }
+
+    #[test]
+    fn a_complete_answer_drops_a_row_the_account_no_longer_has() {
+        let cached = vec![owned("space-old", "Refunded Game", 0)];
+        let merged = merge_cached(vec![owned("space-new", "New Game", 0)], &cached, true);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].id, "space-new");
+    }
+
+    #[test]
+    fn fresh_catalog_art_wins_over_the_cached_copy() {
+        let mut old = owned("space-wd", "Watch Dogs", 0);
+        old.cover = "https://cdn/old.jpg".into();
+        old.hero = "https://cdn/old-wide.jpg".into();
+        let mut fresh = owned("space-wd", "Watch Dogs", 0);
+        fresh.cover = "https://cdn/new.jpg".into();
+        let merged = merge_cached(vec![fresh], &[old], true);
+        assert_eq!(merged[0].cover, "https://cdn/new.jpg");
+        assert_eq!(merged[0].hero, "https://cdn/old-wide.jpg");
     }
 
     #[test]

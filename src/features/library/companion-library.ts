@@ -84,6 +84,12 @@ function bindCompanionLogin(): void {
   void listen("companion-store-changed", () => {
     void loadCompanionLibrary();
   });
+  // A boot pass that ran while Windows reported no connection leaves covers
+  // unresolved. Misses are per pass, so a retry is all it takes once the
+  // network is back.
+  window.addEventListener("online", () => {
+    void fillCompanionCovers();
+  });
 }
 
 /**
@@ -466,13 +472,29 @@ async function fillCompanionPlaytime(): Promise<void> {
   }
 }
 
-/** Art the resolver could not match this session (Steam has no such title). */
-const coverMisses = new Set<string>();
+/**
+ * One cover pass at a time: a store change and the online retry can fire
+ * together, and two passes would resolve the same games twice.
+ */
+let coverFillBusy = false;
 
 async function fillCompanionCovers(): Promise<void> {
+  if (coverFillBusy) return;
+  coverFillBusy = true;
+  try {
+    await resolveMissingCovers();
+  } finally {
+    coverFillBusy = false;
+  }
+}
+
+async function resolveMissingCovers(): Promise<void> {
   // Resolve art and the studio when either is missing: a missing wide hero
   // would leave the game page stretching the portrait cover. The resolver
   // answers up to 48 queries per call, so drain the list in bounded rounds.
+  // The misses stay local to this pass: a boot while the network is down must
+  // not keep a game unresolved for the rest of the session.
+  const coverMisses = new Set<string>();
   for (let round = 0; round < 6; round++) {
     const missing = S.companionSummaries.filter((g) => (!g.coverUrl || !g.heroUrl || !g.developer) && !coverMisses.has(g.key));
     if (missing.length === 0) return;
