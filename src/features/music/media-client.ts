@@ -328,6 +328,9 @@ export const syncPipLabels = () =>
       autoFollow: t("overlay.pipAutoFollow"),
       close: t("common.close"),
       browse: t("pip.browseAppleMusic"),
+      previous: t("music.previous"),
+      playPause: t("music.playPause"),
+      next: t("music.next"),
     },
   }).catch(() => undefined);
 

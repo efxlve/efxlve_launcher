@@ -60,6 +60,9 @@ static PIP_LABELS: Mutex<PipLabels> = Mutex::new(PipLabels {
     auto_follow: None,
     close: None,
     browse: None,
+    previous: None,
+    play_pause: None,
+    next: None,
 });
 
 #[derive(Clone, Default)]
@@ -70,6 +73,9 @@ struct PipLabels {
     auto_follow: Option<String>,
     close: Option<String>,
     browse: Option<String>,
+    previous: Option<String>,
+    play_pause: Option<String>,
+    next: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -81,6 +87,9 @@ pub struct PipLabelsInput {
     pub auto_follow: Option<String>,
     pub close: Option<String>,
     pub browse: Option<String>,
+    pub previous: Option<String>,
+    pub play_pause: Option<String>,
+    pub next: Option<String>,
 }
 
 pub(crate) fn apply_loaded_prefs(clean: PipPrefs) {
@@ -283,6 +292,9 @@ pub fn youtube_pip_set_labels(app: AppHandle, labels: PipLabelsInput) {
         slot.auto_follow = labels.auto_follow.filter(|s| !s.trim().is_empty());
         slot.close = labels.close.filter(|s| !s.trim().is_empty());
         slot.browse = labels.browse.filter(|s| !s.trim().is_empty());
+        slot.previous = labels.previous.filter(|s| !s.trim().is_empty());
+        slot.play_pause = labels.play_pause.filter(|s| !s.trim().is_empty());
+        slot.next = labels.next.filter(|s| !s.trim().is_empty());
     }
     if IS_OPEN.load(Ordering::Relaxed) {
         sync_bar_badges(&app);
@@ -537,6 +549,9 @@ pub(crate) fn sync_bar_badges(app: &AppHandle) {
             "autoFollow": labels.auto_follow,
             "close": labels.close,
             "browse": labels.browse,
+            "previous": labels.previous,
+            "playPause": labels.play_pause,
+            "next": labels.next,
         },
     })
     .to_string();

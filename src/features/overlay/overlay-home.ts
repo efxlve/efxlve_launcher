@@ -112,7 +112,7 @@ export function renderHome(): void {
       <div class="ov-card ov-span-12 ov-hero-card">
         <div class="ov-hero-banner">
           <div class="ov-hero-info">
-            <div class="ov-hero-game">${esc(D().context().title || D().context().appName || "Game")}</div>
+            <div class="ov-hero-game">${esc(D().context().title || D().context().appName || t("common.game"))}</div>
             <div class="ov-hero-status">
               <span class="ov-badge-pill">${esc(D().storeLabel(store))}</span>
               <span>·</span>

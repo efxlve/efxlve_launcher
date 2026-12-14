@@ -1339,7 +1339,7 @@ export async function initApp(hooks: {
       (event) => {
         if (ssSoundOn()) playScreenshotShutterSound();
         const sum = summaryOf(event.payload.id);
-        const title = sum?.title || event.payload.title || "Oyun";
+        const title = sum?.title || event.payload.title || t("common.game");
         if (ssNotifyOn()) toast(t("ss.capturingTitle", { title }), "ok");
       }
     );

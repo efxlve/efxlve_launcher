@@ -1326,7 +1326,7 @@ export function renderDrawerManage(s: EpicSummary): string {
   const moveBtn = !IS_WINDOWS
     ? ""
     : blockedMove
-      ? `<button class="btn ghost small disabled-hint" data-act="blocked-move-tp" data-id="${id}" data-partner="${esc(partner?.name || "Third-Party")}" title="${esc(t("manage.moveThirdPartyTip", { name: partner?.name || "Third-Party" }))}">${icon("hard-drive", 13)} ${t("manage.move")}</button>`
+      ? `<button class="btn ghost small disabled-hint" data-act="blocked-move-tp" data-id="${id}" data-partner="${esc(partner?.name || t("manage.thirdPartyFallback"))}" title="${esc(t("manage.moveThirdPartyTip", { name: partner?.name || t("manage.thirdPartyFallback") }))}">${icon("hard-drive", 13)} ${t("manage.move")}</button>`
       : `<button class="btn ghost small" data-act="open-move-game-modal" data-id="${id}" title="${t("manage.moveTitle")}">${icon("hard-drive", 13)} ${t("manage.move")}</button>`;
 
   return `

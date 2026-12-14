@@ -71,6 +71,9 @@
     autoFollow: "Auto-follow new videos/streams",
     close: "Close",
     browse: "Browse Apple Music",
+    previous: "Previous",
+    playPause: "Play / Pause",
+    next: "Next",
   };
 
   window.addEventListener(
@@ -545,15 +548,15 @@
 
     const controls = document.createElement("div");
     controls.className = "efxlve-am-controls";
-    const prevBtn = makeButton("am-prev", "Previous", [
+    const prevBtn = makeButton("am-prev", labels.previous, [
       ["polygon", { points: "19 20 9 12 19 4 19 20", fill: "currentColor", stroke: "none" }],
       ["line", { x1: "5", y1: "19", x2: "5", y2: "5" }],
     ]);
-    const playBtn = makeButton("am-toggle", "Play / Pause", [
+    const playBtn = makeButton("am-toggle", labels.playPause, [
       ["polygon", { points: "6 4 20 12 6 20 6 4", fill: "currentColor", stroke: "none" }],
     ]);
     playBtn.className = "efxlve-am-play";
-    const nextBtn = makeButton("am-next", "Next", [
+    const nextBtn = makeButton("am-next", labels.next, [
       ["polygon", { points: "5 4 15 12 5 20 5 4", fill: "currentColor", stroke: "none" }],
       ["line", { x1: "19", y1: "5", x2: "19", y2: "19" }],
     ]);
@@ -1619,6 +1622,21 @@
       closeBtn.title = labels.close;
       closeBtn.setAttribute("aria-label", labels.close);
     }
+    const amPrev = document.querySelector('#efxlve-am-card [data-pip="am-prev"]');
+    const amPlay = document.querySelector('#efxlve-am-card [data-pip="am-toggle"]');
+    const amNext = document.querySelector('#efxlve-am-card [data-pip="am-next"]');
+    if (amPrev) {
+      amPrev.title = labels.previous;
+      amPrev.setAttribute("aria-label", labels.previous);
+    }
+    if (amPlay) {
+      amPlay.title = labels.playPause;
+      amPlay.setAttribute("aria-label", labels.playPause);
+    }
+    if (amNext) {
+      amNext.title = labels.next;
+      amNext.setAttribute("aria-label", labels.next);
+    }
     if (!hint) return;
     if (opacityPercent < 100) {
       hint.hidden = false;
@@ -1639,6 +1657,9 @@
       if (typeof cfg.labels.autoFollow === "string" && cfg.labels.autoFollow) labels.autoFollow = cfg.labels.autoFollow;
       if (typeof cfg.labels.close === "string" && cfg.labels.close) labels.close = cfg.labels.close;
       if (typeof cfg.labels.browse === "string" && cfg.labels.browse) labels.browse = cfg.labels.browse;
+      if (typeof cfg.labels.previous === "string" && cfg.labels.previous) labels.previous = cfg.labels.previous;
+      if (typeof cfg.labels.playPause === "string" && cfg.labels.playPause) labels.playPause = cfg.labels.playPause;
+      if (typeof cfg.labels.next === "string" && cfg.labels.next) labels.next = cfg.labels.next;
     }
     paintStatusBadges();
   };

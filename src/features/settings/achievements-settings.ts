@@ -259,11 +259,11 @@ export function runStagePreviewChoreography(mode: "entry" | "exit" | "cycle" = "
 
 /** The five stage cards: the same counts the test notification sends. */
 const PREVIEW_TIERS = [
-  { title: "First Steps", unlocked: 11, total: 34, percent: 64.2 },
-  { title: "Keen Observer", unlocked: 19, total: 34, percent: 21.8 },
-  { title: "Master of Time", unlocked: 25, total: 34, percent: 8.4 },
-  { title: "Perfect Sync", unlocked: 31, total: 34, percent: 1.8 },
-  { title: "Platinum Hunter", unlocked: 34, total: 34, percent: 100 },
+  { titleKey: "settings.achPreviewCommon", unlocked: 11, total: 34, percent: 64.2 },
+  { titleKey: "settings.achPreviewUncommon", unlocked: 19, total: 34, percent: 21.8 },
+  { titleKey: "settings.achPreviewRare", unlocked: 25, total: 34, percent: 8.4 },
+  { titleKey: "settings.achPreviewUltraRare", unlocked: 31, total: 34, percent: 1.8 },
+  { titleKey: "settings.achPreviewPlatinum", unlocked: 34, total: 34, percent: 100 },
 ] as const;
 
 function getPreviewTierMeta(tier: number): {
@@ -280,7 +280,7 @@ function getPreviewTierMeta(tier: number): {
   return {
     tagLabel: tag.label,
     tagMeta: tag.meta,
-    title: item.title,
+    title: t(item.titleKey),
     desc: index === 4 ? t("ach.platinumEarnedDesc") : t("settings.achTestDesc"),
     progressPct: Math.round((item.unlocked / item.total) * 100),
     iconName: "trophy",

@@ -701,7 +701,7 @@ export function renderCustomCoverModalContent(appName: string): void {
             </button>
           </div>
           <div class="cover-formats-row">
-            <span class="cover-formats-label">Supported formats:</span>
+            <span class="cover-formats-label">${t("cover.supportedFormats")}</span>
             <span class="cover-format-tag">PNG</span>
             <span class="cover-format-tag">JPG / JPEG</span>
             <span class="cover-format-tag">WEBP</span>
@@ -728,7 +728,7 @@ export function renderCustomCoverModalContent(appName: string): void {
             <span class="cover-format-tag">PNG</span>
             <span class="cover-format-tag">JPG</span>
             <span class="cover-format-tag">WEBP</span>
-            <span class="cover-format-tag">Max 15MB</span>
+            <span class="cover-format-tag">${t("cover.maxFileSize", { size: "15MB" })}</span>
           </div>
         </div>
       </div>

@@ -1272,7 +1272,7 @@ function renderStores(): string {
 }
 
 
-const CASE_STORE_NAMES: Record<GameSource, string> = {
+const CASE_STORE_NAMES: Partial<Record<GameSource, string>> = {
   steam: "Steam",
   epic: "Epic Games",
   gog: "GOG",
@@ -1283,39 +1283,43 @@ const CASE_STORE_NAMES: Record<GameSource, string> = {
   riot: "Riot Games",
   amazon: "Amazon Games",
   itch: "itch.io",
-  custom: "Custom",
 };
 
+function caseStoreName(store: GameSource): string {
+  if (store === "custom") return t("customGames.storeLabel");
+  return CASE_STORE_NAMES[store] || store.toUpperCase();
+}
+
 function renderCasesSection(): string {
-  const styles: { id: CaseCoverStyle; titleKey: string; descKey: string; badge: string }[] = [
-    { id: "retail", titleKey: "settings.caseStyleRetail", descKey: "settings.caseStyleRetailDesc", badge: "DVD / Blu-ray" },
-    { id: "clear", titleKey: "settings.caseStyleClear", descKey: "settings.caseStyleClearDesc", badge: "Frosted PS3 / Switch" },
-    { id: "steelbook", titleKey: "settings.caseStyleSteelbook", descKey: "settings.caseStyleSteelbookDesc", badge: "Metal Collector" },
-    { id: "jewel", titleKey: "settings.caseStyleJewel", descKey: "settings.caseStyleJewelDesc", badge: "PC CD-ROM / PS1" },
-    { id: "holo", titleKey: "settings.caseStyleHolo", descKey: "settings.caseStyleHoloDesc", badge: "Prismatic Foil" },
-    { id: "gold", titleKey: "settings.caseStyleGold", descKey: "settings.caseStyleGoldDesc", badge: "24K Limited" },
-    { id: "retro", titleKey: "settings.caseStyleRetro", descKey: "settings.caseStyleRetroDesc", badge: "90s Big Box" },
-    { id: "neon", titleKey: "settings.caseStyleNeon", descKey: "settings.caseStyleNeonDesc", badge: "Cyber Acrylic" },
-    { id: "acrylic", titleKey: "settings.caseStyleAcrylic", descKey: "settings.caseStyleAcrylicDesc", badge: "Crystal Glass" },
-    { id: "aero", titleKey: "settings.caseStyleAero", descKey: "settings.caseStyleAeroDesc", badge: "Aqua Glass" },
-    { id: "slipcase", titleKey: "settings.caseStyleSlipcase", descKey: "settings.caseStyleSlipcaseDesc", badge: "Kraft Sleeve" },
-    { id: "titanium", titleKey: "settings.caseStyleTitanium", descKey: "settings.caseStyleTitaniumDesc", badge: "Brushed Metal" },
-    { id: "carbon", titleKey: "settings.caseStyleCarbon", descKey: "settings.caseStyleCarbonDesc", badge: "Carbon Fiber" },
-    { id: "leather", titleKey: "settings.caseStyleLeather", descKey: "settings.caseStyleLeatherDesc", badge: "Collector's Leather" },
-    { id: "vhs", titleKey: "settings.caseStyleVhs", descKey: "settings.caseStyleVhsDesc", badge: "VHS / Cassette" },
-    { id: "eco", titleKey: "settings.caseStyleEco", descKey: "settings.caseStyleEcoDesc", badge: "Recycled Paper" },
-    { id: "digipak", titleKey: "settings.caseStyleDigipak", descKey: "settings.caseStyleDigipakDesc", badge: "Digipak Gatefold" },
-    { id: "laserdisc", titleKey: "settings.caseStyleLaserdisc", descKey: "settings.caseStyleLaserdiscDesc", badge: "LaserDisc Sleeve" },
-    { id: "arcade", titleKey: "settings.caseStyleArcade", descKey: "settings.caseStyleArcadeDesc", badge: "Arcade Marquee" },
-    { id: "bubble", titleKey: "settings.caseStyleBubble", descKey: "settings.caseStyleBubbleDesc", badge: "Y2K Jelly" },
-    { id: "cartridge", titleKey: "settings.caseStyleCartridge", descKey: "settings.caseStyleCartridgeDesc", badge: "ROM Cartridge" },
-    { id: "graded", titleKey: "settings.caseStyleGraded", descKey: "settings.caseStyleGradedDesc", badge: "Graded Slab" },
-    { id: "floppy", titleKey: "settings.caseStyleFloppy", descKey: "settings.caseStyleFloppyDesc", badge: "3.5\" Floppy" },
-    { id: "tinbox", titleKey: "settings.caseStyleTinbox", descKey: "settings.caseStyleTinboxDesc", badge: "Embossed Tin" },
-    { id: "foilpack", titleKey: "settings.caseStyleFoilpack", descKey: "settings.caseStyleFoilpackDesc", badge: "Sealed Foil" },
-    { id: "cyberdeck", titleKey: "settings.caseStyleCyberdeck", descKey: "settings.caseStyleCyberdeckDesc", badge: "Armored Case" },
-    { id: "walnut", titleKey: "settings.caseStyleWalnut", descKey: "settings.caseStyleWalnutDesc", badge: "Walnut & Brass" },
-    { id: "phosphor", titleKey: "settings.caseStylePhosphor", descKey: "settings.caseStylePhosphorDesc", badge: "Glow Vinyl" },
+  const styles: { id: CaseCoverStyle; titleKey: string; descKey: string; badgeKey: string }[] = [
+    { id: "retail", titleKey: "settings.caseStyleRetail", descKey: "settings.caseStyleRetailDesc", badgeKey: "settings.caseBadgeRetail" },
+    { id: "clear", titleKey: "settings.caseStyleClear", descKey: "settings.caseStyleClearDesc", badgeKey: "settings.caseBadgeClear" },
+    { id: "steelbook", titleKey: "settings.caseStyleSteelbook", descKey: "settings.caseStyleSteelbookDesc", badgeKey: "settings.caseBadgeSteelbook" },
+    { id: "jewel", titleKey: "settings.caseStyleJewel", descKey: "settings.caseStyleJewelDesc", badgeKey: "settings.caseBadgeJewel" },
+    { id: "holo", titleKey: "settings.caseStyleHolo", descKey: "settings.caseStyleHoloDesc", badgeKey: "settings.caseBadgeHolo" },
+    { id: "gold", titleKey: "settings.caseStyleGold", descKey: "settings.caseStyleGoldDesc", badgeKey: "settings.caseBadgeGold" },
+    { id: "retro", titleKey: "settings.caseStyleRetro", descKey: "settings.caseStyleRetroDesc", badgeKey: "settings.caseBadgeRetro" },
+    { id: "neon", titleKey: "settings.caseStyleNeon", descKey: "settings.caseStyleNeonDesc", badgeKey: "settings.caseBadgeNeon" },
+    { id: "acrylic", titleKey: "settings.caseStyleAcrylic", descKey: "settings.caseStyleAcrylicDesc", badgeKey: "settings.caseBadgeAcrylic" },
+    { id: "aero", titleKey: "settings.caseStyleAero", descKey: "settings.caseStyleAeroDesc", badgeKey: "settings.caseBadgeAero" },
+    { id: "slipcase", titleKey: "settings.caseStyleSlipcase", descKey: "settings.caseStyleSlipcaseDesc", badgeKey: "settings.caseBadgeSlipcase" },
+    { id: "titanium", titleKey: "settings.caseStyleTitanium", descKey: "settings.caseStyleTitaniumDesc", badgeKey: "settings.caseBadgeTitanium" },
+    { id: "carbon", titleKey: "settings.caseStyleCarbon", descKey: "settings.caseStyleCarbonDesc", badgeKey: "settings.caseBadgeCarbon" },
+    { id: "leather", titleKey: "settings.caseStyleLeather", descKey: "settings.caseStyleLeatherDesc", badgeKey: "settings.caseBadgeLeather" },
+    { id: "vhs", titleKey: "settings.caseStyleVhs", descKey: "settings.caseStyleVhsDesc", badgeKey: "settings.caseBadgeVhs" },
+    { id: "eco", titleKey: "settings.caseStyleEco", descKey: "settings.caseStyleEcoDesc", badgeKey: "settings.caseBadgeEco" },
+    { id: "digipak", titleKey: "settings.caseStyleDigipak", descKey: "settings.caseStyleDigipakDesc", badgeKey: "settings.caseBadgeDigipak" },
+    { id: "laserdisc", titleKey: "settings.caseStyleLaserdisc", descKey: "settings.caseStyleLaserdiscDesc", badgeKey: "settings.caseBadgeLaserdisc" },
+    { id: "arcade", titleKey: "settings.caseStyleArcade", descKey: "settings.caseStyleArcadeDesc", badgeKey: "settings.caseBadgeArcade" },
+    { id: "bubble", titleKey: "settings.caseStyleBubble", descKey: "settings.caseStyleBubbleDesc", badgeKey: "settings.caseBadgeBubble" },
+    { id: "cartridge", titleKey: "settings.caseStyleCartridge", descKey: "settings.caseStyleCartridgeDesc", badgeKey: "settings.caseBadgeCartridge" },
+    { id: "graded", titleKey: "settings.caseStyleGraded", descKey: "settings.caseStyleGradedDesc", badgeKey: "settings.caseBadgeGraded" },
+    { id: "floppy", titleKey: "settings.caseStyleFloppy", descKey: "settings.caseStyleFloppyDesc", badgeKey: "settings.caseBadgeFloppy" },
+    { id: "tinbox", titleKey: "settings.caseStyleTinbox", descKey: "settings.caseStyleTinboxDesc", badgeKey: "settings.caseBadgeTinbox" },
+    { id: "foilpack", titleKey: "settings.caseStyleFoilpack", descKey: "settings.caseStyleFoilpackDesc", badgeKey: "settings.caseBadgeFoilpack" },
+    { id: "cyberdeck", titleKey: "settings.caseStyleCyberdeck", descKey: "settings.caseStyleCyberdeckDesc", badgeKey: "settings.caseBadgeCyberdeck" },
+    { id: "walnut", titleKey: "settings.caseStyleWalnut", descKey: "settings.caseStyleWalnutDesc", badgeKey: "settings.caseBadgeWalnut" },
+    { id: "phosphor", titleKey: "settings.caseStylePhosphor", descKey: "settings.caseStylePhosphorDesc", badgeKey: "settings.caseBadgePhosphor" },
   ];
 
   const styleCards = styles.map((st) => {
@@ -1323,7 +1327,7 @@ function renderCasesSection(): string {
     return `
       <div class="case-style-card ${isAct ? "active" : ""}" data-act="set-case-cover-style" data-style="${st.id}" role="button" tabindex="0">
         <div class="case-style-card-header">
-          <span class="case-style-badge">${st.badge}</span>
+          <span class="case-style-badge">${t(st.badgeKey)}</span>
           <span class="case-style-radio ${isAct ? "checked" : ""}"></span>
         </div>
         <div class="case-style-title">${t(st.titleKey)}</div>
@@ -1411,7 +1415,7 @@ function renderCasesSection(): string {
     const defaultColor = DEFAULT_STORE_COLORS[store];
     const currentColor = S.caseStoreColors?.[store] || defaultColor;
     const isCustom = Boolean(S.caseStoreColors?.[store]);
-    const storeLabel = CASE_STORE_NAMES[store] || store.toUpperCase();
+    const storeLabel = caseStoreName(store);
     const logo = storeLogo(store, 18, "settings-store-logo case-store-row-logo");
     return `
       <div class="case-store-color-row">
