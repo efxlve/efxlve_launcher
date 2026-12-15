@@ -46,6 +46,7 @@ import {
   persistSteamDirectPaused,
   refreshSteamDirectUpdates,
   setSteamDirectUpdate,
+  stopSteamDirectQrPoll,
   submitSteamDirectCode,
   submitSteamDirectPassword,
 } from "../../steam-direct/steam-direct-actions";
@@ -186,6 +187,10 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       S.steamDirectEnabled = enabled;
       if (S.steamDirectStatus) S.steamDirectStatus.enabled = enabled;
       if (!enabled) {
+        stopSteamDirectQrPoll();
+        S.steamDirectQrSvg = "";
+        S.steamDirectQrUrl = "";
+        S.steamDirectUpdates = {};
         S.steamDirectAuthStep = "idle";
         S.steamDirectAuthUser = "";
         S.steamDirectAuthError = "";

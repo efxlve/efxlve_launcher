@@ -64,6 +64,8 @@ export function restoreSteamDirectPaused(): void {
 }
 
 let qrPollTimer: number | null = null;
+let qrPollDeadline = 0;
+const QR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
 /** Maps the launcher locale to a Steam depot language name. */
 export function steamDepotLanguage(language: string): string {
@@ -93,6 +95,7 @@ export function stopSteamDirectQrPoll(): void {
     window.clearTimeout(qrPollTimer);
     qrPollTimer = null;
   }
+  qrPollDeadline = 0;
   S.steamDirectQrPolling = false;
 }
 
@@ -123,6 +126,7 @@ export async function hydrateSteamDirectStatus(): Promise<void> {
 function startSteamDirectQrPoll(): void {
   stopSteamDirectQrPoll();
   S.steamDirectQrPolling = true;
+  qrPollDeadline = Date.now() + QR_POLL_TIMEOUT_MS;
   const tick = async (): Promise<void> => {
     qrPollTimer = null;
     try {
@@ -142,13 +146,23 @@ function startSteamDirectQrPoll(): void {
         render();
         return;
       }
+      if (status.auth.state !== "pending") {
+        stopSteamDirectQrPoll();
+        render();
+        return;
+      }
       if (previous !== status.auth.state) render();
     } catch {
-      // Network hiccup while polling: keep trying until the deadline below.
+      // Network hiccup while polling: keep trying until the deadline.
     }
-    if (S.steamDirectQrPolling) {
-      qrPollTimer = window.setTimeout(() => void tick(), 2200);
+    if (!S.steamDirectQrPolling) return;
+    if (Date.now() >= qrPollDeadline) {
+      stopSteamDirectQrPoll();
+      toast(localizeMessage("@t:steamDirect.qrFailed"), "err");
+      render();
+      return;
     }
+    qrPollTimer = window.setTimeout(() => void tick(), 2200);
   };
   qrPollTimer = window.setTimeout(() => void tick(), 1800);
 }
@@ -245,6 +259,8 @@ export async function logoutSteamDirect(): Promise<void> {
   S.steamDirectAuthError = "";
   S.steamDirectAuthKinds = [];
   S.steamDirectUpdates = {};
+  S.steamDirectPaused = {};
+  persistSteamDirectPaused();
   await hydrateSteamDirectStatus();
   render();
 }
