@@ -338,8 +338,18 @@ pub(crate) fn select_plan(
     branch: &str,
     language: &str,
 ) -> Result<SteamDirectPlan, String> {
-    let os = host_os();
-    let arch = host_arch();
+    select_plan_for(details, branch, language, host_os(), host_arch())
+}
+
+/// Selects the depots for an explicit target OS and architecture. Tests use
+/// this so the same plan cases run on every CI host, not just the runner's OS.
+pub(crate) fn select_plan_for(
+    details: &AppDetails,
+    branch: &str,
+    language: &str,
+    os: &str,
+    arch: &str,
+) -> Result<SteamDirectPlan, String> {
     let lang = language.trim().to_ascii_lowercase();
     let lang = if lang.is_empty() { "english".to_string() } else { lang };
     let mut warnings: Vec<String> = Vec::new();
@@ -567,7 +577,7 @@ mod tests {
     #[test]
     fn plan_selects_windows_english_depots_and_shared_entries() {
         let details = details();
-        let plan = select_plan(&details, "public", "english").unwrap();
+        let plan = select_plan_for(&details, "public", "english", "windows", "64").unwrap();
         let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
         assert_eq!(ids, ["481", "482"]);
         assert_eq!(plan.build_id, "3538192");
@@ -581,9 +591,25 @@ mod tests {
     }
 
     #[test]
+    fn plan_selects_platform_specific_depots_on_every_host() {
+        let details = details();
+        let ids_for = |os: &str| {
+            select_plan_for(&details, "public", "english", os, "64")
+                .unwrap()
+                .depots
+                .iter()
+                .map(|depot| depot.depot_id.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids_for("windows"), ["481", "482"]);
+        assert_eq!(ids_for("linux"), ["481"]);
+        assert_eq!(ids_for("macos"), ["481", "484"]);
+    }
+
+    #[test]
     fn plan_skips_other_language_depots_when_base_content_matches() {
         let details = details();
-        let plan = select_plan(&details, "public", "turkish").unwrap();
+        let plan = select_plan_for(&details, "public", "turkish", "windows", "64").unwrap();
         let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
         // The untagged base depot stays; the English/French audio depots are
         // skipped because Turkish selected no language depot.
@@ -600,7 +626,7 @@ mod tests {
         // Remove the untagged base depot so only English and French audio
         // depots remain; a Turkish request must not download both.
         details.depots.retain(|depot| matches!(depot.id, 482 | 483));
-        let plan = select_plan(&details, "public", "turkish").unwrap();
+        let plan = select_plan_for(&details, "public", "turkish", "windows", "64").unwrap();
         let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
         assert_eq!(ids, ["482"]);
         assert!(plan
@@ -611,14 +637,11 @@ mod tests {
 
     #[test]
     fn plan_skips_mismatched_architecture_depots() {
-        if host_arch() != "64" {
-            return;
-        }
         let mut details = details();
         if let Some(depot) = details.depots.iter_mut().find(|depot| depot.id == 482) {
             depot.config.os_arch = Some("32".into());
         }
-        let plan = select_plan(&details, "public", "english").unwrap();
+        let plan = select_plan_for(&details, "public", "english", "windows", "64").unwrap();
         let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
         assert!(!ids.contains(&"482"));
         assert!(ids.contains(&"481"));
