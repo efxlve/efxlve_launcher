@@ -5,6 +5,7 @@
 //! so the direct path keeps its own sealed session here. QR is the primary
 //! flow; importing the local client's cached token is offered as a shortcut.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -55,13 +56,21 @@ static QR_STATE: Mutex<QrState> = Mutex::new(QrState {
     error: String::new(),
 });
 static QR_TASK: Mutex<Option<tokio::task::JoinHandle<()>>> = Mutex::new(None);
+/// Invalidates an in-flight QR begin/scan loop when the user cancels, starts a
+/// new QR attempt or signs in another way.
+static QR_GENERATION: AtomicU64 = AtomicU64::new(0);
 /// A credentials sign-in waiting for its Steam Guard code. The challenge owns
 /// the live CM connection, so it is kept between the two commands.
 static CRED_CHALLENGE: Mutex<Option<GuardChallenge>> = Mutex::new(None);
+/// Account name used as the fallback when the approved token omits it.
+static CRED_ACCOUNT: Mutex<String> = Mutex::new(String::new());
 
 fn clear_cred_challenge() {
     if let Ok(mut slot) = CRED_CHALLENGE.lock() {
         *slot = None;
+    }
+    if let Ok(mut account) = CRED_ACCOUNT.lock() {
+        account.clear();
     }
 }
 
@@ -103,20 +112,21 @@ fn load_stored(app: &tauri::AppHandle) -> Option<StoredClientSession> {
     Some(session)
 }
 
-fn persist(app: &tauri::AppHandle, account_name: String, steam_id: String, refresh_token: String) {
+fn persist(
+    app: &tauri::AppHandle,
+    account_name: String,
+    steam_id: String,
+    refresh_token: String,
+) -> Result<(), String> {
     let stored = StoredClientSession {
         account_name,
         steam_id,
         refresh_token,
         saved_at: now_secs(),
     };
-    let Ok(json) = serde_json::to_vec(&stored) else {
-        return;
-    };
-    let Ok(sealed) = dpapi::protect(&json) else {
-        return;
-    };
-    let _ = write_private(&vault_path(app), &sealed);
+    let json = serde_json::to_vec(&stored).map_err(|_| "@t:steamDirect.loginFailed".to_string())?;
+    let sealed = dpapi::protect(&json)?;
+    write_private(&vault_path(app), &sealed).map_err(|_| "@t:steam.err.secureStore".to_string())
 }
 
 pub(crate) fn steam_id(app: &tauri::AppHandle) -> String {
@@ -289,6 +299,7 @@ pub async fn steam_direct_qr_begin(app: tauri::AppHandle) -> Result<SteamDirectQ
     super::ensure_idle()?;
     super::ensure_crypto_provider();
     cancel_qr_task();
+    let generation = QR_GENERATION.load(Ordering::SeqCst);
     clear_cred_challenge();
     if let Ok(mut state) = QR_STATE.lock() {
         state.pending = true;
@@ -302,33 +313,64 @@ pub async fn steam_direct_qr_begin(app: tauri::AppHandle) -> Result<SteamDirectQ
             .begin()
             .await
             .map_err(|error| {
-                if let Ok(mut state) = QR_STATE.lock() {
-                    state.pending = false;
-                    state.error = login_error(error);
+                if QR_GENERATION.load(Ordering::SeqCst) == generation {
+                    if let Ok(mut state) = QR_STATE.lock() {
+                        state.pending = false;
+                        state.error = login_error(error);
+                    }
                 }
                 "@t:steamDirect.qrFailed".to_string()
             })?
     };
+    if QR_GENERATION.load(Ordering::SeqCst) != generation {
+        return Err("@t:dl.cancelled".to_string());
+    }
     let challenge_url = flow.challenge_url().to_string();
-    let svg = crate::steam_auth::qr_svg(&challenge_url)?;
+    let svg = match crate::steam_auth::qr_svg(&challenge_url) {
+        Ok(svg) => svg,
+        Err(error) => {
+            if QR_GENERATION.load(Ordering::SeqCst) == generation {
+                if let Ok(mut state) = QR_STATE.lock() {
+                    state.pending = false;
+                    state.error = error.clone();
+                }
+            }
+            return Err(error);
+        }
+    };
     let app_for_task = app.clone();
-    let handle = tokio::spawn(async move {
+    let mut handle = Some(tokio::spawn(async move {
         let result = flow.wait_for_scan().await;
+        if QR_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
         match result {
             Ok(approved) => {
                 let tokens = approved.tokens().clone();
                 finish_qr_login(&app_for_task, tokens);
             }
             Err(error) => {
-                if let Ok(mut state) = QR_STATE.lock() {
-                    state.pending = false;
-                    state.error = login_error(error);
+                if QR_GENERATION.load(Ordering::SeqCst) == generation {
+                    if let Ok(mut state) = QR_STATE.lock() {
+                        state.pending = false;
+                        state.error = login_error(error);
+                    }
                 }
             }
         }
-    });
+    }));
+    let mut stored = false;
     if let Ok(mut slot) = QR_TASK.lock() {
-        *slot = Some(handle);
+        if QR_GENERATION.load(Ordering::SeqCst) == generation {
+            *slot = handle.take();
+            stored = true;
+        }
+    }
+    if !stored {
+        if let Some(handle) = handle.take() {
+            handle.abort();
+        }
+        return Err("@t:dl.cancelled".to_string());
     }
     Ok(SteamDirectQr {
         challenge_url,
@@ -338,17 +380,21 @@ pub async fn steam_direct_qr_begin(app: tauri::AppHandle) -> Result<SteamDirectQ
 }
 
 fn finish_qr_login(app: &tauri::AppHandle, tokens: AuthTokens) {
-    if !finish_login(app, tokens, "") {
+    if let Err(error) = finish_login(app, tokens, "") {
         if let Ok(mut state) = QR_STATE.lock() {
             state.pending = false;
-            state.error = "@t:steamDirect.qrFailed".into();
+            state.error = error;
         }
     }
 }
 
 /// Persists a completed Steam auth session and clears any pending sign-in
 /// state. `fallback_account` covers a response that omits the account name.
-fn finish_login(app: &tauri::AppHandle, tokens: AuthTokens, fallback_account: &str) -> bool {
+fn finish_login(
+    app: &tauri::AppHandle,
+    tokens: AuthTokens,
+    fallback_account: &str,
+) -> Result<(), String> {
     let from_token = tokens.account_name.as_deref().unwrap_or("").trim();
     let account_name = if from_token.is_empty() {
         fallback_account.trim()
@@ -357,16 +403,16 @@ fn finish_login(app: &tauri::AppHandle, tokens: AuthTokens, fallback_account: &s
     }
     .to_string();
     if account_name.is_empty() || tokens.refresh_token.trim().is_empty() {
-        return false;
+        return Err("@t:steamDirect.loginFailed".to_string());
     }
     let steam_id = crate::steam_auth::jwt_sub(&tokens.refresh_token).unwrap_or_default();
-    persist(app, account_name, steam_id, tokens.refresh_token);
+    persist(app, account_name, steam_id, tokens.refresh_token)?;
     clear_cred_challenge();
     if let Ok(mut state) = QR_STATE.lock() {
         state.pending = false;
         state.error.clear();
     }
-    true
+    Ok(())
 }
 
 fn cancel_qr_task() {
@@ -375,6 +421,7 @@ fn cancel_qr_task() {
             handle.abort();
         }
     }
+    QR_GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
 /// Drops every pending sign-in (QR, password challenge) and its UI state.
@@ -430,9 +477,7 @@ pub async fn steam_direct_login_credentials(
     match flow {
         CredentialsLoginFlow::Approved(approved) => {
             let tokens = approved.tokens().clone();
-            if !finish_login(&app, tokens, &account) {
-                return Err("@t:steamDirect.loginFailed".to_string());
-            }
+            finish_login(&app, tokens, &account)?;
             Ok(SteamDirectPasswordLogin {
                 state: "signed_in".into(),
                 guard_kinds: Vec::new(),
@@ -450,6 +495,9 @@ pub async fn steam_direct_login_credentials(
                 })
                 .collect();
             store_cred_challenge(challenge);
+            if let Ok(mut saved) = CRED_ACCOUNT.lock() {
+                *saved = account;
+            }
             Ok(SteamDirectPasswordLogin {
                 state: "code".into(),
                 guard_kinds,
@@ -491,9 +539,11 @@ pub async fn steam_direct_login_code(
     match result {
         Ok(approved) => {
             let tokens = approved.tokens().clone();
-            if !finish_login(&app, tokens, "") {
-                return Err("@t:steamDirect.loginFailed".to_string());
-            }
+            let fallback = CRED_ACCOUNT
+                .lock()
+                .map(|account| account.clone())
+                .unwrap_or_default();
+            finish_login(&app, tokens, &fallback)?;
             Ok(auth_status(&app))
         }
         Err((challenge, LoginError::InvalidGuardCode)) => {
@@ -531,7 +581,7 @@ pub fn steam_direct_login_local(app: tauri::AppHandle) -> Result<SteamDirectAuth
         state.error.clear();
     }
     let (account_name, steam_id, refresh_token) = local_token()?;
-    persist(&app, account_name, steam_id, refresh_token);
+    persist(&app, account_name, steam_id, refresh_token)?;
     if let Ok(mut state) = QR_STATE.lock() {
         state.pending = false;
         state.error.clear();
