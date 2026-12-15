@@ -534,6 +534,22 @@ html[data-surface="gloss"][data-game-scene="on"] .lib-filter-panel {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(20px) saturate(1.1);
 }
+/* The pinned library strip rides over scrolling covers, so keep it denser than
+   #page-header while still letting the opt-in backdrop tint it. */
+html[data-game-scene="on"] #view.lib-head-pinned .lib-head {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.2);
+}
+html[data-scheme="light"][data-game-scene="on"] #view.lib-head-pinned .lib-head,
+html[data-surface="gloss"][data-game-scene="on"] #view.lib-head-pinned .lib-head {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(24px) saturate(1.1);
+  backdrop-filter: blur(24px) saturate(1.1);
+}
+html.reduce-effects[data-game-scene="on"] #view.lib-head-pinned .lib-head {
+  background: var(--bg);
+}
 html[data-scheme="light"][data-game-scene="on"] #game-scene,
 html[data-surface="gloss"][data-game-scene="on"] #game-scene {
   filter: blur(52px) saturate(1.1) brightness(1.06);

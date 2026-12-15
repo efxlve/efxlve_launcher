@@ -119,7 +119,10 @@ body.fullscreen-mode.couch-has-subbar #page-header .page-filter-btn {
 
 body.fullscreen-mode #view {
   --view-pad-top: 24px;
-  padding: var(--view-pad-top) var(--couch-safe) calc(var(--couch-hint-band) + 24px);
+  --view-pad-start: var(--couch-safe);
+  --view-pad-end: var(--couch-safe);
+  padding-block: var(--view-pad-top) calc(var(--couch-hint-band) + 24px);
+  padding-inline: var(--view-pad-start) var(--view-pad-end);
   scroll-padding-block: 120px;
 }
 

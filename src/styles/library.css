@@ -14,16 +14,22 @@
   /* Cancel the view's top padding so the bar covers the scrollport edge;
      a positive top leaves a strip of cards visible above it. */
   top: calc(-1 * var(--view-pad-top, 20px));
+  /* Bleed across the view's side padding so the pinned strip spans edge to
+     edge like #page-header while the tabs stay aligned with the cover grid. */
+  margin-inline: calc(-1 * var(--view-pad-start, 28px)) calc(-1 * var(--view-pad-end, 28px));
+  padding-inline: var(--view-pad-start, 28px) var(--view-pad-end, 28px);
   z-index: 24;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 #view.lib-head-pinned .lib-head {
-  /* Frosted version of the active surface, not an opaque --bg strip: with the
-     game-art backdrop (and scene themes) a solid strip turned pure black. */
-  background: color-mix(in srgb, var(--bg) 50%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
-  box-shadow: 0 1px 0 var(--line);
+  /* Opaque theme surface matching #page-header, with no backdrop blur so
+     scrolling covers never smear behind the tabs. The opt-in game-art
+     backdrop adds its own translucent rule in themes-game-1.css. */
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+#view.lib-head-pinned .lib-filters {
+  border-bottom-color: transparent;
 }
 #view.lib-head-hidden .lib-head {
   transform: translateY(calc(-100% - 2px));
@@ -1018,7 +1024,6 @@ body.game-hub-open #lib-alpha {
   cursor: default;
 }
 html[dir="rtl"] .lib-alpha { right: auto; left: 12px; }
-html[dir="rtl"] #content.has-lib-alpha > #view { padding-right: 28px; padding-left: 46px; }
 @media (max-height: 760px) {
   .lib-alpha { padding: 3px 2px; gap: 0; }
   .lib-alpha-btn { width: 18px; height: 13px; line-height: 13px; font-size: 8.5px; }
