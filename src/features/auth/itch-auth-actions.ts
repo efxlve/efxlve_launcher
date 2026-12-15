@@ -543,11 +543,15 @@ export async function stopItchGame(id: number): Promise<void> {
 
 /** Applies one `itch-progress` event and finishes the row when done. */
 export function applyItchProgress(event: ItchProgressEvent): void {
+  const wasActive = S.itchProgress.has(event.id);
   S.itchProgress.set(event.id, event);
   // Progress arrives several times a second. Patch the existing card or game
   // page instead of rebuilding the view for every tick (trap 4).
   if (S.view === "library") patchLibraryCardDom(event.id);
   if (S.view === "downloads") patchItchDownloadRow(event);
+  // A first progress line turns a row into the shared active card; the final
+  // line removes it again.
+  if (!wasActive || event.done) scheduleRender();
   if (S.currentModalAppName === event.id) {
     // The game page can be open on top of the library or downloads view, so the
     // modal is patched independently of the visible route.

@@ -879,6 +879,10 @@ export const S = {
   steamSpeedBytes: 0,
   steamPeakSpeedBytes: 0,
   steamSpeedHistory: (new Array(60).fill(0)) as number[],
+  /** Shared live chart for the non-Steam/non-Epic hero card. */
+  genericSpeedHistory: (new Array(60).fill(0)) as number[],
+  genericPeakSpeedBytes: 0,
+  genericChartKey: "",
   dlQueueStatus: ({ isPaused: false, queue: [] }) as DlQueueStatus,
   /** True while the active GOG gogdl process is suspended. */
   gogDlPaused: false,

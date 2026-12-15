@@ -195,9 +195,15 @@ export function scheduleDrawSpeedCanvas(): void {
 
 export function drawSpeedCanvas(): void {
   // One chart element is on screen at a time: the Epic-style card for the
-  // launcher's own transfers, or the Steam card that mirrors it.
-  const steamCanvas = document.getElementById("dl-steam-canvas") as HTMLCanvasElement | null;
-  const canvas = steamCanvas ?? (document.getElementById("dl-speed-canvas") as HTMLCanvasElement | null);
+  // launcher's own transfers, the Steam card that mirrors it, or the generic
+  // store card used by direct/itch/Ubisoft/EA transfers.
+  const genericCanvas = document.getElementById("dl-generic-canvas") as HTMLCanvasElement | null;
+  const steamCanvas = genericCanvas
+    ? null
+    : (document.getElementById("dl-steam-canvas") as HTMLCanvasElement | null);
+  const canvas = genericCanvas
+    ?? steamCanvas
+    ?? (document.getElementById("dl-speed-canvas") as HTMLCanvasElement | null);
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -216,8 +222,12 @@ export function drawSpeedCanvas(): void {
 
   ctx.clearRect(0, 0, width, height);
 
-  const netSeries = steamCanvas ? S.steamSpeedHistory : S.speedHistory;
-  const diskSeries = steamCanvas ? null : S.diskHistory;
+  const netSeries = genericCanvas
+    ? S.genericSpeedHistory
+    : steamCanvas
+      ? S.steamSpeedHistory
+      : S.speedHistory;
+  const diskSeries = genericCanvas || steamCanvas ? null : S.diskHistory;
 
   // Determine scale (max speed in bytes)
   const maxData = Math.max(...netSeries, ...(diskSeries ?? []), 1024 * 1024);
@@ -309,8 +319,9 @@ export function startSpeedChartTimer(): void {
     // Steam's card rides the same clock: the pulse keeps S.steamSpeedBytes
     // fresh and this sampler pushes it into the chart.
     const steamCard = onDownloads && document.getElementById("dl-steam-card") !== null;
+    const genericCard = onDownloads && document.getElementById("dl-generic-card") !== null;
     const hasData = S.speedHistory.some((v) => v > 0) || S.diskHistory.some((v) => v > 0);
-    if (!active && !steamCard && !(onDownloads && hasData)) {
+    if (!active && !steamCard && !genericCard && !(onDownloads && hasData)) {
       stopSpeedChartTimer();
       return;
     }
@@ -320,6 +331,43 @@ export function startSpeedChartTimer(): void {
       if (S.steamSpeedBytes > S.steamPeakSpeedBytes) S.steamPeakSpeedBytes = S.steamSpeedBytes;
       paintSteamActiveCard();
       drawSpeedCanvas();
+      return;
+    }
+    if (genericCard) {
+      let job = genericActiveJob();
+      if (job) {
+        if (S.genericChartKey !== job.key) {
+          S.genericChartKey = job.key;
+          S.genericSpeedHistory.fill(0);
+          S.genericPeakSpeedBytes = 0;
+          genericRateSample = null;
+        }
+        const now = performance.now();
+        if (job.speedBytes <= 0) {
+          if (
+            genericRateSample &&
+            genericRateSample.key === job.key &&
+            job.doneBytes > genericRateSample.done
+          ) {
+            const elapsed = (now - genericRateSample.at) / 1000;
+            if (elapsed >= 0.25) {
+              const derived = Math.round((job.doneBytes - genericRateSample.done) / elapsed);
+              if (derived > 0) {
+                job = { ...job, speedBytes: derived };
+                if (job.totalBytes > job.doneBytes) {
+                  job.etaText = fmtEta((job.totalBytes - job.doneBytes) / derived);
+                }
+              }
+            }
+          }
+        }
+        genericRateSample = { key: job.key, at: now, done: job.doneBytes };
+        S.genericSpeedHistory.shift();
+        S.genericSpeedHistory.push(job.speedBytes);
+        if (job.speedBytes > S.genericPeakSpeedBytes) S.genericPeakSpeedBytes = job.speedBytes;
+        paintGenericActiveCard(job);
+        drawSpeedCanvas();
+      }
       return;
     }
     pushSpeedData(active ? S.activeDlMetrics!.speedBytes || 0 : 0, active ? S.activeDlMetrics!.diskBytes || 0 : 0);
@@ -473,6 +521,260 @@ function renderActiveCard(dl: DlMetrics): string {
     </section>`;
 }
 
+/**
+ * The non-Epic, non-Steam active transfer in the same card frame. Steam
+ * direct, itch, native Ubisoft and native EA expose different progress types;
+ * this normalizes them so every store gets the same download card.
+ */
+type GenericHeroKind = "steamDirect" | "itch" | "ubi" | "ea";
+
+interface GenericHeroJob {
+  kind: GenericHeroKind;
+  key: string;
+  title: string;
+  source: GameSource;
+  art: string | null;
+  status: string;
+  pct: number;
+  speedBytes: number;
+  diskBytes: number;
+  etaText: string;
+  doneBytes: number;
+  totalBytes: number;
+  detail: string;
+  actions: string;
+  barAttr: string;
+  metaAttr: string;
+}
+
+function heroSummary(key: string, fallback = ""): { title: string; art: string | null } {
+  const s = summaryOf(key);
+  return { title: s?.title || fallback || key, art: s ? epicWideArt(s) || s.cover : null };
+}
+
+function ubiDirectAppName(productId: number): string {
+  const tracked = S.ubiDirectApps[productId]?.appName;
+  if (tracked) return tracked;
+  const game = S.companionSummaries.find(
+    (row) =>
+      row.source === "ubisoft" &&
+      (row.id === String(productId) || companionStoreId(row.key) === String(productId)),
+  );
+  return game?.key || `ubisoft::${productId}`;
+}
+
+export function genericActiveJob(): GenericHeroJob | null {
+  const direct = Object.values(S.steamDirectProgress)
+    .filter((job) => S.steamDirectInstalling.has(job.appId))
+    .sort((left, right) => left.appId.localeCompare(right.appId))[0];
+  if (direct) {
+    const appName = `steam::${direct.appId}`;
+    const { title, art } = heroSummary(appName, direct.name);
+    const pct = direct.totalBytes > 0
+      ? Math.min(100, Math.round((direct.doneBytes / direct.totalBytes) * 100))
+      : 0;
+    const eta = direct.bytesPerSec > 0 && direct.totalBytes > direct.doneBytes
+      ? fmtEta((direct.totalBytes - direct.doneBytes) / direct.bytesPerSec)
+      : direct.phase === "finalizing"
+        ? t("dl.finishing")
+        : t("common.calculating");
+    const pauseRequested = S.steamDirectPauseRequested.has(direct.appId);
+    const pause = S.steamDirectVerifying.has(direct.appId)
+      ? ""
+      : `<button class="btn" data-act="steam-direct-pause" data-id="${esc(direct.appId)}" ${pauseRequested ? "disabled" : ""}>${icon("pause", 13)} ${t("steamDirect.pause")}</button>`;
+    return {
+      kind: "steamDirect",
+      key: appName,
+      title,
+      source: "steam",
+      art,
+      status: direct.phase === "repair"
+        ? t("steamDirect.phaseRepair")
+        : direct.phase === "finalizing"
+          ? t("steamDirect.phaseFinalizing")
+          : t("dl.statusActive"),
+      pct,
+      speedBytes: direct.bytesPerSec,
+      diskBytes: 0,
+      etaText: eta,
+      doneBytes: direct.doneBytes,
+      totalBytes: direct.totalBytes,
+      detail: direct.file || (direct.totalFiles > 0 ? `${direct.filesDone}/${direct.totalFiles}` : ""),
+      actions: `${pause}<button class="icon-btn" data-act="manage-game" data-id="${esc(appName)}" title="${t("common.manage")}">${icon("settings", 16)}</button><button class="icon-btn danger" data-act="steam-direct-cancel" data-id="${esc(direct.appId)}" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
+      barAttr: `data-steam-direct-page-bar="${esc(direct.appId)}"`,
+      metaAttr: `data-steam-direct-meta="${esc(direct.appId)}"`,
+    };
+  }
+
+  const itch = [...S.itchProgress.values()]
+    .filter((job) => !job.done)
+    .sort((left, right) => left.id.localeCompare(right.id))[0];
+  if (itch) {
+    const { title, art } = heroSummary(itch.id);
+    return {
+      kind: "itch",
+      key: itch.id,
+      title,
+      source: "itch",
+      art,
+      status: t("dl.statusActive"),
+      pct: Math.round(itch.percent),
+      speedBytes: itch.speed,
+      diskBytes: 0,
+      etaText: itch.eta && itch.eta > 0 ? fmtEta(itch.eta) : t("common.calculating"),
+      doneBytes: itch.downloaded,
+      totalBytes: itch.total,
+      detail: "",
+      actions: `<button class="icon-btn" data-act="manage-game" data-id="${esc(itch.id)}" title="${t("common.manage")}">${icon("settings", 16)}</button><button class="icon-btn danger" data-act="itch-cancel" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
+      barAttr: "",
+      metaAttr: `data-dl-meta="${esc(itch.id)}"`,
+    };
+  }
+
+  const productId = [...S.ubiDirectInstalling].sort((left, right) => left - right)[0];
+  const ubi = productId !== undefined ? S.ubiDirectProgress[productId] : undefined;
+  if (ubi) {
+    const key = ubiDirectAppName(productId);
+    const { title, art } = heroSummary(
+      key,
+      S.ubiDirectApps[productId]?.title ||
+        S.ubiDirect?.games.find((game) => game.productId === productId)?.name,
+    );
+    const pct = ubi.totalBytes > 0
+      ? Math.min(100, Math.round((ubi.doneBytes / ubi.totalBytes) * 100))
+      : 0;
+    return {
+      kind: "ubi",
+      key,
+      title,
+      source: "ubisoft",
+      art,
+      status: t("dl.statusActive"),
+      pct,
+      speedBytes: ubi.bytesPerSecond,
+      diskBytes: 0,
+      etaText: ubi.etaSeconds > 0 ? fmtEta(ubi.etaSeconds) : t("common.calculating"),
+      doneBytes: ubi.doneBytes,
+      totalBytes: ubi.totalBytes,
+      detail: ubi.file,
+      actions: `<button class="icon-btn" data-act="manage-game" data-id="${esc(key)}" title="${t("common.manage")}">${icon("settings", 16)}</button><button class="icon-btn danger" data-act="ubi-direct-cancel" data-id="${esc(String(productId))}" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
+      barAttr: `data-ubi-direct-bar="${esc(String(productId))}" data-ubi-direct-page-bar="${esc(String(productId))}"`,
+      metaAttr: `data-ubi-direct-meta="${esc(String(productId))}"`,
+    };
+  }
+
+  const eaId = [...S.eaContentInstalling].sort()[0];
+  const ea = eaId ? S.eaContentProgress[eaId] : undefined;
+  if (ea) {
+    const key = `ea::${ea.id}`;
+    const { title, art } = heroSummary(key, ea.name);
+    const pct = ea.phase === "touchup" || ea.phase === "done"
+      ? 100
+      : ea.totalBytes > 0
+        ? Math.min(100, Math.round((ea.doneBytes / ea.totalBytes) * 100))
+        : 0;
+    return {
+      kind: "ea",
+      key,
+      title,
+      source: "ea",
+      art,
+      status: ea.phase === "planning"
+        ? t("dl.starting")
+        : ea.phase === "touchup"
+          ? t("ea.installing")
+          : t("dl.statusActive"),
+      pct,
+      speedBytes: 0,
+      diskBytes: 0,
+      etaText: t("common.calculating"),
+      doneBytes: ea.doneBytes,
+      totalBytes: ea.totalBytes,
+      detail: ea.totalFiles > 0 ? `${ea.files}/${ea.totalFiles}` : "",
+      actions: `<button class="icon-btn" data-act="manage-game" data-id="${esc(key)}" title="${t("common.manage")}">${icon("settings", 16)}</button><button class="icon-btn danger" data-act="ea-content-cancel" data-id="${esc(ea.id)}" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
+      barAttr: `data-ea-content-page-bar="${esc(ea.id)}"`,
+      metaAttr: `data-ea-content-meta="${esc(ea.id)}"`,
+    };
+  }
+
+  return null;
+}
+
+function renderGenericActiveCard(job: GenericHeroJob): string {
+  const title = esc(job.title);
+  const detail = `role="button" tabindex="0" data-act="epic-detail" data-id="${esc(job.key)}" title="${title}"`;
+  const pct = Math.max(0, Math.min(100, Math.round(job.pct)));
+  const speed = job.speedBytes > 0 ? fmtSpeed(job.speedBytes, S.speedInBits) : "—";
+  const peak = S.genericPeakSpeedBytes > 0 ? fmtSpeed(S.genericPeakSpeedBytes, S.speedInBits) : "—";
+  const disk = job.diskBytes > 0 ? fmtSpeed(job.diskBytes, S.speedInBits) : "—";
+  const size = job.totalBytes > 0
+    ? `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`
+    : t("common.calculating");
+  const metric = (label: string, id: string, value: string): string =>
+    `<div class="dl-metric"><span class="dl-metric-label">${label}</span><span class="dl-metric-value" id="${id}">${value}</span></div>`;
+  return `
+    <section class="card dl-active" id="dl-generic-card" data-hero-kind="${job.kind}" data-hero-key="${esc(job.key)}">
+      <div class="dl-active-art dl-active-open" ${detail}>${job.art ? `<img src="${esc(job.art)}" data-cover-art alt="" decoding="async" />` : ""}</div>
+      <div class="dl-active-body">
+        <div class="dl-active-head">
+          <div class="dl-active-text dl-active-open" ${detail}>
+            <div class="dl-active-title" title="${title}">${title}</div>
+            ${storePlate(job.source)}
+            <span class="chip accent" id="dl-generic-status">${esc(job.status)}</span>
+          </div>
+          <div class="row-actions">${job.actions}</div>
+        </div>
+        <div class="dl-active-progress">
+          <div class="progress"><span id="dl-generic-fill" ${job.barAttr} style="width:${pct}%"></span></div>
+          <span class="dl-progress-pct" id="dl-generic-pct">%${pct}</span>
+        </div>
+        <div class="dl-metrics-row">
+          ${metric(t("dl.speed"), "dl-generic-speed", speed)}
+          ${metric(t("dl.peak"), "dl-generic-peak", peak)}
+          ${metric(t("dl.disk"), "dl-generic-disk", disk)}
+          ${metric(t("dl.eta"), "dl-generic-eta", esc(job.etaText))}
+          ${metric(t("dl.totalSize"), "dl-generic-bytes", size)}
+        </div>
+        <div class="dl-chart">
+          <div class="dl-chart-legend">
+            <span class="dl-legend-item"><span class="dl-legend-dot net"></span>${t("dl.legendNet")} <strong id="dl-generic-legend-net-val">${esc(speed)}</strong></span>
+            <span class="dl-chart-detail" data-generic-detail title="${esc(job.detail)}">${esc(job.detail)}</span>
+          </div>
+          <canvas id="dl-generic-canvas"></canvas>
+        </div>
+        ${job.metaAttr ? `<span hidden ${job.metaAttr}></span>` : ""}
+      </div>
+    </section>`;
+}
+
+function paintGenericActiveCard(job: GenericHeroJob): void {
+  const card = document.getElementById("dl-generic-card");
+  if (!card || card.dataset.heroKey !== job.key) return;
+  const pct = Math.max(0, Math.min(100, Math.round(job.pct)));
+  const set = (id: string, text: string): void => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  const fill = document.getElementById("dl-generic-fill");
+  if (fill) fill.style.width = `${pct}%`;
+  set("dl-generic-pct", `%${pct}`);
+  set("dl-generic-status", job.status);
+  set("dl-generic-speed", job.speedBytes > 0 ? fmtSpeed(job.speedBytes, S.speedInBits) : "—");
+  set("dl-generic-peak", S.genericPeakSpeedBytes > 0 ? fmtSpeed(S.genericPeakSpeedBytes, S.speedInBits) : "—");
+  set("dl-generic-disk", job.diskBytes > 0 ? fmtSpeed(job.diskBytes, S.speedInBits) : "—");
+  set("dl-generic-eta", job.etaText);
+  set("dl-generic-bytes", job.totalBytes > 0 ? `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}` : t("common.calculating"));
+  set("dl-generic-legend-net-val", job.speedBytes > 0 ? fmtSpeed(job.speedBytes, S.speedInBits) : "—");
+  const detail = document.querySelector<HTMLElement>("[data-generic-detail]");
+  if (detail) {
+    detail.textContent = job.detail;
+    detail.title = job.detail;
+  }
+}
+
+/** EA reports bytes but no speed; derive it from two one-second samples. */
+let genericRateSample: { key: string; at: number; done: number } | null = null;
+
 /** Seconds until a Steam transfer completes; null when speed or totals are unknown. */
 function steamEtaSeconds(g: SteamGame): number | null {
   const total = g.bytesToDownload;
@@ -510,6 +812,7 @@ function renderSteamActiveCard(g: SteamGame): string {
         <div class="dl-active-head">
           <div class="dl-active-text dl-active-open" ${detail}>
             <div class="dl-active-title" title="${title}">${title}</div>
+            ${storePlate(sourceOfKey(`steam::${g.appId}`))}
             <span class="chip accent">${t("steam.downloading")}</span>
           </div>
           <div class="row-actions">
@@ -585,6 +888,12 @@ export function toggleIgnoreUpdate(appName: string): boolean {
 
 export function renderDownloads(): string {
   const active = activeDownload();
+  const steamDownloading = S.steamGames.filter((g) => g.downloading);
+  // The first Steam transfer moves into the active card; extra simultaneous
+  // transfers stay as rows under the section.
+  const steamCardGame = !active ? steamDownloading[0] : undefined;
+  // One provider-neutral card is used when Epic/Steam are not the active card.
+  const genericHero = !active && !steamCardGame ? genericActiveJob() : null;
   const queueApps = S.dlQueueStatus.queue.filter((id) => !active || id !== active.id);
 
   // GOG games with a newer public build join the same updates list. A title
@@ -722,7 +1031,8 @@ export function renderDownloads(): string {
   const queueCount = queueApps.length + gogQueue.length + amazonQueue.length;
 
   // itch.io progress comes from butlerd, not the Epic-style active card.
-  const itchRows = itchActive
+  const itchActiveRows = itchActive.filter((progress) => progress.id !== genericHero?.key);
+  const itchRows = itchActiveRows
     .map((progress) =>
       gameRow(
         summaryOf(progress.id),
@@ -797,10 +1107,6 @@ export function renderDownloads(): string {
     );
   }).join("");
 
-  const steamDownloading = S.steamGames.filter((g) => g.downloading);
-  // The first Steam transfer moves into the Epic-style active card; any extra
-  // simultaneous transfers stay as rows under the section.
-  const steamCardGame = !active ? steamDownloading[0] : undefined;
   const steamRows = steamDownloading
     .filter((g) => g !== steamCardGame)
     .map((g) => {
@@ -845,25 +1151,31 @@ export function renderDownloads(): string {
   const ubiJobs = Object.values(S.ubiDirectProgress)
     .filter((job) => S.ubiDirectInstalling.has(job.productId))
     .sort((left, right) => left.productId - right.productId);
-  const ubiRows = ubiJobs
+  const ubiRowsJobs = ubiJobs.filter(
+    (job) => genericHero?.kind !== "ubi" || ubiDirectAppName(job.productId) !== genericHero.key,
+  );
+  const ubiRows = ubiRowsJobs
     .map((job) => {
-      const pid = String(job.productId);
+      const key = ubiDirectAppName(job.productId);
+      const summary = summaryOf(key);
       const name =
         S.ubiDirectApps[job.productId]?.title ||
+        summary?.title ||
         S.ubiDirect?.games.find((game) => game.productId === job.productId)?.name ||
-        S.companionSummaries.find(
-          (game) => game.source === "ubisoft" && (game.id === pid || companionStoreId(game.key) === pid),
-        )?.title ||
         `#${job.productId}`;
       const pct = job.totalBytes > 0 ? Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100)) : 0;
       const meta = ubiDirectRowMeta(job);
       return `<div class="row">
-        <div class="row-main">
-          <div class="row-title">${esc(name)}</div>
-          <div class="row-meta tabular-nums" data-ubi-direct-meta="${job.productId}">${esc(meta)}</div>
-          <div class="progress"><span data-ubi-direct-page-bar="${job.productId}" style="width:${pct}%"></span></div>
+        <div class="dl-row-open" role="button" tabindex="0" data-act="epic-detail" data-id="${esc(key)}" title="${esc(name)}">
+          ${thumbOf(summary)}
+          <div class="row-main">
+            <div class="row-title">${esc(name)}</div>
+            <div class="row-meta dl-row-meta">${storePlate("ubisoft")}<span class="dl-row-note tabular-nums" data-ubi-direct-meta="${job.productId}">${esc(meta)}</span></div>
+            <div class="progress dl-row-progress"><span data-ubi-direct-bar="${job.productId}" data-ubi-direct-page-bar="${job.productId}" style="width:${pct}%"></span></div>
+          </div>
         </div>
         <div class="row-actions">
+          <button class="icon-btn" data-act="manage-game" data-id="${esc(key)}" title="${t("common.manage")}">${icon("settings", 16)}</button>
           <button class="icon-btn danger" data-act="ubi-direct-cancel" data-id="${job.productId}" title="${t("common.cancel")}">${icon("x", 16)}</button>
         </div>
       </div>`;
@@ -875,8 +1187,14 @@ export function renderDownloads(): string {
   const eaJobs = Object.values(S.eaContentProgress).filter((job) =>
     S.eaContentInstalling.has(job.id),
   );
-  const eaRows = eaJobs
+  const eaRowsJobs = eaJobs.filter(
+    (job) => genericHero?.kind !== "ea" || genericHero.key !== `ea::${job.id}`,
+  );
+  const eaRows = eaRowsJobs
     .map((job) => {
+      const key = `ea::${job.id}`;
+      const summary = summaryOf(key);
+      const name = job.name || summary?.title || job.id;
       const pct = job.phase === "touchup" || job.phase === "done"
         ? 100
         : job.totalBytes > 0
@@ -886,12 +1204,16 @@ export function renderDownloads(): string {
         ? t("ea.installing")
         : `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`;
       return `<div class="row">
-        <div class="row-main">
-          <div class="row-title">${esc(job.name || job.id)}</div>
-          <div class="row-meta tabular-nums" data-ea-content-meta="${esc(job.id)}">${meta}</div>
-          <div class="progress"><span data-ea-content-page-bar="${esc(job.id)}" style="width:${pct}%"></span></div>
+        <div class="dl-row-open" role="button" tabindex="0" data-act="epic-detail" data-id="${esc(key)}" title="${esc(name)}">
+          ${thumbOf(summary)}
+          <div class="row-main">
+            <div class="row-title">${esc(name)}</div>
+            <div class="row-meta dl-row-meta">${storePlate("ea")}<span class="dl-row-note tabular-nums" data-ea-content-meta="${esc(job.id)}">${meta}</span></div>
+            <div class="progress dl-row-progress"><span data-ea-content-bar="${esc(job.id)}" data-ea-content-page-bar="${esc(job.id)}" style="width:${pct}%"></span></div>
+          </div>
         </div>
         <div class="row-actions">
+          <button class="icon-btn" data-act="manage-game" data-id="${esc(key)}" title="${t("common.manage")}">${icon("settings", 16)}</button>
           <button class="icon-btn danger" data-act="ea-content-cancel" data-id="${esc(job.id)}" title="${t("common.cancel")}">${icon("x", 16)}</button>
         </div>
       </div>`;
@@ -902,7 +1224,10 @@ export function renderDownloads(): string {
   const steamDirectJobs = Object.values(S.steamDirectProgress)
     .filter((job) => S.steamDirectInstalling.has(job.appId))
     .sort((left, right) => left.appId.localeCompare(right.appId));
-  const steamDirectRows = steamDirectJobs
+  const steamDirectJobsRows = steamDirectJobs.filter(
+    (job) => genericHero?.kind !== "steamDirect" || genericHero.key !== `steam::${job.appId}`,
+  );
+  const steamDirectRows = steamDirectJobsRows
     .map((job) => {
       const appName = S.steamDirectApps[job.appId]?.appName || `steam::${job.appId}`;
       const summary = summaryOf(appName);
@@ -984,7 +1309,7 @@ export function renderDownloads(): string {
   const showQueueHint =
     !tipHintSeen("downloads-queue") &&
     (managedTransfer || (steamDirectJobs.length === 0 && steamDirectPaused.length === 0));
-  const idle = !active && itchActive.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && steamDirectJobs.length === 0 && steamDirectPaused.length === 0 && xboxWaiting.length === 0
+  const idle = !active && !genericHero && itchActiveRows.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiRowsJobs.length === 0 && ubiClientDownloading.length === 0 && eaRowsJobs.length === 0 && steamDirectJobsRows.length === 0 && steamDirectPaused.length === 0 && xboxWaiting.length === 0
     ? emptyState("download", t("downloads.emptyTitle"), t("downloads.emptyDesc"), `<button class="btn" data-act="goto-library">${t("downloads.goLibrary")}</button>`)
     : "";
 
@@ -997,15 +1322,15 @@ export function renderDownloads(): string {
         </div>
       </div>
       ${showQueueHint ? contextHintHtml("downloads-queue", t("tips.hint.downloads")) : ""}
-      ${active ? renderActiveCard(active) : steamCardGame ? renderSteamActiveCard(steamCardGame) : idle}
+      ${active ? renderActiveCard(active) : steamCardGame ? renderSteamActiveCard(steamCardGame) : genericHero ? renderGenericActiveCard(genericHero) : idle}
       ${resumableRows ? section(t("downloads.resumableTitle"), resumable.length, resumableRows) : ""}
-      ${itchRows || itchQueuedRows ? section(t("itch.downloadsTitle"), itchActive.length + itchQueued.length, itchRows + itchQueuedRows) : ""}
+      ${itchRows || itchQueuedRows ? section(t("itch.downloadsTitle"), itchActiveRows.length + itchQueued.length, itchRows + itchQueuedRows) : ""}
       ${allQueueRows ? section(t("dl.queueTitle"), queueCount, allQueueRows) : ""}
       ${steamRows ? section(t("steam.downloading"), steamDownloading.length - (steamCardGame ? 1 : 0), steamRows) : ""}
-      ${ubiRows ? section(t("external.ubisoftTitle"), ubiJobs.length, ubiRows) : ""}
+      ${ubiRows ? section(t("external.ubisoftTitle"), ubiRowsJobs.length, ubiRows) : ""}
       ${ubiClientRows ? section(t("external.ubisoftTitle"), ubiClientDownloading.length, ubiClientRows) : ""}
-      ${eaRows ? section(t("downloads.eaDirectTitle"), eaJobs.length, eaRows) : ""}
-      ${steamDirectRows ? section(t("steamDirect.downloadsTitle"), steamDirectJobs.length, steamDirectRows) : ""}
+      ${eaRows ? section(t("downloads.eaDirectTitle"), eaRowsJobs.length, eaRows) : ""}
+      ${steamDirectRows ? section(t("steamDirect.downloadsTitle"), steamDirectJobsRows.length, steamDirectRows) : ""}
       ${steamDirectPausedRows ? section(t("steamDirect.downloadsTitle"), steamDirectPaused.length, steamDirectPausedRows) : ""}
       ${xboxRows ? section(t("external.xboxTitle"), xboxWaiting.length, xboxRows) : ""}
       ${updateRows ? section(t("lib.updates"), updates.length, updateRows) : ""}

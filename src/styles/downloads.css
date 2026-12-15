@@ -13,6 +13,7 @@
 }
 /* Steam row: the one-second pulse grows this bar under the live text. */
 .dl-steam-progress { margin-top: 6px; }
+.dl-row-progress { margin-top: 6px; }
 
 /* --- Active download --- */
 .dl-active { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; padding: 16px; }
@@ -46,6 +47,13 @@
 .dl-metric-value { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl-chart { border-top: 1px solid var(--line); padding-top: 10px; }
 .dl-chart-legend { display: flex; gap: 16px; margin-bottom: 6px; font-size: 12px; color: var(--text-3); }
+.dl-chart-detail {
+  margin-left: auto; max-width: 55%; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px;
+  color: var(--text-3);
+}
+.dl-chart-detail:empty { display: none; }
 .dl-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .dl-legend-item strong { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .dl-legend-dot { width: 8px; height: 8px; border-radius: 2px; }
