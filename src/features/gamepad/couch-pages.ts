@@ -1,7 +1,7 @@
 /**
  * The page ring behind LT/RT in Full Screen Mode.
  *
- * The triggers only need a deterministic order across the five pages the couch
+ * The triggers only need a deterministic order across the seven pages the couch
  * top bar offers.
  */
 

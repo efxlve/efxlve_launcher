@@ -382,6 +382,10 @@ function actionAttrsFromButton(button: HTMLButtonElement): string {
     ["data-settings-detail", button.dataset.settingsDetail],
     ["data-url", button.dataset.url],
     ["data-app", button.dataset.app],
+    ["data-id", button.dataset.id],
+    ["data-service", button.dataset.service],
+    ["data-store", button.dataset.store],
+    ["data-mode", button.dataset.mode],
   ];
   const attrs = pairs
     .filter((entry): entry is [string, string] => Boolean(entry[1]))
@@ -422,6 +426,7 @@ function menuAppSurfaceActions(): string {
     }),
   ];
   buttons.forEach((button, index) => {
+    if (button.hidden || button.disabled) return;
     const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
     if (!label) return;
     items.push(
@@ -461,6 +466,7 @@ function menuAppsContextActions(): string {
         act: "toggle-app-pin",
         attrs: `data-app="${esc(app.id)}"`,
         gpKey: "ctx-pin",
+        defaultFocus: items.length === 0,
       }),
     );
     if (app.id !== "notes" && app.id !== "screenshots") {

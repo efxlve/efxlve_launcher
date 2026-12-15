@@ -12,7 +12,7 @@ import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
 import type { ControllerKind } from "../../core/types";
-import { appFor, appLabel, paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
+import { MAX_PINNED_APPS, appFor, appLabel, paintPinnedApps, toggleAppPin, type AppId } from "../../core/apps";
 import { isEmbeddedChildView } from "../../core/page-visibility";
 import { controllerConnectedPads, controllerSupportStatus, type ConnectedController } from "../../epic";
 import { closeNotifPanel, pushNotification } from "../notifications/notifications";
@@ -362,7 +362,7 @@ function quickFavoriteAction(): void {
     if (!appId) return;
     const result = toggleAppPin(appId as AppId);
     if (result === "limit") {
-      toast(t("apps.pinLimit", { count: 10 }), "err");
+      toast(t("apps.pinLimit", { count: MAX_PINNED_APPS }), "err");
       return;
     }
     const app = appFor(appId);
@@ -635,6 +635,9 @@ function isPressed(mask: number, btn: number): boolean {
 
 /** Last time the pad produced an edge; the keyboard auto-open uses this. */
 let lastPadInputAt = 0;
+/** Time-based pointer throttling so 144/240 Hz pads do not move 2-4x faster. */
+let lastPointerMoveAt = 0;
+let lastPointerScrollAt = 0;
 
 function markPadInput(): void {
   lastPadInputAt = performance.now();
@@ -807,19 +810,42 @@ function gamepadLoop(): void {
     if (!dpadActive) {
       const lx = Math.abs(sample.lx) > 0.22 ? sample.lx : 0;
       const ly = Math.abs(sample.ly) > 0.22 ? sample.ly : 0;
-      if (lx || ly) moveCouchPointer(lx * 14, ly * 14);
-    } else if (dirResult.step) {
-      const dx = dirResult.step === "left" ? -32 : dirResult.step === "right" ? 32 : 0;
-      const dy = dirResult.step === "up" ? -32 : dirResult.step === "down" ? 32 : 0;
-      moveCouchPointer(dx, dy);
+      if (lx || ly) {
+        if (lastPointerMoveAt === 0 || now - lastPointerMoveAt >= 16) {
+          const scale =
+            lastPointerMoveAt === 0
+              ? 1
+              : Math.max(0.25, Math.min(3, (now - lastPointerMoveAt) / 16.667));
+          moveCouchPointer(lx * 14 * scale, ly * 14 * scale);
+          lastPointerMoveAt = now;
+        }
+      } else {
+        lastPointerMoveAt = 0;
+      }
+    } else {
+      lastPointerMoveAt = 0;
+      if (dirResult.step) {
+        const dx = dirResult.step === "left" ? -32 : dirResult.step === "right" ? 32 : 0;
+        const dy = dirResult.step === "up" ? -32 : dirResult.step === "down" ? 32 : 0;
+        moveCouchPointer(dx, dy);
+      }
     }
     const rx = gp.axes[2] ?? 0;
     const scrollY = gp.axes[3] ?? 0;
     if (Math.abs(rx) > 0.2 || Math.abs(scrollY) > 0.2) {
-      scrollCouchPointer(
-        (Math.abs(rx) > 0.2 ? rx : 0) * 16,
-        (Math.abs(scrollY) > 0.2 ? scrollY : 0) * 20,
-      );
+      if (lastPointerScrollAt === 0 || now - lastPointerScrollAt >= 16) {
+        const scale =
+          lastPointerScrollAt === 0
+            ? 1
+            : Math.max(0.25, Math.min(3, (now - lastPointerScrollAt) / 16.667));
+        scrollCouchPointer(
+          (Math.abs(rx) > 0.2 ? rx : 0) * 16 * scale,
+          (Math.abs(scrollY) > 0.2 ? scrollY : 0) * 20 * scale,
+        );
+        lastPointerScrollAt = now;
+      }
+    } else {
+      lastPointerScrollAt = 0;
     }
     if (justPressed(mask, confirmButton)) {
       clickCouchPointer();

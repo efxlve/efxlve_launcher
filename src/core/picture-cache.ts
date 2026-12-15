@@ -143,6 +143,10 @@ function rememberFailure(key: string): void {
   }
 }
 
+function cssUrl(value: string): string {
+  return value.replace(/["'\\\n\r]/g, (ch) => `\\${ch}`);
+}
+
 /** Writes one local answer into the DOM and returns true when it was painted. */
 function paintLocal(node: HTMLElement, local: string): boolean {
   if (node instanceof HTMLImageElement) {
@@ -153,8 +157,8 @@ function paintLocal(node: HTMLElement, local: string): boolean {
     restorePlaceholder(node, local);
     return true;
   }
-  if (!node.style.backgroundImage.includes(local)) {
-    node.style.backgroundImage = `url("${local}")`;
+  if (!node.style.backgroundImage.includes(cssUrl(local))) {
+    node.style.backgroundImage = `url("${cssUrl(local)}")`;
   }
   return true;
 }
@@ -172,7 +176,7 @@ function paintRemote(node: HTMLElement, url: string): void {
     return;
   }
   const current = node.style.backgroundImage || "";
-  if (!current || current === "none") node.style.backgroundImage = `url("${url}")`;
+  if (!current || current === "none") node.style.backgroundImage = `url("${cssUrl(url)}")`;
 }
 
 function paintBlank(node: HTMLElement): void {

@@ -93,11 +93,15 @@ function paintScene(rawUrl: string): void {
     // Fall back to raw URL if resized cache URL failed (only while online).
     if (done || seq !== loadSeq || !S.gameScene) return;
     done = true;
-    if (rawUrl !== resolved && cachedImage(rawUrl, IMAGE_HERO_WIDTH) === rawUrl) {
-      commitLayerSwap(rawUrl, rawUrl);
-    } else {
-      commitLayerSwap(resolved, rawUrl);
+    if (rawUrl !== resolved) {
+      const fallback = cachedImage(rawUrl, IMAGE_HERO_WIDTH);
+      if (fallback && fallback !== resolved) {
+        commitLayerSwap(fallback, rawUrl);
+        return;
+      }
     }
+    // A broken cached data URL must not replace a working backdrop.
+    if (!resolved.startsWith("data:")) commitLayerSwap(resolved, rawUrl);
   };
   probe.src = resolved;
   if (probe.complete && probe.naturalWidth > 0) finish();
