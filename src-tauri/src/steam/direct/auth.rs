@@ -131,7 +131,7 @@ fn persist(
         refresh_token,
         saved_at: now_secs(),
     };
-    let json = serde_json::to_vec(&stored).map_err(|_| "@t:steamDirect.loginFailed".to_string())?;
+    let json = serde_json::to_vec(&stored).map_err(login_failed)?;
     let sealed = dpapi::protect(&json)?;
     write_private(&vault_path(app), &sealed).map_err(|_| "@t:steam.err.secureStore".to_string())
 }
@@ -180,12 +180,38 @@ pub(crate) fn auth_status(app: &tauri::AppHandle) -> SteamDirectAuthStatus {
     }
 }
 
+fn login_failed(detail: impl std::fmt::Display) -> String {
+    format!("@t:steamDirect.loginFailed\u{1f}{detail}")
+}
+
 fn login_error(error: LoginError) -> String {
     match error {
         LoginError::LogonFailed(_) | LoginError::InvalidPassword => {
             "@t:steam.err.notSignedIn".to_string()
         }
         other => format!("@t:steamDirect.failed\u{1f}{other}"),
+    }
+}
+
+/// Only a real credential/token rejection should erase the sealed session.
+/// Steam maintenance replies (`Busy`, `Timeout`, `ServiceUnavailable`, rate
+/// limits, connection drops) are transient and must keep the vault intact.
+fn is_permanent_login_rejection(error: &LoginError) -> bool {
+    use steamroom::enums::EResultError;
+    match error {
+        LoginError::InvalidPassword => true,
+        LoginError::LogonFailed(code) => matches!(
+            code,
+            EResultError::InvalidPassword
+                | EResultError::AccountNotFound
+                | EResultError::Banned
+                | EResultError::Expired
+                | EResultError::Revoked
+                | EResultError::AccessDenied
+                | EResultError::InvalidSteamID
+                | EResultError::InsufficientPrivilege
+        ),
+        _ => false,
     }
 }
 
@@ -237,10 +263,7 @@ pub(crate) async fn connect(app: &tauri::AppHandle) -> Result<SteamClient<Logged
     match login_client(session.account_name, session.refresh_token).await {
         Ok(client) => Ok(client),
         Err(error) => {
-            if matches!(
-                &error,
-                LoginError::LogonFailed(_) | LoginError::InvalidPassword
-            ) {
+            if is_permanent_login_rejection(&error) {
                 // An expired/revoked token must not keep the UI in signed_in.
                 let _ = std::fs::remove_file(vault_path(app));
             }
@@ -426,7 +449,7 @@ fn finish_login(
     }
     .to_string();
     if account_name.is_empty() || tokens.refresh_token.trim().is_empty() {
-        return Err("@t:steamDirect.loginFailed".to_string());
+        return Err(login_failed("missing account or token"));
     }
     let steam_id = crate::steam_auth::jwt_sub(&tokens.refresh_token).unwrap_or_default();
     persist(app, account_name, steam_id, tokens.refresh_token)?;
@@ -529,7 +552,7 @@ pub async fn steam_direct_login_credentials(
         CredentialsLoginFlow::NeedsMobileConfirm(_) => {
             Err("@t:steamDirect.mobileOnly".to_string())
         }
-        _ => Err("@t:steamDirect.loginFailed".to_string()),
+        _ => Err(login_failed("unexpected login response")),
     }
 }
 
@@ -729,6 +752,34 @@ mod tests {
         assert_eq!(guard_kind_name(GuardType::EmailCode), "email");
         assert_eq!(guard_kind_name(GuardType::DeviceCode), "device");
         assert_eq!(guard_kind_name(GuardType::DeviceConfirmation), "mobile");
+    }
+
+    #[test]
+    fn transient_login_errors_keep_the_vault_while_rejections_clear_it() {
+        use steamroom::enums::EResultError;
+        for code in [
+            EResultError::InvalidPassword,
+            EResultError::AccountNotFound,
+            EResultError::Banned,
+            EResultError::Expired,
+            EResultError::Revoked,
+            EResultError::AccessDenied,
+        ] {
+            assert!(is_permanent_login_rejection(&LoginError::LogonFailed(code)));
+        }
+        for code in [
+            EResultError::Busy,
+            EResultError::Timeout,
+            EResultError::ServiceUnavailable,
+            EResultError::LimitExceeded,
+            EResultError::RateLimitExceeded,
+            EResultError::LoggedInElsewhere,
+            EResultError::NoConnection,
+        ] {
+            assert!(!is_permanent_login_rejection(&LoginError::LogonFailed(code)));
+        }
+        assert!(is_permanent_login_rejection(&LoginError::InvalidPassword));
+        assert!(!is_permanent_login_rejection(&LoginError::NoCmServers));
     }
 
     #[test]

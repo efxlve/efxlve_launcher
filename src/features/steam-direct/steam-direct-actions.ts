@@ -171,7 +171,7 @@ function startSteamDirectQrPoll(): void {
       }
       if (status.auth.state === "failed") {
         stopSteamDirectQrPoll();
-        toast(localizeMessage(status.auth.error || "@t:steamDirect.loginFailed"), "err");
+        toast(localizeMessage(status.auth.error || "@t:steamDirect.qrFailed"), "err");
         render();
         return;
       }
