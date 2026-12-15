@@ -12,6 +12,7 @@ mod catalog;
 mod cloud;
 mod collections;
 mod community;
+mod direct;
 mod library;
 mod launch_mode;
 mod news;
@@ -42,6 +43,10 @@ pub use catalog::*;
 // cloud.rs: SteamCloudStatus, steam_cloud_status
 #[allow(unused_imports)]
 pub use cloud::*;
+
+// direct/*: Steam direct install, update, verify and uninstall commands.
+#[allow(unused_imports)]
+pub use direct::*;
 
 // collections.rs: steam_import_collections
 #[allow(unused_imports)]

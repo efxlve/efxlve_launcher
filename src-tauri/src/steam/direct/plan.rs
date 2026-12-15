@@ -1,0 +1,581 @@
+//! Steam app info and the install plan.
+//!
+//! PICS product info is a Valve KeyValues tree. This module parses the parts
+//! the direct path needs (name, install folder, branches, depots) and selects
+//! the depots for the current OS, architecture and language. Shared depots are
+//! recorded for the ACF but are not downloaded here; Steam already owns them.
+
+use serde::Serialize;
+use steamroom::apps::AppInfo;
+use steamroom::types::key_value::{parse_binary_kv, parse_text_kv, KeyValue, KvValue};
+
+fn kv_str(kv: Option<&KeyValue>) -> Option<String> {
+    let kv = kv?;
+    kv.as_str()
+        .map(str::to_string)
+        .or_else(|| kv.as_u64().map(|v| v.to_string()))
+        .or_else(|| kv.as_i32().map(|v| v.to_string()))
+}
+
+fn kv_u64(kv: Option<&KeyValue>) -> Option<u64> {
+    let kv = kv?;
+    kv.as_u64()
+        .or_else(|| kv.as_i32().and_then(|v| u64::try_from(v).ok()))
+        .or_else(|| kv.as_str().and_then(|v| v.trim().parse::<u64>().ok()))
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct DepotConfigInfo {
+    pub os_list: Vec<String>,
+    pub os_arch: Option<String>,
+    pub language: Option<String>,
+    pub low_violence: bool,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ManifestInfo {
+    pub branch: String,
+    pub manifest_id: u64,
+    pub size: Option<u64>,
+    pub download_size: Option<u64>,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub(crate) struct DepotInfo {
+    pub id: u32,
+    pub name: Option<String>,
+    pub config: DepotConfigInfo,
+    pub depot_from_app: Option<u32>,
+    pub shared_install: bool,
+    pub manifests: Vec<ManifestInfo>,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub(crate) struct BranchInfo {
+    pub name: String,
+    pub build_id: Option<u64>,
+    pub time_updated: Option<u64>,
+    pub pwd_required: bool,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub(crate) struct AppDetails {
+    pub app_id: u32,
+    pub name: String,
+    pub app_type: String,
+    pub install_dir: String,
+    pub depots: Vec<DepotInfo>,
+    pub branches: Vec<BranchInfo>,
+    pub dlc_ids: Vec<String>,
+}
+
+impl DepotInfo {
+    pub(crate) fn is_shared(&self) -> bool {
+        self.depot_from_app.is_some() || self.shared_install
+    }
+
+    pub(crate) fn manifest(&self, branch: &str) -> Option<&ManifestInfo> {
+        self.manifests.iter().find(|m| m.branch == branch)
+    }
+}
+
+impl AppDetails {
+    pub(crate) fn branch(&self, name: &str) -> Option<&BranchInfo> {
+        self.branches.iter().find(|b| b.name == name)
+    }
+}
+
+/// Decode one PICS product-info buffer into the app's root KV node.
+pub(crate) fn decode_app_kv(buf: &[u8]) -> Result<KeyValue, String> {
+    if buf.is_empty() {
+        return Err("@t:steamDirect.appUnavailable".to_string());
+    }
+    let binary = buf.first() == Some(&0);
+    let parsed = if binary {
+        parse_binary_kv(buf).or_else(|_| {
+            parse_text_kv(&String::from_utf8_lossy(buf)).map_err(|_| ())
+        })
+    } else {
+        parse_text_kv(&String::from_utf8_lossy(buf)).or_else(|_| {
+            parse_binary_kv(buf).map_err(|_| ())
+        })
+    };
+    parsed.map_err(|_| "@t:steamDirect.appUnavailable".to_string())
+}
+
+fn app_root(kv: KeyValue) -> KeyValue {
+    if kv.get("common").is_some() || kv.get("depots").is_some() || kv.get("config").is_some() {
+        return kv;
+    }
+    if let KvValue::Children(ref map) = kv.value {
+        for (key, child) in map {
+            if key.chars().all(|c| c.is_ascii_digit()) || key.eq_ignore_ascii_case("appinfo") {
+                if child.get("common").is_some()
+                    || child.get("depots").is_some()
+                    || child.get("config").is_some()
+                {
+                    return child.clone();
+                }
+            }
+        }
+    }
+    kv
+}
+
+fn parse_depots(depots_kv: &KeyValue) -> Vec<DepotInfo> {
+    let KvValue::Children(map) = &depots_kv.value else {
+        return Vec::new();
+    };
+    map.iter()
+        .filter_map(|(key, node)| {
+            let id = key.parse::<u32>().ok()?;
+            Some(parse_depot(id, node))
+        })
+        .collect()
+}
+
+fn parse_depot(id: u32, node: &KeyValue) -> DepotInfo {
+    let config = node
+        .get("config")
+        .map(parse_depot_config)
+        .unwrap_or_default();
+    let depot_from_app = kv_u64(node.get("depotfromapp")).map(|v| v as u32);
+    let shared_install = kv_str(node.get("sharedinstall")).as_deref() == Some("1")
+        || node.get("sharedinstall").is_some();
+    let manifests = node
+        .get("manifests")
+        .map(parse_manifests)
+        .unwrap_or_default();
+    DepotInfo {
+        id,
+        name: kv_str(node.get("name")),
+        config,
+        depot_from_app,
+        shared_install,
+        manifests,
+    }
+}
+
+fn parse_depot_config(node: &KeyValue) -> DepotConfigInfo {
+    let os_list = kv_str(node.get("oslist"))
+        .map(|text| {
+            text.split(',')
+                .map(|item| item.trim().to_ascii_lowercase())
+                .filter(|item| !item.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    DepotConfigInfo {
+        os_list,
+        os_arch: kv_str(node.get("osarch")).map(|v| v.trim().to_string()),
+        language: kv_str(node.get("language"))
+            .map(|v| v.trim().to_ascii_lowercase())
+            .filter(|v| !v.is_empty()),
+        low_violence: kv_str(node.get("lowviolence")).as_deref() == Some("1"),
+    }
+}
+
+fn parse_manifests(node: &KeyValue) -> Vec<ManifestInfo> {
+    let KvValue::Children(map) = &node.value else {
+        return Vec::new();
+    };
+    map.iter()
+        .filter_map(|(branch, entry)| {
+            let manifest_id = kv_u64(entry.get("gid"))
+                .or_else(|| entry.as_str().and_then(|v| v.trim().parse::<u64>().ok()))?;
+            Some(ManifestInfo {
+                branch: branch.clone(),
+                manifest_id,
+                size: kv_u64(entry.get("size")),
+                download_size: kv_u64(entry.get("download")),
+            })
+        })
+        .collect()
+}
+
+fn parse_branches(node: &KeyValue) -> Vec<BranchInfo> {
+    let KvValue::Children(map) = &node.value else {
+        return Vec::new();
+    };
+    map.iter()
+        .map(|(name, entry)| BranchInfo {
+            name: name.clone(),
+            build_id: kv_u64(entry.get("buildid")),
+            time_updated: kv_u64(entry.get("timeupdated")),
+            pwd_required: kv_str(entry.get("pwdrequired")).as_deref() == Some("1"),
+        })
+        .collect()
+}
+
+/// Builds the typed app details from one PICS `AppInfo`.
+pub(crate) fn parse_app_info(app_id: u32, info: &AppInfo) -> Result<AppDetails, String> {
+    let buf = info
+        .kv_data
+        .as_deref()
+        .ok_or_else(|| "@t:steamDirect.appUnavailable".to_string())?;
+    let root = app_root(decode_app_kv(buf)?);
+    let name = kv_str(root.get("common").and_then(|c| c.get("name")))
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| format!("Steam App {app_id}"));
+    let app_type = kv_str(root.get("common").and_then(|c| c.get("type")))
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let install_dir = kv_str(root.get("config").and_then(|c| c.get("installdir")))
+        .unwrap_or_default();
+    let depots_kv = root.get("depots");
+    let depots = depots_kv.map(parse_depots).unwrap_or_default();
+    let branches = depots_kv
+        .and_then(|d| d.get("branches"))
+        .map(parse_branches)
+        .unwrap_or_default();
+    let dlc_ids = kv_str(root.get("extended").and_then(|e| e.get("listofdlc")))
+        .map(|text| {
+            text.split(',')
+                .map(|item| item.trim().to_string())
+                .filter(|item| !item.is_empty() && item.chars().all(|c| c.is_ascii_digit()))
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(AppDetails {
+        app_id,
+        name,
+        app_type,
+        install_dir,
+        depots,
+        branches,
+        dlc_ids,
+    })
+}
+
+/// The base install folder name. Rejects absolute paths and parent traversal.
+pub(crate) fn safe_install_dir(raw: &str, fallback: &str) -> Result<String, String> {
+    let candidate = if raw.trim().is_empty() { fallback } else { raw.trim() };
+    let cleaned = candidate.replace('\\', "/");
+    let parts: Vec<&str> = cleaned.split('/').filter(|part| !part.is_empty()).collect();
+    if parts.is_empty() {
+        return Ok(format!("SteamApp_{}", fallback.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()));
+    }
+    for part in &parts {
+        if *part == "." || *part == ".." || part.contains(':') {
+            return Err("@t:steamDirect.badInstallDir".to_string());
+        }
+        if part.chars().any(|c| c == '\0' || c == '"' || c == '<' || c == '>' || c == '|' || c == '?' || c == '*') {
+            return Err("@t:steamDirect.badInstallDir".to_string());
+        }
+    }
+    // Keep the path relative and shallow: Steam's installdir is normally one
+    // folder, and a deeper hand-made value must not become an escape hatch.
+    let joined = parts.join("/");
+    Ok(joined)
+}
+
+/// Target OS name used in depot `oslist` filters.
+pub(crate) fn host_os() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "windows"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        "macos"
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        "linux"
+    }
+}
+
+pub(crate) fn host_arch() -> &'static str {
+    if cfg!(target_pointer_width = "64") {
+        "64"
+    } else {
+        "32"
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectPlanDepot {
+    pub depot_id: String,
+    pub manifest_id: String,
+    pub size_bytes: u64,
+    pub download_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectSharedDepot {
+    pub depot_id: String,
+    pub from_app: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectPlan {
+    pub app_id: String,
+    pub name: String,
+    pub install_dir: String,
+    pub library_path: String,
+    pub target_path: String,
+    pub language: String,
+    pub build_id: String,
+    pub download_bytes: u64,
+    pub install_bytes: u64,
+    pub depots: Vec<SteamDirectPlanDepot>,
+    pub shared_depots: Vec<SteamDirectSharedDepot>,
+    pub warnings: Vec<String>,
+    pub installed: bool,
+    pub installed_library: String,
+    pub installed_dir: String,
+    pub update_available: bool,
+}
+
+/// Selects the depots for one platform and language.
+pub(crate) fn select_plan(
+    details: &AppDetails,
+    branch: &str,
+    language: &str,
+) -> Result<SteamDirectPlan, String> {
+    let os = host_os();
+    let arch = host_arch();
+    let lang = language.trim().to_ascii_lowercase();
+    let lang = if lang.is_empty() { "english".to_string() } else { lang };
+    let mut warnings: Vec<String> = Vec::new();
+
+    let build_id = details
+        .branch(branch)
+        .and_then(|b| b.build_id)
+        .map(|v| v.to_string())
+        .unwrap_or_default();
+
+    let mut shared_depots: Vec<SteamDirectSharedDepot> = Vec::new();
+    let mut candidates: Vec<&DepotInfo> = Vec::new();
+    for depot in &details.depots {
+        if depot.id == 0 {
+            continue;
+        }
+        if depot.is_shared() {
+            let matches_os = depot.config.os_list.is_empty()
+                || depot.config.os_list.iter().any(|entry| entry == os);
+            if matches_os {
+                if let Some(from_app) = depot.depot_from_app {
+                    shared_depots.push(SteamDirectSharedDepot {
+                        depot_id: depot.id.to_string(),
+                        from_app: from_app.to_string(),
+                    });
+                }
+            }
+            continue;
+        }
+        // A depot without a manifest on the selected branch is not part of
+        // this build (workshop/future depots often have none).
+        if depot.manifest(branch).is_none() {
+            continue;
+        }
+        if depot.config.low_violence {
+            continue;
+        }
+        if !depot.config.os_list.is_empty()
+            && !depot.config.os_list.iter().any(|entry| entry == os)
+        {
+            continue;
+        }
+        if let Some(depot_arch) = depot.config.os_arch.as_deref().filter(|v| !v.is_empty()) {
+            if (arch == "64" && depot_arch == "32") || (arch == "32" && depot_arch == "64") {
+                continue;
+            }
+        }
+        candidates.push(depot);
+    }
+
+    let language_filtered: Vec<&DepotInfo> = candidates
+        .iter()
+        .copied()
+        .filter(|depot| match depot.config.language.as_deref() {
+            Some(depot_lang) if !depot_lang.is_empty() => depot_lang == lang,
+            _ => true,
+        })
+        .collect();
+    let (selected, language_used) = if language_filtered.is_empty() && !candidates.is_empty() {
+        warnings.push("@t:steamDirect.warnLanguageFallback".to_string());
+        (candidates.clone(), "english".to_string())
+    } else {
+        (language_filtered, lang)
+    };
+
+    let mut depots: Vec<SteamDirectPlanDepot> = Vec::new();
+    let mut install_bytes = 0u64;
+    let mut download_bytes = 0u64;
+    for depot in selected {
+        let Some(manifest) = depot.manifest(branch) else {
+            continue;
+        };
+        if manifest.manifest_id == 0 {
+            continue;
+        }
+        let size = manifest.size.unwrap_or(0);
+        let download = manifest
+            .download_size
+            .filter(|v| *v > 0)
+            .unwrap_or(size);
+        install_bytes = install_bytes.saturating_add(size);
+        download_bytes = download_bytes.saturating_add(download);
+        depots.push(SteamDirectPlanDepot {
+            depot_id: depot.id.to_string(),
+            manifest_id: manifest.manifest_id.to_string(),
+            size_bytes: size,
+            download_bytes: download,
+        });
+    }
+    depots.sort_by(|a, b| a.depot_id.cmp(&b.depot_id));
+    shared_depots.sort_by(|a, b| a.depot_id.cmp(&b.depot_id));
+    if depots.is_empty() {
+        return Err("@t:steamDirect.noDepots".to_string());
+    }
+    if !details.dlc_ids.is_empty() {
+        warnings.push("@t:steamDirect.warnDlc".to_string());
+    }
+    let install_dir = safe_install_dir(&details.install_dir, &details.name)?;
+    Ok(SteamDirectPlan {
+        app_id: details.app_id.to_string(),
+        name: details.name.clone(),
+        install_dir,
+        library_path: String::new(),
+        target_path: String::new(),
+        language: language_used,
+        build_id,
+        download_bytes,
+        install_bytes,
+        depots,
+        shared_depots,
+        warnings,
+        installed: false,
+        installed_library: String::new(),
+        installed_dir: String::new(),
+        update_available: false,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const APP_KV: &str = r#""appinfo"
+{
+    "appid" "480"
+    "common" { "name" "Spacewar" "type" "Game" }
+    "config" { "installdir" "Spacewar" }
+    "depots"
+    {
+        "branches"
+        {
+            "public" { "buildid" "3538192" }
+            "beta" { "buildid" "999" "pwdrequired" "1" }
+        }
+        "481"
+        {
+            "name" "Spacewar Content"
+            "manifests" { "public" { "gid" "3183503801510301321" "size" "1906055" "download" "797632" } }
+        }
+        "482"
+        {
+            "config" { "oslist" "windows" "language" "english" }
+            "manifests" { "public" { "gid" "123" "size" "100" "download" "50" } }
+        }
+        "483"
+        {
+            "config" { "oslist" "windows" "language" "french" }
+            "manifests" { "public" { "gid" "456" "size" "100" "download" "50" } }
+        }
+        "484"
+        {
+            "config" { "oslist" "macos" }
+            "manifests" { "public" { "gid" "789" "size" "100" "download" "50" } }
+        }
+        "229006"
+        {
+            "config" { "oslist" "windows" }
+            "depotfromapp" "228980"
+            "sharedinstall" "1"
+        }
+    }
+    "extended" { "listofdlc" "110902,447130" }
+}"#;
+
+    fn details() -> AppDetails {
+        let kv = parse_text_kv(APP_KV).unwrap();
+        let app_id = 480;
+        let root = app_root(kv);
+        let name = kv_str(root.get("common").and_then(|c| c.get("name"))).unwrap();
+        let app_type = kv_str(root.get("common").and_then(|c| c.get("type")))
+            .unwrap()
+            .to_ascii_lowercase();
+        let install_dir = kv_str(root.get("config").and_then(|c| c.get("installdir"))).unwrap();
+        let depots_kv = root.get("depots");
+        let depots = depots_kv.map(parse_depots).unwrap_or_default();
+        let branches = depots_kv
+            .and_then(|d| d.get("branches"))
+            .map(parse_branches)
+            .unwrap_or_default();
+        let dlc_ids = vec!["110902".into(), "447130".into()];
+        AppDetails {
+            app_id,
+            name,
+            app_type,
+            install_dir,
+            depots,
+            branches,
+            dlc_ids,
+        }
+    }
+
+    #[test]
+    fn plan_selects_windows_english_depots_and_shared_entries() {
+        let details = details();
+        let plan = select_plan(&details, "public", "english").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert_eq!(ids, ["481", "482"]);
+        assert_eq!(plan.build_id, "3538192");
+        assert_eq!(plan.install_bytes, 1_906_055 + 100);
+        assert_eq!(plan.download_bytes, 797_632 + 50);
+        assert_eq!(plan.shared_depots.len(), 1);
+        assert_eq!(plan.shared_depots[0].depot_id, "229006");
+        assert_eq!(plan.shared_depots[0].from_app, "228980");
+        assert!(plan.warnings.iter().any(|w| w == "@t:steamDirect.warnDlc"));
+        assert_eq!(plan.install_dir, "Spacewar");
+    }
+
+    #[test]
+    fn plan_skips_other_language_depots_when_base_content_matches() {
+        let details = details();
+        let plan = select_plan(&details, "public", "turkish").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        // The untagged base depot stays; the English/French audio depots are
+        // skipped because Turkish selected no language depot.
+        assert_eq!(ids, ["481"]);
+        assert!(!plan
+            .warnings
+            .iter()
+            .any(|w| w == "@t:steamDirect.warnLanguageFallback"));
+    }
+
+    #[test]
+    fn install_dir_rejects_parent_traversal() {
+        assert!(safe_install_dir("..\\..\\Windows", "Game").is_err());
+        assert!(safe_install_dir("Spacewar", "Game").unwrap() == "Spacewar");
+        assert!(safe_install_dir("", "My Game!").is_ok());
+    }
+
+    #[test]
+    fn decode_binary_and_text_app_buffers() {
+        let text = decode_app_kv(APP_KV.as_bytes()).unwrap();
+        let root = app_root(text);
+        assert_eq!(
+            kv_str(root.get("common").and_then(|c| c.get("name"))).as_deref(),
+            Some("Spacewar")
+        );
+    }
+}

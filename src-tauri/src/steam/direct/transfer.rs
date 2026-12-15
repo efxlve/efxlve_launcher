@@ -1,0 +1,575 @@
+//! Steam direct install, update and repair transfer.
+//!
+//! One CM session resolves PICS metadata, depot keys and manifests; each depot
+//! is pinned to the CDN pool with `steamroom-client`'s `DepotJob`, which
+//! verifies existing files, reuses unchanged chunks and removes stale files
+//! from the previous manifest. The ACF is written last, after every depot
+//! succeeded, so an interrupted job never registers half an install.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use steamroom::cdn::CdnServer;
+use steamroom::client::LoggedIn;
+use steamroom::depot::manifest::DepotManifest;
+use steamroom::depot::{AppId, DepotId, DepotKey};
+use steamroom_client::download::{CdnChunkFetcher, DepotJob, DownloadStats, OldChunkLoc};
+use steamroom_client::event::DownloadEvent;
+
+use super::super::runtime::{steam_client_running, steam_install_path};
+use super::auth;
+use super::content;
+use super::library;
+use super::plan::{self, SteamDirectPlan};
+use super::{steam_error, CancelToken};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TransferSummary {
+    pub app_id: String,
+    pub name: String,
+    pub install_dir: String,
+    pub bytes: u64,
+    pub files: u64,
+    /// `install`, `update` or `repair`
+    pub mode: String,
+    pub build_id: String,
+}
+
+pub(crate) fn hex_key(value: &str) -> Option<DepotKey> {
+    let trimmed = value.trim();
+    if trimmed.len() != 64 {
+        return None;
+    }
+    let mut key = [0u8; 32];
+    for (index, chunk) in trimmed.as_bytes().chunks(2).enumerate() {
+        let text = std::str::from_utf8(chunk).ok()?;
+        key[index] = u8::from_str_radix(text, 16).ok()?;
+    }
+    Some(DepotKey(key))
+}
+
+pub(crate) fn key_hex(key: &DepotKey) -> String {
+    key.0.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+pub(crate) fn ensure_closed() -> Result<PathBuf, String> {
+    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    if steam_client_running(&steam) {
+        return Err("@t:steamDirect.closeSteam".to_string());
+    }
+    Ok(steam)
+}
+
+/// Removes steamroom's `.DepotDownloader` staging folder from the game folder
+/// when this job created it. Removes on drop so failed transfers stay tidy too.
+pub(crate) struct StagingGuard {
+    game_dir: PathBuf,
+    existed_before: bool,
+}
+
+impl StagingGuard {
+    pub(crate) fn new(game_dir: &Path) -> Self {
+        Self {
+            game_dir: game_dir.to_path_buf(),
+            existed_before: game_dir.join(".DepotDownloader").exists(),
+        }
+    }
+}
+
+impl Drop for StagingGuard {
+    fn drop(&mut self) {
+        library::cleanup_staging(&self.game_dir, self.existed_before);
+    }
+}
+
+pub(crate) fn manifest_install_bytes(manifest: &DepotManifest) -> u64 {
+    manifest
+        .total_uncompressed_size
+        .unwrap_or_else(|| manifest.files.iter().map(|file| file.size).sum())
+}
+
+fn old_layouts(
+    old: &DepotManifest,
+) -> (Vec<String>, HashMap<String, Vec<OldChunkLoc>>) {
+    let mut files = Vec::with_capacity(old.files.len());
+    let mut layouts: HashMap<String, Vec<OldChunkLoc>> = HashMap::new();
+    for file in &old.files {
+        let path = file.normalized_path();
+        files.push(path.clone());
+        let mut offset = 0u64;
+        let mut chunks = Vec::with_capacity(file.chunks.len());
+        for chunk in &file.chunks {
+            let chunk_offset = chunk.offset.unwrap_or(offset);
+            let size = chunk.uncompressed_size;
+            offset = chunk_offset.saturating_add(size as u64);
+            chunks.push(OldChunkLoc {
+                id: chunk.id.clone(),
+                offset: chunk_offset,
+                size,
+            });
+        }
+        layouts.insert(path, chunks);
+    }
+    (files, layouts)
+}
+
+pub(crate) struct DepotRun {
+    pub bytes: u64,
+    pub files: u64,
+    pub stats: DownloadStats,
+}
+
+/// Downloads, updates or verifies one depot into `game_dir`, emitting
+/// `steam-direct-progress` while bytes move.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn download_one_depot(
+    app: Option<&tauri::AppHandle>,
+    app_id: &str,
+    name: &str,
+    depot_id: u32,
+    manifest: &DepotManifest,
+    key: &DepotKey,
+    game_dir: &Path,
+    old_manifest: Option<&DepotManifest>,
+    servers: &[CdnServer],
+    cdn_auth_token: Option<String>,
+    cancel: &CancelToken,
+    base_bytes: u64,
+    base_files: u64,
+    global_total_bytes: u64,
+    phase: &str,
+) -> Result<DepotRun, String> {
+    if cancel.is_cancelled() {
+        return Err("@t:dl.cancelled".to_string());
+    }
+    let depot_bytes = manifest_install_bytes(manifest).max(1);
+    let depot_files = manifest.files.len() as u64;
+    let total_bytes = global_total_bytes.max(base_bytes.saturating_add(depot_bytes));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<DownloadEvent>();
+
+    let mut builder = DepotJob::builder()
+        .depot_id(DepotId(depot_id))
+        .depot_key(key.clone())
+        .install_dir(game_dir.to_path_buf())
+        .verify(true)
+        .max_downloads(8)
+        .event_sender(tx);
+    if let Some(old) = old_manifest {
+        let (files, layouts) = old_layouts(old);
+        if !files.is_empty() {
+            builder = builder.old_manifest_files(files).old_file_layouts(layouts);
+        }
+    }
+    let job = builder
+        .build()
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+    let cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
+    let pool = steamroom::cdn::CdnServerPool::new(servers.to_vec());
+    let fetcher = Arc::new(CdnChunkFetcher::new(cdn, pool, cdn_auth_token));
+
+    let app_for_task = app.cloned();
+    let app_id_owned = app_id.to_string();
+    let name_owned = name.to_string();
+    let phase_owned = phase.to_string();
+    let pump = tokio::spawn(async move {
+        let mut local_done = 0u64;
+        let mut local_files = 0u64;
+        let mut total_files = base_files.saturating_add(depot_files);
+        let mut file: String = String::new();
+        let mut last_emit = Instant::now();
+        let mut last_time = Instant::now();
+        let mut last_bytes = 0u64;
+        let mut rate = 0u64;
+        super::emit_progress(
+            app_for_task.as_ref(),
+            &app_id_owned,
+            &name_owned,
+            &phase_owned,
+            base_bytes.min(total_bytes),
+            total_bytes,
+            0,
+            base_files,
+            total_files,
+            "",
+        );
+        while let Some(event) = rx.recv().await {
+            match event {
+                DownloadEvent::DownloadStarted {
+                    total_files: event_files,
+                    ..
+                } => {
+                    total_files = base_files.saturating_add(event_files);
+                }
+                DownloadEvent::FileStarted { filename } => {
+                    file = filename;
+                }
+                DownloadEvent::FileCompleted { .. } | DownloadEvent::FileSkipped { .. } => {
+                    local_files = local_files.saturating_add(1);
+                }
+                DownloadEvent::DepotProgress {
+                    completed_bytes, ..
+                } => {
+                    local_done = completed_bytes;
+                }
+                _ => {}
+            }
+            if last_emit.elapsed() >= Duration::from_millis(250) {
+                let elapsed = last_time.elapsed().as_secs_f64().max(0.001);
+                if local_done >= last_bytes {
+                    rate = ((local_done - last_bytes) as f64 / elapsed) as u64;
+                }
+                last_bytes = local_done;
+                last_time = Instant::now();
+                let done = base_bytes
+                    .saturating_add(local_done)
+                    .min(total_bytes);
+                super::emit_progress(
+                    app_for_task.as_ref(),
+                    &app_id_owned,
+                    &name_owned,
+                    &phase_owned,
+                    done,
+                    total_bytes,
+                    rate,
+                    base_files.saturating_add(local_files),
+                    total_files,
+                    &file,
+                );
+                last_emit = Instant::now();
+            }
+        }
+    });
+
+    let result = {
+        let download = job.download(manifest, fetcher);
+        tokio::pin!(download);
+        tokio::select! {
+            _ = cancel.wait() => Err("@t:dl.cancelled".to_string()),
+            res = &mut download => res.map_err(|report| {
+                format!("@t:steamDirect.failed\u{1f}{report:?}")
+            }),
+        }
+    };
+    // Dropping `job` closes the event sender so the pump task exits.
+    drop(job);
+    let _ = pump.await;
+    let stats = result?;
+    Ok(DepotRun {
+        bytes: depot_bytes,
+        files: depot_files,
+        stats,
+    })
+}
+
+pub(crate) async fn cdn_auth_for(
+    client: &steamroom::client::SteamClient<LoggedIn>,
+    app_id: u32,
+    depot_id: u32,
+    servers: &[CdnServer],
+) -> Option<String> {
+    let host = servers.first()?.host.clone();
+    client
+        .get_cdn_auth_token(AppId(app_id), DepotId(depot_id), &host)
+        .await
+        .ok()
+        .and_then(|token| token.token)
+}
+
+/// Resolves PICS + an existing ACF into a complete plan for one app.
+pub(crate) async fn plan_for(
+    client: &steamroom::client::SteamClient<LoggedIn>,
+    steam: &Path,
+    app_id: u32,
+    library_path: Option<&str>,
+    language: Option<&str>,
+) -> Result<(SteamDirectPlan, Option<library::AcfInfo>, PathBuf, PathBuf), String> {
+    let details = content::fetch_app_details(client, app_id).await?;
+    let app_id_text = app_id.to_string();
+    let installed = library::find_installed(steam, &app_id_text);
+    let chosen_library = match &installed {
+        Some(info) => info.library_root.clone(),
+        None => library::resolve_library(steam, library_path)?,
+    };
+    let chosen_language = language
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| value.to_ascii_lowercase())
+        .or_else(|| {
+            installed
+                .as_ref()
+                .map(|info| info.language.trim().to_ascii_lowercase())
+                .filter(|value| !value.is_empty())
+        })
+        .unwrap_or_else(|| "english".to_string());
+    let mut plan = plan::select_plan(&details, "public", &chosen_language)?;
+    let game_dir = library::safe_install_path(
+        &library::common_dir(&chosen_library),
+        &plan.install_dir,
+    )?;
+    plan.library_path = chosen_library.to_string_lossy().to_string();
+    plan.target_path = game_dir.to_string_lossy().to_string();
+    if let Some(info) = &installed {
+        plan.installed = true;
+        plan.installed_library = info.library_root.to_string_lossy().to_string();
+        plan.installed_dir = info.install_dir.clone();
+        plan.update_available = !library::acf_is_current(&plan, info);
+    }
+    Ok((plan, installed, chosen_library, game_dir))
+}
+
+/// Installs or updates one app from Steam's CDN and registers the ACF. The
+/// caller holds the active job slot and cancel token.
+pub(crate) async fn install_app(
+    app: Option<&tauri::AppHandle>,
+    app_id: u32,
+    library_path: Option<String>,
+    language: Option<String>,
+    cancel: Arc<CancelToken>,
+) -> Result<TransferSummary, String> {
+    let steam = ensure_closed()?;
+    let client = auth::connect_any(app).await?;
+    let owner = auth::owner_any(app);
+    let app_id_text = app_id.to_string();
+    let (plan, existing, library_root, game_dir) = plan_for(
+        &client,
+        &steam,
+        app_id,
+        library_path.as_deref(),
+        language.as_deref(),
+    )
+    .await?;
+    let name = plan.name.clone();
+    let mode = if existing.is_some() {
+        if existing
+            .as_ref()
+            .map(|info| library::acf_is_current(&plan, info))
+            .unwrap_or(false)
+        {
+            "repair"
+        } else {
+            "update"
+        }
+    } else {
+        "install"
+    };
+    if cancel.is_cancelled() {
+        return Err("@t:dl.cancelled".to_string());
+    }
+
+    let (servers, manifest_pool) = content::cdn_pool(&client).await?;
+    let manifest_cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
+    let _cleanup = StagingGuard::new(&game_dir);
+    std::fs::create_dir_all(&game_dir)
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}creating {}: {error}", game_dir.display()))?;
+
+    let record = library::find_record(&app_id_text);
+    let mut depot_keys: BTreeMap<String, String> = BTreeMap::new();
+    let mut done_bytes = 0u64;
+    let mut done_files = 0u64;
+    let global_total = plan.install_bytes.max(1);
+    super::emit_progress(
+        app,
+        &app_id_text,
+        &name,
+        "downloading",
+        0,
+        global_total,
+        0,
+        0,
+        0,
+        "",
+    );
+
+    for depot in &plan.depots {
+        if cancel.is_cancelled() {
+            return Err("@t:dl.cancelled".to_string());
+        }
+        let depot_id: u32 = depot
+            .depot_id
+            .parse()
+            .map_err(|_| "@t:steamDirect.failed\u{1f}invalid depot id".to_string())?;
+        let manifest_id: u64 = depot
+            .manifest_id
+            .parse()
+            .map_err(|_| "@t:steamDirect.failed\u{1f}invalid manifest id".to_string())?;
+        let known_key = record
+            .as_ref()
+            .and_then(|record| record.depot_keys.get(&depot.depot_id))
+            .and_then(|value| hex_key(value));
+        let (manifest, key, _raw) = content::get_manifest(
+            &client,
+            &manifest_cdn,
+            &manifest_pool,
+            &servers,
+            app_id,
+            depot_id,
+            manifest_id,
+            "public",
+            known_key,
+        )
+        .await?;
+        depot_keys.insert(depot.depot_id.clone(), key_hex(&key));
+
+        let old_manifest = if let Some(info) = &existing {
+            if let Some(old) = info.depots.iter().find(|entry| entry.depot_id == depot.depot_id) {
+                if let Ok(old_id) = old.manifest_id.parse::<u64>() {
+                    if old_id != 0 && old_id != manifest_id {
+                        if let Some(cached) = content::cached_manifest(depot_id, old_id, &key) {
+                            Some(cached)
+                        } else {
+                            match content::get_manifest(
+                                &client,
+                                &manifest_cdn,
+                                &manifest_pool,
+                                &servers,
+                                app_id,
+                                depot_id,
+                                old_id,
+                                "public",
+                                Some(key.clone()),
+                            )
+                            .await
+                            {
+                                Ok((manifest, _, _)) => Some(manifest),
+                                Err(_) => None,
+                            }
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        let cdn_auth = cdn_auth_for(&client, app_id, depot_id, &servers).await;
+        let run = download_one_depot(
+            app,
+            &app_id_text,
+            &name,
+            depot_id,
+            &manifest,
+            &key,
+            &game_dir,
+            old_manifest.as_ref(),
+            &servers,
+            cdn_auth,
+            &cancel,
+            done_bytes,
+            done_files,
+            global_total,
+            "downloading",
+        )
+        .await?;
+        done_bytes = done_bytes.saturating_add(run.bytes);
+        done_files = done_files.saturating_add(run.files);
+        let _ = run.stats;
+    }
+
+    if cancel.is_cancelled() {
+        return Err("@t:dl.cancelled".to_string());
+    }
+    let final_total = global_total.max(done_bytes);
+    super::emit_progress(
+        app,
+        &app_id_text,
+        &name,
+        "finalizing",
+        final_total,
+        final_total,
+        0,
+        done_files,
+        done_files,
+        "",
+    );
+
+    // The ACF is the last write: a failure above leaves the old manifest and
+    // files intact so Steam still sees a consistent install.
+    library::write_acf(&steam, &library_root, &plan, &owner)?;
+    let record = library::plan_record(&plan, &library_root, &depot_keys, record.as_ref());
+    library::save_record(&record);
+    let _ = final_total;
+
+    Ok(TransferSummary {
+        app_id: app_id_text,
+        name,
+        install_dir: game_dir.to_string_lossy().to_string(),
+        bytes: plan.download_bytes,
+        files: done_files,
+        mode: mode.to_string(),
+        build_id: plan.build_id.clone(),
+    })
+}
+
+/// Checks one installed app against the live public branch. Returns the
+/// comparison and leaves the update decision to the caller.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectUpdate {
+    pub app_id: String,
+    pub name: String,
+    pub install_dir: String,
+    pub installed_build_id: String,
+    pub latest_build_id: String,
+    pub update_available: bool,
+    pub download_bytes: u64,
+    pub install_bytes: u64,
+}
+
+pub(crate) async fn check_update_with(
+    client: &steamroom::client::SteamClient<LoggedIn>,
+    steam: &Path,
+    installed: &library::AcfInfo,
+) -> Result<SteamDirectUpdate, String> {
+    let app_id: u32 = installed
+        .app_id
+        .parse()
+        .map_err(|_| "@t:steamDirect.badAppId".to_string())?;
+    let language = if installed.language.trim().is_empty() {
+        "english".to_string()
+    } else {
+        installed.language.to_ascii_lowercase()
+    };
+    let (plan, _, _, _) = plan_for(client, steam, app_id, None, Some(&language)).await?;
+    let update_available = !library::acf_is_current(&plan, installed);
+    let changed_download = if update_available {
+        plan.depots
+            .iter()
+            .filter(|depot| {
+                installed
+                    .depots
+                    .iter()
+                    .find(|old| old.depot_id == depot.depot_id)
+                    .map(|old| old.manifest_id != depot.manifest_id)
+                    .unwrap_or(true)
+            })
+            .map(|depot| depot.download_bytes)
+            .sum::<u64>()
+    } else {
+        0
+    };
+    Ok(SteamDirectUpdate {
+        app_id: installed.app_id.clone(),
+        name: plan.name,
+        install_dir: installed
+            .game_dir()
+            .map(|path| path.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        installed_build_id: installed.build_id.clone(),
+        latest_build_id: plan.build_id,
+        update_available,
+        download_bytes: changed_download,
+        install_bytes: if update_available { plan.install_bytes } else { 0 },
+    })
+}
+
+

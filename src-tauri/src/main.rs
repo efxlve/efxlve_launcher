@@ -413,6 +413,10 @@ pub struct EpicSettings {
     /// Base folder for itch.io installs (empty = `<home>/Games/itch.io`).
     #[serde(default)]
     pub itch_install_dir: Option<String>,
+    /// Install, update, verify and uninstall Steam games from the launcher
+    /// (experimental and off by default). Off keeps the `steam://` hand-off.
+    #[serde(default)]
+    pub steam_direct_enabled: Option<bool>,
     /// Linux/macOS compatibility manager: the runner used for new launches.
     #[serde(default)]
     pub compat_runner: Option<String>,
@@ -1041,7 +1045,8 @@ fn has_active_download(app: &AppHandle) -> bool {
         Err(_) => true,
     };
     let ubisoft = companion::ubi_direct_downloading();
-    epic || gog || nile || itch || ubisoft
+    let steam_direct = steam::direct_downloading();
+    epic || gog || nile || itch || ubisoft || steam_direct
 }
 
 /// True while any game is running. Closing the window must keep the screenshot
@@ -2667,6 +2672,20 @@ fn main() {
             companion::companion_achievements,
             companion::companion_achievements_summary,
             steam::steam_download_live,
+            steam::steam_direct_status,
+            steam::steam_direct_set_enabled,
+            steam::steam_direct_qr_begin,
+            steam::steam_direct_qr_cancel,
+            steam::steam_direct_login_local,
+            steam::steam_direct_logout,
+            steam::steam_direct_libraries,
+            steam::steam_direct_plan,
+            steam::steam_direct_install,
+            steam::steam_direct_cancel,
+            steam::steam_direct_verify,
+            steam::steam_direct_uninstall,
+            steam::steam_direct_check_update,
+            steam::steam_direct_check_updates,
             steam_watch::steam_watch_library,
             steam_running::steam_watch_running,
             game_running::game_watch_installed,

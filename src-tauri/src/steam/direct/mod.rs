@@ -1,0 +1,636 @@
+//! Steam direct downloads, updates, verification and uninstall.
+//!
+//! Experimental and opt-in while the Steam protocol path matures. The Steam
+//! client stays the launcher for DRM, overlay, achievements and cloud saves;
+//! this module owns the file lifecycle and writes a standard appmanifest ACF so
+//! the client recognizes the install. Direct mutations require the Steam client
+//! to be closed and fall back to the existing `steam://` hand-off when the
+//! setting is off.
+
+mod auth;
+mod content;
+mod library;
+mod manage;
+mod plan;
+mod transfer;
+mod verify;
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use serde::Serialize;
+use tauri::AppHandle;
+
+use super::runtime::{steam_client_running, steam_install_path};
+
+#[allow(unused_imports)]
+pub use auth::*;
+pub use library::SteamDirectLibrary;
+#[allow(unused_imports)]
+pub use plan::{SteamDirectPlan, SteamDirectPlanDepot, SteamDirectSharedDepot};
+pub use transfer::SteamDirectUpdate;
+pub use verify::SteamDirectVerifyReport;
+
+pub(crate) use library::data_dir;
+
+/// Errors from steamroom carry raw text after the key separator; the UI turns
+/// that into a readable line with `localizeMessage`.
+pub(crate) fn steam_error<E: std::fmt::Display>(error: E) -> String {
+    format!("@t:steamDirect.failed\u{1f}{error}")
+}
+
+/// Both ring and aws-lc-rs are compiled into this binary by other crates, so
+/// rustls cannot pick a process default on its own. Steamroom documents that
+/// the selected feature installs one before a connection; install the ring
+/// provider (already used by the launcher) once before any Steam TLS client.
+pub(crate) fn ensure_crypto_provider() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
+
+/// Per-app progress tick, mirroring the Ubisoft/EA progress shapes.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectProgress {
+    pub app_id: String,
+    pub name: String,
+    /// `downloading` | `finalizing` | `repair`
+    pub phase: String,
+    pub done_bytes: u64,
+    pub total_bytes: u64,
+    pub bytes_per_sec: u64,
+    pub files_done: u64,
+    pub total_files: u64,
+    pub file: String,
+}
+
+pub(crate) fn emit_progress(
+    app: Option<&AppHandle>,
+    app_id: &str,
+    name: &str,
+    phase: &str,
+    done_bytes: u64,
+    total_bytes: u64,
+    bytes_per_sec: u64,
+    files_done: u64,
+    total_files: u64,
+    file: &str,
+) {
+    use tauri::Emitter;
+    let Some(app) = app else {
+        return;
+    };
+    let _ = app.emit(
+        "steam-direct-progress",
+        SteamDirectProgress {
+            app_id: app_id.to_string(),
+            name: name.to_string(),
+            phase: phase.to_string(),
+            done_bytes,
+            total_bytes,
+            bytes_per_sec,
+            files_done,
+            total_files,
+            file: file.to_string(),
+        },
+    );
+}
+
+/// Cancellation for one running direct job. `DepotJob::download` is dropped by
+/// the `select!`, and completed files stay on disk for the next resume.
+#[derive(Default)]
+pub(crate) struct CancelToken {
+    flag: AtomicBool,
+    notify: tokio::sync::Notify,
+}
+
+impl CancelToken {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn cancel(&self) {
+        self.flag.store(true, Ordering::SeqCst);
+        self.notify.notify_one();
+    }
+
+    pub(crate) fn is_cancelled(&self) -> bool {
+        self.flag.load(Ordering::SeqCst)
+    }
+
+    pub(crate) async fn wait(&self) {
+        if self.is_cancelled() {
+            return;
+        }
+        self.notify.notified().await;
+    }
+}
+
+static JOBS: OnceLock<Mutex<HashMap<u32, Arc<CancelToken>>>> = OnceLock::new();
+static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
+
+fn jobs() -> &'static Mutex<HashMap<u32, Arc<CancelToken>>> {
+    JOBS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// True while a direct install, update or repair is active, read by the close
+/// guard in `main.rs`.
+pub(crate) fn is_downloading() -> bool {
+    jobs()
+        .lock()
+        .map(|map| !map.is_empty())
+        .unwrap_or(false)
+}
+
+/// Re-exported through `steam` for the window close guard.
+pub fn direct_downloading() -> bool {
+    is_downloading()
+}
+
+struct ActiveJobGuard {
+    app_id: u32,
+}
+
+impl Drop for ActiveJobGuard {
+    fn drop(&mut self) {
+        if let Ok(mut map) = jobs().lock() {
+            map.remove(&self.app_id);
+        }
+    }
+}
+
+fn register_job(app_id: u32) -> Result<(ActiveJobGuard, Arc<CancelToken>), String> {
+    let cancel = Arc::new(CancelToken::new());
+    let mut map = jobs().lock().map_err(|_| "@t:steamDirect.failed\u{1f}job lock".to_string())?;
+    // One CM job at a time: a second logon for the same account can close the
+    // first session, which would interrupt its manifest fetches.
+    if !map.is_empty() {
+        return Err("@t:dl.alreadyQueued".to_string());
+    }
+    map.insert(app_id, cancel.clone());
+    Ok((ActiveJobGuard { app_id }, cancel))
+}
+
+fn job_running(app_id: u32) -> bool {
+    jobs()
+        .lock()
+        .map(|map| map.contains_key(&app_id))
+        .unwrap_or(false)
+}
+
+fn set_last_error(error: &str) {
+    if let Ok(mut slot) = LAST_ERROR.lock() {
+        *slot = error.to_string();
+    }
+}
+
+fn clear_last_error() {
+    if let Ok(mut slot) = LAST_ERROR.lock() {
+        slot.clear();
+    }
+}
+
+fn last_error() -> String {
+    LAST_ERROR
+        .lock()
+        .map(|slot| slot.clone())
+        .unwrap_or_default()
+}
+
+fn enabled(app: &AppHandle) -> bool {
+    crate::load_settings(app).steam_direct_enabled.unwrap_or(false)
+}
+
+fn require_enabled(app: &AppHandle) -> Result<(), String> {
+    if enabled(app) {
+        Ok(())
+    } else {
+        Err("@t:steamDirect.disabled".to_string())
+    }
+}
+
+fn valid_app_id(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 10 && value.chars().all(|c| c.is_ascii_digit())
+}
+
+fn parse_app_id(value: &str) -> Result<u32, String> {
+    if !valid_app_id(value) {
+        return Err("@t:steamDirect.badAppId".to_string());
+    }
+    value
+        .parse::<u32>()
+        .map_err(|_| "@t:steamDirect.badAppId".to_string())
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectStatus {
+    pub enabled: bool,
+    pub installed: bool,
+    pub client_running: bool,
+    pub auth: SteamDirectAuthStatus,
+    pub active: Vec<String>,
+    pub last_error: String,
+}
+
+#[tauri::command]
+pub fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
+    let steam = steam_install_path();
+    let installed = steam.is_some();
+    let client_running = steam
+        .as_deref()
+        .map(steam_client_running)
+        .unwrap_or(false);
+    let active = jobs()
+        .lock()
+        .map(|map| {
+            let mut ids: Vec<String> = map.keys().map(|id| id.to_string()).collect();
+            ids.sort();
+            ids
+        })
+        .unwrap_or_default();
+    SteamDirectStatus {
+        enabled: enabled(&app),
+        installed,
+        client_running,
+        auth: auth::auth_status(&app),
+        active,
+        last_error: last_error(),
+    }
+}
+
+#[tauri::command]
+pub fn steam_direct_set_enabled(app: AppHandle, enabled: bool) {
+    let mut settings = crate::load_settings(&app);
+    settings.steam_direct_enabled = Some(enabled);
+    crate::save_settings(&app, &settings);
+    if !enabled {
+        clear_last_error();
+    }
+}
+
+#[tauri::command]
+pub fn steam_direct_libraries() -> Result<Vec<SteamDirectLibrary>, String> {
+    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    Ok(library::list_libraries(&steam))
+}
+
+#[tauri::command]
+pub async fn steam_direct_plan(
+    app: AppHandle,
+    app_id: String,
+    library_path: Option<String>,
+    language: Option<String>,
+) -> Result<SteamDirectPlan, String> {
+    require_enabled(&app)?;
+    let id = parse_app_id(&app_id)?;
+    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    let client = auth::connect(&app).await.map_err(|error| {
+        set_last_error(&error);
+        error
+    })?;
+    let (plan, _, _, _) =
+        transfer::plan_for(&client, &steam, id, library_path.as_deref(), language.as_deref())
+            .await
+            .map_err(|error| {
+                set_last_error(&error);
+                error
+            })?;
+    Ok(plan)
+}
+
+#[tauri::command]
+pub async fn steam_direct_check_update(
+    app: AppHandle,
+    app_id: String,
+) -> Result<SteamDirectUpdate, String> {
+    require_enabled(&app)?;
+    parse_app_id(&app_id)?;
+    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    let acf = library::find_installed(&steam, &app_id)
+        .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
+    let client = auth::connect(&app).await?;
+    transfer::check_update_with(&client, &steam, &acf).await
+}
+
+#[tauri::command]
+pub async fn steam_direct_check_updates(app: AppHandle) -> Result<Vec<SteamDirectUpdate>, String> {
+    if !enabled(&app) {
+        return Ok(Vec::new());
+    }
+    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    let records = library::load_records();
+    if records.is_empty() {
+        return Ok(Vec::new());
+    }
+    let client = auth::connect(&app).await?;
+    let mut updates = Vec::new();
+    for record in records {
+        let Some(acf) = library::find_installed(&steam, &record.app_id) else {
+            continue;
+        };
+        if job_running(record.app_id.parse::<u32>().unwrap_or(0)) {
+            continue;
+        }
+        if let Ok(update) = transfer::check_update_with(&client, &steam, &acf).await {
+            if update.update_available {
+                updates.push(update);
+            }
+        }
+    }
+    Ok(updates)
+}
+
+#[tauri::command]
+pub async fn steam_direct_install(
+    app: AppHandle,
+    app_id: String,
+    library_path: Option<String>,
+    language: Option<String>,
+) -> Result<(), String> {
+    require_enabled(&app)?;
+    let id = parse_app_id(&app_id)?;
+    transfer::ensure_closed()?;
+    let auth = auth::auth_status(&app);
+    if auth.state != "signed_in" {
+        return Err("@t:steam.err.notSignedIn".to_string());
+    }
+    let (guard, cancel) = register_job(id)?;
+    clear_last_error();
+    let app_for_task = app.clone();
+    tauri::async_runtime::spawn(async move {
+        use tauri::Emitter;
+        let _guard = guard;
+        let result = transfer::install_app(
+            Some(&app_for_task),
+            id,
+            library_path,
+            language,
+            cancel,
+        )
+        .await;
+        match result {
+            Ok(summary) => {
+                clear_last_error();
+                let _ = app_for_task.emit("steam-direct-done", summary);
+            }
+            Err(error) => {
+                let cancelled = error == "@t:dl.cancelled";
+                if !cancelled {
+                    set_last_error(&error);
+                }
+                let _ = app_for_task.emit(
+                    "steam-direct-failed",
+                    serde_json::json!({ "appId": id.to_string(), "error": error }),
+                );
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn steam_direct_cancel(app_id: String) {
+    let Ok(id) = app_id.parse::<u32>() else {
+        return;
+    };
+    if let Ok(map) = jobs().lock() {
+        if let Some(cancel) = map.get(&id) {
+            cancel.cancel();
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn steam_direct_verify(
+    app: AppHandle,
+    app_id: String,
+    repair: Option<bool>,
+) -> Result<SteamDirectVerifyReport, String> {
+    require_enabled(&app)?;
+    let id = parse_app_id(&app_id)?;
+    let repair = repair.unwrap_or(false);
+    if repair {
+        transfer::ensure_closed()?;
+        if auth::auth_status(&app).state != "signed_in" {
+            return Err("@t:steam.err.notSignedIn".to_string());
+        }
+        let (guard, cancel) = register_job(id)?;
+        let result = verify::verify_app(Some(&app), id, true, Some(cancel)).await;
+        drop(guard);
+        result
+    } else {
+        verify::verify_app(Some(&app), id, false, None).await
+    }
+}
+
+#[tauri::command]
+pub async fn steam_direct_uninstall(
+    app: AppHandle,
+    app_id: String,
+    delete_files: Option<bool>,
+) -> Result<(), String> {
+    require_enabled(&app)?;
+    let id = parse_app_id(&app_id)?;
+    if job_running(id) {
+        return Err("@t:dl.alreadyQueued".to_string());
+    }
+    let delete_files = delete_files.unwrap_or(true);
+    let id_text = app_id.clone();
+    let result = tokio::task::spawn_blocking(move || manage::uninstall(&id_text, delete_files))
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+    match &result {
+        Ok(()) => clear_last_error(),
+        Err(error) => set_last_error(error),
+    }
+    result
+}
+
+/// Test-only serialization for tests that touch env overrides.
+#[cfg(test)]
+pub(crate) fn test_lock() -> &'static Mutex<()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    &LOCK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_ids_reject_paths_and_letters() {
+        assert!(valid_app_id("480"));
+        assert!(!valid_app_id(""));
+        assert!(!valid_app_id("../480"));
+        assert!(!valid_app_id("480a"));
+        assert!(parse_app_id("480").is_ok());
+    }
+
+    #[test]
+    fn cancel_token_wakes_a_waiter() {
+        let cancel = Arc::new(CancelToken::new());
+        assert!(!cancel.is_cancelled());
+        cancel.cancel();
+        assert!(cancel.is_cancelled());
+    }
+
+    /// Live Spacewar (480/481) smoke test. Run with Steam closed:
+    /// `cargo test --manifest-path src-tauri/Cargo.toml live_spacewar_install -- --ignored --nocapture --test-threads=1`
+    #[tokio::test]
+    #[ignore = "live Steam CDN + local Steam library (Spacewar 480); Steam must be closed"]
+    async fn live_spacewar_install() {
+        let steam = transfer::ensure_closed().expect("close the Steam client first");
+        let data = std::env::temp_dir().join("efxlve-steam-direct-live-data");
+        let _ = std::fs::remove_dir_all(&data);
+        std::env::set_var("EFXLVE_STEAM_DIRECT_DATA_DIR", &data);
+        if library::find_installed(&steam, "480").is_some() {
+            manage::uninstall("480", true).expect("clean previous Spacewar test install");
+        }
+        let client = auth::connect_any(None).await.expect("local Steam token");
+        let (plan, _, root, game_dir) = transfer::plan_for(
+            &client,
+            &steam,
+            480,
+            None,
+            Some("english"),
+        )
+        .await
+        .expect("plan Spacewar");
+        assert_eq!(plan.name, "Spacewar");
+        assert!(plan.depots.iter().any(|depot| depot.depot_id == "481"));
+        assert_eq!(plan.build_id, "3538192");
+        assert!(root.join("steamapps").is_dir());
+        assert!(!game_dir.exists());
+        println!("plan: {:?}", plan);
+
+        let summary = transfer::install_app(
+            None,
+            480,
+            None,
+            Some("english".into()),
+            Arc::new(CancelToken::new()),
+        )
+        .await
+        .expect("install Spacewar from CDN");
+        assert_eq!(summary.mode, "install");
+        assert!(game_dir.join("SteamworksExample.exe").is_file());
+        assert!(!game_dir.join(".DepotDownloader").exists());
+        let acf = library::find_installed(&steam, "480").expect("Spacewar ACF");
+        assert_eq!(acf.build_id, "3538192");
+        assert_eq!(
+            acf.depots
+                .iter()
+                .find(|depot| depot.depot_id == "481")
+                .map(|depot| depot.manifest_id.as_str()),
+            Some("3183503801510301321")
+        );
+        println!("installed ACF: {}", acf.path.display());
+
+        let report = verify::verify_app(None, 480, false, None)
+            .await
+            .expect("clean verify");
+        assert_eq!(report.missing, 0);
+        assert_eq!(report.corrupt, 0);
+        assert!(report.checked >= 7);
+        println!("verify clean: {:?}", report);
+
+        let client = auth::connect_any(None).await.expect("client for update check");
+        let update = transfer::check_update_with(&client, &steam, &acf)
+            .await
+            .expect("update check");
+        assert!(!update.update_available);
+        assert_eq!(update.latest_build_id, "3538192");
+
+        // Corrupt one file and let repair fetch only the bad content.
+        std::fs::write(game_dir.join("DejaVuSans.txt"), b"corrupted by live test").unwrap();
+        let broken = verify::verify_app(None, 480, false, None)
+            .await
+            .expect("verify corrupt");
+        assert_eq!(broken.corrupt, 1);
+        let repaired = verify::verify_app(
+            None,
+            480,
+            true,
+            Some(Arc::new(CancelToken::new())),
+        )
+        .await
+        .expect("repair corrupt file");
+        assert_eq!(repaired.repaired, 1);
+        assert!(!game_dir.join(".DepotDownloader").exists());
+        let clean = verify::verify_app(None, 480, false, None)
+            .await
+            .expect("verify after repair");
+        assert_eq!(clean.corrupt, 0);
+        assert_eq!(clean.missing, 0);
+        println!("repair clean: {:?}", clean);
+    }
+
+    /// Removes the Spacewar test install; run after checking Steam recognizes it.
+    #[tokio::test]
+    #[ignore = "live Steam library cleanup for Spacewar 480; Steam must be closed"]
+    async fn live_spacewar_uninstall() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let steam = transfer::ensure_closed().expect("close the Steam client first");
+        let data = std::env::temp_dir().join("efxlve-steam-direct-live-data");
+        std::env::set_var("EFXLVE_STEAM_DIRECT_DATA_DIR", &data);
+        let Some(acf) = library::find_installed(&steam, "480") else {
+            println!("no Spacewar install to remove");
+            return;
+        };
+        let game_dir = acf.game_dir().expect("spacewar game dir");
+        assert!(game_dir.ends_with("Spacewar"));
+        manage::uninstall("480", true).expect("uninstall Spacewar");
+        let _ = std::fs::remove_file(
+            steam
+                .join("steamapps")
+                .join("appmanifest_480.acf.efxlve-backup"),
+        );
+        assert!(library::find_installed(&steam, "480").is_none());
+        assert!(!game_dir.exists());
+        assert!(library::find_record("480").is_none());
+    }
+
+    /// Starts a SteamClient QR challenge without approving it; proves the QR
+    /// endpoint and SVG renderer work with the launcher's crypto provider.
+    #[tokio::test]
+    #[ignore = "live Steam QR challenge; no phone approval needed"]
+    async fn live_qr_challenge_begins() {
+        ensure_crypto_provider();
+        let flow = steamroom_client::login::LoginBuilder::new()
+            .device_name("efxlve-launcher")
+            .with_qr()
+            .begin()
+            .await
+            .expect("QR challenge");
+        assert!(!flow.challenge_url().is_empty());
+        assert!(flow.challenge_url().starts_with("https://"));
+        assert!(crate::steam_auth::qr_svg(flow.challenge_url()).is_ok());
+        println!("qr challenge: {}", flow.challenge_url());
+    }
+
+    /// A pre-cancelled job performs no disk writes.
+    #[tokio::test]
+    #[ignore = "live Steam network; does not write with a cancelled token"]
+    async fn live_spacewar_pre_cancelled() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let steam = transfer::ensure_closed().expect("close the Steam client first");
+        let cancel = Arc::new(CancelToken::new());
+        cancel.cancel();
+        if library::find_installed(&steam, "480").is_none() {
+            let result = transfer::install_app(
+                None,
+                480,
+                None,
+                Some("english".into()),
+                cancel,
+            )
+            .await;
+            assert_eq!(result.unwrap_err(), "@t:dl.cancelled");
+            assert!(library::find_installed(&steam, "480").is_none());
+        }
+    }
+}

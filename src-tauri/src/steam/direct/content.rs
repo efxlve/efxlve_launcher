@@ -1,0 +1,181 @@
+//! PICS details and depot manifest retrieval with an app-data cache.
+//!
+//! Manifests are cached as the raw CDN zip under the launcher's own data
+//! directory, never inside a game folder. The cache lets verify/repair work
+//! offline for a launcher-installed game and keeps update deltas possible.
+
+use std::path::PathBuf;
+
+use steamroom::apps::AppInfo;
+use steamroom::cdn::{CdnClient, CdnServer, CdnServerPool};
+use steamroom::client::{LoggedIn, SteamClient};
+use steamroom::depot::manifest::DepotManifest;
+use steamroom::depot::{AppId, CellId, DepotId, DepotKey, ManifestId};
+use steamroom_client::manifest::parse_cdn_manifest;
+
+use super::plan::{parse_app_info, AppDetails};
+use super::{steam_error, data_dir};
+
+pub(crate) fn manifest_cache_path(depot_id: u32, manifest_id: u64) -> PathBuf {
+    data_dir()
+        .join("manifests")
+        .join(format!("{depot_id}_{manifest_id}.zip"))
+}
+
+pub(crate) fn load_cached_raw(depot_id: u32, manifest_id: u64) -> Option<Vec<u8>> {
+    std::fs::read(manifest_cache_path(depot_id, manifest_id))
+        .ok()
+        .filter(|bytes| !bytes.is_empty())
+}
+
+pub(crate) fn save_cached_raw(depot_id: u32, manifest_id: u64, raw: &[u8]) {
+    let path = manifest_cache_path(depot_id, manifest_id);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = path.with_extension("zip.tmp");
+    if std::fs::write(&tmp, raw).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+/// Parses a cached/CDN manifest and decrypts its file names with the depot key.
+pub(crate) fn decode_manifest(raw: &[u8], key: &DepotKey) -> Result<DepotManifest, String> {
+    let mut manifest = parse_cdn_manifest(raw).map_err(steam_error)?;
+    if manifest.filenames_encrypted {
+        manifest.decrypt_filenames(key).map_err(steam_error)?;
+    }
+    Ok(manifest)
+}
+
+/// Reads one app's PICS product info and parses its depot metadata.
+pub(crate) async fn fetch_app_details(
+    client: &SteamClient<LoggedIn>,
+    app_id: u32,
+) -> Result<AppDetails, String> {
+    let tokens = client
+        .pics_get_access_tokens(&[AppId(app_id)])
+        .await
+        .map_err(steam_error)?;
+    if tokens.is_empty() {
+        return Err("@t:steamDirect.appUnavailable".to_string());
+    }
+    let infos = client
+        .pics_get_product_info(&tokens)
+        .await
+        .map_err(steam_error)?;
+    let info: &AppInfo = infos
+        .iter()
+        .find(|info| info.app_id.map(|id| id.0) == Some(app_id))
+        .or_else(|| infos.first())
+        .ok_or_else(|| "@t:steamDirect.appUnavailable".to_string())?;
+    parse_app_info(app_id, info)
+}
+
+/// Gets the CDN pool for a logged-in session.
+pub(crate) async fn cdn_pool(
+    client: &SteamClient<LoggedIn>,
+) -> Result<(Vec<CdnServer>, CdnServerPool), String> {
+    let servers = client
+        .get_cdn_servers(CellId(0), Some(20))
+        .await
+        .map_err(steam_error)?;
+    if servers.is_empty() {
+        return Err("@t:steamDirect.noCdn".to_string());
+    }
+    let pool = CdnServerPool::new(servers.clone());
+    Ok((servers, pool))
+}
+
+/// Fetches a depot key from Steam. Callers that already stored the key pass it
+/// to `get_manifest` instead, allowing offline verify against cached manifests.
+pub(crate) async fn fetch_depot_key(
+    client: &SteamClient<LoggedIn>,
+    app_id: u32,
+    depot_id: u32,
+) -> Result<DepotKey, String> {
+    client
+        .get_depot_decryption_key(DepotId(depot_id), AppId(app_id))
+        .await
+        .map_err(steam_error)
+}
+
+/// Returns a decrypted manifest and its depot key, preferring the local cache.
+pub(crate) async fn get_manifest(
+    client: &SteamClient<LoggedIn>,
+    cdn: &CdnClient,
+    pool: &CdnServerPool,
+    servers: &[CdnServer],
+    app_id: u32,
+    depot_id: u32,
+    manifest_id: u64,
+    branch: &str,
+    known_key: Option<DepotKey>,
+) -> Result<(DepotManifest, DepotKey, Vec<u8>), String> {
+    let key = match known_key {
+        Some(key) => key,
+        None => fetch_depot_key(client, app_id, depot_id).await?,
+    };
+    if let Some(raw) = load_cached_raw(depot_id, manifest_id) {
+        match decode_manifest(&raw, &key) {
+            Ok(manifest) => return Ok((manifest, key, raw)),
+            Err(_) => {
+                let _ = std::fs::remove_file(manifest_cache_path(depot_id, manifest_id));
+            }
+        }
+    }
+    let request_code = match client
+        .get_manifest_request_code(
+            AppId(app_id),
+            DepotId(depot_id),
+            ManifestId(manifest_id),
+            Some(branch),
+            None,
+        )
+        .await
+    {
+        Ok(Some(code)) => code,
+        Ok(None) => 0,
+        Err(error) => return Err(steam_error(error)),
+    };
+    let host = servers
+        .first()
+        .map(|server| server.host.clone())
+        .unwrap_or_default();
+    let cdn_auth = if host.is_empty() {
+        None
+    } else {
+        match client
+            .get_cdn_auth_token(AppId(app_id), DepotId(depot_id), &host)
+            .await
+        {
+            Ok(token) => token.token,
+            Err(_) => None,
+        }
+    };
+    let raw = cdn
+        .download_manifest_pooled(
+            pool,
+            DepotId(depot_id),
+            ManifestId(manifest_id),
+            request_code,
+            cdn_auth.as_deref(),
+        )
+        .await
+        .map_err(steam_error)?;
+    let raw_vec = raw.to_vec();
+    let manifest = decode_manifest(&raw_vec, &key)?;
+    save_cached_raw(depot_id, manifest_id, &raw_vec);
+    Ok((manifest, key, raw_vec))
+}
+
+/// Loads a cached manifest without the network, for delta updates and offline
+/// verification. `None` means the cache has no usable copy.
+pub(crate) fn cached_manifest(
+    depot_id: u32,
+    manifest_id: u64,
+    key: &DepotKey,
+) -> Option<DepotManifest> {
+    let raw = load_cached_raw(depot_id, manifest_id)?;
+    decode_manifest(&raw, key).ok()
+}

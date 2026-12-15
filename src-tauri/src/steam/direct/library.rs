@@ -1,0 +1,727 @@
+//! Steam libraries, ACF files and the launcher's direct-install record.
+//!
+//! The game stays a normal Steam install: files live under
+//! `steamapps/common/<installdir>` and the source of truth for Steam is its
+//! `appmanifest_<appid>.acf`. The JSON record here only keeps what Steam does
+//! not store (depot keys for offline verify and the launcher's install mode).
+
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+
+use super::plan::SteamDirectPlan;
+use super::super::library::library_folders;
+use super::super::runtime::path_key;
+use super::super::vdf::{parse_vdf, Vdf};
+
+pub(crate) fn data_dir() -> PathBuf {
+    if let Some(path) = std::env::var_os("EFXLVE_STEAM_DIRECT_DATA_DIR") {
+        return PathBuf::from(path);
+    }
+    std::env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join(".config")
+        .join("efxlve")
+        .join("steam_direct")
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DepotRecord {
+    pub depot_id: String,
+    pub manifest_id: String,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SteamDirectRecord {
+    pub app_id: String,
+    pub name: String,
+    pub install_dir: String,
+    pub library_path: String,
+    pub build_id: String,
+    pub language: String,
+    pub depots: Vec<DepotRecord>,
+    /// Depot ID (decimal string) -> 32-byte key as hex.
+    #[serde(default)]
+    pub depot_keys: BTreeMap<String, String>,
+    pub installed_at: u64,
+}
+
+fn record_path() -> PathBuf {
+    if let Some(path) = std::env::var_os("EFXLVE_STEAM_DIRECT_RECORD") {
+        return PathBuf::from(path);
+    }
+    data_dir().join("installs.json")
+}
+
+pub(crate) fn load_records() -> Vec<SteamDirectRecord> {
+    let Ok(text) = std::fs::read_to_string(record_path()) else {
+        return Vec::new();
+    };
+    let mut records: Vec<SteamDirectRecord> = serde_json::from_str(&text).unwrap_or_default();
+    records.retain(|record| !record.app_id.is_empty() && !record.install_dir.is_empty());
+    records
+}
+
+pub(crate) fn find_record(app_id: &str) -> Option<SteamDirectRecord> {
+    load_records()
+        .into_iter()
+        .find(|record| record.app_id == app_id)
+}
+
+pub(crate) fn save_record(record: &SteamDirectRecord) {
+    let mut records = load_records();
+    records.retain(|existing| existing.app_id != record.app_id);
+    records.push(record.clone());
+    records.sort_by(|a, b| a.app_id.cmp(&b.app_id));
+    let path = record_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&records) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
+pub(crate) fn remove_record(app_id: &str) {
+    let mut records = load_records();
+    records.retain(|record| record.app_id != app_id);
+    let path = record_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&records) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectLibrary {
+    pub path: String,
+    pub label: String,
+    pub free_bytes: u64,
+    pub is_default: bool,
+}
+
+fn available_space(path: &Path) -> u64 {
+    let normalized = path.to_string_lossy().replace('/', "\\").to_lowercase();
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    let mut best: Option<(usize, u64)> = None;
+    for disk in disks.iter() {
+        let mount = disk.mount_point().to_string_lossy().replace('/', "\\").to_lowercase();
+        if normalized.starts_with(&mount) {
+            let length = mount.len();
+            if best.map(|(current, _)| length > current).unwrap_or(true) {
+                best = Some((length, disk.available_space()));
+            }
+        }
+    }
+    best.map(|(_, bytes)| bytes).unwrap_or(0)
+}
+
+fn library_labels(steam: &Path) -> Vec<(String, String)> {
+    let Ok(text) = std::fs::read_to_string(steam.join("steamapps").join("libraryfolders.vdf")) else {
+        return Vec::new();
+    };
+    let root = parse_vdf(&text);
+    let Some(folders) = root.get("libraryfolders") else {
+        return Vec::new();
+    };
+    folders
+        .entries()
+        .iter()
+        .filter_map(|(_, node)| {
+            let path = node.get("path").and_then(Vdf::as_str)?.to_string();
+            let label = node
+                .get("label")
+                .and_then(Vdf::as_str)
+                .unwrap_or("")
+                .to_string();
+            Some((path_key(Path::new(&path)), label))
+        })
+        .collect()
+}
+
+/// The registered Steam libraries as roots (the folder that contains
+/// `steamapps`), main install first.
+pub(crate) fn library_roots(steam: &Path) -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for steamapps in library_folders(steam) {
+        let root = steamapps
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| steam.to_path_buf());
+        if seen.insert(path_key(&root)) {
+            roots.push(root);
+        }
+    }
+    if roots.is_empty() {
+        roots.push(steam.to_path_buf());
+    }
+    roots
+}
+
+pub(crate) fn list_libraries(steam: &Path) -> Vec<SteamDirectLibrary> {
+    let labels = library_labels(steam);
+    let default_key = path_key(steam);
+    library_roots(steam)
+        .into_iter()
+        .map(|root| {
+            let key = path_key(&root);
+            let label = labels
+                .iter()
+                .find(|(path, _)| *path == key)
+                .map(|(_, label)| label.clone())
+                .unwrap_or_default();
+            let free_bytes = available_space(&root);
+            let is_default = key == default_key;
+            SteamDirectLibrary {
+                path: root.to_string_lossy().to_string(),
+                label,
+                free_bytes,
+                is_default,
+            }
+        })
+        .collect()
+}
+
+/// Resolves the selected library root, rejecting paths outside Steam's list.
+pub(crate) fn resolve_library(steam: &Path, requested: Option<&str>) -> Result<PathBuf, String> {
+    let roots = library_roots(steam);
+    let Some(requested) = requested.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(roots.first().cloned().unwrap_or_else(|| steam.to_path_buf()));
+    };
+    let wanted = path_key(Path::new(requested));
+    roots
+        .into_iter()
+        .find(|root| path_key(root) == wanted)
+        .ok_or_else(|| "@t:steamDirect.badLibrary".to_string())
+}
+
+pub(crate) fn common_dir(library_root: &Path) -> PathBuf {
+    library_root.join("steamapps").join("common")
+}
+
+/// A relative install directory with no parent/root/prefix components.
+pub(crate) fn safe_install_path(base: &Path, install_dir: &str) -> Result<PathBuf, String> {
+    let install_dir = install_dir.trim();
+    if install_dir.is_empty() {
+        return Err("@t:steamDirect.badInstallDir".to_string());
+    }
+    let path = Path::new(install_dir);
+    if path.is_absolute() {
+        return Err("@t:steamDirect.badInstallDir".to_string());
+    }
+    for component in path.components() {
+        match component {
+            Component::Normal(_) => {}
+            _ => return Err("@t:steamDirect.badInstallDir".to_string()),
+        }
+    }
+    Ok(base.join(path))
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct AcfDepot {
+    pub depot_id: String,
+    pub manifest_id: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub(crate) struct AcfInfo {
+    pub path: PathBuf,
+    pub steamapps: PathBuf,
+    pub library_root: PathBuf,
+    pub app_id: String,
+    pub name: String,
+    pub install_dir: String,
+    pub build_id: String,
+    pub state_flags: u32,
+    pub size_on_disk: u64,
+    pub last_owner: String,
+    pub last_played: u64,
+    pub language: String,
+    pub depots: Vec<AcfDepot>,
+    pub shared_depots: Vec<(String, String)>,
+}
+
+impl AcfInfo {
+    pub(crate) fn game_dir(&self) -> Result<PathBuf, String> {
+        safe_install_path(&common_dir(&self.library_root), &self.install_dir)
+    }
+}
+
+fn acf_u64(state: &Vdf, key: &str) -> u64 {
+    state
+        .get(key)
+        .and_then(Vdf::as_str)
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+fn parse_acf(text: &str, path: PathBuf, steamapps: PathBuf) -> Option<AcfInfo> {
+    let root = parse_vdf(text);
+    let state = root.get("AppState")?;
+    let app_id = state.get("appid").and_then(Vdf::as_str)?.trim().to_string();
+    if app_id.is_empty() {
+        return None;
+    }
+    let library_root = steamapps
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| steamapps.clone());
+    let depots = state
+        .get("InstalledDepots")
+        .map(|node| {
+            node.entries()
+                .iter()
+                .filter(|(id, _)| !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()))
+                .filter_map(|(id, entry)| {
+                    let manifest_id = entry
+                        .get("manifest")
+                        .and_then(Vdf::as_str)?
+                        .trim()
+                        .to_string();
+                    let size = entry
+                        .get("size")
+                        .and_then(Vdf::as_str)
+                        .and_then(|value| value.trim().parse::<u64>().ok())
+                        .unwrap_or(0);
+                    Some(AcfDepot {
+                        depot_id: id.clone(),
+                        manifest_id,
+                        size,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let shared_depots = state
+        .get("SharedDepots")
+        .map(|node| {
+            node.entries()
+                .iter()
+                .filter_map(|(id, value)| {
+                    Some((id.clone(), value.as_str()?.trim().to_string()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let language = state
+        .get("UserConfig")
+        .and_then(|node| node.get("language"))
+        .and_then(Vdf::as_str)
+        .or_else(|| {
+            state
+                .get("MountedConfig")
+                .and_then(|node| node.get("language"))
+                .and_then(Vdf::as_str)
+        })
+        .unwrap_or("")
+        .to_string();
+    Some(AcfInfo {
+        path,
+        steamapps,
+        library_root,
+        app_id,
+        name: state
+            .get("name")
+            .and_then(Vdf::as_str)
+            .unwrap_or("")
+            .to_string(),
+        install_dir: state
+            .get("installdir")
+            .and_then(Vdf::as_str)
+            .unwrap_or("")
+            .to_string(),
+        build_id: state
+            .get("buildid")
+            .and_then(Vdf::as_str)
+            .unwrap_or("")
+            .to_string(),
+        state_flags: acf_u64(state, "StateFlags") as u32,
+        size_on_disk: acf_u64(state, "SizeOnDisk"),
+        last_owner: state
+            .get("LastOwner")
+            .and_then(Vdf::as_str)
+            .unwrap_or("")
+            .to_string(),
+        last_played: acf_u64(state, "LastPlayed"),
+        language,
+        depots,
+        shared_depots,
+    })
+}
+
+/// Finds the app manifest in any Steam library.
+pub(crate) fn find_installed(steam: &Path, app_id: &str) -> Option<AcfInfo> {
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    for steamapps in library_folders(steam) {
+        let path = steamapps.join(format!("appmanifest_{app_id}.acf"));
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if let Some(info) = parse_acf(&text, path, steamapps) {
+            return Some(info);
+        }
+    }
+    None
+}
+
+fn escape_vdf(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn acf_text(
+    plan: &SteamDirectPlan,
+    owner: &str,
+    steam: &Path,
+    existing: Option<&AcfInfo>,
+    now: u64,
+) -> String {
+    let launcher = if cfg!(windows) {
+        steam.join("steam.exe")
+    } else {
+        steam.join("steam")
+    };
+    let last_played = existing.map(|info| info.last_played).unwrap_or(0);
+    let last_owner = if owner.trim().is_empty() {
+        existing.map(|info| info.last_owner.clone()).unwrap_or_default()
+    } else {
+        owner.trim().to_string()
+    };
+    let mut text = String::new();
+    text.push_str("\"AppState\"\n{\n");
+    let mut field = |key: &str, value: &str| {
+        text.push_str(&format!("\t\"{key}\"\t\t\"{}\"\n", escape_vdf(value)));
+    };
+    field("appid", &plan.app_id);
+    field("universe", "1");
+    field("LauncherPath", &launcher.to_string_lossy());
+    field("name", &plan.name);
+    field("StateFlags", "4");
+    field("installdir", &plan.install_dir);
+    field("LastUpdated", &now.to_string());
+    field("LastPlayed", &last_played.to_string());
+    field("SizeOnDisk", &plan.install_bytes.to_string());
+    field("StagingSize", "0");
+    field("buildid", &plan.build_id);
+    field("LastOwner", &last_owner);
+    field("DownloadType", "1");
+    field("UpdateResult", "0");
+    field("BytesToDownload", &plan.download_bytes.to_string());
+    field("BytesDownloaded", &plan.download_bytes.to_string());
+    field("BytesToStage", &plan.install_bytes.to_string());
+    field("BytesStaged", &plan.install_bytes.to_string());
+    field("TargetBuildID", &plan.build_id);
+    field("AutoUpdateBehavior", "0");
+    field("AllowOtherDownloadsWhileRunning", "0");
+    field("ScheduledAutoUpdate", "0");
+    text.push_str("\t\"InstalledDepots\"\n\t{\n");
+    for depot in &plan.depots {
+        text.push_str(&format!("\t\t\"{}\"\n\t\t{{\n", depot.depot_id));
+        text.push_str(&format!("\t\t\t\"manifest\"\t\t\"{}\"\n", depot.manifest_id));
+        text.push_str(&format!("\t\t\t\"size\"\t\t\"{}\"\n", depot.size_bytes));
+        text.push_str("\t\t}\n");
+    }
+    // Keep depots an existing Steam install had that this plan did not select
+    // (for example owned DLC). Rewriting only the planned base depots would
+    // make Steam think the add-ons were uninstalled.
+    if let Some(info) = existing {
+        for old in &info.depots {
+            if plan.depots.iter().any(|depot| depot.depot_id == old.depot_id) {
+                continue;
+            }
+            text.push_str(&format!("\t\t\"{}\"\n\t\t{{\n", old.depot_id));
+            text.push_str(&format!("\t\t\t\"manifest\"\t\t\"{}\"\n", old.manifest_id));
+            text.push_str(&format!("\t\t\t\"size\"\t\t\"{}\"\n", old.size));
+            text.push_str("\t\t}\n");
+        }
+    }
+    text.push_str("\t}\n");
+    let mut shared_entries: Vec<(String, String)> = plan
+        .shared_depots
+        .iter()
+        .map(|shared| (shared.depot_id.clone(), shared.from_app.clone()))
+        .collect();
+    if let Some(info) = existing {
+        for (depot, from_app) in &info.shared_depots {
+            if !shared_entries.iter().any(|(id, _)| id == depot) {
+                shared_entries.push((depot.clone(), from_app.clone()));
+            }
+        }
+    }
+    if !shared_entries.is_empty() {
+        text.push_str("\t\"SharedDepots\"\n\t{\n");
+        for (depot_id, from_app) in shared_entries {
+            text.push_str(&format!("\t\t\"{depot_id}\"\t\t\"{from_app}\"\n"));
+        }
+        text.push_str("\t}\n");
+    }
+    text.push_str("\t\"UserConfig\"\n\t{\n");
+    text.push_str(&format!("\t\t\"language\"\t\t\"{}\"\n", plan.language));
+    text.push_str("\t}\n\t\"MountedConfig\"\n\t{\n");
+    text.push_str(&format!("\t\t\"language\"\t\t\"{}\"\n", plan.language));
+    text.push_str("\t}\n}\n");
+    text
+}
+
+/// Writes the ACF last, after a backup of any previous manifest. Steam reads
+/// this file on its next start.
+pub(crate) fn write_acf(
+    steam: &Path,
+    library_root: &Path,
+    plan: &SteamDirectPlan,
+    owner: &str,
+) -> Result<PathBuf, String> {
+    let steamapps = library_root.join("steamapps");
+    if !steamapps.is_dir() {
+        return Err("@t:steamDirect.badLibrary".to_string());
+    }
+    let path = steamapps.join(format!("appmanifest_{}.acf", plan.app_id));
+    let existing = find_installed(steam, &plan.app_id);
+    let text = acf_text(plan, owner, steam, existing.as_ref(), now_secs());
+    if path.exists() {
+        let backup = path.with_extension("acf.efxlve-backup");
+        let _ = std::fs::copy(&path, &backup);
+        // Parse the old copy once to keep LastPlayed (and remember it if the
+        // same app was installed in another library before a move).
+    }
+    let tmp = path.with_extension("acf.efxlve-new");
+    std::fs::write(&tmp, text).map_err(|error| format!("ACF write failed: {error}"))?;
+    if std::fs::rename(&tmp, &path).is_err() {
+        std::fs::copy(&tmp, &path).map_err(|error| format!("ACF write failed: {error}"))?;
+        let _ = std::fs::remove_file(&tmp);
+    }
+    Ok(path)
+}
+
+pub(crate) fn cleanup_staging(game_dir: &Path, existed_before: bool) {
+    if existed_before {
+        return;
+    }
+    let staging = game_dir.join(".DepotDownloader");
+    if staging.is_dir() {
+        let _ = crate::legendary::transfers::force_remove_dir_all(&staging);
+    }
+}
+
+pub(crate) fn plan_record(
+    plan: &SteamDirectPlan,
+    library_root: &Path,
+    depot_keys: &BTreeMap<String, String>,
+    old: Option<&SteamDirectRecord>,
+) -> SteamDirectRecord {
+    let installed_at = old.map(|record| record.installed_at).unwrap_or_else(now_secs);
+    let mut keys = old.map(|record| record.depot_keys.clone()).unwrap_or_default();
+    for (depot_id, key) in depot_keys {
+        keys.insert(depot_id.clone(), key.clone());
+    }
+    SteamDirectRecord {
+        app_id: plan.app_id.clone(),
+        name: plan.name.clone(),
+        install_dir: common_dir(library_root)
+            .join(&plan.install_dir)
+            .to_string_lossy()
+            .to_string(),
+        library_path: library_root.to_string_lossy().to_string(),
+        build_id: plan.build_id.clone(),
+        language: plan.language.clone(),
+        depots: plan
+            .depots
+            .iter()
+            .map(|depot| DepotRecord {
+                depot_id: depot.depot_id.clone(),
+                manifest_id: depot.manifest_id.clone(),
+                size_bytes: depot.size_bytes,
+            })
+            .collect(),
+        depot_keys: keys,
+        installed_at,
+    }
+}
+
+/// Cheap comparison used by plan and update checks: same build and every
+/// planned depot manifest present with the same ID.
+pub(crate) fn acf_is_current(plan: &SteamDirectPlan, acf: &AcfInfo) -> bool {
+    if !plan.build_id.is_empty() && acf.build_id != plan.build_id {
+        return false;
+    }
+    plan.depots.iter().all(|planned| {
+        acf.depots
+            .iter()
+            .find(|depot| depot.depot_id == planned.depot_id)
+            .map(|depot| depot.manifest_id == planned.manifest_id)
+            .unwrap_or(false)
+    })
+}
+
+/// True when a destructive delete stays inside `steamapps/common`.
+pub(crate) fn safe_to_delete(common: &Path, target: &Path) -> bool {
+    if !target.starts_with(common) || target == common {
+        return false;
+    }
+    let Ok(common_canon) = common.canonicalize() else {
+        // common exists in every real library; if it does not, refuse.
+        return false;
+    };
+    if target.exists() {
+        let Ok(target_canon) = target.canonicalize() else {
+            return false;
+        };
+        target_canon.starts_with(&common_canon) && target_canon != common_canon
+    } else {
+        // Nothing to delete; the caller still removes the ACF.
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::steam::direct::plan::{
+        SteamDirectPlanDepot, SteamDirectSharedDepot,
+    };
+    use crate::steam::direct::test_lock;
+
+    fn sample_plan() -> SteamDirectPlan {
+        SteamDirectPlan {
+            app_id: "480".into(),
+            name: "Spacewar".into(),
+            install_dir: "Spacewar".into(),
+            library_path: String::new(),
+            target_path: String::new(),
+            language: "english".into(),
+            build_id: "3538192".into(),
+            download_bytes: 797_632,
+            install_bytes: 1_906_055,
+            depots: vec![SteamDirectPlanDepot {
+                depot_id: "481".into(),
+                manifest_id: "3183503801510301321".into(),
+                size_bytes: 1_906_055,
+                download_bytes: 797_632,
+            }],
+            shared_depots: vec![SteamDirectSharedDepot {
+                depot_id: "229006".into(),
+                from_app: "228980".into(),
+            }],
+            warnings: Vec::new(),
+            installed: false,
+            installed_library: String::new(),
+            installed_dir: String::new(),
+            update_available: false,
+        }
+    }
+
+    #[test]
+    fn acf_round_trips_through_the_existing_parser() {
+        let plan = sample_plan();
+        let text = acf_text(&plan, "76561199140017878", Path::new(r"C:\Program Files (x86)\Steam"), None, 100);
+        let info = parse_acf(
+            &text,
+            PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\appmanifest_480.acf"),
+            PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps"),
+        )
+        .expect("parsed acf");
+        assert_eq!(info.app_id, "480");
+        assert_eq!(info.name, "Spacewar");
+        assert_eq!(info.install_dir, "Spacewar");
+        assert_eq!(info.build_id, "3538192");
+        assert_eq!(info.state_flags, 4);
+        assert_eq!(info.depots.len(), 1);
+        assert_eq!(info.depots[0].manifest_id, "3183503801510301321");
+        assert_eq!(info.depots[0].size, 1_906_055);
+        assert_eq!(info.shared_depots, vec![("229006".into(), "228980".into())]);
+        assert!(acf_is_current(&plan, &info));
+    }
+
+    #[test]
+    fn old_build_marks_plan_outdated() {
+        let plan = sample_plan();
+        let mut info = parse_acf(
+            &acf_text(&plan, "1", Path::new("/steam"), None, 1),
+            PathBuf::from("/steam/steamapps/appmanifest_480.acf"),
+            PathBuf::from("/steam/steamapps"),
+        )
+        .unwrap();
+        info.build_id = "1".into();
+        assert!(!acf_is_current(&plan, &info));
+    }
+
+    #[test]
+    fn record_round_trips_with_isolated_file() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let temp = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-record-{}.json",
+            std::process::id()
+        ));
+        let previous = std::env::var_os("EFXLVE_STEAM_DIRECT_RECORD");
+        std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", &temp);
+        let record = SteamDirectRecord {
+            app_id: "480".into(),
+            name: "Spacewar".into(),
+            install_dir: r"C:\Steam\steamapps\common\Spacewar".into(),
+            library_path: r"C:\Steam".into(),
+            build_id: "3538192".into(),
+            language: "english".into(),
+            depots: vec![DepotRecord {
+                depot_id: "481".into(),
+                manifest_id: "3183503801510301321".into(),
+                size_bytes: 1_906_055,
+            }],
+            depot_keys: BTreeMap::from([("481".into(), "00".into())]),
+            installed_at: 1,
+        };
+        save_record(&record);
+        assert_eq!(find_record("480").unwrap().depots.len(), 1);
+        remove_record("480");
+        assert!(find_record("480").is_none());
+        match previous {
+            Some(value) => std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", value),
+            None => std::env::remove_var("EFXLVE_STEAM_DIRECT_RECORD"),
+        }
+        let _ = std::fs::remove_file(temp);
+    }
+
+    #[test]
+    fn safe_delete_requires_a_child_of_common() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-safe-{}",
+            std::process::id()
+        ));
+        let common = root.join("steamapps").join("common");
+        let game = common.join("Spacewar");
+        std::fs::create_dir_all(&game).unwrap();
+        assert!(safe_to_delete(&common, &game));
+        assert!(!safe_to_delete(&common, &common));
+        assert!(!safe_to_delete(&common, &root.join("steamapps").join("appmanifest_480.acf")));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn install_path_rejects_escape_components() {
+        let base = Path::new("/steam/steamapps/common");
+        assert!(safe_install_path(base, "Spacewar").is_ok());
+        assert!(safe_install_path(base, "../Game").is_err());
+        assert!(safe_install_path(base, "/abs").is_err());
+        assert!(safe_install_path(base, "").is_err());
+    }
+}
