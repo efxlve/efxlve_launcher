@@ -89,11 +89,18 @@ fn now_secs() -> u64 {
 
 fn auth_dir(app: &tauri::AppHandle) -> std::path::PathBuf {
     use tauri::Manager;
-    let dir = app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir())
-        .join("steam");
+    let base = app.path().app_data_dir().unwrap_or_else(|_| {
+        let home = std::env::var_os("USERPROFILE")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                app.path()
+                    .app_local_data_dir()
+                    .unwrap_or_else(|_| std::env::temp_dir())
+            });
+        home.join(".config").join("efxlve")
+    });
+    let dir = base.join("steam");
     let _ = std::fs::create_dir_all(&dir);
     dir
 }

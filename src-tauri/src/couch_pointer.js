@@ -90,11 +90,34 @@
     paint();
   }
 
+  function deepestElement(doc, x, y, depth) {
+    var el = doc.elementFromPoint(x, y);
+    var guard = 0;
+    while (el && el.shadowRoot && guard < 16) {
+      guard += 1;
+      var inner = el.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === el) break;
+      el = inner;
+    }
+    if (el && el.tagName === "IFRAME" && depth < 4) {
+      try {
+        var frameDoc = el.contentDocument;
+        if (frameDoc) {
+          var rect = el.getBoundingClientRect();
+          var nested = deepestElement(frameDoc, x - rect.left, y - rect.top, depth + 1);
+          if (nested) return nested;
+        }
+      } catch (_) {
+        /* Cross-origin frames stay on the iframe element. */
+      }
+    }
+    return el;
+  }
+
   function targetAt() {
-    if (pointer) pointer.style.setProperty("display", "none", "important");
-    var el = document.elementFromPoint(pos.x, pos.y);
-    if (pointer) pointer.style.setProperty("display", "block", "important");
-    return el || document.documentElement;
+    // The cursor already has pointer-events:none, so probing never needs to
+    // toggle display and force a synchronous layout on every click/scroll.
+    return deepestElement(document, pos.x, pos.y, 0) || document.documentElement;
   }
 
   function mouseEvent(type, extra) {
@@ -173,19 +196,29 @@
   function scroll(dx, dy) {
     ensure();
     var el = targetAt();
+    var view = el && el.ownerDocument ? el.ownerDocument.defaultView || window : window;
     var node = el;
+    var remainingX = Number(dx || 0);
+    var remainingY = Number(dy || 0);
     while (node && node !== document.body && node !== document.documentElement) {
-      var style = window.getComputedStyle(node);
+      var style = view.getComputedStyle(node);
       var canY = /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 4;
       var canX = /(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 4;
-      if ((dy && canY) || (dx && canX)) {
-        if (dy && canY) node.scrollTop += dy;
-        if (dx && canX) node.scrollLeft += dx;
-        return;
+      if (Math.abs(remainingY) > 0.5 && canY) {
+        var beforeY = node.scrollTop;
+        node.scrollTop += remainingY;
+        remainingY -= node.scrollTop - beforeY;
       }
+      if (Math.abs(remainingX) > 0.5 && canX) {
+        var beforeX = node.scrollLeft;
+        node.scrollLeft += remainingX;
+        remainingX -= node.scrollLeft - beforeX;
+      }
+      if (Math.abs(remainingX) <= 0.5 && Math.abs(remainingY) <= 0.5) return;
       node = node.parentElement;
     }
-    window.scrollBy(dx || 0, dy || 0);
+    // Once the inner box reaches its end, scroll the page with what is left.
+    window.scrollBy(remainingX, remainingY);
   }
 
   window.__efxlveCouchPointer = function (action, a, b) {
