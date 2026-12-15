@@ -559,9 +559,11 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `steam_direct_libraries` | `steamDirectLibraries({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_login_local` | `steamDirectLoginLocal({ ... })` | `src-tauri/src/steam/direct/auth.rs` |
 | `steam_direct_logout` | `steamDirectLogout({ ... })` | `src-tauri/src/steam/direct/auth.rs` |
+| `steam_direct_move` | `steamDirectMove({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_plan` | `steamDirectPlan({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_qr_begin` | `steamDirectQrBegin({ ... })` | `src-tauri/src/steam/direct/auth.rs` |
 | `steam_direct_qr_cancel` | `steamDirectQrCancel({ ... })` | `src-tauri/src/steam/direct/auth.rs` |
+| `steam_direct_register_library` | `steamDirectRegisterLibrary({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_set_enabled` | `steamDirectSetEnabled({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_status` | `steamDirectStatus({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_uninstall` | `steamDirectUninstall({ ... })` | `src-tauri/src/steam/direct/mod.rs` |

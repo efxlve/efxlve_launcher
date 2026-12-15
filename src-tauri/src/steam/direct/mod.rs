@@ -11,6 +11,7 @@ mod auth;
 mod content;
 mod library;
 mod manage;
+mod move_game;
 mod plan;
 mod transfer;
 mod verify;
@@ -27,6 +28,7 @@ use super::runtime::{steam_client_running, steam_install_path};
 #[allow(unused_imports)]
 pub use auth::*;
 pub use library::SteamDirectLibrary;
+pub use move_game::SteamDirectMove;
 #[allow(unused_imports)]
 pub use plan::{SteamDirectPlan, SteamDirectPlanDepot, SteamDirectSharedDepot};
 pub use transfer::SteamDirectUpdate;
@@ -278,6 +280,51 @@ pub fn steam_direct_libraries() -> Result<Vec<SteamDirectLibrary>, String> {
     Ok(library::list_libraries(&steam))
 }
 
+/// Adds a folder to Steam's library list (Steam must be closed). Returns the
+/// refreshed list of registered libraries.
+#[tauri::command]
+pub async fn steam_direct_register_library(
+    app: AppHandle,
+    path: String,
+) -> Result<Vec<SteamDirectLibrary>, String> {
+    require_enabled(&app)?;
+    transfer::ensure_closed()?;
+    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    let steam_for_task = steam.clone();
+    let path_for_task = path.clone();
+    tokio::task::spawn_blocking(move || {
+        library::register_library(&steam_for_task, &path_for_task)
+    })
+    .await
+    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
+    Ok(library::list_libraries(&steam))
+}
+
+/// Moves one installed app to another registered Steam library.
+#[tauri::command]
+pub async fn steam_direct_move(
+    app: AppHandle,
+    app_id: String,
+    destination: String,
+) -> Result<SteamDirectMove, String> {
+    require_enabled(&app)?;
+    let id = parse_app_id(&app_id)?;
+    if job_running(id) {
+        return Err("@t:dl.alreadyQueued".to_string());
+    }
+    let app_id_owned = app_id.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        move_game::move_game(&app_id_owned, &destination)
+    })
+    .await
+    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+    match &result {
+        Ok(_) => clear_last_error(),
+        Err(error) => set_last_error(error),
+    }
+    result
+}
+
 #[tauri::command]
 pub async fn steam_direct_plan(
     app: AppHandle,
@@ -292,13 +339,14 @@ pub async fn steam_direct_plan(
         set_last_error(&error);
         error
     })?;
-    let (plan, _, _, _) =
+    let (mut plan, _, _, _) =
         transfer::plan_for(&client, &steam, id, library_path.as_deref(), language.as_deref())
             .await
             .map_err(|error| {
                 set_last_error(&error);
                 error
             })?;
+    transfer::inspect_plan_content(&client, &mut plan).await;
     Ok(plan)
 }
 
@@ -567,6 +615,27 @@ mod tests {
         assert_eq!(clean.corrupt, 0);
         assert_eq!(clean.missing, 0);
         println!("repair clean: {:?}", clean);
+
+        // Resuming a paused job re-runs install_app over the existing tree;
+        // verified files stay and only the damaged one is rewritten.
+        std::fs::write(game_dir.join("DejaVuSans.txt"), b"partial resume").unwrap();
+        let resumed = transfer::install_app(
+            None,
+            480,
+            None,
+            Some("english".into()),
+            Arc::new(CancelToken::new()),
+        )
+        .await
+        .expect("resume install over existing files");
+        assert_eq!(resumed.mode, "repair");
+        assert!(!game_dir.join(".DepotDownloader").exists());
+        let after_resume = verify::verify_app(None, 480, false, None)
+            .await
+            .expect("verify after resume");
+        assert_eq!(after_resume.corrupt, 0);
+        assert_eq!(after_resume.missing, 0);
+        println!("resume clean: {:?}", after_resume);
     }
 
     /// Removes the Spacewar test install; run after checking Steam recognizes it.
@@ -610,6 +679,42 @@ mod tests {
         assert!(flow.challenge_url().starts_with("https://"));
         assert!(crate::steam_auth::qr_svg(flow.challenge_url()).is_ok());
         println!("qr challenge: {}", flow.challenge_url());
+    }
+
+    /// Plan warnings from PICS and decoded manifests for Spacewar.
+    #[tokio::test]
+    #[ignore = "live Steam PICS + manifest (Spacewar 480)"]
+    async fn live_spacewar_plan_warnings() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let _steam = transfer::ensure_closed().expect("close the Steam client first");
+        let data = std::env::temp_dir().join("efxlve-steam-direct-plan-data");
+        let _ = std::fs::remove_dir_all(&data);
+        std::env::set_var("EFXLVE_STEAM_DIRECT_DATA_DIR", &data);
+        let client = auth::connect_any(None).await.expect("local Steam token");
+        let (mut plan, _, _, _) = transfer::plan_for(
+            &client,
+            &_steam,
+            480,
+            None,
+            Some("english"),
+        )
+        .await
+        .expect("plan Spacewar");
+        transfer::inspect_plan_content(&client, &mut plan).await;
+        println!("warnings: {:?}", plan.warnings);
+        assert!(plan
+            .warnings
+            .iter()
+            .any(|warning| warning == "@t:steamDirect.warnDlc"));
+        assert!(plan
+            .warnings
+            .iter()
+            .any(|warning| warning == "@t:steamDirect.warnSharedDepots"));
+        assert!(plan
+            .warnings
+            .iter()
+            .any(|warning| warning == "@t:steamDirect.warnInstallScript"));
+        let _ = std::fs::remove_dir_all(&data);
     }
 
     /// A pre-cancelled job performs no disk writes.

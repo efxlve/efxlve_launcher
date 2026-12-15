@@ -2679,6 +2679,8 @@ fn main() {
             steam::steam_direct_login_local,
             steam::steam_direct_logout,
             steam::steam_direct_libraries,
+            steam::steam_direct_register_library,
+            steam::steam_direct_move,
             steam::steam_direct_plan,
             steam::steam_direct_install,
             steam::steam_direct_cancel,

@@ -321,6 +321,76 @@ pub(crate) async fn plan_for(
     Ok((plan, installed, chosen_library, game_dir))
 }
 
+/// True when a depot file is a Steam first-time-setup install script.
+pub(crate) fn is_install_script_file(file: &steamroom::depot::manifest::ManifestFile) -> bool {
+    let path = file.normalized_path().to_ascii_lowercase();
+    let name = path.rsplit('/').next().unwrap_or(&path);
+    name.starts_with("installscript") && name.ends_with(".vdf")
+}
+
+/// Adds warnings that only the decoded depot manifests reveal: install scripts
+/// and shared depot content. Best effort; a manifest failure is left for the
+/// install call to report.
+pub(crate) async fn inspect_plan_content(
+    client: &steamroom::client::SteamClient<LoggedIn>,
+    plan: &mut SteamDirectPlan,
+) {
+    let Ok(app_id) = plan.app_id.parse::<u32>() else {
+        return;
+    };
+    let Ok((servers, manifest_pool)) = content::cdn_pool(client).await else {
+        return;
+    };
+    let Ok(manifest_cdn) = steamroom::cdn::CdnClient::new() else {
+        return;
+    };
+    let mut has_script = false;
+    for depot in &plan.depots {
+        let (Ok(depot_id), Ok(manifest_id)) = (
+            depot.depot_id.parse::<u32>(),
+            depot.manifest_id.parse::<u64>(),
+        ) else {
+            continue;
+        };
+        let Ok((manifest, _, _)) = content::get_manifest(
+            client,
+            &manifest_cdn,
+            &manifest_pool,
+            &servers,
+            app_id,
+            depot_id,
+            manifest_id,
+            "public",
+            None,
+        )
+        .await
+        else {
+            continue;
+        };
+        if manifest.files.iter().any(is_install_script_file) {
+            has_script = true;
+        }
+    }
+    if has_script
+        && !plan
+            .warnings
+            .iter()
+            .any(|warning| warning == "@t:steamDirect.warnInstallScript")
+    {
+        plan.warnings
+            .push("@t:steamDirect.warnInstallScript".to_string());
+    }
+    if !plan.shared_depots.is_empty()
+        && !plan
+            .warnings
+            .iter()
+            .any(|warning| warning == "@t:steamDirect.warnSharedDepots")
+    {
+        plan.warnings
+            .push("@t:steamDirect.warnSharedDepots".to_string());
+    }
+}
+
 /// Installs or updates one app from Steam's CDN and registers the ACF. The
 /// caller holds the active job slot and cancel token.
 pub(crate) async fn install_app(
@@ -570,6 +640,27 @@ pub(crate) async fn check_update_with(
         download_bytes: changed_download,
         install_bytes: if update_available { plan.install_bytes } else { 0 },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest_file(name: &str) -> steamroom::depot::manifest::ManifestFile {
+        steamroom::depot::manifest::ManifestFile::new(name.to_string(), 12)
+    }
+
+    #[test]
+    fn install_script_detection_matches_nested_and_os_variants() {
+        assert!(is_install_script_file(&manifest_file("installscript.vdf")));
+        assert!(is_install_script_file(&manifest_file(
+            "_CommonRedist\\vcredist\\installscript_win.vdf"
+        )));
+        assert!(!is_install_script_file(&manifest_file(
+            "Data/installscript.txt"
+        )));
+        assert!(!is_install_script_file(&manifest_file("game.exe")));
+    }
 }
 
 
