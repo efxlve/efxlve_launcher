@@ -222,7 +222,11 @@ fn verify_manifests_inner(
                 }
                 Ok(())
             };
-            let path = match library::safe_install_path(game_dir, &rel) {
+            let path = match library::validate_manifest_file(
+                game_dir,
+                &rel,
+                file.link_target.as_deref(),
+            ) {
                 Ok(path) => path,
                 Err(_) => {
                     report.corrupt += 1;

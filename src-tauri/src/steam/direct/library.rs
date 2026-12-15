@@ -411,6 +411,89 @@ pub(crate) fn safe_install_path(base: &Path, install_dir: &str) -> Result<PathBu
     Ok(base.join(path))
 }
 
+fn unsafe_manifest() -> String {
+    "@t:steamDirect.failed\u{1f}unsafe manifest path".to_string()
+}
+
+/// Validates one depot manifest entry and its optional symlink target before a
+/// download or verify touches `root`. `steamroom`'s path normalization only
+/// swaps separators, so `..`, absolute paths and escaping symlink targets must
+/// be rejected here. Existing ancestor links are resolved and must stay under
+/// `root` as well; otherwise writing through a pre-existing symlink or
+/// junction could leave the game folder.
+pub(crate) fn validate_manifest_file(
+    root: &Path,
+    relative: &str,
+    link_target: Option<&str>,
+) -> Result<PathBuf, String> {
+    let path = safe_install_path(root, relative).map_err(|_| unsafe_manifest())?;
+    if let Ok(root_canon) = root.canonicalize() {
+        let rel = path.strip_prefix(root).map_err(|_| unsafe_manifest())?;
+        let mut current = root.to_path_buf();
+        for component in rel.components() {
+            let Component::Normal(part) = component else {
+                return Err(unsafe_manifest());
+            };
+            current.push(part);
+            if let Ok(meta) = std::fs::symlink_metadata(&current) {
+                if meta.file_type().is_symlink() {
+                    match current.canonicalize() {
+                        Ok(canon) if canon.starts_with(&root_canon) => {}
+                        _ => return Err(unsafe_manifest()),
+                    }
+                } else if meta.is_dir() {
+                    if let Ok(canon) = current.canonicalize() {
+                        if !canon.starts_with(&root_canon) {
+                            return Err(unsafe_manifest());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if let Some(target) = link_target {
+        validate_link_target(relative, target)?;
+    }
+    Ok(path)
+}
+
+/// A relative symlink target must stay inside the game folder when resolved
+/// from the link's parent directory.
+fn validate_link_target(relative: &str, target: &str) -> Result<(), String> {
+    if target.trim().is_empty() {
+        return Err(unsafe_manifest());
+    }
+    let normalized = target.replace('\\', "/");
+    let target_path = Path::new(&normalized);
+    if target_path.is_absolute() {
+        return Err(unsafe_manifest());
+    }
+    let mut depth: usize = 0;
+    if let Some(parent) = Path::new(relative).parent() {
+        for component in parent.components() {
+            match component {
+                Component::Normal(_) => depth += 1,
+                Component::CurDir => {}
+                _ => return Err(unsafe_manifest()),
+            }
+        }
+    }
+    for component in target_path.components() {
+        match component {
+            Component::Normal(_) => depth += 1,
+            Component::ParentDir => {
+                if depth == 0 {
+                    return Err(unsafe_manifest());
+                }
+                depth -= 1;
+            }
+            Component::CurDir => {}
+            _ => return Err(unsafe_manifest()),
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct AcfDepot {
     pub depot_id: String,
@@ -1432,6 +1515,32 @@ mod tests {
         assert!(safe_install_path(base, "../Game").is_err());
         assert!(safe_install_path(base, "/abs").is_err());
         assert!(safe_install_path(base, "").is_err());
+    }
+
+    #[test]
+    fn manifest_paths_and_symlink_targets_stay_inside_the_game_folder() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-manifest-paths-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        std::fs::create_dir_all(game.join("bin")).unwrap();
+        assert!(validate_manifest_file(&game, "bin/game.exe", None).is_ok());
+        assert!(validate_manifest_file(&game, "../escape.bin", None).is_err());
+        assert!(validate_manifest_file(&game, "/absolute.bin", None).is_err());
+        assert!(validate_manifest_file(&game, "bin/link", Some("game.exe")).is_ok());
+        assert!(validate_manifest_file(&game, "bin/link", Some("../root.bin")).is_ok());
+        assert!(validate_manifest_file(&game, "bin/link", Some("../../escape")).is_err());
+        assert!(validate_manifest_file(&game, "bin/link", Some("/etc/passwd")).is_err());
+        #[cfg(unix)]
+        {
+            let outside = root.join("outside");
+            std::fs::create_dir_all(&outside).unwrap();
+            std::os::unix::fs::symlink(&outside, game.join("escape")).unwrap();
+            assert!(validate_manifest_file(&game, "escape/file.bin", None).is_err());
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

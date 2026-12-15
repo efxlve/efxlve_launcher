@@ -514,6 +514,27 @@ pub(crate) async fn download_one_depot(
     if cancel.is_cancelled() {
         return Err("@t:dl.cancelled".to_string());
     }
+    // Validate every manifest path and symlink target before DepotJob can
+    // create folders, links or files; steamroom itself does not reject `..`
+    // or absolute/drive paths.
+    for file in &manifest.files {
+        library::validate_manifest_file(
+            game_dir,
+            &file.normalized_path(),
+            file.link_target.as_deref(),
+        )?;
+    }
+    if let Some(old) = old_manifest {
+        // Old layouts are used for delta reuse from the same game folder, so a
+        // stale cached manifest must not point outside it either.
+        for file in &old.files {
+            library::validate_manifest_file(
+                game_dir,
+                &file.normalized_path(),
+                file.link_target.as_deref(),
+            )?;
+        }
+    }
     let depot_bytes = manifest_install_bytes(manifest).max(1);
     let depot_files = manifest.files.len() as u64;
     let total_bytes = global_total_bytes.max(base_bytes.saturating_add(depot_bytes));
