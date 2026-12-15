@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Eine direkte Steam-Übertragung läuft bereits. Warten Sie, bis sie fertig ist, oder brechen Sie sie zuerst ab.",
   "steamDirect.pausedTitle": "Angehaltene Steam-Downloads",
   "steamDirect.sharedInstallDir": "Dieser Spielordner wird auch von Steam-App {a1} verwendet; deinstalliere zuerst diese Kopie.",
-  "steamDirect.gameRunning": "Schließe das Spiel, bevor du es deinstallierst."
+  "steamDirect.gameRunning": "Schließe das Spiel, bevor du es deinstallierst.",
+  "steamDirect.cleanupPartialConfirm": "Diesen pausierten Download entfernen und die unvollständigen Dateien löschen?"
 }

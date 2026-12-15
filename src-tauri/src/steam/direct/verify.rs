@@ -7,6 +7,7 @@
 //! the normal depot job with verify enabled, so only bad or missing files are
 //! fetched and delta reuse still applies.
 
+use std::future::Future;
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
@@ -45,6 +46,22 @@ enum FileState {
     Ok,
     Missing,
     Corrupt,
+}
+
+async fn cancel_or<T>(
+    cancel: Option<&Arc<CancelToken>>,
+    future: impl Future<Output = T>,
+) -> Result<T, String> {
+    match cancel {
+        Some(cancel) => {
+            tokio::select! {
+                biased;
+                _ = cancel.wait() => Err("@t:dl.cancelled".to_string()),
+                value = future => Ok(value),
+            }
+        }
+        None => Ok(future.await),
+    }
 }
 
 /// Progress sink for the hashing pass. It stays silent for a plain verify with
@@ -327,6 +344,7 @@ async fn resolve_depots(
     acf: &library::AcfInfo,
     record: Option<&library::SteamDirectRecord>,
     allow_active_job: bool,
+    cancel: Option<&Arc<CancelToken>>,
 ) -> Result<Vec<ResolvedDepot>, String> {
     let mut resolved: Vec<ResolvedDepot> = Vec::new();
     let mut pending: Vec<(u32, u64, Option<DepotKey>)> = Vec::new();
@@ -365,29 +383,32 @@ async fn resolve_depots(
     if !pending.is_empty() {
         // Only the network resolution needs the CM slot; hashing the game
         // afterwards must not block other read-only commands.
-        let _read = super::READ_CM_LOCK.lock().await;
+        let _read = cancel_or(cancel, super::READ_CM_LOCK.lock()).await?;
         // A transfer may have been registered while this read waited for the
         // lock; opening a second CM session would close the active transfer.
         if !allow_active_job {
             super::ensure_idle()?;
         }
-        let client = auth::connect_any(app).await?;
-        let (servers, pool) = content::cdn_pool(&client).await?;
+        let client = cancel_or(cancel, auth::connect_any(app)).await??;
+        let (servers, pool) = cancel_or(cancel, content::cdn_pool(&client)).await??;
         let cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
         let branch = acf.branch().to_string();
         for (depot_id, manifest_id, key) in pending {
-            let (manifest, depot_key, _raw) = content::get_manifest(
-                &client,
-                &cdn,
-                &pool,
-                &servers,
-                app_id,
-                depot_id,
-                manifest_id,
-                &branch,
-                key,
+            let (manifest, depot_key, _raw) = cancel_or(
+                cancel,
+                content::get_manifest(
+                    &client,
+                    &cdn,
+                    &pool,
+                    &servers,
+                    app_id,
+                    depot_id,
+                    manifest_id,
+                    &branch,
+                    key,
+                ),
             )
-            .await?;
+            .await??;
             resolved.push(ResolvedDepot {
                 depot_id,
                 manifest,
@@ -422,7 +443,16 @@ pub(crate) async fn verify_app(
     };
     let job_registered = cancel.is_some();
     let resolved = Arc::new(
-        resolve_depots(app, &steam, app_id, &acf, record.as_ref(), job_registered).await?,
+        resolve_depots(
+            app,
+            &steam,
+            app_id,
+            &acf,
+            record.as_ref(),
+            job_registered,
+            cancel.as_ref(),
+        )
+        .await?,
     );
     let manifests_for_sink: Vec<&DepotManifest> =
         resolved.iter().map(|depot| &depot.manifest).collect();
@@ -470,10 +500,11 @@ pub(crate) async fn verify_app(
     let client = {
         // Wait for any read-only CM command that started before this repair
         // job was registered; new read commands are rejected by ensure_idle.
-        let _read = super::READ_CM_LOCK.lock().await;
-        auth::connect_any(app).await?
+        let _read = cancel_or(Some(&cancel), super::READ_CM_LOCK.lock()).await?;
+        cancel_or(Some(&cancel), auth::connect_any(app)).await??
     };
-    let (servers, _pool) = content::cdn_pool(&client).await?;
+    let (servers, _pool) =
+        cancel_or(Some(&cancel), content::cdn_pool(&client)).await??;
     let bad_depots_total_bytes: u64 = resolved
         .iter()
         .enumerate()

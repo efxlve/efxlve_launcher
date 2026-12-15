@@ -1200,6 +1200,8 @@ export const S = {
   steamDirectJobMeta: ({} as Record<string, { appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null }>),
   steamDirectPaused: ({} as Record<string, { appId: string; appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null; doneBytes: number; totalBytes: number }>),
   steamDirectPauseRequested: (new Set<string>()) as Set<string>,
+  /** Active download ids cancelled by the user whose partial files should be cleaned after the job stops. */
+  steamDirectCleanupRequested: (new Set<string>()) as Set<string>,
   steamApiKey: (null) as string | null,
   steamDetails: (new Map()) as Map<string, import("../steam").SteamGameDetails>,
   /** Steam account sign-in (ROADMAP §13). `null` until the first status call. */

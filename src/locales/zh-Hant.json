@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Steam 直接傳輸正在進行中。請等待完成或先取消。",
   "steamDirect.pausedTitle": "已暫停的 Steam 下載",
   "steamDirect.sharedInstallDir": "此遊戲資料夾也被 Steam 應用程式 {a1} 使用；請先解除安裝該副本。",
-  "steamDirect.gameRunning": "解除安裝前請先關閉遊戲。"
+  "steamDirect.gameRunning": "解除安裝前請先關閉遊戲。",
+  "steamDirect.cleanupPartialConfirm": "移除此暫停的下載並刪除其部分檔案？"
 }

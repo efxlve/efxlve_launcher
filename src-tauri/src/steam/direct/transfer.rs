@@ -418,6 +418,17 @@ pub(crate) struct DepotRun {
     pub stats: DownloadStats,
 }
 
+async fn cancel_or<T>(
+    cancel: &Arc<CancelToken>,
+    future: impl std::future::Future<Output = T>,
+) -> Result<T, String> {
+    tokio::select! {
+        biased;
+        _ = cancel.wait() => Err("@t:dl.cancelled".to_string()),
+        value = future => Ok(value),
+    }
+}
+
 struct PreparedDepot {
     depot_id: u32,
     manifest_id: u64,
@@ -808,7 +819,11 @@ pub(crate) async fn download_one_depot(
                 Err("@t:steamDirect.closeSteam".to_string())
             }
             res = &mut download => res.map_err(|report| {
-                format!("@t:steamDirect.failed\u{1f}{report:?}")
+                if cancel.is_cancelled() {
+                    "@t:dl.cancelled".to_string()
+                } else {
+                    format!("@t:steamDirect.failed\u{1f}{report:?}")
+                }
             }),
         }
     };
@@ -984,19 +999,22 @@ pub(crate) async fn install_app(
         // Wait for a read-only CM command that may have started before this
         // job was registered; once the job exists, new read commands are
         // rejected by `ensure_idle`.
-        let _read = super::READ_CM_LOCK.lock().await;
-        auth::connect_any(app).await?
+        let _read = cancel_or(&cancel, super::READ_CM_LOCK.lock()).await?;
+        cancel_or(&cancel, auth::connect_any(app)).await??
     };
     let owner = auth::owner_any(app);
     let app_id_text = app_id.to_string();
-    let (plan, existing, library_root, game_dir) = plan_for(
-        &client,
-        &steam,
-        app_id,
-        library_path.as_deref(),
-        language.as_deref(),
+    let (plan, existing, library_root, game_dir) = cancel_or(
+        &cancel,
+        plan_for(
+            &client,
+            &steam,
+            app_id,
+            library_path.as_deref(),
+            language.as_deref(),
+        ),
     )
-    .await?;
+    .await??;
     let name = plan.name.clone();
     let mode = if existing.is_some() {
         if existing
@@ -1015,7 +1033,7 @@ pub(crate) async fn install_app(
         return Err("@t:dl.cancelled".to_string());
     }
 
-    let (servers, manifest_pool) = content::cdn_pool(&client).await?;
+    let (servers, manifest_pool) = cancel_or(&cancel, content::cdn_pool(&client)).await??;
     let manifest_cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
     let cleanup = StagingGuard::new(&game_dir);
 
@@ -1044,18 +1062,21 @@ pub(crate) async fn install_app(
             .as_ref()
             .and_then(|record| record.depot_keys.get(&depot.depot_id))
             .and_then(|value| hex_key(value));
-        let (manifest, key, _raw) = content::get_manifest(
-            &client,
-            &manifest_cdn,
-            &manifest_pool,
-            &servers,
-            app_id,
-            depot_id,
-            manifest_id,
-            &plan.branch,
-            known_key,
+        let (manifest, key, _raw) = cancel_or(
+            &cancel,
+            content::get_manifest(
+                &client,
+                &manifest_cdn,
+                &manifest_pool,
+                &servers,
+                app_id,
+                depot_id,
+                manifest_id,
+                &plan.branch,
+                known_key,
+            ),
         )
-        .await?;
+        .await??;
         depot_keys.insert(depot.depot_id.clone(), key_hex(&key));
         let depot_paths: Vec<String> = manifest
             .files
@@ -1085,21 +1106,25 @@ pub(crate) async fn install_app(
                     {
                         Some(cached)
                     } else {
-                        match content::get_manifest(
-                            &client,
-                            &manifest_cdn,
-                            &manifest_pool,
-                            &servers,
-                            app_id,
-                            depot_id,
-                            old_id,
-                            &plan.branch,
-                            Some(key.clone()),
+                        match cancel_or(
+                            &cancel,
+                            content::get_manifest(
+                                &client,
+                                &manifest_cdn,
+                                &manifest_pool,
+                                &servers,
+                                app_id,
+                                depot_id,
+                                old_id,
+                                &plan.branch,
+                                Some(key.clone()),
+                            ),
                         )
                         .await
                         {
-                            Ok((manifest, _, _)) => Some(manifest),
-                            Err(_) => None,
+                            Ok(Ok((manifest, _, _))) => Some(manifest),
+                            Ok(Err(_)) => None,
+                            Err(_) => return Err("@t:dl.cancelled".to_string()),
                         }
                     }
                 } else {

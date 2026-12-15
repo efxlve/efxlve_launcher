@@ -555,6 +555,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `steam_direct_cancel` | `steamDirectCancel({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_check_update` | `steamDirectCheckUpdate({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_check_updates` | `steamDirectCheckUpdates({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
+| `steam_direct_cleanup_partial` | `steamDirectCleanupPartial({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_install` | `steamDirectInstall({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_libraries` | `steamDirectLibraries({ ... })` | `src-tauri/src/steam/direct/mod.rs` |
 | `steam_direct_move` | `steamDirectMove({ ... })` | `src-tauri/src/steam/direct/mod.rs` |

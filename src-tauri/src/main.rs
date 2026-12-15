@@ -2687,6 +2687,7 @@ fn main() {
             steam::steam_direct_cancel,
             steam::steam_direct_verify,
             steam::steam_direct_uninstall,
+            steam::steam_direct_cleanup_partial,
             steam::steam_direct_check_update,
             steam::steam_direct_check_updates,
             steam_watch::steam_watch_library,

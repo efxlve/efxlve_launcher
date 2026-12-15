@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Прямая передача Steam уже выполняется. Дождитесь её завершения или сначала отмените её.",
   "steamDirect.pausedTitle": "Приостановленные загрузки Steam",
   "steamDirect.sharedInstallDir": "Эта папка игры также используется приложением Steam {a1}; сначала удалите ту копию.",
-  "steamDirect.gameRunning": "Закройте игру перед удалением."
+  "steamDirect.gameRunning": "Закройте игру перед удалением.",
+  "steamDirect.cleanupPartialConfirm": "Удалить эту приостановленную загрузку и её частичные файлы?"
 }

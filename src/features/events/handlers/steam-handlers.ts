@@ -35,6 +35,7 @@ import { epicSelectFolderDialog } from "../../../epic";
 import {
   steamDirectCancel,
   steamDirectCheckUpdate,
+  steamDirectCleanupPartial,
   steamDirectInstall,
   steamDirectLibraries,
   steamDirectMove,
@@ -214,9 +215,13 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         // Cancel overrides a pause request: a paused row must not appear after
         // the user explicitly cancelled the job.
         S.steamDirectPauseRequested.delete(id);
+        if (S.steamDirectInstalling.has(id)) S.steamDirectCleanupRequested.add(id);
         delete S.steamDirectPaused[id];
         persistSteamDirectPaused();
-        void steamDirectCancel(id).catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
+        void steamDirectCancel(id).catch((e: unknown) => {
+          S.steamDirectCleanupRequested.delete(id);
+          toast(localizeMessage(String(e)), "err");
+        });
       }
       return true;
 
@@ -291,9 +296,28 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
 
     case "steam-direct-paused-remove":
       if (id) {
-        delete S.steamDirectPaused[id];
-        persistSteamDirectPaused();
-        scheduleRender();
+        const paused = S.steamDirectPaused[id];
+        void askConfirm({
+          title: i18nT("steamDirect.removePaused"),
+          name: paused?.title || id,
+          body: i18nT("steamDirect.cleanupPartialConfirm"),
+          confirm: i18nT("common.delete"),
+          cancel: i18nT("common.cancel"),
+        }).then((ok) => {
+          if (!ok) return;
+          void steamDirectCleanupPartial(
+            id,
+            paused?.library || paused?.plan?.libraryPath || null,
+            paused?.plan?.installDir || null,
+          )
+            .then(() => {
+              delete S.steamDirectPaused[id];
+              S.steamDirectPauseRequested.delete(id);
+              persistSteamDirectPaused();
+              scheduleRender();
+            })
+            .catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
+        });
       }
       return true;
 

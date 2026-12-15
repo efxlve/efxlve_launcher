@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Bezpośredni transfer Steam już trwa. Poczekaj na jego zakończenie lub najpierw go anuluj.",
   "steamDirect.pausedTitle": "Wstrzymane pobierania Steam",
   "steamDirect.sharedInstallDir": "Ten folder gry jest używany również przez aplikację Steam {a1}; najpierw odinstaluj tę kopię.",
-  "steamDirect.gameRunning": "Zamknij grę przed jej odinstalowaniem."
+  "steamDirect.gameRunning": "Zamknij grę przed jej odinstalowaniem.",
+  "steamDirect.cleanupPartialConfirm": "Usunąć to wstrzymane pobieranie i jego częściowe pliki?"
 }

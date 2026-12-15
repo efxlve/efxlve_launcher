@@ -492,15 +492,17 @@ pub async fn steam_direct_install(
     let app_for_task = app.clone();
     tauri::async_runtime::spawn(async move {
         use tauri::Emitter;
-        let _guard = guard;
-        let result = transfer::install_app(
-            Some(&app_for_task),
-            id,
-            library_path,
-            language,
-            cancel,
-        )
-        .await;
+        let result = {
+            let _guard = guard;
+            transfer::install_app(
+                Some(&app_for_task),
+                id,
+                library_path,
+                language,
+                cancel,
+            )
+            .await
+        };
         match result {
             Ok(summary) => {
                 clear_last_error();
@@ -564,18 +566,46 @@ pub async fn steam_direct_uninstall(
     if job_running(id) {
         return Err("@t:dl.alreadyQueued".to_string());
     }
-    let (guard, _cancel) = register_job(id)?;
+    let (guard, cancel) = register_job(id)?;
     let delete_files = delete_files.unwrap_or(true);
     let id_text = app_id.clone();
-    let result = tokio::task::spawn_blocking(move || manage::uninstall(&id_text, delete_files))
-        .await
-        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+    let cancel_for_task = cancel.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        manage::uninstall_with_cancel(&id_text, delete_files, Some(&cancel_for_task))
+    })
+    .await
+    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
     drop(guard);
     match &result {
         Ok(()) => clear_last_error(),
         Err(error) => set_last_error(error),
     }
     result
+}
+
+/// Removes staging data for a cancelled or discarded paused install. For an
+/// installed app only `.DepotDownloader` is removed; a fresh partial install
+/// without an ACF is removed only when its folder is safe and not shared.
+#[tauri::command]
+pub async fn steam_direct_cleanup_partial(
+    app: AppHandle,
+    app_id: String,
+    library_path: Option<String>,
+    install_dir: Option<String>,
+) -> Result<(), String> {
+    require_enabled(&app)?;
+    let id = parse_app_id(&app_id)?;
+    ensure_idle()?;
+    let id_text = id.to_string();
+    tokio::task::spawn_blocking(move || {
+        manage::cleanup_partial(
+            &id_text,
+            library_path.as_deref(),
+            install_dir.as_deref(),
+        )
+    })
+    .await
+    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?
 }
 
 /// Test-only serialization for tests that touch env overrides.

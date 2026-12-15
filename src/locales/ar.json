@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "هناك نقل Steam مباشر قيد التشغيل بالفعل. انتظر انتهاءه أو ألغِه أولاً.",
   "steamDirect.pausedTitle": "تنزيلات Steam المتوقفة مؤقتًا",
   "steamDirect.sharedInstallDir": "مجلد اللعبة هذا مستخدم أيضًا بواسطة تطبيق Steam {a1}؛ أزل تلك النسخة أولًا.",
-  "steamDirect.gameRunning": "أغلق اللعبة قبل إزالتها."
+  "steamDirect.gameRunning": "أغلق اللعبة قبل إزالتها.",
+  "steamDirect.cleanupPartialConfirm": "هل تريد إزالة هذا التنزيل الموقوف مؤقتًا وحذف ملفاته الجزئية؟"
 }

@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Steam का सीधा ट्रांसफ़र पहले से चल रहा है। इसके पूरा होने का इंतज़ार करें या पहले इसे रद्द करें।",
   "steamDirect.pausedTitle": "रोके गए Steam डाउनलोड",
   "steamDirect.sharedInstallDir": "यह गेम फ़ोल्डर Steam ऐप {a1} द्वारा भी उपयोग किया जा रहा है; पहले उस कॉपी को अनइंस्टॉल करें।",
-  "steamDirect.gameRunning": "अनइंस्टॉल करने से पहले गेम बंद करें।"
+  "steamDirect.gameRunning": "अनइंस्टॉल करने से पहले गेम बंद करें।",
+  "steamDirect.cleanupPartialConfirm": "क्या इस रुके हुए डाउनलोड को हटाकर इसकी आंशिक फ़ाइलें हटा दें?"
 }

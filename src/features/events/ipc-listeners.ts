@@ -65,6 +65,7 @@ import { appMinimize, appSetAutostart } from "../../core/window";
 import { modalRoot } from "../../core/dom";
 
 import {
+  steamDirectCleanupPartial,
   steamLaunchPrefs,
   steamLoginAccounts,
   type AchievementNotificationOptions,
@@ -807,6 +808,7 @@ export async function initApp(hooks: {
       S.steamDirectVerifying.delete(summary.appId);
       S.steamDirectNeedsRepair.delete(summary.appId);
       S.steamDirectPauseRequested.delete(summary.appId);
+      S.steamDirectCleanupRequested.delete(summary.appId);
       delete S.steamDirectProgress[summary.appId];
       delete S.steamDirectApps[summary.appId];
       delete S.steamDirectJobMeta[summary.appId];
@@ -843,6 +845,7 @@ export async function initApp(hooks: {
     listenLater<{ appId: string; error: string }>("steam-direct-failed", (event) => {
       const failure = event.payload;
       const wasPause = S.steamDirectPauseRequested.delete(failure.appId);
+      const cleanupRequested = S.steamDirectCleanupRequested.delete(failure.appId);
       noteDownloadInterrupted();
       const row = findSteamDirectRow(failure.appId);
       const meta = S.steamDirectJobMeta[failure.appId];
@@ -899,6 +902,15 @@ export async function initApp(hooks: {
       }
       updateBadge("full");
       const cancelled = failure.error.includes("cancelled") || failure.error.includes("dl.cancelled");
+      if (cleanupRequested) {
+        void steamDirectCleanupPartial(
+          failure.appId,
+          meta?.library ?? null,
+          meta?.plan?.installDir ?? null,
+        ).catch(() => {
+          // Best effort: a locked leftover can be cleaned from the next cancel attempt.
+        });
+      }
       toast(
         cancelled ? t("dl.cancelled") : localizeMessage(failure.error),
         cancelled ? "" : "err",

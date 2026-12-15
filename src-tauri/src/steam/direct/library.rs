@@ -986,14 +986,20 @@ pub(crate) fn read_acf_file(path: &Path, steamapps: &Path) -> Option<AcfInfo> {
     parse_acf(&text, path.to_path_buf(), steamapps.to_path_buf())
 }
 
+fn resolved_path_key(path: &Path) -> String {
+    path.canonicalize()
+        .map(|canon| path_key(&canon))
+        .unwrap_or_else(|_| path_key(path))
+}
+
 /// Returns another registered app ID whose `installdir` resolves to the same
-/// game folder, so uninstall does not delete files shared with a second app.
+/// game folder, so uninstall/move does not touch files shared with a second app.
 pub(crate) fn shared_install_dir(
     steam: &Path,
     app_id: &str,
     target: &Path,
 ) -> Option<String> {
-    let target_key = path_key(target);
+    let target_key = resolved_path_key(target);
     for steamapps in library_folders(steam) {
         let Ok(entries) = std::fs::read_dir(&steamapps) else {
             continue;
@@ -1015,7 +1021,7 @@ pub(crate) fn shared_install_dir(
             let Ok(other_dir) = info.game_dir() else {
                 continue;
             };
-            if path_key(&other_dir) == target_key {
+            if resolved_path_key(&other_dir) == target_key {
                 return Some(info.app_id);
             }
         }

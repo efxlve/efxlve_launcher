@@ -777,6 +777,17 @@ export const steamDirectCancel = (appId: string) =>
 export const steamDirectVerify = (appId: string, repair = false) =>
   invoke<SteamDirectVerifyReport>("steam_direct_verify", { appId, repair });
 
+export const steamDirectCleanupPartial = (
+  appId: string,
+  libraryPath?: string | null,
+  installDir?: string | null,
+) =>
+  invoke<void>("steam_direct_cleanup_partial", {
+    appId,
+    libraryPath: libraryPath || null,
+    installDir: installDir || null,
+  });
+
 export const steamDirectUninstall = (appId: string, deleteFiles = true) =>
   invoke<void>("steam_direct_uninstall", { appId, deleteFiles });
 

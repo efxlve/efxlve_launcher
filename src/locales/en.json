@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "A Steam direct transfer is already running. Wait for it to finish or cancel it first.",
   "steamDirect.pausedTitle": "Paused Steam downloads",
   "steamDirect.sharedInstallDir": "This game folder is also used by Steam app {a1}; uninstall that copy first.",
-  "steamDirect.gameRunning": "Close the game before uninstalling it."
+  "steamDirect.gameRunning": "Close the game before uninstalling it.",
+  "steamDirect.cleanupPartialConfirm": "Remove this paused download and delete its partial files?"
 }

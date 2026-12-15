@@ -88,6 +88,7 @@ export function restoreSteamDirectPaused(): void {
 export function resetSteamDirectSessionState(): void {
   S.steamDirectPaused = {};
   S.steamDirectPauseRequested.clear();
+  S.steamDirectCleanupRequested.clear();
   S.steamDirectNeedsRepair.clear();
   S.steamDirectPlan = null;
   persistSteamDirectPaused();

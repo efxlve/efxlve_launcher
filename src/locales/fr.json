@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Un transfert Steam direct est déjà en cours. Attendez qu'il se termine ou annulez-le d'abord.",
   "steamDirect.pausedTitle": "Téléchargements Steam en pause",
   "steamDirect.sharedInstallDir": "Ce dossier de jeu est aussi utilisé par l'application Steam {a1} ; désinstallez d'abord cette copie.",
-  "steamDirect.gameRunning": "Fermez le jeu avant de le désinstaller."
+  "steamDirect.gameRunning": "Fermez le jeu avant de le désinstaller.",
+  "steamDirect.cleanupPartialConfirm": "Retirer ce téléchargement en pause et supprimer ses fichiers partiels ?"
 }

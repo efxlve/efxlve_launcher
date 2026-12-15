@@ -4,16 +4,94 @@
 //! ACF's `installdir` is ever deleted. The ACF is removed only after files are
 //! gone (or when the caller asked to keep them).
 
+use std::path::Path;
+
 use super::library;
-use super::{steam_error, transfer};
+use super::{steam_error, transfer, CancelToken};
+
+fn clear_readonly(path: &Path) -> std::io::Result<()> {
+    if let Ok(meta) = path.symlink_metadata() {
+        let mut permissions = meta.permissions();
+        if permissions.readonly() {
+            permissions.set_readonly(false);
+            std::fs::set_permissions(path, permissions)?;
+        }
+    }
+    Ok(())
+}
+
+/// Cancellation-aware recursive delete. Unlike `force_remove_dir_all`, this
+/// checks the job token between entries so removing a large game folder can be
+/// stopped and no symlink target is followed.
+pub(crate) fn remove_tree_cancellable(
+    path: &Path,
+    cancel: Option<&CancelToken>,
+) -> Result<(), String> {
+    if cancel.map(CancelToken::is_cancelled).unwrap_or(false) {
+        return Err("@t:dl.cancelled".to_string());
+    }
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(steam_error(error)),
+    };
+    if meta.file_type().is_symlink() {
+        return std::fs::remove_file(path).map_err(steam_error);
+    }
+    if meta.is_dir() {
+        let entries = std::fs::read_dir(path).map_err(steam_error)?;
+        for entry in entries {
+            if cancel.map(CancelToken::is_cancelled).unwrap_or(false) {
+                return Err("@t:dl.cancelled".to_string());
+            }
+            let entry = entry.map_err(steam_error)?;
+            remove_tree_cancellable(&entry.path(), cancel)?;
+        }
+        clear_readonly(path).map_err(steam_error)?;
+        std::fs::remove_dir(path).map_err(steam_error)
+    } else {
+        clear_readonly(path).map_err(steam_error)?;
+        std::fs::remove_file(path).map_err(steam_error)
+    }
+}
+
+fn remove_staging_dir(game_dir: &Path) -> Result<(), String> {
+    let staging = game_dir.join(".DepotDownloader");
+    match std::fs::symlink_metadata(&staging) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            std::fs::remove_file(&staging).map_err(steam_error)
+        }
+        Ok(meta) if meta.is_dir() => remove_tree_cancellable(&staging, None),
+        Ok(_) => std::fs::remove_file(&staging).map_err(steam_error),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(steam_error(error)),
+    }
+}
 
 pub(crate) fn uninstall(app_id: &str, delete_files: bool) -> Result<(), String> {
+    uninstall_with_cancel(app_id, delete_files, None)
+}
+
+pub(crate) fn uninstall_with_cancel(
+    app_id: &str,
+    delete_files: bool,
+    cancel: Option<&CancelToken>,
+) -> Result<(), String> {
     let steam = transfer::ensure_closed()?;
-    uninstall_at(&steam, app_id, delete_files)
+    uninstall_at_with_cancel(&steam, app_id, delete_files, cancel)
 }
 
 /// Uninstall from an explicit Steam root; exposed for isolated tests.
-pub(crate) fn uninstall_at(steam: &std::path::Path, app_id: &str, delete_files: bool) -> Result<(), String> {
+pub(crate) fn uninstall_at(steam: &Path, app_id: &str, delete_files: bool) -> Result<(), String> {
+    uninstall_at_with_cancel(steam, app_id, delete_files, None)
+}
+
+fn uninstall_at_with_cancel(
+    steam: &Path,
+    app_id: &str,
+    delete_files: bool,
+    cancel: Option<&CancelToken>,
+) -> Result<(), String> {
     let acf = library::find_installed(steam, app_id)
         .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
     let common = library::common_dir(&acf.library_root);
@@ -35,8 +113,7 @@ pub(crate) fn uninstall_at(steam: &std::path::Path, app_id: &str, delete_files: 
         if !library::safe_to_delete(&common, &game_dir) {
             return Err("@t:steamDirect.unsafeDelete".to_string());
         }
-        crate::legendary::transfers::force_remove_dir_all(&game_dir)
-            .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+        remove_tree_cancellable(&game_dir, cancel)?;
         if game_dir.exists() {
             return Err(format!("@t:dl.uninstallLeftFiles\u{1f}{}", game_dir.display()));
         }
@@ -46,6 +123,64 @@ pub(crate) fn uninstall_at(steam: &std::path::Path, app_id: &str, delete_files: 
     let _ = std::fs::remove_file(acf.path.with_extension("acf.efxlve-backup"));
     let _ = std::fs::remove_file(acf.path.with_extension("acf.efxlve-new"));
     library::remove_record(app_id);
+    Ok(())
+}
+
+/// Removes staging data left by a cancelled or discarded paused download. For
+/// an installed app only `.DepotDownloader` is removed; for a fresh partial
+/// install without an ACF the safe game folder itself is removed.
+pub(crate) fn cleanup_partial(
+    app_id: &str,
+    library_path: Option<&str>,
+    install_dir: Option<&str>,
+) -> Result<(), String> {
+    let steam = transfer::ensure_closed()?;
+    cleanup_partial_at(&steam, app_id, library_path, install_dir)
+}
+
+pub(crate) fn cleanup_partial_at(
+    steam: &Path,
+    app_id: &str,
+    library_path: Option<&str>,
+    install_dir: Option<&str>,
+) -> Result<(), String> {
+    if let Some(acf) = library::find_installed(steam, app_id) {
+        let game_dir = acf.game_dir()?;
+        if !game_dir.exists() {
+            return Ok(());
+        }
+        return remove_staging_dir(&game_dir);
+    }
+    let (Some(library_path), Some(install_dir)) = (library_path, install_dir) else {
+        return Ok(());
+    };
+    if library_path.trim().is_empty() || install_dir.trim().is_empty() {
+        return Ok(());
+    }
+    let root = library::resolve_library(steam, Some(library_path))?;
+    let common = library::common_dir(&root);
+    let game_dir = library::safe_install_path(&common, install_dir)?;
+    if !game_dir.exists() {
+        return Ok(());
+    }
+    if let Some(other_app) = library::shared_install_dir(steam, app_id, &game_dir) {
+        return Err(format!(
+            "@t:steamDirect.sharedInstallDir\u{1f}{other_app}"
+        ));
+    }
+    let exes = crate::legendary::transfers::discover_game_executables(&game_dir, None);
+    if !exes.is_empty()
+        && crate::legendary::transfers::is_game_process_running(Some(&game_dir), &exes)
+    {
+        return Err("@t:steamDirect.gameRunning".to_string());
+    }
+    if !library::safe_to_delete(&common, &game_dir) {
+        return Err("@t:steamDirect.unsafeDelete".to_string());
+    }
+    remove_tree_cancellable(&game_dir, None)?;
+    if game_dir.exists() {
+        return Err(format!("@t:dl.uninstallLeftFiles\u{1f}{}", game_dir.display()));
+    }
     Ok(())
 }
 

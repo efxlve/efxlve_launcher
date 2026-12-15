@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Bir Steam doğrudan aktarımı zaten sürüyor. Bitmesini bekleyin veya önce onu iptal edin.",
   "steamDirect.pausedTitle": "Duraklatılan Steam indirmeleri",
   "steamDirect.sharedInstallDir": "Bu oyun klasörü Steam uygulaması {a1} tarafından da kullanılıyor; önce o kopyayı kaldırın.",
-  "steamDirect.gameRunning": "Kaldırmadan önce oyunu kapatın."
+  "steamDirect.gameRunning": "Kaldırmadan önce oyunu kapatın.",
+  "steamDirect.cleanupPartialConfirm": "Bu duraklatılmış indirmeyi listeden kaldırıp kısmi dosyalarını silmek istiyor musunuz?"
 }

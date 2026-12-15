@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "กำลังมีการถ่ายโอน Steam โดยตรงอยู่แล้ว รอให้เสร็จหรือยกเลิกก่อน",
   "steamDirect.pausedTitle": "การดาวน์โหลด Steam ที่หยุดชั่วคราว",
   "steamDirect.sharedInstallDir": "โฟลเดอร์เกมนี้ถูกใช้โดยแอป Steam {a1} ด้วย โปรดถอนการติดตั้งสำเนานั้นก่อน",
-  "steamDirect.gameRunning": "ปิดเกมก่อนถอนการติดตั้ง"
+  "steamDirect.gameRunning": "ปิดเกมก่อนถอนการติดตั้ง",
+  "steamDirect.cleanupPartialConfirm": "ลบการดาวน์โหลดที่หยุดชั่วคราวนี้และลบไฟล์บางส่วนออกหรือไม่"
 }

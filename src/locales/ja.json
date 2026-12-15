@@ -5149,5 +5149,6 @@
   "steamDirect.busy": "Steam の直接転送がすでに実行中です。完了を待つか、先にキャンセルしてください。",
   "steamDirect.pausedTitle": "一時停止中の Steam ダウンロード",
   "steamDirect.sharedInstallDir": "このゲームフォルダーは Steam アプリ {a1} でも使用されています。先にそのコピーをアンインストールしてください。",
-  "steamDirect.gameRunning": "アンインストールする前にゲームを閉じてください。"
+  "steamDirect.gameRunning": "アンインストールする前にゲームを閉じてください。",
+  "steamDirect.cleanupPartialConfirm": "この一時停止中のダウンロードを一覧から削除し、途中のファイルも削除しますか？"
 }
