@@ -774,7 +774,10 @@ export async function initApp(hooks: {
       const metaEl = document.querySelector<HTMLElement>(
         `[data-steam-direct-meta="${progress.appId}"]`,
       );
-      if (metaEl) metaEl.textContent = steamDirectRowMeta(progress);
+      if (metaEl) {
+        metaEl.textContent = steamDirectRowMeta(progress);
+        metaEl.title = progress.file || "";
+      }
       const pageRow = document.querySelector(
         `[data-steam-direct-page-bar="${progress.appId}"]`,
       );

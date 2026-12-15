@@ -81,6 +81,9 @@ export function ubiDirectRowMeta(job: UbiDirectProgress): string {
 export function steamDirectRowMeta(job: SteamDirectProgress): string {
   const speed = job.bytesPerSec > 0 ? fmtSpeed(job.bytesPerSec, S.speedInBits) : "";
   const files = job.totalFiles > 0 ? `${job.filesDone}/${job.totalFiles}` : "";
+  const pct = job.totalBytes > 0
+    ? `%${Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100))}`
+    : "";
   const phase = job.phase === "repair"
     ? t("steamDirect.phaseRepair")
     : job.phase === "finalizing"
@@ -88,10 +91,10 @@ export function steamDirectRowMeta(job: SteamDirectProgress): string {
       : "";
   return [
     phase,
+    pct,
     `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`,
     speed,
     files,
-    job.file,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -900,7 +903,9 @@ export function renderDownloads(): string {
     .sort((left, right) => left.appId.localeCompare(right.appId));
   const steamDirectRows = steamDirectJobs
     .map((job) => {
-      const name = S.steamDirectApps[job.appId]?.title || job.name || `Steam App ${job.appId}`;
+      const appName = S.steamDirectApps[job.appId]?.appName || `steam::${job.appId}`;
+      const summary = summaryOf(appName);
+      const name = S.steamDirectApps[job.appId]?.title || summary?.title || job.name || `Steam App ${job.appId}`;
       const pct = job.totalBytes > 0
         ? Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100))
         : 0;
@@ -908,12 +913,15 @@ export function renderDownloads(): string {
       const pauseRequested = S.steamDirectPauseRequested.has(job.appId);
       const pauseBtn = S.steamDirectVerifying.has(job.appId)
         ? ""
-        : `<button class="icon-btn" data-act="steam-direct-pause" data-id="${esc(job.appId)}" title="${t("steamDirect.pause")}" ${pauseRequested ? "disabled" : ""}>${icon("pause", 16)}</button>`;
+        : `<button class="btn ghost small" data-act="steam-direct-pause" data-id="${esc(job.appId)}" ${pauseRequested ? "disabled" : ""}>${icon("pause", 13)} ${t("steamDirect.pause")}</button>`;
       return `<div class="row">
-        <div class="row-main">
-          <div class="row-title">${esc(name)}</div>
-          <div class="row-meta tabular-nums" data-steam-direct-meta="${esc(job.appId)}">${esc(meta)}</div>
-          <div class="progress"><span data-steam-direct-page-bar="${esc(job.appId)}" style="width:${pct}%"></span></div>
+        <div class="dl-row-open" role="button" tabindex="0" data-act="epic-detail" data-id="${esc(appName)}" title="${esc(name)}">
+          ${thumbOf(summary)}
+          <div class="row-main">
+            <div class="row-title">${esc(name)}</div>
+            <div class="row-meta dl-row-meta">${storePlate(sourceOfKey(appName))}<span class="dl-row-note tabular-nums" data-steam-direct-meta="${esc(job.appId)}" title="${esc(job.file || "")}">${esc(meta)}</span></div>
+            <div class="progress dl-steam-progress"><span data-steam-direct-page-bar="${esc(job.appId)}" style="width:${pct}%"></span></div>
+          </div>
         </div>
         <div class="row-actions">
           ${pauseBtn}
@@ -962,6 +970,19 @@ export function renderDownloads(): string {
     })
     .join("");
 
+  const managedTransfer =
+    Boolean(active) ||
+    queueApps.length > 0 ||
+    resumable.length > 0 ||
+    itchActive.length > 0 ||
+    itchQueued.length > 0 ||
+    ubiJobs.length > 0 ||
+    ubiClientDownloading.length > 0 ||
+    eaJobs.length > 0 ||
+    updates.length > 0;
+  const showQueueHint =
+    !tipHintSeen("downloads-queue") &&
+    (managedTransfer || (steamDirectJobs.length === 0 && steamDirectPaused.length === 0));
   const idle = !active && itchActive.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && steamDirectJobs.length === 0 && steamDirectPaused.length === 0 && xboxWaiting.length === 0
     ? emptyState("download", t("downloads.emptyTitle"), t("downloads.emptyDesc"), `<button class="btn" data-act="goto-library">${t("downloads.goLibrary")}</button>`)
     : "";
@@ -974,7 +995,7 @@ export function renderDownloads(): string {
           <button class="btn ghost" data-act="open-storage-manager">${icon("hard-drive", 14)} ${t("storage.open")}</button>
         </div>
       </div>
-      ${tipHintSeen("downloads-queue") ? "" : contextHintHtml("downloads-queue", t("tips.hint.downloads"))}
+      ${showQueueHint ? contextHintHtml("downloads-queue", t("tips.hint.downloads")) : ""}
       ${active ? renderActiveCard(active) : steamCardGame ? renderSteamActiveCard(steamCardGame) : idle}
       ${resumableRows ? section(t("downloads.resumableTitle"), resumable.length, resumableRows) : ""}
       ${itchRows || itchQueuedRows ? section(t("itch.downloadsTitle"), itchActive.length + itchQueued.length, itchRows + itchQueuedRows) : ""}
