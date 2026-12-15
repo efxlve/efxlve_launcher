@@ -1076,7 +1076,7 @@ function renderSteamDirectGroup(): string {
   if (passwordBlock) extras.push(`<div class="row settings-row stacked">${passwordBlock}</div>`);
   if (error) extras.push(noteRow(error, localizeMessage(auth?.error || "")));
   if (clientNote) extras.push(noteRow(clientNote, t("steamDirect.closeSteamNote")));
-  extras.push(noteRow(`<div class="mg-note">${icon("info", 12)} ${steamClientNote}</div>`, steamClientNote));
+  extras.push(noteRow(`<div class="mg-info">${icon("info", 12)} ${steamClientNote}</div>`, steamClientNote));
   const rows = [
     row(
       t("settings.steamDirectTitle"),
