@@ -2057,6 +2057,11 @@ fn init_portable_mode() {}
 /// the toasts entirely, because that id has no shortcut to resolve against.
 fn main() {
     ensure_std_streams();
+    // Both ring and aws-lc-rs are linked through dependencies, so rustls has
+    // no automatic process default. Install the launcher's ring provider
+    // before any TLS client (updater, Steam, network requests) can build a
+    // ClientConfig, including early worker entry points below.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     init_portable_mode();
     // One-shot elevated EA worker. It must return before the single-instance
     // lock and the Tauri window: the parent launcher is already running.
