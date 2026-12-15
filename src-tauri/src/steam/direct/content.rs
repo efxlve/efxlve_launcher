@@ -5,6 +5,7 @@
 //! offline for a launcher-installed game and keeps update deltas possible.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use steamroom::apps::AppInfo;
 use steamroom::cdn::{CdnClient, CdnServer, CdnServerPool};
@@ -28,14 +29,29 @@ pub(crate) fn load_cached_raw(depot_id: u32, manifest_id: u64) -> Option<Vec<u8>
         .filter(|bytes| !bytes.is_empty())
 }
 
+static CACHE_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
 pub(crate) fn save_cached_raw(depot_id: u32, manifest_id: u64, raw: &[u8]) {
     let path = manifest_cache_path(depot_id, manifest_id);
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let tmp = path.with_extension("zip.tmp");
+    let sequence = CACHE_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let name = path
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_else(|| format!("{depot_id}_{manifest_id}.zip"));
+    let tmp = path.with_file_name(format!(
+        "{name}.{}.{}.tmp",
+        std::process::id(),
+        sequence
+    ));
     if std::fs::write(&tmp, raw).is_ok() {
-        let _ = std::fs::rename(&tmp, &path);
+        if std::fs::rename(&tmp, &path).is_err() {
+            // Another download may have cached the same manifest first; keep
+            // whichever valid file won and never leave a shared temp behind.
+            let _ = std::fs::remove_file(&tmp);
+        }
     }
 }
 
@@ -67,7 +83,6 @@ pub(crate) async fn fetch_app_details(
     let info: &AppInfo = infos
         .iter()
         .find(|info| info.app_id.map(|id| id.0) == Some(app_id))
-        .or_else(|| infos.first())
         .ok_or_else(|| "@t:steamDirect.appUnavailable".to_string())?;
     parse_app_info(app_id, info)
 }

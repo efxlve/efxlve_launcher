@@ -745,6 +745,14 @@ export async function initApp(hooks: {
 
     listenLater<SteamDirectProgress>("steam-direct-progress", (event) => {
       const progress = event.payload;
+      // Ignore a late progress tick that arrives after done/failed/repair
+      // cleared the row; it must not recreate a ghost download card.
+      if (
+        !S.steamDirectInstalling.has(progress.appId) &&
+        !S.steamDirectVerifying.has(progress.appId)
+      ) {
+        return;
+      }
       noteDownloadActivity();
       const wasActive = S.steamDirectInstalling.has(progress.appId);
       S.steamDirectInstalling.add(progress.appId);

@@ -1044,7 +1044,7 @@ function renderSteamDirectGroup(): string {
            <div class="acc-actions">
              <button class="btn primary small" data-act="steam-direct-password-submit" ${S.steamDirectBusy ? "disabled" : ""}>${icon("arrow-right", 13)} ${S.steamDirectBusy ? t("steam.waiting") : t("steam.signInBtn")}</button>
              <span class="acc-spacer"></span>
-             <button class="btn ghost small" data-act="steam-direct-password-cancel" ${S.steamDirectBusy ? "disabled" : ""}>${t("common.cancel")}</button>
+             <button class="btn ghost small" data-act="steam-direct-password-cancel">${t("common.cancel")}</button>
            </div>
            <p class="acc-hint">${t("steamDirect.passwordNote")}</p>
          </div>`
@@ -1059,7 +1059,7 @@ function renderSteamDirectGroup(): string {
              ${authError}
              <div class="acc-actions">
                <span class="acc-spacer"></span>
-               <button class="btn ghost small" data-act="steam-direct-password-cancel" ${S.steamDirectBusy ? "disabled" : ""}>${t("common.cancel")}</button>
+               <button class="btn ghost small" data-act="steam-direct-password-cancel">${t("common.cancel")}</button>
              </div>
            </div>`
         : "";

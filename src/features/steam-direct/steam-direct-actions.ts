@@ -42,6 +42,39 @@ export function persistSteamDirectPaused(): void {
   }
 }
 
+function normalizePausedEntry(
+  raw: unknown,
+): (typeof S.steamDirectPaused)[string] | null {
+  if (!raw || typeof raw !== "object") return null;
+  const entry = raw as Record<string, unknown>;
+  if (
+    typeof entry.appId !== "string" ||
+    !entry.appId ||
+    typeof entry.appName !== "string" ||
+    !entry.appName ||
+    typeof entry.title !== "string" ||
+    !entry.title
+  ) {
+    return null;
+  }
+  const amount = (value: unknown): number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+  const plan =
+    entry.plan && typeof entry.plan === "object"
+      ? (entry.plan as import("../../steam").SteamDirectPlan)
+      : null;
+  return {
+    appId: entry.appId,
+    appName: entry.appName,
+    title: entry.title,
+    library: typeof entry.library === "string" ? entry.library : null,
+    language: typeof entry.language === "string" ? entry.language : null,
+    plan,
+    doneBytes: amount(entry.doneBytes),
+    totalBytes: amount(entry.totalBytes),
+  };
+}
+
 /** Restores pause rows before the first Downloads render. */
 export function restoreSteamDirectPaused(): void {
   try {
@@ -49,14 +82,9 @@ export function restoreSteamDirectPaused(): void {
     if (!raw) return;
     const parsed = JSON.parse(raw) as { version?: number; entries?: unknown };
     if (parsed.version !== 1 || !Array.isArray(parsed.entries)) return;
-    const entries = parsed.entries.filter(
-      (entry): entry is (typeof S.steamDirectPaused)[string] =>
-        Boolean(entry) &&
-        typeof entry === "object" &&
-        typeof (entry as { appId?: unknown }).appId === "string" &&
-        typeof (entry as { appName?: unknown }).appName === "string" &&
-        typeof (entry as { title?: unknown }).title === "string",
-    );
+    const entries = parsed.entries
+      .map(normalizePausedEntry)
+      .filter((entry): entry is (typeof S.steamDirectPaused)[string] => entry !== null);
     S.steamDirectPaused = Object.fromEntries(entries.map((entry) => [entry.appId, entry]));
   } catch {
     // A stale or malformed entry must never break startup.
@@ -65,6 +93,7 @@ export function restoreSteamDirectPaused(): void {
 
 let qrPollTimer: number | null = null;
 let qrPollDeadline = 0;
+let steamAuthFlow = 0;
 const QR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
 /** Maps the launcher locale to a Steam depot language name. */
@@ -269,6 +298,7 @@ export async function logoutSteamDirect(): Promise<void> {
 export function beginSteamDirectPassword(): void {
   if (S.steamDirectBusy || S.steamDirectStatus?.auth.state === "signed_in") return;
   stopSteamDirectQrPoll();
+  steamAuthFlow++;
   S.steamDirectAuthStep = "credentials";
   S.steamDirectAuthUser = "";
   S.steamDirectAuthError = "";
@@ -276,7 +306,7 @@ export function beginSteamDirectPassword(): void {
   render();
 }
 
-function applyDirectSignedIn(accountName: string): void {
+function applyDirectSignedIn(accountName: string, steamId = ""): void {
   const base: SteamDirectStatus = S.steamDirectStatus ?? {
     enabled: S.steamDirectEnabled,
     installed: true,
@@ -288,7 +318,7 @@ function applyDirectSignedIn(accountName: string): void {
   const auth: SteamDirectAuthStatus = {
     state: "signed_in",
     accountName,
-    steamId: "",
+    steamId,
     error: "",
   };
   S.steamDirectStatus = { ...base, auth };
@@ -301,6 +331,9 @@ function applyDirectSignedIn(accountName: string): void {
   S.steamDirectBusy = false;
   toast(t("accounts.connected"), "ok");
   void refreshSteamDirectUpdates();
+  if (!steamId) {
+    void hydrateSteamDirectStatus().then(() => render());
+  }
   render();
 }
 
@@ -318,9 +351,11 @@ export async function submitSteamDirectPassword(): Promise<void> {
   S.steamDirectAuthUser = user;
   S.steamDirectBusy = true;
   S.steamDirectAuthError = "";
+  const flow = ++steamAuthFlow;
   render();
   try {
     const step = await steamDirectLoginCredentials(user, pass);
+    if (flow !== steamAuthFlow) return;
     if (step.state === "code") {
       S.steamDirectAuthStep = "code";
       S.steamDirectAuthKinds = step.guardKinds ?? [];
@@ -330,6 +365,7 @@ export async function submitSteamDirectPassword(): Promise<void> {
     }
     applyDirectSignedIn(user);
   } catch (error) {
+    if (flow !== steamAuthFlow) return;
     S.steamDirectAuthError = localizeMessage(String(error));
     S.steamDirectBusy = false;
     toast(S.steamDirectAuthError, "err");
@@ -352,18 +388,21 @@ export async function submitSteamDirectCode(): Promise<void> {
   }
   S.steamDirectBusy = true;
   S.steamDirectAuthError = "";
+  const flow = ++steamAuthFlow;
   render();
   try {
     const deviceOnly =
       S.steamDirectAuthKinds.includes("device") && !S.steamDirectAuthKinds.includes("email");
     const auth = await steamDirectLoginCode(code, deviceOnly ? "device" : "email");
+    if (flow !== steamAuthFlow) return;
     if (auth.state === "signed_in") {
-      applyDirectSignedIn(auth.accountName || S.steamDirectAuthUser);
+      applyDirectSignedIn(auth.accountName || S.steamDirectAuthUser, auth.steamId || "");
       return;
     }
     S.steamDirectBusy = false;
     render();
   } catch (error) {
+    if (flow !== steamAuthFlow) return;
     const raw = String(error);
     S.steamDirectAuthError = localizeMessage(raw);
     if (!raw.includes("steam.err.guardInvalid")) {
@@ -380,7 +419,7 @@ export async function submitSteamDirectCode(): Promise<void> {
 
 /** Leaves the password/Steam Guard flow and abandons its CM challenge. */
 export async function cancelSteamDirectPassword(): Promise<void> {
-  if (S.steamDirectBusy) return;
+  steamAuthFlow++;
   S.steamDirectAuthStep = "idle";
   S.steamDirectAuthUser = "";
   S.steamDirectAuthError = "";
@@ -457,9 +496,10 @@ export function clearSteamDirectUpdate(appId: string): void {
   const key = `steam::${appId}`;
   const item = S.steamSummariesMap.get(key) ?? S.steamSummaries.find((row) => row.key === key);
   if (item?.updateAvailable && !S.steamGames.find((game) => game.appId === appId)?.downloading) {
-    // The direct check is authoritative for launcher-managed installs.
+    // The direct check is authoritative for launcher-managed installs. Clear
+    // the marker even when the ACF row is gone (uninstalled game).
     const acf = S.steamGames.find((game) => game.appId === appId);
-    if (acf && (acf.stateFlags & 2) === 0) {
+    if (!acf || (acf.stateFlags & 2) === 0) {
       item.updateAvailable = false;
       const unified = S.allGamesMap.get(key);
       if (unified && unified !== item) unified.updateAvailable = false;

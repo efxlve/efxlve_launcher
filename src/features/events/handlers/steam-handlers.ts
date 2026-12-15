@@ -14,6 +14,13 @@ import { summaryOf } from "../../../core/selectors";
 import { patchLibraryCardDom } from "../../../core/game-view";
 import { localizeMessage, t as i18nT } from "../../../i18n";
 import { esc } from "../../../core/utils";
+import { IS_MACOS, IS_WINDOWS } from "../../../core/platform";
+
+/** Path identity for comparing registered library folders on this host. */
+function steamPathKey(value: string): string {
+  const cleaned = value.replace(/\\/g, "/").replace(/\/+$/, "");
+  return IS_WINDOWS || IS_MACOS ? cleaned.toLowerCase() : cleaned;
+}
 import { epicSelectFolderDialog } from "../../../epic";
 import {
   steamDirectCancel,
@@ -166,10 +173,8 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           if (!picked) return;
           const libraries = await steamDirectRegisterLibrary(picked);
           S.steamDirectLibraries = libraries;
-          const wanted = picked.replace(/[\\/]+$/, "").toLowerCase();
-          const match = libraries.find(
-            (lib) => lib.path.replace(/[\\/]+$/, "").toLowerCase() === wanted,
-          );
+          const wanted = steamPathKey(picked);
+          const match = libraries.find((lib) => steamPathKey(lib.path) === wanted);
           if (match) S.steamDirectLibrary = match.path;
           toast(i18nT("steamDirect.libraryAdded"), "ok");
         } catch (e) {
@@ -340,8 +345,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         try {
           const libraries = await steamDirectLibraries();
           const game = S.steamGames.find((entry) => entry.appId === id);
-          const normalize = (value: string) =>
-            value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+          const normalize = steamPathKey;
           const current = normalize(
             (game?.library || "").replace(/[\\/]steamapps[\\/]?$/i, ""),
           );

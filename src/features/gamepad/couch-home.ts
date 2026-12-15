@@ -79,16 +79,19 @@ export function renderCouchHome(): string {
   const rawGames = allStoreSummaries()
     .filter((game) => !S.hiddenGames.has(game.appName))
     .sort(compareLibraryRecent);
-  // The combined library shows one cover per game title; Home mirrors that so
-  // a title owned on two stores does not fill two recent slots.
-  const seenTitles = new Set<string>();
-  const games = rawGames.filter((game) => {
-    if (S.separateCopies) return true;
+  // The combined library shows one cover per game title; prefer an installed
+  // copy over a more recent uninstalled one so a removed copy cannot hide the
+  // copy on another store.
+  const byTitle = new Map<string, EpicSummary>();
+  for (const game of rawGames) {
+    if (S.separateCopies) break;
     const key = canonicalGameTitle(game.title) || game.title.toLowerCase();
-    if (seenTitles.has(key)) return false;
-    seenTitles.add(key);
-    return true;
-  });
+    const existing = byTitle.get(key);
+    if (!existing || (!existing.installed && game.installed)) {
+      byTitle.set(key, game);
+    }
+  }
+  const games = S.separateCopies ? rawGames : [...byTitle.values()];
   const installed = games.filter((game) => game.installed);
   const recentGames = (installed.length ? installed : games).slice(0, 10);
   const hero = recentGames[0];
@@ -137,7 +140,7 @@ export function renderCouchHome(): string {
     ? `${counts.downloads} ${t("nav.downloads")}`
     : t("couch.homeNoDownloads");
   const updatesLine = counts.updates > 0
-    ? `${counts.updates} ${t("downloads.updatesReady", { count: counts.updates })}`
+    ? t("downloads.updatesReady", { count: counts.updates })
     : "";
   const statusSection = `<section class="couch-home-status">
     <button type="button" class="couch-home-tile" data-view="downloads" data-gp-key="home:downloads">

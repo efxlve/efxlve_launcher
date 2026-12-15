@@ -51,4 +51,18 @@ describe("couch home", () => {
     expect(separate).toContain("home:game:epic-1");
     expect(separate).toContain("home:game:epic-2");
   });
+
+  it("prefers an installed copy over a newer uninstalled one with the same title", () => {
+    S.epicSummaries = [
+      { appName: "epic-1", title: "Same Game", installed: false } as never,
+      { appName: "epic-2", title: "Same Game", installed: true } as never,
+    ] as never;
+    S.epicSummariesMap = new Map();
+    S.epicGamesRawMap = new Map();
+    S.playtimeMap = new Map();
+    S.separateCopies = false;
+    const html = renderCouchHome();
+    expect(html).toContain("home:game:epic-2");
+    expect(html).not.toContain("home:game:epic-1");
+  });
 });

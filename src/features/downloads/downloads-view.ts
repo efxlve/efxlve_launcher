@@ -17,7 +17,7 @@ import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import type { DlMetrics, GameSource } from "../../core/types";
 import { esc, fmtBytes, fmtPlaytime, fmtSpeed } from "../../core/utils";
-import { localizeMessage, formatSyncStamp, t } from "../../i18n";
+import { currentLanguage, localizeMessage, formatSyncStamp, t } from "../../i18n";
 import { storeName } from "../profile/profile-view";
 import { storeLogo } from "../store/store-logos";
 import { getRecentDownloads, type RecentDownload } from "../../core/recent";
@@ -34,6 +34,19 @@ import { scheduleRender } from "../../core/render";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
 
 const ubiClientKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** Locale-correct percent label (tr `%50`, en `50%`). */
+function fmtPercent(value: number): string {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+  try {
+    return new Intl.NumberFormat(currentLanguage(), {
+      style: "percent",
+      maximumFractionDigits: 0,
+    }).format(clamped / 100);
+  } catch {
+    return `${Math.round(clamped)}%`;
+  }
+}
 
 /** Hero image markup that stays on the cached-image pipeline and repaints on
  * connectivity changes instead of pinning a raw network URL. */
@@ -60,7 +73,7 @@ function fmtEta(seconds: number): string {
 function itchRowMeta(progress: ItchProgressEvent): string {
   const speed = progress.speed > 0 ? fmtSpeed(progress.speed, S.speedInBits) : "";
   const eta = progress.eta && progress.eta > 0 ? fmtEta(progress.eta) : "";
-  return [`%${Math.round(progress.percent)}`, speed, eta ? `${t("dl.etaShort")} ${eta}` : ""]
+  return [fmtPercent(progress.percent), speed, eta ? `${t("dl.etaShort")} ${eta}` : ""]
     .filter(Boolean)
     .join(" · ");
 }
@@ -93,7 +106,7 @@ export function steamDirectRowMeta(job: SteamDirectProgress): string {
   const speed = job.bytesPerSec > 0 ? fmtSpeed(job.bytesPerSec, S.speedInBits) : "";
   const files = job.totalFiles > 0 ? `${job.filesDone}/${job.totalFiles}` : "";
   const pct = job.totalBytes > 0
-    ? `%${Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100))}`
+    ? fmtPercent((job.doneBytes / job.totalBytes) * 100)
     : "";
   const total = job.totalBytes > 0 ? fmtBytes(job.totalBytes) : t("common.calculating");
   const phase = job.phase === "repair"
@@ -104,7 +117,7 @@ export function steamDirectRowMeta(job: SteamDirectProgress): string {
   return [
     phase,
     pct,
-    `${fmtBytes(Math.max(job.doneBytes, 1))} / ${total}`,
+    `${fmtBytes(job.doneBytes)} / ${total}`,
     speed,
     files,
   ]
@@ -512,7 +525,7 @@ function renderActiveCard(dl: DlMetrics): string {
         </div>
         <div class="dl-active-progress">
           <div class="progress${paused ? " warn" : ""}"><span id="dl-hero-fill" style="width:${pct}%"></span></div>
-          <span class="dl-progress-pct" id="dl-hero-pct">%${pct}</span>
+          <span class="dl-progress-pct" id="dl-hero-pct">${fmtPercent(pct)}</span>
         </div>
         <div class="dl-metrics-row">
           ${metric(t("dl.speed"), "dl-stat-speed", fmtSpeed(dl.speedBytes, S.speedInBits))}
@@ -742,7 +755,7 @@ function renderGenericActiveCard(job: GenericHeroJob): string {
         </div>
         <div class="dl-active-progress">
           <div class="progress"><span id="dl-generic-fill" ${job.barAttr} style="width:${pct}%"></span></div>
-          <span class="dl-progress-pct" id="dl-generic-pct">%${pct}</span>
+          <span class="dl-progress-pct" id="dl-generic-pct">${fmtPercent(pct)}</span>
         </div>
         <div class="dl-metrics-row">
           ${metric(t("dl.speed"), "dl-generic-speed", speed)}
@@ -773,7 +786,7 @@ function paintGenericActiveCard(job: GenericHeroJob): void {
   };
   const fill = document.getElementById("dl-generic-fill");
   if (fill) fill.style.width = `${pct}%`;
-  set("dl-generic-pct", `%${pct}`);
+  set("dl-generic-pct", fmtPercent(pct));
   set("dl-generic-status", job.status);
   set("dl-generic-speed", job.speedBytes > 0 ? fmtSpeed(job.speedBytes, S.speedInBits) : "—");
   set("dl-generic-peak", S.genericPeakSpeedBytes > 0 ? fmtSpeed(S.genericPeakSpeedBytes, S.speedInBits) : "—");
@@ -839,7 +852,7 @@ function renderSteamActiveCard(g: SteamGame): string {
         </div>
         <div class="dl-active-progress">
           <div class="progress"><span id="dl-steam-hero-fill" style="width:${pct}%"></span></div>
-          <span class="dl-progress-pct" id="dl-steam-hero-pct">%${pct}</span>
+          <span class="dl-progress-pct" id="dl-steam-hero-pct">${fmtPercent(pct)}</span>
         </div>
         <div class="dl-metrics-row">
           ${metric(t("dl.speed"), "dl-steam-stat-speed", speedText)}
@@ -874,7 +887,7 @@ function paintSteamActiveCard(): void {
   };
   const fill = document.getElementById("dl-steam-hero-fill");
   if (fill) fill.style.width = `${pct}%`;
-  set("dl-steam-hero-pct", `%${pct}`);
+  set("dl-steam-hero-pct", fmtPercent(pct));
   const speedText = waiting || S.steamSpeedBytes <= 0 ? "—" : fmtSpeed(S.steamSpeedBytes, S.speedInBits);
   set("dl-steam-stat-speed", speedText);
   set("dl-steam-stat-peak", fmtSpeed(S.steamPeakSpeedBytes, S.speedInBits));
@@ -934,7 +947,7 @@ export function renderDownloads(): string {
         row.totalBytes > 0
           ? `${fmtBytes(row.downloadedBytes)} / ${fmtBytes(row.totalBytes)}`
           : "";
-      const meta = [t("dl.statusPaused"), row.progress > 0 ? `%${row.progress}` : "", size]
+      const meta = [t("dl.statusPaused"), row.progress > 0 ? fmtPercent(row.progress) : "", size]
         .filter(Boolean)
         .join(" · ");
       // A saved row has no live process to cancel; forget the saved arguments.
@@ -1274,7 +1287,22 @@ export function renderDownloads(): string {
     .join("");
 
   const steamDirectPaused = Object.values(S.steamDirectPaused)
-    .filter((entry) => !S.steamDirectInstalling.has(entry.appId))
+    .filter((entry) => {
+      if (S.steamDirectInstalling.has(entry.appId)) return false;
+      // A paused fresh install whose game is now installed by Steam/another
+      // path is finished; do not keep a dead Resume row.
+      const game = S.steamGames.find((row) => row.appId === entry.appId);
+      if (
+        game &&
+        !game.downloading &&
+        (game.stateFlags & 4) !== 0 &&
+        entry.plan &&
+        !entry.plan.installed
+      ) {
+        return false;
+      }
+      return true;
+    })
     .sort((left, right) => left.appId.localeCompare(right.appId));
   const steamDirectPausedRows = steamDirectPaused
     .map((entry) => {
@@ -1321,6 +1349,8 @@ export function renderDownloads(): string {
     ubiJobs.length > 0 ||
     ubiClientDownloading.length > 0 ||
     eaJobs.length > 0 ||
+    steamDirectJobs.length > 0 ||
+    steamDirectPaused.length > 0 ||
     updates.length > 0;
   const showQueueHint =
     !tipHintSeen("downloads-queue") &&
@@ -1350,7 +1380,7 @@ export function renderDownloads(): string {
       ${ubiClientRows ? section(t("external.ubisoftTitle"), ubiClientDownloading.length, ubiClientRows) : ""}
       ${eaRows ? section(t("downloads.eaDirectTitle"), eaRowsJobs.length, eaRows) : ""}
       ${steamDirectRows ? section(t("steamDirect.downloadsTitle"), steamDirectJobsRows.length, steamDirectRows) : ""}
-      ${steamDirectPausedRows ? section(t("steamDirect.downloadsTitle"), steamDirectPaused.length, steamDirectPausedRows) : ""}
+      ${steamDirectPausedRows ? section(t("steamDirect.pausedTitle"), steamDirectPaused.length, steamDirectPausedRows) : ""}
       ${xboxRows ? section(t("external.xboxTitle"), xboxWaiting.length, xboxRows) : ""}
       ${updateRows ? section(t("lib.updates"), updates.length, updateRows) : ""}
       ${completedRows ? section(t("downloads.completedTitle"), completed.length, completedRows, `<button class="btn ghost small" data-act="dl-completed-clear">${icon("trash", 13)} ${t("downloads.completedClear")}</button>`) : ""}

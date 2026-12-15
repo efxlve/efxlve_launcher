@@ -351,13 +351,13 @@ export function eaLocale(language: string): string {
 async function openSteamInstallDialog(appName: string): Promise<void> {
   const s = summaryOf(appName);
   if (!s) return;
-  if (S.steamDirectInstalling.size > 0) {
-    toast(t("steamDirect.busy"), "");
-    return;
-  }
   const appId = appName.slice(7);
   if (S.steamDirectInstalling.has(appId)) {
     setView("downloads");
+    return;
+  }
+  if (S.steamDirectInstalling.size > 0) {
+    toast(t("steamDirect.busy"), "");
     return;
   }
   S.installDialogAppName = appName;
@@ -832,6 +832,7 @@ export function renderInstallDialog(): void {
                         <span class="steam-install-lib-text">
                           <span class="steam-install-lib-title"><span class="steam-install-lib-name">${esc(name)}</span>${lib.isDefault ? `<span class="steam-install-lib-tag">${esc(t("steamDirect.defaultLibrary"))}</span>` : ""}</span>
                           <span class="steam-install-lib-path" title="${esc(lib.path)}">${esc(lib.path)}</span>
+                          <span class="steam-install-lib-free">${esc(t("archive.freeSpace"))}: ${fmtBytes(lib.freeBytes)}</span>
                         </span>
                         <span class="steam-install-lib-check">${selected ? icon("check", 14) : ""}</span>
                       </button>`;
