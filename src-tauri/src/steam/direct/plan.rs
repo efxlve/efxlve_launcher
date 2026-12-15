@@ -48,6 +48,15 @@ pub(crate) struct DepotInfo {
     pub config: DepotConfigInfo,
     pub depot_from_app: Option<u32>,
     pub shared_install: bool,
+    /// Set when the depot belongs to a DLC app instead of the base game. The
+    /// base app's PICS tree lists DLC depots too, but the account only has a
+    /// key for the DLCs it owns, so selecting them blindly breaks installs.
+    pub dlc_app_id: Option<u32>,
+    /// Optional add-on content that Steam installs separately from the base.
+    pub optional: bool,
+    /// System-defined depots are granted with the base license; they stay in
+    /// the plan and are tracked separately from DLC depots.
+    pub system_defined: bool,
     pub manifests: Vec<ManifestInfo>,
 }
 
@@ -137,13 +146,29 @@ fn parse_depots(depots_kv: &KeyValue) -> Vec<DepotInfo> {
         .collect()
 }
 
+fn depot_field<'a>(node: &'a KeyValue, key: &str) -> Option<&'a KeyValue> {
+    node.get(key)
+        .or_else(|| node.get("config").and_then(|config| config.get(key)))
+}
+
+fn depot_flag(node: &KeyValue, key: &str) -> bool {
+    kv_str(depot_field(node, key))
+        .map(|value| value.trim() == "1")
+        .unwrap_or(false)
+}
+
 fn parse_depot(id: u32, node: &KeyValue) -> DepotInfo {
     let config = node
         .get("config")
         .map(parse_depot_config)
         .unwrap_or_default();
-    let depot_from_app = kv_u64(node.get("depotfromapp")).map(|v| v as u32);
-    let shared_install = kv_str(node.get("sharedinstall")).as_deref() == Some("1");
+    let depot_from_app = kv_u64(depot_field(node, "depotfromapp")).map(|v| v as u32);
+    let shared_install = depot_flag(node, "sharedinstall");
+    let dlc_app_id = kv_u64(depot_field(node, "dlcappid"))
+        .filter(|value| *value > 0)
+        .map(|value| value as u32);
+    let optional = depot_flag(node, "optional");
+    let system_defined = depot_flag(node, "systemdefined");
     let manifests = node
         .get("manifests")
         .map(parse_manifests)
@@ -154,6 +179,9 @@ fn parse_depot(id: u32, node: &KeyValue) -> DepotInfo {
         config,
         depot_from_app,
         shared_install,
+        dlc_app_id,
+        optional,
+        system_defined,
         manifests,
     }
 }
@@ -362,6 +390,7 @@ pub(crate) fn select_plan_for(
 
     let mut shared_depots: Vec<SteamDirectSharedDepot> = Vec::new();
     let mut candidates: Vec<&DepotInfo> = Vec::new();
+    let mut skipped_dlc_depot = false;
     for depot in &details.depots {
         if depot.id == 0 {
             continue;
@@ -377,6 +406,16 @@ pub(crate) fn select_plan_for(
                     });
                 }
             }
+            continue;
+        }
+        // DLC depots are listed under the base app too. The account may not
+        // own that DLC, and fetching its key would fail the whole base game
+        // install. Optional depots are extras Steam installs separately.
+        if depot.dlc_app_id.is_some() {
+            skipped_dlc_depot = true;
+            continue;
+        }
+        if depot.optional {
             continue;
         }
         // A depot without a manifest on the selected branch is not part of
@@ -477,7 +516,7 @@ pub(crate) fn select_plan_for(
     if depots.is_empty() {
         return Err("@t:steamDirect.noDepots".to_string());
     }
-    if !details.dlc_ids.is_empty() {
+    if !details.dlc_ids.is_empty() || skipped_dlc_depot {
         warnings.push("@t:steamDirect.warnDlc".to_string());
     }
     let install_dir = safe_install_dir(&details.install_dir, &details.name)?;
@@ -520,6 +559,7 @@ mod tests {
         "481"
         {
             "name" "Spacewar Content"
+            "systemdefined" "1"
             "manifests" { "public" { "gid" "3183503801510301321" "size" "1906055" "download" "797632" } }
         }
         "482"
@@ -536,6 +576,19 @@ mod tests {
         {
             "config" { "oslist" "macos" }
             "manifests" { "public" { "gid" "789" "size" "100" "download" "50" } }
+        }
+        "485"
+        {
+            "dlcappid" "110902"
+            "config" { "oslist" "windows" "language" "english" }
+            "manifests" { "public" { "gid" "111" "size" "200" "download" "100" } }
+        }
+        "486"
+        {
+            "optional" "1"
+            "systemdefined" "1"
+            "config" { "oslist" "windows" "language" "english" }
+            "manifests" { "public" { "gid" "222" "size" "300" "download" "150" } }
         }
         "229006"
         {
@@ -588,6 +641,23 @@ mod tests {
         assert_eq!(plan.shared_depots[0].from_app, "228980");
         assert!(plan.warnings.iter().any(|w| w == "@t:steamDirect.warnDlc"));
         assert_eq!(plan.install_dir, "Spacewar");
+    }
+
+    #[test]
+    fn plan_excludes_dlc_and_optional_depots_but_keeps_system_defined_base() {
+        let details = details();
+        let depot = |id: u32| details.depots.iter().find(|depot| depot.id == id).unwrap();
+        assert_eq!(depot(485).dlc_app_id, Some(110902));
+        assert!(depot(486).optional);
+        assert!(depot(486).system_defined);
+        assert!(depot(481).system_defined);
+
+        let plan = select_plan_for(&details, "public", "english", "windows", "64").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|entry| entry.depot_id.as_str()).collect();
+        assert_eq!(ids, ["481", "482"]);
+        assert!(!ids.contains(&"485"));
+        assert!(!ids.contains(&"486"));
+        assert!(plan.warnings.iter().any(|w| w == "@t:steamDirect.warnDlc"));
     }
 
     #[test]
