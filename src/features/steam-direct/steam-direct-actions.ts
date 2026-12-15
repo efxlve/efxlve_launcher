@@ -77,7 +77,7 @@ export function steamDepotLanguage(language: string): string {
     ja: "japanese",
     ko: "korean",
     pl: "polish",
-    "pt-BR": "portuguese",
+    "pt-BR": "brazilian",
     ru: "russian",
     th: "thai",
     tr: "turkish",

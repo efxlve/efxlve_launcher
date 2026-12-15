@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { S } from "../../core/state";
-import { persistSteamDirectPaused, restoreSteamDirectPaused } from "./steam-direct-actions";
+import {
+  persistSteamDirectPaused,
+  restoreSteamDirectPaused,
+  steamDepotLanguage,
+} from "./steam-direct-actions";
 
 beforeEach(() => {
   localStorage.clear();
@@ -31,5 +35,10 @@ describe("steam direct paused persistence", () => {
     localStorage.setItem("efxlve.steamDirectPaused.v1", "{not json");
     restoreSteamDirectPaused();
     expect(Object.keys(S.steamDirectPaused)).toHaveLength(0);
+  });
+
+  it("maps Brazilian Portuguese to Steam's brazilian depot language", () => {
+    expect(steamDepotLanguage("pt-BR")).toBe("brazilian");
+    expect(steamDepotLanguage("tr")).toBe("turkish");
   });
 });

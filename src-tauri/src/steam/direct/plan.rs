@@ -390,6 +390,11 @@ pub(crate) fn select_plan_for(
 
     let mut shared_depots: Vec<SteamDirectSharedDepot> = Vec::new();
     let mut candidates: Vec<&DepotInfo> = Vec::new();
+    // 64-bit Windows/Linux can run 32-bit binaries, so a 32-bit-only depot is
+    // still valid on a 64-bit host. Exact-architecture depots win when a title
+    // ships both variants.
+    let mut compat_32: Vec<&DepotInfo> = Vec::new();
+    let mut has_exact_64 = false;
     let mut skipped_dlc_depot = false;
     for depot in &details.depots {
         if depot.id == 0 {
@@ -431,60 +436,68 @@ pub(crate) fn select_plan_for(
         {
             continue;
         }
-        if let Some(depot_arch) = depot.config.os_arch.as_deref().filter(|v| !v.is_empty()) {
-            // Unknown/ARM values never match the host and are skipped; a
-            // mismatched 32/64-bit depot must not be downloaded.
-            if !depot_arch
-                .split(',')
-                .map(str::trim)
-                .any(|value| value == arch)
-            {
+        if let Some(depot_arch) = depot.config.os_arch.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            let mut values = depot_arch.split(',').map(str::trim);
+            let matches_exact = values.clone().any(|value| value == arch);
+            let matches_32 = values.any(|value| value == "32");
+            if matches_exact {
+                if arch == "64" {
+                    has_exact_64 = true;
+                }
+            } else if arch == "64" && os != "macos" && matches_32 {
+                compat_32.push(depot);
+                continue;
+            } else {
                 continue;
             }
         }
         candidates.push(depot);
     }
+    if arch == "64" && os != "macos" && !has_exact_64 {
+        candidates.extend(compat_32);
+    }
 
-    let language_filtered: Vec<&DepotInfo> = candidates
+    let is_untagged = |depot: &&DepotInfo| {
+        depot
+            .config
+            .language
+            .as_deref()
+            .map(|value| value.is_empty())
+            .unwrap_or(true)
+    };
+    let base: Vec<&DepotInfo> = candidates.iter().copied().filter(is_untagged).collect();
+    let matching: Vec<&DepotInfo> = candidates
         .iter()
         .copied()
-        .filter(|depot| match depot.config.language.as_deref() {
-            Some(depot_lang) if !depot_lang.is_empty() => depot_lang == lang,
-            _ => true,
-        })
+        .filter(|depot| depot.config.language.as_deref() == Some(lang.as_str()))
         .collect();
-    let (selected, language_used) = if language_filtered.is_empty() && !candidates.is_empty() {
+    let english: Vec<&DepotInfo> = candidates
+        .iter()
+        .copied()
+        .filter(|depot| depot.config.language.as_deref() == Some("english"))
+        .collect();
+    let (selected, language_used) = if lang == "english" {
+        let mut selected = base;
+        selected.extend(matching);
+        (selected, "english".to_string())
+    } else if !matching.is_empty() {
+        let mut selected = base;
+        selected.extend(matching);
+        (selected, lang.clone())
+    } else if !candidates.is_empty() {
         warnings.push("@t:steamDirect.warnLanguageFallback".to_string());
-        // No depot matched the requested language. Keep the untagged base
-        // content, otherwise English content; selecting every language depot
-        // would download audio packs the user did not ask for.
-        let base: Vec<&DepotInfo> = candidates
-            .iter()
-            .copied()
-            .filter(|depot| {
-                depot
-                    .config
-                    .language
-                    .as_deref()
-                    .map(|value| value.is_empty())
-                    .unwrap_or(true)
-            })
-            .collect();
-        let english: Vec<&DepotInfo> = candidates
-            .iter()
-            .copied()
-            .filter(|depot| depot.config.language.as_deref() == Some("english"))
-            .collect();
-        let fallback = if !base.is_empty() {
-            base
-        } else if !english.is_empty() {
-            english
-        } else {
-            candidates.clone()
-        };
-        (fallback, "english".to_string())
+        // The requested language has no depot. Keep untagged base content and
+        // the English pack; selecting every language would download audio
+        // packs the user did not ask for.
+        let mut selected = base;
+        if !english.is_empty() {
+            selected.extend(english);
+        } else if selected.is_empty() {
+            selected = candidates.clone();
+        }
+        (selected, "english".to_string())
     } else {
-        (language_filtered, lang)
+        (Vec::new(), lang.clone())
     };
 
     let mut depots: Vec<SteamDirectPlanDepot> = Vec::new();
@@ -677,13 +690,29 @@ mod tests {
     }
 
     #[test]
-    fn plan_skips_other_language_depots_when_base_content_matches() {
+    fn plan_adds_english_fallback_when_requested_language_depot_is_missing() {
         let details = details();
         let plan = select_plan_for(&details, "public", "turkish", "windows", "64").unwrap();
         let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
-        // The untagged base depot stays; the English/French audio depots are
-        // skipped because Turkish selected no language depot.
-        assert_eq!(ids, ["481"]);
+        // Untagged base plus the English pack; French is not downloaded.
+        assert_eq!(ids, ["481", "482"]);
+        assert_eq!(plan.language, "english");
+        assert!(plan
+            .warnings
+            .iter()
+            .any(|w| w == "@t:steamDirect.warnLanguageFallback"));
+    }
+
+    #[test]
+    fn plan_uses_matching_language_depot_without_fallback() {
+        let mut details = details();
+        if let Some(depot) = details.depots.iter_mut().find(|depot| depot.id == 483) {
+            depot.config.language = Some("turkish".into());
+        }
+        let plan = select_plan_for(&details, "public", "turkish", "windows", "64").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert_eq!(ids, ["481", "483"]);
+        assert_eq!(plan.language, "turkish");
         assert!(!plan
             .warnings
             .iter()
@@ -706,12 +735,49 @@ mod tests {
     }
 
     #[test]
-    fn plan_skips_mismatched_architecture_depots() {
+    fn plan_uses_32_bit_depot_on_64_bit_windows_when_no_64_bit_variant_exists() {
         let mut details = details();
         if let Some(depot) = details.depots.iter_mut().find(|depot| depot.id == 482) {
             depot.config.os_arch = Some("32".into());
         }
         let plan = select_plan_for(&details, "public", "english", "windows", "64").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert!(ids.contains(&"482"));
+        assert!(ids.contains(&"481"));
+    }
+
+    #[test]
+    fn plan_prefers_explicit_64_bit_depot_and_rejects_it_on_32_bit_host() {
+        let mut details = details();
+        let mut sixty4 = details
+            .depots
+            .iter()
+            .find(|depot| depot.id == 482)
+            .unwrap()
+            .clone();
+        sixty4.id = 488;
+        sixty4.config.os_arch = Some("64".into());
+        details.depots.push(sixty4);
+        if let Some(depot) = details.depots.iter_mut().find(|depot| depot.id == 482) {
+            depot.config.os_arch = Some("32".into());
+        }
+        let plan64 = select_plan_for(&details, "public", "english", "windows", "64").unwrap();
+        let ids64: Vec<&str> = plan64.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert!(ids64.contains(&"488"));
+        assert!(!ids64.contains(&"482"));
+        let plan32 = select_plan_for(&details, "public", "english", "windows", "32").unwrap();
+        let ids32: Vec<&str> = plan32.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert!(ids32.contains(&"482"));
+        assert!(!ids32.contains(&"488"));
+    }
+
+    #[test]
+    fn plan_skips_32_bit_depot_on_macos() {
+        let mut details = details();
+        if let Some(depot) = details.depots.iter_mut().find(|depot| depot.id == 482) {
+            depot.config.os_arch = Some("32".into());
+        }
+        let plan = select_plan_for(&details, "public", "english", "macos", "64").unwrap();
         let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
         assert!(!ids.contains(&"482"));
         assert!(ids.contains(&"481"));
