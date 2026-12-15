@@ -1279,7 +1279,7 @@ html.win-compact .page-client-btn span { display: none; }
 html.win-compact .page-filter-btn { min-width: 36px; padding: 0 9px; justify-content: center; }
 html.win-compact .page-filter-btn .page-filter-label { display: none; }
 .page-search {
-  display: flex; align-items: center; gap: 8px; width: 260px; height: 36px; padding: 0 12px;
+  display: flex; align-items: center; gap: 8px; width: 200px; height: 36px; padding: 0 12px;
   border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1);
   color: var(--text-3); font-size: 14px; font-family: inherit; cursor: pointer;
   transition: border-color var(--ease), color var(--ease);
