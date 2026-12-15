@@ -701,6 +701,11 @@ export function genericActiveJob(): GenericHeroJob | null {
 }
 
 function renderGenericActiveCard(job: GenericHeroJob): string {
+  if (S.genericChartKey !== job.key) {
+    S.genericChartKey = job.key;
+    S.genericSpeedHistory.fill(0);
+    S.genericPeakSpeedBytes = 0;
+  }
   const title = esc(job.title);
   const detail = `role="button" tabindex="0" data-act="epic-detail" data-id="${esc(job.key)}" title="${title}"`;
   const pct = Math.max(0, Math.min(100, Math.round(job.pct)));
@@ -1308,7 +1313,10 @@ export function renderDownloads(): string {
     updates.length > 0;
   const showQueueHint =
     !tipHintSeen("downloads-queue") &&
-    (managedTransfer || (steamDirectJobs.length === 0 && steamDirectPaused.length === 0));
+    !active &&
+    !steamCardGame &&
+    !genericHero &&
+    !managedTransfer;
   const idle = !active && !genericHero && itchActiveRows.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiRowsJobs.length === 0 && ubiClientDownloading.length === 0 && eaRowsJobs.length === 0 && steamDirectJobsRows.length === 0 && steamDirectPaused.length === 0 && xboxWaiting.length === 0
     ? emptyState("download", t("downloads.emptyTitle"), t("downloads.emptyDesc"), `<button class="btn" data-act="goto-library">${t("downloads.goLibrary")}</button>`)
     : "";
