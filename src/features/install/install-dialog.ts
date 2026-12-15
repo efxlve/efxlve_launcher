@@ -811,14 +811,38 @@ export function renderInstallDialog(): void {
             : ""}
 
           ${isSteam
-            ? `<div class="install-field-label">${t("steamDirect.libraryLabel")}</div>
-          <div class="install-path-row" style="flex-wrap:wrap;gap:6px;">
-            ${S.steamDirectLibraries.map((lib) => `<button type="button" class="btn ${lib.path === S.steamDirectLibrary ? "primary" : "ghost"} small" data-act="steam-install-library" data-path="${esc(lib.path)}" ${loading ? "disabled" : ""}>${icon("hard-drive", 13)} ${esc(lib.label || lib.path)}${lib.isDefault ? ` · ${esc(t("steamDirect.defaultLibrary"))}` : ""}</button>`).join("")}
-            ${S.steamDirectPlan?.installed ? "" : `<button type="button" class="btn ghost small" data-act="steam-library-add" ${loading || S.steamDirectBusy ? "disabled" : ""}>${icon("plus", 13)} ${t("steamDirect.addLibrary")}</button>`}
-          </div>
-          <div class="install-final-path">${t("install.finalPath")}: <span id="install-final-path">${esc(joinPath(joinPath(S.steamDirectLibrary || S.installDialogDir, "steamapps"), joinPath("common", S.installDialogFolder)))}</span></div>
-          ${S.steamDirectPlan?.warnings?.length ? `<div class="mg-note">${icon("info", 12)} ${esc(S.steamDirectPlan.warnings.map((warning) => localizeMessage(warning)).join(" · "))}</div>` : ""}
-          <div class="mg-note">${icon("info", 12)} ${esc(t("steamDirect.installNote"))}</div>`
+            ? `<div class="steam-install-setup">
+                <div class="steam-install-section">
+                  <div class="steam-install-section-head">
+                    <span class="install-field-label">${t("steamDirect.libraryLabel")}</span>
+                    ${S.steamDirectPlan?.installed ? "" : `<button type="button" class="steam-install-add" data-act="steam-library-add" ${loading || S.steamDirectBusy ? "disabled" : ""}>${icon("plus", 12)} ${t("steamDirect.addLibrary")}</button>`}
+                  </div>
+                  <div class="steam-install-libraries" role="group" aria-label="${t("steamDirect.libraryLabel")}">
+                    ${S.steamDirectLibraries.map((lib) => {
+                      const selected = lib.path === S.steamDirectLibrary;
+                      const folder = lib.path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || lib.path;
+                      const rawName = lib.label || folder;
+                      const name = rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : rawName;
+                      return `<button type="button" class="steam-install-lib${selected ? " is-selected" : ""}" data-act="steam-install-library" data-path="${esc(lib.path)}" aria-pressed="${selected ? "true" : "false"}" ${loading ? "disabled" : ""}>
+                        <span class="steam-install-lib-icon">${icon("hard-drive", 15)}</span>
+                        <span class="steam-install-lib-text">
+                          <span class="steam-install-lib-title"><span class="steam-install-lib-name">${esc(name)}</span>${lib.isDefault ? `<span class="steam-install-lib-tag">${esc(t("steamDirect.defaultLibrary"))}</span>` : ""}</span>
+                          <span class="steam-install-lib-path" title="${esc(lib.path)}">${esc(lib.path)}</span>
+                        </span>
+                        <span class="steam-install-lib-check">${selected ? icon("check", 14) : ""}</span>
+                      </button>`;
+                    }).join("")}
+                  </div>
+                </div>
+                <div class="steam-install-path">
+                  <span class="steam-install-path-label">${icon("folder", 12)} ${t("install.finalPath")}</span>
+                  <span class="steam-install-path-value" id="install-final-path">${esc(joinPath(joinPath(S.steamDirectLibrary || S.installDialogDir, "steamapps"), joinPath("common", S.installDialogFolder)))}</span>
+                </div>
+                <div class="steam-install-notes">
+                  ${(S.steamDirectPlan?.warnings ?? []).map((warning) => `<div class="steam-install-note is-warn">${icon("alert-triangle", 13)}<span>${esc(localizeMessage(warning))}</span></div>`).join("")}
+                  <div class="steam-install-note">${icon("info", 13)}<span>${esc(t("steamDirect.installNote"))}</span></div>
+                </div>
+              </div>`
             : ubiBlocked ? "" : `<div class="install-field-label">${t("install.pathLabel")}</div>
           <div class="install-path-row">
             <div class="install-path-input-wrap">

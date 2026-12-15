@@ -376,6 +376,70 @@
   display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); word-break: break-all;
 }
 .install-final-path span, .move-path-preview strong { color: var(--text-2); font-weight: 500; }
+
+/* Steam direct install setup: library cards, fixed path and grouped notes. */
+.steam-install-setup { display: flex; flex-direction: column; gap: 12px; }
+.steam-install-section { display: flex; flex-direction: column; gap: 8px; }
+.steam-install-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.steam-install-section-head .install-field-label { margin-bottom: 0; }
+.steam-install-add {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+  border: 1px solid transparent; border-radius: 6px; background: transparent;
+  color: var(--text-2); font-family: inherit; font-size: 12px; cursor: pointer;
+  transition: color var(--ease), background-color var(--ease), border-color var(--ease);
+}
+.steam-install-add:hover:not(:disabled) { color: var(--text); background: var(--surface-2); border-color: var(--line); }
+.steam-install-add:disabled { opacity: 0.45; cursor: not-allowed; }
+.steam-install-libraries { display: flex; flex-direction: column; gap: 6px; }
+.steam-install-lib {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1);
+  color: var(--text); font-family: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--ease), background-color var(--ease);
+}
+.steam-install-lib:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
+.steam-install-lib.is-selected {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--surface-2);
+}
+.steam-install-lib:disabled { opacity: 0.55; cursor: default; }
+.steam-install-lib-icon {
+  display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0;
+  border-radius: 7px; background: var(--surface-3); color: var(--text-2);
+}
+.steam-install-lib.is-selected .steam-install-lib-icon { color: var(--accent); }
+.steam-install-lib-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.steam-install-lib-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; }
+.steam-install-lib-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steam-install-lib-tag {
+  flex-shrink: 0; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px;
+  color: var(--text-3); font-size: 9.5px; font-weight: 500; line-height: 1.35;
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
+.steam-install-lib-path {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-3); font-size: 11.5px;
+}
+.steam-install-lib-check { display: grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; color: var(--accent); }
+.steam-install-path {
+  display: flex; flex-direction: column; gap: 4px; padding: 9px 11px;
+  border-radius: var(--r-sm); background: var(--surface-2);
+}
+.steam-install-path-label {
+  display: flex; align-items: center; gap: 5px;
+  color: var(--text-3); font-size: 11px; font-weight: 500;
+}
+.steam-install-path-value {
+  color: var(--text-2); font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere;
+}
+.steam-install-notes {
+  display: flex; flex-direction: column; gap: 7px;
+  padding-top: 10px; border-top: 1px solid var(--line);
+}
+.steam-install-note { display: flex; align-items: flex-start; gap: 8px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.steam-install-note svg { flex-shrink: 0; margin-top: 1px; color: var(--text-3); }
+.steam-install-note.is-warn svg { color: var(--warn); }
 .install-check-row { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
 
 /* --- Playtime editor --- */
