@@ -16,9 +16,31 @@ use super::super::library::library_folders;
 use super::super::runtime::path_key;
 use super::super::vdf::{parse_vdf, Vdf};
 
-/// User home used for the launcher's own Steam data. Windows sets
-/// `USERPROFILE`, while the Unix previews use `HOME`; never fall back to a
-/// world-writable temp folder when a real home is available.
+fn copy_dir_missing(source: &Path, destination: &Path) {
+    let Ok(entries) = std::fs::read_dir(source) else {
+        return;
+    };
+    if std::fs::create_dir_all(destination).is_err() {
+        return;
+    }
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = destination.join(entry.file_name());
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() {
+            copy_dir_missing(&from, &to);
+        } else if !to.exists() {
+            let _ = std::fs::copy(&from, &to);
+        }
+    }
+}
+
+/// User home used for the launcher's own Steam data. On Windows the launcher
+/// app-data directory (redirected by portable mode through APPDATA) is used;
+/// an existing legacy `~/.config/efxlve/steam_direct` folder is copied over
+/// once. Unix previews keep the existing home-relative location.
 pub(crate) fn data_dir() -> PathBuf {
     if let Some(path) = std::env::var_os("EFXLVE_STEAM_DIRECT_DATA_DIR") {
         return PathBuf::from(path);
@@ -27,9 +49,20 @@ pub(crate) fn data_dir() -> PathBuf {
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    home.join(".config")
-        .join("efxlve")
-        .join("steam_direct")
+    let legacy = home.join(".config").join("efxlve").join("steam_direct");
+    #[cfg(windows)]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            let current = PathBuf::from(appdata)
+                .join("com.efxlve.launcher")
+                .join("steam_direct");
+            if !current.exists() && legacy.is_dir() {
+                copy_dir_missing(&legacy, &current);
+            }
+            return current;
+        }
+    }
+    legacy
 }
 
 fn now_secs() -> u64 {
@@ -87,11 +120,40 @@ fn valid_records(mut records: Vec<SteamDirectRecord>) -> Vec<SteamDirectRecord> 
     records
 }
 
+fn encode_secret(value: &str) -> String {
+    use base64::Engine as _;
+    if value.is_empty() || value.starts_with("dpapi:") {
+        return value.to_string();
+    }
+    match crate::steam_auth::vault::dpapi::protect(value.as_bytes()) {
+        Ok(sealed) => format!("dpapi:{}", base64::engine::general_purpose::STANDARD.encode(sealed)),
+        // Keep the record usable if the OS seal is temporarily unavailable;
+        // the next save retries sealing.
+        Err(_) => value.to_string(),
+    }
+}
+
+fn decode_secret(value: &str) -> Option<String> {
+    use base64::Engine as _;
+    let Some(encoded) = value.strip_prefix("dpapi:") else {
+        return Some(value.to_string());
+    };
+    let sealed = base64::engine::general_purpose::STANDARD.decode(encoded).ok()?;
+    let plain = crate::steam_auth::vault::dpapi::unprotect(&sealed).ok()?;
+    String::from_utf8(plain).ok()
+}
+
 fn read_records_file(path: &Path) -> Option<Vec<SteamDirectRecord>> {
     let text = std::fs::read_to_string(path).ok()?;
-    serde_json::from_str::<Vec<SteamDirectRecord>>(&text)
-        .ok()
-        .map(valid_records)
+    let mut records = serde_json::from_str::<Vec<SteamDirectRecord>>(&text).ok()?;
+    for record in &mut records {
+        for value in record.depot_keys.values_mut() {
+            if let Some(plain) = decode_secret(value) {
+                *value = plain;
+            }
+        }
+    }
+    Some(valid_records(records))
 }
 
 /// Serializes record read-modify-write updates. Without this two commands that
@@ -125,7 +187,13 @@ pub(crate) fn find_record(app_id: &str) -> Option<SteamDirectRecord> {
 }
 
 fn save_records_unlocked(records: &[SteamDirectRecord]) {
-    let Ok(text) = serde_json::to_string_pretty(records) else {
+    let mut sealed = records.to_vec();
+    for record in &mut sealed {
+        for value in record.depot_keys.values_mut() {
+            *value = encode_secret(value);
+        }
+    }
+    let Ok(text) = serde_json::to_string_pretty(&sealed) else {
         return;
     };
     let path = record_path();
@@ -141,7 +209,7 @@ fn save_records_unlocked(records: &[SteamDirectRecord]) {
         }
     }
     let tmp = sibling_path(&path, "tmp");
-    if std::fs::write(&tmp, &text).is_err() {
+    if crate::steam_auth::vault::write_private(&tmp, text.as_bytes()).is_err() {
         return;
     }
     if std::fs::read_to_string(&tmp).ok().as_deref() != Some(text.as_str()) {
@@ -157,7 +225,10 @@ fn save_records_unlocked(records: &[SteamDirectRecord]) {
     }
     // Keep the backup at the latest valid state so a later corruption never
     // rolls back to an older save.
-    let _ = std::fs::write(sibling_path(&path, "bak"), &text);
+    let _ = crate::steam_auth::vault::write_private(
+        &sibling_path(&path, "bak"),
+        text.as_bytes(),
+    );
 }
 
 pub(crate) fn save_record(record: &SteamDirectRecord) {
@@ -1207,6 +1278,45 @@ mod tests {
         let saved = load_records();
         assert_eq!(saved.len(), 3);
         assert_eq!(std::fs::read_to_string(sibling_path(&temp, "corrupt")).unwrap(), "{ broken");
+
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
+        let _ = std::fs::remove_file(sibling_path(&temp, "corrupt"));
+        match previous {
+            Some(value) => std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", value),
+            None => std::env::remove_var("EFXLVE_STEAM_DIRECT_RECORD"),
+        }
+    }
+
+    #[test]
+    fn record_seals_depot_keys_on_disk_and_reads_legacy_plaintext() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let temp = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-record-keys-{}.json",
+            std::process::id()
+        ));
+        let previous = std::env::var_os("EFXLVE_STEAM_DIRECT_RECORD");
+        std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", &temp);
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
+        let _ = std::fs::remove_file(sibling_path(&temp, "corrupt"));
+
+        let hex = "ab".repeat(32);
+        let mut record = sample_record("480");
+        record.depot_keys.insert("481".into(), hex.clone());
+        save_record(&record);
+        let on_disk = std::fs::read_to_string(&temp).unwrap();
+        assert!(!on_disk.contains(&hex));
+        assert!(on_disk.contains("dpapi:"));
+        assert_eq!(find_record("480").unwrap().depot_keys["481"], hex);
+
+        // A legacy plaintext file still loads, and the next save seals it.
+        let legacy = serde_json::to_string(&vec![record]).unwrap();
+        std::fs::write(&temp, legacy).unwrap();
+        assert_eq!(find_record("480").unwrap().depot_keys["481"], hex);
+        save_record(&sample_record("481"));
+        let sealed = std::fs::read_to_string(&temp).unwrap();
+        assert!(!sealed.contains(&hex));
 
         let _ = std::fs::remove_file(&temp);
         let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
