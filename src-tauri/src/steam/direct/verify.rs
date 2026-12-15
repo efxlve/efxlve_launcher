@@ -7,7 +7,6 @@
 //! the normal depot job with verify enabled, so only bad or missing files are
 //! fetched and delta reuse still applies.
 
-use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
@@ -247,24 +246,10 @@ pub(crate) async fn verify_app(
     };
     let mut base_bytes = 0u64;
     let mut base_files = 0u64;
-    let mut auth_cache: HashMap<u32, Option<String>> = HashMap::new();
     for depot in &resolved {
         if cancel.is_cancelled() {
             return Err("@t:dl.cancelled".to_string());
         }
-        let cdn_auth = if let Some(token) = auth_cache.get(&depot.depot_id) {
-            token.clone()
-        } else {
-            let token = transfer::cdn_auth_for(
-                &client,
-                app_id,
-                depot.depot_id,
-                &servers,
-            )
-            .await;
-            auth_cache.insert(depot.depot_id, token.clone());
-            token
-        };
         let run = transfer::download_one_depot(
             app,
             &app_id_text,
@@ -275,7 +260,7 @@ pub(crate) async fn verify_app(
             &game_dir,
             None,
             &servers,
-            cdn_auth,
+            &client,
             &cancel,
             base_bytes,
             base_files,

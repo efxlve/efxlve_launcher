@@ -9,17 +9,15 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
 use serde::Serialize;
-use steamroom::cdn::CdnServer;
-use steamroom::client::LoggedIn;
+use steamroom::cdn::{CdnClient, CdnServer, CdnServerPool};
+use steamroom::client::{LoggedIn, SteamClient};
 use steamroom::depot::manifest::DepotManifest;
 use steamroom::depot::{AppId, ChunkId, DepotId, DepotKey};
-use steamroom_client::download::{
-    BoxError, CdnChunkFetcher, ChunkFetcher, DepotJob, DownloadStats, OldChunkLoc,
-};
+use steamroom_client::download::{BoxError, ChunkFetcher, DepotJob, DownloadStats, OldChunkLoc};
 use steamroom_client::event::DownloadEvent;
 
 use super::super::runtime::{steam_client_running, steam_client_running_now, steam_install_path};
@@ -241,6 +239,138 @@ impl<F: ChunkFetcher> ChunkFetcher for CancellableChunkFetcher<F> {
     }
 }
 
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+struct CdnTokenEntry {
+    token: Option<String>,
+    refresh_at: u64,
+}
+
+/// CDN fetcher that asks for an auth token for the host it actually picked and
+/// refreshes it shortly before expiry. Sending the token issued for the first
+/// server to every other host in the pool causes 401/403 responses on long
+/// downloads and after server rotation.
+struct HostTokenCdnFetcher {
+    cdn: CdnClient,
+    pool: CdnServerPool,
+    client: tokio::sync::Mutex<SteamClient<LoggedIn>>,
+    app_id: u32,
+    depot_id: u32,
+    tokens: tokio::sync::Mutex<HashMap<String, CdnTokenEntry>>,
+}
+
+impl HostTokenCdnFetcher {
+    fn new(
+        client: &SteamClient<LoggedIn>,
+        app_id: u32,
+        depot_id: u32,
+        cdn: CdnClient,
+        servers: &[CdnServer],
+    ) -> Self {
+        Self {
+            cdn,
+            pool: CdnServerPool::new(servers.to_vec()),
+            client: tokio::sync::Mutex::new(client.clone()),
+            app_id,
+            depot_id,
+            tokens: tokio::sync::Mutex::new(HashMap::new()),
+        }
+    }
+
+    async fn token_for(&self, host: &str) -> Option<String> {
+        let now = unix_now();
+        {
+            let tokens = self.tokens.lock().await;
+            if let Some(entry) = tokens.get(host) {
+                if now < entry.refresh_at {
+                    return entry.token.clone();
+                }
+            }
+        }
+        let auth = {
+            let client = self.client.lock().await;
+            client
+                .get_cdn_auth_token(AppId(self.app_id), DepotId(self.depot_id), host)
+                .await
+        };
+        let (token, refresh_at) = match auth {
+            Ok(auth) => {
+                let expiry = auth
+                    .expiration_time
+                    .map(|value| value as u64)
+                    .unwrap_or_else(|| unix_now().saturating_add(3600));
+                let refresh = expiry
+                    .saturating_sub(60)
+                    .max(unix_now().saturating_add(30));
+                (auth.token, refresh)
+            }
+            Err(_) => (None, unix_now().saturating_add(120)),
+        };
+        self.tokens.lock().await.insert(
+            host.to_string(),
+            CdnTokenEntry {
+                token: token.clone(),
+                refresh_at,
+            },
+        );
+        token
+    }
+
+    async fn invalidate(&self, host: &str) {
+        self.tokens.lock().await.remove(host);
+    }
+}
+
+impl ChunkFetcher for HostTokenCdnFetcher {
+    async fn fetch_chunk(
+        &self,
+        depot_id: DepotId,
+        chunk_id: &ChunkId,
+    ) -> Result<Bytes, BoxError> {
+        let (server, wait) = self.pool.pick();
+        if !wait.is_zero() {
+            tokio::time::sleep(wait).await;
+        }
+        let host = server.host.clone();
+        let token = self.token_for(&host).await;
+        match self
+            .cdn
+            .download_chunk(server, depot_id, chunk_id, token.as_deref())
+            .await
+        {
+            Ok(data) => {
+                self.pool.report_success(server);
+                Ok(data)
+            }
+            Err(steamroom::error::Error::CdnStatus {
+                status,
+                retry_after,
+            }) => {
+                if status.as_u16() == 401 || status.as_u16() == 403 {
+                    self.invalidate(&host).await;
+                }
+                self.pool.report_failure(
+                    server,
+                    retry_after.map(Duration::from_secs),
+                );
+                Err(Box::new(steamroom::error::Error::CdnStatus {
+                    status,
+                    retry_after,
+                }))
+            }
+            Err(error) => {
+                self.pool.report_failure(server, None);
+                Err(Box::new(error))
+            }
+        }
+    }
+}
+
 pub(crate) struct DepotRun {
     pub bytes: u64,
     pub files: u64,
@@ -314,7 +444,7 @@ pub(crate) async fn download_one_depot(
     game_dir: &Path,
     old_manifest: Option<&DepotManifest>,
     servers: &[CdnServer],
-    cdn_auth_token: Option<String>,
+    client: &SteamClient<LoggedIn>,
     cancel: &Arc<CancelToken>,
     base_bytes: u64,
     base_files: u64,
@@ -348,10 +478,18 @@ pub(crate) async fn download_one_depot(
     let job = builder
         .build()
         .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
-    let cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
-    let pool = steamroom::cdn::CdnServerPool::new(servers.to_vec());
+    let app_number = app_id
+        .parse::<u32>()
+        .map_err(|_| "@t:steamDirect.badAppId".to_string())?;
+    let cdn = CdnClient::new().map_err(steam_error)?;
     let fetcher = Arc::new(CancellableChunkFetcher::new(
-        Arc::new(CdnChunkFetcher::new(cdn, pool, cdn_auth_token)),
+        Arc::new(HostTokenCdnFetcher::new(
+            client,
+            app_number,
+            depot_id,
+            cdn,
+            servers,
+        )),
         cancel.clone(),
     ));
 
@@ -455,20 +593,6 @@ pub(crate) async fn download_one_depot(
         files: depot_files,
         stats,
     })
-}
-
-pub(crate) async fn cdn_auth_for(
-    client: &steamroom::client::SteamClient<LoggedIn>,
-    app_id: u32,
-    depot_id: u32,
-    servers: &[CdnServer],
-) -> Option<String> {
-    let host = servers.first()?.host.clone();
-    client
-        .get_cdn_auth_token(AppId(app_id), DepotId(depot_id), &host)
-        .await
-        .ok()
-        .and_then(|token| token.token)
 }
 
 /// The installed ACF's language wins for updates; the requested language is
@@ -774,7 +898,6 @@ pub(crate) async fn install_app(
             }
         }
 
-        let cdn_auth = cdn_auth_for(&client, app_id, depot_id, &servers).await;
         let run = download_one_depot(
             app,
             &app_id_text,
@@ -785,7 +908,7 @@ pub(crate) async fn install_app(
             &game_dir,
             old_manifest.as_ref(),
             &servers,
-            cdn_auth,
+            &client,
             &cancel,
             done_bytes,
             done_files,

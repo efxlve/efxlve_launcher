@@ -138,35 +138,73 @@ pub(crate) async fn get_manifest(
         Ok(None) => 0,
         Err(error) => return Err(steam_error(error)),
     };
-    let host = servers
-        .first()
-        .map(|server| server.host.clone())
-        .unwrap_or_default();
-    let cdn_auth = if host.is_empty() {
-        None
-    } else {
-        match client
-            .get_cdn_auth_token(AppId(app_id), DepotId(depot_id), &host)
-            .await
-        {
-            Ok(token) => token.token,
-            Err(_) => None,
-        }
-    };
-    let raw = cdn
-        .download_manifest_pooled(
-            pool,
-            DepotId(depot_id),
-            ManifestId(manifest_id),
-            request_code,
-            cdn_auth.as_deref(),
-        )
-        .await
-        .map_err(steam_error)?;
-    let raw_vec = raw.to_vec();
+    let _ = servers;
+    let raw_vec = download_manifest_with_host_tokens(
+        client,
+        cdn,
+        pool,
+        app_id,
+        depot_id,
+        manifest_id,
+        request_code,
+    )
+    .await?;
     let manifest = decode_manifest(&raw_vec, &key)?;
     save_cached_raw(depot_id, manifest_id, &raw_vec);
     Ok((manifest, key, raw_vec))
+}
+
+/// Rotates through the CDN pool, requesting an auth token for the host that is
+/// actually picked instead of reusing the first host's token everywhere.
+async fn download_manifest_with_host_tokens(
+    client: &SteamClient<LoggedIn>,
+    cdn: &CdnClient,
+    pool: &CdnServerPool,
+    app_id: u32,
+    depot_id: u32,
+    manifest_id: u64,
+    request_code: u64,
+) -> Result<Vec<u8>, String> {
+    let mut last_err = None;
+    for _ in 0..pool.len() {
+        let (server, wait) = pool.pick();
+        if !wait.is_zero() {
+            tokio::time::sleep(wait).await;
+        }
+        let token = client
+            .get_cdn_auth_token(AppId(app_id), DepotId(depot_id), &server.host)
+            .await
+            .ok()
+            .and_then(|token| token.token);
+        match cdn
+            .download_manifest(
+                server,
+                DepotId(depot_id),
+                ManifestId(manifest_id),
+                request_code,
+                token.as_deref(),
+            )
+            .await
+        {
+            Ok(data) => {
+                pool.report_success(server);
+                return Ok(data.to_vec());
+            }
+            Err(error) => {
+                let retry_after = match &error {
+                    steamroom::error::Error::CdnStatus { retry_after, .. } => *retry_after,
+                    _ => None,
+                }
+                .map(std::time::Duration::from_secs);
+                pool.report_failure(server, retry_after);
+                last_err = Some(error);
+            }
+        }
+    }
+    match last_err {
+        Some(error) => Err(steam_error(error)),
+        None => Err("@t:steamDirect.noCdn".to_string()),
+    }
 }
 
 /// Loads a cached manifest without the network, for delta updates and offline
