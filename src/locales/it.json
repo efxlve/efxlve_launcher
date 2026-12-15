@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "Nessun'altra cartella della libreria Steam è registrata.",
   "steamDirect.moveChoose": "Scegli la cartella della libreria Steam in cui spostare questo gioco. Steam deve essere chiuso.",
   "steamDirect.moveDone": "{name} spostato in {library}.",
+  "steamDirect.moveLeftover": "{name} è stato spostato, ma una cartella di origine bloccata resta in {path}. Rimuovila prima di spostarlo indietro.",
   "steamDirect.moveDesc": "Sposta i file del gioco e il manifest in un'altra cartella della libreria Steam registrata. Steam deve essere chiuso.",
   "steamDirect.sameLibrary": "Il gioco è già in questa libreria Steam.",
   "steamDirect.unsafeMove": "La cartella di installazione è fuori dalla cartella common della libreria Steam; non è stato spostato nulla.",

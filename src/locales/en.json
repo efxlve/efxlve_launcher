@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "No other Steam library folder is registered.",
   "steamDirect.moveChoose": "Choose the Steam library folder to move this game into. Steam must be closed.",
   "steamDirect.moveDone": "Moved {name} to {library}.",
+  "steamDirect.moveLeftover": "Moved {name}, but a locked source folder remains at {path}. Remove it before moving back.",
   "steamDirect.moveDesc": "Moves the game files and manifest to another registered Steam library folder. Steam must be closed.",
   "steamDirect.sameLibrary": "The game is already in that Steam library.",
   "steamDirect.unsafeMove": "The install folder is outside the Steam library's common folder; nothing was moved.",

@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "Kayıtlı başka Steam kütüphane klasörü yok.",
   "steamDirect.moveChoose": "Bu oyunu taşımak istediğiniz Steam kütüphane klasörünü seçin. Steam kapalı olmalı.",
   "steamDirect.moveDone": "{name} oyunu {library} klasörüne taşındı.",
+  "steamDirect.moveLeftover": "{name} taşındı, ancak kaynak klasörde kilitli bir kısım {path} konumunda kaldı. Geri taşımadan önce onu kaldırın.",
   "steamDirect.moveDesc": "Oyun dosyalarını ve manifesti kayıtlı başka bir Steam kütüphane klasörüne taşır. Steam kapalı olmalı.",
   "steamDirect.sameLibrary": "Oyun zaten bu Steam kütüphanesinde.",
   "steamDirect.unsafeMove": "Kurulum klasörü Steam kütüphanesinin common klasörü dışında; hiçbir şey taşınmadı.",

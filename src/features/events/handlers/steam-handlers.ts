@@ -376,6 +376,12 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
             i18nT("steamDirect.moveDone", { name: moved.name, library: moved.toLibrary }),
             "ok",
           );
+          if (moved.leftoverSource) {
+            toast(
+              i18nT("steamDirect.moveLeftover", { path: moved.leftoverSource }),
+              "",
+            );
+          }
           closeManagePopup();
           await loadSteamLibrary(true);
         } catch (e) {

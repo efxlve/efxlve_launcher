@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "Других зарегистрированных папок библиотеки Steam нет.",
   "steamDirect.moveChoose": "Выберите папку библиотеки Steam, куда переместить игру. Steam должен быть закрыт.",
   "steamDirect.moveDone": "{name} перемещена в {library}.",
+  "steamDirect.moveLeftover": "{name} перемещена, но заблокированная исходная папка осталась в {path}. Удалите её перед обратным перемещением.",
   "steamDirect.moveDesc": "Перемещает файлы игры и манифест в другую зарегистрированную папку библиотеки Steam. Steam должен быть закрыт.",
   "steamDirect.sameLibrary": "Игра уже находится в этой библиотеке Steam.",
   "steamDirect.unsafeMove": "Папка установки находится вне папки common библиотеки Steam; ничего не перемещено.",

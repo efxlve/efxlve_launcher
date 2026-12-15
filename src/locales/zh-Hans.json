@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "没有注册其他 Steam 库文件夹。",
   "steamDirect.moveChoose": "选择要将此游戏移动到的 Steam 库文件夹。Steam 必须关闭。",
   "steamDirect.moveDone": "已将 {name} 移动到 {library}。",
+  "steamDirect.moveLeftover": "已移动 {name}，但来源文件夹有锁定内容留在 {path}。移回前请先删除它。",
   "steamDirect.moveDesc": "将游戏文件和清单移动到另一个已注册的 Steam 库文件夹。Steam 必须关闭。",
   "steamDirect.sameLibrary": "游戏已位于该 Steam 库中。",
   "steamDirect.unsafeMove": "安装文件夹位于 Steam 库的 common 文件夹之外；未移动任何内容。",

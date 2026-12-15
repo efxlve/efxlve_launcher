@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "등록된 다른 Steam 라이브러리 폴더가 없습니다.",
   "steamDirect.moveChoose": "이 게임을 옮길 Steam 라이브러리 폴더를 선택하세요. Steam이 종료되어 있어야 합니다.",
   "steamDirect.moveDone": "{name}을(를) {library}(으)로 이동했습니다.",
+  "steamDirect.moveLeftover": "{name}을(를) 이동했지만 잠긴 원본 폴더가 {path}에 남아 있습니다. 다시 이동하기 전에 삭제하세요.",
   "steamDirect.moveDesc": "게임 파일과 매니페스트를 등록된 다른 Steam 라이브러리 폴더로 이동합니다. Steam이 종료되어 있어야 합니다.",
   "steamDirect.sameLibrary": "게임이 이미 해당 Steam 라이브러리에 있습니다.",
   "steamDirect.unsafeMove": "설치 폴더가 Steam 라이브러리의 common 폴더 밖에 있어 아무것도 이동되지 않았습니다.",

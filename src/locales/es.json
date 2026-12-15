@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "No hay otra carpeta de biblioteca de Steam registrada.",
   "steamDirect.moveChoose": "Elige la carpeta de biblioteca de Steam a la que mover este juego. Steam debe estar cerrado.",
   "steamDirect.moveDone": "{name} se movió a {library}.",
+  "steamDirect.moveLeftover": "{name} se movió, pero queda una carpeta de origen bloqueada en {path}. Elimínala antes de moverlo de vuelta.",
   "steamDirect.moveDesc": "Mueve los archivos del juego y el manifiesto a otra carpeta de biblioteca de Steam registrada. Steam debe estar cerrado.",
   "steamDirect.sameLibrary": "El juego ya está en esa biblioteca de Steam.",
   "steamDirect.unsafeMove": "La carpeta de instalación está fuera de la carpeta common de la biblioteca de Steam; no se movió nada.",

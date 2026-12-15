@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "ไม่มีโฟลเดอร์คลังเกม Steam อื่นที่ลงทะเบียน",
   "steamDirect.moveChoose": "เลือกโฟลเดอร์คลังเกม Steam ที่จะย้ายเกมนี้ไป ต้องปิด Steam",
   "steamDirect.moveDone": "ย้าย {name} ไปที่ {library} แล้ว",
+  "steamDirect.moveLeftover": "ย้าย {name} แล้ว แต่โฟลเดอร์ต้นทางที่ถูกล็อกยังคงอยู่ที่ {path} โปรดลบออกก่อนย้ายกลับ",
   "steamDirect.moveDesc": "ย้ายไฟล์เกมและแมนิเฟสต์ไปยังโฟลเดอร์คลังเกม Steam อื่นที่ลงทะเบียน ต้องปิด Steam",
   "steamDirect.sameLibrary": "เกมอยู่ในคลังเกม Steam นั้นอยู่แล้ว",
   "steamDirect.unsafeMove": "โฟลเดอร์ติดตั้งอยู่นอกโฟลเดอร์ common ของคลัง Steam จึงไม่ได้ย้ายอะไร",

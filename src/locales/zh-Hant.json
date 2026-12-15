@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "沒有註冊其他 Steam 媒體庫資料夾。",
   "steamDirect.moveChoose": "選擇要將此遊戲移至哪個 Steam 媒體庫資料夾。Steam 必須關閉。",
   "steamDirect.moveDone": "已將 {name} 移至 {library}。",
+  "steamDirect.moveLeftover": "已移動 {name}，但來源資料夾有鎖定內容留在 {path}。移回前請先移除它。",
   "steamDirect.moveDesc": "將遊戲檔案與清單移至另一個已註冊的 Steam 媒體庫資料夾。Steam 必須關閉。",
   "steamDirect.sameLibrary": "遊戲已位於該 Steam 媒體庫中。",
   "steamDirect.unsafeMove": "安裝資料夾位於 Steam 媒體庫的 common 資料夾之外；未移動任何內容。",

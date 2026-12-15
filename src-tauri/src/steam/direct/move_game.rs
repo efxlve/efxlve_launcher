@@ -21,6 +21,11 @@ pub struct SteamDirectMove {
     pub from_library: String,
     pub to_library: String,
     pub install_dir: String,
+    /// A locked file can stop source cleanup after the destination copy is
+    /// already complete. The move still succeeded; this path is left for the
+    /// user to remove before moving the game back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leftover_source: Option<String>,
 }
 
 fn io_error(error: std::io::Error) -> String {
@@ -85,12 +90,30 @@ fn move_tree_back(from: &Path, to: &Path) {
     }
 }
 
+fn cleanup_source_after_copy(source_dir: &Path) -> Result<(), String> {
+    match crate::legendary::transfers::force_remove_dir_all(source_dir) {
+        Ok(()) if !source_dir.exists() => Ok(()),
+        Ok(()) => Err("source folder remained after move".to_string()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 /// Moves one installed app to another registered Steam library. `steam` is the
 /// Steam install root; exposed separately so tests run on an isolated tree.
 pub(crate) fn move_game_at(
     steam: &Path,
     app_id: &str,
     destination_library: &str,
+) -> Result<SteamDirectMove, String> {
+    move_game_with(steam, app_id, destination_library, false, &cleanup_source_after_copy)
+}
+
+fn move_game_with(
+    steam: &Path,
+    app_id: &str,
+    destination_library: &str,
+    force_copy: bool,
+    cleanup_source: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<SteamDirectMove, String> {
     let acf = library::find_installed(steam, app_id)
         .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
@@ -118,7 +141,19 @@ pub(crate) fn move_game_at(
     }
     let acf_bytes = std::fs::read(&acf.path).map_err(io_error)?;
 
-    let moved_by_rename = std::fs::rename(&source_dir, &destination_dir).is_ok();
+    let moved_by_rename = !force_copy && std::fs::rename(&source_dir, &destination_dir).is_ok();
+    // Roll back a move that failed before the source manifest was removed.
+    // A cross-drive copy still has its complete source, so only the partial
+    // destination copy is discarded; a same-volume rename moves files back.
+    let rollback_before_source_removed = |destination_acf: &Path| {
+        let _ = std::fs::remove_file(destination_acf);
+        if moved_by_rename {
+            move_tree_back(&destination_dir, &source_dir);
+        } else {
+            let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
+        }
+    };
+
     if !moved_by_rename {
         if let Err(error) = copy_tree(&source_dir, &destination_dir) {
             // A full disk mid-copy must not leave a partial destination folder
@@ -126,39 +161,38 @@ pub(crate) fn move_game_at(
             let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
             return Err(error);
         }
-        if let Err(error) = crate::legendary::transfers::force_remove_dir_all(&source_dir) {
-            let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
-            return Err(format!("@t:steamDirect.failed\u{1f}{error}"));
-        }
-        if source_dir.exists() {
-            let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
-            return Err(format!(
-                "@t:steamDirect.failed\u{1f}source folder remained after move"
-            ));
-        }
     }
 
     let destination_acf = destination_steamapps.join(format!("appmanifest_{app_id}.acf"));
     if let Err(error) = write_atomic(&destination_acf, &acf_bytes) {
-        move_tree_back(&destination_dir, &source_dir);
+        rollback_before_source_removed(&destination_acf);
         return Err(error);
     }
     let verified = library::read_acf_file(&destination_acf, &destination_steamapps)
         .map(|info| info.app_id == app_id && info.install_dir == acf.install_dir)
         .unwrap_or(false);
     if !verified {
-        let _ = std::fs::remove_file(&destination_acf);
-        move_tree_back(&destination_dir, &source_dir);
+        rollback_before_source_removed(&destination_acf);
         return Err("@t:steamDirect.moveVerify".to_string());
     }
 
     // The destination ACF was read back successfully; the source manifest can
     // now be removed without leaving a stale backup in the old library.
     if let Err(error) = std::fs::remove_file(&acf.path) {
-        let _ = std::fs::remove_file(&destination_acf);
-        move_tree_back(&destination_dir, &source_dir);
+        rollback_before_source_removed(&destination_acf);
         return Err(io_error(error));
     }
+
+    // At this point the destination copy and ACF are the only complete install;
+    // a locked file during source cleanup must never roll that back.
+    let leftover_source = if moved_by_rename {
+        None
+    } else {
+        match cleanup_source(&source_dir) {
+            Ok(()) if !source_dir.exists() => None,
+            _ => Some(source_dir.to_string_lossy().to_string()),
+        }
+    };
 
     if let Some(mut record) = library::find_record(app_id) {
         record.library_path = destination_root.to_string_lossy().to_string();
@@ -172,6 +206,7 @@ pub(crate) fn move_game_at(
         from_library: acf.library_root.to_string_lossy().to_string(),
         to_library: destination_root.to_string_lossy().to_string(),
         install_dir: destination_dir.to_string_lossy().to_string(),
+        leftover_source,
     })
 }
 
@@ -200,6 +235,72 @@ mod tests {
         std::fs::write(steam.join("steamapps").join("libraryfolders.vdf"), &text).unwrap();
         std::fs::write(steam.join("config").join("libraryfolders.vdf"), &text).unwrap();
         text
+    }
+
+    fn move_fixture(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-move-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let steam = root.join("Steam");
+        let second = root.join("SecondLibrary");
+        let main_apps = steam.join("steamapps");
+        let game_dir = main_apps.join("common").join("TestGame");
+        std::fs::create_dir_all(&game_dir).unwrap();
+        std::fs::write(game_dir.join("game.exe"), b"binary").unwrap();
+        std::fs::write(
+            main_apps.join("appmanifest_480.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"name\"\t\t\"Test Game\"\n\t\"installdir\"\t\t\"TestGame\"\n\t\"buildid\"\t\t\"1\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"InstalledDepots\"\n\t{\n\t\t\"481\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"2\"\n\t\t\t\"size\"\t\t\"6\"\n\t\t}\n\t}\n}\n",
+        )
+        .unwrap();
+        write_vdf(&steam, &steam);
+        library::register_library(&steam, &second.to_string_lossy()).unwrap();
+        (root, steam, second, main_apps, game_dir)
+    }
+
+    #[test]
+    fn copy_move_keeps_verified_destination_when_source_cleanup_fails() {
+        let (_root, steam, second, main_apps, game_dir) = move_fixture("copy-leftover");
+        let destination = second.join("steamapps").join("common").join("TestGame");
+        let moved = move_game_with(&steam, "480", &second.to_string_lossy(), true, &|_| {
+            Err("file is locked".to_string())
+        })
+        .unwrap();
+        assert_eq!(moved.leftover_source.as_deref(), Some(game_dir.to_string_lossy().as_ref()));
+        assert!(destination.join("game.exe").is_file());
+        assert!(second.join("steamapps").join("appmanifest_480.acf").is_file());
+        assert!(!main_apps.join("appmanifest_480.acf").exists());
+        // The locked source leftover exists, but the destination is intact and
+        // is the install Steam finds.
+        assert!(game_dir.join("game.exe").is_file());
+        let installed = library::find_installed(&steam, "480").unwrap();
+        assert_eq!(path_key(&installed.library_root), path_key(&second));
+        let _ = std::fs::remove_dir_all(_root);
+    }
+
+    #[test]
+    fn copy_move_removes_source_after_verified_destination() {
+        let (_root, steam, second, main_apps, game_dir) = move_fixture("copy-clean");
+        let moved = move_game_with(
+            &steam,
+            "480",
+            &second.to_string_lossy(),
+            true,
+            &cleanup_source_after_copy,
+        )
+        .unwrap();
+        assert!(moved.leftover_source.is_none());
+        assert!(!game_dir.exists());
+        assert!(second
+            .join("steamapps")
+            .join("common")
+            .join("TestGame")
+            .join("game.exe")
+            .is_file());
+        assert!(second.join("steamapps").join("appmanifest_480.acf").is_file());
+        assert!(!main_apps.join("appmanifest_480.acf").exists());
+        let _ = std::fs::remove_dir_all(_root);
     }
 
     #[test]

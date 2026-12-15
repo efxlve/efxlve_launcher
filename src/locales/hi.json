@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "कोई अन्य पंजीकृत Steam लाइब्रेरी फ़ोल्डर नहीं है।",
   "steamDirect.moveChoose": "इस गेम को किस Steam लाइब्रेरी फ़ोल्डर में ले जाना है उसे चुनें। Steam बंद होना चाहिए।",
   "steamDirect.moveDone": "{name} को {library} में ले जाया गया।",
+  "steamDirect.moveLeftover": "{name} स्थानांतरित हो गया, लेकिन {path} पर एक लॉक किया हुआ स्रोत फ़ोल्डर बचा है। वापस ले जाने से पहले उसे हटाएँ।",
   "steamDirect.moveDesc": "गेम फ़ाइलें और मैनिफ़ेस्ट किसी अन्य पंजीकृत Steam लाइब्रेरी फ़ोल्डर में ले जाता है। Steam बंद होना चाहिए।",
   "steamDirect.sameLibrary": "गेम पहले से उस Steam लाइब्रेरी में है।",
   "steamDirect.unsafeMove": "इंस्टॉल फ़ोल्डर Steam लाइब्रेरी के common फ़ोल्डर से बाहर है; कुछ भी नहीं ले जाया गया।",

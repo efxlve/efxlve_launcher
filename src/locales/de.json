@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "Kein weiterer Steam-Bibliotheksordner ist registriert.",
   "steamDirect.moveChoose": "Wählen Sie den Steam-Bibliotheksordner, in den das Spiel verschoben wird. Steam muss geschlossen sein.",
   "steamDirect.moveDone": "{name} nach {library} verschoben.",
+  "steamDirect.moveLeftover": "{name} wurde verschoben, aber ein gesperrter Quellordner bleibt unter {path}. Entferne ihn vor einem Rückverschieben.",
   "steamDirect.moveDesc": "Verschiebt Spieldateien und Manifest in einen anderen registrierten Steam-Bibliotheksordner. Steam muss geschlossen sein.",
   "steamDirect.sameLibrary": "Das Spiel befindet sich bereits in dieser Steam-Bibliothek.",
   "steamDirect.unsafeMove": "Der Installationsordner liegt außerhalb des common-Ordners der Steam-Bibliothek; nichts wurde verschoben.",

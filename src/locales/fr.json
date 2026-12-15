@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "Aucun autre dossier de bibliothèque Steam n'est enregistré.",
   "steamDirect.moveChoose": "Choisissez le dossier de bibliothèque Steam où déplacer ce jeu. Steam doit être fermé.",
   "steamDirect.moveDone": "{name} déplacé vers {library}.",
+  "steamDirect.moveLeftover": "{name} a été déplacé, mais un dossier source verrouillé subsiste à {path}. Supprimez-le avant de le déplacer à nouveau.",
   "steamDirect.moveDesc": "Déplace les fichiers du jeu et le manifeste vers un autre dossier de bibliothèque Steam enregistré. Steam doit être fermé.",
   "steamDirect.sameLibrary": "Le jeu se trouve déjà dans cette bibliothèque Steam.",
   "steamDirect.unsafeMove": "Le dossier d'installation est hors du dossier common de la bibliothèque Steam ; rien n'a été déplacé.",

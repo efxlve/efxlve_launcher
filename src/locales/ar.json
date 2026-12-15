@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "لا يوجد مجلد مكتبة Steam آخر مسجل.",
   "steamDirect.moveChoose": "اختر مجلد مكتبة Steam لنقل هذه اللعبة إليه. يجب إغلاق Steam.",
   "steamDirect.moveDone": "تم نقل {name} إلى {library}.",
+  "steamDirect.moveLeftover": "تم نقل {name}، لكن مجلد المصدر المقفل بقي في {path}. أزله قبل نقله مرة أخرى.",
   "steamDirect.moveDesc": "ينقل ملفات اللعبة والبيان إلى مجلد مكتبة Steam آخر مسجل. يجب إغلاق Steam.",
   "steamDirect.sameLibrary": "اللعبة موجودة بالفعل في مكتبة Steam هذه.",
   "steamDirect.unsafeMove": "مجلد التثبيت خارج مجلد common لمكتبة Steam؛ لم يُنقل شيء.",

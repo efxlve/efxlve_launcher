@@ -745,6 +745,7 @@ export interface SteamDirectMove {
   fromLibrary: string;
   toLibrary: string;
   installDir: string;
+  leftoverSource?: string;
 }
 
 export const steamDirectStatus = () => invoke<SteamDirectStatus>("steam_direct_status");

@@ -5139,6 +5139,7 @@
   "steamDirect.noOtherLibrary": "Nie zarejestrowano innego folderu biblioteki Steam.",
   "steamDirect.moveChoose": "Wybierz folder biblioteki Steam, do którego przenieść tę grę. Steam musi być zamknięty.",
   "steamDirect.moveDone": "Przeniesiono {name} do {library}.",
+  "steamDirect.moveLeftover": "Przeniesiono {name}, ale w {path} pozostał zablokowany folder źródłowy. Usuń go przed przeniesieniem z powrotem.",
   "steamDirect.moveDesc": "Przenosi pliki gry i manifest do innego zarejestrowanego folderu biblioteki Steam. Steam musi być zamknięty.",
   "steamDirect.sameLibrary": "Gra jest już w tej bibliotece Steam.",
   "steamDirect.unsafeMove": "Folder instalacji jest poza folderem common biblioteki Steam; nic nie przeniesiono.",
