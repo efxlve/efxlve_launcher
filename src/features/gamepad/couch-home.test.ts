@@ -22,6 +22,10 @@ describe("couch home", () => {
     expect(html).toContain("couch-home-page");
     expect(html).toContain("couch-home-empty");
     expect(html).toContain("couch-home-status");
+    // The empty Home store button must run openStore(), not a bare view switch
+    // that leaves the loading placeholder without a webview.
+    expect(html).toContain('data-act="open-store"');
+    expect(html).not.toContain('data-view="store"');
   });
 
   it("shows one recent card per game title in combined mode and keeps copies separate on request", () => {

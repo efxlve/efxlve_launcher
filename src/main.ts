@@ -277,7 +277,9 @@ function render(): void {
     // previous page's DOM, under the store tabs.
     if (!S.storeShown) paintStoreLoadingScreen(viewEl);
     updateChrome();
+    updateGamepadHud(S.gamepadPolling);
     refreshCouchBar();
+    refreshGamepadFocus();
     renderNotificationPanel();
     presenceSync();
     return;

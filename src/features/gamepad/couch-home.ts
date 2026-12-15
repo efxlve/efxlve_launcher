@@ -66,7 +66,7 @@ function emptyHtml(): string {
     <p class="empty-panel-desc">${esc(t("couch.homeEmptyDesc"))}</p>
     <div class="apps-empty-actions">
       <button type="button" class="btn primary small" data-view="accounts" data-gp-default data-gp-key="home:accounts">${icon("users", 14)}<span>${esc(t("accounts.title"))}</span></button>
-      <button type="button" class="btn ghost small" data-view="store" data-gp-key="home:store">${icon("store", 14)}<span>${esc(t("nav.store"))}</span></button>
+      <button type="button" class="btn ghost small" data-act="open-store" data-gp-key="home:store">${icon("store", 14)}<span>${esc(t("nav.store"))}</span></button>
     </div>
   </section>`;
 }
