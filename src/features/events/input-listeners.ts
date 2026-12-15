@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { wireHorizontalWheelStrip } from "../../core/horizontal-wheel";
 import { setStoreIdleTimeout, setStoreWarmLimit } from "../store/store-view";
 import { setAppIdleDiscardMins } from "../apps/app-actions";
 import { summaryOf } from "../../core/selectors";
@@ -125,29 +126,6 @@ document.addEventListener("click", (e) => {
   box.checked = !box.checked;
   box.dispatchEvent(new Event("change", { bubbles: true }));
 });
-
-// Vertical wheel scrolls a horizontal tab strip when it overflows. The
-// non-passive listener lives on the strip itself, never on document: one
-// document-level non-passive wheel listener disables compositor scrolling for
-// the whole window.
-const horizontalWheelWired = new WeakSet<HTMLElement>();
-
-export function wireHorizontalWheelStrip(bar: HTMLElement): void {
-  if (horizontalWheelWired.has(bar)) return;
-  horizontalWheelWired.add(bar);
-  bar.addEventListener("wheel", (e) => {
-    const target = e.target as HTMLElement | null;
-    if (target?.closest(".col-dropdown-menu")) return;
-    if (e.deltaY !== 0 && bar.scrollWidth > bar.clientWidth) {
-      e.preventDefault();
-      bar.scrollLeft += e.deltaY;
-    }
-  }, { passive: false });
-}
-
-export function wireHorizontalWheelStrips(root: ParentNode = document): void {
-  root.querySelectorAll<HTMLElement>(".gp-tabs, .lib-filters").forEach(wireHorizontalWheelStrip);
-}
 
 // Strips are rebuilt with their page; wire one as soon as the pointer reaches
 // it, so a freshly rendered strip still scrolls horizontally.

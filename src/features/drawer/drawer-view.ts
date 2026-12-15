@@ -14,6 +14,7 @@ import { collectionMarker, isCollectionIcon } from "../../core/collection-icons"
 import { isTauri, NO_DESC } from "../../core/constants";
 import { currentLanguage, t } from "../../i18n";
 import { modalRoot } from "../../core/dom";
+import { wireHorizontalWheelStrips } from "../../core/horizontal-wheel";
 import { isGamePinned, syncSidebarGameActive } from "../../core/sidebar-games";
 
 import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, patchLibraryCardDom, xboxAccessOf, xboxStoreActions } from "../../core/game-view";
@@ -1699,6 +1700,7 @@ export function openEpicModal(
         </div>
       </div>
     </div>`;
+  wireHorizontalWheelStrips(modalRoot);
 
   if (!companion && !isGog && !S.dlcCache.has(appName)) {
     epicGetGameDlcs(appName)

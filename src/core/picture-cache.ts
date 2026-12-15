@@ -430,9 +430,6 @@ export const imageCacheSize = () => invoke<number>("image_cache_size");
 /** Empties the picture cache; returns the bytes it held. */
 export async function clearImageCache(): Promise<number> {
   const bytes = await invoke<number>("clear_image_cache");
-  for (const batch of pendingImageBatches) {
-    for (const url of batch.urls) requested.delete(pictureKey(url, batch.width));
-  }
   pendingImageBatches.length = 0;
   cachedPictures.clear();
   cachedByUrl.clear();

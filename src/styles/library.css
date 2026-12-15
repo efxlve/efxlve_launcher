@@ -339,8 +339,14 @@
   contain: layout paint;
 }
 #view.lib-card-scrolling .pgrid > .pcard .pcard-art,
+#view.lib-card-scrolling .pgrid > .pcard .pcard-art::before,
+#view.lib-card-scrolling .pgrid > .pcard .pcard-art > img,
 #view.lib-card-scrolling .pgrid > .pcard .pcard-caption,
-#view.lib-card-scrolling .pgrid > .pcard * {
+#view.lib-card-scrolling .pgrid > .pcard .pcard-play-btn,
+#view.lib-card-scrolling .pgrid > .pcard .pcard-store-plate,
+#view.lib-card-scrolling .pgrid > .pcard .pcard-store-logo,
+#view.lib-card-scrolling .pgrid > .pcard .pcard-store-sep,
+#view.lib-card-scrolling .pgrid > .pcard .pcard-store-more {
   transition: none;
 }
 /* Containment stays while the grid is idle. Hover drops paint containment only,
