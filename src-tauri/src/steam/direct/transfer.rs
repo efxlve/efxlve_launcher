@@ -503,7 +503,11 @@ pub(crate) async fn plan_for(
         None => library::resolve_library(steam, library_path)?,
     };
     let chosen_language = resolve_language(installed.as_ref(), language);
-    let mut plan = plan::select_plan(&details, "public", &chosen_language)?;
+    let branch = installed
+        .as_ref()
+        .map(|info| info.branch().to_string())
+        .unwrap_or_else(|| "public".to_string());
+    let mut plan = plan::select_plan(&details, &branch, &chosen_language)?;
     let game_dir = library::safe_install_path(
         &library::common_dir(&chosen_library),
         &plan.install_dir,
@@ -558,7 +562,7 @@ pub(crate) async fn inspect_plan_content(
             app_id,
             depot_id,
             manifest_id,
-            "public",
+            &plan.branch,
             None,
         )
         .await
@@ -707,7 +711,7 @@ pub(crate) async fn install_app(
             app_id,
             depot_id,
             manifest_id,
-            "public",
+            &plan.branch,
             known_key,
         )
         .await?;
@@ -741,7 +745,7 @@ pub(crate) async fn install_app(
                                 app_id,
                                 depot_id,
                                 old_id,
-                                "public",
+                                &plan.branch,
                                 Some(key.clone()),
                             )
                             .await
@@ -844,8 +848,9 @@ pub(crate) async fn install_app(
     })
 }
 
-/// Checks one installed app against the live public branch. Returns the
-/// comparison and leaves the update decision to the caller.
+/// Checks one installed app against its live branch (public, or the beta key
+/// recorded in the ACF). Returns the comparison and leaves the update decision
+/// to the caller.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamDirectUpdate {
@@ -941,6 +946,10 @@ mod tests {
             last_owner: String::new(),
             last_played: 0,
             language: "french".into(),
+            beta_key: String::new(),
+            auto_update_behavior: "0".into(),
+            allow_other_downloads: "0".into(),
+            compat_tool: String::new(),
             depots: Vec::new(),
             shared_depots: Vec::new(),
         };

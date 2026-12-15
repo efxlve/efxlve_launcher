@@ -173,6 +173,7 @@ async fn resolve_depots(
         let client = auth::connect_any(app).await?;
         let (servers, pool) = content::cdn_pool(&client).await?;
         let cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
+        let branch = acf.branch().to_string();
         for (depot_id, manifest_id, key) in pending {
             let (manifest, depot_key, _raw) = content::get_manifest(
                 &client,
@@ -182,7 +183,7 @@ async fn resolve_depots(
                 app_id,
                 depot_id,
                 manifest_id,
-                "public",
+                &branch,
                 key,
             )
             .await?;

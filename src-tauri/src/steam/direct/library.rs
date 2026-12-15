@@ -362,6 +362,10 @@ pub(crate) struct AcfInfo {
     pub last_owner: String,
     pub last_played: u64,
     pub language: String,
+    pub beta_key: String,
+    pub auto_update_behavior: String,
+    pub allow_other_downloads: String,
+    pub compat_tool: String,
     pub depots: Vec<AcfDepot>,
     pub shared_depots: Vec<(String, String)>,
 }
@@ -369,6 +373,18 @@ pub(crate) struct AcfInfo {
 impl AcfInfo {
     pub(crate) fn game_dir(&self) -> Result<PathBuf, String> {
         safe_install_path(&common_dir(&self.library_root), &self.install_dir)
+    }
+
+    /// PICS branch this install tracks. Steam writes the branch key into
+    /// UserConfig as `betakey`; an empty or `public` value means the public
+    /// branch.
+    pub(crate) fn branch(&self) -> &str {
+        let key = self.beta_key.trim();
+        if key.is_empty() || key.eq_ignore_ascii_case("public") {
+            "public"
+        } else {
+            key
+        }
     }
 }
 
@@ -428,17 +444,44 @@ fn parse_acf(text: &str, path: PathBuf, steamapps: PathBuf) -> Option<AcfInfo> {
                 .collect()
         })
         .unwrap_or_default();
-    let language = state
-        .get("UserConfig")
+    let user_config = state.get("UserConfig");
+    let mounted_config = state.get("MountedConfig");
+    let language = user_config
         .and_then(|node| node.get("language"))
         .and_then(Vdf::as_str)
         .or_else(|| {
-            state
-                .get("MountedConfig")
+            mounted_config
                 .and_then(|node| node.get("language"))
                 .and_then(Vdf::as_str)
         })
         .unwrap_or("")
+        .to_string();
+    let beta_key = user_config
+        .and_then(|node| node.get("betakey").or_else(|| node.get("beta")))
+        .or_else(|| state.get("BetaKey"))
+        .and_then(Vdf::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let auto_update_behavior = state
+        .get("AutoUpdateBehavior")
+        .and_then(Vdf::as_str)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "0".to_string());
+    let allow_other_downloads = state
+        .get("AllowOtherDownloadsWhileRunning")
+        .and_then(Vdf::as_str)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "0".to_string());
+    let compat_tool = state
+        .get("CompatTool")
+        .or_else(|| user_config.and_then(|node| node.get("CompatTool")))
+        .or_else(|| mounted_config.and_then(|node| node.get("CompatTool")))
+        .and_then(Vdf::as_str)
+        .unwrap_or("")
+        .trim()
         .to_string();
     Some(AcfInfo {
         path,
@@ -469,6 +512,10 @@ fn parse_acf(text: &str, path: PathBuf, steamapps: PathBuf) -> Option<AcfInfo> {
             .to_string(),
         last_played: acf_u64(state, "LastPlayed"),
         language,
+        beta_key,
+        auto_update_behavior,
+        allow_other_downloads,
+        compat_tool,
         depots,
         shared_depots,
     })
@@ -492,7 +539,12 @@ pub(crate) fn find_installed(steam: &Path, app_id: &str) -> Option<AcfInfo> {
 }
 
 fn escape_vdf(value: &str) -> String {
-    value.replace('\\', "\\\\").replace('"', "\\\"")
+    value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t")
 }
 
 fn acf_text(
@@ -547,8 +599,16 @@ fn acf_text(
     field("BytesToStage", &total_install_size.to_string());
     field("BytesStaged", &total_install_size.to_string());
     field("TargetBuildID", &plan.build_id);
-    field("AutoUpdateBehavior", "0");
-    field("AllowOtherDownloadsWhileRunning", "0");
+    let auto_update_behavior = existing
+        .map(|info| info.auto_update_behavior.as_str())
+        .filter(|value| !value.is_empty())
+        .unwrap_or("0");
+    let allow_other_downloads = existing
+        .map(|info| info.allow_other_downloads.as_str())
+        .filter(|value| !value.is_empty())
+        .unwrap_or("0");
+    field("AutoUpdateBehavior", auto_update_behavior);
+    field("AllowOtherDownloadsWhileRunning", allow_other_downloads);
     field("ScheduledAutoUpdate", "0");
     text.push_str("\t\"InstalledDepots\"\n\t{\n");
     for depot in &plan.depots {
@@ -592,9 +652,35 @@ fn acf_text(
         text.push_str("\t}\n");
     }
     text.push_str("\t\"UserConfig\"\n\t{\n");
-    text.push_str(&format!("\t\t\"language\"\t\t\"{}\"\n", plan.language));
+    text.push_str(&format!(
+        "\t\t\"language\"\t\t\"{}\"\n",
+        escape_vdf(&plan.language)
+    ));
+    let beta_key = if plan.branch != "public" {
+        plan.branch.as_str()
+    } else {
+        existing.map(|info| info.beta_key.as_str()).unwrap_or("")
+    };
+    if !beta_key.trim().is_empty() {
+        text.push_str(&format!(
+            "\t\t\"betakey\"\t\t\"{}\"\n",
+            escape_vdf(beta_key)
+        ));
+    }
+    if let Some(compat_tool) = existing
+        .map(|info| info.compat_tool.as_str())
+        .filter(|value| !value.is_empty())
+    {
+        text.push_str(&format!(
+            "\t\t\"compatTool\"\t\t\"{}\"\n",
+            escape_vdf(compat_tool)
+        ));
+    }
     text.push_str("\t}\n\t\"MountedConfig\"\n\t{\n");
-    text.push_str(&format!("\t\t\"language\"\t\t\"{}\"\n", plan.language));
+    text.push_str(&format!(
+        "\t\t\"language\"\t\t\"{}\"\n",
+        escape_vdf(&plan.language)
+    ));
     text.push_str("\t}\n}\n");
     text
 }
@@ -943,6 +1029,7 @@ mod tests {
             install_dir: "Spacewar".into(),
             library_path: String::new(),
             target_path: String::new(),
+            branch: "public".into(),
             language: "english".into(),
             build_id: "3538192".into(),
             download_bytes: 797_632,
@@ -1007,6 +1094,33 @@ mod tests {
         assert!(info.depots.iter().any(|depot| depot.depot_id == "999"));
         assert_eq!(info.depots.iter().find(|depot| depot.depot_id == "999").unwrap().size, 123);
         assert_eq!(info.size_on_disk, 1_906_055 + 123);
+    }
+
+    #[test]
+    fn acf_preserves_beta_branch_and_download_settings() {
+        let mut plan = sample_plan();
+        plan.branch = "public-beta".into();
+        plan.language = "turkish".into();
+        let existing_text = "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"name\"\t\t\"Spacewar\"\n\t\"installdir\"\t\t\"Spacewar\"\n\t\"buildid\"\t\t\"1\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"AutoUpdateBehavior\"\t\t\"1\"\n\t\"AllowOtherDownloadsWhileRunning\"\t\t\"2\"\n\t\"CompatTool\"\t\t\"proton_experimental\"\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"turkish\"\n\t\t\"betakey\"\t\t\"public-beta\"\n\t}\n}\n";
+        let existing = parse_acf(
+            existing_text,
+            PathBuf::from("/steam/steamapps/appmanifest_480.acf"),
+            PathBuf::from("/steam/steamapps"),
+        )
+        .unwrap();
+        assert_eq!(existing.branch(), "public-beta");
+        let text = acf_text(&plan, "1", Path::new("/steam"), Some(&existing), 2);
+        let info = parse_acf(
+            &text,
+            PathBuf::from("/steam/steamapps/appmanifest_480.acf"),
+            PathBuf::from("/steam/steamapps"),
+        )
+        .unwrap();
+        assert_eq!(info.branch(), "public-beta");
+        assert_eq!(info.auto_update_behavior, "1");
+        assert_eq!(info.allow_other_downloads, "2");
+        assert_eq!(info.compat_tool, "proton_experimental");
+        assert_eq!(info.language, "turkish");
     }
 
     #[test]
