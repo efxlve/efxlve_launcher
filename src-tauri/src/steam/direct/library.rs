@@ -37,32 +37,60 @@ fn copy_dir_missing(source: &Path, destination: &Path) {
     }
 }
 
-/// User home used for the launcher's own Steam data. On Windows the launcher
-/// app-data directory (redirected by portable mode through APPDATA) is used;
-/// an existing legacy `~/.config/efxlve/steam_direct` folder is copied over
-/// once. Unix previews keep the existing home-relative location.
+/// User data directory for the launcher's own Steam direct records and cached
+/// manifests. On Windows the launcher app-data directory (redirected by
+/// portable mode through APPDATA) is used; on Unix previews the platform data
+/// directory is used. An existing legacy `~/.config/efxlve/steam_direct`
+/// folder is copied over once. Missing environment variables fall back to a
+/// relative path rather than a world-writable temp directory.
+#[cfg(windows)]
+fn platform_data_dir(_home: Option<&Path>) -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|appdata| {
+        PathBuf::from(appdata)
+            .join("com.efxlve.launcher")
+            .join("steam_direct")
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn platform_data_dir(home: Option<&Path>) -> Option<PathBuf> {
+    home.map(|dir| {
+        dir.join("Library")
+            .join("Application Support")
+            .join("com.efxlve.launcher")
+            .join("steam_direct")
+    })
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn platform_data_dir(home: Option<&Path>) -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| home.map(|dir| dir.join(".local").join("share")))?;
+    Some(base.join("com.efxlve.launcher").join("steam_direct"))
+}
+
 pub(crate) fn data_dir() -> PathBuf {
     if let Some(path) = std::env::var_os("EFXLVE_STEAM_DIRECT_DATA_DIR") {
         return PathBuf::from(path);
     }
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    let legacy = home.join(".config").join("efxlve").join("steam_direct");
-    #[cfg(windows)]
-    {
-        if let Some(appdata) = std::env::var_os("APPDATA") {
-            let current = PathBuf::from(appdata)
-                .join("com.efxlve.launcher")
-                .join("steam_direct");
-            if !current.exists() && legacy.is_dir() {
-                copy_dir_missing(&legacy, &current);
-            }
-            return current;
+        .map(PathBuf::from);
+    let legacy = home
+        .as_ref()
+        .map(|dir| dir.join(".config").join("efxlve").join("steam_direct"));
+    let current = platform_data_dir(home.as_deref())
+        .or_else(|| legacy.clone())
+        .unwrap_or_else(|| {
+            PathBuf::from(".").join(".config").join("efxlve").join("steam_direct")
+        });
+    if !current.exists() {
+        if let Some(legacy) = legacy.as_ref().filter(|path| path.is_dir()) {
+            copy_dir_missing(legacy, &current);
         }
     }
-    legacy
+    current
 }
 
 fn now_secs() -> u64 {
@@ -120,17 +148,16 @@ fn valid_records(mut records: Vec<SteamDirectRecord>) -> Vec<SteamDirectRecord> 
     records
 }
 
-fn encode_secret(value: &str) -> String {
+fn encode_secret(value: &str) -> Option<String> {
     use base64::Engine as _;
     if value.is_empty() || value.starts_with("dpapi:") {
-        return value.to_string();
+        return Some(value.to_string());
     }
-    match crate::steam_auth::vault::dpapi::protect(value.as_bytes()) {
-        Ok(sealed) => format!("dpapi:{}", base64::engine::general_purpose::STANDARD.encode(sealed)),
-        // Keep the record usable if the OS seal is temporarily unavailable;
-        // the next save retries sealing.
-        Err(_) => value.to_string(),
-    }
+    let sealed = crate::steam_auth::vault::dpapi::protect(value.as_bytes()).ok()?;
+    Some(format!(
+        "dpapi:{}",
+        base64::engine::general_purpose::STANDARD.encode(sealed)
+    ))
 }
 
 fn decode_secret(value: &str) -> Option<String> {
@@ -190,7 +217,12 @@ fn save_records_unlocked(records: &[SteamDirectRecord]) {
     let mut sealed = records.to_vec();
     for record in &mut sealed {
         for value in record.depot_keys.values_mut() {
-            *value = encode_secret(value);
+            let Some(encoded) = encode_secret(value) else {
+                // Never overwrite a record with plaintext depot keys if the OS
+                // seal is unavailable; keep the previous record intact.
+                return;
+            };
+            *value = encoded;
         }
     }
     let Ok(text) = serde_json::to_string_pretty(&sealed) else {
@@ -202,10 +234,16 @@ fn save_records_unlocked(records: &[SteamDirectRecord]) {
     }
     if let Ok(existing) = std::fs::read_to_string(&path) {
         if serde_json::from_str::<Vec<SteamDirectRecord>>(&existing).is_ok() {
-            let _ = std::fs::write(sibling_path(&path, "bak"), &existing);
+            let _ = crate::steam_auth::vault::write_private(
+                &sibling_path(&path, "bak"),
+                existing.as_bytes(),
+            );
         } else {
             // Keep a corrupt file for recovery instead of silently discarding it.
-            let _ = std::fs::write(sibling_path(&path, "corrupt"), &existing);
+            let _ = crate::steam_auth::vault::write_private(
+                &sibling_path(&path, "corrupt"),
+                existing.as_bytes(),
+            );
         }
     }
     let tmp = sibling_path(&path, "tmp");

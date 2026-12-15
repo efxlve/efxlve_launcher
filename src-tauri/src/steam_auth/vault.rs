@@ -151,7 +151,7 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
         let mut file = std::fs::OpenOptions::new()
             .create(true)
@@ -159,7 +159,10 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
             .write(true)
             .mode(0o600)
             .open(path)?;
-        file.write_all(bytes)
+        file.write_all(bytes)?;
+        // `mode` only applies when a file is created; tighten an existing
+        // backup/record that may have been written earlier with a wider umask.
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))
     }
     #[cfg(not(unix))]
     {

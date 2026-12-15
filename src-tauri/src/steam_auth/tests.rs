@@ -462,6 +462,26 @@ fn vault_paths_stay_inside_the_accounts_directory() {
     assert!(path.starts_with(dir.join("accounts")));
 }
 
+#[cfg(unix)]
+#[test]
+fn private_writes_tighten_existing_file_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!(
+        "efxlve_steam_vault_private_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("record.json");
+    std::fs::write(&path, b"old").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    super::vault::write_private(&path, b"new").unwrap();
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    assert_eq!(std::fs::read(&path).unwrap(), b"new");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn saved_accounts_meta_round_trips() {
     let dir = std::env::temp_dir().join("efxlve_steam_accounts_test");
