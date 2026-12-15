@@ -27,6 +27,41 @@ import {
   type SteamDirectUpdate,
 } from "../../steam";
 
+const STEAM_DIRECT_PAUSED_KEY = "efxlve.steamDirectPaused.v1";
+
+/** Keeps explicitly paused jobs across app restarts; the partial files stay. */
+export function persistSteamDirectPaused(): void {
+  try {
+    localStorage.setItem(
+      STEAM_DIRECT_PAUSED_KEY,
+      JSON.stringify({ version: 1, entries: Object.values(S.steamDirectPaused) }),
+    );
+  } catch {
+    // Storage can be disabled; the in-memory pause rows still work.
+  }
+}
+
+/** Restores pause rows before the first Downloads render. */
+export function restoreSteamDirectPaused(): void {
+  try {
+    const raw = localStorage.getItem(STEAM_DIRECT_PAUSED_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { version?: number; entries?: unknown };
+    if (parsed.version !== 1 || !Array.isArray(parsed.entries)) return;
+    const entries = parsed.entries.filter(
+      (entry): entry is (typeof S.steamDirectPaused)[string] =>
+        Boolean(entry) &&
+        typeof entry === "object" &&
+        typeof (entry as { appId?: unknown }).appId === "string" &&
+        typeof (entry as { appName?: unknown }).appName === "string" &&
+        typeof (entry as { title?: unknown }).title === "string",
+    );
+    S.steamDirectPaused = Object.fromEntries(entries.map((entry) => [entry.appId, entry]));
+  } catch {
+    // A stale or malformed entry must never break startup.
+  }
+}
+
 let qrPollTimer: number | null = null;
 
 /** Maps the launcher locale to a Steam depot language name. */

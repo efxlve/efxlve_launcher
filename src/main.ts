@@ -89,9 +89,10 @@ import { applyGameScene, initGameSceneHover } from "./core/game-scene";
 import { initChristmasTheme, syncChristmasTheme } from "./features/christmas/christmas-scene";
 import { LIBRARY_RESULTS_EVENT, isSteamDeckDevice } from "./core/constants";
 import { eaDirectStatus, ubiDirectStatus } from "./companion";
-import { hydrateSteamDirectStatus, refreshSteamDirectUpdates } from "./features/steam-direct/steam-direct-actions";
+import { hydrateSteamDirectStatus, refreshSteamDirectUpdates, restoreSteamDirectPaused } from "./features/steam-direct/steam-direct-actions";
 
 applySurface(S.surface, false);
+restoreSteamDirectPaused();
 registerAchTitleLookup((appName) => S.allGamesMap.get(appName)?.title);
 // Wallpapers live in IndexedDB. Repaint once they are in the synchronous cache,
 // and let an open Settings page show the recovered scene.

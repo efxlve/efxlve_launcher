@@ -374,7 +374,6 @@ for it.
 
 - DLC depots and `installscript.vdf` redistribution steps are not downloaded or executed by the direct path; plans warn about DLC depots and detected install scripts and shared depots, and the install dialog keeps the "Install with Steam client" hand-off for titles that need them. Shared depots are recorded in the ACF and Steam installs them on first launch.
 - Old manifests can be blocked by Steam; direct-managed installs now keep the previous manifest's file list in their record and remove stale paths even when Steam no longer serves that manifest. A Steam-owned install with no launcher record still needs its first direct update without stale-file removal. A real owned commercial title (not only Spacewar) still needs a live field pass, plus live sign-in checks for the password/email-code path and QR phone approval on a second account.
-- Paused direct jobs live in the window session: after an app restart the partial files remain and Install/Update verifies and reuses them, but the Resume row is gone.
 - Linux/macOS keep the `steam://` hand-off; direct file transfer and Steam runtime/Proton integration are Windows-first.
 
 ## Mod support

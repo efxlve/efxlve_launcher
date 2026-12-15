@@ -76,7 +76,7 @@ import { advanceGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { checkAndPollSteamDownloads, loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
 import { steamDirectRowMeta } from "../downloads/downloads-view";
-import { clearSteamDirectUpdate } from "../steam-direct/steam-direct-actions";
+import { clearSteamDirectUpdate, persistSteamDirectPaused } from "../steam-direct/steam-direct-actions";
 import { syncInstalledWatch } from "../library/installed-watch";
 import { clearUbiDirectUpdate, companionStoreId, loadCompanionLibrary, syncCompanionAccounts } from "../library/companion-library";
 import { loadCustomGamesLibrary } from "../custom-games/custom-games-library";
@@ -797,6 +797,7 @@ export async function initApp(hooks: {
       delete S.steamDirectApps[summary.appId];
       delete S.steamDirectJobMeta[summary.appId];
       delete S.steamDirectPaused[summary.appId];
+      persistSteamDirectPaused();
       clearSteamDirectUpdate(summary.appId);
       if (row) {
         row.downloading = false;
@@ -850,6 +851,7 @@ export async function initApp(hooks: {
           doneBytes: progress?.doneBytes ?? 0,
           totalBytes: progress?.totalBytes ?? 0,
         };
+        persistSteamDirectPaused();
         if (row) {
           row.downloading = false;
           const mapped = S.allGamesMap.get(row.key);
@@ -867,6 +869,7 @@ export async function initApp(hooks: {
       if (pausedEntry) {
         pausedEntry.doneBytes = progress?.doneBytes ?? pausedEntry.doneBytes;
         pausedEntry.totalBytes = progress?.totalBytes || pausedEntry.totalBytes;
+        persistSteamDirectPaused();
       }
       if (row) {
         row.downloading = false;

@@ -23,7 +23,7 @@ import { currentLanguage, localizeMessage, t } from "../../i18n";
 import { gogInstallSize } from "../../gog";
 import { amazonDefaultInstallDir, nileInstallInfo } from "../../nile";
 import { steamDirectInstall, steamDirectLibraries, steamDirectPlan, steamGameAction } from "../../steam";
-import { steamDepotLanguage } from "../steam-direct/steam-direct-actions";
+import { steamDepotLanguage, persistSteamDirectPaused } from "../steam-direct/steam-direct-actions";
 import { installAmazonGame } from "../auth/amazon-auth-actions";
 import { gogInstallOrQueue } from "../downloads/gog-queue";
 import { companionGameAction, companionRunningClients, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiCloseClient, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
@@ -957,6 +957,7 @@ export async function confirmInstall(): Promise<void> {
       return;
     }
     delete S.steamDirectPaused[appId];
+    persistSteamDirectPaused();
     S.steamDirectJobMeta[appId] = meta;
     S.steamDirectInstalling.add(appId);
     S.steamDirectApps[appId] = { appName, title: name };

@@ -42,6 +42,7 @@ import {
   hydrateSteamDirectStatus,
   loginSteamDirectLocal,
   logoutSteamDirect,
+  persistSteamDirectPaused,
   refreshSteamDirectUpdates,
   setSteamDirectUpdate,
   submitSteamDirectCode,
@@ -240,6 +241,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         // the user explicitly cancelled the job.
         S.steamDirectPauseRequested.delete(id);
         delete S.steamDirectPaused[id];
+        persistSteamDirectPaused();
         void steamDirectCancel(id).catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
       }
       return true;
@@ -310,6 +312,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
     case "steam-direct-paused-remove":
       if (id) {
         delete S.steamDirectPaused[id];
+        persistSteamDirectPaused();
         scheduleRender();
       }
       return true;
