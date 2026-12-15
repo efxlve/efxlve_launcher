@@ -221,8 +221,6 @@
 .settings-store-mark-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-store-mark-btn .settings-store-logo { margin-right: 0; vertical-align: middle; }
 .settings-row-desc { font-size: 12px; color: var(--text-3); line-height: 1.5; margin-top: 2px; overflow-wrap: break-word; }
-.settings-row .mg-info { margin-top: 10px; align-items: flex-start; font-size: 12px; line-height: 1.5; }
-.settings-row .mg-info svg { flex-shrink: 0; margin-top: 2px; }
 .settings-row-desc code, .settings-panel code {
   font-family: Consolas, monospace; font-size: 12px; color: var(--text-2);
   background: var(--surface-2); padding: 1px 6px; border-radius: 4px; overflow-wrap: break-word;

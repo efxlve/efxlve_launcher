@@ -185,14 +185,13 @@ const NAV_GROUPS: { labelKey: string; sections: SettingsSection[] }[] = [
 /** A single setting line: title/description on the left, a control on the right.
  * The plain text lands in `data-search`, which is what the settings search
  * filters on. */
-function row(title: string, desc: string | null, control: string, stacked = false, note = ""): string {
-  const search = `${title} ${desc ?? ""} ${note}`.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+function row(title: string, desc: string | null, control: string, stacked = false): string {
+  const search = `${title} ${desc ?? ""}`.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   return `
     <div class="row settings-row${stacked ? " stacked" : ""}" data-search="${esc(search)}">
       <div class="row-main">
         <div class="settings-row-title">${title}</div>
         ${desc ? `<div class="settings-row-desc">${desc}</div>` : ""}
-        ${note ? `<div class="mg-info">${icon("info", 12)} ${note}</div>` : ""}
       </div>
       ${control ? `<div class="settings-row-control">${control}</div>` : ""}
     </div>`;
@@ -1077,6 +1076,7 @@ function renderSteamDirectGroup(): string {
   if (passwordBlock) extras.push(`<div class="row settings-row stacked">${passwordBlock}</div>`);
   if (error) extras.push(noteRow(error, localizeMessage(auth?.error || "")));
   if (clientNote) extras.push(noteRow(clientNote, t("steamDirect.closeSteamNote")));
+  extras.push(noteRow(`<div class="mg-info">${icon("info", 12)} ${steamClientNote}</div>`, steamClientNote));
   const rows = [
     row(
       t("settings.steamDirectTitle"),
@@ -1089,8 +1089,6 @@ function renderSteamDirectGroup(): string {
             t("steamDirect.sessionTitle"),
             `${t("steamDirect.sessionDesc")}`,
             `${chip} ${authActions}`,
-            false,
-            steamClientNote,
           ),
           ...extras,
         ]
