@@ -18,7 +18,9 @@ use steamroom::cdn::{CdnClient, CdnServer, CdnServerPool};
 use steamroom::client::{LoggedIn, SteamClient};
 use steamroom::depot::manifest::DepotManifest;
 use steamroom::depot::{AppId, ChunkId, DepotId, DepotKey};
-use steamroom_client::download::{BoxError, ChunkFetcher, DepotJob, DownloadStats, OldChunkLoc};
+use steamroom_client::download::{
+    BoxError, ChunkFetcher, DepotJob, DownloadStats, OldChunkLoc, RetryConfig,
+};
 use steamroom_client::event::DownloadEvent;
 
 use super::super::runtime::{steam_client_running_now, steam_install_path};
@@ -221,22 +223,59 @@ impl<F> CancellableChunkFetcher<F> {
     }
 }
 
+fn chunk_retry_delay(error: &BoxError, default: Duration) -> Duration {
+    if let Some(steamroom::error::Error::CdnStatus {
+        status,
+        retry_after,
+    }) = error.downcast_ref::<steamroom::error::Error>()
+    {
+        if matches!(status.as_u16(), 429 | 503) {
+            return retry_after
+                .as_ref()
+                .map(|secs| Duration::from_secs((*secs).min(60)))
+                .unwrap_or_else(|| default.max(Duration::from_secs(5)));
+        }
+    }
+    default
+}
+
 impl<F: ChunkFetcher> ChunkFetcher for CancellableChunkFetcher<F> {
     async fn fetch_chunk(
         &self,
         depot_id: DepotId,
         chunk_id: &ChunkId,
     ) -> Result<Bytes, BoxError> {
-        if self.cancel.is_cancelled() {
-            return Err(Box::new(ChunkCancelled));
+        // `DepotJob` runs with max_attempts = 1; retries live here so backoff
+        // is cancellation-aware and a cancelled chunk never sleeps 7.5 s while
+        // holding a file handle/permit.
+        let attempts = 5u32;
+        let mut delay = Duration::from_millis(500);
+        for attempt in 1..=attempts {
+            if self.cancel.is_cancelled() {
+                return Err(Box::new(ChunkCancelled));
+            }
+            let fetch = self.inner.fetch_chunk(depot_id, chunk_id);
+            tokio::pin!(fetch);
+            let result = tokio::select! {
+                biased;
+                _ = self.cancel.wait() => return Err(Box::new(ChunkCancelled)),
+                result = &mut fetch => result,
+            };
+            match result {
+                Ok(data) => return Ok(data),
+                Err(error) if attempt < attempts => {
+                    let wait = chunk_retry_delay(&error, delay);
+                    tokio::select! {
+                        biased;
+                        _ = self.cancel.wait() => return Err(Box::new(ChunkCancelled)),
+                        _ = tokio::time::sleep(wait) => {}
+                    }
+                    delay = (delay * 2).min(Duration::from_secs(30));
+                }
+                Err(error) => return Err(error),
+            }
         }
-        let fetch = self.inner.fetch_chunk(depot_id, chunk_id);
-        tokio::pin!(fetch);
-        tokio::select! {
-            biased;
-            _ = self.cancel.wait() => Err(Box::new(ChunkCancelled)),
-            result = &mut fetch => result,
-        }
+        unreachable!("chunk retry loop always returns")
     }
 }
 
@@ -378,6 +417,26 @@ pub(crate) struct DepotRun {
     pub stats: DownloadStats,
 }
 
+struct PreparedDepot {
+    depot_id: u32,
+    manifest: DepotManifest,
+    key: DepotKey,
+    old_manifest: Option<DepotManifest>,
+    changed: bool,
+}
+
+/// Free space an update needs: growth of the planned install plus the largest
+/// changed file while its old copy still exists and the replacement is staged.
+fn update_required_space(
+    plan_install_bytes: u64,
+    old_planned_size: u64,
+    largest_changed_file: u64,
+) -> u64 {
+    plan_install_bytes
+        .saturating_sub(old_planned_size)
+        .saturating_add(largest_changed_file)
+}
+
 /// Turns steamroom's per-file progress events into monotonic byte progress
 /// that also advances while the current file's chunks complete. `DepotProgress`
 /// arrives only after a whole file is assembled, which leaves large `.pak` or
@@ -460,12 +519,16 @@ pub(crate) async fn download_one_depot(
     let total_bytes = global_total_bytes.max(base_bytes.saturating_add(depot_bytes));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<DownloadEvent>();
 
+    let mut single_attempt = RetryConfig::default();
+    single_attempt.max_attempts = 1;
+    single_attempt.initial_delay = Duration::ZERO;
     let mut builder = DepotJob::builder()
         .depot_id(DepotId(depot_id))
         .depot_key(key.clone())
         .install_dir(game_dir.to_path_buf())
         .verify(true)
         .max_downloads(8)
+        .retry(single_attempt)
         .event_sender(tx);
     if let Some(old) = old_manifest {
         let (_files, layouts) = old_layouts(old);
@@ -785,22 +848,20 @@ pub(crate) async fn install_app(
 
     // `DepotJob` stages one file at a time and renames it into place, so a
     // fresh install needs roughly the assembled size, not install + download
-    // (which rejected games fitting on the drive). An update/repair needs room
-    // for growth plus the changed download. A partial folder resumes with its
-    // verified files already present. When the mount is unknown the transfer
-    // proceeds and the filesystem reports a real write failure.
-    let required = match &existing {
-        None if game_dir.exists() => plan.download_bytes,
-        None => plan.install_bytes,
-        Some(info) => plan
-            .install_bytes
-            .saturating_sub(info.size_on_disk)
-            .saturating_add(plan.download_bytes),
-    };
-    if required > 0 {
-        if let Some(free) = library::available_space_checked(&library_root) {
-            if required > free {
-                return Err("@t:dl.diskFull".to_string());
+    // (which rejected games fitting on the drive). A partial folder resumes
+    // with its verified files already present. When the mount is unknown the
+    // transfer proceeds and the filesystem reports a real write failure.
+    if existing.is_none() {
+        let required = if game_dir.exists() {
+            plan.download_bytes
+        } else {
+            plan.install_bytes
+        };
+        if required > 0 {
+            if let Some(free) = library::available_space_checked(&library_root) {
+                if required > free {
+                    return Err("@t:dl.diskFull".to_string());
+                }
             }
         }
     }
@@ -808,29 +869,16 @@ pub(crate) async fn install_app(
     let (servers, manifest_pool) = content::cdn_pool(&client).await?;
     let manifest_cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
     let cleanup = StagingGuard::new(&game_dir);
-    std::fs::create_dir_all(&game_dir)
-        .map_err(|error| format!("@t:steamDirect.failed\u{1f}creating {}: {error}", game_dir.display()))?;
 
     let record = library::find_record(&app_id_text);
     let mut depot_keys: BTreeMap<String, String> = BTreeMap::new();
     let mut depot_files: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut all_new_files: HashSet<String> = HashSet::new();
     let mut all_old_files: Vec<String> = Vec::new();
+    let mut prepared: Vec<PreparedDepot> = Vec::new();
     let mut done_bytes = 0u64;
     let mut done_files = 0u64;
     let global_total = plan.install_bytes.max(1);
-    super::emit_progress(
-        app,
-        &app_id_text,
-        &name,
-        "downloading",
-        0,
-        global_total,
-        0,
-        0,
-        0,
-        "",
-    );
 
     for depot in &plan.depots {
         if cancel.is_cancelled() {
@@ -918,16 +966,74 @@ pub(crate) async fn install_app(
                 all_old_files.extend(files);
             }
         }
+        prepared.push(PreparedDepot {
+            depot_id,
+            manifest,
+            key,
+            old_manifest,
+            changed: old_manifest_changed,
+        });
+    }
 
+    if let Some(info) = &existing {
+        let required = if !game_dir.exists() {
+            plan.install_bytes
+        } else if mode == "repair" {
+            // Repair replaces only damaged/missing files; do not reserve the
+            // whole download size for a no-op repair.
+            0
+        } else {
+            let old_planned_size: u64 = info
+                .depots
+                .iter()
+                .filter(|old| plan.depots.iter().any(|planned| planned.depot_id == old.depot_id))
+                .map(|old| old.size)
+                .sum();
+            let largest_changed = prepared
+                .iter()
+                .filter(|depot| depot.changed)
+                .filter_map(|depot| depot.manifest.files.iter().map(|file| file.size).max())
+                .max()
+                .unwrap_or(0);
+            update_required_space(plan.install_bytes, old_planned_size, largest_changed)
+        };
+        if required > 0 {
+            if let Some(free) = library::available_space_checked(&library_root) {
+                if required > free {
+                    return Err("@t:dl.diskFull".to_string());
+                }
+            }
+        }
+    }
+
+    std::fs::create_dir_all(&game_dir)
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}creating {}: {error}", game_dir.display()))?;
+    super::emit_progress(
+        app,
+        &app_id_text,
+        &name,
+        "downloading",
+        0,
+        global_total,
+        0,
+        0,
+        0,
+        "",
+    );
+
+    for depot in &prepared {
+        if cancel.is_cancelled() {
+            return Err("@t:dl.cancelled".to_string());
+        }
         let run = download_one_depot(
             app,
             &app_id_text,
             &name,
-            depot_id,
-            &manifest,
-            &key,
+            depot.depot_id,
+            &depot.manifest,
+            &depot.key,
             &game_dir,
-            old_manifest.as_ref(),
+            depot.old_manifest.as_ref(),
             &servers,
             &client,
             &cancel,
@@ -1100,6 +1206,66 @@ mod tests {
         assert_eq!(resolve_language(Some(&acf), Some("turkish")), "french");
         assert_eq!(resolve_language(None, Some(" Turkish ")), "turkish");
         assert_eq!(resolve_language(None, None), "english");
+    }
+
+    struct FailingFetcher {
+        started: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl ChunkFetcher for FailingFetcher {
+        async fn fetch_chunk(
+            &self,
+            _depot_id: DepotId,
+            _chunk_id: &ChunkId,
+        ) -> Result<Bytes, BoxError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if let Some(sender) = self.started.lock().unwrap().take() {
+                let _ = sender.send(());
+            }
+            Err(Box::new(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "transient chunk failure",
+            )))
+        }
+    }
+
+    #[test]
+    fn update_space_uses_growth_and_largest_changed_file_not_full_download() {
+        let gb = 1024u64 * 1024 * 1024;
+        // 100 GB install with a 1 MB changed file is not rejected for 75 GB.
+        assert_eq!(update_required_space(100 * gb, 100 * gb, 1024 * 1024), 1024 * 1024);
+        // A 5 GB larger update asks for the 5 GB growth plus its largest file.
+        assert_eq!(update_required_space(105 * gb, 100 * gb, 4 * gb), 9 * gb);
+        // A shrinking update still needs the staged largest file.
+        assert_eq!(update_required_space(90 * gb, 100 * gb, 3 * gb), 3 * gb);
+    }
+
+    #[tokio::test]
+    async fn cancel_during_chunk_retry_backoff_stops_immediately() {
+        let cancel = Arc::new(CancelToken::new());
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let inner = Arc::new(FailingFetcher {
+            started: std::sync::Mutex::new(Some(started_tx)),
+            calls: calls.clone(),
+        });
+        let fetcher = Arc::new(CancellableChunkFetcher::new(inner, cancel.clone()));
+        let task = {
+            let fetcher = fetcher.clone();
+            tokio::spawn(async move {
+                let chunk = ChunkId([0u8; 20]);
+                fetcher.fetch_chunk(DepotId(1), &chunk).await
+            })
+        };
+        started_rx.await.unwrap();
+        cancel.cancel();
+        let result = tokio::time::timeout(Duration::from_millis(250), task)
+            .await
+            .expect("cancelled retry backoff resolves promptly")
+            .unwrap();
+        assert!(result.is_err());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     struct PendingFetcher {
