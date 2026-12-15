@@ -15,7 +15,10 @@ import { t } from "../../i18n";
 import { steamGetSavedAccounts, steamRemoveSavedAccount, steamSwitchAccount, type SteamSavedAccount } from "../../steam";
 import { resetProfileAchievementPrefetch } from "../drawer/game-prefetch";
 import { loadSteamLibrary } from "../library/steam-library";
-import { refreshSteamDirectAfterAccountChange } from "../steam-direct/steam-direct-actions";
+import {
+  refreshSteamDirectAfterAccountChange,
+  resetSteamDirectSessionState,
+} from "../steam-direct/steam-direct-actions";
 
 export async function loadSavedSteamAccounts(): Promise<SteamSavedAccount[]> {
   try {
@@ -38,6 +41,7 @@ export async function switchSteamAccount(steamId: string): Promise<void> {
     S.steamAuthStep = "signed_in";
     S.steamAuthUser = "";
     await loadSavedSteamAccounts();
+    resetSteamDirectSessionState();
     void refreshSteamDirectAfterAccountChange();
     render();
     toast(t("settings.accountSwitched", { name: status.accountName }), "ok");
@@ -66,7 +70,10 @@ export async function removeSavedSteamAccount(steamId: string): Promise<void> {
       void loadSteamLibrary(true);
     }
     await loadSavedSteamAccounts();
-    if (wasActive) void refreshSteamDirectAfterAccountChange();
+    if (wasActive) {
+      resetSteamDirectSessionState();
+      void refreshSteamDirectAfterAccountChange();
+    }
     toast(t("settings.accountRemoved"), "ok");
     scheduleRender();
   } catch (e) {

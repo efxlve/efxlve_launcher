@@ -244,7 +244,11 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
     case "steam-direct-resume": {
       if (!id) return true;
       const paused = S.steamDirectPaused[id];
-      if (!paused || !S.steamDirectEnabled || steamDirectBusyNow()) {
+      if (!paused || steamDirectBusyNow()) {
+        return true;
+      }
+      if (!S.steamDirectEnabled) {
+        toast(i18nT("steamDirect.disabled"), "");
         return true;
       }
       S.steamDirectJobMeta[id] = {

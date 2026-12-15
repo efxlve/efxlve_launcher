@@ -1292,6 +1292,7 @@ export function renderDownloads(): string {
 
   const steamDirectPaused = Object.values(S.steamDirectPaused)
     .filter((entry) => {
+      if (!S.steamDirectEnabled) return false;
       if (S.steamDirectInstalling.has(entry.appId)) return false;
       // A paused fresh install whose game is now installed by Steam/another
       // path is finished; do not keep a dead Resume row.

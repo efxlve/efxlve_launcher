@@ -3,6 +3,7 @@ import { S } from "../../core/state";
 import {
   persistSteamDirectPaused,
   refreshSteamDirectAfterAccountChange,
+  resetSteamDirectSessionState,
   restoreSteamDirectPaused,
   steamDepotLanguage,
 } from "./steam-direct-actions";
@@ -75,6 +76,30 @@ describe("steam direct paused persistence", () => {
   it("maps Brazilian Portuguese to Steam's brazilian depot language", () => {
     expect(steamDepotLanguage("pt-BR")).toBe("brazilian");
     expect(steamDepotLanguage("tr")).toBe("turkish");
+  });
+
+  it("clears account-scoped direct state on logout or account switch", () => {
+    S.steamDirectPaused["480"] = {
+      appId: "480",
+      appName: "steam::480",
+      title: "Spacewar",
+      library: null,
+      language: "english",
+      plan: null,
+      doneBytes: 5,
+      totalBytes: 10,
+    };
+    S.steamDirectPauseRequested.add("480");
+    S.steamDirectNeedsRepair.add("480");
+    persistSteamDirectPaused();
+
+    resetSteamDirectSessionState();
+
+    expect(Object.keys(S.steamDirectPaused)).toHaveLength(0);
+    expect(S.steamDirectPauseRequested.size).toBe(0);
+    expect(S.steamDirectNeedsRepair.size).toBe(0);
+    const saved = JSON.parse(localStorage.getItem("efxlve.steamDirectPaused.v1") || "{}");
+    expect(saved.entries).toEqual([]);
   });
 });
 

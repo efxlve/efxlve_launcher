@@ -80,6 +80,19 @@ export function restoreSteamDirectPaused(): void {
   }
 }
 
+/**
+ * Drops account-scoped Steam Direct UI state on logout, account switch or
+ * removal. Paused rows belong to the signed-in account; keeping them would let
+ * another account resume the old account's game or leave dead rows behind.
+ */
+export function resetSteamDirectSessionState(): void {
+  S.steamDirectPaused = {};
+  S.steamDirectPauseRequested.clear();
+  S.steamDirectNeedsRepair.clear();
+  S.steamDirectPlan = null;
+  persistSteamDirectPaused();
+}
+
 /** Maps the launcher locale to a Steam depot language name. */
 export function steamDepotLanguage(language: string): string {
   const map: Record<string, string> = {

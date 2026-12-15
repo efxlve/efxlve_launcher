@@ -20,7 +20,10 @@ import { steamLoginBegin, steamLoginCode, steamLoginQrBegin, steamLoginStatus, s
 import { resetProfileAchievementPrefetch } from "../drawer/game-prefetch";
 import { loadSavedSteamAccounts } from "./steam-account-switcher";
 import { loadSteamLibrary } from "../library/steam-library";
-import { refreshSteamDirectAfterAccountChange } from "../steam-direct/steam-direct-actions";
+import {
+  refreshSteamDirectAfterAccountChange,
+  resetSteamDirectSessionState,
+} from "../steam-direct/steam-direct-actions";
 
 /** A pending sign-in is abandoned after this long (Steam sessions expire, too). */
 const POLL_DEADLINE_MS = 5 * 60 * 1000;
@@ -322,6 +325,7 @@ export async function logoutSteam(): Promise<void> {
   clearAchievementSummaryCacheFor("steam::");
   clearAchievementAnswer();
   resetProfileAchievementPrefetch();
+  resetSteamDirectSessionState();
   void loadSavedSteamAccounts();
   void refreshSteamDirectAfterAccountChange();
   void loadSteamLibrary(true);

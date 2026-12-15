@@ -881,8 +881,14 @@ export async function initApp(hooks: {
       // fixing the cause (network, Steam reopened); a plain failure has none.
       const pausedEntry = S.steamDirectPaused[failure.appId];
       if (pausedEntry) {
-        pausedEntry.doneBytes = progress?.doneBytes ?? pausedEntry.doneBytes;
-        pausedEntry.totalBytes = progress?.totalBytes || pausedEntry.totalBytes;
+        // A failed resume can fail before any progress tick. A zeroed initial
+        // progress snapshot must not erase the saved pause offset.
+        if (progress && progress.doneBytes > 0) {
+          pausedEntry.doneBytes = progress.doneBytes;
+        }
+        if (progress && progress.totalBytes > 0) {
+          pausedEntry.totalBytes = progress.totalBytes;
+        }
         persistSteamDirectPaused();
       }
       if (row) {
