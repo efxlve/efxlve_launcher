@@ -832,7 +832,7 @@ export function renderInstallDialog(): void {
                         <span class="steam-install-lib-text">
                           <span class="steam-install-lib-title"><span class="steam-install-lib-name">${esc(name)}</span>${lib.isDefault ? `<span class="steam-install-lib-tag">${esc(t("steamDirect.defaultLibrary"))}</span>` : ""}</span>
                           <span class="steam-install-lib-path" title="${esc(lib.path)}">${esc(lib.path)}</span>
-                          <span class="steam-install-lib-free">${esc(t("archive.freeSpace"))}: ${fmtBytes(lib.freeBytes)}</span>
+                          <span class="steam-install-lib-free tabular-nums">${esc(t("archive.freeSpace"))}: ${esc(lib.freeBytes == null ? t("move.unknown") : fmtBytes(lib.freeBytes))}</span>
                         </span>
                         <span class="steam-install-lib-check">${selected ? icon("check", 14) : ""}</span>
                       </button>`;

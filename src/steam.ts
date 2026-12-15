@@ -649,7 +649,7 @@ export interface SteamDirectStatus {
 export interface SteamDirectLibrary {
   path: string;
   label: string;
-  freeBytes: number;
+  freeBytes: number | null;
   isDefault: boolean;
 }
 
@@ -723,6 +723,7 @@ export interface SteamDirectVerifyReport {
   missing: number;
   corrupt: number;
   repaired: number;
+  unsupported: number;
   badFiles: string[];
 }
 

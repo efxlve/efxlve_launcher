@@ -290,7 +290,7 @@ pub(crate) fn remove_record(app_id: &str) {
 pub struct SteamDirectLibrary {
     pub path: String,
     pub label: String,
-    pub free_bytes: u64,
+    pub free_bytes: Option<u64>,
     pub is_default: bool,
 }
 
@@ -298,10 +298,13 @@ fn mount_matches_path(path: &Path, mount: &Path) -> bool {
     #[cfg(windows)]
     {
         let normalize = |value: &Path| {
-            value
-                .to_string_lossy()
-                .replace('/', "\\")
-                .to_ascii_lowercase()
+            let raw = value.to_string_lossy().replace('/', "\\");
+            let trimmed = if let Some(rest) = raw.strip_prefix(r"\\?\UNC\") {
+                format!(r"\\{rest}")
+            } else {
+                raw.strip_prefix(r"\\?\").unwrap_or(&raw).to_string()
+            };
+            trimmed.to_ascii_lowercase()
         };
         let path = normalize(path);
         let mount = normalize(mount);
@@ -328,11 +331,14 @@ fn mount_matches_path(path: &Path, mount: &Path) -> bool {
 /// matches (for example an unknown UNC share). A real zero-byte disk is
 /// `Some(0)` and must still fail a space preflight.
 pub(crate) fn available_space_checked(path: &Path) -> Option<u64> {
+    // Resolve symlinks/junctions so a library reached through a link is
+    // measured on the filesystem that actually holds its files.
+    let probe = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let disks = sysinfo::Disks::new_with_refreshed_list();
     let mut best: Option<(usize, u64)> = None;
     for disk in disks.iter() {
         let mount = disk.mount_point();
-        if mount_matches_path(path, mount) {
+        if mount_matches_path(&probe, mount) {
             let length = mount.as_os_str().len();
             if best.map(|(current, _)| length > current).unwrap_or(true) {
                 best = Some((length, disk.available_space()));
@@ -340,10 +346,6 @@ pub(crate) fn available_space_checked(path: &Path) -> Option<u64> {
         }
     }
     best.map(|(_, bytes)| bytes)
-}
-
-pub(crate) fn available_space(path: &Path) -> u64 {
-    available_space_checked(path).unwrap_or(0)
 }
 
 fn library_labels(steam: &Path) -> Vec<(String, String)> {
@@ -401,7 +403,7 @@ pub(crate) fn list_libraries(steam: &Path) -> Vec<SteamDirectLibrary> {
                 .find(|(path, _)| *path == key)
                 .map(|(_, label)| label.clone())
                 .unwrap_or_default();
-            let free_bytes = available_space(&root);
+            let free_bytes = available_space_checked(&root);
             let is_default = key == default_key;
             SteamDirectLibrary {
                 path: root.to_string_lossy().to_string(),

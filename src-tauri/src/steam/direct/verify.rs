@@ -29,6 +29,8 @@ pub struct SteamDirectVerifyReport {
     pub missing: usize,
     pub corrupt: usize,
     pub repaired: usize,
+    /// Symlink entries that cannot be created on this platform (Windows).
+    pub unsupported: usize,
     pub bad_files: Vec<String>,
 }
 
@@ -150,7 +152,7 @@ where
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(FileState::Missing),
         Err(_) => return Ok(FileState::Corrupt),
     };
-    if meta.is_dir() {
+    if meta.is_dir() || meta.file_type().is_symlink() {
         return Ok(FileState::Corrupt);
     }
     if meta.len() != expected_size {
@@ -183,6 +185,7 @@ where
     }
 }
 
+#[cfg(unix)]
 fn link_target_ok(path: &Path, expected: Option<&str>) -> bool {
     let Some(expected) = expected else {
         return true;
@@ -198,9 +201,10 @@ fn verify_manifests_inner(
     game_dir: &Path,
     manifests: &[&DepotManifest],
     mut sink: Option<&mut VerifySink>,
-) -> Result<(SteamDirectVerifyReport, Vec<bool>), String> {
+) -> Result<(SteamDirectVerifyReport, Vec<bool>, Vec<u64>), String> {
     let mut report = SteamDirectVerifyReport::default();
     let mut bad_depots = vec![false; manifests.len()];
+    let mut bad_bytes = vec![0u64; manifests.len()];
     for (depot_index, manifest) in manifests.iter().enumerate() {
         for file in &manifest.files {
             let flags = DepotFileFlags::from_bits_retain(file.flags);
@@ -231,6 +235,7 @@ fn verify_manifests_inner(
                 Err(_) => {
                     report.corrupt += 1;
                     bad_depots[depot_index] = true;
+                    bad_bytes[depot_index] = bad_bytes[depot_index].saturating_add(file.size);
                     if report.bad_files.len() < 200 {
                         report.bad_files.push(rel.clone());
                     }
@@ -239,27 +244,43 @@ fn verify_manifests_inner(
                 }
             };
             if flags.is_symlink() || file.link_target.is_some() {
-                match std::fs::symlink_metadata(&path) {
-                    Ok(_) if link_target_ok(&path, file.link_target.as_deref()) => {
-                        report.checked += 1;
-                    }
-                    Ok(_) => {
-                        report.corrupt += 1;
-                        bad_depots[depot_index] = true;
-                        if report.bad_files.len() < 200 {
-                            report.bad_files.push(rel.clone());
-                        }
-                    }
-                    Err(_) => {
-                        report.missing += 1;
-                        bad_depots[depot_index] = true;
-                        if report.bad_files.len() < 200 {
-                            report.bad_files.push(rel.clone());
-                        }
-                    }
+                #[cfg(not(unix))]
+                {
+                    // steamroom-client cannot create symlinks on Windows and
+                    // silently skips them; repair cannot fix them, so count
+                    // them separately instead of reporting a permanent error.
+                    report.unsupported += 1;
+                    advance(file.size, true)?;
+                    continue;
                 }
-                advance(file.size, true)?;
-                continue;
+                #[cfg(unix)]
+                {
+                    match std::fs::symlink_metadata(&path) {
+                        Ok(_) if link_target_ok(&path, file.link_target.as_deref()) => {
+                            report.checked += 1;
+                        }
+                        Ok(_) => {
+                            report.corrupt += 1;
+                            bad_depots[depot_index] = true;
+                            bad_bytes[depot_index] =
+                                bad_bytes[depot_index].saturating_add(file.size);
+                            if report.bad_files.len() < 200 {
+                                report.bad_files.push(rel.clone());
+                            }
+                        }
+                        Err(_) => {
+                            report.missing += 1;
+                            bad_depots[depot_index] = true;
+                            bad_bytes[depot_index] =
+                                bad_bytes[depot_index].saturating_add(file.size);
+                            if report.bad_files.len() < 200 {
+                                report.bad_files.push(rel.clone());
+                            }
+                        }
+                    }
+                    advance(file.size, true)?;
+                    continue;
+                }
             }
             let state = check_file_with(&path, file.size, file.sha_content, |delta| {
                 consumed = consumed.saturating_add(delta);
@@ -270,6 +291,7 @@ fn verify_manifests_inner(
                 FileState::Missing => {
                     report.missing += 1;
                     bad_depots[depot_index] = true;
+                    bad_bytes[depot_index] = bad_bytes[depot_index].saturating_add(file.size);
                     if report.bad_files.len() < 200 {
                         report.bad_files.push(rel.clone());
                     }
@@ -277,6 +299,7 @@ fn verify_manifests_inner(
                 FileState::Corrupt => {
                     report.corrupt += 1;
                     bad_depots[depot_index] = true;
+                    bad_bytes[depot_index] = bad_bytes[depot_index].saturating_add(file.size);
                     if report.bad_files.len() < 200 {
                         report.bad_files.push(rel.clone());
                     }
@@ -286,14 +309,14 @@ fn verify_manifests_inner(
             advance(remaining, true)?;
         }
     }
-    Ok((report, bad_depots))
+    Ok((report, bad_depots, bad_bytes))
 }
 
 #[cfg(test)]
 fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirectVerifyReport {
     let refs: Vec<&DepotManifest> = manifests.iter().collect();
     verify_manifests_inner(game_dir, &refs, None)
-        .map(|(report, _)| report)
+        .map(|(report, _, _)| report)
         .unwrap_or_default()
 }
 
@@ -387,6 +410,9 @@ pub(crate) async fn verify_app(
     let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
     let acf = library::find_installed(&steam, &app_id_text)
         .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
+    if acf.depots.is_empty() {
+        return Err("@t:steamDirect.noDepots".to_string());
+    }
     let game_dir = acf.game_dir()?;
     let record = library::find_record(&app_id_text);
     let name = if acf.name.trim().is_empty() {
@@ -410,7 +436,7 @@ pub(crate) async fn verify_app(
     );
     let dir_for_hash = game_dir.clone();
     let resolved_for_hash = Arc::clone(&resolved);
-    let (mut report, bad_depots) = tokio::task::spawn_blocking(move || {
+    let (mut report, bad_depots, bad_bytes) = tokio::task::spawn_blocking(move || {
         let manifests: Vec<&DepotManifest> = resolved_for_hash
             .iter()
             .map(|depot| &depot.manifest)
@@ -428,6 +454,18 @@ pub(crate) async fn verify_app(
     let cancel = cancel.unwrap_or_else(|| Arc::new(CancelToken::new()));
     if cancel.is_cancelled() {
         return Err("@t:dl.cancelled".to_string());
+    }
+    let repair_bytes = bad_bytes
+        .iter()
+        .copied()
+        .sum::<u64>()
+        .saturating_sub(transfer::staging_bytes(&game_dir));
+    if repair_bytes > 0 {
+        if let Some(free) = library::available_space_checked(&acf.library_root) {
+            if repair_bytes > free {
+                return Err("@t:dl.diskFull".to_string());
+            }
+        }
     }
     let client = {
         // Wait for any read-only CM command that started before this repair

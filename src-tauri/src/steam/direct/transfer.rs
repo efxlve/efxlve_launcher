@@ -16,8 +16,9 @@ use futures::StreamExt;
 use serde::Serialize;
 use steamroom::cdn::{CdnClient, CdnServer, CdnServerPool};
 use steamroom::client::{LoggedIn, SteamClient};
-use steamroom::depot::manifest::DepotManifest;
+use steamroom::depot::manifest::{DepotManifest, ManifestFile};
 use steamroom::depot::{AppId, ChunkId, DepotId, DepotKey};
+use steamroom::enums::DepotFileFlags;
 use steamroom_client::download::{
     BoxError, ChunkFetcher, DepotJob, DownloadStats, OldChunkLoc, RetryConfig,
 };
@@ -419,22 +420,169 @@ pub(crate) struct DepotRun {
 
 struct PreparedDepot {
     depot_id: u32,
+    manifest_id: u64,
     manifest: DepotManifest,
     key: DepotKey,
     old_manifest: Option<DepotManifest>,
     changed: bool,
 }
 
-/// Free space an update needs: growth of the planned install plus the largest
-/// changed file while its old copy still exists and the replacement is staged.
+/// Free space an update needs: new/changed file bytes minus old copies that are
+/// replaced in place (those are freed as each file is renamed), plus the
+/// largest replaced file while its new copy is staged beside the old one. Old
+/// files that will be pruned only after all downloads still occupy disk and
+/// are already accounted for in the unchanged baseline.
 fn update_required_space(
-    plan_install_bytes: u64,
-    old_planned_size: u64,
-    largest_changed_file: u64,
+    changed_new_bytes: u64,
+    replaced_old_bytes: u64,
+    largest_replaced_new_file: u64,
 ) -> u64 {
-    plan_install_bytes
-        .saturating_sub(old_planned_size)
-        .saturating_add(largest_changed_file)
+    changed_new_bytes
+        .saturating_sub(replaced_old_bytes)
+        .saturating_add(largest_replaced_new_file)
+}
+
+/// Bytes already allocated under steamroom's `.DepotDownloader` staging
+/// folder. A resumed install can reuse those files, so the preflight must not
+/// ask for the same space twice.
+pub(crate) fn staging_bytes(game_dir: &Path) -> u64 {
+    fn walk(path: &Path) -> u64 {
+        let Ok(entries) = std::fs::read_dir(path) else {
+            return 0;
+        };
+        let mut total = 0u64;
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                total = total.saturating_add(walk(&entry.path()));
+            } else if !kind.is_symlink() {
+                if let Ok(meta) = entry.metadata() {
+                    total = total.saturating_add(meta.len());
+                }
+            }
+        }
+        total
+    }
+    walk(&game_dir.join(".DepotDownloader"))
+}
+
+fn file_already_present(game_dir: &Path, file: &ManifestFile) -> bool {
+    let flags = DepotFileFlags::from_bits_retain(file.flags);
+    if flags.is_directory() {
+        return true;
+    }
+    let Ok(path) = library::validate_manifest_file(
+        game_dir,
+        &file.normalized_path(),
+        file.link_target.as_deref(),
+    ) else {
+        return false;
+    };
+    let Ok(meta) = std::fs::symlink_metadata(&path) else {
+        return false;
+    };
+    if flags.is_symlink() || file.link_target.is_some() {
+        return meta.file_type().is_symlink();
+    }
+    !meta.is_dir() && !meta.file_type().is_symlink() && meta.len() == file.size
+}
+
+fn required_install_space(manifests: &[&DepotManifest], game_dir: &Path) -> u64 {
+    let mut missing = 0u64;
+    for manifest in manifests {
+        for file in &manifest.files {
+            if !file_already_present(game_dir, file) {
+                missing = missing.saturating_add(file.size);
+            }
+        }
+    }
+    missing.saturating_sub(staging_bytes(game_dir))
+}
+
+fn required_update_space(prepared: &[PreparedDepot], existing: &library::AcfInfo) -> u64 {
+    let mut changed_new_bytes = 0u64;
+    let mut replaced_old_bytes = 0u64;
+    let mut largest_replaced_new_file = 0u64;
+    for depot in prepared {
+        let old_acf = existing
+            .depots
+            .iter()
+            .find(|old| old.depot_id == depot.depot_id.to_string());
+        if old_acf
+            .and_then(|old| old.manifest_id.parse::<u64>().ok())
+            == Some(depot.manifest_id)
+        {
+            continue;
+        }
+        match &depot.old_manifest {
+            Some(old) => {
+                let mut old_map: HashMap<String, (u64, Option<[u8; 20]>, Option<String>)> =
+                    HashMap::new();
+                for old_file in &old.files {
+                    old_map.insert(
+                        path_compare_key(&old_file.normalized_path()),
+                        (
+                            old_file.size,
+                            old_file.sha_content,
+                            old_file.link_target.clone(),
+                        ),
+                    );
+                }
+                for new_file in &depot.manifest.files {
+                    let flags = DepotFileFlags::from_bits_retain(new_file.flags);
+                    if flags.is_directory() {
+                        continue;
+                    }
+                    let key = path_compare_key(&new_file.normalized_path());
+                    match old_map.get(&key) {
+                        Some((size, sha, link))
+                            if *size == new_file.size
+                                && *sha == new_file.sha_content
+                                && *link == new_file.link_target => {}
+                        Some((old_size, _, _)) => {
+                            changed_new_bytes = changed_new_bytes.saturating_add(new_file.size);
+                            replaced_old_bytes = replaced_old_bytes.saturating_add(*old_size);
+                            largest_replaced_new_file =
+                                largest_replaced_new_file.max(new_file.size);
+                        }
+                        None => {
+                            changed_new_bytes = changed_new_bytes.saturating_add(new_file.size);
+                        }
+                    }
+                }
+            }
+            None if old_acf.is_none() => {
+                // A depot added by this update has no old copy on disk.
+                for new_file in &depot.manifest.files {
+                    let flags = DepotFileFlags::from_bits_retain(new_file.flags);
+                    if !flags.is_directory() {
+                        changed_new_bytes = changed_new_bytes.saturating_add(new_file.size);
+                    }
+                }
+            }
+            None => {
+                // The old manifest could not be fetched; fall back to the ACF
+                // depot size and the full changed depot's file sizes.
+                let old_size = old_acf.map(|old| old.size).unwrap_or(0);
+                replaced_old_bytes = replaced_old_bytes.saturating_add(old_size);
+                for new_file in &depot.manifest.files {
+                    let flags = DepotFileFlags::from_bits_retain(new_file.flags);
+                    if !flags.is_directory() {
+                        changed_new_bytes = changed_new_bytes.saturating_add(new_file.size);
+                        largest_replaced_new_file =
+                            largest_replaced_new_file.max(new_file.size);
+                    }
+                }
+            }
+        }
+    }
+    update_required_space(
+        changed_new_bytes,
+        replaced_old_bytes,
+        largest_replaced_new_file,
+    )
 }
 
 /// Turns steamroom's per-file progress events into monotonic byte progress
@@ -867,26 +1015,6 @@ pub(crate) async fn install_app(
         return Err("@t:dl.cancelled".to_string());
     }
 
-    // `DepotJob` stages one file at a time and renames it into place, so a
-    // fresh install needs roughly the assembled size, not install + download
-    // (which rejected games fitting on the drive). A partial folder resumes
-    // with its verified files already present. When the mount is unknown the
-    // transfer proceeds and the filesystem reports a real write failure.
-    if existing.is_none() {
-        let required = if game_dir.exists() {
-            plan.download_bytes
-        } else {
-            plan.install_bytes
-        };
-        if required > 0 {
-            if let Some(free) = library::available_space_checked(&library_root) {
-                if required > free {
-                    return Err("@t:dl.diskFull".to_string());
-                }
-            }
-        }
-    }
-
     let (servers, manifest_pool) = content::cdn_pool(&client).await?;
     let manifest_cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
     let cleanup = StagingGuard::new(&game_dir);
@@ -899,7 +1027,6 @@ pub(crate) async fn install_app(
     let mut prepared: Vec<PreparedDepot> = Vec::new();
     let mut done_bytes = 0u64;
     let mut done_files = 0u64;
-    let global_total = plan.install_bytes.max(1);
 
     for depot in &plan.depots {
         if cancel.is_cancelled() {
@@ -938,38 +1065,42 @@ pub(crate) async fn install_app(
         all_new_files.extend(depot_paths.iter().cloned());
         depot_files.insert(depot.depot_id.clone(), depot_paths);
 
-        let mut old_manifest_changed = false;
-        let old_manifest = if let Some(info) = &existing {
-            if let Some(old) = info.depots.iter().find(|entry| entry.depot_id == depot.depot_id) {
-                if let Ok(old_id) = old.manifest_id.parse::<u64>() {
-                    if old_id != 0 && old_id != manifest_id {
-                        old_manifest_changed = true;
-                        if let Some(cached) = content::cached_manifest(depot_id, old_id, &key) {
-                            Some(cached)
-                        } else if let Some(cached) =
-                            content::steam_cached_manifest(&steam, depot_id, old_id, &key)
-                        {
-                            Some(cached)
-                        } else {
-                            match content::get_manifest(
-                                &client,
-                                &manifest_cdn,
-                                &manifest_pool,
-                                &servers,
-                                app_id,
-                                depot_id,
-                                old_id,
-                                &plan.branch,
-                                Some(key.clone()),
-                            )
-                            .await
-                            {
-                                Ok((manifest, _, _)) => Some(manifest),
-                                Err(_) => None,
-                            }
-                        }
+        let old_entry = existing.as_ref().and_then(|info| {
+            info.depots
+                .iter()
+                .find(|entry| entry.depot_id == depot.depot_id)
+        });
+        let mut old_manifest_changed = match old_entry {
+            Some(old) => old.manifest_id.parse::<u64>().ok() != Some(manifest_id),
+            None => existing.is_some(),
+        };
+        let old_manifest = if let Some(old) = old_entry {
+            if let Ok(old_id) = old.manifest_id.parse::<u64>() {
+                if old_id != 0 && old_id != manifest_id {
+                    old_manifest_changed = true;
+                    if let Some(cached) = content::cached_manifest(depot_id, old_id, &key) {
+                        Some(cached)
+                    } else if let Some(cached) =
+                        content::steam_cached_manifest(&steam, depot_id, old_id, &key)
+                    {
+                        Some(cached)
                     } else {
-                        None
+                        match content::get_manifest(
+                            &client,
+                            &manifest_cdn,
+                            &manifest_pool,
+                            &servers,
+                            app_id,
+                            depot_id,
+                            old_id,
+                            &plan.branch,
+                            Some(key.clone()),
+                        )
+                        .await
+                        {
+                            Ok((manifest, _, _)) => Some(manifest),
+                            Err(_) => None,
+                        }
                     }
                 } else {
                     None
@@ -980,7 +1111,7 @@ pub(crate) async fn install_app(
         } else {
             None
         };
-        if old_manifest_changed {
+        if old_manifest_changed && old_entry.is_some() {
             if let Some(old) = &old_manifest {
                 all_old_files.extend(old.files.iter().map(|file| file.normalized_path()));
             } else if let Some(files) = recorded_old_files(record.as_ref(), &depot.depot_id) {
@@ -989,6 +1120,7 @@ pub(crate) async fn install_app(
         }
         prepared.push(PreparedDepot {
             depot_id,
+            manifest_id,
             manifest,
             key,
             old_manifest,
@@ -996,33 +1128,37 @@ pub(crate) async fn install_app(
         });
     }
 
-    if let Some(info) = &existing {
-        let required = if !game_dir.exists() {
-            plan.install_bytes
-        } else if mode == "repair" {
-            // Repair replaces only damaged/missing files; do not reserve the
-            // whole download size for a no-op repair.
+    // Preflight uses the decoded manifests: a fresh install only asks for the
+    // files still missing (paused installs reuse completed files/staging), and
+    // an update compares each new file with the old manifest instead of
+    // charging for an unchanged giant depot file.
+    let active_depots: Vec<&PreparedDepot> = prepared
+        .iter()
+        .filter(|depot| !(mode == "update" && !depot.changed))
+        .collect();
+    let global_total = active_depots
+        .iter()
+        .map(|depot| manifest_install_bytes(&depot.manifest))
+        .sum::<u64>()
+        .max(1);
+    let required = match &existing {
+        Some(info) if game_dir.exists() && mode != "repair" => {
+            required_update_space(&prepared, info)
+        }
+        Some(_) if mode == "repair" => {
+            // Repair reserves only the damaged files after its verification pass.
             0
-        } else {
-            let old_planned_size: u64 = info
-                .depots
-                .iter()
-                .filter(|old| plan.depots.iter().any(|planned| planned.depot_id == old.depot_id))
-                .map(|old| old.size)
-                .sum();
-            let largest_changed = prepared
-                .iter()
-                .filter(|depot| depot.changed)
-                .filter_map(|depot| depot.manifest.files.iter().map(|file| file.size).max())
-                .max()
-                .unwrap_or(0);
-            update_required_space(plan.install_bytes, old_planned_size, largest_changed)
-        };
-        if required > 0 {
-            if let Some(free) = library::available_space_checked(&library_root) {
-                if required > free {
-                    return Err("@t:dl.diskFull".to_string());
-                }
+        }
+        _ => {
+            let manifests: Vec<&DepotManifest> =
+                prepared.iter().map(|depot| &depot.manifest).collect();
+            required_install_space(&manifests, &game_dir)
+        }
+    };
+    if required > 0 {
+        if let Some(free) = library::available_space_checked(&library_root) {
+            if required > free {
+                return Err("@t:dl.diskFull".to_string());
             }
         }
     }
@@ -1042,7 +1178,7 @@ pub(crate) async fn install_app(
         "",
     );
 
-    for depot in &prepared {
+    for depot in active_depots {
         if cancel.is_cancelled() {
             return Err("@t:dl.cancelled".to_string());
         }
@@ -1252,14 +1388,42 @@ mod tests {
     }
 
     #[test]
-    fn update_space_uses_growth_and_largest_changed_file_not_full_download() {
+    fn update_space_uses_changed_files_not_full_download() {
         let gb = 1024u64 * 1024 * 1024;
+        let mb = 1024u64 * 1024;
         // 100 GB install with a 1 MB changed file is not rejected for 75 GB.
-        assert_eq!(update_required_space(100 * gb, 100 * gb, 1024 * 1024), 1024 * 1024);
-        // A 5 GB larger update asks for the 5 GB growth plus its largest file.
-        assert_eq!(update_required_space(105 * gb, 100 * gb, 4 * gb), 9 * gb);
-        // A shrinking update still needs the staged largest file.
-        assert_eq!(update_required_space(90 * gb, 100 * gb, 3 * gb), 3 * gb);
+        assert_eq!(update_required_space(mb, mb, mb), mb);
+        // Replacing a large file needs room for the staged new copy beside it.
+        assert_eq!(update_required_space(50 * gb, 50 * gb, 50 * gb), 50 * gb);
+        // A renamed 50 GB file keeps the stale old copy until pruning.
+        assert_eq!(update_required_space(50 * gb, 0, 0), 50 * gb);
+        // Many replaced files only need one staged replacement at a time.
+        assert_eq!(update_required_space(100 * gb, 100 * gb, gb), gb);
+        // New growth plus a replaced file's staged copy.
+        assert_eq!(update_required_space(9 * gb, 4 * gb, 4 * gb), 9 * gb);
+    }
+
+    #[test]
+    fn resumed_install_space_counts_only_missing_files_and_staging() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-resume-space-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        std::fs::create_dir_all(&game).unwrap();
+        let mut done = ManifestFile::new("done.bin".into(), 5);
+        done.sha_content = Some([0u8; 20]);
+        let missing = ManifestFile::new("missing.bin".into(), 7);
+        std::fs::write(game.join("done.bin"), b"hello").unwrap();
+        let manifest = DepotManifest::new(vec![done, missing]);
+        let root_manifest = [&manifest];
+        assert_eq!(required_install_space(&root_manifest, &game), 7);
+        let staging = game.join(".DepotDownloader").join("staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("missing.bin"), vec![0u8; 4]).unwrap();
+        assert_eq!(required_install_space(&root_manifest, &game), 3);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
