@@ -571,6 +571,9 @@ export function epicCardPortrait(s: EpicSummary): string {
     : "";
   const source = sourceOfKey(s.appName);
   const isCase = S.showCaseCovers;
+  // itch.io covers are square-ish; fit the whole title inside the portrait
+  // tile with quiet space above and below instead of cropping its sides.
+  const artFitClass = source === "itch" && !isCase ? " art-contain" : "";
   const caseStyleAttr = isCase ? ` data-case-style="${S.caseCoverStyle}" data-case-gloss="${S.caseGloss}" data-case-color="${S.caseColorMode}"` : "";
   const caseHead = isCase ? caseCoverHeader(s, source) : "";
   const caseNoHead = isCase && !caseHead ? " case-no-head" : "";
@@ -581,7 +584,7 @@ export function epicCardPortrait(s: EpicSummary): string {
   const storeIcon = S.showStoreIcons && !isCase ? `<span class="cover-store">${storeLogo(source, 14, "cover-store-logo")}</span>` : "";
   return `
     <div class="pcard${s.installed ? "" : " not-installed"}${isCase ? " is-case" : ""}${caseNoHead}" role="button" tabindex="0" aria-label="${title}" data-act="epic-detail" data-id="${s.appName}" data-source="${source}"${caseStyleAttr} data-lib-item="${s.appName}">
-      <div class="pcard-art" data-card-art data-badge-host>
+      <div class="pcard-art${artFitClass}" data-card-art data-badge-host>
         ${caseHead}
         ${epicArt(s)}
         ${caseFx}
@@ -604,9 +607,10 @@ function epicListRow(s: EpicSummary): string {
   const metaText = studio;
   // The storefront column is always on, aligned like the achievements column.
   const storeCell = `<div class="lrow-store">${storeLogo(source, 16, "lrow-store-logo")}<span class="lrow-store-name">${esc(sourceLabel(source))}</span></div>`;
+  const artFitClass = source === "itch" ? " art-contain" : "";
   return `
     <div class="lrow${libraryListDimmed(s) ? " not-installed" : ""}" role="button" tabindex="0" aria-label="${title}" data-act="epic-detail" data-id="${s.appName}" data-source="${source}" data-lib-item="${s.appName}">
-      <div class="lrow-art" data-card-art>${epicArt(s)}${libraryDlBar(s.appName, epicDlProgress(s.appName))}</div>
+      <div class="lrow-art${artFitClass}" data-card-art>${epicArt(s)}${libraryDlBar(s.appName, epicDlProgress(s.appName))}</div>
       <div class="lrow-main">
         <div class="lrow-title"><span class="lrow-name">${title}</span></div>
         <div class="lrow-meta">${metaText}</div>
@@ -854,7 +858,7 @@ export function jumpToLibraryLetter(index: number, instant = false): void {
         container.insertAdjacentHTML("beforeend", html);
       }
       notifyLibraryResultsRendered();
-      prefetchNextCovers(visible, S.renderedCardCount);
+      warmCoverItems(slice, true);
     } else {
       S.renderedCardCount = nextCount;
       if (!refreshLibraryResultsInPlace()) return;
@@ -984,6 +988,8 @@ export function renderEpicItems(): string {
     );
   }
 
+  const prefetchCount = S.reduceEffects ? Math.min(8, PREFETCH_COVERS) : PREFETCH_COVERS;
+
   if (effectiveLibGroupBy() !== "none") {
     const sourceList = S.libPagination ? renderedSlice(visible) : visible;
     const groups = buildLibraryGroups(sourceList);
@@ -997,7 +1003,8 @@ export function renderEpicItems(): string {
     const sentinelHtml = !S.libPagination && grouped.hasMore
       ? `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`
       : "";
-    prefetchNextCovers(visible, grouped.mountedCount);
+    const ahead = S.libPagination ? [] : sourceList.slice(maxCards, maxCards + prefetchCount);
+    warmCoverItems([...grouped.mountedItems, ...ahead]);
     return `${bannerHtml}${activeChipsHtml}${grouped.html}${sentinelHtml}${renderLibraryPager(visible.length)}`;
   }
 
@@ -1006,21 +1013,23 @@ export function renderEpicItems(): string {
     ? `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`
     : "";
   const itemsHtml = chunk.map(renderItem).join("");
-  prefetchNextCovers(visible, chunk.length);
+  const ahead = S.libPagination ? [] : visible.slice(chunk.length, chunk.length + prefetchCount);
+  warmCoverItems([...chunk, ...ahead]);
 
   return `${bannerHtml}${activeChipsHtml}${renderResults(itemsHtml, sentinelHtml)}${renderLibraryPager(visible.length)}`;
 }
 
-/** Covers already asked for while idle, so a repaint does not ask again. */
-const prefetchedCovers = new Map<string, true>();
-/** Bound the skip list on a very large library; the oldest URL is dropped. */
-const PREFETCHED_COVER_LIMIT = 2_000;
-
-function rememberPrefetchedCover(url: string): void {
-  prefetchedCovers.set(url, true);
-  if (prefetchedCovers.size <= PREFETCHED_COVER_LIMIT) return;
-  const oldest = prefetchedCovers.keys().next().value;
-  if (oldest !== undefined) prefetchedCovers.delete(oldest);
+/** Unique http cover URLs for a list of summaries. */
+function coverUrls(items: EpicSummary[]): string[] {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    const url = epicArtUrl(item);
+    if (!url.startsWith("http") || seen.has(url)) continue;
+    seen.add(url);
+    urls.push(url);
+  }
+  return urls;
 }
 
 /**
@@ -1030,50 +1039,33 @@ function rememberPrefetchedCover(url: string): void {
  */
 export async function primeVisibleCovers(): Promise<void> {
   if (!isTauri || S.view !== "library") return;
-  const urls = epicVisibleSummaries()
-    .slice(0, INITIAL_CARD_CHUNK)
-    .map((s) => epicArtUrl(s))
-    .filter((url) => url.startsWith("http"));
+  const urls = coverUrls(renderedSlice(epicVisibleSummaries()));
   if (urls.length === 0) return;
   await primeCachedImages(urls, IMAGE_COVER_WIDTH);
 }
 
 /**
- * Warms the covers the grid is about to paint and the next idle chunk. The
- * disk cache is read first, then misses are downloaded once and kept for the
- * next launch; a browser-only prefetch lost them when the WebView restarted.
+ * Makes sure every cover the grid is about to paint is stored on disk. Online,
+ * the disk cache answers first and misses are downloaded once; offline only the
+ * disk cache is read, so covers seen online still paint later.
  */
-function prefetchNextCovers(visible: EpicSummary[], renderedCount: number): void {
-  if (S.libPagination) return;
-  const prefetch = S.reduceEffects ? Math.min(8, PREFETCH_COVERS) : PREFETCH_COVERS;
-  const take = (items: EpicSummary[]): string[] =>
-    items
-      .map((s) => epicArtUrl(s))
-      .filter((url) => url.startsWith("http") && !prefetchedCovers.has(url));
-  const visibleUrls = take(visible.slice(0, renderedCount));
-  const aheadUrls = take(visible.slice(renderedCount, renderedCount + prefetch));
-  const urls = [...new Set([...visibleUrls, ...aheadUrls])];
+function warmCoverItems(items: EpicSummary[], immediate = false): void {
+  const urls = coverUrls(items);
   if (urls.length === 0) return;
-
-  const start = (): void => {
-    // Offline, the cache hits still paint; there is nothing to download.
-    if (!S.offlineMode) {
-      for (const url of urls) rememberPrefetchedCover(url);
-    }
-    void Promise.all([
-      primeCachedImages(visibleUrls, IMAGE_COVER_WIDTH),
-      primeCachedImages(aheadUrls, IMAGE_COVER_WIDTH),
-    ]).then(() => {
-      if (S.offlineMode) return;
-      warmImages(visibleUrls, IMAGE_COVER_WIDTH);
-      warmImages(aheadUrls, IMAGE_COVER_WIDTH);
-    });
+  const run = (): void => {
+    // warmImages reads the disk first in both modes and only downloads while
+    // online; retries are handled there too.
+    warmImages(urls, IMAGE_COVER_WIDTH);
   };
+  if (immediate) {
+    run();
+    return;
+  }
   // `requestIdleCallback` is the point of this: a start-up burst of requests is
   // what the chunked grid exists to avoid.
   const idleHost = window as Window & { requestIdleCallback?: (cb: () => void) => number };
-  if (typeof idleHost.requestIdleCallback === "function") idleHost.requestIdleCallback(start);
-  else window.setTimeout(start, 1500);
+  if (typeof idleHost.requestIdleCallback === "function") idleHost.requestIdleCallback(run);
+  else window.setTimeout(run, 1500);
 }
 
 /** The summaries the current grid renders, in order (page or chunk). */
@@ -1313,6 +1305,9 @@ export function setupLibScrollObserver(): void {
     S.libScrollObserver?.disconnect();
     S.renderedCardCount += nextSlice.length;
     sentinel.insertAdjacentHTML("beforebegin", nextSlice.map(renderItem).join(""));
+    // A chunk appended by scrolling painted new covers too; cache them now so
+    // going offline later does not turn the older part of the grid blank.
+    warmCoverItems(nextSlice, true);
     notifyLibraryResultsRendered();
     if (viewEl.scrollHeight <= before || S.renderedCardCount >= visible.length) {
       stop();

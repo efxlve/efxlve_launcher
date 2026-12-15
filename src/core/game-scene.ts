@@ -45,13 +45,20 @@ function getSceneLayers(): [HTMLElement, HTMLElement] | null {
   return [layerA, layerB];
 }
 
-function commitLayerSwap(resolvedUrl: string): void {
+function commitLayerSwap(resolvedUrl: string, sourceUrl = ""): void {
   document.documentElement.style.setProperty("--game-scene-image", cssUrl(resolvedUrl));
   const layers = getSceneLayers();
   if (!layers) return;
   const nextSlot: 0 | 1 = activeSlot === 0 ? 1 : 0;
   const nextLayer = layers[nextSlot];
   const prevLayer = layers[activeSlot];
+  if (sourceUrl.startsWith("http")) {
+    nextLayer.dataset.imgUrl = sourceUrl;
+    nextLayer.dataset.imgWidth = String(IMAGE_HERO_WIDTH);
+  } else {
+    delete nextLayer.dataset.imgUrl;
+    delete nextLayer.dataset.imgWidth;
+  }
   nextLayer.style.backgroundImage = cssUrl(resolvedUrl);
   // Force style flush only when crossfading so opacity transitions cleanly.
   if (!S.reduceEffects) void nextLayer.offsetWidth;
@@ -68,7 +75,7 @@ function paintScene(rawUrl: string): void {
   const seq = ++loadSeq;
 
   if (S.reduceEffects) {
-    commitLayerSwap(resolved);
+    commitLayerSwap(resolved, rawUrl);
     return;
   }
 
@@ -79,14 +86,18 @@ function paintScene(rawUrl: string): void {
     if (done) return;
     done = true;
     if (seq !== loadSeq || !S.gameScene) return;
-    commitLayerSwap(resolved);
+    commitLayerSwap(resolved, rawUrl);
   };
   probe.onload = finish;
   probe.onerror = () => {
-    // Fall back to raw URL if resized cache URL failed.
+    // Fall back to raw URL if resized cache URL failed (only while online).
     if (done || seq !== loadSeq || !S.gameScene) return;
     done = true;
-    if (rawUrl !== resolved) commitLayerSwap(rawUrl);
+    if (rawUrl !== resolved && cachedImage(rawUrl, IMAGE_HERO_WIDTH) === rawUrl) {
+      commitLayerSwap(rawUrl, rawUrl);
+    } else {
+      commitLayerSwap(resolved, rawUrl);
+    }
   };
   probe.src = resolved;
   if (probe.complete && probe.naturalWidth > 0) finish();
@@ -157,6 +168,8 @@ export function applyGameScene(): void {
       for (const layer of layers) {
         layer.classList.remove("is-active");
         layer.style.backgroundImage = "";
+        delete layer.dataset.imgUrl;
+        delete layer.dataset.imgWidth;
       }
     }
   }

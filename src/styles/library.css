@@ -18,7 +18,11 @@
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 #view.lib-head-pinned .lib-head {
-  background: var(--bg);
+  /* Frosted version of the active surface, not an opaque --bg strip: with the
+     game-art backdrop (and scene themes) a solid strip turned pure black. */
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
   box-shadow: 0 1px 0 var(--line);
 }
 #view.lib-head-hidden .lib-head {
@@ -388,6 +392,8 @@
   opacity: 1;
 }
 .pcard-art > img, .pcover { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Square-ish itch.io covers keep their whole title inside the portrait tile. */
+.pcard-art.art-contain > img { object-fit: contain; }
 .pcover { display: grid; place-items: center; color: var(--text-3); }
 .pgrid.highlight-installed .pcard.not-installed .pcard-art > img,
 .pgrid.dim-uninstalled .pcard.not-installed .pcard-art > img { opacity: 0.52; transition: opacity var(--ease), filter var(--ease); }
@@ -774,6 +780,7 @@ html.win-compact .lrow-store-name { display: none; }
 .lib-list[data-list-density="large"] .lrow-store-name { font-size: 13.5px; }
 .lrow-art { position: relative; width: var(--lrow-art-w); height: var(--lrow-art-h); border-radius: 5px; overflow: hidden; background: var(--surface-3); }
 .lrow-art img, .lrow-art .pcover { width: 100%; height: 100%; object-fit: cover; }
+.lrow-art.art-contain img { object-fit: contain; }
 .lib-list.highlight-installed .lrow.not-installed .lrow-art img,
 .lib-list.dim-uninstalled .lrow.not-installed .lrow-art img { opacity: 0.45; filter: grayscale(1); }
 .lrow-main { min-width: 0; }

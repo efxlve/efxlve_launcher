@@ -12,6 +12,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "./constants";
+import { hasConnection, offlineReady } from "./offline";
 import { epicWideArt, summaryOf } from "./selectors";
 import { S } from "./state";
 
@@ -27,10 +28,20 @@ const PICTURE_CACHE_LIMIT = 96;
 /** Strings are UTF-16; a 16 MB payload is roughly 32 MB of JS memory. */
 const PICTURE_CACHE_BYTES_LIMIT = 16 * 1024 * 1024;
 let cachedBytes = 0;
-/** URLs asked for in this session, so a repaint does not ask twice. */
+/** Network cache requests in flight, so a repaint does not ask twice. */
 const requested = new Set<string>();
 /** Cache-only reads in flight, so a second render does not repeat the IPC. */
 const priming = new Set<string>();
+/** URLs whose last fetch failed; retried after a cooldown or a connection change. */
+const failedAt = new Map<string, number>();
+const RETRY_AFTER_MS = 30_000;
+/** Rust accepts at most 64 URLs per call; small chunks also keep a batch below
+    the base64 memory budget and let every answer swap painted cards at once. */
+const MAX_BATCH_URLS = 16;
+/** A 1x1 transparent GIF: what an uncached image paints while offline, so the
+    WebView never reaches for its network URL behind the offline gate. */
+const BLANK_IMAGE =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 /** Standard renditions: the CSS size and the cache request must not drift. */
 export const IMAGE_HERO_WIDTH = 1600;
@@ -42,10 +53,40 @@ function pictureKey(url: string, width: number): string {
   return `${width}|${url}`;
 }
 
-/** The source to paint: the cached picture when there is one, the URL otherwise. */
+function remoteImagesAllowed(): boolean {
+  return !S.offlineMode && hasConnection();
+}
+
+/**
+ * The local copy of a URL, if this session holds one. Any cached rendition is
+ * acceptable as a fallback (a cover painted at 480 can fill a hero slot while
+ * the hero rendition is still being fetched or when the network is gone).
+ */
+export function localImage(url: string | null | undefined, width = 0): string | null {
+  if (!url) return null;
+  if (!url.startsWith("http")) return url;
+  const exact = cachedPictures.get(pictureKey(url, width));
+  if (exact) return exact;
+  const original = cachedPictures.get(pictureKey(url, 0));
+  if (original) return original;
+  for (const [key, value] of cachedPictures) {
+    const sep = key.indexOf("|");
+    if (sep >= 0 && key.slice(sep + 1) === url) return value;
+  }
+  return null;
+}
+
+/**
+ * The source to paint: the cached picture when there is one, the URL otherwise.
+ * Offline (the switch or the OS connection) an uncached picture stays blank
+ * instead of falling back to a network request.
+ */
 export function cachedImage(url: string | null | undefined, width = 0): string {
   if (!url) return "";
-  return cachedPictures.get(pictureKey(url, width)) ?? url;
+  if (!url.startsWith("http")) return url;
+  const local = localImage(url, width);
+  if (local) return local;
+  return remoteImagesAllowed() ? url : BLANK_IMAGE;
 }
 
 function rememberPicture(url: string, width: number, dataUrl: string): void {
@@ -78,43 +119,187 @@ export function releaseLogoImages(): void {
   }
 }
 
+/** A failed `<img>` became a `.pcover` placeholder; restore it when a
+ * connection change gives the picture another chance. */
+function restorePlaceholder(node: HTMLElement, src: string): void {
+  const img = document.createElement("img");
+  img.className = node.className.replace(/\bpcover\b/g, "").trim();
+  img.alt = "";
+  img.decoding = "async";
+  for (const attr of [...node.attributes]) {
+    if (attr.name.startsWith("data-")) img.setAttribute(attr.name, attr.value);
+  }
+  img.src = src;
+  node.replaceWith(img);
+}
+
+/** Writes one local answer into the DOM and returns true when it was painted. */
+function paintLocal(node: HTMLElement, local: string): boolean {
+  if (node instanceof HTMLImageElement) {
+    if (node.getAttribute("src") !== local) node.src = local;
+    return true;
+  }
+  if (node.classList.contains("pcover") && node.dataset.imgUrl) {
+    restorePlaceholder(node, local);
+    return true;
+  }
+  if (!node.style.backgroundImage.includes(local)) {
+    node.style.backgroundImage = `url("${local}")`;
+  }
+  return true;
+}
+
+function paintRemote(node: HTMLElement, url: string): void {
+  if (node instanceof HTMLImageElement) {
+    const current = node.getAttribute("src") || "";
+    // A data URL may be a cache hit that has since left the bounded memory map;
+    // keeping it avoids reloading a picture that is already on screen.
+    if (!current || current === BLANK_IMAGE) node.src = url;
+    return;
+  }
+  if (node.classList.contains("pcover") && node.dataset.imgUrl) {
+    restorePlaceholder(node, url);
+    return;
+  }
+  const current = node.style.backgroundImage || "";
+  if (!current || current === "none") node.style.backgroundImage = `url("${url}")`;
+}
+
+function paintBlank(node: HTMLElement): void {
+  if (node instanceof HTMLImageElement) {
+    const current = node.getAttribute("src") || "";
+    if (!current.startsWith("data:")) node.src = BLANK_IMAGE;
+    return;
+  }
+  const current = node.style.backgroundImage || "";
+  const isLocal = current.includes('url("data:') || current.includes("url('data:");
+  if (!isLocal) node.style.backgroundImage = "none";
+}
+
+/** Applies the best currently allowed source to one painted node. */
+function applyPaintedImage(node: HTMLElement, url: string, width: number): void {
+  const local = localImage(url, width);
+  if (local) {
+    paintLocal(node, local);
+    return;
+  }
+  if (remoteImagesAllowed()) paintRemote(node, url);
+  else paintBlank(node);
+}
+
+/**
+ * Repaints every element that asked for a URL, now that some are local. The
+ * hero paints its picture twice (an `<img>` over a blurred backdrop), and a
+ * backdrop left on the network URL would download again on every open.
+ */
+function swapPaintedImages(): void {
+  document.querySelectorAll<HTMLElement>("[data-img-url]").forEach((node) => {
+    const url = node.dataset.imgUrl;
+    if (!url || !url.startsWith("http")) return;
+    const width = Number(node.dataset.imgWidth ?? "0") || 0;
+    applyPaintedImage(node, url, width);
+  });
+}
+
+/**
+ * Applies a connectivity change to everything currently painted: turns remote
+ * sources blank when offline, restores and warms them when the connection or
+ * the offline switch returns. Pictured cards carried their original URL in
+ * `data-img-url`, so a toggle does not need a full library rebuild.
+ */
+export function refreshPaintedImages(): void {
+  const missing = new Map<number, Set<string>>();
+  document.querySelectorAll<HTMLElement>("[data-img-url]").forEach((node) => {
+    const url = node.dataset.imgUrl;
+    if (!url || !url.startsWith("http")) return;
+    const width = Number(node.dataset.imgWidth ?? "0") || 0;
+    applyPaintedImage(node, url, width);
+    if (remoteImagesAllowed() && !localImage(url, width)) {
+      let group = missing.get(width);
+      if (!group) {
+        group = new Set();
+        missing.set(width, group);
+      }
+      group.add(url);
+    }
+  });
+  for (const [width, urls] of missing) warmImages([...urls], width);
+}
+
+/** Clears failure cooldowns and re-syncs painted pictures after a switch or an
+ * OS online/offline event. */
+export function handleImageConnectivityChange(): void {
+  failedAt.clear();
+  refreshPaintedImages();
+}
+
 /**
  * Asks for a batch of pictures in the background and swaps whatever is on screen
  * when the answers land. Safe to call with duplicates, `null`s and data URLs.
  * `width` chooses a resized rendition; zero keeps the original.
+ *
+ * Offline, this only reads what the disk cache already holds (`cached_images`),
+ * so a page opened while offline still paints its cached hero. When connected,
+ * misses are downloaded once and kept for the next launch.
  */
 export function warmImages(
   urls: Array<string | null | undefined>,
   width = 0,
 ): void {
-  if (!isTauri || S.offlineMode) return;
-  const wanted: string[] = [];
-  for (const url of urls) {
-    if (!url || !url.startsWith("http")) continue;
-    const key = pictureKey(url, width);
-    if (cachedPictures.has(key) || requested.has(key)) continue;
-    requested.add(key);
-    wanted.push(url);
-  }
-  if (wanted.length === 0) return;
-  void invoke<CachedImage[]>("cache_images", { urls: wanted, maxWidth: width })
-    .then((entries) => {
-      let landed = false;
-      for (const entry of entries) {
-        if (entry.dataUrl) {
-          rememberPicture(entry.url, width, entry.dataUrl);
-          // The memory map can evict the picture later; a later warm may read
-          // the same file from disk again instead of calling the network.
-          requested.delete(pictureKey(entry.url, width));
-          landed = true;
-        }
-      }
-      if (landed) swapPaintedImages();
-    })
-    .catch(() => {
-      // A cache miss is not an error: the network URL stays on screen.
-      for (const url of wanted) requested.delete(pictureKey(url, width));
-    });
+  if (!isTauri) return;
+  const list = [...urls];
+  void offlineReady().then(() => {
+    if (!remoteImagesAllowed()) {
+      void primeCachedImages(list, width);
+      return;
+    }
+    const wanted: string[] = [];
+    const seen = new Set<string>();
+    const now = Date.now();
+    for (const url of list) {
+      if (!url || !url.startsWith("http")) continue;
+      const key = pictureKey(url, width);
+      if (cachedPictures.has(key) || requested.has(key) || seen.has(key)) continue;
+      const failed = failedAt.get(key);
+      if (failed !== undefined && now - failed < RETRY_AFTER_MS) continue;
+      seen.add(key);
+      requested.add(key);
+      wanted.push(url);
+    }
+    if (wanted.length === 0) return;
+
+    for (let start = 0; start < wanted.length; start += MAX_BATCH_URLS) {
+      const chunk = wanted.slice(start, start + MAX_BATCH_URLS);
+      void invoke<CachedImage[]>("cache_images", { urls: chunk, maxWidth: width })
+        .then((entries) => {
+          const returned = new Map<string, string>();
+          for (const entry of entries) returned.set(entry.url, entry.dataUrl || "");
+          for (const url of chunk) {
+            const key = pictureKey(url, width);
+            const data = returned.get(url) || "";
+            if (data) {
+              rememberPicture(url, width, data);
+              failedAt.delete(key);
+              // Swap after each answer: the memory map is bounded, so a large
+              // batch can evict the first picture before the last one arrives.
+              swapPaintedImages();
+            } else {
+              // A miss may be a dropped connection: keep it retryable instead
+              // of latching the URL for the rest of the session.
+              failedAt.set(key, Date.now());
+            }
+            requested.delete(key);
+          }
+        })
+        .catch(() => {
+          for (const url of chunk) {
+            const key = pictureKey(url, width);
+            requested.delete(key);
+            failedAt.set(key, Date.now());
+          }
+        });
+    }
+  });
 }
 
 /**
@@ -128,51 +313,39 @@ export async function primeCachedImages(
 ): Promise<number> {
   if (!isTauri) return 0;
   const wanted: string[] = [];
+  const seen = new Set<string>();
   for (const url of urls) {
     if (!url || !url.startsWith("http")) continue;
     const key = pictureKey(url, width);
-    if (cachedPictures.has(key) || priming.has(key)) continue;
+    if (cachedPictures.has(key) || priming.has(key) || seen.has(key)) continue;
+    seen.add(key);
     priming.add(key);
     wanted.push(url);
   }
   if (wanted.length === 0) return 0;
+
   let landed = 0;
   try {
-    const entries = await invoke<CachedImage[]>("cached_images", { urls: wanted, maxWidth: width });
-    for (const entry of entries) {
-      if (!entry.dataUrl) continue;
-      rememberPicture(entry.url, width, entry.dataUrl);
-      landed += 1;
+    for (let start = 0; start < wanted.length; start += MAX_BATCH_URLS) {
+      const chunk = wanted.slice(start, start + MAX_BATCH_URLS);
+      try {
+        const entries = await invoke<CachedImage[]>("cached_images", { urls: chunk, maxWidth: width });
+        for (const entry of entries) {
+          if (!entry.dataUrl) continue;
+          rememberPicture(entry.url, width, entry.dataUrl);
+          swapPaintedImages();
+          landed += 1;
+        }
+      } catch {
+        // A cache miss is not an error.
+      } finally {
+        for (const url of chunk) priming.delete(pictureKey(url, width));
+      }
     }
-    if (landed > 0) swapPaintedImages();
     return landed;
-  } catch {
-    return 0;
   } finally {
     for (const url of wanted) priming.delete(pictureKey(url, width));
   }
-}
-
-/**
- * Repaints every element that asked for a URL, now that some are local. The
- * hero paints its picture twice (an `<img>` over a blurred backdrop), and a
- * backdrop left on the network URL would download again on every open.
- */
-function swapPaintedImages(): void {
-  document.querySelectorAll<HTMLElement>("[data-img-url]").forEach((node) => {
-    const url = node.dataset.imgUrl;
-    if (!url) return;
-    const width = Number(node.dataset.imgWidth ?? "0") || 0;
-    const local =
-      cachedPictures.get(pictureKey(url, width)) ??
-      cachedPictures.get(pictureKey(url, 0));
-    if (!local) return;
-    if (node instanceof HTMLImageElement) {
-      if (node.src !== local) node.src = local;
-      return;
-    }
-    node.style.backgroundImage = `url("${local}")`;
-  });
 }
 
 /** How much room the picture cache takes on disk, in bytes. */
@@ -183,6 +356,7 @@ export async function clearImageCache(): Promise<number> {
   const bytes = await invoke<number>("clear_image_cache");
   cachedPictures.clear();
   requested.clear();
+  failedAt.clear();
   cachedBytes = 0;
   return bytes;
 }

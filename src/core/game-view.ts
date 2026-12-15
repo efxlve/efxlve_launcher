@@ -497,7 +497,7 @@ export function epicArt(s: EpicSummary): string {
   }
   if (s.appName.startsWith("steam::")) {
     const appId = s.appName.slice("steam::".length);
-    return mark(steamPortraitImg(appId), cachedSteamCover(appId) || "");
+    return mark(steamPortraitImg(appId), steamPortraitSource(appId));
   }
   const g = rawOf(s.appName);
   let url = g ? epicPortrait(g) : s.cover;
@@ -549,7 +549,7 @@ export function epicArtUrl(s: EpicSummary): string {
   }
   if (s.appName.startsWith("steam::")) {
     const appId = s.appName.slice("steam::".length);
-    return cachedSteamCover(appId) || "";
+    return steamPortraitSource(appId);
   }
   const g = rawOf(s.appName);
   const url = g ? epicPortrait(g) : s.cover;
@@ -557,6 +557,14 @@ export function epicArtUrl(s: EpicSummary): string {
   return url.includes("_product_card_v2_mobile_slider_639.jpg")
     ? url.replace("_product_card_v2_mobile_slider_639.jpg", "_glx_vertical_cover.jpg")
     : url;
+}
+
+/** The portrait URL a Steam card would paint: resolved, guessed, or empty when
+ * the store confirmed the game has no cover. */
+function steamPortraitSource(appId: string): string {
+  const cached = cachedSteamCover(appId);
+  if (cached === "") return "";
+  return cached || steamCdnPortrait(appId);
 }
 
 function steamPortraitImg(appId: string): string {

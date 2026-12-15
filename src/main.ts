@@ -26,6 +26,7 @@ import { S } from "./core/state";
 import { closeModal, playtimeRoot, selectiveRoot, viewEl } from "./core/dom";
 import { closeGamePage, updateChrome, updateNavHistoryUi, updateOfflineModeUi } from "./core/nav";
 import { watchConnection } from "./core/offline";
+import { handleImageConnectivityChange } from "./core/picture-cache";
 import type { View } from "./core/types";
 import { closeCollectionModal } from "./features/collections/collections-view";
 import { closeChangelogModal } from "./features/changelog/changelog-view";
@@ -166,7 +167,10 @@ window.addEventListener("efxlve-lang-changed", () => {
 });
 // Windows reports a lost/restored connection; the chip follows it so the
 // launcher never claims "Online" while the cable is out.
-watchConnection(updateOfflineModeUi);
+watchConnection(() => {
+  updateOfflineModeUi();
+  handleImageConnectivityChange();
+});
 
 // Older builds stored full-size custom art; shrink those records once the
 // shell has settled so a later save cannot hit a full storage quota.

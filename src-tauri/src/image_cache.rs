@@ -30,9 +30,21 @@ const MAX_FILE_BYTES: usize = 3 * 1024 * 1024;
 /// cannot hand the WebView hundreds of megabytes at once.
 const MAX_CALL_BYTES: u64 = 24 * 1024 * 1024;
 
-/// A boot-time library read stays smaller than a full page batch: those
-/// pictures are held in memory until the first paint, not discarded after it.
-const MAX_PRIME_BYTES: u64 = 8 * 1024 * 1024;
+/// A source picture may be larger than what is worth carrying after it has been
+/// resized to the requested rendition. Refusing a 4 MB hero before decoding it
+/// left those pictures uncached; only the stored and returned bytes stay capped.
+const MAX_DOWNLOAD_BYTES: usize = 16 * 1024 * 1024;
+
+/// A boot-time library read carries the same budget as a page batch, so the last
+/// cached covers of a full first screen are not silently dropped.
+const MAX_PRIME_BYTES: u64 = 24 * 1024 * 1024;
+
+/// Some image CDNs reject requests without a browser-like identity.
+const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 EfxlveLauncher";
+
+/// Rendition widths the frontend asks for. Used only as a fallback when the
+/// exact width is not on disk but another rendition of the same URL is.
+const VARIANT_WIDTHS: [u32; 4] = [1600, 640, 480, 240];
 
 /// The directory cap, trimmed by age after a download batch.
 const MAX_DIR_BYTES: u64 = 512 * 1024 * 1024;
@@ -71,14 +83,45 @@ fn cache_key(url: &str) -> String {
 fn extension_for(content_type: &str) -> Option<&'static str> {
     let value = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     match value.as_str() {
-        "image/jpeg" | "image/jpg" => Some("jpg"),
-        "image/png" => Some("png"),
+        "image/jpeg" | "image/jpg" | "image/pjpeg" => Some("jpg"),
+        "image/png" | "image/x-png" => Some("png"),
         "image/webp" => Some("webp"),
         "image/avif" => Some("avif"),
         "image/gif" => Some("gif"),
-        "image/bmp" => Some("bmp"),
+        "image/bmp" | "image/x-ms-bmp" => Some("bmp"),
         _ => None,
     }
+}
+
+/// The extension implied by the bytes themselves. CDNs sometimes answer with
+/// `application/octet-stream` or a wrong image media type; sniffing keeps a
+/// valid picture cacheable instead of depending on the server's header.
+fn image_extension(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" && (&bytes[8..12] == b"avif" || &bytes[8..12] == b"avis") {
+        return Some("avif");
+    }
+    match image::guess_format(bytes).ok()? {
+        image::ImageFormat::Jpeg => Some("jpg"),
+        image::ImageFormat::Png => Some("png"),
+        image::ImageFormat::WebP => Some("webp"),
+        image::ImageFormat::Gif => Some("gif"),
+        image::ImageFormat::Bmp => Some("bmp"),
+        _ => None,
+    }
+}
+
+fn http_client() -> Option<reqwest::Client> {
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert(
+        reqwest::header::ACCEPT,
+        reqwest::header::HeaderValue::from_static("image/avif,image/webp,image/apng,image/*,*/*;q=0.8"),
+    );
+    reqwest::Client::builder()
+        .timeout(REQUEST_TIMEOUT)
+        .user_agent(USER_AGENT)
+        .default_headers(headers)
+        .build()
+        .ok()
 }
 
 /// The media type for a cached file, by the extension it landed with.
@@ -122,12 +165,24 @@ fn resize_image(bytes: &[u8], max_width: u32) -> Option<Vec<u8>> {
         return None;
     }
     let source = image::load_from_memory_with_format(bytes, format).ok()?;
-    if source.width() <= max_width {
+    // An image already at or below the target width stays in its original
+    // format unless its bytes are too large to carry over IPC.
+    if source.width() <= max_width && bytes.len() <= MAX_FILE_BYTES {
         return None;
     }
-    let height = ((source.height() as u64 * max_width as u64) / source.width().max(1) as u64)
-        .max(1) as u32;
-    let resized = source.resize_exact(max_width, height, image::imageops::FilterType::Triangle);
+    let source_width = source.width().max(1);
+    let source_height = source.height();
+    let (width, height) = if source_width > max_width {
+        let scaled = ((source_height as u64 * max_width as u64) / source_width as u64).max(1) as u32;
+        (max_width, scaled)
+    } else {
+        (source_width, source_height)
+    };
+    let resized = if width != source_width || height != source_height {
+        source.resize_exact(width, height, image::imageops::FilterType::Triangle)
+    } else {
+        source
+    };
     let mut output = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut output, 82)
         .encode_image(&resized.to_rgb8())
@@ -137,6 +192,42 @@ fn resize_image(bytes: &[u8], max_width: u32) -> Option<Vec<u8>> {
 
 fn variant_path(dir: &Path, key: &str, max_width: u32) -> PathBuf {
     dir.join(format!("{key}_w{max_width}.jpg"))
+}
+
+/// The largest cached rendition of this URL from the standard widths, with the
+/// width that names the file. Used as a local fallback when the exact requested
+/// width has not been written yet.
+fn variant_with_width(dir: &Path, key: &str) -> Option<(PathBuf, u32)> {
+    for width in VARIANT_WIDTHS {
+        let candidate = variant_path(dir, key, width);
+        if candidate.is_file() {
+            return Some((candidate, width));
+        }
+    }
+    None
+}
+
+fn any_variant(dir: &Path, key: &str) -> Option<PathBuf> {
+    variant_with_width(dir, key).map(|(path, _)| path)
+}
+
+async fn resize_cached_source(
+    dir: &Path,
+    key: &str,
+    source: PathBuf,
+    max_width: u32,
+) -> Option<PathBuf> {
+    if max_width == 0 {
+        return Some(source);
+    }
+    let bytes = tokio::fs::read(&source).await.ok()?;
+    if let Some(resized) = resize_image(&bytes, max_width) {
+        let target = variant_path(dir, key, max_width);
+        if write_atomic(dir, &target, &resized).await.is_ok() {
+            return Some(target);
+        }
+    }
+    Some(source)
 }
 
 async fn write_atomic(dir: &Path, target: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -168,11 +259,13 @@ fn read_cached(dir: &Path, url: &str, max_width: u32) -> Option<PathBuf> {
             return Some(variant);
         }
     }
-    existing_file(dir, &key)
+    existing_file(dir, &key).or_else(|| any_variant(dir, &key))
 }
 
-/// Returns a picture already on disk. `None` means the URL has no cached copy,
-/// not that it cannot be fetched: callers use this to paint before the network.
+/// Returns a picture already on disk that can satisfy this width. A smaller
+/// rendition is not accepted here (an online caller should still try for the
+/// sharper one); `cache_one` keeps it as the fallback when the download fails.
+/// `None` means the URL has no usable copy on disk.
 async fn cached_one(dir: &Path, url: &str, max_width: u32) -> Option<PathBuf> {
     let key = cache_key(url);
     if max_width > 0 {
@@ -181,19 +274,15 @@ async fn cached_one(dir: &Path, url: &str, max_width: u32) -> Option<PathBuf> {
             return Some(variant);
         }
     }
-    // An original already on disk is resized locally; no second download.
-    let original = existing_file(dir, &key)?;
-    if max_width == 0 {
-        return Some(original);
+    if let Some(original) = existing_file(dir, &key) {
+        return resize_cached_source(dir, &key, original, max_width).await;
     }
-    let bytes = tokio::fs::read(&original).await.ok()?;
-    if let Some(resized) = resize_image(&bytes, max_width) {
-        let target = variant_path(dir, &key, max_width);
-        if write_atomic(dir, &target, &resized).await.is_ok() {
-            return Some(target);
+    if let Some((variant, width)) = variant_with_width(dir, &key) {
+        if max_width == 0 || width >= max_width {
+            return resize_cached_source(dir, &key, variant, max_width).await;
         }
     }
-    Some(original)
+    None
 }
 
 /// Downloads one URL into the cache. `None` means "keep using the network URL".
@@ -208,34 +297,50 @@ async fn cache_one(
         return Some(hit);
     }
     let key = cache_key(url);
-    let response = client.get(url).send().await.ok()?;
+    // A smaller rendition is still better than a blank tile when the sharper
+    // download fails; online, the download is still attempted first.
+    let fallback = variant_with_width(dir, &key).map(|(path, _)| path);
+    let response = match client.get(url).send().await {
+        Ok(response) => response,
+        Err(_) => return fallback,
+    };
     if !response.status().is_success() {
-        return None;
+        return fallback;
     }
     let content_type = response
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .unwrap_or("");
-    let extension = extension_for(content_type)?;
+        .unwrap_or("")
+        .to_string();
     // Refuse an oversized body before it is pulled into RAM; the length is not
     // always advertised, so the post-read check below stays.
     if response
         .content_length()
-        .map(|length| length > MAX_FILE_BYTES as u64)
+        .map(|length| length > MAX_DOWNLOAD_BYTES as u64)
         .unwrap_or(false)
     {
-        return None;
+        return fallback;
     }
-    let bytes = response.bytes().await.ok()?;
-    if bytes.is_empty() || bytes.len() > MAX_FILE_BYTES {
-        return None;
+    let Ok(bytes) = response.bytes().await else {
+        return fallback;
+    };
+    if bytes.is_empty() || bytes.len() > MAX_DOWNLOAD_BYTES {
+        return fallback;
     }
+    let Some(extension) = image_extension(&bytes).or_else(|| extension_for(&content_type)) else {
+        return fallback;
+    };
     let resized = if max_width > 0 {
         resize_image(&bytes, max_width)
     } else {
         None
     };
+    if resized.is_none() && bytes.len() > MAX_FILE_BYTES {
+        // No resized rendition was produced (already at the target width and
+        // too heavy, or an undecodable format): do not store what IPC refuses.
+        return fallback;
+    }
     let target = if resized.is_some() {
         variant_path(dir, &key, max_width)
     } else {
@@ -243,7 +348,7 @@ async fn cache_one(
     };
     let payload: &[u8] = resized.as_deref().unwrap_or(bytes.as_ref());
     if write_atomic(dir, &target, payload).await.is_err() {
-        return None;
+        return fallback;
     }
     Some(target)
 }
@@ -257,10 +362,7 @@ pub(crate) async fn cache_image(app: &AppHandle, url: &str) -> Option<PathBuf> {
     }
     let dir = image_dir(app)?;
     tokio::fs::create_dir_all(&dir).await.ok()?;
-    let client = reqwest::Client::builder()
-        .timeout(REQUEST_TIMEOUT)
-        .build()
-        .ok()?;
+    let client = http_client()?;
     cache_one(&client, &dir, url, 0).await
 }
 
@@ -343,9 +445,9 @@ pub async fn cache_images(
         return answer;
     }
 
-    let client = match reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build() {
-        Ok(client) => client,
-        Err(_) => return answer,
+    let client = match http_client() {
+        Some(client) => client,
+        None => return answer,
     };
 
     let mut downloaded = false;
@@ -480,6 +582,19 @@ mod tests {
         assert_eq!(extension_for(""), None);
     }
 
+    #[test]
+    fn bytes_identify_a_picture_when_the_content_type_does_not() {
+        let png = [
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52,
+        ];
+        assert_eq!(image_extension(&png), Some("png"));
+        assert_eq!(image_extension(b"<html>not an image</html>"), None);
+        // AVIF shares the ISO-BMFF ftyp box; the brand differs from MP4.
+        let avif = [0, 0, 0, 0x20, b'f', b't', b'y', b'p', b'a', b'v', b'i', b'f'];
+        assert_eq!(image_extension(&avif), Some("avif"));
+    }
+
     /// The page paints from these strings, so the media type has to travel with
     /// them: the WebView cannot guess it from a file name it never sees.
     #[test]
@@ -525,6 +640,18 @@ mod tests {
         assert_eq!(read_cached(&dir, url, 480), Some(path.clone()));
         assert_eq!(cached_one(&dir, url, 0).await, Some(path));
         assert!(read_cached(&dir, "https://example.com/missing.jpg", 480).is_none());
+
+        // Another width on disk is still usable when the exact rendition is
+        // absent (the same URL painted as a cover and later as a hero).
+        let other = "https://example.com/shared.jpg";
+        let variant = dir.join(format!("{}_w480.jpg", cache_key(other)));
+        std::fs::write(&variant, b"cover").expect("write");
+        // Disk-only reads and the exact width use the variant; a larger width
+        // leaves room for the online download to try for the sharper version.
+        assert_eq!(read_cached(&dir, other, 1600), Some(variant.clone()));
+        assert_eq!(any_variant(&dir, &cache_key(other)), Some(variant.clone()));
+        assert_eq!(cached_one(&dir, other, 480).await, Some(variant));
+        assert!(cached_one(&dir, other, 1600).await.is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -65,6 +65,7 @@ import {
   isTauri,
 } from "../../core/constants";
 import { isOffline } from "../../core/offline";
+import { handleImageConnectivityChange } from "../../core/picture-cache";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { applyWinbarAppIcon } from "../../core/app-icon";
 import { viewEl } from "../../core/dom";
@@ -1670,6 +1671,9 @@ document.addEventListener("click", (e) => {
     // Turning the gate off makes the proxy row probe again; turning it on
     // clears the stale "unreachable" answer without touching the network.
     refreshIgdbProxyProbe();
+    // Existing cards and hero art follow the switch immediately: remote-only
+    // pictures go blank offline and restart their cache pass online.
+    handleImageConnectivityChange();
     toast(i18nT(S.offlineMode ? "net.offlineOn" : "net.offlineOff"), "ok");
     render();
   } else if (act === "coming-soon") {

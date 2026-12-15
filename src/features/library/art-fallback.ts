@@ -8,6 +8,7 @@
  */
 
 import { icon } from "../../core/icons";
+import { cachedImage, IMAGE_COVER_WIDTH, warmImages } from "../../core/picture-cache";
 import {
   cachedSteamCover,
   cachedSteamHero,
@@ -30,23 +31,37 @@ function showPlaceholder(img: HTMLImageElement): void {
   // the library covers switch to the plain `.pcover` tile.
   ph.className = img.className ? `${img.className} pcover` : "pcover";
   ph.innerHTML = icon("gamepad-2", 32);
+  // Keep the artwork source so a later connectivity change can restore the
+  // picture instead of leaving a permanent placeholder.
+  for (const attr of [...img.attributes]) {
+    if (attr.name.startsWith("data-")) ph.setAttribute(attr.name, attr.value);
+  }
   img.replaceWith(ph);
+}
+
+function paintResolvedImage(img: HTMLImageElement, url: string): void {
+  img.dataset.imgUrl = url;
+  img.dataset.imgWidth = String(IMAGE_COVER_WIDTH);
+  const source = cachedImage(url, IMAGE_COVER_WIDTH);
+  if (img.getAttribute("src") !== source) img.src = source;
+  if (source === url) warmImages([url], IMAGE_COVER_WIDTH);
 }
 
 function applyResolved(appId: string, url: string): void {
   const imgs = document.querySelectorAll<HTMLImageElement>(`img[data-steam-app="${appId}"]`);
   if (!url) {
+    const header = steamHeaderPortrait(appId);
     imgs.forEach((img) => {
       img.dataset.artStep = "header";
       img.removeAttribute("data-art-pending");
-      img.src = steamHeaderPortrait(appId);
+      paintResolvedImage(img, header);
     });
     return;
   }
   imgs.forEach((img) => {
     img.dataset.artStep = "resolved";
     img.removeAttribute("data-art-pending");
-    if (img.getAttribute("src") !== url) img.src = url;
+    paintResolvedImage(img, url);
   });
 }
 
@@ -110,7 +125,7 @@ function onArtError(ev: Event): void {
   const fallback = img.dataset.artFallback;
   if (fallback) {
     delete img.dataset.artFallback;
-    img.src = fallback;
+    paintResolvedImage(img, fallback);
     return;
   }
 
@@ -125,7 +140,8 @@ function onArtError(ev: Event): void {
   const step = img.dataset.artStep || "0";
   if (step === "0" && img.src.includes("library_600x900_2x.jpg")) {
     img.dataset.artStep = "1x";
-    img.src = img.src.replace("library_600x900_2x.jpg", "library_600x900.jpg");
+    const next = img.src.replace("library_600x900_2x.jpg", "library_600x900.jpg");
+    paintResolvedImage(img, next);
     return;
   }
   if (step === "header") {
@@ -146,16 +162,16 @@ function onArtError(ev: Event): void {
     const hero = cachedSteamHero(appId);
     if (hero) {
       img.dataset.artStep = "hero";
-      img.src = hero;
+      paintResolvedImage(img, hero);
       return;
     }
     img.dataset.artStep = "header";
-    img.src = steamHeaderPortrait(appId);
+    paintResolvedImage(img, steamHeaderPortrait(appId));
     return;
   }
   if (step === "hero") {
     img.dataset.artStep = "header";
-    img.src = steamHeaderPortrait(appId);
+    paintResolvedImage(img, steamHeaderPortrait(appId));
     return;
   }
 

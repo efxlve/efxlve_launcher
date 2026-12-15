@@ -293,10 +293,11 @@ export function renderGroupedLibraryItems(
   maxCards: number,
   renderCard: (item: EpicSummary) => string,
   wrapContainer: (innerHtml: string) => string,
-): { html: string; hasMore: boolean; mountedCount: number } {
+): { html: string; hasMore: boolean; mountedCount: number; mountedItems: EpicSummary[] } {
   let remaining = Math.max(1, maxCards);
   let mountedCount = 0;
   let hasMore = false;
+  const mountedItems: EpicSummary[] = [];
 
   const sectionsHtml = groups
     .map((group) => {
@@ -307,6 +308,7 @@ export function renderGroupedLibraryItems(
           const slice = group.items.slice(0, remaining);
           remaining -= slice.length;
           mountedCount += slice.length;
+          mountedItems.push(...slice);
           if (slice.length < group.items.length) hasMore = true;
           bodyHtml = `<div class="lib-group-body">${wrapContainer(slice.map(renderCard).join(""))}</div>`;
         } else {
@@ -329,5 +331,6 @@ export function renderGroupedLibraryItems(
     html: `<div class="lib-groups" id="lib-groups">${sectionsHtml}</div>`,
     hasMore,
     mountedCount,
+    mountedItems,
   };
 }

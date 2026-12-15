@@ -156,7 +156,7 @@ import { perfMark } from "../../core/perf";
 import { initOfflineMode } from "../../core/offline";
 import { pushClipSettings } from "../screenshots/ss-settings";
 import { notifyBackgrounded } from "../../core/system-notify";
-import { prefetchRecentPicturesWhenIdle } from "../../core/picture-cache";
+import { handleImageConnectivityChange, prefetchRecentPicturesWhenIdle } from "../../core/picture-cache";
 import { ensureGameRatingsLoaded } from "../../core/game-ratings";
 import { syncHltbLengths } from "../library/hltb-lengths";
 import { initHoverPrefetch, prefetchGamePagesWhenIdle, prefetchVisibleAchievements } from "../drawer/game-prefetch";
@@ -365,7 +365,12 @@ export async function initApp(hooks: {
   // Offline mode gates every network call the boot makes; the flag is read in
   // parallel with the paint above (anything network-bound awaits `offlineReady`),
   // so the disk-cached library still paints without waiting for it.
-  void initOfflineMode(epicGetOfflineMode).then(() => updateOfflineModeUi());
+  void initOfflineMode(epicGetOfflineMode).then(() => {
+    updateOfflineModeUi();
+    // A stored offline start may have painted a shell card with its store URL
+    // before the flag arrived; replace those with disk hits or blanks.
+    if (S.offlineMode) handleImageConnectivityChange();
+  });
   // The clip recorder lives in Rust and reads its settings from there.
   pushClipSettings();
   // Re-arm the XInput bridge when the user left it on last session.

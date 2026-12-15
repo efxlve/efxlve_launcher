@@ -495,7 +495,8 @@ async function fillCompanionPlaytime(): Promise<void> {
 let coverFillBusy = false;
 
 async function fillCompanionCovers(): Promise<void> {
-  if (coverFillBusy) return;
+  if (coverFillBusy || S.offlineMode) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   coverFillBusy = true;
   try {
     await resolveMissingCovers();

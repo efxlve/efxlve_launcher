@@ -35,4 +35,63 @@ describe("library cover cache", () => {
     expect(art).toContain(DATA);
     expect(art).toContain(`data-img-url="${COVER}"`);
   });
+
+  it("keeps network URLs out of offline paintings and reads the disk cache", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(invoke).mockResolvedValue([{ url: COVER, dataUrl: DATA }]);
+    const { cachedImage, warmImages } = await import("./picture-cache");
+    const { S } = await import("./state");
+    S.offlineMode = true;
+
+    expect(cachedImage(COVER, 480)).not.toBe(COVER);
+    warmImages([COVER], 480);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith("cached_images", { urls: [COVER], maxWidth: 480 });
+    expect(vi.mocked(invoke)).not.toHaveBeenCalledWith("cache_images", expect.anything());
+    expect(cachedImage(COVER, 480)).toBe(DATA);
+    S.offlineMode = false;
+  });
+
+  it("repaints network pictures blank offline and restores them online", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(invoke).mockResolvedValue([]);
+    const { handleImageConnectivityChange } = await import("./picture-cache");
+    const { S } = await import("./state");
+    const img = document.createElement("img");
+    img.dataset.imgUrl = COVER;
+    img.dataset.imgWidth = "480";
+    img.src = COVER;
+    document.body.appendChild(img);
+
+    S.offlineMode = true;
+    handleImageConnectivityChange();
+    expect(img.getAttribute("src")).not.toBe(COVER);
+
+    S.offlineMode = false;
+    handleImageConnectivityChange();
+    expect(img.getAttribute("src")).toBe(COVER);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    img.remove();
+  });
+
+  it("does not latch a failed cover fetch for the whole session", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(invoke).mockResolvedValueOnce([{ url: COVER, dataUrl: "" }]);
+    vi.mocked(invoke).mockResolvedValueOnce([{ url: COVER, dataUrl: DATA }]);
+    const { handleImageConnectivityChange, warmImages } = await import("./picture-cache");
+    const { S } = await import("./state");
+    S.offlineMode = false;
+
+    warmImages([COVER], 480);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(vi.mocked(invoke)).toHaveBeenCalledTimes(1);
+
+    // A connectivity change clears the failure cooldown; the retry succeeds.
+    handleImageConnectivityChange();
+    warmImages([COVER], 480);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const cacheCalls = vi.mocked(invoke).mock.calls.filter(([command]) => command === "cache_images");
+    expect(cacheCalls.length).toBeGreaterThanOrEqual(2);
+  });
 });
