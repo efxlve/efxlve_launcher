@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "Der Start geht weiter an Steam, damit Steamworks-DRM, Overlay, Erfolge und Cloud-Speicher funktionieren. Kein DRM wird umgangen.",
   "steamDirect.downloadsTitle": "Steam direkt",
   "steamDirect.phaseRepair": "Reparieren",
+  "steamDirect.phaseVerify": "Wird überprüft",
   "steamDirect.phaseFinalizing": "Abschließen",
   "steamDirect.updated": "Aktualisiert",
   "steamDirect.repaired": "Repariert",

@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "การเปิดเกมยังส่งต่อให้ Steam เพื่อให้ DRM ของ Steamworks โอเวอร์เลย์ ความสำเร็จ และเซฟคลาวด์ทำงาน ไม่มีการข้าม DRM",
   "steamDirect.downloadsTitle": "Steam โดยตรง",
   "steamDirect.phaseRepair": "กำลังซ่อม",
+  "steamDirect.phaseVerify": "กำลังตรวจสอบ",
   "steamDirect.phaseFinalizing": "กำลังสรุป",
   "steamDirect.updated": "อัปเดตแล้ว",
   "steamDirect.repaired": "ซ่อมแล้ว",

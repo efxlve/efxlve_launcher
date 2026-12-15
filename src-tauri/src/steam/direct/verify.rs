@@ -52,6 +52,7 @@ struct VerifySink {
     app: Option<tauri::AppHandle>,
     app_id: String,
     name: String,
+    phase: &'static str,
     cancel: Option<Arc<CancelToken>>,
     total_bytes: u64,
     total_files: u64,
@@ -65,6 +66,7 @@ impl VerifySink {
         app: Option<&tauri::AppHandle>,
         app_id: &str,
         name: &str,
+        phase: &'static str,
         cancel: Option<Arc<CancelToken>>,
         manifests: &[&DepotManifest],
     ) -> Self {
@@ -84,6 +86,7 @@ impl VerifySink {
             app: app.cloned(),
             app_id: app_id.to_string(),
             name: name.to_string(),
+            phase,
             cancel,
             total_bytes,
             total_files,
@@ -118,7 +121,7 @@ impl VerifySink {
                 self.app.as_ref(),
                 &self.app_id,
                 &self.name,
-                "repair",
+                self.phase,
                 self.done_bytes.min(self.total_bytes),
                 self.total_bytes.max(1),
                 0,
@@ -386,8 +389,9 @@ pub(crate) async fn verify_app(
     } else {
         acf.name.clone()
     };
+    let job_registered = cancel.is_some();
     let resolved = Arc::new(
-        resolve_depots(app, &steam, app_id, &acf, record.as_ref(), repair).await?,
+        resolve_depots(app, &steam, app_id, &acf, record.as_ref(), job_registered).await?,
     );
     let manifests_for_sink: Vec<&DepotManifest> =
         resolved.iter().map(|depot| &depot.manifest).collect();
@@ -395,6 +399,7 @@ pub(crate) async fn verify_app(
         app,
         &app_id_text,
         &name,
+        if repair { "repair" } else { "verify" },
         cancel.clone(),
         &manifests_for_sink,
     );

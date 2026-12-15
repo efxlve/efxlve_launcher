@@ -540,14 +540,12 @@ pub async fn steam_direct_verify(
         if auth::auth_status(&app).state != "signed_in" {
             return Err("@t:steam.err.notSignedIn".to_string());
         }
-        let (guard, cancel) = register_job(id)?;
-        let result = verify::verify_app(Some(&app), id, true, Some(cancel)).await;
-        drop(guard);
-        result
-    } else {
-        ensure_idle()?;
-        verify::verify_app(Some(&app), id, false, None).await
     }
+    ensure_idle()?;
+    let (guard, cancel) = register_job(id)?;
+    let result = verify::verify_app(Some(&app), id, repair, Some(cancel)).await;
+    drop(guard);
+    result
 }
 
 #[tauri::command]

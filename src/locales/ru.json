@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "Запуск по-прежнему передаётся Steam, чтобы работали Steamworks DRM, оверлей, достижения и облачные сохранения. DRM не обходится.",
   "steamDirect.downloadsTitle": "Steam напрямую",
   "steamDirect.phaseRepair": "Восстановление",
+  "steamDirect.phaseVerify": "Проверка",
   "steamDirect.phaseFinalizing": "Завершение",
   "steamDirect.updated": "Обновлено",
   "steamDirect.repaired": "Восстановлено",

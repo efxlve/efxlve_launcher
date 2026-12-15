@@ -805,6 +805,7 @@ export async function initApp(hooks: {
       const row = findSteamDirectRow(summary.appId);
       S.steamDirectInstalling.delete(summary.appId);
       S.steamDirectVerifying.delete(summary.appId);
+      S.steamDirectNeedsRepair.delete(summary.appId);
       S.steamDirectPauseRequested.delete(summary.appId);
       delete S.steamDirectProgress[summary.appId];
       delete S.steamDirectApps[summary.appId];

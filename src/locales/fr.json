@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "Le lancement passe toujours par Steam pour conserver DRM Steamworks, overlay, succès et sauvegardes cloud. Aucun DRM n'est contourné.",
   "steamDirect.downloadsTitle": "Steam direct",
   "steamDirect.phaseRepair": "Réparation",
+  "steamDirect.phaseVerify": "Vérification",
   "steamDirect.phaseFinalizing": "Finalisation",
   "steamDirect.updated": "Mis à jour",
   "steamDirect.repaired": "Réparé",

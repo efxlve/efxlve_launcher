@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "लॉन्च अब भी Steam को सौंपा जाता है ताकि Steamworks DRM, ओवरले, उपलब्धियाँ और क्लाउड सेव काम करें। कोई DRM बायपास नहीं होता।",
   "steamDirect.downloadsTitle": "Steam सीधा",
   "steamDirect.phaseRepair": "मरम्मत",
+  "steamDirect.phaseVerify": "सत्यापन हो रहा है",
   "steamDirect.phaseFinalizing": "अंतिम रूप",
   "steamDirect.updated": "अपडेट हुआ",
   "steamDirect.repaired": "मरम्मत हुई",

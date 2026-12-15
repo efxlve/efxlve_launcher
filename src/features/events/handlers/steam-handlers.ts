@@ -473,6 +473,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           if (verifyStatus) verifyStatus.textContent = text;
           toast(text, failed ? "err" : "ok");
           if (failed) {
+            S.steamDirectNeedsRepair.add(id);
             const actions = verifyRow?.querySelector(".row-actions");
             if (actions && !actions.querySelector("[data-act='steam-direct-repair']")) {
               actions.insertAdjacentHTML(
@@ -481,6 +482,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
               );
             }
           } else {
+            S.steamDirectNeedsRepair.delete(id);
             verifyRow?.querySelector("[data-act='steam-direct-repair']")?.remove();
           }
         })
@@ -491,7 +493,20 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         })
         .finally(() => {
           S.steamDirectVerifying.delete(id);
+          S.steamDirectInstalling.delete(id);
+          S.steamDirectPauseRequested.delete(id);
+          delete S.steamDirectProgress[id];
+          delete S.steamDirectApps[id];
+          delete S.steamDirectJobMeta[id];
+          const verifiedApp = `steam::${id}`;
+          const verifiedRow = summaryOf(verifiedApp);
+          if (verifiedRow) verifiedRow.downloading = false;
+          const mappedRow = S.allGamesMap.get(verifiedApp);
+          if (mappedRow) mappedRow.downloading = false;
+          if (S.view === "library") patchLibraryCardDom(verifiedApp);
           if (verifyButton?.isConnected) verifyButton.disabled = false;
+          updateBadge("full");
+          scheduleRender();
         });
       return true;
     }
@@ -500,6 +515,8 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       if (!id || S.steamDirectVerifying.has(id)) return true;
       S.steamDirectVerifying.add(id);
       const repairRow = target.closest(".row");
+      const repairButton = target instanceof HTMLButtonElement ? target : null;
+      if (repairButton) repairButton.disabled = true;
       const appName = `steam::${id}`;
       const title = summaryOf(appName)?.title || id;
       S.steamDirectInstalling.add(id);
@@ -525,6 +542,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           toast(text, "ok");
           const status = repairRow?.querySelector<HTMLElement>("[data-steam-direct-status]");
           if (status) status.textContent = text;
+          if (report.repaired > 0) S.steamDirectNeedsRepair.delete(id);
           void refreshSteamInstalled().then(() => loadSteamLibrary(false));
         })
         .catch((e: unknown) => toast(localizeMessage(String(e)), "err"))
@@ -532,6 +550,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           S.steamDirectVerifying.delete(id);
           S.steamDirectInstalling.delete(id);
           S.steamDirectPauseRequested.delete(id);
+          if (repairButton?.isConnected) repairButton.disabled = false;
           delete S.steamDirectApps[id];
           delete S.steamDirectProgress[id];
           // A repair emits progress but not a done event; clear the library
@@ -563,6 +582,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         if (button) button.disabled = true;
         void steamDirectUninstall(id, true)
           .then(() => {
+            S.steamDirectNeedsRepair.delete(id);
             clearSteamDirectUpdate(id);
             toast(i18nT("dl.uninstalled", { a1: title }), "ok");
             closeManagePopup();

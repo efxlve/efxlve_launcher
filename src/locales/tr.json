@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "Başlatma yine Steam'e devredilir; Steamworks DRM, overlay, başarımlar ve bulut kayıtları çalışmaya devam eder. DRM atlatılmaz.",
   "steamDirect.downloadsTitle": "Steam doğrudan",
   "steamDirect.phaseRepair": "Onarılıyor",
+  "steamDirect.phaseVerify": "Doğrulanıyor",
   "steamDirect.phaseFinalizing": "Tamamlanıyor",
   "steamDirect.updated": "Güncellendi",
   "steamDirect.repaired": "Onarıldı",

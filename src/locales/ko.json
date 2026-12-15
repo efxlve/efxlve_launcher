@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "실행은 계속 Steam에 넘겨 Steamworks DRM, 오버레이, 도전 과제, 클라우드 저장을 유지합니다. DRM은 우회하지 않습니다.",
   "steamDirect.downloadsTitle": "Steam 직접",
   "steamDirect.phaseRepair": "복구 중",
+  "steamDirect.phaseVerify": "확인 중",
   "steamDirect.phaseFinalizing": "마무리 중",
   "steamDirect.updated": "업데이트됨",
   "steamDirect.repaired": "복구됨",

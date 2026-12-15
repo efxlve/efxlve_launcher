@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "起動は引き続き Steam に渡されるため、Steamworks DRM、オーバーレイ、実績、クラウドセーブが動作します。DRM は回避しません。",
   "steamDirect.downloadsTitle": "Steam 直接",
   "steamDirect.phaseRepair": "修復中",
+  "steamDirect.phaseVerify": "検証中",
   "steamDirect.phaseFinalizing": "完了処理中",
   "steamDirect.updated": "更新済み",
   "steamDirect.repaired": "修復済み",

@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "ما زال التشغيل يُسلَّم إلى Steam للحفاظ على DRM الخاص بـ Steamworks والتراكب والإنجازات والحفظ السحابي. لا يتم تجاوز أي DRM.",
   "steamDirect.downloadsTitle": "Steam مباشر",
   "steamDirect.phaseRepair": "إصلاح",
+  "steamDirect.phaseVerify": "جارٍ التحقق",
   "steamDirect.phaseFinalizing": "إنهاء",
   "steamDirect.updated": "تم التحديث",
   "steamDirect.repaired": "تم الإصلاح",

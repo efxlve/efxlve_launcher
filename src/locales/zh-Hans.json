@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "启动仍交给 Steam，以保留 Steamworks DRM、叠加界面、成就和云存档。不会绕过 DRM。",
   "steamDirect.downloadsTitle": "Steam 直接",
   "steamDirect.phaseRepair": "修复中",
+  "steamDirect.phaseVerify": "正在验证",
   "steamDirect.phaseFinalizing": "收尾中",
   "steamDirect.updated": "已更新",
   "steamDirect.repaired": "已修复",

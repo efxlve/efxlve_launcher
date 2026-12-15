@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "Launching still hands off to Steam so Steamworks DRM, overlay, achievements and cloud saves keep working. No DRM is bypassed.",
   "steamDirect.downloadsTitle": "Steam direct",
   "steamDirect.phaseRepair": "Repairing",
+  "steamDirect.phaseVerify": "Verifying",
   "steamDirect.phaseFinalizing": "Finalizing",
   "steamDirect.updated": "Updated",
   "steamDirect.repaired": "Repaired",

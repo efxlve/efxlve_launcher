@@ -111,9 +111,11 @@ export function steamDirectRowMeta(job: SteamDirectProgress): string {
   const total = job.totalBytes > 0 ? fmtBytes(job.totalBytes) : t("common.calculating");
   const phase = job.phase === "repair"
     ? t("steamDirect.phaseRepair")
-    : job.phase === "finalizing"
-      ? t("steamDirect.phaseFinalizing")
-      : "";
+    : job.phase === "verify"
+      ? t("steamDirect.phaseVerify")
+      : job.phase === "finalizing"
+        ? t("steamDirect.phaseFinalizing")
+        : "";
   return [
     phase,
     pct,
@@ -614,9 +616,11 @@ export function genericActiveJob(): GenericHeroJob | null {
       art,
       status: direct.phase === "repair"
         ? t("steamDirect.phaseRepair")
-        : direct.phase === "finalizing"
-          ? t("steamDirect.phaseFinalizing")
-          : t("dl.statusActive"),
+        : direct.phase === "verify"
+          ? t("steamDirect.phaseVerify")
+          : direct.phase === "finalizing"
+            ? t("steamDirect.phaseFinalizing")
+            : t("dl.statusActive"),
       pct,
       speedBytes: direct.bytesPerSec,
       diskBytes: 0,

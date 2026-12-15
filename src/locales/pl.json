@@ -5103,6 +5103,7 @@
   "steamDirect.steamClientNote": "Uruchamianie nadal przechodzi przez Steam, aby działały DRM Steamworks, overlay, osiągnięcia i chmura. DRM nie jest omijany.",
   "steamDirect.downloadsTitle": "Steam bezpośrednio",
   "steamDirect.phaseRepair": "Naprawianie",
+  "steamDirect.phaseVerify": "Sprawdzanie",
   "steamDirect.phaseFinalizing": "Finalizowanie",
   "steamDirect.updated": "Zaktualizowano",
   "steamDirect.repaired": "Naprawiono",
