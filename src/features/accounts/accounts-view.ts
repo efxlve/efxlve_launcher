@@ -176,8 +176,7 @@ function capsForStore(store: string): Cap[] {
   const base = CAPS[store] || [];
   if (
     (store === "ubisoft" && !S.ubiDirectEnabled) ||
-    (store === "ea" && !S.eaDirectEnabled) ||
-    (store === "steam" && !S.steamDirectEnabled)
+    (store === "ea" && !S.eaDirectEnabled)
   ) {
     return base.map((cap) =>
       cap.key === "install" || cap.key === "uninstall" ? { ...cap, state: "via" } : cap,
