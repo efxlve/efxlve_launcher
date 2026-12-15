@@ -156,11 +156,8 @@ pub fn encrypt_password(
 
 /// Mints a web access token the official way: `finalizelogin` → `settoken`
 /// sets a `steamLoginSecure` cookie whose value carries `<steamid>||<token>`.
-///
-/// Valve's 2025-04-30 change made `GenerateAccessTokenForApp` reject
-/// WebBrowser refresh tokens (`AccessDenied`), so this is the working path for
-/// a web sign-in; `GenerateAccessTokenForApp` stays as a fallback for tokens
-/// that still accept it.
+/// This is the primary path for the account's refresh token;
+/// `GenerateAccessTokenForApp` stays as a fallback for tokens that accept it.
 pub async fn finalize_web_login(
     client: &reqwest::Client,
     refresh_token: &str,
@@ -551,10 +548,15 @@ pub async fn steam_login_status(app: tauri::AppHandle) -> Result<SteamLoginStatu
                 // A one-off session must not resurrect an older sealed token.
                 deactivate_vault(&app);
             }
+            // A new account session owns the direct-download path too, so an
+            // older account's running transfer must not keep using its CM login.
+            crate::steam::cancel_all_jobs();
             let status = SteamLoginStatus::signed_in(&session);
             let mut state = lock();
             state.pending = None;
             state.session = Some(session);
+            drop(state);
+            clear_legacy_direct_vault(&app);
             Ok(status)
         }
         PollOutcome::Waiting { new_client_id } => {
@@ -584,7 +586,9 @@ pub fn steam_logout(app: tauri::AppHandle) {
     }
     state.disk_checked = true;
     drop(state);
+    crate::steam::cancel_all_jobs();
     deactivate_vault(&app);
+    clear_legacy_direct_vault(&app);
 }
 
 /// Saved Steam accounts (sealed refresh tokens; passwords are never stored).
@@ -619,6 +623,9 @@ pub fn steam_switch_account(
     state.pending = None;
     state.session = Some(session);
     state.disk_checked = true;
+    drop(state);
+    crate::steam::cancel_all_jobs();
+    clear_legacy_direct_vault(&app);
     Ok(status)
 }
 
@@ -644,6 +651,9 @@ pub fn steam_remove_saved_account(app: tauri::AppHandle, steam_id: String) {
         if let Some(mut session) = state.session.take() {
             session.refresh_token.zeroize();
         }
+        drop(state);
+        crate::steam::cancel_all_jobs();
+        clear_legacy_direct_vault(&app);
     }
 }
 

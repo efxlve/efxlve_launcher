@@ -78,12 +78,12 @@ pub fn encode_begin_request(
     put_string(&mut out, 3, encrypted_password);
     put_number(&mut out, 4, timestamp.parse::<u64>().unwrap_or(0));
     put_number(&mut out, 5, u64::from(remember));
-    put_number(&mut out, 6, PLATFORM_TYPE_WEB as u64);
+    put_number(&mut out, 6, PLATFORM_TYPE_STEAM_CLIENT as u64);
     put_number(&mut out, 7, u64::from(remember));
     put_string(&mut out, 8, WEBSITE_ID);
     let mut device_details = Vec::new();
     put_string(&mut device_details, 1, DEVICE_NAME);
-    put_number(&mut device_details, 2, PLATFORM_TYPE_WEB as u64);
+    put_number(&mut device_details, 2, PLATFORM_TYPE_STEAM_CLIENT as u64);
     put_bytes(&mut out, 9, &device_details);
     out
 }
@@ -93,10 +93,10 @@ pub fn encode_begin_request(
 pub fn encode_qr_begin_request() -> Vec<u8> {
     let mut out = Vec::new();
     put_string(&mut out, 1, DEVICE_NAME);
-    put_number(&mut out, 2, PLATFORM_TYPE_WEB as u64);
+    put_number(&mut out, 2, PLATFORM_TYPE_STEAM_CLIENT as u64);
     let mut device_details = Vec::new();
     put_string(&mut device_details, 1, DEVICE_NAME);
-    put_number(&mut device_details, 2, PLATFORM_TYPE_WEB as u64);
+    put_number(&mut device_details, 2, PLATFORM_TYPE_STEAM_CLIENT as u64);
     put_bytes(&mut out, 3, &device_details);
     put_string(&mut out, 4, WEBSITE_ID);
     out
@@ -391,4 +391,18 @@ pub fn jwt_claim(token: &str, claim: &str) -> Option<Value> {
         .ok()?;
     let value = serde_json::from_slice::<Value>(&bytes).ok()?;
     value.get(claim).cloned()
+}
+
+/// True when a refresh token's `aud` claim includes `client`. Steam CM logon
+/// rejects web-only tokens, so Steam Direct checks this before connecting.
+pub fn token_has_client_audience(token: &str) -> bool {
+    match jwt_claim(token, "aud") {
+        Some(Value::String(value)) => value
+            .split(|ch: char| ch == ',' || ch.is_whitespace())
+            .any(|part| part == "client"),
+        Some(Value::Array(items)) => items
+            .iter()
+            .any(|item| item.as_str() == Some("client")),
+        _ => false,
+    }
 }

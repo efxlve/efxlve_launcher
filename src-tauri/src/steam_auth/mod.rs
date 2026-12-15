@@ -10,11 +10,16 @@
 //!
 //! The password is never stored or logged. Refresh tokens are sealed with
 //! DPAPI. Access tokens stay in memory. UI errors are `@t:steam.err.*` keys.
+//! Sign-in requests the `SteamClient` platform type, so one refresh token
+//! carries `aud: ["web", "client"]` and serves both Web API calls and Steam
+//! Direct CM logons.
 
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use tauri::Emitter;
+use zeroize::Zeroize;
 
 pub const API_BASE: &str = "https://api.steampowered.com/IAuthenticationService";
 pub const OWNED_GAMES_URL: &str = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/";
@@ -27,8 +32,10 @@ pub const FAMILY_GROUP_URL: &str =
 pub const SHARED_LIBRARY_URL: &str =
     "https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/";
 pub const HTTP_TIMEOUT_SECS: u64 = 12;
-/// `EAuthTokenPlatformType.WebBrowser` — what the Steam community site sends.
-pub const PLATFORM_TYPE_WEB: i64 = 2;
+/// `EAuthTokenPlatformType.SteamClient`. Steam issues refresh tokens for this
+/// platform with `aud: ["web", "client"]`, so one launcher sign-in works for
+/// both Web API calls and Steam CM logon (direct downloads).
+pub const PLATFORM_TYPE_STEAM_CLIENT: i64 = 1;
 pub const WEBSITE_ID: &str = "Community";
 /// The device name Steam shows in its own "authorized devices" list.
 pub const DEVICE_NAME: &str = "efxlve-launcher";
@@ -120,6 +127,95 @@ impl SteamSession {
         }
         Some(token)
     }
+}
+
+/// The active Steam account for sibling modules such as Steam Direct. This is
+/// the single sign-in source shared by web calls and CM logons.
+#[derive(Clone)]
+pub(crate) struct SharedSteamAccount {
+    pub(crate) account_name: String,
+    pub(crate) steam_id: String,
+    pub(crate) refresh_token: String,
+}
+
+pub(crate) fn active_account(app: &tauri::AppHandle) -> Option<SharedSteamAccount> {
+    ensure_disk_checked(app);
+    let state = lock();
+    state
+        .session
+        .as_ref()
+        .filter(|session| !session.refresh_token.trim().is_empty())
+        .map(|session| SharedSteamAccount {
+            account_name: session.account_name.clone(),
+            steam_id: session.steam_id.clone(),
+            refresh_token: session.refresh_token.clone(),
+        })
+}
+
+/// Stores a token from a legacy direct-only vault into the canonical account
+/// vault, so Accounts and Steam Direct share one session.
+pub(crate) fn adopt_client_session(
+    app: &tauri::AppHandle,
+    account_name: String,
+    steam_id: String,
+    mut refresh_token: String,
+) -> Result<(), String> {
+    if account_name.trim().is_empty()
+        || refresh_token.trim().is_empty()
+        || !valid_steam_id(&steam_id)
+    {
+        refresh_token.zeroize();
+        return Err("@t:steam.err.account".to_string());
+    }
+    let session = SteamSession {
+        account_name,
+        steam_id,
+        refresh_token,
+        access_token: None,
+        access_token_exp: 0,
+    };
+    persist_session(app, &session);
+    let mut state = lock();
+    state.pending = None;
+    state.disk_checked = true;
+    state.session = Some(session);
+    drop(state);
+    // Accounts UI may have hydrated before the legacy token was migrated.
+    let _ = app.emit("steam-auth-changed", ());
+    Ok(())
+}
+
+/// Drops the active account session after Steam rejects its refresh token and
+/// removes that account from the vault; other saved accounts stay inactive.
+pub(crate) fn invalidate_active_session(app: &tauri::AppHandle) {
+    let active_id = {
+        let mut state = lock();
+        let session_id = state.session.as_ref().map(|session| session.steam_id.clone());
+        if let Some(mut session) = state.session.take() {
+            session.refresh_token.zeroize();
+            if let Some(token) = session.access_token.as_mut() {
+                token.zeroize();
+            }
+        }
+        session_id.or_else(|| {
+            load_meta(&auth_dir(app))
+                .into_iter()
+                .find(|account| account.is_active)
+                .map(|account| account.steam_id)
+        })
+    };
+    if let Some(steam_id) = active_id {
+        remove_vault_session(app, &steam_id);
+        let mut accounts = load_meta(&auth_dir(app));
+        accounts.retain(|account| account.steam_id != steam_id);
+        save_meta(&auth_dir(app), &accounts);
+    }
+    clear_legacy_direct_vault(app);
+    let _ = app.emit("steam-auth-changed", ());
+}
+
+pub(crate) fn clear_legacy_direct_vault(app: &tauri::AppHandle) {
+    let _ = std::fs::remove_file(auth_dir(app).join("direct_client.bin"));
 }
 
 #[derive(Default)]
@@ -275,6 +371,7 @@ pub use wire::{
     token_exp_secs,
     jwt_sub,
     jwt_claim,
+    token_has_client_audience,
 };
 
 #[cfg(test)]

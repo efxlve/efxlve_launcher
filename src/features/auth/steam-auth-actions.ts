@@ -1,6 +1,8 @@
 ﻿/**
  * Steam account sign-in lifecycle (ROADMAP Â§13).
  *
+ * This is the launcher's single Steam sign-in: the resulting SteamClient-
+ * audience token also powers Steam Direct, so there is no second sign-in.
  * The password only travels to the backend for a single request; the UI keeps
  * no copy. Polling runs only while a sign-in is pending and stops on success,
  * cancel or a five minute deadline — never in the background at idle.
@@ -18,6 +20,7 @@ import { steamLoginBegin, steamLoginCode, steamLoginQrBegin, steamLoginStatus, s
 import { resetProfileAchievementPrefetch } from "../drawer/game-prefetch";
 import { loadSavedSteamAccounts } from "./steam-account-switcher";
 import { loadSteamLibrary } from "../library/steam-library";
+import { refreshSteamDirectAfterAccountChange } from "../steam-direct/steam-direct-actions";
 
 /** A pending sign-in is abandoned after this long (Steam sessions expire, too). */
 const POLL_DEADLINE_MS = 5 * 60 * 1000;
@@ -258,8 +261,10 @@ function startSteamPoll(): void {
       if (status.state === "signed_in") {
         toast(t("accounts.connected"), "ok");
         // A fresh session can read games whose previous answer had only
-        // definitions; refresh both the library and the trophy summaries.
+        // definitions; refresh both the library and the trophy summaries, and
+        // let Steam Direct pick up the same shared account session.
         resetProfileAchievementPrefetch();
+        void refreshSteamDirectAfterAccountChange();
         void loadSteamLibrary(true).then(() => loadEpicAchSummaries(true));
         return;
       }
@@ -318,6 +323,7 @@ export async function logoutSteam(): Promise<void> {
   clearAchievementAnswer();
   resetProfileAchievementPrefetch();
   void loadSavedSteamAccounts();
+  void refreshSteamDirectAfterAccountChange();
   void loadSteamLibrary(true);
   render();
 }

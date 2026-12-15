@@ -515,7 +515,7 @@ export const steamGetGameScreenshots = (appId: string) =>
 export const steamGetScreenshotFullData = (appId: string, filePath: string) =>
   invoke<string>("steam_get_screenshot_full_data", { appId, filePath });
 
-/* ---------- Account sign-in (ROADMAP §13, the web auth flow) ---------- */
+/* ---------- Steam account sign-in (single session for Steam API and Steam Direct) ---------- */
 
 /** Sign-in state from `steam_login_begin` / `steam_login_code` / `steam_login_status`. */
 export interface SteamLoginStatus {
@@ -631,10 +631,10 @@ export const steamOwnedGames = (force = false) =>
 /* ---------- Direct downloads (experimental) ---------- */
 
 export interface SteamDirectAuthStatus {
-  state: "idle" | "pending" | "signed_in" | "failed";
+  /** `reauth` means the saved account token predates the shared client session. */
+  state: "idle" | "reauth" | "signed_in";
   accountName: string;
   steamId: string;
-  error: string;
 }
 
 export interface SteamDirectStatus {
@@ -644,19 +644,6 @@ export interface SteamDirectStatus {
   auth: SteamDirectAuthStatus;
   active: string[];
   lastError: string;
-}
-
-export interface SteamDirectQr {
-  challengeUrl: string;
-  svg: string;
-  interval: number;
-}
-
-export interface SteamDirectPasswordLogin {
-  /** `signed_in` when Steam needed no guard code, `code` when it did. */
-  state: "signed_in" | "code";
-  /** Accepted code kinds: `email` and/or `device`. */
-  guardKinds: string[];
 }
 
 export interface SteamDirectLibrary {
@@ -752,23 +739,6 @@ export const steamDirectStatus = () => invoke<SteamDirectStatus>("steam_direct_s
 
 export const steamDirectSetEnabled = (enabled: boolean) =>
   invoke<void>("steam_direct_set_enabled", { enabled });
-
-export const steamDirectQrBegin = () => invoke<SteamDirectQr>("steam_direct_qr_begin");
-
-export const steamDirectQrCancel = () => invoke<void>("steam_direct_qr_cancel");
-
-export const steamDirectLoginCredentials = (account: string, password: string) =>
-  invoke<SteamDirectPasswordLogin>("steam_direct_login_credentials", { account, password });
-
-export const steamDirectLoginCode = (code: string, kind?: "email" | "device") =>
-  invoke<SteamDirectAuthStatus>("steam_direct_login_code", { code, kind });
-
-export const steamDirectLoginCancel = () => invoke<void>("steam_direct_login_cancel");
-
-export const steamDirectLoginLocal = () =>
-  invoke<SteamDirectAuthStatus>("steam_direct_login_local");
-
-export const steamDirectLogout = () => invoke<void>("steam_direct_logout");
 
 export const steamDirectLibraries = () => invoke<SteamDirectLibrary[]>("steam_direct_libraries");
 

@@ -92,6 +92,7 @@ import { initChristmasTheme, syncChristmasTheme } from "./features/christmas/chr
 import { LIBRARY_RESULTS_EVENT, isSteamDeckDevice } from "./core/constants";
 import { eaDirectStatus, ubiDirectStatus } from "./companion";
 import { hydrateSteamDirectStatus, refreshSteamDirectUpdates, restoreSteamDirectPaused } from "./features/steam-direct/steam-direct-actions";
+import { hydrateSteamAuth } from "./features/auth/steam-auth-actions";
 
 applySurface(S.surface, false);
 restoreSteamDirectPaused();
@@ -129,6 +130,11 @@ void eaDirectStatus()
   .catch(() => undefined);
 void hydrateSteamDirectStatus()
   .then(async () => {
+    // A migrated legacy direct session may have signed Accounts in after the
+    // boot auth read finished; keep both views on the same account.
+    if (S.steamDirectStatus?.auth.state === "signed_in" && S.steamAuth?.state !== "signed_in") {
+      await hydrateSteamAuth();
+    }
     await offlineReady();
     if (!S.offlineMode && S.steamDirectEnabled) void refreshSteamDirectUpdates();
   })

@@ -1184,15 +1184,7 @@ export const S = {
   /** Steam direct downloads (experimental, off by default). */
   steamDirectStatus: (null) as import("../steam").SteamDirectStatus | null,
   steamDirectEnabled: false,
-  steamDirectQrSvg: "",
-  steamDirectQrUrl: "",
-  steamDirectQrPolling: false,
   steamDirectBusy: false,
-  /** Password sign-in step for the direct session: `idle` | `credentials` | `code`. */
-  steamDirectAuthStep: "idle" as "idle" | "credentials" | "code",
-  steamDirectAuthUser: "",
-  steamDirectAuthKinds: [] as string[],
-  steamDirectAuthError: "",
   steamDirectLibraries: [] as import("../steam").SteamDirectLibrary[],
   steamDirectPlan: (null) as import("../steam").SteamDirectPlan | null,
   steamDirectLibrary: "",

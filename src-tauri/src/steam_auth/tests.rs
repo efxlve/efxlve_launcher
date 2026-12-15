@@ -108,15 +108,24 @@ fn begin_request_encodes_the_expected_protobuf_fields() {
     assert_eq!(strings[2], (8, WEBSITE_ID.to_string()));
     assert_eq!(numbers[0], (4, 1_700_000_000));
     assert_eq!(numbers[1], (5, 1));
-    assert_eq!(numbers[2], (6, PLATFORM_TYPE_WEB as u64));
+    assert_eq!(numbers[2], (6, PLATFORM_TYPE_STEAM_CLIENT as u64));
     assert_eq!(numbers[3], (7, 1));
 
     let details = details.expect("device_details");
     let mut expected = vec![0x0au8, DEVICE_NAME.len() as u8];
     expected.extend_from_slice(DEVICE_NAME.as_bytes());
     expected.push(0x10); // field 2, varint
-    expected.push(PLATFORM_TYPE_WEB as u8);
+    expected.push(PLATFORM_TYPE_STEAM_CLIENT as u8);
     assert_eq!(details, expected);
+}
+
+#[test]
+fn login_requests_use_the_dual_audience_client_platform() {
+    assert_eq!(PLATFORM_TYPE_STEAM_CLIENT, 1);
+    let begin = encode_begin_request("efxlve", "QUJD", "1700000000", true);
+    assert!(begin.windows(2).any(|pair| pair == [0x30, 0x01]));
+    let qr = encode_qr_begin_request();
+    assert!(qr.windows(2).any(|pair| pair == [0x10, 0x01]));
 }
 
 #[test]
@@ -328,6 +337,25 @@ fn jwt_expiry_is_read_from_the_payload() {
     let token = format!("header.{encoded}.signature");
     assert_eq!(token_exp_secs(&token), 1_800_000_000);
     assert_eq!(token_exp_secs("not-a-jwt"), 0);
+}
+
+#[test]
+fn client_audience_accepts_steam_client_tokens_only() {
+    let token = |aud: Value| {
+        let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(serde_json::to_vec(&serde_json::json!({ "aud": aud })).unwrap());
+        format!("header.{payload}.signature")
+    };
+    assert!(token_has_client_audience(&token(
+        serde_json::json!(["web", "client"])
+    )));
+    assert!(token_has_client_audience(&token(
+        serde_json::json!("web client")
+    )));
+    assert!(!token_has_client_audience(&token(
+        serde_json::json!(["web"])
+    )));
+    assert!(!token_has_client_audience("not-a-jwt"));
 }
 
 #[test]

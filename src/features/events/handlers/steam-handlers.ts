@@ -53,20 +53,11 @@ import { closeInstallDialog, openInstallDialog, renderInstallDialog } from "../.
 import { closeManagePopup } from "../../manage/manage-view";
 import {
   applySteamDirectUpdates,
-  beginSteamDirectPassword,
-  beginSteamDirectQr,
-  cancelSteamDirectPassword,
-  cancelSteamDirectQr,
   clearSteamDirectUpdate,
   hydrateSteamDirectStatus,
-  loginSteamDirectLocal,
-  logoutSteamDirect,
   persistSteamDirectPaused,
   refreshSteamDirectUpdates,
   setSteamDirectUpdate,
-  stopSteamDirectQrPoll,
-  submitSteamDirectCode,
-  submitSteamDirectPassword,
 } from "../../steam-direct/steam-direct-actions";
 import {
   beginSteamQrLogin,
@@ -203,14 +194,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       S.steamDirectEnabled = enabled;
       if (S.steamDirectStatus) S.steamDirectStatus.enabled = enabled;
       if (!enabled) {
-        stopSteamDirectQrPoll();
-        S.steamDirectQrSvg = "";
-        S.steamDirectQrUrl = "";
         applySteamDirectUpdates([]);
-        S.steamDirectAuthStep = "idle";
-        S.steamDirectAuthUser = "";
-        S.steamDirectAuthError = "";
-        S.steamDirectAuthKinds = [];
       }
       void steamDirectSetEnabled(enabled)
         .then(() => (enabled ? hydrateSteamDirectStatus() : undefined))
@@ -224,38 +208,6 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       render();
       return true;
     }
-
-    case "steam-direct-qr-start":
-      void beginSteamDirectQr();
-      return true;
-
-    case "steam-direct-qr-cancel":
-      void cancelSteamDirectQr();
-      return true;
-
-    case "steam-direct-login-local":
-      void loginSteamDirectLocal();
-      return true;
-
-    case "steam-direct-password-start":
-      beginSteamDirectPassword();
-      return true;
-
-    case "steam-direct-password-submit":
-      void submitSteamDirectPassword();
-      return true;
-
-    case "steam-direct-password-code":
-      void submitSteamDirectCode();
-      return true;
-
-    case "steam-direct-password-cancel":
-      void cancelSteamDirectPassword();
-      return true;
-
-    case "steam-direct-logout":
-      void logoutSteamDirect();
-      return true;
 
     case "steam-direct-cancel":
       if (id) {

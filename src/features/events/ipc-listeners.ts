@@ -76,7 +76,7 @@ import { advanceGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { checkAndPollSteamDownloads, loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
 import { steamDirectRowMeta } from "../downloads/downloads-view";
-import { clearSteamDirectUpdate, persistSteamDirectPaused } from "../steam-direct/steam-direct-actions";
+import { clearSteamDirectUpdate, persistSteamDirectPaused, refreshSteamDirectAfterAccountChange } from "../steam-direct/steam-direct-actions";
 import { syncInstalledWatch } from "../library/installed-watch";
 import { clearUbiDirectUpdate, companionStoreId, loadCompanionLibrary, syncCompanionAccounts } from "../library/companion-library";
 import { loadCustomGamesLibrary } from "../custom-games/custom-games-library";
@@ -1627,6 +1627,10 @@ export async function initApp(hooks: {
   // indicator: it is the primary way people are in voice.
   listenLater<{ inCall: boolean }>("discord-web-voice", (event) => {
     setDiscordWebInCall(event.payload.inCall);
+  });
+
+  listenLater("steam-auth-changed", () => {
+    void hydrateSteamAuth().then(() => refreshSteamDirectAfterAccountChange());
   });
 
   listenLater("steam-library-changed", () => {

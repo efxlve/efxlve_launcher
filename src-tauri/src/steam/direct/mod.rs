@@ -200,7 +200,7 @@ fn ensure_idle() -> Result<(), String> {
     }
 }
 
-fn cancel_all_jobs() {
+pub(crate) fn cancel_all_jobs() {
     if let Ok(map) = jobs().lock() {
         for cancel in map.values() {
             cancel.cancel();
@@ -243,6 +243,18 @@ fn require_enabled(app: &AppHandle) -> Result<(), String> {
         Ok(())
     } else {
         Err("@t:steamDirect.disabled".to_string())
+    }
+}
+
+/// Guards commands that need a connected account token with CM audience.
+fn require_signed_in(app: &AppHandle) -> Result<(), String> {
+    let status = auth::auth_status(app);
+    if status.state == "signed_in" {
+        Ok(())
+    } else if status.state == "reauth" {
+        Err("@t:steamDirect.reauthNotice".to_string())
+    } else {
+        Err("@t:steam.err.notSignedIn".to_string())
     }
 }
 
@@ -310,7 +322,6 @@ pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
                 state: "idle".into(),
                 account_name: String::new(),
                 steam_id: String::new(),
-                error: String::new(),
             },
             active: Vec::new(),
             last_error: String::new(),
@@ -326,7 +337,6 @@ pub fn steam_direct_set_enabled(app: AppHandle, enabled: bool) {
     if !enabled {
         clear_last_error();
         cancel_all_jobs();
-        auth::cancel_pending_login();
     }
 }
 
@@ -476,10 +486,7 @@ pub async fn steam_direct_install(
     require_enabled(&app)?;
     let id = parse_app_id(&app_id)?;
     transfer::ensure_closed()?;
-    let auth = auth::auth_status(&app);
-    if auth.state != "signed_in" {
-        return Err("@t:steam.err.notSignedIn".to_string());
-    }
+    require_signed_in(&app)?;
     let (guard, cancel) = register_job(id)?;
     clear_last_error();
     let app_for_task = app.clone();
@@ -537,9 +544,7 @@ pub async fn steam_direct_verify(
     let repair = repair.unwrap_or(false);
     if repair {
         transfer::ensure_closed()?;
-        if auth::auth_status(&app).state != "signed_in" {
-            return Err("@t:steam.err.notSignedIn".to_string());
-        }
+        require_signed_in(&app)?;
     }
     ensure_idle()?;
     let (guard, cancel) = register_job(id)?;

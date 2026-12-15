@@ -47,6 +47,7 @@ pub use cloud::*;
 // direct/*: Steam direct install, update, verify and uninstall commands.
 #[allow(unused_imports)]
 pub use direct::*;
+pub(crate) use direct::cancel_all_jobs;
 
 // collections.rs: steam_import_collections
 #[allow(unused_imports)]
