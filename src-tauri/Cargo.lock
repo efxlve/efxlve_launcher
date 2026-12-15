@@ -1529,6 +1529,7 @@ dependencies = [
  "aes-gcm",
  "async-compression",
  "base64 0.22.1",
+ "bytes",
  "cbc 0.1.2",
  "crc32fast",
  "ctrlc",

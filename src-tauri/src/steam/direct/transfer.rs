@@ -11,12 +11,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use serde::Serialize;
 use steamroom::cdn::CdnServer;
 use steamroom::client::LoggedIn;
 use steamroom::depot::manifest::DepotManifest;
-use steamroom::depot::{AppId, DepotId, DepotKey};
-use steamroom_client::download::{CdnChunkFetcher, DepotJob, DownloadStats, OldChunkLoc};
+use steamroom::depot::{AppId, ChunkId, DepotId, DepotKey};
+use steamroom_client::download::{
+    BoxError, CdnChunkFetcher, ChunkFetcher, DepotJob, DownloadStats, OldChunkLoc,
+};
 use steamroom_client::event::DownloadEvent;
 
 use super::super::runtime::{steam_client_running, steam_client_running_now, steam_install_path};
@@ -173,6 +176,51 @@ fn prune_stale_files(game_dir: &Path, old_files: &[String], new_files: &HashSet<
     removed
 }
 
+#[derive(Debug)]
+struct ChunkCancelled;
+
+impl std::fmt::Display for ChunkCancelled {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("chunk download cancelled")
+    }
+}
+
+impl std::error::Error for ChunkCancelled {}
+
+/// Wraps a chunk fetcher so cancellation also reaches fetches owned by the
+/// per-chunk tasks that `steamroom-client` detaches from the job future. Those
+/// tasks otherwise keep downloading and writing the current file after pause,
+/// cancel or Steam opening.
+struct CancellableChunkFetcher<F> {
+    inner: Arc<F>,
+    cancel: Arc<CancelToken>,
+}
+
+impl<F> CancellableChunkFetcher<F> {
+    fn new(inner: Arc<F>, cancel: Arc<CancelToken>) -> Self {
+        Self { inner, cancel }
+    }
+}
+
+impl<F: ChunkFetcher> ChunkFetcher for CancellableChunkFetcher<F> {
+    async fn fetch_chunk(
+        &self,
+        depot_id: DepotId,
+        chunk_id: &ChunkId,
+    ) -> Result<Bytes, BoxError> {
+        if self.cancel.is_cancelled() {
+            return Err(Box::new(ChunkCancelled));
+        }
+        let fetch = self.inner.fetch_chunk(depot_id, chunk_id);
+        tokio::pin!(fetch);
+        tokio::select! {
+            biased;
+            _ = self.cancel.wait() => Err(Box::new(ChunkCancelled)),
+            result = &mut fetch => result,
+        }
+    }
+}
+
 pub(crate) struct DepotRun {
     pub bytes: u64,
     pub files: u64,
@@ -196,7 +244,7 @@ pub(crate) async fn download_one_depot(
     fallback_old_files: Option<&[String]>,
     servers: &[CdnServer],
     cdn_auth_token: Option<String>,
-    cancel: &CancelToken,
+    cancel: &Arc<CancelToken>,
     base_bytes: u64,
     base_files: u64,
     global_total_bytes: u64,
@@ -236,7 +284,10 @@ pub(crate) async fn download_one_depot(
         .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
     let cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
     let pool = steamroom::cdn::CdnServerPool::new(servers.to_vec());
-    let fetcher = Arc::new(CdnChunkFetcher::new(cdn, pool, cdn_auth_token));
+    let fetcher = Arc::new(CancellableChunkFetcher::new(
+        Arc::new(CdnChunkFetcher::new(cdn, pool, cdn_auth_token)),
+        cancel.clone(),
+    ));
 
     let app_for_task = app.cloned();
     let app_id_owned = app_id.to_string();
@@ -331,16 +382,30 @@ pub(crate) async fn download_one_depot(
         tokio::select! {
             biased;
             _ = cancel.wait() => Err("@t:dl.cancelled".to_string()),
-            _ = steam_guard => Err("@t:steamDirect.closeSteam".to_string()),
+            _ = steam_guard => {
+                cancel.cancel();
+                Err("@t:steamDirect.closeSteam".to_string())
+            }
             res = &mut download => res.map_err(|report| {
                 format!("@t:steamDirect.failed\u{1f}{report:?}")
             }),
         }
     };
-    // Dropping `job` closes the event sender so the pump task exits.
+    // Dropping `job` closes the event sender so the pump task exits normally.
     drop(job);
-    let _ = pump.await;
-    let stats = result?;
+    let stats = match result {
+        Ok(stats) => {
+            let _ = pump.await;
+            stats
+        }
+        Err(error) => {
+            // Detached chunk tasks wake on the cancel token, but retries may
+            // still sleep; never hold the job lock waiting for the event sender.
+            pump.abort();
+            let _ = pump.await;
+            return Err(error);
+        }
+    };
     if old_manifest.is_none() {
         if let Some(old_files) = fallback_old_files {
             let new_files: HashSet<String> = manifest
@@ -829,6 +894,67 @@ mod tests {
         assert_eq!(resolve_language(Some(&acf), Some("turkish")), "french");
         assert_eq!(resolve_language(None, Some(" Turkish ")), "turkish");
         assert_eq!(resolve_language(None, None), "english");
+    }
+
+    struct PendingFetcher {
+        started: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl ChunkFetcher for PendingFetcher {
+        async fn fetch_chunk(
+            &self,
+            _depot_id: DepotId,
+            _chunk_id: &ChunkId,
+        ) -> Result<Bytes, BoxError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if let Some(sender) = self.started.lock().unwrap().take() {
+                let _ = sender.send(());
+            }
+            std::future::pending::<Result<Bytes, BoxError>>().await
+        }
+    }
+
+    #[tokio::test]
+    async fn cancelled_chunk_fetcher_stops_in_flight_fetches_promptly() {
+        let cancel = Arc::new(CancelToken::new());
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let inner = Arc::new(PendingFetcher {
+            started: std::sync::Mutex::new(Some(started_tx)),
+            calls: calls.clone(),
+        });
+        let fetcher = Arc::new(CancellableChunkFetcher::new(inner, cancel.clone()));
+        let task = {
+            let fetcher = fetcher.clone();
+            tokio::spawn(async move {
+                let chunk = ChunkId([0u8; 20]);
+                fetcher.fetch_chunk(DepotId(1), &chunk).await
+            })
+        };
+        started_rx.await.unwrap();
+        cancel.cancel();
+        let result = tokio::time::timeout(Duration::from_millis(500), task)
+            .await
+            .expect("cancelled chunk fetch resolves promptly")
+            .unwrap();
+        assert!(result.is_err());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn pre_cancelled_chunk_fetcher_never_calls_the_cdn() {
+        let cancel = Arc::new(CancelToken::new());
+        cancel.cancel();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let inner = Arc::new(PendingFetcher {
+            started: std::sync::Mutex::new(None),
+            calls: calls.clone(),
+        });
+        let fetcher = CancellableChunkFetcher::new(inner, cancel);
+        let result = fetcher.fetch_chunk(DepotId(1), &ChunkId([0u8; 20])).await;
+        assert!(result.is_err());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     #[test]
