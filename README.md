@@ -190,7 +190,7 @@ The launcher speaks 16 languages with automatic system-language detection. Every
 | GOG | Yes | Yes | Yes | Yes | Yes | Yes | Yes (launcher) |
 | Amazon Games | Yes | Yes | Yes | Yes | No feed | Local | No store cloud |
 | itch.io | Yes | Yes | Yes | Yes | No feed | Local | No store cloud |
-| Steam | Yes | Through Steam | Through Steam | Yes | Yes | Yes | Through Steam |
+| Steam | Yes | Through Steam or launcher (opt-in direct) | Through Steam | Yes | Yes | Yes | Through Steam |
 | Xbox | Yes | Through Xbox | Through Xbox | Yes | Yes | Yes | Through Xbox |
 | EA | Yes | Launcher (default) or EA App | Launcher (default) or EA App | Yes | Yes | Yes | Through EA App |
 | Ubisoft | Yes | Launcher (default) or Ubisoft Connect | Through Ubisoft Connect | Yes | Yes | Yes | Through Ubisoft |
@@ -204,6 +204,8 @@ Store features change. The Accounts page shows the exact support matrix for your
 Epic and GOG cloud saves are managed directly in the launcher; no store client is required. `Through …` means the store's own client/service owns the cloud copy. Amazon has no store cloud; Efxlve's Folder, Google Drive, WebDAV and rclone backups work for every store from **Cloud Saves & Backup**.
 
 `Launch` says `Through …` when the launcher hands the game to that store's client; `Yes` means the launcher starts the game itself.
+
+For Steam, installing, updating, verifying and removing games can run in the launcher when **Install Steam games directly** is enabled in **Settings → Integrations**; launching, Steam Cloud and screenshots stay with the Steam client.
 
 Ubisoft CDN installs are on by default: the launcher downloads and verifies game files from Ubisoft's CDN, then hands launch to Ubisoft Connect (which answers the Uplay loader, checks the licence, and owns online play and cloud saves) and minimizes Connect once the game process appears. A title without a Uplay loader starts directly. Because Ubisoft's Demux service only accepts the Connect client's app id and Ubisoft enforces one Connect session at a time, the launcher never renews that session on its own while Connect is installed — only an explicit sign-in from Accounts does, after which Connect may ask to sign in once. Turning **Install Ubisoft games from the CDN** off in **Settings → Integrations** (or clicking **Install with Ubisoft Connect** in the install dialog) hands downloads back to Ubisoft Connect and turns off all Demux and Ubisoft session calls.
 

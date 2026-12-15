@@ -68,12 +68,12 @@ const CAPS: Record<string, Cap[]> = {
   ],
   steam: [
     { key: "library", state: "yes" },
-    { key: "install", state: "via" },
-    { key: "uninstall", state: "via" },
+    { key: "install", state: "yes" },
+    { key: "uninstall", state: "yes" },
     { key: "launch", state: "via" },
     { key: "achievements", state: "yes" },
     { key: "playtime", state: "yes" },
-    { key: "cloud", state: "yes" },
+    { key: "cloud", state: "via" },
     { key: "store", state: "yes" },
     { key: "screenshots", state: "clientTool" },
   ],
@@ -176,7 +176,8 @@ function capsForStore(store: string): Cap[] {
   const base = CAPS[store] || [];
   if (
     (store === "ubisoft" && !S.ubiDirectEnabled) ||
-    (store === "ea" && !S.eaDirectEnabled)
+    (store === "ea" && !S.eaDirectEnabled) ||
+    (store === "steam" && !S.steamDirectEnabled)
   ) {
     return base.map((cap) =>
       cap.key === "install" || cap.key === "uninstall" ? { ...cap, state: "via" } : cap,
@@ -619,11 +620,6 @@ function itchCard(): string {
     </section>`;
 }
 
-/** Small section caption: keeps "account" and "client" visually separate. */
-function steamSectionHead(title: string, chip = ""): string {
-  return `<div class="acc-section-head"><h3 class="section-title acc-section-title">${esc(title)}</h3>${chip}</div>`;
-}
-
 /**
  * Steam client detection: the installed games belong to the Steam app on this
  * PC, independent of the launcher's own account session above.
@@ -631,13 +627,16 @@ function steamSectionHead(title: string, chip = ""): string {
 function steamClientBlock(): string {
   const status = S.steamStatus;
   if (!status?.installed) return "";
-  const meta = status.userName ? t("steam.clientSession", { name: status.userName }) : esc(status.path);
+  const facts = t("steam.games", { count: status.games });
+  const meta = status.userName
+    ? `${facts} · ${t("steam.clientSession", { name: status.userName })}`
+    : `${facts} · ${status.path}`;
   return `
-    ${steamSectionHead(t("steam.clientTitle"), `<span class="chip ok">${t("steam.detected")}</span>`)}
-    <div class="list">
+    <div class="list acc-accounts">
       <div class="row">
+        <span class="settings-avatar acc-client-avatar" aria-hidden="true">${icon("monitor", 15)}</span>
         <div class="row-main">
-          <div class="row-title">${t("steam.games", { count: status.games })}</div>
+          <div class="row-title">${t("steam.clientTitle")}</div>
           <div class="row-meta" title="${esc(status.path)}">${esc(meta)}</div>
         </div>
         <div class="row-actions">
@@ -679,9 +678,7 @@ function steamAccountBlock(): string {
       <div class="row-actions"><span class="chip ok">${t("settings.accountActiveBadge")}</span></div>
     </div>`;
   return `
-    ${steamSectionHead(t("steam.accountTitle"))}
     <div class="list acc-accounts">${rows || singleRow}</div>
-    <p class="acc-hint">${t("steam.secureNote")}</p>
     <div class="acc-actions">
       <button class="btn ghost small" data-act="steam-account-add">${icon("plus", 13)} ${t("settings.accountAdd")}</button>
       <span class="acc-spacer"></span>
@@ -717,7 +714,6 @@ function steamSignInBlock(): string {
          ${canApprove ? `<p class="acc-hint">${t("steam.guardHint")}</p>` : ""}`
       : "";
     return `
-      ${steamSectionHead(t("steam.accountTitle"))}
       <div class="acc-signin">
         <p class="acc-lead">${esc(lead)}</p>
         ${S.steamAuthUser ? `<p class="acc-hint">${esc(S.steamAuthUser)}</p>` : ""}
@@ -733,7 +729,6 @@ function steamSignInBlock(): string {
   }
   if (step === "credentials") {
     return `
-      ${steamSectionHead(t("steam.accountTitle"))}
       <div class="acc-signin">
         <p class="acc-lead">${t("steam.signInDesc")}</p>
         <div class="auth-code">
@@ -756,7 +751,6 @@ function steamSignInBlock(): string {
   }
   if (step === "qr") {
     return `
-      ${steamSectionHead(t("steam.accountTitle"))}
       <div class="acc-signin">
         <p class="acc-lead">${t("steam.qrHint")}</p>
         <div class="acc-qr-box">${S.steamQrSvg || `<span class="spinner"></span>`}</div>
@@ -769,7 +763,6 @@ function steamSignInBlock(): string {
       </div>`;
   }
   return `
-    ${steamSectionHead(t("steam.accountTitle"))}
     <p class="acc-lead">${t("steam.signInDesc")}</p>
     <label class="acc-check">
       <input id="steam-remember" type="checkbox" checked />
@@ -793,7 +786,7 @@ function steamSavedAccountsBlock(): string {
         <button class="icon-btn danger" data-act="steam-account-remove" data-id="${esc(acc.steamId)}" title="${t("settings.accountRemove")}">${icon("trash", 14)}</button>
       </div>
     </div>`).join("");
-  return `${steamSectionHead(t("steam.accountTitle"))}<div class="list acc-accounts">${rows}</div>`;
+  return `<div class="list acc-accounts">${rows}</div>`;
 }
 
 /** Steam card: the launcher account session on top, client detection below. */
@@ -804,7 +797,7 @@ function steamCard(): string {
     ? `<span class="chip ok">${t("accounts.connected")}</span>`
     : `<span class="chip">${t("accounts.notConnected")}</span>`;
   // The header describes the launcher's own session; the Steam client's persona
-  // is only shown in the client section below.
+  // is only shown in the client row below.
   const meta = signedIn && S.steamAuth?.accountName
     ? t("steam.signedInAs", { name: S.steamAuth.accountName })
     : t("accounts.steamDesc");
