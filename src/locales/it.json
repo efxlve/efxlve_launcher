@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Impossibile avviare l’accesso QR di Steam.",
   "steamDirect.unsafeDelete": "La cartella di installazione è fuori dalla cartella common della libreria Steam; i file non sono stati cancellati.",
   "steamDirect.warnDlc": "I depot DLC aggiuntivi non vengono selezionati da questo piano diretto.",
-  "steamDirect.warnLanguageFallback": "Nessun depot corrisponde alla lingua scelta; è stato usato il contenuto base."
+  "steamDirect.warnLanguageFallback": "Nessun depot corrisponde alla lingua scelta; è stato usato il contenuto base.",
+  "steamDirect.pause": "Sospendi",
+  "steamDirect.paused": "Download in pausa. Riprendilo da Download.",
+  "steamDirect.removePaused": "Rimuovi dalla lista",
+  "steamDirect.addLibrary": "Aggiungi cartella libreria",
+  "steamDirect.addLibraryTitle": "Scegli una nuova cartella della libreria Steam",
+  "steamDirect.libraryAdded": "Cartella della libreria Steam aggiunta.",
+  "steamDirect.noOtherLibrary": "Nessun'altra cartella della libreria Steam è registrata.",
+  "steamDirect.moveChoose": "Scegli la cartella della libreria Steam in cui spostare questo gioco. Steam deve essere chiuso.",
+  "steamDirect.moveDone": "{name} spostato in {library}.",
+  "steamDirect.moveDesc": "Sposta i file del gioco e il manifest in un'altra cartella della libreria Steam registrata. Steam deve essere chiuso.",
+  "steamDirect.sameLibrary": "Il gioco è già in questa libreria Steam.",
+  "steamDirect.unsafeMove": "La cartella di installazione è fuori dalla cartella common della libreria Steam; non è stato spostato nulla.",
+  "steamDirect.moveTargetExists": "Nella libreria di destinazione esiste già una cartella con il nome di questo gioco.",
+  "steamDirect.moveVerify": "Impossibile verificare il manifest spostato; il gioco è stato ripristinato.",
+  "steamDirect.warnInstallScript": "Questo gioco include uno script di installazione per la configurazione iniziale. L'installazione diretta lo salta; usa «Installa con il client Steam» se il gioco richiede quei passaggi.",
+  "steamDirect.warnSharedDepots": "Il contenuto dei depot condivisi viene registrato nel manifest; Steam lo installa al primo avvio.",
+  "steamDirect.addLibraryHint": "Scegli una cartella; al suo interno verrà creata steamapps/common."
 }

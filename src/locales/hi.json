@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Steam QR साइन-इन शुरू नहीं हो सका।",
   "steamDirect.unsafeDelete": "इंस्टॉल फ़ोल्डर Steam लाइब्रेरी के common फ़ोल्डर से बाहर है; फ़ाइलें नहीं हटाई गईं।",
   "steamDirect.warnDlc": "अतिरिक्त DLC डिपो इस सीधी योजना में नहीं चुने गए।",
-  "steamDirect.warnLanguageFallback": "चुनी गई भाषा से कोई डिपो मेल नहीं खाया; आधार सामग्री उपयोग हुई।"
+  "steamDirect.warnLanguageFallback": "चुनी गई भाषा से कोई डिपो मेल नहीं खाया; आधार सामग्री उपयोग हुई।",
+  "steamDirect.pause": "रोकें",
+  "steamDirect.paused": "डाउनलोड रुका हुआ है। डाउनलोड से फिर शुरू करें।",
+  "steamDirect.removePaused": "सूची से हटाएँ",
+  "steamDirect.addLibrary": "लाइब्रेरी फ़ोल्डर जोड़ें",
+  "steamDirect.addLibraryTitle": "नया Steam लाइब्रेरी फ़ोल्डर चुनें",
+  "steamDirect.libraryAdded": "Steam लाइब्रेरी फ़ोल्डर जोड़ा गया।",
+  "steamDirect.noOtherLibrary": "कोई अन्य पंजीकृत Steam लाइब्रेरी फ़ोल्डर नहीं है।",
+  "steamDirect.moveChoose": "इस गेम को किस Steam लाइब्रेरी फ़ोल्डर में ले जाना है उसे चुनें। Steam बंद होना चाहिए।",
+  "steamDirect.moveDone": "{name} को {library} में ले जाया गया।",
+  "steamDirect.moveDesc": "गेम फ़ाइलें और मैनिफ़ेस्ट किसी अन्य पंजीकृत Steam लाइब्रेरी फ़ोल्डर में ले जाता है। Steam बंद होना चाहिए।",
+  "steamDirect.sameLibrary": "गेम पहले से उस Steam लाइब्रेरी में है।",
+  "steamDirect.unsafeMove": "इंस्टॉल फ़ोल्डर Steam लाइब्रेरी के common फ़ोल्डर से बाहर है; कुछ भी नहीं ले जाया गया।",
+  "steamDirect.moveTargetExists": "लक्ष्य लाइब्रेरी में इस गेम के नाम का फ़ोल्डर पहले से मौजूद है।",
+  "steamDirect.moveVerify": "ले जाए गए मैनिफ़ेस्ट की पुष्टि नहीं हो सकी; गेम वापस रखा गया।",
+  "steamDirect.warnInstallScript": "इस गेम में पहली बार सेटअप के लिए इंस्टॉल स्क्रिप्ट शामिल है। सीधा इंस्टॉल इसे छोड़ देता है; अगर गेम को ये चरण चाहिए तो “Steam क्लाइंट से इंस्टॉल करें” चुनें।",
+  "steamDirect.warnSharedDepots": "साझा डिपो सामग्री मैनिफ़ेस्ट में दर्ज होती है; Steam इसे पहली बार चलाने पर इंस्टॉल करता है।",
+  "steamDirect.addLibraryHint": "एक फ़ोल्डर चुनें; उसके अंदर steamapps/common बनाया जाएगा।"
 }

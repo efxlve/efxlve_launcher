@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "No se pudo iniciar el inicio de sesión QR de Steam.",
   "steamDirect.unsafeDelete": "La carpeta de instalación está fuera de la carpeta common de la biblioteca de Steam; no se borraron archivos.",
   "steamDirect.warnDlc": "Este plan directo no selecciona depósitos DLC adicionales.",
-  "steamDirect.warnLanguageFallback": "Ningún depósito coincidió con el idioma elegido; se usó el contenido base."
+  "steamDirect.warnLanguageFallback": "Ningún depósito coincidió con el idioma elegido; se usó el contenido base.",
+  "steamDirect.pause": "Pausar",
+  "steamDirect.paused": "Descarga en pausa. Reanúdala desde Descargas.",
+  "steamDirect.removePaused": "Quitar de la lista",
+  "steamDirect.addLibrary": "Añadir carpeta de biblioteca",
+  "steamDirect.addLibraryTitle": "Elige una nueva carpeta de biblioteca de Steam",
+  "steamDirect.libraryAdded": "Carpeta de biblioteca de Steam añadida.",
+  "steamDirect.noOtherLibrary": "No hay otra carpeta de biblioteca de Steam registrada.",
+  "steamDirect.moveChoose": "Elige la carpeta de biblioteca de Steam a la que mover este juego. Steam debe estar cerrado.",
+  "steamDirect.moveDone": "{name} se movió a {library}.",
+  "steamDirect.moveDesc": "Mueve los archivos del juego y el manifiesto a otra carpeta de biblioteca de Steam registrada. Steam debe estar cerrado.",
+  "steamDirect.sameLibrary": "El juego ya está en esa biblioteca de Steam.",
+  "steamDirect.unsafeMove": "La carpeta de instalación está fuera de la carpeta common de la biblioteca de Steam; no se movió nada.",
+  "steamDirect.moveTargetExists": "Ya existe una carpeta con el nombre de este juego en la biblioteca de destino.",
+  "steamDirect.moveVerify": "No se pudo verificar el manifiesto movido; el juego se restauró.",
+  "steamDirect.warnInstallScript": "Este juego incluye un script de instalación para la configuración inicial. La instalación directa lo omite; usa «Instalar con el cliente de Steam» si el juego necesita esos pasos.",
+  "steamDirect.warnSharedDepots": "El contenido de los depósitos compartidos se registra en el manifiesto; Steam lo instala en el primer inicio.",
+  "steamDirect.addLibraryHint": "Elige una carpeta; dentro se creará steamapps/common."
 }

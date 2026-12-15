@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Impossible de démarrer la connexion QR Steam.",
   "steamDirect.unsafeDelete": "Le dossier d'installation est hors du dossier common de la bibliothèque Steam ; les fichiers n'ont pas été supprimés.",
   "steamDirect.warnDlc": "Les dépôts DLC supplémentaires ne sont pas sélectionnés par ce plan direct.",
-  "steamDirect.warnLanguageFallback": "Aucun dépôt ne correspond à la langue choisie ; le contenu de base a été utilisé."
+  "steamDirect.warnLanguageFallback": "Aucun dépôt ne correspond à la langue choisie ; le contenu de base a été utilisé.",
+  "steamDirect.pause": "Pause",
+  "steamDirect.paused": "Téléchargement en pause. Reprenez-le depuis Téléchargements.",
+  "steamDirect.removePaused": "Retirer de la liste",
+  "steamDirect.addLibrary": "Ajouter un dossier de bibliothèque",
+  "steamDirect.addLibraryTitle": "Choisir un nouveau dossier de bibliothèque Steam",
+  "steamDirect.libraryAdded": "Dossier de bibliothèque Steam ajouté.",
+  "steamDirect.noOtherLibrary": "Aucun autre dossier de bibliothèque Steam n'est enregistré.",
+  "steamDirect.moveChoose": "Choisissez le dossier de bibliothèque Steam où déplacer ce jeu. Steam doit être fermé.",
+  "steamDirect.moveDone": "{name} déplacé vers {library}.",
+  "steamDirect.moveDesc": "Déplace les fichiers du jeu et le manifeste vers un autre dossier de bibliothèque Steam enregistré. Steam doit être fermé.",
+  "steamDirect.sameLibrary": "Le jeu se trouve déjà dans cette bibliothèque Steam.",
+  "steamDirect.unsafeMove": "Le dossier d'installation est hors du dossier common de la bibliothèque Steam ; rien n'a été déplacé.",
+  "steamDirect.moveTargetExists": "Un dossier portant le nom de ce jeu existe déjà dans la bibliothèque cible.",
+  "steamDirect.moveVerify": "Le manifeste déplacé n'a pas pu être vérifié ; le jeu a été remis en place.",
+  "steamDirect.warnInstallScript": "Ce jeu inclut un script d'installation pour la première configuration. L'installation directe l'ignore ; utilisez « Installer avec le client Steam » si le jeu a besoin de ces étapes.",
+  "steamDirect.warnSharedDepots": "Le contenu des dépôts partagés est enregistré dans le manifeste ; Steam l'installe au premier lancement.",
+  "steamDirect.addLibraryHint": "Choisissez un dossier ; steamapps/common y sera créé."
 }

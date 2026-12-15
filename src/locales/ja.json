@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Steam QR ログインを開始できませんでした。",
   "steamDirect.unsafeDelete": "インストールフォルダが Steam ライブラリの common フォルダ外のため、ファイルは削除されませんでした。",
   "steamDirect.warnDlc": "追加の DLC デポはこの直接プランでは選択されません。",
-  "steamDirect.warnLanguageFallback": "選択した言語に一致するデポがないため、基本コンテンツを使用しました。"
+  "steamDirect.warnLanguageFallback": "選択した言語に一致するデポがないため、基本コンテンツを使用しました。",
+  "steamDirect.pause": "一時停止",
+  "steamDirect.paused": "ダウンロードを一時停止しました。ダウンロード画面から再開できます。",
+  "steamDirect.removePaused": "リストから削除",
+  "steamDirect.addLibrary": "ライブラリフォルダを追加",
+  "steamDirect.addLibraryTitle": "新しい Steam ライブラリフォルダを選択",
+  "steamDirect.libraryAdded": "Steam ライブラリフォルダを追加しました。",
+  "steamDirect.noOtherLibrary": "登録済みの別の Steam ライブラリフォルダはありません。",
+  "steamDirect.moveChoose": "このゲームを移動する Steam ライブラリフォルダを選択してください。Steam は閉じている必要があります。",
+  "steamDirect.moveDone": "{name} を {library} に移動しました。",
+  "steamDirect.moveDesc": "ゲームファイルとマニフェストを登録済みの別の Steam ライブラリフォルダに移動します。Steam は閉じている必要があります。",
+  "steamDirect.sameLibrary": "ゲームはすでにその Steam ライブラリにあります。",
+  "steamDirect.unsafeMove": "インストールフォルダが Steam ライブラリの common フォルダ外のため、何も移動されませんでした。",
+  "steamDirect.moveTargetExists": "移動先ライブラリにこのゲーム名のフォルダがすでに存在します。",
+  "steamDirect.moveVerify": "移動したマニフェストを検証できなかったため、ゲームを元に戻しました。",
+  "steamDirect.warnInstallScript": "このゲームには初回セットアップ用のインストールスクリプトが含まれています。直接インストールでは実行されません。必要な場合は「Steam クライアントでインストール」を使用してください。",
+  "steamDirect.warnSharedDepots": "共有デポの内容はマニフェストに登録され、Steam が初回起動時にインストールします。",
+  "steamDirect.addLibraryHint": "フォルダを選択してください。その中に steamapps/common が作成されます。"
 }

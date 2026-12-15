@@ -789,8 +789,11 @@ export async function initApp(hooks: {
       const row = findSteamDirectRow(summary.appId);
       S.steamDirectInstalling.delete(summary.appId);
       S.steamDirectVerifying.delete(summary.appId);
+      S.steamDirectPauseRequested.delete(summary.appId);
       delete S.steamDirectProgress[summary.appId];
       delete S.steamDirectApps[summary.appId];
+      delete S.steamDirectJobMeta[summary.appId];
+      delete S.steamDirectPaused[summary.appId];
       clearSteamDirectUpdate(summary.appId);
       if (row) {
         row.downloading = false;
@@ -821,12 +824,41 @@ export async function initApp(hooks: {
 
     listenLater<{ appId: string; error: string }>("steam-direct-failed", (event) => {
       const failure = event.payload;
+      const wasPause = S.steamDirectPauseRequested.delete(failure.appId);
       noteDownloadInterrupted();
       const row = findSteamDirectRow(failure.appId);
+      const meta = S.steamDirectJobMeta[failure.appId];
+      const progress = S.steamDirectProgress[failure.appId];
       S.steamDirectInstalling.delete(failure.appId);
       S.steamDirectVerifying.delete(failure.appId);
       delete S.steamDirectProgress[failure.appId];
       delete S.steamDirectApps[failure.appId];
+      delete S.steamDirectJobMeta[failure.appId];
+      if (wasPause) {
+        // The job is fully stopped now; store the paused entry from the job's
+        // own metadata so Resume can run it again after this event returns.
+        S.steamDirectPaused[failure.appId] = {
+          appId: failure.appId,
+          appName: meta?.appName || `steam::${failure.appId}`,
+          title: meta?.title || row?.title || failure.appId,
+          library: meta?.library ?? null,
+          language: meta?.language ?? null,
+          plan: meta?.plan ?? null,
+          doneBytes: progress?.doneBytes ?? 0,
+          totalBytes: progress?.totalBytes ?? 0,
+        };
+        if (row) {
+          row.downloading = false;
+          const mapped = S.allGamesMap.get(row.key);
+          if (mapped && mapped !== row) mapped.downloading = false;
+          if (S.view === "library") patchLibraryCardDom(row.key);
+        }
+        updateBadge("full");
+        toast(t("steamDirect.paused"), "");
+        hooks.scheduleRender();
+        return;
+      }
+      delete S.steamDirectPaused[failure.appId];
       if (row) {
         row.downloading = false;
         const mapped = S.allGamesMap.get(row.key);

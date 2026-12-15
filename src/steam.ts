@@ -732,6 +732,14 @@ export interface SteamDirectVerifyReport {
   badFiles: string[];
 }
 
+export interface SteamDirectMove {
+  appId: string;
+  name: string;
+  fromLibrary: string;
+  toLibrary: string;
+  installDir: string;
+}
+
 export const steamDirectStatus = () => invoke<SteamDirectStatus>("steam_direct_status");
 
 export const steamDirectSetEnabled = (enabled: boolean) =>
@@ -747,6 +755,12 @@ export const steamDirectLoginLocal = () =>
 export const steamDirectLogout = () => invoke<void>("steam_direct_logout");
 
 export const steamDirectLibraries = () => invoke<SteamDirectLibrary[]>("steam_direct_libraries");
+
+export const steamDirectRegisterLibrary = (path: string) =>
+  invoke<SteamDirectLibrary[]>("steam_direct_register_library", { path });
+
+export const steamDirectMove = (appId: string, destination: string) =>
+  invoke<SteamDirectMove>("steam_direct_move", { appId, destination });
 
 export const steamDirectPlan = (
   appId: string,

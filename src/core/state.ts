@@ -1193,6 +1193,10 @@ export const S = {
   steamDirectApps: ({} as Record<string, { appName: string; title: string }>),
   steamDirectUpdates: ({} as Record<string, import("../steam").SteamDirectUpdate>),
   steamDirectVerifying: (new Set<string>()) as Set<string>,
+  /** Parameters of the running install/update, kept for pause + resume. */
+  steamDirectJobMeta: ({} as Record<string, { appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null }>),
+  steamDirectPaused: ({} as Record<string, { appId: string; appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null; doneBytes: number; totalBytes: number }>),
+  steamDirectPauseRequested: (new Set<string>()) as Set<string>,
   steamApiKey: (null) as string | null,
   steamDetails: (new Map()) as Map<string, import("../steam").SteamGameDetails>,
   /** Steam account sign-in (ROADMAP §13). `null` until the first status call. */

@@ -9,12 +9,17 @@ import { pushNavHistory, updateBadge } from "../../../core/nav";
 import { setView } from "../../store/store-view";
 import { S } from "../../../core/state";
 import { toast } from "../../../core/toast";
-import { askConfirm } from "../../../core/confirm-dialog";
+import { askChoice, askConfirm } from "../../../core/confirm-dialog";
 import { summaryOf } from "../../../core/selectors";
 import { localizeMessage, t as i18nT } from "../../../i18n";
+import { epicSelectFolderDialog } from "../../../epic";
 import {
   steamDirectCancel,
   steamDirectCheckUpdate,
+  steamDirectInstall,
+  steamDirectLibraries,
+  steamDirectMove,
+  steamDirectRegisterLibrary,
   steamDirectSetEnabled,
   steamDirectUninstall,
   steamDirectVerify,
@@ -141,6 +146,34 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       return true;
     }
 
+    case "steam-library-add": {
+      if (S.steamDirectBusy) return true;
+      S.steamDirectBusy = true;
+      if (S.installDialogAppName) renderInstallDialog();
+      void (async () => {
+        try {
+          const picked = await epicSelectFolderDialog(null, i18nT("steamDirect.addLibraryTitle")).catch(
+            () => null,
+          );
+          if (!picked) return;
+          const libraries = await steamDirectRegisterLibrary(picked);
+          S.steamDirectLibraries = libraries;
+          const wanted = picked.replace(/[\\/]+$/, "").toLowerCase();
+          const match = libraries.find(
+            (lib) => lib.path.replace(/[\\/]+$/, "").toLowerCase() === wanted,
+          );
+          if (match) S.steamDirectLibrary = match.path;
+          toast(i18nT("steamDirect.libraryAdded"), "ok");
+        } catch (e) {
+          toast(localizeMessage(String(e)), "err");
+        } finally {
+          S.steamDirectBusy = false;
+          if (S.installDialogAppName) renderInstallDialog();
+        }
+      })();
+      return true;
+    }
+
     case "toggle-steam-direct": {
       const enabled = (target as HTMLInputElement).checked;
       S.steamDirectEnabled = enabled;
@@ -179,6 +212,144 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         void steamDirectCancel(id).catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
       }
       return true;
+
+    case "steam-direct-pause": {
+      if (
+        !id ||
+        S.steamDirectVerifying.has(id) ||
+        S.steamDirectPauseRequested.has(id) ||
+        !S.steamDirectInstalling.has(id)
+      ) {
+        return true;
+      }
+      // The paused entry is created once the backend stops the job and emits
+      // `steam-direct-failed`, so Resume cannot race the cancelled job.
+      S.steamDirectPauseRequested.add(id);
+      scheduleRender();
+      void steamDirectCancel(id).catch((e: unknown) => {
+        S.steamDirectPauseRequested.delete(id);
+        toast(localizeMessage(String(e)), "err");
+        scheduleRender();
+      });
+      return true;
+    }
+
+    case "steam-direct-resume": {
+      if (!id) return true;
+      const paused = S.steamDirectPaused[id];
+      if (!paused || S.steamDirectInstalling.has(id)) return true;
+      delete S.steamDirectPaused[id];
+      S.steamDirectJobMeta[id] = {
+        appName: paused.appName,
+        title: paused.title,
+        library: paused.library,
+        language: paused.language,
+        plan: paused.plan,
+      };
+      S.steamDirectPauseRequested.delete(id);
+      S.steamDirectInstalling.add(id);
+      S.steamDirectApps[id] = { appName: paused.appName, title: paused.title };
+      S.steamDirectProgress[id] = {
+        appId: id,
+        name: paused.title,
+        phase: "downloading",
+        doneBytes: 0,
+        totalBytes: paused.plan?.installBytes || paused.totalBytes,
+        bytesPerSec: 0,
+        filesDone: 0,
+        totalFiles: 0,
+        file: "",
+      };
+      updateBadge("progress");
+      setView("downloads");
+      scheduleRender();
+      void steamDirectInstall(id, paused.library, paused.language).catch((e: unknown) => {
+        S.steamDirectInstalling.delete(id);
+        delete S.steamDirectProgress[id];
+        delete S.steamDirectApps[id];
+        delete S.steamDirectJobMeta[id];
+        S.steamDirectPaused[id] = paused;
+        updateBadge("full");
+        toast(localizeMessage(String(e)), "err");
+        scheduleRender();
+      });
+      return true;
+    }
+
+    case "steam-direct-paused-remove":
+      if (id) {
+        delete S.steamDirectPaused[id];
+        scheduleRender();
+      }
+      return true;
+
+    case "steam-direct-move": {
+      if (!id) return true;
+      void (async () => {
+        try {
+          const libraries = await steamDirectLibraries();
+          const game = S.steamGames.find((entry) => entry.appId === id);
+          const normalize = (value: string) =>
+            value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+          const current = normalize(
+            (game?.library || "").replace(/[\\/]steamapps[\\/]?$/i, ""),
+          );
+          const options = libraries.filter((lib) => normalize(lib.path) !== current);
+          const ADD_LIBRARY = "__efxlve_add_library__";
+          const destination = await askChoice({
+            title: i18nT("manage.moveTitle"),
+            body: i18nT("steamDirect.moveChoose"),
+            options: [
+              ...options.map((lib) => ({
+                value: lib.path,
+                label: lib.label || lib.path,
+                hint: lib.label ? lib.path : undefined,
+                primary: lib.isDefault,
+              })),
+              {
+                value: ADD_LIBRARY,
+                label: i18nT("steamDirect.addLibrary"),
+                hint: i18nT("steamDirect.addLibraryHint"),
+                primary: options.length === 0,
+              },
+            ],
+            cancel: i18nT("common.cancel"),
+          });
+          if (!destination) return;
+          let target = destination;
+          if (destination === ADD_LIBRARY) {
+            const picked = await epicSelectFolderDialog(
+              null,
+              i18nT("steamDirect.addLibraryTitle"),
+            ).catch(() => null);
+            if (!picked) return;
+            const refreshed = await steamDirectRegisterLibrary(picked);
+            S.steamDirectLibraries = refreshed;
+            const match = refreshed.find((lib) => normalize(lib.path) === normalize(picked));
+            if (!match) {
+              toast(i18nT("steamDirect.badLibrary"), "err");
+              return;
+            }
+            toast(i18nT("steamDirect.libraryAdded"), "ok");
+            target = match.path;
+            if (normalize(target) === current) {
+              toast(i18nT("steamDirect.sameLibrary"), "");
+              return;
+            }
+          }
+          const moved = await steamDirectMove(id, target);
+          toast(
+            i18nT("steamDirect.moveDone", { name: moved.name, library: moved.toLibrary }),
+            "ok",
+          );
+          closeManagePopup();
+          await loadSteamLibrary(true);
+        } catch (e) {
+          toast(localizeMessage(String(e)), "err");
+        }
+      })();
+      return true;
+    }
 
     case "steam-direct-check-update": {
       if (!id) return true;

@@ -905,6 +905,10 @@ export function renderDownloads(): string {
         ? Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100))
         : 0;
       const meta = steamDirectRowMeta(job);
+      const pauseRequested = S.steamDirectPauseRequested.has(job.appId);
+      const pauseBtn = S.steamDirectVerifying.has(job.appId)
+        ? ""
+        : `<button class="icon-btn" data-act="steam-direct-pause" data-id="${esc(job.appId)}" title="${t("steamDirect.pause")}" ${pauseRequested ? "disabled" : ""}>${icon("pause", 16)}</button>`;
       return `<div class="row">
         <div class="row-main">
           <div class="row-title">${esc(name)}</div>
@@ -912,9 +916,31 @@ export function renderDownloads(): string {
           <div class="progress"><span data-steam-direct-page-bar="${esc(job.appId)}" style="width:${pct}%"></span></div>
         </div>
         <div class="row-actions">
+          ${pauseBtn}
           <button class="icon-btn danger" data-act="steam-direct-cancel" data-id="${esc(job.appId)}" title="${t("common.cancel")}">${icon("x", 16)}</button>
         </div>
       </div>`;
+    })
+    .join("");
+
+  const steamDirectPaused = Object.values(S.steamDirectPaused).sort((left, right) =>
+    left.appId.localeCompare(right.appId),
+  );
+  const steamDirectPausedRows = steamDirectPaused
+    .map((entry) => {
+      const appName = entry.appName || `steam::${entry.appId}`;
+      const summary = summaryOf(appName);
+      const size = entry.totalBytes > 0
+        ? `${fmtBytes(entry.doneBytes)} / ${fmtBytes(entry.totalBytes)}`
+        : "";
+      const meta = [t("dl.statusPaused"), size].filter(Boolean).join(" · ");
+      return gameRow(
+        summary,
+        appName,
+        esc(meta),
+        `<button class="btn primary small" data-act="steam-direct-resume" data-id="${esc(entry.appId)}">${icon("play", 13)} ${t("downloads.resume")}</button>
+         <button class="icon-btn danger" data-act="steam-direct-paused-remove" data-id="${esc(entry.appId)}" title="${t("steamDirect.removePaused")}">${icon("x", 16)}</button>`,
+      );
     })
     .join("");
 
@@ -936,7 +962,7 @@ export function renderDownloads(): string {
     })
     .join("");
 
-  const idle = !active && itchActive.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && steamDirectJobs.length === 0 && xboxWaiting.length === 0
+  const idle = !active && itchActive.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && steamDirectJobs.length === 0 && steamDirectPaused.length === 0 && xboxWaiting.length === 0
     ? emptyState("download", t("downloads.emptyTitle"), t("downloads.emptyDesc"), `<button class="btn" data-act="goto-library">${t("downloads.goLibrary")}</button>`)
     : "";
 
@@ -958,6 +984,7 @@ export function renderDownloads(): string {
       ${ubiClientRows ? section(t("external.ubisoftTitle"), ubiClientDownloading.length, ubiClientRows) : ""}
       ${eaRows ? section(t("downloads.eaDirectTitle"), eaJobs.length, eaRows) : ""}
       ${steamDirectRows ? section(t("steamDirect.downloadsTitle"), steamDirectJobs.length, steamDirectRows) : ""}
+      ${steamDirectPausedRows ? section(t("steamDirect.downloadsTitle"), steamDirectPaused.length, steamDirectPausedRows) : ""}
       ${xboxRows ? section(t("external.xboxTitle"), xboxWaiting.length, xboxRows) : ""}
       ${updateRows ? section(t("lib.updates"), updates.length, updateRows) : ""}
       ${completedRows ? section(t("downloads.completedTitle"), completed.length, completedRows, `<button class="btn ghost small" data-act="dl-completed-clear">${icon("trash", 13)} ${t("downloads.completedClear")}</button>`) : ""}

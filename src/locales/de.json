@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Steam-QR-Anmeldung konnte nicht gestartet werden.",
   "steamDirect.unsafeDelete": "Der Installationsordner liegt außerhalb des common-Ordners der Steam-Bibliothek; Dateien wurden nicht gelöscht.",
   "steamDirect.warnDlc": "Zusätzliche DLC-Depots werden von diesem direkten Plan nicht ausgewählt.",
-  "steamDirect.warnLanguageFallback": "Kein Depot passte zur gewählten Sprache; Basisinhalt wurde verwendet."
+  "steamDirect.warnLanguageFallback": "Kein Depot passte zur gewählten Sprache; Basisinhalt wurde verwendet.",
+  "steamDirect.pause": "Pausieren",
+  "steamDirect.paused": "Download pausiert. Setzen Sie ihn in Downloads fort.",
+  "steamDirect.removePaused": "Aus Liste entfernen",
+  "steamDirect.addLibrary": "Bibliotheksordner hinzufügen",
+  "steamDirect.addLibraryTitle": "Neuen Steam-Bibliotheksordner wählen",
+  "steamDirect.libraryAdded": "Steam-Bibliotheksordner hinzugefügt.",
+  "steamDirect.noOtherLibrary": "Kein weiterer Steam-Bibliotheksordner ist registriert.",
+  "steamDirect.moveChoose": "Wählen Sie den Steam-Bibliotheksordner, in den das Spiel verschoben wird. Steam muss geschlossen sein.",
+  "steamDirect.moveDone": "{name} nach {library} verschoben.",
+  "steamDirect.moveDesc": "Verschiebt Spieldateien und Manifest in einen anderen registrierten Steam-Bibliotheksordner. Steam muss geschlossen sein.",
+  "steamDirect.sameLibrary": "Das Spiel befindet sich bereits in dieser Steam-Bibliothek.",
+  "steamDirect.unsafeMove": "Der Installationsordner liegt außerhalb des common-Ordners der Steam-Bibliothek; nichts wurde verschoben.",
+  "steamDirect.moveTargetExists": "Im Zielordner existiert bereits ein Ordner mit dem Namen dieses Spiels.",
+  "steamDirect.moveVerify": "Das verschobene Manifest konnte nicht geprüft werden; das Spiel wurde zurückgesetzt.",
+  "steamDirect.warnInstallScript": "Dieses Spiel enthält ein Installationsskript für die Ersteinrichtung. Die Direktinstallation überspringt es; verwenden Sie „Mit Steam-Client installieren“, wenn das Spiel diese Schritte braucht.",
+  "steamDirect.warnSharedDepots": "Geteilte Depot-Inhalte werden im Manifest registriert; Steam installiert sie beim ersten Start.",
+  "steamDirect.addLibraryHint": "Wählen Sie einen Ordner; darin wird steamapps/common angelegt."
 }

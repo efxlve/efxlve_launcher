@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Could not start Steam QR sign-in.",
   "steamDirect.unsafeDelete": "The install folder is outside the Steam library's common folder; files were not deleted.",
   "steamDirect.warnDlc": "Extra DLC depots are not selected by this direct plan.",
-  "steamDirect.warnLanguageFallback": "No depot matched the selected language; base content was used."
+  "steamDirect.warnLanguageFallback": "No depot matched the selected language; base content was used.",
+  "steamDirect.pause": "Pause",
+  "steamDirect.paused": "Download paused. Resume it from Downloads.",
+  "steamDirect.removePaused": "Remove from list",
+  "steamDirect.addLibrary": "Add library folder",
+  "steamDirect.addLibraryTitle": "Choose a new Steam library folder",
+  "steamDirect.libraryAdded": "Steam library folder added.",
+  "steamDirect.noOtherLibrary": "No other Steam library folder is registered.",
+  "steamDirect.moveChoose": "Choose the Steam library folder to move this game into. Steam must be closed.",
+  "steamDirect.moveDone": "Moved {name} to {library}.",
+  "steamDirect.moveDesc": "Moves the game files and manifest to another registered Steam library folder. Steam must be closed.",
+  "steamDirect.sameLibrary": "The game is already in that Steam library.",
+  "steamDirect.unsafeMove": "The install folder is outside the Steam library's common folder; nothing was moved.",
+  "steamDirect.moveTargetExists": "A folder with this game's name already exists in the target library.",
+  "steamDirect.moveVerify": "The moved manifest could not be verified; the game was put back.",
+  "steamDirect.warnInstallScript": "This game ships an install script for first-time setup. Direct install skips it; use Install with Steam client if the game needs those steps.",
+  "steamDirect.warnSharedDepots": "Shared depot content is registered in the manifest; Steam installs it on first launch.",
+  "steamDirect.addLibraryHint": "Choose a folder; steamapps/common is created inside it."
 }

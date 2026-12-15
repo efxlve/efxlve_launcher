@@ -814,6 +814,7 @@ export function renderInstallDialog(): void {
             ? `<div class="install-field-label">${t("steamDirect.libraryLabel")}</div>
           <div class="install-path-row" style="flex-wrap:wrap;gap:6px;">
             ${S.steamDirectLibraries.map((lib) => `<button type="button" class="btn ${lib.path === S.steamDirectLibrary ? "primary" : "ghost"} small" data-act="steam-install-library" data-path="${esc(lib.path)}" ${loading ? "disabled" : ""}>${icon("hard-drive", 13)} ${esc(lib.label || lib.path)}${lib.isDefault ? ` · ${esc(t("steamDirect.defaultLibrary"))}` : ""}</button>`).join("")}
+            ${S.steamDirectPlan?.installed ? "" : `<button type="button" class="btn ghost small" data-act="steam-library-add" ${loading || S.steamDirectBusy ? "disabled" : ""}>${icon("plus", 13)} ${t("steamDirect.addLibrary")}</button>`}
           </div>
           <div class="install-final-path">${t("install.finalPath")}: <span id="install-final-path">${esc(joinPath(joinPath(S.steamDirectLibrary || S.installDialogDir, "steamapps"), joinPath("common", S.installDialogFolder)))}</span></div>
           ${S.steamDirectPlan?.warnings?.length ? `<div class="mg-note">${icon("info", 12)} ${esc(S.steamDirectPlan.warnings.map((warning) => localizeMessage(warning)).join(" · "))}</div>` : ""}
@@ -921,11 +922,14 @@ export async function confirmInstall(): Promise<void> {
     const name = plan?.name || summaryOf(appName)?.title || appId;
     const library = S.steamDirectLibrary || plan?.libraryPath || null;
     const language = S.steamDirectLanguage || plan?.language || null;
+    const meta = { appName, title: name, library, language, plan };
     closeInstallDialog();
     if (S.steamDirectInstalling.has(appId)) {
       setView("downloads");
       return;
     }
+    delete S.steamDirectPaused[appId];
+    S.steamDirectJobMeta[appId] = meta;
     S.steamDirectInstalling.add(appId);
     S.steamDirectApps[appId] = { appName, title: name };
     S.steamDirectProgress[appId] = {
@@ -947,6 +951,7 @@ export async function confirmInstall(): Promise<void> {
       S.steamDirectInstalling.delete(appId);
       delete S.steamDirectProgress[appId];
       delete S.steamDirectApps[appId];
+      delete S.steamDirectJobMeta[appId];
       updateBadge("full");
       toast(localizeMessage(String(e)), "err");
       scheduleRender();

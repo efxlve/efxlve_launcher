@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Nie udało się uruchomić logowania QR Steam.",
   "steamDirect.unsafeDelete": "Folder instalacji jest poza folderem common biblioteki Steam; pliki nie zostały usunięte.",
   "steamDirect.warnDlc": "Dodatkowe depoty DLC nie są wybierane przez ten bezpośredni plan.",
-  "steamDirect.warnLanguageFallback": "Żaden depot nie pasował do wybranego języka; użyto treści podstawowej."
+  "steamDirect.warnLanguageFallback": "Żaden depot nie pasował do wybranego języka; użyto treści podstawowej.",
+  "steamDirect.pause": "Wstrzymaj",
+  "steamDirect.paused": "Pobieranie wstrzymane. Wznów je w sekcji Pobierania.",
+  "steamDirect.removePaused": "Usuń z listy",
+  "steamDirect.addLibrary": "Dodaj folder biblioteki",
+  "steamDirect.addLibraryTitle": "Wybierz nowy folder biblioteki Steam",
+  "steamDirect.libraryAdded": "Dodano folder biblioteki Steam.",
+  "steamDirect.noOtherLibrary": "Nie zarejestrowano innego folderu biblioteki Steam.",
+  "steamDirect.moveChoose": "Wybierz folder biblioteki Steam, do którego przenieść tę grę. Steam musi być zamknięty.",
+  "steamDirect.moveDone": "Przeniesiono {name} do {library}.",
+  "steamDirect.moveDesc": "Przenosi pliki gry i manifest do innego zarejestrowanego folderu biblioteki Steam. Steam musi być zamknięty.",
+  "steamDirect.sameLibrary": "Gra jest już w tej bibliotece Steam.",
+  "steamDirect.unsafeMove": "Folder instalacji jest poza folderem common biblioteki Steam; nic nie przeniesiono.",
+  "steamDirect.moveTargetExists": "W bibliotece docelowej istnieje już folder o nazwie tej gry.",
+  "steamDirect.moveVerify": "Nie udało się zweryfikować przeniesionego manifestu; grę przywrócono.",
+  "steamDirect.warnInstallScript": "Ta gra zawiera skrypt instalacyjny konfiguracji początkowej. Instalacja bezpośrednia go pomija; użyj „Zainstaluj przez klienta Steam”, jeśli gra wymaga tych kroków.",
+  "steamDirect.warnSharedDepots": "Zawartość wspólnych depotów jest zapisywana w manifeście; Steam instaluje ją przy pierwszym uruchomieniu.",
+  "steamDirect.addLibraryHint": "Wybierz folder; w jego wnętrzu zostanie utworzona steamapps/common."
 }

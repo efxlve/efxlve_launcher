@@ -5129,5 +5129,22 @@
   "steamDirect.qrFailed": "Não foi possível iniciar o login QR do Steam.",
   "steamDirect.unsafeDelete": "A pasta de instalação está fora da pasta common da biblioteca Steam; os arquivos não foram apagados.",
   "steamDirect.warnDlc": "Depots de DLC extras não são selecionados por este plano direto.",
-  "steamDirect.warnLanguageFallback": "Nenhum depot correspondeu ao idioma escolhido; o conteúdo base foi usado."
+  "steamDirect.warnLanguageFallback": "Nenhum depot correspondeu ao idioma escolhido; o conteúdo base foi usado.",
+  "steamDirect.pause": "Pausar",
+  "steamDirect.paused": "Download pausado. Retome em Downloads.",
+  "steamDirect.removePaused": "Remover da lista",
+  "steamDirect.addLibrary": "Adicionar pasta de biblioteca",
+  "steamDirect.addLibraryTitle": "Escolha uma nova pasta de biblioteca do Steam",
+  "steamDirect.libraryAdded": "Pasta de biblioteca do Steam adicionada.",
+  "steamDirect.noOtherLibrary": "Nenhuma outra pasta de biblioteca do Steam está registrada.",
+  "steamDirect.moveChoose": "Escolha a pasta de biblioteca do Steam para onde mover este jogo. O Steam deve estar fechado.",
+  "steamDirect.moveDone": "{name} movido para {library}.",
+  "steamDirect.moveDesc": "Move os arquivos do jogo e o manifesto para outra pasta de biblioteca do Steam registrada. O Steam deve estar fechado.",
+  "steamDirect.sameLibrary": "O jogo já está nessa biblioteca do Steam.",
+  "steamDirect.unsafeMove": "A pasta de instalação está fora da pasta common da biblioteca do Steam; nada foi movido.",
+  "steamDirect.moveTargetExists": "Já existe uma pasta com o nome deste jogo na biblioteca de destino.",
+  "steamDirect.moveVerify": "Não foi possível verificar o manifesto movido; o jogo foi restaurado.",
+  "steamDirect.warnInstallScript": "Este jogo inclui um script de instalação para a configuração inicial. A instalação direta o ignora; use “Instalar com o cliente Steam” se o jogo precisar dessas etapas.",
+  "steamDirect.warnSharedDepots": "O conteúdo dos depots compartilhados é registrado no manifesto; o Steam o instala na primeira execução.",
+  "steamDirect.addLibraryHint": "Escolha uma pasta; steamapps/common será criada dentro dela."
 }

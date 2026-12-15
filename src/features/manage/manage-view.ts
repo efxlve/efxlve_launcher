@@ -1180,6 +1180,13 @@ export function renderDrawerManage(s: EpicSummary): string {
           t("steam.verifyDesc"),
           `<button class="btn ghost small" data-act="steam-action" data-id="${steamId}" data-mode="validate">${icon("shield", 13)} ${t("steam.validate")}</button>`,
         );
+    const moveRow = direct
+      ? row(
+          t("manage.moveTitle"),
+          t("steamDirect.moveDesc"),
+          `<button class="btn ghost small" data-act="steam-direct-move" data-id="${steamId}" data-app="${esc(s.appName)}">${icon("hard-drive", 13)} ${t("manage.move")}</button>`,
+        )
+      : "";
     // An owned-but-not-installed Steam game has no files of ours to manage:
     // the panel hands the install request to the client or the direct dialog.
     if (!s.installed) {
@@ -1212,6 +1219,7 @@ export function renderDrawerManage(s: EpicSummary): string {
           ${installSizeRow(s.installSize, s.installed, s.appName)}
           ${verifyRow}
           ${directUpdateRow}
+          ${moveRow}
           ${archiveManageRow(s)}
         `)}
 
