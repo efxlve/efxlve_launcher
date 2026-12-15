@@ -221,7 +221,7 @@ npm.cmd install
 npm.cmd run tauri dev
 ```
 
-On Windows PowerShell use `npm.cmd`, not `npm`. Linux needs the Tauri GTK/WebKitGTK prerequisites; macOS needs Xcode Command Line Tools. The full list is in the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+On Windows PowerShell use `npm.cmd`, not `npm`. Linux needs the Tauri GTK/WebKitGTK prerequisites; macOS needs Xcode Command Line Tools. The full list is in the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Building the Rust backend needs **Rust 1.85 or newer** and **CMake** (the Steam protocol crates pull in `aws-lc-rs`, which needs a C toolchain).
 
 ```powershell
 npm.cmd run build

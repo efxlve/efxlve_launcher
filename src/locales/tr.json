@@ -5088,10 +5088,10 @@
   "couch.pointer": "İmleç",
   "couch.scroll": "Kaydır",
   "couch.pointerHint": "Sol çubuk imleci taşır, A tıklar, sağ çubuk uygulamayı kaydırır.",
-  "changelog.release108.added1": "Full Screen Mode artık Devam Et, son oynanan oyunlar, sabit uygulamalar ve indirme durumuyla bir konsol Ana Sayfası'nda açılıyor.",
-  "changelog.release108.improved1": "Uygulamalar; sabitleme, arama ve işlem sayfasıyla controller odaklı büyük kutucuklara geçti; gömülü uygulamalar masaüstü başlığı olmadan ekranı dolduruyor.",
-  "changelog.release108.improved2": "Sanal imleç sayesinde controller; Spotify, yayın uygulamaları, Discord ve mağazaların içinde gezinip tıklayıp kaydırabiliyor.",
-  "changelog.release108.fixed1": "Geri tuşu kütüphane yerine önceki uygulama sayfasına dönüyor ve Full Screen ipuçları yalnızca çalışan kontrolleri gösteriyor.",
+  "changelog.release108.added1": "Steam Direct indirmeleri Steam oyunlarını kurabilir, güncelleyebilir, doğrulayabilir/onarabilir ve taşıyabilir; tüm mağazalar ortak Epic tarzı indirme kartını kullanıyor.",
+  "changelog.release108.improved1": "Full Screen Mode; Devam Et, son oyunlar, sabit uygulamalar, kontrolcü işlem menüleri ve zaman tabanlı sanal imleçle konsol Ana Sayfası'nda açılıyor.",
+  "changelog.release108.improved2": "Görseller çevrimdışı önbelleğe alınıyor; kapaklar ve hero resimleri bağlantı olmadan da Kitaplık, İndirmeler ve Full Screen'de görünür kalıyor.",
+  "changelog.release108.fixed1": "Steam kütüphane taşıma ve kaldırma işlemleri daha güvenli, duraklatılan indirmeler güvenilir şekilde devam ediyor ve Full Screen Geri/ipuçları artık geçerli sayfayla uyumlu.",
   "settings.steamDirectTitle": "Steam oyunlarını doğrudan indir",
   "settings.steamDirectDesc": "Deneysel: Steam oyun dosyalarını indirme, güncelleme, doğrulama ve silme işlerini Steam istemcisine devretmeden yapar. Değişiklikler için Steam kapalı olmalı; başlatma ve Steamworks özellikleri yine Steam üzerinden çalışır.",
   "steamDirect.settingsGroup": "Steam doğrudan indirme",
@@ -5115,7 +5115,7 @@
   "steamDirect.installDesc": "Launcher Steam CDN'inden indirir ve kurulumu kaydeder; oyunu yine Steam başlatır.",
   "steamDirect.updateDesc": "Kurulu manifesti Steam'in canlı genel sürümüyle karşılaştırır.",
   "steamDirect.uninstallConfirm": "Steam kaydını kaldırır ve oyun dosyalarını siler. Oyun klasörü dışındaki kayıt dosyalarına dokunulmaz.",
-  "steamDirect.loginFailed": "Steam girişi başarısız.",
+  "steamDirect.loginFailed": "Steam girişi başarısız. ({a1})",
   "steamDirect.closeSteam": "Önce Steam istemcisini kapatın; doğrudan değişiklikler için Steam kütüphanesi ve ACF dosyaları boşta olmalı.",
   "steamDirect.failed": "Steam işlemi başarısız: {a1}",
   "steamDirect.disabled": "Steam doğrudan indirme kapalı.",
@@ -5154,5 +5154,8 @@
   "steamDirect.emailCode": "Steam'in e-postanıza gönderdiği Steam Guard kodunu girin.",
   "steamDirect.mobileOnly": "Bu hesap yalnızca Steam mobil uygulamasından onaya izin veriyor. Bunun yerine QR ile giriş yapın.",
   "steamDirect.codeExpired": "Giriş isteğinin süresi doldu. Baştan başlayın.",
-  "steamDirect.busy": "Bir Steam doğrudan aktarımı zaten sürüyor. Bitmesini bekleyin veya önce onu iptal edin."
+  "steamDirect.busy": "Bir Steam doğrudan aktarımı zaten sürüyor. Bitmesini bekleyin veya önce onu iptal edin.",
+  "steamDirect.pausedTitle": "Duraklatılan Steam indirmeleri",
+  "steamDirect.sharedInstallDir": "Bu oyun klasörü Steam uygulaması {a1} tarafından da kullanılıyor; önce o kopyayı kaldırın.",
+  "steamDirect.gameRunning": "Kaldırmadan önce oyunu kapatın."
 }

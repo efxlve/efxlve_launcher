@@ -5088,10 +5088,10 @@
   "couch.pointer": "Pointer",
   "couch.scroll": "Scroll",
   "couch.pointerHint": "Left stick moves the pointer, A clicks, right stick scrolls the app.",
-  "changelog.release108.added1": "Full Screen Mode opens on a console Home with Continue, recent games, pinned apps and download status.",
-  "changelog.release108.improved1": "Apps uses large controller-first tiles with pin, search and an action sheet; embedded apps fill the screen without the desktop header.",
-  "changelog.release108.improved2": "A virtual pointer lets a controller move, click and scroll inside Spotify, streaming apps, Discord and stores.",
-  "changelog.release108.fixed1": "Back returns to the previous app page instead of the library, and Full Screen hints only show controls that work.",
+  "changelog.release108.added1": "Steam Direct downloads can install, update, verify/repair and move Steam games, with one shared Epic-style download card for every store.",
+  "changelog.release108.improved1": "Full Screen Mode opens on a console Home with Continue, recent games, pinned apps, controller action menus and a time-based virtual pointer.",
+  "changelog.release108.improved2": "Artwork is cached offline, so covers and heroes stay visible in Library, Downloads and Full Screen without a connection.",
+  "changelog.release108.fixed1": "Steam library moves and uninstalls are safer, paused downloads resume reliably, and Full Screen Back/hints now match the current page.",
   "settings.steamDirectTitle": "Install Steam games directly",
   "settings.steamDirectDesc": "Experimental: downloads, updates, verifies and removes Steam game files without handing the transfer to the Steam client. Steam must be closed for changes; launching and Steamworks features still use Steam.",
   "steamDirect.settingsGroup": "Steam direct downloads",
@@ -5115,7 +5115,7 @@
   "steamDirect.installDesc": "The launcher downloads from Steam's CDN and registers the install; Steam still launches the game.",
   "steamDirect.updateDesc": "Compares the installed manifest with Steam's live public build.",
   "steamDirect.uninstallConfirm": "Stops Steam registration and deletes the game files. Save files outside the game folder are not touched.",
-  "steamDirect.loginFailed": "Steam sign-in failed.",
+  "steamDirect.loginFailed": "Steam sign-in failed. ({a1})",
   "steamDirect.closeSteam": "Close the Steam client first; direct changes need the Steam library and ACF files to be idle.",
   "steamDirect.failed": "Steam operation failed: {a1}",
   "steamDirect.disabled": "Steam direct downloads are turned off.",
@@ -5154,5 +5154,8 @@
   "steamDirect.emailCode": "Enter the Steam Guard code Steam sent to your email.",
   "steamDirect.mobileOnly": "This account only accepts approval in the Steam mobile app. Use QR sign-in instead.",
   "steamDirect.codeExpired": "The sign-in request expired. Start again.",
-  "steamDirect.busy": "A Steam direct transfer is already running. Wait for it to finish or cancel it first."
+  "steamDirect.busy": "A Steam direct transfer is already running. Wait for it to finish or cancel it first.",
+  "steamDirect.pausedTitle": "Paused Steam downloads",
+  "steamDirect.sharedInstallDir": "This game folder is also used by Steam app {a1}; uninstall that copy first.",
+  "steamDirect.gameRunning": "Close the game before uninstalling it."
 }
