@@ -45,6 +45,10 @@ pub(crate) struct DepotRecord {
     pub depot_id: String,
     pub manifest_id: String,
     pub size_bytes: u64,
+    /// Normalized file paths from the installed manifest. Used for stale-file
+    /// cleanup when Steam will not serve the old manifest again.
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -557,6 +561,7 @@ pub(crate) fn plan_record(
     plan: &SteamDirectPlan,
     library_root: &Path,
     depot_keys: &BTreeMap<String, String>,
+    depot_files: &BTreeMap<String, Vec<String>>,
     old: Option<&SteamDirectRecord>,
 ) -> SteamDirectRecord {
     let installed_at = old.map(|record| record.installed_at).unwrap_or_else(now_secs);
@@ -581,6 +586,10 @@ pub(crate) fn plan_record(
                 depot_id: depot.depot_id.clone(),
                 manifest_id: depot.manifest_id.clone(),
                 size_bytes: depot.size_bytes,
+                files: depot_files
+                    .get(&depot.depot_id)
+                    .cloned()
+                    .unwrap_or_default(),
             })
             .collect(),
         depot_keys: keys,
@@ -898,6 +907,7 @@ mod tests {
                 depot_id: "481".into(),
                 manifest_id: "3183503801510301321".into(),
                 size_bytes: 1_906_055,
+                files: vec!["a.bin".into()],
             }],
             depot_keys: BTreeMap::from([("481".into(), "00".into())]),
             installed_at: 1,
