@@ -144,6 +144,8 @@ static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 /// simultaneous client logons for the same account can close each other, so
 /// read-only commands must not overlap either.
 static READ_CM_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// Serializes `libraryfolders.vdf` read-modify-write updates.
+static LIBRARY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn jobs() -> &'static Mutex<HashMap<u32, Arc<CancelToken>>> {
     JOBS.get_or_init(|| Mutex::new(HashMap::new()))
@@ -269,28 +271,50 @@ pub struct SteamDirectStatus {
 }
 
 #[tauri::command]
-pub fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
-    let steam = steam_install_path();
-    let installed = steam.is_some();
-    let client_running = steam
-        .as_deref()
-        .map(steam_client_running)
-        .unwrap_or(false);
-    let active = jobs()
-        .lock()
-        .map(|map| {
-            let mut ids: Vec<String> = map.keys().map(|id| id.to_string()).collect();
-            ids.sort();
-            ids
-        })
-        .unwrap_or_default();
-    SteamDirectStatus {
-        enabled: enabled(&app),
-        installed,
-        client_running,
-        auth: auth::auth_status(&app),
-        active,
-        last_error: last_error(),
+pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
+    let enabled_now = enabled(&app);
+    let last_error_now = last_error();
+    let app_for_task = app.clone();
+    match tokio::task::spawn_blocking(move || {
+        let steam = steam_install_path();
+        let installed = steam.is_some();
+        let client_running = steam
+            .as_deref()
+            .map(steam_client_running)
+            .unwrap_or(false);
+        let active = jobs()
+            .lock()
+            .map(|map| {
+                let mut ids: Vec<String> = map.keys().map(|id| id.to_string()).collect();
+                ids.sort();
+                ids
+            })
+            .unwrap_or_default();
+        SteamDirectStatus {
+            enabled: enabled_now,
+            installed,
+            client_running,
+            auth: auth::auth_status(&app_for_task),
+            active,
+            last_error: last_error_now,
+        }
+    })
+    .await
+    {
+        Ok(status) => status,
+        Err(_) => SteamDirectStatus {
+            enabled: enabled_now,
+            installed: false,
+            client_running: false,
+            auth: SteamDirectAuthStatus {
+                state: "idle".into(),
+                account_name: String::new(),
+                steam_id: String::new(),
+                error: String::new(),
+            },
+            active: Vec::new(),
+            last_error: String::new(),
+        },
     }
 }
 
@@ -307,9 +331,14 @@ pub fn steam_direct_set_enabled(app: AppHandle, enabled: bool) {
 }
 
 #[tauri::command]
-pub fn steam_direct_libraries() -> Result<Vec<SteamDirectLibrary>, String> {
-    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
-    Ok(library::list_libraries(&steam))
+pub async fn steam_direct_libraries() -> Result<Vec<SteamDirectLibrary>, String> {
+    let steam = tokio::task::spawn_blocking(|| steam_install_path())
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?
+        .ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    tokio::task::spawn_blocking(move || library::list_libraries(&steam))
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))
 }
 
 /// Adds a folder to Steam's library list (Steam must be closed). Returns the
@@ -320,6 +349,8 @@ pub async fn steam_direct_register_library(
     path: String,
 ) -> Result<Vec<SteamDirectLibrary>, String> {
     require_enabled(&app)?;
+    let _library = LIBRARY_LOCK.lock().await;
+    ensure_idle()?;
     transfer::ensure_closed()?;
     let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
     let steam_for_task = steam.clone();

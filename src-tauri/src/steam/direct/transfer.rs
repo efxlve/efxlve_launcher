@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
+use futures::StreamExt;
 use serde::Serialize;
 use steamroom::cdn::{CdnClient, CdnServer, CdnServerPool};
 use steamroom::client::{LoggedIn, SteamClient};
@@ -20,7 +21,7 @@ use steamroom::depot::{AppId, ChunkId, DepotId, DepotKey};
 use steamroom_client::download::{BoxError, ChunkFetcher, DepotJob, DownloadStats, OldChunkLoc};
 use steamroom_client::event::DownloadEvent;
 
-use super::super::runtime::{steam_client_running, steam_client_running_now, steam_install_path};
+use super::super::runtime::{steam_client_running_now, steam_install_path};
 use super::auth;
 use super::content;
 use super::library;
@@ -554,10 +555,16 @@ pub(crate) async fn download_one_depot(
             ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
                 ticker.tick().await;
-                if let Some(steam) = steam_install_path() {
-                    if steam_client_running(&steam) {
-                        break;
-                    }
+                // Process/registry probes block; keep them off the async worker.
+                let running = tokio::task::spawn_blocking(|| {
+                    steam_install_path()
+                        .map(|steam| steam_client_running_now(&steam))
+                        .unwrap_or(false)
+                })
+                .await
+                .unwrap_or(false);
+                if running {
+                    break;
                 }
             }
         };
@@ -661,6 +668,17 @@ pub(crate) async fn inspect_plan_content(
     client: &steamroom::client::SteamClient<LoggedIn>,
     plan: &mut SteamDirectPlan,
 ) {
+    // Shared depots are known from the PICS plan already, so keep this warning
+    // even when a CDN or manifest lookup below fails early.
+    if !plan.shared_depots.is_empty()
+        && !plan
+            .warnings
+            .iter()
+            .any(|warning| warning == "@t:steamDirect.warnSharedDepots")
+    {
+        plan.warnings
+            .push("@t:steamDirect.warnSharedDepots".to_string());
+    }
     let Ok(app_id) = plan.app_id.parse::<u32>() else {
         return;
     };
@@ -670,30 +688,42 @@ pub(crate) async fn inspect_plan_content(
     let Ok(manifest_cdn) = steamroom::cdn::CdnClient::new() else {
         return;
     };
+    let branch = plan.branch.clone();
+    let depots = plan.depots.clone();
+    let checks = futures::stream::iter(depots.into_iter().map(|depot| {
+        let servers = &servers;
+        let manifest_pool = &manifest_pool;
+        let manifest_cdn = &manifest_cdn;
+        let branch = &branch;
+        async move {
+            let (Ok(depot_id), Ok(manifest_id)) = (
+                depot.depot_id.parse::<u32>(),
+                depot.manifest_id.parse::<u64>(),
+            ) else {
+                return false;
+            };
+            content::get_manifest(
+                client,
+                manifest_cdn,
+                manifest_pool,
+                servers,
+                app_id,
+                depot_id,
+                manifest_id,
+                branch,
+                None,
+            )
+            .await
+            .ok()
+            .map(|(manifest, _, _)| manifest.files.iter().any(is_install_script_file))
+            .unwrap_or(false)
+        }
+    }))
+    .buffer_unordered(4);
     let mut has_script = false;
-    for depot in &plan.depots {
-        let (Ok(depot_id), Ok(manifest_id)) = (
-            depot.depot_id.parse::<u32>(),
-            depot.manifest_id.parse::<u64>(),
-        ) else {
-            continue;
-        };
-        let Ok((manifest, _, _)) = content::get_manifest(
-            client,
-            &manifest_cdn,
-            &manifest_pool,
-            &servers,
-            app_id,
-            depot_id,
-            manifest_id,
-            &plan.branch,
-            None,
-        )
-        .await
-        else {
-            continue;
-        };
-        if manifest.files.iter().any(is_install_script_file) {
+    let mut checks = std::pin::pin!(checks);
+    while let Some(hit) = checks.next().await {
+        if hit {
             has_script = true;
         }
     }
@@ -705,15 +735,6 @@ pub(crate) async fn inspect_plan_content(
     {
         plan.warnings
             .push("@t:steamDirect.warnInstallScript".to_string());
-    }
-    if !plan.shared_depots.is_empty()
-        && !plan
-            .warnings
-            .iter()
-            .any(|warning| warning == "@t:steamDirect.warnSharedDepots")
-    {
-        plan.warnings
-            .push("@t:steamDirect.warnSharedDepots".to_string());
     }
 }
 

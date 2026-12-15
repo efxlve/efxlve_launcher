@@ -863,6 +863,43 @@ pub(crate) fn read_acf_file(path: &Path, steamapps: &Path) -> Option<AcfInfo> {
     parse_acf(&text, path.to_path_buf(), steamapps.to_path_buf())
 }
 
+/// Returns another registered app ID whose `installdir` resolves to the same
+/// game folder, so uninstall does not delete files shared with a second app.
+pub(crate) fn shared_install_dir(
+    steam: &Path,
+    app_id: &str,
+    target: &Path,
+) -> Option<String> {
+    let target_key = path_key(target);
+    for steamapps in library_folders(steam) {
+        let Ok(entries) = std::fs::read_dir(&steamapps) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.starts_with("appmanifest_") || !name.ends_with(".acf") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(entry.path()) else {
+                continue;
+            };
+            let Some(info) = parse_acf(&text, entry.path(), steamapps.clone()) else {
+                continue;
+            };
+            if info.app_id == app_id {
+                continue;
+            }
+            let Ok(other_dir) = info.game_dir() else {
+                continue;
+            };
+            if path_key(&other_dir) == target_key {
+                return Some(info.app_id);
+            }
+        }
+    }
+    None
+}
+
 fn vdf_backup_path(path: &Path) -> PathBuf {
     let name = path
         .file_name()
@@ -1037,16 +1074,28 @@ pub(crate) fn register_library(steam: &Path, raw_path: &str) -> Result<PathBuf, 
     if path.exists() && !path.is_dir() {
         return Err("@t:steamDirect.badLibrary".to_string());
     }
-    std::fs::create_dir_all(path.join("steamapps").join("common"))
-        .map_err(steam_error_io)?;
     let roots = library_roots(steam);
     if roots.iter().any(|root| path_key(root) == path_key(&path)) {
         return Ok(path);
     }
     let main = steam.join("steamapps").join("libraryfolders.vdf");
+    let config = steam.join("config").join("libraryfolders.vdf");
+    // Validate every existing library list before creating the target folder;
+    // a malformed or unreadable VDF must fail without leaving an empty library.
+    if main.exists() {
+        let text = std::fs::read_to_string(&main).map_err(steam_error_io)?;
+        insert_library_vdf(&text, &path)?;
+    } else {
+        insert_library_vdf(&empty_library_vdf(Some(steam)), &path)?;
+    }
+    if config.exists() {
+        let text = std::fs::read_to_string(&config).map_err(steam_error_io)?;
+        insert_library_vdf(&text, &path)?;
+    }
+    std::fs::create_dir_all(path.join("steamapps").join("common"))
+        .map_err(steam_error_io)?;
     let main_existed = main.is_file();
     let main_changed = update_library_vdf(&main, &path, Some(steam))?;
-    let config = steam.join("config").join("libraryfolders.vdf");
     if config.is_file() {
         if let Err(error) = update_library_vdf(&config, &path, None) {
             if main_changed {

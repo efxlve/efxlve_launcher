@@ -19,6 +19,19 @@ pub(crate) fn uninstall_at(steam: &std::path::Path, app_id: &str, delete_files: 
     let common = library::common_dir(&acf.library_root);
     let game_dir = acf.game_dir()?;
     if delete_files && game_dir.exists() {
+        if let Some(other_app) =
+            library::shared_install_dir(steam, app_id, &game_dir)
+        {
+            return Err(format!(
+                "@t:steamDirect.sharedInstallDir\u{1f}{other_app}"
+            ));
+        }
+        let exes = crate::legendary::transfers::discover_game_executables(&game_dir, None);
+        if !exes.is_empty()
+            && crate::legendary::transfers::is_game_process_running(Some(&game_dir), &exes)
+        {
+            return Err("@t:steamDirect.gameRunning".to_string());
+        }
         if !library::safe_to_delete(&common, &game_dir) {
             return Err("@t:steamDirect.unsafeDelete".to_string());
         }
@@ -62,6 +75,35 @@ mod tests {
         );
         std::fs::write(&path, text).unwrap();
         path
+    }
+
+    #[test]
+    fn uninstall_refuses_when_another_manifest_shares_the_folder() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-uninstall-shared-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let steam = root.join("Steam");
+        let game = steam.join("steamapps").join("common").join("Test Game");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("game.exe"), b"binary").unwrap();
+        write_vdf(&steam);
+        let acf = write_acf(&steam, "480", "Test Game");
+        write_acf(&steam, "481", "Test Game");
+        let record = root.join("installs.json");
+        let previous = std::env::var_os("EFXLVE_STEAM_DIRECT_RECORD");
+        std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", &record);
+        let error = uninstall_at(&steam, "480", true).unwrap_err();
+        assert!(error.starts_with("@t:steamDirect.sharedInstallDir"));
+        assert!(game.exists());
+        assert!(acf.exists());
+        match previous {
+            Some(value) => std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", value),
+            None => std::env::remove_var("EFXLVE_STEAM_DIRECT_RECORD"),
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
