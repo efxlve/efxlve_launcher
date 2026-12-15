@@ -227,6 +227,60 @@ pub(crate) struct DepotRun {
     pub stats: DownloadStats,
 }
 
+/// Turns steamroom's per-file progress events into monotonic byte progress
+/// that also advances while the current file's chunks complete. `DepotProgress`
+/// arrives only after a whole file is assembled, which leaves large `.pak` or
+/// archive files stuck at 0% for minutes.
+#[derive(Default)]
+struct DepotProgressTracker {
+    completed_bytes: u64,
+    current_file_bytes: u64,
+    local_files: u64,
+    total_files: u64,
+    file: String,
+}
+
+impl DepotProgressTracker {
+    fn new(base_files: u64, depot_files: u64) -> Self {
+        Self {
+            completed_bytes: 0,
+            current_file_bytes: 0,
+            local_files: 0,
+            total_files: base_files.saturating_add(depot_files),
+            file: String::new(),
+        }
+    }
+
+    fn apply(&mut self, event: &DownloadEvent, base_files: u64) {
+        match event {
+            DownloadEvent::DownloadStarted { total_files, .. } => {
+                self.total_files = base_files.saturating_add(*total_files);
+            }
+            DownloadEvent::FileStarted { filename } => {
+                self.file = filename.clone();
+                self.current_file_bytes = 0;
+            }
+            DownloadEvent::FileCompleted { .. } | DownloadEvent::FileSkipped { .. } => {
+                self.local_files = self.local_files.saturating_add(1);
+            }
+            DownloadEvent::ChunkCompleted { bytes } => {
+                self.current_file_bytes = self.current_file_bytes.saturating_add(*bytes);
+            }
+            DownloadEvent::DepotProgress {
+                completed_bytes, ..
+            } => {
+                self.completed_bytes = self.completed_bytes.max(*completed_bytes);
+                self.current_file_bytes = 0;
+            }
+            _ => {}
+        }
+    }
+
+    fn done_bytes(&self) -> u64 {
+        self.completed_bytes.saturating_add(self.current_file_bytes)
+    }
+}
+
 /// Downloads, updates or verifies one depot into `game_dir`, emitting
 /// `steam-direct-progress` while bytes move.
 #[allow(clippy::too_many_arguments)]
@@ -294,14 +348,10 @@ pub(crate) async fn download_one_depot(
     let name_owned = name.to_string();
     let phase_owned = phase.to_string();
     let pump = tokio::spawn(async move {
-        let mut local_done = 0u64;
-        let mut local_files = 0u64;
-        let mut total_files = base_files.saturating_add(depot_files);
-        let mut file: String = String::new();
+        let mut progress = DepotProgressTracker::new(base_files, depot_files);
         let mut last_emit = Instant::now();
         let mut last_time = Instant::now();
         let mut last_bytes = 0u64;
-        let mut rate = 0u64;
         super::emit_progress(
             app_for_task.as_ref(),
             &app_id_owned,
@@ -311,40 +361,22 @@ pub(crate) async fn download_one_depot(
             total_bytes,
             0,
             base_files,
-            total_files,
+            progress.total_files,
             "",
         );
         while let Some(event) = rx.recv().await {
-            match event {
-                DownloadEvent::DownloadStarted {
-                    total_files: event_files,
-                    ..
-                } => {
-                    total_files = base_files.saturating_add(event_files);
-                }
-                DownloadEvent::FileStarted { filename } => {
-                    file = filename;
-                }
-                DownloadEvent::FileCompleted { .. } | DownloadEvent::FileSkipped { .. } => {
-                    local_files = local_files.saturating_add(1);
-                }
-                DownloadEvent::DepotProgress {
-                    completed_bytes, ..
-                } => {
-                    local_done = completed_bytes;
-                }
-                _ => {}
-            }
+            progress.apply(&event, base_files);
             if last_emit.elapsed() >= Duration::from_millis(250) {
+                let local_done = progress.done_bytes();
                 let elapsed = last_time.elapsed().as_secs_f64().max(0.001);
-                if local_done >= last_bytes {
-                    rate = ((local_done - last_bytes) as f64 / elapsed) as u64;
-                }
+                let rate = if local_done >= last_bytes {
+                    ((local_done - last_bytes) as f64 / elapsed) as u64
+                } else {
+                    0
+                };
                 last_bytes = local_done;
                 last_time = Instant::now();
-                let done = base_bytes
-                    .saturating_add(local_done)
-                    .min(total_bytes);
+                let done = base_bytes.saturating_add(local_done).min(total_bytes);
                 super::emit_progress(
                     app_for_task.as_ref(),
                     &app_id_owned,
@@ -353,9 +385,9 @@ pub(crate) async fn download_one_depot(
                     done,
                     total_bytes,
                     rate,
-                    base_files.saturating_add(local_files),
-                    total_files,
-                    &file,
+                    base_files.saturating_add(progress.local_files),
+                    progress.total_files,
+                    &progress.file,
                 );
                 last_emit = Instant::now();
             }
@@ -955,6 +987,44 @@ mod tests {
         let result = fetcher.fetch_chunk(DepotId(1), &ChunkId([0u8; 20])).await;
         assert!(result.is_err());
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn chunk_progress_advances_before_a_file_completes() {
+        let mut progress = DepotProgressTracker::new(2, 4);
+        progress.apply(
+            &DownloadEvent::DownloadStarted {
+                total_bytes: 500,
+                total_files: 4,
+            },
+            2,
+        );
+        progress.apply(
+            &DownloadEvent::FileStarted {
+                filename: "big.pak".into(),
+            },
+            2,
+        );
+        progress.apply(&DownloadEvent::ChunkCompleted { bytes: 100 }, 2);
+        progress.apply(&DownloadEvent::ChunkCompleted { bytes: 50 }, 2);
+        assert_eq!(progress.done_bytes(), 150);
+        progress.apply(
+            &DownloadEvent::FileCompleted {
+                filename: "big.pak".into(),
+            },
+            2,
+        );
+        progress.apply(
+            &DownloadEvent::DepotProgress {
+                completed_bytes: 200,
+                total_bytes: 500,
+            },
+            2,
+        );
+        assert_eq!(progress.done_bytes(), 200);
+        assert_eq!(progress.local_files, 1);
+        assert_eq!(progress.total_files, 6);
+        assert_eq!(progress.file, "big.pak");
     }
 
     #[test]
