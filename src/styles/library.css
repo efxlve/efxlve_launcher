@@ -329,15 +329,18 @@
 .pcard {
   position: relative; cursor: pointer; min-width: 0;
 }
-/* Scrolling moves cards under a stationary pointer; keep them out of hover
-   hit-testing and drop transitions until the scroll settles. */
-#view.lib-card-scrolling .pgrid > .pcard,
-#view.lib-card-scrolling .profile-ach-card,
-#view.lib-card-scrolling .profile-recent-card {
-  pointer-events: none;
+/* Scrolling moves cards under a stationary pointer. Keep containment steady
+   and transitions off until the scroll settles, but never disable pointer
+   events: a click right after the scroll must still activate the card. */
+#view.lib-card-scrolling .pgrid > .pcard {
+  z-index: auto;
+}
+#view.lib-card-scrolling .pgrid > .pcard:not(.is-case) {
+  contain: layout paint;
 }
 #view.lib-card-scrolling .pgrid > .pcard .pcard-art,
-#view.lib-card-scrolling .pgrid > .pcard .pcard-caption {
+#view.lib-card-scrolling .pgrid > .pcard .pcard-caption,
+#view.lib-card-scrolling .pgrid > .pcard * {
   transition: none;
 }
 /* Containment stays while the grid is idle. Hover drops paint containment only,

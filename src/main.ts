@@ -322,7 +322,7 @@ function render(): void {
   if (pageReplaced) {
     viewEl.innerHTML = pageHtml;
     rememberViewHtml(pageHtml);
-    wireHorizontalWheelStrips(viewEl);
+    wireHorizontalWheelStrips(document);
   }
   if (S.view === "library") {
     setupLibScrollObserver();

@@ -117,4 +117,41 @@ describe("library cover cache", () => {
     const cacheCalls = vi.mocked(invoke).mock.calls.filter(([command]) => command === "cache_images");
     expect(cacheCalls.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("bounds concurrent cache batches for a large grid", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    let inFlight = 0;
+    let peak = 0;
+    const resolvers: Array<() => void> = [];
+    vi.mocked(invoke).mockImplementation((command, args) => {
+      if (command !== "cache_images" && command !== "cached_images") return Promise.resolve([]);
+      const urls = (args as { urls: string[] }).urls;
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      return new Promise((resolve) => {
+        resolvers.push(() => {
+          inFlight -= 1;
+          resolve(urls.map((url) => ({ url, dataUrl: DATA })));
+        });
+      });
+    });
+    const { warmImages } = await import("./picture-cache");
+    const { S } = await import("./state");
+    S.offlineMode = false;
+    const urls = Array.from({ length: 48 }, (_, i) => `https://cdn.example/cover-${i}.jpg`);
+
+    warmImages(urls, 480);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(peak).toBeGreaterThan(0);
+    expect(peak).toBeLessThanOrEqual(2);
+
+    while (resolvers.length > 0) {
+      const batch = resolvers.splice(0);
+      batch.forEach((release) => release());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(peak).toBeLessThanOrEqual(2);
+    }
+    const cacheCalls = vi.mocked(invoke).mock.calls.filter(([command]) => command === "cache_images");
+    expect(cacheCalls.length).toBe(3);
+  });
 });

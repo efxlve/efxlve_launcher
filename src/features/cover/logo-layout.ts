@@ -230,29 +230,36 @@ export function startLogoHeroAdjust(appName: string): void {
 export function stopLogoHeroAdjust(appName?: string): void {
   if (!S.isAdjustingLogo) return;
   S.isAdjustingLogo = false;
+  unwireLogoAdjustWheel();
   const target = appName || S.currentModalAppName;
   if (target) repaintGameHero(target);
 }
 
 let dragWired = false;
-const logoWheelWired = new WeakSet<HTMLElement>();
+const logoWheelHandlers = new WeakMap<HTMLElement, (ev: WheelEvent) => void>();
 
 /** Mouse wheel over the adjusting hero scales the logo; element-scoped so the
  *  document never carries a non-passive wheel listener. */
 function wireLogoAdjustWheel(hero: HTMLElement): void {
-  if (logoWheelWired.has(hero)) return;
-  logoWheelWired.add(hero);
-  hero.addEventListener(
-    "wheel",
-    (ev) => {
-      if (!S.isAdjustingLogo || !S.currentModalAppName) return;
-      ev.preventDefault();
-      const layout = getLogoLayout(S.currentModalAppName);
-      const step = ev.deltaY < 0 ? 0.05 : -0.05;
-      setLogoScale(S.currentModalAppName, layout.scale + step);
-    },
-    { passive: false },
-  );
+  if (logoWheelHandlers.has(hero)) return;
+  const handler = (ev: WheelEvent): void => {
+    if (!S.isAdjustingLogo || !S.currentModalAppName) return;
+    ev.preventDefault();
+    const layout = getLogoLayout(S.currentModalAppName);
+    const step = ev.deltaY < 0 ? 0.05 : -0.05;
+    setLogoScale(S.currentModalAppName, layout.scale + step);
+  };
+  logoWheelHandlers.set(hero, handler);
+  hero.addEventListener("wheel", handler, { passive: false });
+}
+
+function unwireLogoAdjustWheel(): void {
+  document.querySelectorAll<HTMLElement>(".gp-hero").forEach((hero) => {
+    const handler = logoWheelHandlers.get(hero);
+    if (!handler) return;
+    hero.removeEventListener("wheel", handler);
+    logoWheelHandlers.delete(hero);
+  });
 }
 
 /**

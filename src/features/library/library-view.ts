@@ -1059,6 +1059,34 @@ export async function primeVisibleCovers(): Promise<void> {
   await primeCachedImages(urls, IMAGE_COVER_WIDTH);
 }
 
+const pendingWarmCoverUrls = new Set<string>();
+let warmCoversScheduled = false;
+
+function flushPendingWarmCovers(): void {
+  warmCoversScheduled = false;
+  if (pendingWarmCoverUrls.size === 0) return;
+  const urls = [...pendingWarmCoverUrls];
+  pendingWarmCoverUrls.clear();
+  // warmImages reads the disk first in both modes and only downloads while
+  // online; retries are handled there too.
+  warmImages(urls, IMAGE_COVER_WIDTH);
+}
+
+function scheduleWarmCovers(): void {
+  if (warmCoversScheduled) return;
+  warmCoversScheduled = true;
+  // One shared idle pass coalesces chunks added during a long scroll instead of
+  // firing a separate timeout callback for every chunk.
+  const idleHost = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+  };
+  if (typeof idleHost.requestIdleCallback === "function") {
+    idleHost.requestIdleCallback(flushPendingWarmCovers, { timeout: 2000 });
+  } else {
+    window.setTimeout(flushPendingWarmCovers, 1500);
+  }
+}
+
 /**
  * Makes sure every cover the grid is about to paint is stored on disk. Online,
  * the disk cache answers first and misses are downloaded once; offline only the
@@ -1067,23 +1095,12 @@ export async function primeVisibleCovers(): Promise<void> {
 function warmCoverItems(items: EpicSummary[], immediate = false): void {
   const urls = coverUrls(items);
   if (urls.length === 0) return;
-  const run = (): void => {
-    // warmImages reads the disk first in both modes and only downloads while
-    // online; retries are handled there too.
-    warmImages(urls, IMAGE_COVER_WIDTH);
-  };
   if (immediate) {
-    run();
+    warmImages(urls, IMAGE_COVER_WIDTH);
     return;
   }
-  // `requestIdleCallback` is the point of this: a start-up burst of requests is
-  // what the chunked grid exists to avoid. The timeout keeps a long scroll
-  // session from starving the disk warm pass forever.
-  const idleHost = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
-  };
-  if (typeof idleHost.requestIdleCallback === "function") idleHost.requestIdleCallback(run, { timeout: 2000 });
-  else window.setTimeout(run, 1500);
+  for (const url of urls) pendingWarmCoverUrls.add(url);
+  scheduleWarmCovers();
 }
 
 /** The summaries the current grid renders, in order (page or chunk). */
@@ -1133,6 +1150,9 @@ export function patchLibraryGridInPlace(): boolean {
       if (!countEl || countEl.textContent !== String(group.items.length)) return false;
     }
   } else {
+    // Switching Group by back to None must replace the shelf markup even when
+    // the first chunk's card order happens to match.
+    if (resultsEl.querySelector(".lib-groups")) return false;
     expectedIds = renderedSlice(epicVisibleSummaries()).map((item) => item.appName);
   }
   const rendered = [...resultsEl.querySelectorAll<HTMLElement>("[data-lib-item]")];
@@ -1164,11 +1184,18 @@ function appendGroupedLibraryCards(
   const groups = buildLibraryGroups(visible);
   const oldPlan = planGroupedLibraryMounts(groups, oldMax);
   const newPlan = planGroupedLibraryMounts(groups, newMax);
-  const additions: Array<{ groupKey: string; items: EpicSummary[] }> = [];
+  const additions: Array<{ groupKey: string; before: number; total: number; items: EpicSummary[] }> = [];
   for (const group of groups) {
     const before = oldPlan.counts.get(group.collapseKey) ?? 0;
     const after = newPlan.counts.get(group.collapseKey) ?? 0;
-    if (after > before) additions.push({ groupKey: group.collapseKey, items: group.items.slice(before, after) });
+    if (after > before) {
+      additions.push({
+        groupKey: group.collapseKey,
+        before,
+        total: group.items.length,
+        items: group.items.slice(before, after),
+      });
+    }
   }
   if (additions.length === 0) return { ok: true, added: [], hasMore: newPlan.hasMore };
 
@@ -1177,24 +1204,43 @@ function appendGroupedLibraryCards(
     const key = section.dataset.libGroup || "";
     if (key) sections.set(key, section);
   });
-  for (const addition of additions) {
-    if (!sections.has(addition.groupKey)) return { ok: false, added: [], hasMore: newPlan.hasMore };
-  }
-
-  const added: EpicSummary[] = [];
+  const targets: Array<{
+    section: HTMLElement;
+    body: HTMLElement | null;
+    container: HTMLElement | null;
+    items: EpicSummary[];
+  }> = [];
   for (const addition of additions) {
     const section = sections.get(addition.groupKey);
-    if (!section) return { ok: false, added: [], hasMore: newPlan.hasMore };
-    const html = addition.items.map(renderItem).join("");
-    added.push(...addition.items);
+    if (!section || section.classList.contains("is-collapsed")) {
+      return { ok: false, added: [], hasMore: newPlan.hasMore };
+    }
+    const countEl = section.querySelector<HTMLElement>(":scope > .lib-group-head .lib-group-count");
+    if (!countEl || countEl.textContent !== String(addition.total)) {
+      return { ok: false, added: [], hasMore: newPlan.hasMore };
+    }
     const body = section.querySelector<HTMLElement>(":scope > .lib-group-body");
     if (!body) {
-      section.insertAdjacentHTML("beforeend", `<div class="lib-group-body">${renderResults(html, "")}</div>`);
+      if (addition.before !== 0) return { ok: false, added: [], hasMore: newPlan.hasMore };
+      targets.push({ section, body: null, container: null, items: addition.items });
       continue;
     }
     const container = body.querySelector<HTMLElement>(":scope > .pgrid, :scope > .lib-list");
     if (!container) return { ok: false, added: [], hasMore: newPlan.hasMore };
-    container.insertAdjacentHTML("beforeend", html);
+    const existing = container.querySelectorAll<HTMLElement>(":scope > [data-lib-item]").length;
+    if (existing !== addition.before) return { ok: false, added: [], hasMore: newPlan.hasMore };
+    targets.push({ section, body, container, items: addition.items });
+  }
+
+  const added: EpicSummary[] = [];
+  for (const target of targets) {
+    const html = target.items.map(renderItem).join("");
+    added.push(...target.items);
+    if (!target.body || !target.container) {
+      target.section.insertAdjacentHTML("beforeend", `<div class="lib-group-body">${renderResults(html, "")}</div>`);
+    } else {
+      target.container.insertAdjacentHTML("beforeend", html);
+    }
   }
   return { ok: true, added, hasMore: newPlan.hasMore };
 }
@@ -1311,6 +1357,10 @@ function finishCardScroll(): void {
   scheduleCardTilt(card);
 }
 
+function clearPointerPresence(): void {
+  hasPointerPosition = false;
+}
+
 /**
  * Tracks cursor position over a hovered card to drive 3D tilt, the normal
  * cover's cursor-following light, and the physical case's spine/foil
@@ -1323,6 +1373,9 @@ function wireCardSettle(): void {
   // `#view` is its own scroll container; scroll events do not bubble to window.
   if (viewEl) {
     viewEl.addEventListener("scroll", () => {
+      // Only the cover-grid views need hover suppression; scrolling Settings or
+      // Downloads must not walk their cards or schedule this timer.
+      if (S.view !== "library" && S.view !== "profile") return;
       cachedCardRect = null;
       if (!cardScrollActive) {
         cardScrollActive = true;
@@ -1345,6 +1398,8 @@ function wireCardSettle(): void {
     cachedCardRect = null;
     if (S.isCoverSizeOpen) syncDensityMenu();
   }, { passive: true });
+  document.documentElement?.addEventListener("pointerleave", clearPointerPresence, { passive: true });
+  window.addEventListener("blur", clearPointerPresence, { passive: true });
 
   // The lifted/tilted cover is driven by this class, not :hover. The browser
   // can drop :hover before pointerout runs, which used to start the leave
@@ -1352,6 +1407,11 @@ function wireCardSettle(): void {
   document.addEventListener(
     "pointerover",
     (e) => {
+      if (e.pointerType !== "touch") {
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        hasPointerPosition = true;
+      }
       if (cardScrollActive) return;
       if (
         e.pointerType === "touch" ||
@@ -1369,7 +1429,13 @@ function wireCardSettle(): void {
   document.addEventListener(
     "pointermove",
     (e) => {
-      if (cardScrollActive || e.pointerType === "touch") return;
+      if (e.pointerType === "touch") return;
+      // Keep the latest cursor position even while scrolling or off a card so
+      // finishCardScroll never revives a stale hover target.
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      hasPointerPosition = true;
+      if (cardScrollActive) return;
       // The tilt only exists on the library and profile cover grids. Every other
       // view skips the `closest()` walk on pointer move.
       if (S.view !== "library" && S.view !== "profile") {
@@ -1386,9 +1452,6 @@ function wireCardSettle(): void {
       }
       if (!card) return;
       markCardHovering(card);
-      lastPointerX = e.clientX;
-      lastPointerY = e.clientY;
-      hasPointerPosition = true;
       scheduleCardTilt(card);
     },
     { passive: true },

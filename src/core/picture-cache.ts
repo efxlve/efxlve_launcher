@@ -40,6 +40,15 @@ const RETRY_AFTER_MS = 30_000;
 /** Rust accepts at most 64 URLs per call; small chunks also keep a batch below
     the base64 memory budget and let every answer swap painted cards at once. */
 const MAX_BATCH_URLS = 16;
+/** Only two cache batches run at once; a large grid queues the rest instead of
+    firing dozens of IPC calls and base64 decodes together. */
+const MAX_IN_FLIGHT_BATCHES = 2;
+interface PendingImageBatch {
+  urls: string[];
+  width: number;
+}
+let activeImageBatches = 0;
+const pendingImageBatches: PendingImageBatch[] = [];
 /** A 1x1 transparent GIF: what an uncached image paints while offline, so the
     WebView never reaches for its network URL behind the offline gate. */
 const BLANK_IMAGE =
@@ -274,6 +283,56 @@ export function handleImageConnectivityChange(): void {
 }
 
 /**
+ * Runs queued warm batches with bounded concurrency. Offline, a queued batch
+ * switches to the cache-only command so it never starts a download after the
+ * connection or offline switch changed.
+ */
+function drainImageBatches(): void {
+  while (activeImageBatches < MAX_IN_FLIGHT_BATCHES && pendingImageBatches.length > 0) {
+    const batch = pendingImageBatches.shift();
+    if (!batch) break;
+    activeImageBatches += 1;
+    const { urls: chunk, width } = batch;
+    const command = remoteImagesAllowed() ? "cache_images" : "cached_images";
+    void invoke<CachedImage[]>(command, { urls: chunk, maxWidth: width })
+      .then((entries) => {
+        const returned = new Map<string, string>();
+        for (const entry of entries) returned.set(entry.url, entry.dataUrl || "");
+        let painted = false;
+        const paintedUrls = new Set<string>();
+        for (const url of chunk) {
+          const key = pictureKey(url, width);
+          const data = returned.get(url) || "";
+          if (data) {
+            rememberPicture(url, width, data);
+            failedAt.delete(key);
+            painted = true;
+            paintedUrls.add(url);
+          } else {
+            // A miss may be a dropped connection: keep it retryable instead
+            // of latching the URL for the rest of the session.
+            rememberFailure(key);
+          }
+          requested.delete(key);
+        }
+        // One pass per batch, touching only the URLs this batch added.
+        if (painted) swapPaintedImages(paintedUrls);
+      })
+      .catch(() => {
+        for (const url of chunk) {
+          const key = pictureKey(url, width);
+          requested.delete(key);
+          rememberFailure(key);
+        }
+      })
+      .finally(() => {
+        activeImageBatches -= 1;
+        drainImageBatches();
+      });
+  }
+}
+
+/**
  * Asks for a batch of pictures in the background and swaps whatever is on screen
  * when the answers land. Safe to call with duplicates, `null`s and data URLs.
  * `width` chooses a resized rendition; zero keeps the original.
@@ -309,39 +368,9 @@ export function warmImages(
     if (wanted.length === 0) return;
 
     for (let start = 0; start < wanted.length; start += MAX_BATCH_URLS) {
-      const chunk = wanted.slice(start, start + MAX_BATCH_URLS);
-      void invoke<CachedImage[]>("cache_images", { urls: chunk, maxWidth: width })
-        .then((entries) => {
-          const returned = new Map<string, string>();
-          for (const entry of entries) returned.set(entry.url, entry.dataUrl || "");
-          let painted = false;
-          const paintedUrls = new Set<string>();
-          for (const url of chunk) {
-            const key = pictureKey(url, width);
-            const data = returned.get(url) || "";
-            if (data) {
-              rememberPicture(url, width, data);
-              failedAt.delete(key);
-              painted = true;
-              paintedUrls.add(url);
-            } else {
-              // A miss may be a dropped connection: keep it retryable instead
-              // of latching the URL for the rest of the session.
-              rememberFailure(key);
-            }
-            requested.delete(key);
-          }
-          // One pass per batch, touching only the URLs this batch added.
-          if (painted) swapPaintedImages(paintedUrls);
-        })
-        .catch(() => {
-          for (const url of chunk) {
-            const key = pictureKey(url, width);
-            requested.delete(key);
-            rememberFailure(key);
-          }
-        });
+      pendingImageBatches.push({ urls: wanted.slice(start, start + MAX_BATCH_URLS), width });
     }
+    drainImageBatches();
   });
 }
 
@@ -401,6 +430,10 @@ export const imageCacheSize = () => invoke<number>("image_cache_size");
 /** Empties the picture cache; returns the bytes it held. */
 export async function clearImageCache(): Promise<number> {
   const bytes = await invoke<number>("clear_image_cache");
+  for (const batch of pendingImageBatches) {
+    for (const url of batch.urls) requested.delete(pictureKey(url, batch.width));
+  }
+  pendingImageBatches.length = 0;
   cachedPictures.clear();
   cachedByUrl.clear();
   requested.clear();
