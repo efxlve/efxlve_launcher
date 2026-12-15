@@ -84,6 +84,7 @@ export function steamDirectRowMeta(job: SteamDirectProgress): string {
   const pct = job.totalBytes > 0
     ? `%${Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100))}`
     : "";
+  const total = job.totalBytes > 0 ? fmtBytes(job.totalBytes) : t("common.calculating");
   const phase = job.phase === "repair"
     ? t("steamDirect.phaseRepair")
     : job.phase === "finalizing"
@@ -92,7 +93,7 @@ export function steamDirectRowMeta(job: SteamDirectProgress): string {
   return [
     phase,
     pct,
-    `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`,
+    `${fmtBytes(Math.max(job.doneBytes, 1))} / ${total}`,
     speed,
     files,
   ]
@@ -931,9 +932,9 @@ export function renderDownloads(): string {
     })
     .join("");
 
-  const steamDirectPaused = Object.values(S.steamDirectPaused).sort((left, right) =>
-    left.appId.localeCompare(right.appId),
-  );
+  const steamDirectPaused = Object.values(S.steamDirectPaused)
+    .filter((entry) => !S.steamDirectInstalling.has(entry.appId))
+    .sort((left, right) => left.appId.localeCompare(right.appId));
   const steamDirectPausedRows = steamDirectPaused
     .map((entry) => {
       const appName = entry.appName || `steam::${entry.appId}`;

@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "Das Passwort wird einmal an Steam gesendet und nie gespeichert. Das Sitzungstoken bleibt im versiegelten Tresor des Launchers.",
   "steamDirect.emailCode": "Geben Sie den Steam-Guard-Code ein, den Steam an Ihre E-Mail gesendet hat.",
   "steamDirect.mobileOnly": "Dieses Konto akzeptiert nur eine Bestätigung in der Steam-Mobil-App. Verwenden Sie stattdessen die QR-Anmeldung.",
-  "steamDirect.codeExpired": "Die Anmeldeanfrage ist abgelaufen. Beginnen Sie erneut."
+  "steamDirect.codeExpired": "Die Anmeldeanfrage ist abgelaufen. Beginnen Sie erneut.",
+  "steamDirect.busy": "Eine direkte Steam-Übertragung läuft bereits. Warten Sie, bis sie fertig ist, oder brechen Sie sie zuerst ab."
 }

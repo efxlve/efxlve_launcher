@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "Hasło jest wysyłane do Steam tylko raz i nie jest zapisywane. Token sesji pozostaje w zabezpieczonym sejfie launchera.",
   "steamDirect.emailCode": "Wpisz kod Steam Guard, który Steam wysłał na Twój e-mail.",
   "steamDirect.mobileOnly": "To konto akceptuje tylko zatwierdzenie w aplikacji mobilnej Steam. Użyj zamiast tego logowania QR.",
-  "steamDirect.codeExpired": "Żądanie logowania wygasło. Zacznij od nowa."
+  "steamDirect.codeExpired": "Żądanie logowania wygasło. Zacznij od nowa.",
+  "steamDirect.busy": "Bezpośredni transfer Steam już trwa. Poczekaj na jego zakończenie lub najpierw go anuluj."
 }

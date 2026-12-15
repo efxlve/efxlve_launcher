@@ -58,7 +58,9 @@ pub(crate) fn key_hex(key: &DepotKey) -> String {
 
 pub(crate) fn ensure_closed() -> Result<PathBuf, String> {
     let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
-    if steam_client_running(&steam) {
+    // Definitive read: a cached "not running" answer could let a transfer
+    // start in the same tick the user opens Steam.
+    if steam_client_running_now(&steam) {
         return Err("@t:steamDirect.closeSteam".to_string());
     }
     Ok(steam)
@@ -262,6 +264,7 @@ pub(crate) async fn download_one_depot(
             }
         };
         tokio::select! {
+            biased;
             _ = cancel.wait() => Err("@t:dl.cancelled".to_string()),
             _ = steam_guard => Err("@t:steamDirect.closeSteam".to_string()),
             res = &mut download => res.map_err(|report| {
@@ -294,6 +297,22 @@ pub(crate) async fn cdn_auth_for(
         .and_then(|token| token.token)
 }
 
+/// The installed ACF's language wins for updates; the requested language is
+/// only used for a fresh install. Replanning an existing game with the UI
+/// language could otherwise switch its audio/content depots.
+fn resolve_language(installed: Option<&library::AcfInfo>, requested: Option<&str>) -> String {
+    installed
+        .map(|info| info.language.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            requested
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(|value| value.to_ascii_lowercase())
+        })
+        .unwrap_or_else(|| "english".to_string())
+}
+
 /// Resolves PICS + an existing ACF into a complete plan for one app.
 pub(crate) async fn plan_for(
     client: &steamroom::client::SteamClient<LoggedIn>,
@@ -309,17 +328,7 @@ pub(crate) async fn plan_for(
         Some(info) => info.library_root.clone(),
         None => library::resolve_library(steam, library_path)?,
     };
-    let chosen_language = language
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| value.to_ascii_lowercase())
-        .or_else(|| {
-            installed
-                .as_ref()
-                .map(|info| info.language.trim().to_ascii_lowercase())
-                .filter(|value| !value.is_empty())
-        })
-        .unwrap_or_else(|| "english".to_string());
+    let chosen_language = resolve_language(installed.as_ref(), language);
     let mut plan = plan::select_plan(&details, "public", &chosen_language)?;
     let game_dir = library::safe_install_path(
         &library::common_dir(&chosen_library),
@@ -416,7 +425,13 @@ pub(crate) async fn install_app(
     cancel: Arc<CancelToken>,
 ) -> Result<TransferSummary, String> {
     let steam = ensure_closed()?;
-    let client = auth::connect_any(app).await?;
+    let client = {
+        // Wait for a read-only CM command that may have started before this
+        // job was registered; once the job exists, new read commands are
+        // rejected by `ensure_idle`.
+        let _read = super::READ_CM_LOCK.lock().await;
+        auth::connect_any(app).await?
+    };
     let owner = auth::owner_any(app);
     let app_id_text = app_id.to_string();
     let (plan, existing, library_root, game_dir) = plan_for(
@@ -443,6 +458,22 @@ pub(crate) async fn install_app(
     };
     if cancel.is_cancelled() {
         return Err("@t:dl.cancelled".to_string());
+    }
+
+    // A fresh install needs room for the assembled files and the temporary
+    // chunk staging; fail before a long transfer fills the drive. A partial
+    // folder from an interrupted attempt already holds verified files, so only
+    // the temporary download needs headroom there.
+    if existing.is_none() {
+        let free = library::available_space(&library_root);
+        let required = if game_dir.exists() {
+            plan.download_bytes
+        } else {
+            plan.install_bytes.saturating_add(plan.download_bytes)
+        };
+        if free > 0 && required > free {
+            return Err("@t:dl.diskFull".to_string());
+        }
     }
 
     let (servers, manifest_pool) = content::cdn_pool(&client).await?;
@@ -679,6 +710,29 @@ mod tests {
             "Data/installscript.txt"
         )));
         assert!(!is_install_script_file(&manifest_file("game.exe")));
+    }
+
+    #[test]
+    fn installed_language_wins_over_the_requested_language() {
+        let acf = crate::steam::direct::library::AcfInfo {
+            path: PathBuf::new(),
+            steamapps: PathBuf::new(),
+            library_root: PathBuf::new(),
+            app_id: "480".into(),
+            name: "Spacewar".into(),
+            install_dir: "Spacewar".into(),
+            build_id: "1".into(),
+            state_flags: 4,
+            size_on_disk: 0,
+            last_owner: String::new(),
+            last_played: 0,
+            language: "french".into(),
+            depots: Vec::new(),
+            shared_depots: Vec::new(),
+        };
+        assert_eq!(resolve_language(Some(&acf), Some("turkish")), "french");
+        assert_eq!(resolve_language(None, Some(" Turkish ")), "turkish");
+        assert_eq!(resolve_language(None, None), "english");
     }
 }
 

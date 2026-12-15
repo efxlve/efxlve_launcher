@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "Le mot de passe est envoyé une seule fois à Steam et n'est jamais enregistré. Le jeton de session reste dans le coffre scellé du lanceur.",
   "steamDirect.emailCode": "Saisissez le code Steam Guard que Steam a envoyé à votre adresse e-mail.",
   "steamDirect.mobileOnly": "Ce compte n'accepte que la validation dans l'application mobile Steam. Utilisez la connexion par QR à la place.",
-  "steamDirect.codeExpired": "La demande de connexion a expiré. Recommencez."
+  "steamDirect.codeExpired": "La demande de connexion a expiré. Recommencez.",
+  "steamDirect.busy": "Un transfert Steam direct est déjà en cours. Attendez qu'il se termine ou annulez-le d'abord."
 }

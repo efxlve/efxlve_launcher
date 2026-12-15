@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "密碼僅傳送給 Steam 一次，絕不儲存。工作階段權杖保存在啟動器的加密保管庫中。",
   "steamDirect.emailCode": "輸入 Steam 寄送到您電子郵件的 Steam Guard 驗證碼。",
   "steamDirect.mobileOnly": "此帳戶僅接受在 Steam 手機應用程式中核准。請改用 QR 登入。",
-  "steamDirect.codeExpired": "登入要求已過期。請重新開始。"
+  "steamDirect.codeExpired": "登入要求已過期。請重新開始。",
+  "steamDirect.busy": "Steam 直接傳輸正在進行中。請等待完成或先取消。"
 }

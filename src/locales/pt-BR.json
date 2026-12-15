@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "A senha é enviada ao Steam uma única vez e nunca é armazenada. O token da sessão fica no cofre lacrado do launcher.",
   "steamDirect.emailCode": "Digite o código Steam Guard que o Steam enviou para o seu e-mail.",
   "steamDirect.mobileOnly": "Esta conta só aceita aprovação no app móvel do Steam. Use o login por QR.",
-  "steamDirect.codeExpired": "A solicitação de login expirou. Comece novamente."
+  "steamDirect.codeExpired": "A solicitação de login expirou. Comece novamente.",
+  "steamDirect.busy": "Uma transferência direta do Steam já está em andamento. Aguarde terminar ou cancele primeiro."
 }

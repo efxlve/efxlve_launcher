@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "The password is sent to Steam once and never stored. The session token stays in the launcher's sealed vault.",
   "steamDirect.emailCode": "Enter the Steam Guard code Steam sent to your email.",
   "steamDirect.mobileOnly": "This account only accepts approval in the Steam mobile app. Use QR sign-in instead.",
-  "steamDirect.codeExpired": "The sign-in request expired. Start again."
+  "steamDirect.codeExpired": "The sign-in request expired. Start again.",
+  "steamDirect.busy": "A Steam direct transfer is already running. Wait for it to finish or cancel it first."
 }

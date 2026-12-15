@@ -16,6 +16,7 @@ use serde::Serialize;
 use sha1::{Digest, Sha1};
 use steamroom::depot::manifest::DepotManifest;
 use steamroom::depot::DepotKey;
+use steamroom::enums::DepotFileFlags;
 
 use super::super::runtime::steam_install_path;
 use super::{auth, content, library, steam_error, transfer, CancelToken};
@@ -84,6 +85,13 @@ fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirect
     let mut report = SteamDirectVerifyReport::default();
     for manifest in manifests {
         for file in &manifest.files {
+            let flags = DepotFileFlags::from_bits_retain(file.flags);
+            // Directory entries are placeholders for empty folders, not files
+            // to hash; treating them as files marked every existing folder
+            // corrupt. Regular files create their parent folders themselves.
+            if flags.is_directory() {
+                continue;
+            }
             report.files += 1;
             let rel = file.normalized_path();
             let path = match library::safe_install_path(game_dir, &rel) {
@@ -96,7 +104,7 @@ fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirect
                     continue;
                 }
             };
-            if file.link_target.is_some() {
+            if flags.is_symlink() || file.link_target.is_some() {
                 match std::fs::symlink_metadata(&path) {
                     Ok(_) => report.checked += 1,
                     Err(_) => {
@@ -159,6 +167,9 @@ async fn resolve_depots(
         pending.push((depot_id, manifest_id, key));
     }
     if !pending.is_empty() {
+        // Only the network resolution needs the CM slot; hashing the game
+        // afterwards must not block other read-only commands.
+        let _read = super::READ_CM_LOCK.lock().await;
         let client = auth::connect_any(app).await?;
         let (servers, pool) = content::cdn_pool(&client).await?;
         let cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
@@ -289,4 +300,59 @@ pub(crate) async fn verify_app(
     );
     report.repaired = bad_count;
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use steamroom::depot::manifest::ManifestFile;
+
+    fn sha1_of(bytes: &[u8]) -> [u8; 20] {
+        let mut hasher = Sha1::new();
+        hasher.update(bytes);
+        hasher.finalize().into()
+    }
+
+    #[test]
+    fn directory_entries_are_not_reported_as_corrupt_files() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-verify-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        std::fs::create_dir_all(game.join("sub")).unwrap();
+        std::fs::write(game.join("sub").join("file.bin"), b"hello").unwrap();
+
+        let mut dir = ManifestFile::new("sub".into(), 0);
+        dir.flags = DepotFileFlags::DIRECTORY.bits();
+        let mut file = ManifestFile::new("sub\\file.bin".into(), 5);
+        file.sha_content = Some(sha1_of(b"hello"));
+        let manifest = DepotManifest::new(vec![dir, file]);
+
+        let report = verify_manifests(&game, &[manifest]);
+        assert_eq!(report.files, 1);
+        assert_eq!(report.checked, 1);
+        assert_eq!(report.missing, 0);
+        assert_eq!(report.corrupt, 0);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_missing_file_is_still_reported_after_directory_filtering() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-verify-missing-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        std::fs::create_dir_all(&game).unwrap();
+        let mut file = ManifestFile::new("missing.bin".into(), 5);
+        file.sha_content = Some(sha1_of(b"hello"));
+        let report = verify_manifests(&game, &[DepotManifest::new(vec![file])]);
+        assert_eq!(report.files, 1);
+        assert_eq!(report.missing, 1);
+        assert_eq!(report.corrupt, 0);
+        let _ = std::fs::remove_dir_all(root);
+    }
 }

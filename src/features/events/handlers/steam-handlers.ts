@@ -11,6 +11,7 @@ import { S } from "../../../core/state";
 import { toast } from "../../../core/toast";
 import { askChoice, askConfirm } from "../../../core/confirm-dialog";
 import { summaryOf } from "../../../core/selectors";
+import { patchLibraryCardDom } from "../../../core/game-view";
 import { localizeMessage, t as i18nT } from "../../../i18n";
 import { epicSelectFolderDialog } from "../../../epic";
 import {
@@ -182,6 +183,12 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       const enabled = (target as HTMLInputElement).checked;
       S.steamDirectEnabled = enabled;
       if (S.steamDirectStatus) S.steamDirectStatus.enabled = enabled;
+      if (!enabled) {
+        S.steamDirectAuthStep = "idle";
+        S.steamDirectAuthUser = "";
+        S.steamDirectAuthError = "";
+        S.steamDirectAuthKinds = [];
+      }
       void steamDirectSetEnabled(enabled)
         .then(() => (enabled ? hydrateSteamDirectStatus() : undefined))
         .then(() => {
@@ -229,6 +236,10 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
 
     case "steam-direct-cancel":
       if (id) {
+        // Cancel overrides a pause request: a paused row must not appear after
+        // the user explicitly cancelled the job.
+        S.steamDirectPauseRequested.delete(id);
+        delete S.steamDirectPaused[id];
         void steamDirectCancel(id).catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
       }
       return true;
@@ -258,7 +269,6 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       if (!id) return true;
       const paused = S.steamDirectPaused[id];
       if (!paused || S.steamDirectInstalling.has(id)) return true;
-      delete S.steamDirectPaused[id];
       S.steamDirectJobMeta[id] = {
         appName: paused.appName,
         title: paused.title,
@@ -283,12 +293,13 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       updateBadge("progress");
       setView("downloads");
       scheduleRender();
+      // Keep the paused entry while the job runs; the Downloads view hides it
+      // until the job succeeds or fails. A failure can then offer Resume again.
       void steamDirectInstall(id, paused.library, paused.language).catch((e: unknown) => {
         S.steamDirectInstalling.delete(id);
         delete S.steamDirectProgress[id];
         delete S.steamDirectApps[id];
         delete S.steamDirectJobMeta[id];
-        S.steamDirectPaused[id] = paused;
         updateBadge("full");
         toast(localizeMessage(String(e)), "err");
         scheduleRender();
@@ -392,6 +403,8 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
                 `<button class="btn primary small" data-act="steam-direct-update" data-id="${id}">${i18nT("manage.ubiUpdateApply")}</button>`,
               );
             }
+          } else {
+            row?.querySelector("[data-act='steam-direct-update']")?.remove();
           }
         })
         .catch((e: unknown) => {
@@ -431,6 +444,8 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
                 `<button class="btn primary small" data-act="steam-direct-repair" data-id="${id}">${i18nT("manage.eaContentRepair")}</button>`,
               );
             }
+          } else {
+            row?.querySelector("[data-act='steam-direct-repair']")?.remove();
           }
         })
         .catch((e: unknown) => {
@@ -475,8 +490,16 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         .finally(() => {
           S.steamDirectVerifying.delete(id);
           S.steamDirectInstalling.delete(id);
+          S.steamDirectPauseRequested.delete(id);
           delete S.steamDirectApps[id];
           delete S.steamDirectProgress[id];
+          // A repair emits progress but not a done event; clear the library
+          // card once here so it cannot keep a stale downloading state.
+          const repaired = summaryOf(appName);
+          if (repaired) repaired.downloading = false;
+          const mapped = S.allGamesMap.get(appName);
+          if (mapped) mapped.downloading = false;
+          if (S.view === "library") patchLibraryCardDom(appName);
           updateBadge("full");
           scheduleRender();
         });

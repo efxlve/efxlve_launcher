@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "비밀번호는 Steam에 한 번만 전송되며 저장되지 않습니다. 세션 토큰은 런처의 봉인된 보관소에 보관됩니다.",
   "steamDirect.emailCode": "Steam이 이메일로 보낸 Steam Guard 코드를 입력하세요.",
   "steamDirect.mobileOnly": "이 계정은 Steam 모바일 앱 승인만 허용합니다. 대신 QR 로그인을 사용하세요.",
-  "steamDirect.codeExpired": "로그인 요청이 만료되었습니다. 다시 시작하세요."
+  "steamDirect.codeExpired": "로그인 요청이 만료되었습니다. 다시 시작하세요.",
+  "steamDirect.busy": "Steam 직접 전송이 이미 실행 중입니다. 완료될 때까지 기다리거나 먼저 취소하세요."
 }

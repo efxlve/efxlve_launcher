@@ -861,7 +861,13 @@ export async function initApp(hooks: {
         hooks.scheduleRender();
         return;
       }
-      delete S.steamDirectPaused[failure.appId];
+      // A failed resume keeps its paused entry so the user can retry after
+      // fixing the cause (network, Steam reopened); a plain failure has none.
+      const pausedEntry = S.steamDirectPaused[failure.appId];
+      if (pausedEntry) {
+        pausedEntry.doneBytes = progress?.doneBytes ?? pausedEntry.doneBytes;
+        pausedEntry.totalBytes = progress?.totalBytes || pausedEntry.totalBytes;
+      }
       if (row) {
         row.downloading = false;
         const mapped = S.allGamesMap.get(row.key);

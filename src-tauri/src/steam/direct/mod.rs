@@ -133,6 +133,10 @@ impl CancelToken {
 
 static JOBS: OnceLock<Mutex<HashMap<u32, Arc<CancelToken>>>> = OnceLock::new();
 static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
+/// Serializes the short CM sessions used by plan/update-check/verify. Two
+/// simultaneous client logons for the same account can close each other, so
+/// read-only commands must not overlap either.
+static READ_CM_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn jobs() -> &'static Mutex<HashMap<u32, Arc<CancelToken>>> {
     JOBS.get_or_init(|| Mutex::new(HashMap::new()))
@@ -170,10 +174,29 @@ fn register_job(app_id: u32) -> Result<(ActiveJobGuard, Arc<CancelToken>), Strin
     // One CM job at a time: a second logon for the same account can close the
     // first session, which would interrupt its manifest fetches.
     if !map.is_empty() {
-        return Err("@t:dl.alreadyQueued".to_string());
+        return Err("@t:steamDirect.busy".to_string());
     }
     map.insert(app_id, cancel.clone());
     Ok((ActiveJobGuard { app_id }, cancel))
+}
+
+/// Read-only commands that open a CM connection must not run beside an active
+/// transfer: a second logon can close the transfer's session. Cached/offline
+/// work remains available where it does not need a client.
+fn ensure_idle() -> Result<(), String> {
+    if is_downloading() {
+        Err("@t:steamDirect.busy".to_string())
+    } else {
+        Ok(())
+    }
+}
+
+fn cancel_all_jobs() {
+    if let Ok(map) = jobs().lock() {
+        for cancel in map.values() {
+            cancel.cancel();
+        }
+    }
 }
 
 fn job_running(app_id: u32) -> bool {
@@ -271,6 +294,8 @@ pub fn steam_direct_set_enabled(app: AppHandle, enabled: bool) {
     crate::save_settings(&app, &settings);
     if !enabled {
         clear_last_error();
+        cancel_all_jobs();
+        auth::cancel_pending_login();
     }
 }
 
@@ -333,6 +358,9 @@ pub async fn steam_direct_plan(
     language: Option<String>,
 ) -> Result<SteamDirectPlan, String> {
     require_enabled(&app)?;
+    ensure_idle()?;
+    let _read = READ_CM_LOCK.lock().await;
+    ensure_idle()?;
     let id = parse_app_id(&app_id)?;
     let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
     let client = auth::connect(&app).await.map_err(|error| {
@@ -356,6 +384,9 @@ pub async fn steam_direct_check_update(
     app_id: String,
 ) -> Result<SteamDirectUpdate, String> {
     require_enabled(&app)?;
+    ensure_idle()?;
+    let _read = READ_CM_LOCK.lock().await;
+    ensure_idle()?;
     parse_app_id(&app_id)?;
     let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
     let acf = library::find_installed(&steam, &app_id)
@@ -374,6 +405,9 @@ pub async fn steam_direct_check_updates(app: AppHandle) -> Result<Vec<SteamDirec
     if records.is_empty() {
         return Ok(Vec::new());
     }
+    ensure_idle()?;
+    let _read = READ_CM_LOCK.lock().await;
+    ensure_idle()?;
     let client = auth::connect(&app).await?;
     let mut updates = Vec::new();
     for record in records {
@@ -471,6 +505,7 @@ pub async fn steam_direct_verify(
         drop(guard);
         result
     } else {
+        ensure_idle()?;
         verify::verify_app(Some(&app), id, false, None).await
     }
 }
@@ -524,6 +559,19 @@ mod tests {
         assert!(!cancel.is_cancelled());
         cancel.cancel();
         assert!(cancel.is_cancelled());
+    }
+
+    #[test]
+    fn a_running_job_blocks_second_work() {
+        let (guard, cancel) = register_job(480).unwrap();
+        assert!(ensure_idle().is_err());
+        assert!(matches!(
+            register_job(481),
+            Err(message) if message == "@t:steamDirect.busy"
+        ));
+        cancel.cancel();
+        drop(guard);
+        assert!(ensure_idle().is_ok());
     }
 
     /// Live Spacewar (480/481) smoke test. Run with Steam closed:

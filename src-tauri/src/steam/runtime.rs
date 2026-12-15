@@ -135,23 +135,19 @@ pub(super) fn steam_client_running_now(steam: &Path) -> bool {
             }
         }
     }
-    #[cfg(windows)]
-    {
-        // Do not use `is_game_process_running(None, ...)`: its shared-host
-        // filter deliberately drops `steam.exe`, which is exactly the process
-        // a direct transfer must see. The process-name snapshot is the raw
-        // Toolhelp list.
-        crate::legendary::transfers::process_name_snapshot()
-            .iter()
-            .any(|name| name == "steam.exe")
-    }
-    #[cfg(not(windows))]
-    {
-        let names = crate::legendary::transfers::process_name_snapshot();
-        names
-            .iter()
-            .any(|name| name == "steam" || name == "steam_osx")
-    }
+    // Do not use `is_game_process_running(None, ...)`: its shared-host filter
+    // deliberately drops `steam.exe`, which is exactly the process a direct
+    // transfer must see. The process-name snapshot is the raw process list.
+    crate::legendary::transfers::process_name_snapshot()
+        .iter()
+        .any(|name| is_steam_process_name(name))
+}
+
+/// Names that mean the Steam client is running. Kept separate from the
+/// shared-host game detector because that detector intentionally ignores
+/// `steam.exe` to avoid mistaking it for a game.
+pub(super) fn is_steam_process_name(name: &str) -> bool {
+    matches!(name, "steam.exe" | "steam" | "steam_osx")
 }
 
 #[cfg(windows)]
@@ -240,6 +236,15 @@ mod tests {
             path_key(Path::new(r"c:\program files (x86)\steam\steamapps"))
         );
     }
+    #[test]
+    fn steam_process_names_survive_the_shared_host_filter() {
+        assert!(is_steam_process_name("steam.exe"));
+        assert!(is_steam_process_name("steam"));
+        assert!(is_steam_process_name("steam_osx"));
+        assert!(!is_steam_process_name("steamwebhelper.exe"));
+        assert!(!is_steam_process_name("game.exe"));
+    }
+
     /// Live check against this machine's Steam install.
     /// Run: `cargo test live_steam -- --ignored --nocapture`
     #[test]
@@ -250,6 +255,7 @@ mod tests {
             return;
         };
         println!("steam: {}", path.display());
+        println!("steam client running: {}", steam_client_running_now(&path));
         let folders = library_folders(&path);
         println!("libraries: {}", folders.len());
         for folder in &folders {

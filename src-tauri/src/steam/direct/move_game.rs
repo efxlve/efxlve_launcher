@@ -65,7 +65,11 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("acf.efxlve-new");
     std::fs::write(&tmp, bytes).map_err(io_error)?;
     if std::fs::rename(&tmp, path).is_err() {
-        std::fs::copy(&tmp, path).map_err(io_error)?;
+        if let Err(error) = std::fs::copy(&tmp, path) {
+            let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::remove_file(path);
+            return Err(io_error(error));
+        }
         let _ = std::fs::remove_file(&tmp);
     }
     Ok(())
@@ -116,7 +120,12 @@ pub(crate) fn move_game_at(
 
     let moved_by_rename = std::fs::rename(&source_dir, &destination_dir).is_ok();
     if !moved_by_rename {
-        copy_tree(&source_dir, &destination_dir)?;
+        if let Err(error) = copy_tree(&source_dir, &destination_dir) {
+            // A full disk mid-copy must not leave a partial destination folder
+            // that makes the next move fail with "target exists".
+            let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
+            return Err(error);
+        }
         if let Err(error) = crate::legendary::transfers::force_remove_dir_all(&source_dir) {
             let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
             return Err(format!("@t:steamDirect.failed\u{1f}{error}"));
@@ -143,9 +152,8 @@ pub(crate) fn move_game_at(
         return Err("@t:steamDirect.moveVerify".to_string());
     }
 
-    // Keep a backup of the source manifest, then remove it.
-    let source_backup = acf.path.with_extension("acf.efxlve-backup");
-    let _ = std::fs::copy(&acf.path, &source_backup);
+    // The destination ACF was read back successfully; the source manifest can
+    // now be removed without leaving a stale backup in the old library.
     if let Err(error) = std::fs::remove_file(&acf.path) {
         let _ = std::fs::remove_file(&destination_acf);
         move_tree_back(&destination_dir, &source_dir);

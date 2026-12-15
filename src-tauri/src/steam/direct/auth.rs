@@ -286,6 +286,7 @@ pub struct SteamDirectQr {
 /// mobile app; `steam_direct_status` flips to `signed_in` when it lands.
 #[tauri::command]
 pub async fn steam_direct_qr_begin(app: tauri::AppHandle) -> Result<SteamDirectQr, String> {
+    super::ensure_idle()?;
     super::ensure_crypto_provider();
     cancel_qr_task();
     clear_cred_challenge();
@@ -293,15 +294,20 @@ pub async fn steam_direct_qr_begin(app: tauri::AppHandle) -> Result<SteamDirectQ
         state.pending = true;
         state.error.clear();
     }
-    let flow = match LoginBuilder::new().device_name(DEVICE_NAME).with_qr().begin().await {
-        Ok(flow) => flow,
-        Err(error) => {
-            if let Ok(mut state) = QR_STATE.lock() {
-                state.pending = false;
-                state.error = login_error(error);
-            }
-            return Err("@t:steamDirect.qrFailed".to_string());
-        }
+    let flow = {
+        let _read = super::READ_CM_LOCK.lock().await;
+        LoginBuilder::new()
+            .device_name(DEVICE_NAME)
+            .with_qr()
+            .begin()
+            .await
+            .map_err(|error| {
+                if let Ok(mut state) = QR_STATE.lock() {
+                    state.pending = false;
+                    state.error = login_error(error);
+                }
+                "@t:steamDirect.qrFailed".to_string()
+            })?
     };
     let challenge_url = flow.challenge_url().to_string();
     let svg = crate::steam_auth::qr_svg(&challenge_url)?;
@@ -371,6 +377,16 @@ fn cancel_qr_task() {
     }
 }
 
+/// Drops every pending sign-in (QR, password challenge) and its UI state.
+pub(crate) fn cancel_pending_login() {
+    cancel_qr_task();
+    clear_cred_challenge();
+    if let Ok(mut state) = QR_STATE.lock() {
+        state.pending = false;
+        state.error.clear();
+    }
+}
+
 #[tauri::command]
 pub fn steam_direct_qr_cancel() {
     cancel_qr_task();
@@ -390,6 +406,7 @@ pub async fn steam_direct_login_credentials(
     account: String,
     password: String,
 ) -> Result<SteamDirectPasswordLogin, String> {
+    super::ensure_idle()?;
     super::ensure_crypto_provider();
     cancel_qr_task();
     clear_cred_challenge();
@@ -401,12 +418,15 @@ pub async fn steam_direct_login_credentials(
     if account.is_empty() || password.is_empty() {
         return Err("@t:steam.err.empty".to_string());
     }
-    let flow = LoginBuilder::new()
-        .device_name(DEVICE_NAME)
-        .with_credentials(account.clone(), password)
-        .begin()
-        .await
-        .map_err(credential_error)?;
+    let flow = {
+        let _read = super::READ_CM_LOCK.lock().await;
+        LoginBuilder::new()
+            .device_name(DEVICE_NAME)
+            .with_credentials(account.clone(), password)
+            .begin()
+            .await
+            .map_err(credential_error)?
+    };
     match flow {
         CredentialsLoginFlow::Approved(approved) => {
             let tokens = approved.tokens().clone();
@@ -464,7 +484,11 @@ pub async fn steam_direct_login_code(
     } else {
         return Err("@t:steamDirect.mobileOnly".to_string());
     };
-    match challenge.submit_code(&code, kind).await {
+    let result = {
+        let _read = super::READ_CM_LOCK.lock().await;
+        challenge.submit_code(&code, kind).await
+    };
+    match result {
         Ok(approved) => {
             let tokens = approved.tokens().clone();
             if !finish_login(&app, tokens, "") {
@@ -498,7 +522,14 @@ pub fn steam_direct_login_cancel() {
 /// shortcut for users whose client session is on this PC.
 #[tauri::command]
 pub fn steam_direct_login_local(app: tauri::AppHandle) -> Result<SteamDirectAuthStatus, String> {
+    super::ensure_idle()?;
+    // Importing a local token must win over a QR attempt that is still open.
+    cancel_qr_task();
     clear_cred_challenge();
+    if let Ok(mut state) = QR_STATE.lock() {
+        state.pending = false;
+        state.error.clear();
+    }
     let (account_name, steam_id, refresh_token) = local_token()?;
     persist(&app, account_name, steam_id, refresh_token);
     if let Ok(mut state) = QR_STATE.lock() {
@@ -562,8 +593,8 @@ fn local_accounts(steam: &std::path::Path) -> Vec<LocalAccount> {
 /// Clears the direct-download session and any pending QR sign-in.
 #[tauri::command]
 pub fn steam_direct_logout(app: tauri::AppHandle) {
-    cancel_qr_task();
-    clear_cred_challenge();
+    cancel_pending_login();
+    super::cancel_all_jobs();
     let _ = std::fs::remove_file(vault_path(&app));
     if let Ok(mut state) = QR_STATE.lock() {
         state.pending = false;

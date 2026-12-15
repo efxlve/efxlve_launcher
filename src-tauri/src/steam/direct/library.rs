@@ -16,14 +16,18 @@ use super::super::library::library_folders;
 use super::super::runtime::path_key;
 use super::super::vdf::{parse_vdf, Vdf};
 
+/// User home used for the launcher's own Steam data. Windows sets
+/// `USERPROFILE`, while the Unix previews use `HOME`; never fall back to a
+/// world-writable temp folder when a real home is available.
 pub(crate) fn data_dir() -> PathBuf {
     if let Some(path) = std::env::var_os("EFXLVE_STEAM_DIRECT_DATA_DIR") {
         return PathBuf::from(path);
     }
-    std::env::var_os("USERPROFILE")
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join(".config")
+        .unwrap_or_else(std::env::temp_dir);
+    home.join(".config")
         .join("efxlve")
         .join("steam_direct")
 }
@@ -81,30 +85,36 @@ pub(crate) fn find_record(app_id: &str) -> Option<SteamDirectRecord> {
         .find(|record| record.app_id == app_id)
 }
 
+fn save_records(records: &[SteamDirectRecord]) {
+    let Ok(text) = serde_json::to_string_pretty(records) else {
+        return;
+    };
+    let path = record_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = path.with_extension("json.tmp");
+    if std::fs::write(&tmp, text).is_err() {
+        return;
+    }
+    if std::fs::rename(&tmp, &path).is_err() {
+        let _ = std::fs::copy(&tmp, &path);
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
 pub(crate) fn save_record(record: &SteamDirectRecord) {
     let mut records = load_records();
     records.retain(|existing| existing.app_id != record.app_id);
     records.push(record.clone());
     records.sort_by(|a, b| a.app_id.cmp(&b.app_id));
-    let path = record_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Ok(text) = serde_json::to_string_pretty(&records) {
-        let _ = std::fs::write(path, text);
-    }
+    save_records(&records);
 }
 
 pub(crate) fn remove_record(app_id: &str) {
     let mut records = load_records();
     records.retain(|record| record.app_id != app_id);
-    let path = record_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Ok(text) = serde_json::to_string_pretty(&records) {
-        let _ = std::fs::write(path, text);
-    }
+    save_records(&records);
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -116,7 +126,7 @@ pub struct SteamDirectLibrary {
     pub is_default: bool,
 }
 
-fn available_space(path: &Path) -> u64 {
+pub(crate) fn available_space(path: &Path) -> u64 {
     let normalized = path.to_string_lossy().replace('/', "\\").to_lowercase();
     let disks = sysinfo::Disks::new_with_refreshed_list();
     let mut best: Option<(usize, u64)> = None;
@@ -421,7 +431,17 @@ fn acf_text(
     field("installdir", &plan.install_dir);
     field("LastUpdated", &now.to_string());
     field("LastPlayed", &last_played.to_string());
-    field("SizeOnDisk", &plan.install_bytes.to_string());
+    let extra_size = existing
+        .map(|info| {
+            info.depots
+                .iter()
+                .filter(|old| !plan.depots.iter().any(|depot| depot.depot_id == old.depot_id))
+                .map(|old| old.size)
+                .sum::<u64>()
+        })
+        .unwrap_or(0);
+    let total_install_size = plan.install_bytes.saturating_add(extra_size);
+    field("SizeOnDisk", &total_install_size.to_string());
     field("StagingSize", "0");
     field("buildid", &plan.build_id);
     field("LastOwner", &last_owner);
@@ -429,8 +449,8 @@ fn acf_text(
     field("UpdateResult", "0");
     field("BytesToDownload", &plan.download_bytes.to_string());
     field("BytesDownloaded", &plan.download_bytes.to_string());
-    field("BytesToStage", &plan.install_bytes.to_string());
-    field("BytesStaged", &plan.install_bytes.to_string());
+    field("BytesToStage", &total_install_size.to_string());
+    field("BytesStaged", &total_install_size.to_string());
     field("TargetBuildID", &plan.build_id);
     field("AutoUpdateBehavior", "0");
     field("AllowOtherDownloadsWhileRunning", "0");
@@ -499,16 +519,25 @@ pub(crate) fn write_acf(
     let path = steamapps.join(format!("appmanifest_{}.acf", plan.app_id));
     let existing = find_installed(steam, &plan.app_id);
     let text = acf_text(plan, owner, steam, existing.as_ref(), now_secs());
-    if path.exists() {
-        let backup = path.with_extension("acf.efxlve-backup");
+    let backup = path.with_extension("acf.efxlve-backup");
+    let had_existing = path.exists();
+    if had_existing {
         let _ = std::fs::copy(&path, &backup);
-        // Parse the old copy once to keep LastPlayed (and remember it if the
-        // same app was installed in another library before a move).
     }
     let tmp = path.with_extension("acf.efxlve-new");
-    std::fs::write(&tmp, text).map_err(|error| format!("ACF write failed: {error}"))?;
+    std::fs::write(&tmp, text).map_err(steam_error_io)?;
     if std::fs::rename(&tmp, &path).is_err() {
-        std::fs::copy(&tmp, &path).map_err(|error| format!("ACF write failed: {error}"))?;
+        if let Err(error) = std::fs::copy(&tmp, &path) {
+            // A failed fallback copy can leave a partial ACF. Restore the
+            // previous file when there was one, otherwise remove the fragment.
+            if backup.is_file() {
+                let _ = std::fs::copy(&backup, &path);
+            } else if !had_existing {
+                let _ = std::fs::remove_file(&path);
+            }
+            let _ = std::fs::remove_file(&tmp);
+            return Err(steam_error_io(error));
+        }
         let _ = std::fs::remove_file(&tmp);
     }
     Ok(path)
@@ -812,6 +841,28 @@ mod tests {
         assert_eq!(info.depots[0].size, 1_906_055);
         assert_eq!(info.shared_depots, vec![("229006".into(), "228980".into())]);
         assert!(acf_is_current(&plan, &info));
+    }
+
+    #[test]
+    fn acf_preserves_extra_depots_and_counts_their_size() {
+        let plan = sample_plan();
+        let existing_text = "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"name\"\t\t\"Spacewar\"\n\t\"installdir\"\t\t\"Spacewar\"\n\t\"buildid\"\t\t\"1\"\n\t\"StateFlags\"\t\t\"4\"\n\t\"SizeOnDisk\"\t\t\"123\"\n\t\"InstalledDepots\"\n\t{\n\t\t\"999\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"42\"\n\t\t\t\"size\"\t\t\"123\"\n\t\t}\n\t}\n}\n";
+        let existing = parse_acf(
+            existing_text,
+            PathBuf::from("/steam/steamapps/appmanifest_480.acf"),
+            PathBuf::from("/steam/steamapps"),
+        )
+        .unwrap();
+        let text = acf_text(&plan, "1", Path::new("/steam"), Some(&existing), 2);
+        let info = parse_acf(
+            &text,
+            PathBuf::from("/steam/steamapps/appmanifest_480.acf"),
+            PathBuf::from("/steam/steamapps"),
+        )
+        .unwrap();
+        assert!(info.depots.iter().any(|depot| depot.depot_id == "999"));
+        assert_eq!(info.depots.iter().find(|depot| depot.depot_id == "999").unwrap().size, 123);
+        assert_eq!(info.size_on_disk, 1_906_055 + 123);
     }
 
     #[test]

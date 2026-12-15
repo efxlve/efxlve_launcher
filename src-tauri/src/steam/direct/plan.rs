@@ -143,8 +143,7 @@ fn parse_depot(id: u32, node: &KeyValue) -> DepotInfo {
         .map(parse_depot_config)
         .unwrap_or_default();
     let depot_from_app = kv_u64(node.get("depotfromapp")).map(|v| v as u32);
-    let shared_install = kv_str(node.get("sharedinstall")).as_deref() == Some("1")
-        || node.get("sharedinstall").is_some();
+    let shared_install = kv_str(node.get("sharedinstall")).as_deref() == Some("1");
     let manifests = node
         .get("manifests")
         .map(parse_manifests)
@@ -384,7 +383,13 @@ pub(crate) fn select_plan(
             continue;
         }
         if let Some(depot_arch) = depot.config.os_arch.as_deref().filter(|v| !v.is_empty()) {
-            if (arch == "64" && depot_arch == "32") || (arch == "32" && depot_arch == "64") {
+            // Unknown/ARM values never match the host and are skipped; a
+            // mismatched 32/64-bit depot must not be downloaded.
+            if !depot_arch
+                .split(',')
+                .map(str::trim)
+                .any(|value| value == arch)
+            {
                 continue;
             }
         }
@@ -401,7 +406,34 @@ pub(crate) fn select_plan(
         .collect();
     let (selected, language_used) = if language_filtered.is_empty() && !candidates.is_empty() {
         warnings.push("@t:steamDirect.warnLanguageFallback".to_string());
-        (candidates.clone(), "english".to_string())
+        // No depot matched the requested language. Keep the untagged base
+        // content, otherwise English content; selecting every language depot
+        // would download audio packs the user did not ask for.
+        let base: Vec<&DepotInfo> = candidates
+            .iter()
+            .copied()
+            .filter(|depot| {
+                depot
+                    .config
+                    .language
+                    .as_deref()
+                    .map(|value| value.is_empty())
+                    .unwrap_or(true)
+            })
+            .collect();
+        let english: Vec<&DepotInfo> = candidates
+            .iter()
+            .copied()
+            .filter(|depot| depot.config.language.as_deref() == Some("english"))
+            .collect();
+        let fallback = if !base.is_empty() {
+            base
+        } else if !english.is_empty() {
+            english
+        } else {
+            candidates.clone()
+        };
+        (fallback, "english".to_string())
     } else {
         (language_filtered, lang)
     };
@@ -560,6 +592,36 @@ mod tests {
             .warnings
             .iter()
             .any(|w| w == "@t:steamDirect.warnLanguageFallback"));
+    }
+
+    #[test]
+    fn plan_language_fallback_prefers_english_over_other_languages() {
+        let mut details = details();
+        // Remove the untagged base depot so only English and French audio
+        // depots remain; a Turkish request must not download both.
+        details.depots.retain(|depot| matches!(depot.id, 482 | 483));
+        let plan = select_plan(&details, "public", "turkish").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert_eq!(ids, ["482"]);
+        assert!(plan
+            .warnings
+            .iter()
+            .any(|warning| warning == "@t:steamDirect.warnLanguageFallback"));
+    }
+
+    #[test]
+    fn plan_skips_mismatched_architecture_depots() {
+        if host_arch() != "64" {
+            return;
+        }
+        let mut details = details();
+        if let Some(depot) = details.depots.iter_mut().find(|depot| depot.id == 482) {
+            depot.config.os_arch = Some("32".into());
+        }
+        let plan = select_plan(&details, "public", "english").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert!(!ids.contains(&"482"));
+        assert!(ids.contains(&"481"));
     }
 
     #[test]

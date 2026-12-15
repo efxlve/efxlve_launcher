@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "Şifre Steam'e yalnızca bir kez iletilir ve saklanmaz. Oturum token'ı launcher'ın mühürlü kasasında tutulur.",
   "steamDirect.emailCode": "Steam'in e-postanıza gönderdiği Steam Guard kodunu girin.",
   "steamDirect.mobileOnly": "Bu hesap yalnızca Steam mobil uygulamasından onaya izin veriyor. Bunun yerine QR ile giriş yapın.",
-  "steamDirect.codeExpired": "Giriş isteğinin süresi doldu. Baştan başlayın."
+  "steamDirect.codeExpired": "Giriş isteğinin süresi doldu. Baştan başlayın.",
+  "steamDirect.busy": "Bir Steam doğrudan aktarımı zaten sürüyor. Bitmesini bekleyin veya önce onu iptal edin."
 }

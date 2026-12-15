@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "La contraseña se envía a Steam una sola vez y nunca se guarda. El token de sesión permanece en la caja fuerte sellada del launcher.",
   "steamDirect.emailCode": "Introduce el código de Steam Guard que Steam envió a tu correo.",
   "steamDirect.mobileOnly": "Esta cuenta solo acepta la aprobación en la app móvil de Steam. Usa el inicio de sesión con QR.",
-  "steamDirect.codeExpired": "La solicitud de inicio de sesión caducó. Empieza de nuevo."
+  "steamDirect.codeExpired": "La solicitud de inicio de sesión caducó. Empieza de nuevo.",
+  "steamDirect.busy": "Ya hay una transferencia directa de Steam en curso. Espera a que termine o cancélala primero."
 }

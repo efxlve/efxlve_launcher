@@ -312,7 +312,9 @@ export async function submitSteamDirectCode(): Promise<void> {
   } catch (error) {
     const raw = String(error);
     S.steamDirectAuthError = localizeMessage(raw);
-    if (raw.includes("steamDirect.codeExpired") || raw.includes("steamDirect.mobileOnly")) {
+    if (!raw.includes("steam.err.guardInvalid")) {
+      // Invalid codes keep the live challenge for a retry; every other failure
+      // has either dropped it or ended the step, so go back to credentials.
       S.steamDirectAuthStep = "credentials";
       S.steamDirectAuthKinds = [];
     }
@@ -340,11 +342,17 @@ export async function cancelSteamDirectPassword(): Promise<void> {
 
 /** Stores live update rows and marks the matching Steam library items. */
 export function applySteamDirectUpdates(updates: SteamDirectUpdate[]): void {
+  const previous = S.steamDirectUpdates;
   const next: Record<string, SteamDirectUpdate> = {};
   for (const update of updates) {
     if (update.updateAvailable) next[update.appId] = update;
   }
   S.steamDirectUpdates = next;
+  // A refresh is authoritative: clear badges that are no longer reported,
+  // otherwise a game updated by Steam would keep the launcher's old marker.
+  for (const appId of Object.keys(previous)) {
+    if (!next[appId]) clearSteamDirectUpdate(appId);
+  }
   for (const update of Object.values(next)) {
     const key = `steam::${update.appId}`;
     const item = S.steamSummariesMap.get(key) ?? S.steamSummaries.find((row) => row.key === key);

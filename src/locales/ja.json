@@ -5152,5 +5152,6 @@
   "steamDirect.passwordNote": "パスワードは Steam に一度だけ送信され、保存されません。セッショントークンはランチャーの封印された保管庫に保持されます。",
   "steamDirect.emailCode": "Steam がメールに送信した Steam Guard コードを入力してください。",
   "steamDirect.mobileOnly": "このアカウントは Steam モバイルアプリでの承認のみ受け付けます。代わりに QR サインインを使用してください。",
-  "steamDirect.codeExpired": "サインイン要求の有効期限が切れました。最初からやり直してください。"
+  "steamDirect.codeExpired": "サインイン要求の有効期限が切れました。最初からやり直してください。",
+  "steamDirect.busy": "Steam の直接転送がすでに実行中です。完了を待つか、先にキャンセルしてください。"
 }
