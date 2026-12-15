@@ -21,6 +21,16 @@ function steamPathKey(value: string): string {
   const cleaned = value.replace(/\\/g, "/").replace(/\/+$/, "");
   return IS_WINDOWS || IS_MACOS ? cleaned.toLowerCase() : cleaned;
 }
+
+/** True while any Steam Direct transfer, move or verification is active. */
+function steamDirectBusyNow(): boolean {
+  return (
+    S.steamDirectBusy ||
+    S.steamDirectInstalling.size > 0 ||
+    S.steamDirectVerifying.size > 0 ||
+    S.steamDirectMoving.size > 0
+  );
+}
 import { epicSelectFolderDialog } from "../../../epic";
 import {
   steamDirectCancel,
@@ -42,6 +52,7 @@ import {
 import { closeInstallDialog, openInstallDialog, renderInstallDialog } from "../../install/install-dialog";
 import { closeManagePopup } from "../../manage/manage-view";
 import {
+  applySteamDirectUpdates,
   beginSteamDirectPassword,
   beginSteamDirectQr,
   cancelSteamDirectPassword,
@@ -195,7 +206,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         stopSteamDirectQrPoll();
         S.steamDirectQrSvg = "";
         S.steamDirectQrUrl = "";
-        S.steamDirectUpdates = {};
+        applySteamDirectUpdates([]);
         S.steamDirectAuthStep = "idle";
         S.steamDirectAuthUser = "";
         S.steamDirectAuthError = "";
@@ -281,13 +292,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
     case "steam-direct-resume": {
       if (!id) return true;
       const paused = S.steamDirectPaused[id];
-      if (
-        !paused ||
-        !S.steamDirectEnabled ||
-        S.steamDirectBusy ||
-        S.steamDirectInstalling.has(id) ||
-        S.steamDirectMoving.has(id)
-      ) {
+      if (!paused || !S.steamDirectEnabled || steamDirectBusyNow()) {
         return true;
       }
       S.steamDirectJobMeta[id] = {
@@ -337,7 +342,11 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       return true;
 
     case "steam-direct-move": {
-      if (!id || S.steamDirectBusy || S.steamDirectMoving.has(id)) return true;
+      if (!id) return true;
+      if (steamDirectBusyNow()) {
+        toast(i18nT("steamDirect.busy"), "");
+        return true;
+      }
       S.steamDirectMoving.add(id);
       const moveButton = target.closest<HTMLButtonElement>("button");
       if (moveButton) moveButton.disabled = true;
@@ -399,7 +408,10 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           );
           if (moved.leftoverSource) {
             toast(
-              i18nT("steamDirect.moveLeftover", { path: moved.leftoverSource }),
+              i18nT("steamDirect.moveLeftover", {
+                name: moved.name,
+                path: moved.leftoverSource,
+              }),
               "",
             );
           }
@@ -453,7 +465,11 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       return true;
 
     case "steam-direct-verify": {
-      if (!id || S.steamDirectVerifying.has(id)) return true;
+      if (!id) return true;
+      if (steamDirectBusyNow()) {
+        toast(i18nT("steamDirect.busy"), "");
+        return true;
+      }
       S.steamDirectVerifying.add(id);
       const verifyRow = target.closest(".row");
       const verifyStatus = verifyRow?.querySelector<HTMLElement>("[data-steam-direct-status]");
@@ -512,7 +528,11 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
     }
 
     case "steam-direct-repair": {
-      if (!id || S.steamDirectVerifying.has(id)) return true;
+      if (!id) return true;
+      if (steamDirectBusyNow()) {
+        toast(i18nT("steamDirect.busy"), "");
+        return true;
+      }
       S.steamDirectVerifying.add(id);
       const repairRow = target.closest(".row");
       const repairButton = target instanceof HTMLButtonElement ? target : null;
@@ -542,7 +562,12 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           toast(text, "ok");
           const status = repairRow?.querySelector<HTMLElement>("[data-steam-direct-status]");
           if (status) status.textContent = text;
-          if (report.repaired > 0) S.steamDirectNeedsRepair.delete(id);
+          if (
+            report.repaired > 0 ||
+            (report.missing === 0 && report.corrupt === 0)
+          ) {
+            S.steamDirectNeedsRepair.delete(id);
+          }
           void refreshSteamInstalled().then(() => loadSteamLibrary(false));
         })
         .catch((e: unknown) => toast(localizeMessage(String(e)), "err"))
