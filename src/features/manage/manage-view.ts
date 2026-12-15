@@ -1173,7 +1173,8 @@ export function renderDrawerManage(s: EpicSummary): string {
       ? row(
           t("manage.verifyTitle"),
           t("manage.verifyDesc"),
-          `<button class="btn ghost small" data-act="steam-direct-verify" data-id="${steamId}">${icon("shield-check", 13)} ${t("manage.verify")}</button>`,
+          `<button class="btn ghost small" data-act="steam-direct-verify" data-id="${steamId}">${icon("shield-check", 13)} ${t("manage.verify")}</button>
+           <span class="row-meta" data-steam-direct-status></span>`,
         )
       : row(
           t("manage.verifyTitle"),

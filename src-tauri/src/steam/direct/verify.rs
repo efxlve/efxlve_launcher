@@ -137,6 +137,7 @@ fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirect
 
 async fn resolve_depots(
     app: Option<&tauri::AppHandle>,
+    steam: &Path,
     app_id: u32,
     acf: &library::AcfInfo,
     record: Option<&library::SteamDirectRecord>,
@@ -155,6 +156,16 @@ async fn resolve_depots(
             .and_then(|value| transfer::hex_key(value));
         if let Some(key_value) = key.as_ref() {
             if let Some(manifest) = content::cached_manifest(depot_id, manifest_id, key_value) {
+                resolved.push(ResolvedDepot {
+                    depot_id,
+                    manifest,
+                    key: key_value.clone(),
+                });
+                continue;
+            }
+            if let Some(manifest) =
+                content::steam_cached_manifest(steam, depot_id, manifest_id, key_value)
+            {
                 resolved.push(ResolvedDepot {
                     depot_id,
                     manifest,
@@ -210,7 +221,7 @@ pub(crate) async fn verify_app(
         .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
     let game_dir = acf.game_dir()?;
     let record = library::find_record(&app_id_text);
-    let resolved = resolve_depots(app, app_id, &acf, record.as_ref()).await?;
+    let resolved = resolve_depots(app, &steam, app_id, &acf, record.as_ref()).await?;
     let manifests: Vec<DepotManifest> = resolved
         .iter()
         .map(|depot| depot.manifest.clone())

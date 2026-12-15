@@ -13,6 +13,7 @@ import { askChoice, askConfirm } from "../../../core/confirm-dialog";
 import { summaryOf } from "../../../core/selectors";
 import { patchLibraryCardDom } from "../../../core/game-view";
 import { localizeMessage, t as i18nT } from "../../../i18n";
+import { esc } from "../../../core/utils";
 import { epicSelectFolderDialog } from "../../../epic";
 import {
   steamDirectCancel,
@@ -435,10 +436,13 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       return true;
 
     case "steam-direct-verify": {
-      if (!id) return true;
-      const row = target.closest(".row");
-      const status = row?.querySelector<HTMLElement>("[data-steam-direct-status]");
-      if (status) status.textContent = i18nT("manage.verifying");
+      if (!id || S.steamDirectVerifying.has(id)) return true;
+      S.steamDirectVerifying.add(id);
+      const verifyRow = target.closest(".row");
+      const verifyStatus = verifyRow?.querySelector<HTMLElement>("[data-steam-direct-status]");
+      const verifyButton = target instanceof HTMLButtonElement ? target : null;
+      if (verifyButton) verifyButton.disabled = true;
+      if (verifyStatus) verifyStatus.textContent = i18nT("manage.verifying");
       toast(i18nT("manage.verifying"), "");
       void steamDirectVerify(id, false)
         .then((report) => {
@@ -449,24 +453,28 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
                 corrupt: report.corrupt,
               })
             : i18nT("verify.successDetail");
-          if (status) status.textContent = text;
+          if (verifyStatus) verifyStatus.textContent = text;
           toast(text, failed ? "err" : "ok");
           if (failed) {
-            const actions = row?.querySelector(".row-actions");
+            const actions = verifyRow?.querySelector(".row-actions");
             if (actions && !actions.querySelector("[data-act='steam-direct-repair']")) {
               actions.insertAdjacentHTML(
                 "beforeend",
-                `<button class="btn primary small" data-act="steam-direct-repair" data-id="${id}">${i18nT("manage.eaContentRepair")}</button>`,
+                `<button class="btn primary small" data-act="steam-direct-repair" data-id="${esc(id)}">${i18nT("manage.eaContentRepair")}</button>`,
               );
             }
           } else {
-            row?.querySelector("[data-act='steam-direct-repair']")?.remove();
+            verifyRow?.querySelector("[data-act='steam-direct-repair']")?.remove();
           }
         })
         .catch((e: unknown) => {
           const text = localizeMessage(String(e));
-          if (status) status.textContent = text;
+          if (verifyStatus) verifyStatus.textContent = text;
           toast(text, "err");
+        })
+        .finally(() => {
+          S.steamDirectVerifying.delete(id);
+          if (verifyButton?.isConnected) verifyButton.disabled = false;
         });
       return true;
     }
@@ -474,6 +482,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
     case "steam-direct-repair": {
       if (!id || S.steamDirectVerifying.has(id)) return true;
       S.steamDirectVerifying.add(id);
+      const repairRow = target.closest(".row");
       const appName = `steam::${id}`;
       const title = summaryOf(appName)?.title || id;
       S.steamDirectInstalling.add(id);
@@ -497,7 +506,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
             ? i18nT("steamDirect.repairedCount", { count: report.repaired })
             : i18nT("manage.ubiUpToDate");
           toast(text, "ok");
-          const status = document.querySelector<HTMLElement>("[data-steam-direct-status]");
+          const status = repairRow?.querySelector<HTMLElement>("[data-steam-direct-status]");
           if (status) status.textContent = text;
           void refreshSteamInstalled().then(() => loadSteamLibrary(false));
         })
