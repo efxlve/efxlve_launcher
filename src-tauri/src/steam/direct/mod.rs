@@ -116,7 +116,9 @@ impl CancelToken {
 
     pub(crate) fn cancel(&self) {
         self.flag.store(true, Ordering::SeqCst);
-        self.notify.notify_one();
+        // A download has one waiter per in-flight chunk fetch; all of them
+        // must wake, not just the first.
+        self.notify.notify_waiters();
     }
 
     pub(crate) fn is_cancelled(&self) -> bool {
@@ -124,10 +126,15 @@ impl CancelToken {
     }
 
     pub(crate) async fn wait(&self) {
+        // Register before checking the flag so a cancel between the check and
+        // the await cannot be lost.
+        let notified = self.notify.notified();
+        tokio::pin!(notified);
+        notified.as_mut().enable();
         if self.is_cancelled() {
             return;
         }
-        self.notify.notified().await;
+        notified.await;
     }
 }
 
@@ -559,6 +566,30 @@ mod tests {
         assert!(!cancel.is_cancelled());
         cancel.cancel();
         assert!(cancel.is_cancelled());
+    }
+
+    #[tokio::test]
+    async fn cancel_token_wakes_every_chunk_waiter() {
+        let cancel = Arc::new(CancelToken::new());
+        let barrier = Arc::new(tokio::sync::Barrier::new(9));
+        let mut waiters = Vec::new();
+        for _ in 0..8 {
+            let cancel = cancel.clone();
+            let barrier = barrier.clone();
+            waiters.push(tokio::spawn(async move {
+                barrier.wait().await;
+                cancel.wait().await;
+            }));
+        }
+        barrier.wait().await;
+        tokio::task::yield_now().await;
+        cancel.cancel();
+        for waiter in waiters {
+            tokio::time::timeout(std::time::Duration::from_millis(500), waiter)
+                .await
+                .expect("waiter woken after cancel")
+                .unwrap();
+        }
     }
 
     #[test]
