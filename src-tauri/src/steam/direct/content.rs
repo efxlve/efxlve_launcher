@@ -179,3 +179,22 @@ pub(crate) fn cached_manifest(
     let raw = load_cached_raw(depot_id, manifest_id)?;
     decode_manifest(&raw, key).ok()
 }
+
+/// Steam keeps historical depot manifests in `<steam>/depotcache`. A
+/// Steam-owned install has no launcher record, so this cache is often the only
+/// way to recover the old file list for a first direct update.
+pub(crate) fn steam_cached_manifest(
+    steam: &std::path::Path,
+    depot_id: u32,
+    manifest_id: u64,
+    key: &DepotKey,
+) -> Option<DepotManifest> {
+    let path = steam
+        .join("depotcache")
+        .join(format!("{depot_id}_{manifest_id}.manifest"));
+    let raw = std::fs::read(path).ok()?;
+    let manifest = decode_manifest(&raw, key).ok()?;
+    // Promote it to the launcher cache so offline verify can use it later.
+    save_cached_raw(depot_id, manifest_id, &raw);
+    Some(manifest)
+}

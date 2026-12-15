@@ -616,6 +616,10 @@ pub(crate) async fn install_app(
                     if old_id != 0 && old_id != manifest_id {
                         if let Some(cached) = content::cached_manifest(depot_id, old_id, &key) {
                             Some(cached)
+                        } else if let Some(cached) =
+                            content::steam_cached_manifest(&steam, depot_id, old_id, &key)
+                        {
+                            Some(cached)
                         } else {
                             match content::get_manifest(
                                 &client,
