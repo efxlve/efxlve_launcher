@@ -11,6 +11,7 @@ import { appAvailable, appFor, appLabel, availableApps, pinnedApps, type AppDef 
 import { downloadBadgeCounts } from "../../core/download-badge";
 import { epicArt } from "../../core/game-view";
 import { icon } from "../../core/icons";
+import { cachedImage, IMAGE_HERO_WIDTH } from "../../core/picture-cache";
 import { recentApps } from "../../core/recent-apps";
 import { S } from "../../core/state";
 import { esc, fmtPlaytime } from "../../core/utils";
@@ -43,8 +44,11 @@ function heroHtml(game: EpicSummary): string {
   const playtime = pt.seconds > 0 ? ` · ${fmtPlaytime(pt.seconds)}` : "";
   const primaryAct = game.installed ? "epic-play" : "epic-detail";
   const primaryLabel = game.installed ? t("upscaler.continue") : t("apps.open");
+  const heroImgAttrs = wide?.startsWith("http")
+    ? ` data-img-url="${esc(wide)}" data-img-width="${IMAGE_HERO_WIDTH}"`
+    : "";
   return `<section class="couch-home-hero card">
-    ${wide ? `<img class="couch-home-hero-art" src="${esc(wide)}" alt="" decoding="async" />` : ""}
+    ${wide ? `<img class="couch-home-hero-art" src="${esc(cachedImage(wide, IMAGE_HERO_WIDTH))}"${heroImgAttrs} alt="" decoding="async" />` : ""}
     <div class="couch-home-hero-scrim" aria-hidden="true"></div>
     <div class="couch-home-hero-cover">${epicArt(game)}</div>
     <div class="couch-home-hero-copy">

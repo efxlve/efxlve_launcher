@@ -10,6 +10,7 @@
 import { IGNORED_UPDATES_KEY } from "../../core/constants";
 import { coverThumb, epicActionButtons } from "../../core/game-view";
 import { emptyState, icon } from "../../core/icons";
+import { cachedImage, IMAGE_HERO_WIDTH } from "../../core/picture-cache";
 import { updateBadge } from "../../core/nav";
 import { epicWideArt, gogToEpicSummary, libraryItemToSummary, sourceOfKey, summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
@@ -33,6 +34,16 @@ import { scheduleRender } from "../../core/render";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
 
 const ubiClientKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** Hero image markup that stays on the cached-image pipeline and repaints on
+ * connectivity changes instead of pinning a raw network URL. */
+function heroArtImg(art: string | null | undefined): string {
+  if (!art) return "";
+  const attrs = art.startsWith("http")
+    ? ` data-img-url="${esc(art)}" data-img-width="${IMAGE_HERO_WIDTH}"`
+    : "";
+  return `<img src="${esc(cachedImage(art, IMAGE_HERO_WIDTH))}"${attrs} data-cover-art alt="" decoding="async" />`;
+}
 
 /** Compact remaining time for a launcher-owned transfer. */
 function fmtEta(seconds: number): string {
@@ -480,7 +491,7 @@ function renderActiveCard(dl: DlMetrics): string {
     `<div class="dl-metric"><span class="dl-metric-label">${label}</span><span class="dl-metric-value" id="${id}">${value}</span></div>`;
   return `
     <section class="card dl-active">
-      <div class="dl-active-art dl-active-open" ${detail}>${art ? `<img src="${esc(art)}" data-cover-art alt="" decoding="async" />` : ""}</div>
+      <div class="dl-active-art dl-active-open" ${detail}>${art ? `${heroArtImg(art)}` : ""}</div>
       <div class="dl-active-body">
         <div class="dl-active-head">
           <div class="dl-active-text dl-active-open" ${detail}>
@@ -719,7 +730,7 @@ function renderGenericActiveCard(job: GenericHeroJob): string {
     `<div class="dl-metric"><span class="dl-metric-label">${label}</span><span class="dl-metric-value" id="${id}">${value}</span></div>`;
   return `
     <section class="card dl-active" id="dl-generic-card" data-hero-kind="${job.kind}" data-hero-key="${esc(job.key)}">
-      <div class="dl-active-art dl-active-open" ${detail}>${job.art ? `<img src="${esc(job.art)}" data-cover-art alt="" decoding="async" />` : ""}</div>
+      <div class="dl-active-art dl-active-open" ${detail}>${heroArtImg(job.art)}</div>
       <div class="dl-active-body">
         <div class="dl-active-head">
           <div class="dl-active-text dl-active-open" ${detail}>
@@ -812,7 +823,7 @@ function renderSteamActiveCard(g: SteamGame): string {
     `<div class="dl-metric"><span class="dl-metric-label">${label}</span><span class="dl-metric-value" id="${id}">${value}</span></div>`;
   return `
     <section class="card dl-active" id="dl-steam-card" data-app-id="${esc(g.appId)}">
-      <div class="dl-active-art dl-active-open" ${detail}>${art ? `<img src="${esc(art)}" data-cover-art alt="" decoding="async" />` : ""}</div>
+      <div class="dl-active-art dl-active-open" ${detail}>${art ? `${heroArtImg(art)}` : ""}</div>
       <div class="dl-active-body">
         <div class="dl-active-head">
           <div class="dl-active-text dl-active-open" ${detail}>

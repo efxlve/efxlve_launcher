@@ -25,7 +25,7 @@ import { applyReduceEffects } from "./core/effects";
 import { S } from "./core/state";
 import { closeModal, playtimeRoot, selectiveRoot, viewEl } from "./core/dom";
 import { closeGamePage, updateChrome, updateNavHistoryUi, updateOfflineModeUi } from "./core/nav";
-import { watchConnection } from "./core/offline";
+import { offlineReady, watchConnection } from "./core/offline";
 import { handleImageConnectivityChange } from "./core/picture-cache";
 import type { View } from "./core/types";
 import { closeCollectionModal } from "./features/collections/collections-view";
@@ -127,8 +127,9 @@ void eaDirectStatus()
   })
   .catch(() => undefined);
 void hydrateSteamDirectStatus()
-  .then(() => {
-    if (S.steamDirectEnabled) void refreshSteamDirectUpdates();
+  .then(async () => {
+    await offlineReady();
+    if (!S.offlineMode && S.steamDirectEnabled) void refreshSteamDirectUpdates();
   })
   .catch(() => undefined);
 applyReduceEffects(S.reduceEffects);

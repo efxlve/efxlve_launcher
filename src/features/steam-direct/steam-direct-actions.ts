@@ -8,6 +8,7 @@
  * shortcut for this PC.
  */
 
+import { offlineReady } from "../../core/offline";
 import { render } from "../../core/render";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -402,6 +403,8 @@ export function applySteamDirectUpdates(updates: SteamDirectUpdate[]): void {
 
 /** Checks every launcher-managed direct install against the live build. */
 export async function refreshSteamDirectUpdates(): Promise<void> {
+  await offlineReady();
+  if (S.offlineMode) return;
   if (!S.steamDirectEnabled) return;
   const auth = S.steamDirectStatus?.auth.state;
   if (auth !== "signed_in") return;
