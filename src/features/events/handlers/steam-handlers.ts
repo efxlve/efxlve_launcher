@@ -271,7 +271,15 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
     case "steam-direct-resume": {
       if (!id) return true;
       const paused = S.steamDirectPaused[id];
-      if (!paused || S.steamDirectInstalling.has(id)) return true;
+      if (
+        !paused ||
+        !S.steamDirectEnabled ||
+        S.steamDirectBusy ||
+        S.steamDirectInstalling.has(id) ||
+        S.steamDirectMoving.has(id)
+      ) {
+        return true;
+      }
       S.steamDirectJobMeta[id] = {
         appName: paused.appName,
         title: paused.title,

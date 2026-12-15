@@ -956,8 +956,6 @@ export async function confirmInstall(): Promise<void> {
       setView("downloads");
       return;
     }
-    delete S.steamDirectPaused[appId];
-    persistSteamDirectPaused();
     S.steamDirectJobMeta[appId] = meta;
     S.steamDirectInstalling.add(appId);
     S.steamDirectApps[appId] = { appName, title: name };
@@ -976,6 +974,10 @@ export async function confirmInstall(): Promise<void> {
     setView("downloads");
     try {
       await steamDirectInstall(appId, library, language);
+      // Only drop a paused entry once the backend accepted the job; a rejected
+      // start (Steam open, not signed in, busy) must keep Resume available.
+      delete S.steamDirectPaused[appId];
+      persistSteamDirectPaused();
     } catch (e) {
       S.steamDirectInstalling.delete(appId);
       delete S.steamDirectProgress[appId];
