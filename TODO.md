@@ -370,13 +370,11 @@ for it.
 
 ## Steam direct downloads
 
-`src-tauri/src/steam/direct/` (experimental, off by default) downloads, updates, verifies, repairs and safely uninstalls Steam games from Steam's CDN; see `ARCHITECTURE.md` §3.12. Live Spacewar (480/481) install, clean verify, corrupt-file repair, delta update check, cancellation and uninstall pass on Windows with Steam closed; the real Steam client loads the written ACF and marks app 480 installed.
+`src-tauri/src/steam/direct/` (experimental, off by default) downloads, updates, verifies, repairs, moves and safely uninstalls Steam games from Steam's CDN; see `ARCHITECTURE.md` §3.12. Live Spacewar (480/481) install, clean verify, corrupt-file repair, resume over partial files, delta update check, cancellation and uninstall pass on Windows with Steam closed; the real Steam client loads the written ACF and marks app 480 installed. The install dialog adds library folders, Manage moves an install to another registered library, and Downloads pauses/resumes a transfer; all 16 locales carry the Steam direct strings.
 
-- DLC depots, shared depot content and `installscript.vdf` redistribution steps are not selected yet. Titles that need them should fall back to the Steam client; warn or detect that case before direct install.
-- No UI yet to add a new Steam library folder, adopt/move an existing Steam install between libraries, or pause a direct transfer (cancel + retry resumes from verified files).
+- DLC depots and `installscript.vdf` redistribution steps are not downloaded or executed by the direct path; plans warn about DLC depots and detected install scripts and shared depots, and the install dialog keeps the "Install with Steam client" hand-off for titles that need them. Shared depots are recorded in the ACF and Steam installs them on first launch.
 - Old manifests can be blocked by Steam; an update then falls back to a full download without stale-file removal. A real owned commercial title (not only Spacewar) still needs a live field pass, plus the QR phone approval flow on a second account.
 - Linux/macOS keep the `steam://` hand-off; direct file transfer and Steam runtime/Proton integration are Windows-first.
-- Non-English/Turkish locale entries for the new Steam direct strings are currently English fallback; translate them with the next locale pass.
 
 ## Mod support
 
