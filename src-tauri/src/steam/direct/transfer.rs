@@ -19,7 +19,7 @@ use steamroom::depot::{AppId, DepotId, DepotKey};
 use steamroom_client::download::{CdnChunkFetcher, DepotJob, DownloadStats, OldChunkLoc};
 use steamroom_client::event::DownloadEvent;
 
-use super::super::runtime::{steam_client_running, steam_install_path};
+use super::super::runtime::{steam_client_running, steam_client_running_now, steam_install_path};
 use super::auth;
 use super::content;
 use super::library;
@@ -247,8 +247,23 @@ pub(crate) async fn download_one_depot(
     let result = {
         let download = job.download(manifest, fetcher);
         tokio::pin!(download);
+        // Opening the Steam client during a direct transfer would let two
+        // writers touch the same library; abort before it can race the ACF.
+        let steam_guard = async {
+            let mut ticker = tokio::time::interval(Duration::from_secs(2));
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                ticker.tick().await;
+                if let Some(steam) = steam_install_path() {
+                    if steam_client_running(&steam) {
+                        break;
+                    }
+                }
+            }
+        };
         tokio::select! {
             _ = cancel.wait() => Err("@t:dl.cancelled".to_string()),
+            _ = steam_guard => Err("@t:steamDirect.closeSteam".to_string()),
             res = &mut download => res.map_err(|report| {
                 format!("@t:steamDirect.failed\u{1f}{report:?}")
             }),
@@ -547,6 +562,10 @@ pub(crate) async fn install_app(
 
     if cancel.is_cancelled() {
         return Err("@t:dl.cancelled".to_string());
+    }
+    // The ACF is written last, and only while Steam stays closed.
+    if steam_client_running_now(&steam) {
+        return Err("@t:steamDirect.closeSteam".to_string());
     }
     let final_total = global_total.max(done_bytes);
     super::emit_progress(
