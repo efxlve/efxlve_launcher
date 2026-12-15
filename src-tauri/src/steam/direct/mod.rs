@@ -344,12 +344,14 @@ pub async fn steam_direct_move(
     if job_running(id) {
         return Err("@t:dl.alreadyQueued".to_string());
     }
+    let (guard, _cancel) = register_job(id)?;
     let app_id_owned = app_id.clone();
     let result = tokio::task::spawn_blocking(move || {
         move_game::move_game(&app_id_owned, &destination)
     })
     .await
     .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+    drop(guard);
     match &result {
         Ok(_) => clear_last_error(),
         Err(error) => set_last_error(error),
@@ -528,11 +530,13 @@ pub async fn steam_direct_uninstall(
     if job_running(id) {
         return Err("@t:dl.alreadyQueued".to_string());
     }
+    let (guard, _cancel) = register_job(id)?;
     let delete_files = delete_files.unwrap_or(true);
     let id_text = app_id.clone();
     let result = tokio::task::spawn_blocking(move || manage::uninstall(&id_text, delete_files))
         .await
         .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+    drop(guard);
     match &result {
         Ok(()) => clear_last_error(),
         Err(error) => set_last_error(error),

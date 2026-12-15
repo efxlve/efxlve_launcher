@@ -318,7 +318,10 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       return true;
 
     case "steam-direct-move": {
-      if (!id) return true;
+      if (!id || S.steamDirectBusy || S.steamDirectMoving.has(id)) return true;
+      S.steamDirectMoving.add(id);
+      const moveButton = target.closest<HTMLButtonElement>("button");
+      if (moveButton) moveButton.disabled = true;
       void (async () => {
         try {
           const libraries = await steamDirectLibraries();
@@ -386,6 +389,9 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           await loadSteamLibrary(true);
         } catch (e) {
           toast(localizeMessage(String(e)), "err");
+        } finally {
+          S.steamDirectMoving.delete(id);
+          if (moveButton?.isConnected) moveButton.disabled = false;
         }
       })();
       return true;

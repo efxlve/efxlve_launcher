@@ -1202,6 +1202,7 @@ export const S = {
   steamDirectApps: ({} as Record<string, { appName: string; title: string }>),
   steamDirectUpdates: ({} as Record<string, import("../steam").SteamDirectUpdate>),
   steamDirectVerifying: (new Set<string>()) as Set<string>,
+  steamDirectMoving: (new Set<string>()) as Set<string>,
   /** Parameters of the running install/update, kept for pause + resume. */
   steamDirectJobMeta: ({} as Record<string, { appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null }>),
   steamDirectPaused: ({} as Record<string, { appId: string; appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null; doneBytes: number; totalBytes: number }>),
