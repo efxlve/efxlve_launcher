@@ -354,7 +354,9 @@ export async function submitSteamDirectCode(): Promise<void> {
   S.steamDirectAuthError = "";
   render();
   try {
-    const auth = await steamDirectLoginCode(code);
+    const deviceOnly =
+      S.steamDirectAuthKinds.includes("device") && !S.steamDirectAuthKinds.includes("email");
+    const auth = await steamDirectLoginCode(code, deviceOnly ? "device" : "email");
     if (auth.state === "signed_in") {
       applyDirectSignedIn(auth.accountName || S.steamDirectAuthUser);
       return;

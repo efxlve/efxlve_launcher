@@ -227,44 +227,60 @@ pub struct SteamDirectPasswordLogin {
 /// Opens an authenticated CM session with the stored client token.
 pub(crate) async fn connect(app: &tauri::AppHandle) -> Result<SteamClient<LoggedIn>, String> {
     let session = load_stored(app).ok_or_else(|| "@t:steam.err.notSignedIn".to_string())?;
-    connect_with(session.account_name, session.refresh_token).await
+    match login_client(session.account_name, session.refresh_token).await {
+        Ok(client) => Ok(client),
+        Err(error) => {
+            if matches!(
+                &error,
+                LoginError::LogonFailed(_) | LoginError::InvalidPassword
+            ) {
+                // An expired/revoked token must not keep the UI in signed_in.
+                let _ = std::fs::remove_file(vault_path(app));
+            }
+            Err(login_error(error))
+        }
+    }
 }
 
-async fn connect_with(
+async fn login_client(
     account_name: String,
     refresh_token: String,
-) -> Result<SteamClient<LoggedIn>, String> {
+) -> Result<SteamClient<LoggedIn>, LoginError> {
     super::ensure_crypto_provider();
     LoginBuilder::new()
         .device_name(DEVICE_NAME)
         .with_refresh_token(account_name, refresh_token)
         .login()
         .await
+}
+
+async fn connect_with(
+    account_name: String,
+    refresh_token: String,
+) -> Result<SteamClient<LoggedIn>, String> {
+    login_client(account_name, refresh_token)
+        .await
         .map_err(login_error)
 }
 
 /// Live tests and the offline fallback use the local client's cached token
-/// when no application handle exists.
+/// when no application handle exists. Only the most recently active account is
+/// considered instead of silently importing another account's token.
 pub(crate) fn local_token() -> Result<(String, String, String), String> {
     let steam = super::super::runtime::steam_install_path()
         .ok_or_else(|| "@t:steam.notInstalled".to_string())?;
     let accounts = local_accounts(&steam);
-    if accounts.is_empty() {
-        return Err("@t:steamDirect.noLocalSession".to_string());
-    }
-    for account in accounts {
-        let Some(cached) = steamroom_client::steam_creds::extract_token(&account.account_name)
-        else {
-            continue;
-        };
-        let steam_id = if account.steam_id.is_empty() {
-            crate::steam_auth::jwt_sub(&cached.refresh_token).unwrap_or_default()
-        } else {
-            account.steam_id
-        };
-        return Ok((cached.account_name, steam_id, cached.refresh_token));
-    }
-    Err("@t:steamDirect.noLocalSession".to_string())
+    let account = accounts
+        .first()
+        .ok_or_else(|| "@t:steamDirect.noLocalSession".to_string())?;
+    let cached = steamroom_client::steam_creds::extract_token(&account.account_name)
+        .ok_or_else(|| "@t:steamDirect.noLocalSession".to_string())?;
+    let steam_id = if account.steam_id.is_empty() {
+        crate::steam_auth::jwt_sub(&cached.refresh_token).unwrap_or_default()
+    } else {
+        account.steam_id.clone()
+    };
+    Ok((cached.account_name, steam_id, cached.refresh_token))
 }
 
 pub(crate) async fn connect_any(
@@ -515,7 +531,9 @@ pub async fn steam_direct_login_credentials(
 pub async fn steam_direct_login_code(
     app: tauri::AppHandle,
     code: String,
+    kind: Option<String>,
 ) -> Result<SteamDirectAuthStatus, String> {
+    super::ensure_idle()?;
     let code = code.trim().to_string();
     if code.is_empty() {
         return Err("@t:steam.err.code".to_string());
@@ -525,12 +543,14 @@ pub async fn steam_direct_login_code(
         .ok()
         .and_then(|mut slot| slot.take())
         .ok_or_else(|| "@t:steamDirect.codeExpired".to_string())?;
-    let kind = if challenge.allowed_kinds().contains(&GuardType::EmailCode) {
-        GuardType::EmailCode
-    } else if challenge.allowed_kinds().contains(&GuardType::DeviceCode) {
-        GuardType::DeviceCode
-    } else {
-        return Err("@t:steamDirect.mobileOnly".to_string());
+    let allowed = challenge.allowed_kinds();
+    let requested = kind.map(|value| value.trim().to_ascii_lowercase());
+    let kind = match requested.as_deref() {
+        Some("device") if allowed.contains(&GuardType::DeviceCode) => GuardType::DeviceCode,
+        Some("email") if allowed.contains(&GuardType::EmailCode) => GuardType::EmailCode,
+        _ if allowed.contains(&GuardType::EmailCode) => GuardType::EmailCode,
+        _ if allowed.contains(&GuardType::DeviceCode) => GuardType::DeviceCode,
+        _ => return Err("@t:steamDirect.mobileOnly".to_string()),
     };
     let result = {
         let _read = super::READ_CM_LOCK.lock().await;

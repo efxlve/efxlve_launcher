@@ -760,8 +760,8 @@ export const steamDirectQrCancel = () => invoke<void>("steam_direct_qr_cancel");
 export const steamDirectLoginCredentials = (account: string, password: string) =>
   invoke<SteamDirectPasswordLogin>("steam_direct_login_credentials", { account, password });
 
-export const steamDirectLoginCode = (code: string) =>
-  invoke<SteamDirectAuthStatus>("steam_direct_login_code", { code });
+export const steamDirectLoginCode = (code: string, kind?: "email" | "device") =>
+  invoke<SteamDirectAuthStatus>("steam_direct_login_code", { code, kind });
 
 export const steamDirectLoginCancel = () => invoke<void>("steam_direct_login_cancel");
 
