@@ -74,22 +74,57 @@ fn record_path() -> PathBuf {
     data_dir().join("installs.json")
 }
 
-pub(crate) fn load_records() -> Vec<SteamDirectRecord> {
-    let Ok(text) = std::fs::read_to_string(record_path()) else {
-        return Vec::new();
-    };
-    let mut records: Vec<SteamDirectRecord> = serde_json::from_str(&text).unwrap_or_default();
+fn sibling_path(path: &Path, suffix: &str) -> PathBuf {
+    let name = path
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_else(|| "installs.json".to_string());
+    path.with_file_name(format!("{name}.{suffix}"))
+}
+
+fn valid_records(mut records: Vec<SteamDirectRecord>) -> Vec<SteamDirectRecord> {
     records.retain(|record| !record.app_id.is_empty() && !record.install_dir.is_empty());
     records
 }
 
+fn read_records_file(path: &Path) -> Option<Vec<SteamDirectRecord>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str::<Vec<SteamDirectRecord>>(&text)
+        .ok()
+        .map(valid_records)
+}
+
+/// Serializes record read-modify-write updates. Without this two commands that
+/// finish close together can overwrite each other's game record.
+static RECORDS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn records_guard() -> std::sync::MutexGuard<'static, ()> {
+    RECORDS_LOCK.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+fn load_records_unlocked() -> Vec<SteamDirectRecord> {
+    let path = record_path();
+    if let Some(records) = read_records_file(&path) {
+        return records;
+    }
+    // A corrupt or unreadable live file falls back to the last known-good save
+    // instead of presenting an empty list that the next save would persist.
+    read_records_file(&sibling_path(&path, "bak")).unwrap_or_default()
+}
+
+pub(crate) fn load_records() -> Vec<SteamDirectRecord> {
+    let _guard = records_guard();
+    load_records_unlocked()
+}
+
 pub(crate) fn find_record(app_id: &str) -> Option<SteamDirectRecord> {
-    load_records()
+    let _guard = records_guard();
+    load_records_unlocked()
         .into_iter()
         .find(|record| record.app_id == app_id)
 }
 
-fn save_records(records: &[SteamDirectRecord]) {
+fn save_records_unlocked(records: &[SteamDirectRecord]) {
     let Ok(text) = serde_json::to_string_pretty(records) else {
         return;
     };
@@ -97,28 +132,48 @@ fn save_records(records: &[SteamDirectRecord]) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let tmp = path.with_extension("json.tmp");
-    if std::fs::write(&tmp, text).is_err() {
+    if let Ok(existing) = std::fs::read_to_string(&path) {
+        if serde_json::from_str::<Vec<SteamDirectRecord>>(&existing).is_ok() {
+            let _ = std::fs::write(sibling_path(&path, "bak"), &existing);
+        } else {
+            // Keep a corrupt file for recovery instead of silently discarding it.
+            let _ = std::fs::write(sibling_path(&path, "corrupt"), &existing);
+        }
+    }
+    let tmp = sibling_path(&path, "tmp");
+    if std::fs::write(&tmp, &text).is_err() {
+        return;
+    }
+    if std::fs::read_to_string(&tmp).ok().as_deref() != Some(text.as_str()) {
+        let _ = std::fs::remove_file(&tmp);
         return;
     }
     if std::fs::rename(&tmp, &path).is_err() {
-        let _ = std::fs::copy(&tmp, &path);
+        if std::fs::copy(&tmp, &path).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+            return;
+        }
         let _ = std::fs::remove_file(&tmp);
     }
+    // Keep the backup at the latest valid state so a later corruption never
+    // rolls back to an older save.
+    let _ = std::fs::write(sibling_path(&path, "bak"), &text);
 }
 
 pub(crate) fn save_record(record: &SteamDirectRecord) {
-    let mut records = load_records();
+    let _guard = records_guard();
+    let mut records = load_records_unlocked();
     records.retain(|existing| existing.app_id != record.app_id);
     records.push(record.clone());
     records.sort_by(|a, b| a.app_id.cmp(&b.app_id));
-    save_records(&records);
+    save_records_unlocked(&records);
 }
 
 pub(crate) fn remove_record(app_id: &str) {
-    let mut records = load_records();
+    let _guard = records_guard();
+    let mut records = load_records_unlocked();
     records.retain(|record| record.app_id != app_id);
-    save_records(&records);
+    save_records_unlocked(&records);
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1001,6 +1056,85 @@ mod tests {
             None => std::env::remove_var("EFXLVE_STEAM_DIRECT_RECORD"),
         }
         let _ = std::fs::remove_file(temp);
+    }
+
+    fn sample_record(app_id: &str) -> SteamDirectRecord {
+        SteamDirectRecord {
+            app_id: app_id.into(),
+            name: format!("Game {app_id}"),
+            install_dir: format!("/steam/steamapps/common/Game{app_id}"),
+            library_path: "/steam".into(),
+            build_id: "1".into(),
+            language: "english".into(),
+            depots: Vec::new(),
+            depot_keys: BTreeMap::new(),
+            installed_at: 1,
+        }
+    }
+
+    #[test]
+    fn record_load_recovers_from_backup_and_preserves_corrupt_copy() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let temp = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-record-recover-{}.json",
+            std::process::id()
+        ));
+        let previous = std::env::var_os("EFXLVE_STEAM_DIRECT_RECORD");
+        std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", &temp);
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
+        let _ = std::fs::remove_file(sibling_path(&temp, "corrupt"));
+
+        save_record(&sample_record("480"));
+        save_record(&sample_record("481"));
+        std::fs::write(&temp, "{ broken").unwrap();
+        assert_eq!(load_records().len(), 2);
+        save_record(&sample_record("482"));
+        let saved = load_records();
+        assert_eq!(saved.len(), 3);
+        assert_eq!(std::fs::read_to_string(sibling_path(&temp, "corrupt")).unwrap(), "{ broken");
+
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
+        let _ = std::fs::remove_file(sibling_path(&temp, "corrupt"));
+        match previous {
+            Some(value) => std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", value),
+            None => std::env::remove_var("EFXLVE_STEAM_DIRECT_RECORD"),
+        }
+    }
+
+    #[test]
+    fn concurrent_record_saves_do_not_drop_games() {
+        let _guard = test_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let temp = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-record-concurrent-{}.json",
+            std::process::id()
+        ));
+        let previous = std::env::var_os("EFXLVE_STEAM_DIRECT_RECORD");
+        std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", &temp);
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
+        let _ = std::fs::remove_file(sibling_path(&temp, "corrupt"));
+
+        let handles: Vec<_> = (0..8)
+            .map(|index| {
+                std::thread::spawn(move || {
+                    save_record(&sample_record(&(500 + index).to_string()));
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        assert_eq!(load_records().len(), 8);
+
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
+        let _ = std::fs::remove_file(sibling_path(&temp, "corrupt"));
+        match previous {
+            Some(value) => std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", value),
+            None => std::env::remove_var("EFXLVE_STEAM_DIRECT_RECORD"),
+        }
     }
 
     #[test]
