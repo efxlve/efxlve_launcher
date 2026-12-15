@@ -682,16 +682,49 @@ pub(crate) fn insert_library_vdf(text: &str, path: &Path) -> Result<String, Stri
     Ok(out)
 }
 
-fn update_library_vdf(file: &Path, path: &Path) -> Result<bool, String> {
-    let text = std::fs::read_to_string(file).unwrap_or_else(|_| {
-        "\"libraryfolders\"\n{\n}\n".to_string()
-    });
+fn empty_library_vdf(steam_root: Option<&Path>) -> String {
+    match steam_root {
+        Some(root) => format!(
+            "\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t\t\"label\"\t\t\"\"\n\t\t\"apps\"\n\t\t{{\n\t\t}}\n\t}}\n}}\n",
+            escape_vdf(&root.to_string_lossy())
+        ),
+        None => "\"libraryfolders\"\n{\n}\n".to_string(),
+    }
+}
+
+fn update_library_vdf(
+    file: &Path,
+    path: &Path,
+    default_root: Option<&Path>,
+) -> Result<bool, String> {
+    // Only a genuinely missing file may start from an empty skeleton. A locked,
+    // unreadable or non-UTF-8 file must fail before anything overwrites it,
+    // otherwise every existing Steam library entry would disappear.
+    let existing = match std::fs::read_to_string(file) {
+        Ok(text) => Some(text),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(steam_error_io(error)),
+    };
+    let text = existing
+        .clone()
+        .unwrap_or_else(|| empty_library_vdf(default_root));
     let rewritten = insert_library_vdf(&text, path)?;
     if rewritten == text {
         return Ok(false);
     }
     let backup = vdf_backup_path(file);
-    let _ = std::fs::copy(file, &backup);
+    if existing.is_some() {
+        // Do not touch the live VDF unless the backup was written and read back.
+        std::fs::write(&backup, &text).map_err(steam_error_io)?;
+        let backup_ok = std::fs::read_to_string(&backup)
+            .map(|saved| saved == text)
+            .unwrap_or(false);
+        if !backup_ok {
+            return Err("@t:steamDirect.badLibrary".to_string());
+        }
+    } else {
+        let _ = std::fs::remove_file(&backup);
+    }
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(steam_error_io)?;
     }
@@ -703,10 +736,15 @@ fn update_library_vdf(file: &Path, path: &Path) -> Result<bool, String> {
     ));
     std::fs::write(&tmp, &rewritten).map_err(steam_error_io)?;
     if std::fs::rename(&tmp, file).is_err() {
-        std::fs::copy(&tmp, file).map_err(|error| {
-            let _ = std::fs::copy(&backup, file);
-            steam_error_io(error)
-        })?;
+        if let Err(error) = std::fs::copy(&tmp, file) {
+            if existing.is_some() {
+                let _ = std::fs::copy(&backup, file);
+            } else {
+                let _ = std::fs::remove_file(file);
+            }
+            let _ = std::fs::remove_file(&tmp);
+            return Err(steam_error_io(error));
+        }
         let _ = std::fs::remove_file(&tmp);
     }
     let verified = std::fs::read_to_string(file)
@@ -725,7 +763,11 @@ fn update_library_vdf(file: &Path, path: &Path) -> Result<bool, String> {
         })
         .unwrap_or(false);
     if !verified {
-        let _ = std::fs::copy(&backup, file);
+        if existing.is_some() {
+            let _ = std::fs::copy(&backup, file);
+        } else {
+            let _ = std::fs::remove_file(file);
+        }
         return Err("@t:steamDirect.badLibrary".to_string());
     }
     Ok(true)
@@ -757,14 +799,19 @@ pub(crate) fn register_library(steam: &Path, raw_path: &str) -> Result<PathBuf, 
         return Ok(path);
     }
     let main = steam.join("steamapps").join("libraryfolders.vdf");
-    let main_changed = update_library_vdf(&main, &path)?;
+    let main_existed = main.is_file();
+    let main_changed = update_library_vdf(&main, &path, Some(steam))?;
     let config = steam.join("config").join("libraryfolders.vdf");
     if config.is_file() {
-        if let Err(error) = update_library_vdf(&config, &path) {
+        if let Err(error) = update_library_vdf(&config, &path, None) {
             if main_changed {
-                let backup = vdf_backup_path(&main);
-                if backup.is_file() {
-                    let _ = std::fs::copy(&backup, &main);
+                if main_existed {
+                    let backup = vdf_backup_path(&main);
+                    if backup.is_file() {
+                        let _ = std::fs::copy(&backup, &main);
+                    }
+                } else {
+                    let _ = std::fs::remove_file(&main);
                 }
             }
             return Err(error);
@@ -996,6 +1043,52 @@ mod tests {
         assert!(library_jfolders_contains(&steam.join("config").join("libraryfolders.vdf"), &library));
         // The old entry stayed.
         assert!(library_jfolders_contains(&steam.join("steamapps").join("libraryfolders.vdf"), &steam));
+        // The previous file was preserved in the backup.
+        assert_eq!(
+            std::fs::read_to_string(vdf_backup_path(&steam.join("steamapps").join("libraryfolders.vdf")))
+                .unwrap(),
+            vdf
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn register_library_refuses_unreadable_vdf_without_overwriting() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-lib-bad-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let steam = root.join("Steam");
+        let library = root.join("SteamLibrary");
+        let main = steam.join("steamapps").join("libraryfolders.vdf");
+        std::fs::create_dir_all(main.parent().unwrap()).unwrap();
+        let invalid = [b'"', 0xff, 0xfe, b'"', b'\n'];
+        std::fs::write(&main, invalid).unwrap();
+        std::fs::write(steam.join("steamapps").join("libraryfolders.vdf"), invalid).unwrap();
+        let error = register_library(&steam, &library.to_string_lossy()).unwrap_err();
+        assert!(error.starts_with("@t:steamDirect.failed"));
+        assert_eq!(std::fs::read(&main).unwrap(), invalid);
+        assert!(!vdf_backup_path(&main).exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn register_library_seeds_main_root_when_vdf_is_missing() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-lib-new-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let steam = root.join("Steam");
+        let library = root.join("SteamLibrary");
+        std::fs::create_dir_all(steam.join("steamapps")).unwrap();
+        std::fs::create_dir_all(steam.join("config")).unwrap();
+        register_library(&steam, &library.to_string_lossy()).unwrap();
+        let main = steam.join("steamapps").join("libraryfolders.vdf");
+        assert!(library_jfolders_contains(&main, &steam));
+        assert!(library_jfolders_contains(&main, &library));
+        assert!(!vdf_backup_path(&main).exists());
         let _ = std::fs::remove_dir_all(root);
     }
 
