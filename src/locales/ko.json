@@ -1812,7 +1812,7 @@
   "nav.settings": "설정",
   "nav.signIn": "로그인",
   "nav.accountsTitle": "계정",
-  "palette.searchGames": "게임 검색",
+  "palette.searchGames": "검색",
   "accounts.title": "계정",
   "accounts.subtitle": "스토어 계정을 연결합니다. 런처는 계정 없이 열리며 각 스토어는 따로 동작합니다.",
   "accounts.groupManaged": "런처가 관리하는 스토어",

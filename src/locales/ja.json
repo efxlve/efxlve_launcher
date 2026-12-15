@@ -1812,7 +1812,7 @@
   "nav.settings": "設定",
   "nav.signIn": "サインイン",
   "nav.accountsTitle": "アカウント",
-  "palette.searchGames": "ゲームを検索",
+  "palette.searchGames": "検索",
   "accounts.title": "アカウント",
   "accounts.subtitle": "ストアのアカウントを接続します。ランチャーはアカウントなしで開き、各ストアは独立して動作します。",
   "accounts.groupManaged": "ランチャーが管理するストア",
