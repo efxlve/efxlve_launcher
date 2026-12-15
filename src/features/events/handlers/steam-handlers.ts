@@ -33,7 +33,9 @@ import {
 import { closeInstallDialog, openInstallDialog, renderInstallDialog } from "../../install/install-dialog";
 import { closeManagePopup } from "../../manage/manage-view";
 import {
+  beginSteamDirectPassword,
   beginSteamDirectQr,
+  cancelSteamDirectPassword,
   cancelSteamDirectQr,
   clearSteamDirectUpdate,
   hydrateSteamDirectStatus,
@@ -41,6 +43,8 @@ import {
   logoutSteamDirect,
   refreshSteamDirectUpdates,
   setSteamDirectUpdate,
+  submitSteamDirectCode,
+  submitSteamDirectPassword,
 } from "../../steam-direct/steam-direct-actions";
 import {
   beginSteamQrLogin,
@@ -201,6 +205,22 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
 
     case "steam-direct-login-local":
       void loginSteamDirectLocal();
+      return true;
+
+    case "steam-direct-password-start":
+      beginSteamDirectPassword();
+      return true;
+
+    case "steam-direct-password-submit":
+      void submitSteamDirectPassword();
+      return true;
+
+    case "steam-direct-password-code":
+      void submitSteamDirectCode();
+      return true;
+
+    case "steam-direct-password-cancel":
+      void cancelSteamDirectPassword();
       return true;
 
     case "steam-direct-logout":

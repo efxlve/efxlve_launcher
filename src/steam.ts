@@ -652,6 +652,13 @@ export interface SteamDirectQr {
   interval: number;
 }
 
+export interface SteamDirectPasswordLogin {
+  /** `signed_in` when Steam needed no guard code, `code` when it did. */
+  state: "signed_in" | "code";
+  /** Accepted code kinds: `email` and/or `device`. */
+  guardKinds: string[];
+}
+
 export interface SteamDirectLibrary {
   path: string;
   label: string;
@@ -748,6 +755,14 @@ export const steamDirectSetEnabled = (enabled: boolean) =>
 export const steamDirectQrBegin = () => invoke<SteamDirectQr>("steam_direct_qr_begin");
 
 export const steamDirectQrCancel = () => invoke<void>("steam_direct_qr_cancel");
+
+export const steamDirectLoginCredentials = (account: string, password: string) =>
+  invoke<SteamDirectPasswordLogin>("steam_direct_login_credentials", { account, password });
+
+export const steamDirectLoginCode = (code: string) =>
+  invoke<SteamDirectAuthStatus>("steam_direct_login_code", { code });
+
+export const steamDirectLoginCancel = () => invoke<void>("steam_direct_login_cancel");
 
 export const steamDirectLoginLocal = () =>
   invoke<SteamDirectAuthStatus>("steam_direct_login_local");

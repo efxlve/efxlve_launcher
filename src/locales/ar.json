@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "تعذّر التحقق من البيان المنقول؛ تمت إعادة اللعبة.",
   "steamDirect.warnInstallScript": "تتضمن هذه اللعبة نص تثبيت للإعداد الأولي. يتخطاه التثبيت المباشر؛ استخدم «التثبيت عبر عميل Steam» إذا كانت اللعبة تحتاج هذه الخطوات.",
   "steamDirect.warnSharedDepots": "يُسجَّل محتوى المخازن المشتركة في البيان؛ ويثبّته Steam عند أول تشغيل.",
-  "steamDirect.addLibraryHint": "اختر مجلداً؛ سيتم إنشاء steamapps/common بداخله."
+  "steamDirect.addLibraryHint": "اختر مجلداً؛ سيتم إنشاء steamapps/common بداخله.",
+  "steamDirect.passwordLogin": "تسجيل الدخول بكلمة المرور",
+  "steamDirect.passwordDesc": "استخدم اسم حساب Steam وكلمة المرور. قد يرسل Steam رمز Steam Guard إلى بريدك الإلكتروني؛ لا تُحفظ كلمة المرور أبداً.",
+  "steamDirect.passwordNote": "تُرسل كلمة المرور إلى Steam مرة واحدة ولا تُحفظ أبداً. يبقى رمز الجلسة في خزنة المشغّل المختومة.",
+  "steamDirect.emailCode": "أدخل رمز Steam Guard الذي أرسله Steam إلى بريدك الإلكتروني.",
+  "steamDirect.mobileOnly": "هذا الحساب يقبل الموافقة عبر تطبيق Steam للهاتف فقط. استخدم تسجيل الدخول برمز QR بدلاً من ذلك.",
+  "steamDirect.codeExpired": "انتهت صلاحية طلب تسجيل الدخول. ابدأ من جديد."
 }

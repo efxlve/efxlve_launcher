@@ -999,6 +999,7 @@ function renderSteamDirectGroup(): string {
   const signedIn = auth?.state === "signed_in";
   const pending = auth?.state === "pending";
   const failed = auth?.state === "failed";
+  const authStep = S.steamDirectAuthStep;
   const chip = signedIn
     ? `<span class="chip ok">${esc(auth?.accountName || t("settings.connected"))}</span>`
     : pending
@@ -1006,9 +1007,12 @@ function renderSteamDirectGroup(): string {
       : `<span class="chip">${t("accounts.notConnected")}</span>`;
   const authActions = signedIn
     ? `<button class="btn ghost small" data-act="steam-direct-logout">${t("steam.logout")}</button>`
-    : `<button class="btn primary small" data-act="steam-direct-qr-start" ${S.steamDirectBusy ? "disabled" : ""}>${icon("qr-code", 13)} ${t("steam.qrLogin")}</button>
-       <button class="btn ghost small" data-act="steam-direct-login-local" ${S.steamDirectBusy ? "disabled" : ""}>${icon("monitor", 13)} ${t("steamDirect.useLocal")}</button>`;
-  const qrBlock = pending
+    : authStep !== "idle"
+      ? ""
+      : `<button class="btn primary small" data-act="steam-direct-qr-start" ${S.steamDirectBusy ? "disabled" : ""}>${icon("qr-code", 13)} ${t("steam.qrLogin")}</button>
+       <button class="btn ghost small" data-act="steam-direct-login-local" ${S.steamDirectBusy ? "disabled" : ""}>${icon("monitor", 13)} ${t("steamDirect.useLocal")}</button>
+       <button class="btn ghost small" data-act="steam-direct-password-start" ${S.steamDirectBusy ? "disabled" : ""}>${icon("user", 13)} ${t("steamDirect.passwordLogin")}</button>`;
+  const qrBlock = pending && authStep === "idle"
     ? `<div class="acc-signin">
          <p class="acc-lead">${t("steamDirect.qrHint")}</p>
          <div class="acc-qr-box">${S.steamDirectQrSvg || `<span class="spinner"></span>`}</div>
@@ -1021,6 +1025,44 @@ function renderSteamDirectGroup(): string {
   const error = failed && auth?.error
     ? `<div class="mg-note is-err">${icon("alert-triangle", 12)} ${esc(localizeMessage(auth.error))}</div>`
     : "";
+  const authError = S.steamDirectAuthError
+    ? `<div class="mg-note is-err">${icon("alert-triangle", 12)} ${esc(S.steamDirectAuthError)}</div>`
+    : "";
+  const emailCode =
+    S.steamDirectAuthKinds.includes("email") || !S.steamDirectAuthKinds.includes("device");
+  const passwordBlock =
+    authStep === "credentials"
+      ? `<div class="acc-signin">
+           <p class="acc-lead">${t("steamDirect.passwordDesc")}</p>
+           <div class="auth-code">
+             <input id="steam-direct-user" class="input" placeholder="${t("steam.userPlaceholder")}" value="${esc(S.steamDirectAuthUser)}" autocomplete="username" spellcheck="false" />
+           </div>
+           <div class="auth-code">
+             <input id="steam-direct-pass" type="password" class="input" placeholder="${t("steam.passPlaceholder")}" autocomplete="current-password" spellcheck="false" />
+           </div>
+           ${authError}
+           <div class="acc-actions">
+             <button class="btn primary small" data-act="steam-direct-password-submit" ${S.steamDirectBusy ? "disabled" : ""}>${icon("arrow-right", 13)} ${S.steamDirectBusy ? t("steam.waiting") : t("steam.signInBtn")}</button>
+             <span class="acc-spacer"></span>
+             <button class="btn ghost small" data-act="steam-direct-password-cancel" ${S.steamDirectBusy ? "disabled" : ""}>${t("common.cancel")}</button>
+           </div>
+           <p class="acc-hint">${t("steamDirect.passwordNote")}</p>
+         </div>`
+      : authStep === "code"
+        ? `<div class="acc-signin">
+             <p class="acc-lead">${emailCode ? t("steamDirect.emailCode") : t("steam.guardDevice")}</p>
+             ${S.steamDirectAuthUser ? `<p class="acc-hint">${esc(S.steamDirectAuthUser)}</p>` : ""}
+             <div class="auth-code">
+               <input id="steam-direct-code" class="input" placeholder="${t("steam.guardPlaceholder")}" autocomplete="one-time-code" spellcheck="false" />
+               <button class="btn primary small" data-act="steam-direct-password-code" ${S.steamDirectBusy ? "disabled" : ""}>${icon("check", 13)} ${S.steamDirectBusy ? t("steam.waiting") : t("steam.guardSubmit")}</button>
+             </div>
+             ${authError}
+             <div class="acc-actions">
+               <span class="acc-spacer"></span>
+               <button class="btn ghost small" data-act="steam-direct-password-cancel" ${S.steamDirectBusy ? "disabled" : ""}>${t("common.cancel")}</button>
+             </div>
+           </div>`
+        : "";
   const clientNote = status?.clientRunning
     ? `<div class="row-meta">${icon("info", 12)} ${t("steamDirect.closeSteamNote")}</div>`
     : "";
@@ -1031,6 +1073,7 @@ function renderSteamDirectGroup(): string {
   const steamClientNote = t("steamDirect.steamClientNote");
   const extras: string[] = [];
   if (qrBlock) extras.push(`<div class="row settings-row stacked">${qrBlock}</div>`);
+  if (passwordBlock) extras.push(`<div class="row settings-row stacked">${passwordBlock}</div>`);
   if (error) extras.push(noteRow(error, localizeMessage(auth?.error || "")));
   if (clientNote) extras.push(noteRow(clientNote, t("steamDirect.closeSteamNote")));
   extras.push(noteRow(`<div class="mg-note">${icon("info", 12)} ${steamClientNote}</div>`, steamClientNote));

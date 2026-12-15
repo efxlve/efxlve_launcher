@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "无法校验移动后的清单；游戏已恢复原位。",
   "steamDirect.warnInstallScript": "此游戏附带用于首次设置的安装脚本。直接安装会跳过它；如果游戏需要这些步骤，请使用“使用 Steam 客户端安装”。",
   "steamDirect.warnSharedDepots": "共享仓库内容已记录在清单中；Steam 会在首次启动时安装它。",
-  "steamDirect.addLibraryHint": "选择一个文件夹；将在其中创建 steamapps/common。"
+  "steamDirect.addLibraryHint": "选择一个文件夹；将在其中创建 steamapps/common。",
+  "steamDirect.passwordLogin": "使用密码登录",
+  "steamDirect.passwordDesc": "使用您的 Steam 账户名和密码。Steam 可能会向您的邮箱发送 Steam Guard 验证码；密码绝不会被保存。",
+  "steamDirect.passwordNote": "密码仅发送给 Steam 一次，绝不保存。会话令牌保存在启动器的加密保管库中。",
+  "steamDirect.emailCode": "输入 Steam 发送到您邮箱的 Steam Guard 验证码。",
+  "steamDirect.mobileOnly": "此账户仅接受在 Steam 手机应用中批准。请改用二维码登录。",
+  "steamDirect.codeExpired": "登录请求已过期。请重新开始。"
 }

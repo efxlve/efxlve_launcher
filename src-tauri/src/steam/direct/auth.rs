@@ -10,7 +10,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use steamroom::client::{LoggedIn, SteamClient};
-use steamroom_client::login::{AuthTokens, LoginBuilder, LoginError};
+use steamroom_client::login::{
+    AuthTokens, CredentialsLoginFlow, GuardChallenge, GuardType, LoginBuilder, LoginError,
+};
 
 use crate::steam_auth::vault::{dpapi, write_private};
 
@@ -53,6 +55,21 @@ static QR_STATE: Mutex<QrState> = Mutex::new(QrState {
     error: String::new(),
 });
 static QR_TASK: Mutex<Option<tokio::task::JoinHandle<()>>> = Mutex::new(None);
+/// A credentials sign-in waiting for its Steam Guard code. The challenge owns
+/// the live CM connection, so it is kept between the two commands.
+static CRED_CHALLENGE: Mutex<Option<GuardChallenge>> = Mutex::new(None);
+
+fn clear_cred_challenge() {
+    if let Ok(mut slot) = CRED_CHALLENGE.lock() {
+        *slot = None;
+    }
+}
+
+fn store_cred_challenge(challenge: GuardChallenge) {
+    if let Ok(mut slot) = CRED_CHALLENGE.lock() {
+        *slot = Some(challenge);
+    }
+}
 
 fn now_secs() -> u64 {
     SystemTime::now()
@@ -155,6 +172,48 @@ fn login_error(error: LoginError) -> String {
     }
 }
 
+/// User-facing errors for the password step. Steam's throttling/captcha and
+/// bad-credential answers map to the existing account sign-in strings.
+fn credential_error(error: LoginError) -> String {
+    match error {
+        LoginError::InvalidPassword => "@t:steam.err.invalidPassword".to_string(),
+        LoginError::LogonFailed(code) => match code {
+            steamroom::enums::EResultError::InvalidPassword => {
+                "@t:steam.err.invalidPassword".to_string()
+            }
+            steamroom::enums::EResultError::LimitExceeded
+            | steamroom::enums::EResultError::Busy
+            | steamroom::enums::EResultError::ServiceUnavailable
+            | steamroom::enums::EResultError::Timeout => "@t:steam.err.throttled".to_string(),
+            steamroom::enums::EResultError::AccountNotFound
+            | steamroom::enums::EResultError::Banned => "@t:steam.err.account".to_string(),
+            other => format!("@t:steamDirect.loginFailed\u{1f}{other:?}"),
+        },
+        LoginError::Transport(_) | LoginError::NoCmServers => {
+            "@t:steam.err.network".to_string()
+        }
+        other => format!("@t:steamDirect.loginFailed\u{1f}{other}"),
+    }
+}
+
+fn guard_kind_name(kind: GuardType) -> &'static str {
+    match kind {
+        GuardType::EmailCode => "email",
+        GuardType::DeviceCode => "device",
+        GuardType::DeviceConfirmation => "mobile",
+        _ => "unknown",
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamDirectPasswordLogin {
+    /// `signed_in` when no Steam Guard step was needed, `code` when it was.
+    pub state: String,
+    /// Accepted code kinds: `email` and/or `device`.
+    pub guard_kinds: Vec<String>,
+}
+
 /// Opens an authenticated CM session with the stored client token.
 pub(crate) async fn connect(app: &tauri::AppHandle) -> Result<SteamClient<LoggedIn>, String> {
     let session = load_stored(app).ok_or_else(|| "@t:steam.err.notSignedIn".to_string())?;
@@ -229,6 +288,7 @@ pub struct SteamDirectQr {
 pub async fn steam_direct_qr_begin(app: tauri::AppHandle) -> Result<SteamDirectQr, String> {
     super::ensure_crypto_provider();
     cancel_qr_task();
+    clear_cred_challenge();
     if let Ok(mut state) = QR_STATE.lock() {
         state.pending = true;
         state.error.clear();
@@ -272,24 +332,35 @@ pub async fn steam_direct_qr_begin(app: tauri::AppHandle) -> Result<SteamDirectQ
 }
 
 fn finish_qr_login(app: &tauri::AppHandle, tokens: AuthTokens) {
-    let account_name = tokens
-        .account_name
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    if account_name.is_empty() || tokens.refresh_token.trim().is_empty() {
+    if !finish_login(app, tokens, "") {
         if let Ok(mut state) = QR_STATE.lock() {
             state.pending = false;
             state.error = "@t:steamDirect.qrFailed".into();
         }
-        return;
+    }
+}
+
+/// Persists a completed Steam auth session and clears any pending sign-in
+/// state. `fallback_account` covers a response that omits the account name.
+fn finish_login(app: &tauri::AppHandle, tokens: AuthTokens, fallback_account: &str) -> bool {
+    let from_token = tokens.account_name.as_deref().unwrap_or("").trim();
+    let account_name = if from_token.is_empty() {
+        fallback_account.trim()
+    } else {
+        from_token
+    }
+    .to_string();
+    if account_name.is_empty() || tokens.refresh_token.trim().is_empty() {
+        return false;
     }
     let steam_id = crate::steam_auth::jwt_sub(&tokens.refresh_token).unwrap_or_default();
     persist(app, account_name, steam_id, tokens.refresh_token);
+    clear_cred_challenge();
     if let Ok(mut state) = QR_STATE.lock() {
         state.pending = false;
         state.error.clear();
     }
+    true
 }
 
 fn cancel_qr_task() {
@@ -309,11 +380,125 @@ pub fn steam_direct_qr_cancel() {
     }
 }
 
+/// Starts a SteamClient-audience credentials sign-in. When Steam asks for a
+/// Steam Guard code, the live challenge is kept for `steam_direct_login_code`;
+/// otherwise the session is stored immediately. The password is only used for
+/// this request and is never persisted.
+#[tauri::command]
+pub async fn steam_direct_login_credentials(
+    app: tauri::AppHandle,
+    account: String,
+    password: String,
+) -> Result<SteamDirectPasswordLogin, String> {
+    super::ensure_crypto_provider();
+    cancel_qr_task();
+    clear_cred_challenge();
+    if let Ok(mut state) = QR_STATE.lock() {
+        state.pending = false;
+        state.error.clear();
+    }
+    let account = account.trim().to_string();
+    if account.is_empty() || password.is_empty() {
+        return Err("@t:steam.err.empty".to_string());
+    }
+    let flow = LoginBuilder::new()
+        .device_name(DEVICE_NAME)
+        .with_credentials(account.clone(), password)
+        .begin()
+        .await
+        .map_err(credential_error)?;
+    match flow {
+        CredentialsLoginFlow::Approved(approved) => {
+            let tokens = approved.tokens().clone();
+            if !finish_login(&app, tokens, &account) {
+                return Err("@t:steamDirect.loginFailed".to_string());
+            }
+            Ok(SteamDirectPasswordLogin {
+                state: "signed_in".into(),
+                guard_kinds: Vec::new(),
+            })
+        }
+        CredentialsLoginFlow::NeedsGuardCode(challenge) => {
+            let guard_kinds = challenge
+                .allowed_kinds()
+                .iter()
+                .filter_map(|kind| match kind {
+                    GuardType::EmailCode | GuardType::DeviceCode => {
+                        Some(guard_kind_name(*kind).to_string())
+                    }
+                    _ => None,
+                })
+                .collect();
+            store_cred_challenge(challenge);
+            Ok(SteamDirectPasswordLogin {
+                state: "code".into(),
+                guard_kinds,
+            })
+        }
+        CredentialsLoginFlow::NeedsMobileConfirm(_) => {
+            Err("@t:steamDirect.mobileOnly".to_string())
+        }
+        _ => Err("@t:steamDirect.loginFailed".to_string()),
+    }
+}
+
+/// Completes a Steam Guard challenge from the email or mobile authenticator.
+#[tauri::command]
+pub async fn steam_direct_login_code(
+    app: tauri::AppHandle,
+    code: String,
+) -> Result<SteamDirectAuthStatus, String> {
+    let code = code.trim().to_string();
+    if code.is_empty() {
+        return Err("@t:steam.err.code".to_string());
+    }
+    let challenge = CRED_CHALLENGE
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+        .ok_or_else(|| "@t:steamDirect.codeExpired".to_string())?;
+    let kind = if challenge.allowed_kinds().contains(&GuardType::EmailCode) {
+        GuardType::EmailCode
+    } else if challenge.allowed_kinds().contains(&GuardType::DeviceCode) {
+        GuardType::DeviceCode
+    } else {
+        return Err("@t:steamDirect.mobileOnly".to_string());
+    };
+    match challenge.submit_code(&code, kind).await {
+        Ok(approved) => {
+            let tokens = approved.tokens().clone();
+            if !finish_login(&app, tokens, "") {
+                return Err("@t:steamDirect.loginFailed".to_string());
+            }
+            Ok(auth_status(&app))
+        }
+        Err((challenge, LoginError::InvalidGuardCode)) => {
+            // Keep the challenge so a mistyped code can be retried without
+            // restarting the password/RSA exchange.
+            store_cred_challenge(challenge);
+            Err("@t:steam.err.guardInvalid".to_string())
+        }
+        Err((_challenge, error)) => Err(credential_error(error)),
+    }
+}
+
+/// Cancels a pending password/Steam Guard sign-in.
+#[tauri::command]
+pub fn steam_direct_login_cancel() {
+    clear_cred_challenge();
+    cancel_qr_task();
+    if let Ok(mut state) = QR_STATE.lock() {
+        state.pending = false;
+        state.error.clear();
+    }
+}
+
 /// Imports the cached token of the account already signed in to the local
 /// Steam client (`local.vdf`). It never reads a password and is only a
 /// shortcut for users whose client session is on this PC.
 #[tauri::command]
 pub fn steam_direct_login_local(app: tauri::AppHandle) -> Result<SteamDirectAuthStatus, String> {
+    clear_cred_challenge();
     let (account_name, steam_id, refresh_token) = local_token()?;
     persist(&app, account_name, steam_id, refresh_token);
     if let Ok(mut state) = QR_STATE.lock() {
@@ -378,6 +563,7 @@ fn local_accounts(steam: &std::path::Path) -> Vec<LocalAccount> {
 #[tauri::command]
 pub fn steam_direct_logout(app: tauri::AppHandle) {
     cancel_qr_task();
+    clear_cred_challenge();
     let _ = std::fs::remove_file(vault_path(&app));
     if let Ok(mut state) = QR_STATE.lock() {
         state.pending = false;
@@ -428,5 +614,30 @@ mod tests {
             saved_at: 0,
         };
         assert!(session.refresh_token.trim().is_empty());
+    }
+
+    #[test]
+    fn guard_kind_names_cover_the_code_paths() {
+        assert_eq!(guard_kind_name(GuardType::EmailCode), "email");
+        assert_eq!(guard_kind_name(GuardType::DeviceCode), "device");
+        assert_eq!(guard_kind_name(GuardType::DeviceConfirmation), "mobile");
+    }
+
+    #[test]
+    fn credential_errors_map_to_existing_user_strings() {
+        assert_eq!(
+            credential_error(LoginError::InvalidPassword),
+            "@t:steam.err.invalidPassword"
+        );
+        assert_eq!(
+            credential_error(LoginError::LogonFailed(
+                steamroom::enums::EResultError::LimitExceeded
+            )),
+            "@t:steam.err.throttled"
+        );
+        assert_eq!(
+            credential_error(LoginError::NoCmServers),
+            "@t:steam.err.network"
+        );
     }
 }

@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "Не удалось проверить перемещённый манифест; игра возвращена на место.",
   "steamDirect.warnInstallScript": "В этой игре есть скрипт установки для первой настройки. Прямая установка его пропускает; используйте «Установить через клиент Steam», если игре нужны эти шаги.",
   "steamDirect.warnSharedDepots": "Содержимое общих депо записывается в манифест; Steam устанавливает его при первом запуске.",
-  "steamDirect.addLibraryHint": "Выберите папку; внутри неё будет создана steamapps/common."
+  "steamDirect.addLibraryHint": "Выберите папку; внутри неё будет создана steamapps/common.",
+  "steamDirect.passwordLogin": "Войти с паролем",
+  "steamDirect.passwordDesc": "Укажите имя аккаунта и пароль Steam. Steam может отправить код Steam Guard на вашу почту; пароль нигде не сохраняется.",
+  "steamDirect.passwordNote": "Пароль передаётся Steam один раз и не сохраняется. Токен сессии хранится в зашифрованном хранилище лаунчера.",
+  "steamDirect.emailCode": "Введите код Steam Guard, который Steam отправил на вашу почту.",
+  "steamDirect.mobileOnly": "Этот аккаунт принимает подтверждение только в мобильном приложении Steam. Используйте вход по QR.",
+  "steamDirect.codeExpired": "Запрос входа истёк. Начните заново."
 }

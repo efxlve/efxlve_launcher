@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "The moved manifest could not be verified; the game was put back.",
   "steamDirect.warnInstallScript": "This game ships an install script for first-time setup. Direct install skips it; use Install with Steam client if the game needs those steps.",
   "steamDirect.warnSharedDepots": "Shared depot content is registered in the manifest; Steam installs it on first launch.",
-  "steamDirect.addLibraryHint": "Choose a folder; steamapps/common is created inside it."
+  "steamDirect.addLibraryHint": "Choose a folder; steamapps/common is created inside it.",
+  "steamDirect.passwordLogin": "Sign in with password",
+  "steamDirect.passwordDesc": "Use your Steam account name and password. Steam may send a Steam Guard code to your email; the password is never stored.",
+  "steamDirect.passwordNote": "The password is sent to Steam once and never stored. The session token stays in the launcher's sealed vault.",
+  "steamDirect.emailCode": "Enter the Steam Guard code Steam sent to your email.",
+  "steamDirect.mobileOnly": "This account only accepts approval in the Steam mobile app. Use QR sign-in instead.",
+  "steamDirect.codeExpired": "The sign-in request expired. Start again."
 }

@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "No se pudo verificar el manifiesto movido; el juego se restauró.",
   "steamDirect.warnInstallScript": "Este juego incluye un script de instalación para la configuración inicial. La instalación directa lo omite; usa «Instalar con el cliente de Steam» si el juego necesita esos pasos.",
   "steamDirect.warnSharedDepots": "El contenido de los depósitos compartidos se registra en el manifiesto; Steam lo instala en el primer inicio.",
-  "steamDirect.addLibraryHint": "Elige una carpeta; dentro se creará steamapps/common."
+  "steamDirect.addLibraryHint": "Elige una carpeta; dentro se creará steamapps/common.",
+  "steamDirect.passwordLogin": "Iniciar sesión con contraseña",
+  "steamDirect.passwordDesc": "Usa tu nombre de cuenta y contraseña de Steam. Steam puede enviar un código de Steam Guard a tu correo; la contraseña nunca se guarda.",
+  "steamDirect.passwordNote": "La contraseña se envía a Steam una sola vez y nunca se guarda. El token de sesión permanece en la caja fuerte sellada del launcher.",
+  "steamDirect.emailCode": "Introduce el código de Steam Guard que Steam envió a tu correo.",
+  "steamDirect.mobileOnly": "Esta cuenta solo acepta la aprobación en la app móvil de Steam. Usa el inicio de sesión con QR.",
+  "steamDirect.codeExpired": "La solicitud de inicio de sesión caducó. Empieza de nuevo."
 }

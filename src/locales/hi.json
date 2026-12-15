@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "ले जाए गए मैनिफ़ेस्ट की पुष्टि नहीं हो सकी; गेम वापस रखा गया।",
   "steamDirect.warnInstallScript": "इस गेम में पहली बार सेटअप के लिए इंस्टॉल स्क्रिप्ट शामिल है। सीधा इंस्टॉल इसे छोड़ देता है; अगर गेम को ये चरण चाहिए तो “Steam क्लाइंट से इंस्टॉल करें” चुनें।",
   "steamDirect.warnSharedDepots": "साझा डिपो सामग्री मैनिफ़ेस्ट में दर्ज होती है; Steam इसे पहली बार चलाने पर इंस्टॉल करता है।",
-  "steamDirect.addLibraryHint": "एक फ़ोल्डर चुनें; उसके अंदर steamapps/common बनाया जाएगा।"
+  "steamDirect.addLibraryHint": "एक फ़ोल्डर चुनें; उसके अंदर steamapps/common बनाया जाएगा।",
+  "steamDirect.passwordLogin": "पासवर्ड से साइन इन करें",
+  "steamDirect.passwordDesc": "अपना Steam खाता नाम और पासवर्ड उपयोग करें। Steam आपके ईमेल पर Steam Guard कोड भेज सकता है; पासवर्ड कभी सहेजा नहीं जाता।",
+  "steamDirect.passwordNote": "पासवर्ड केवल एक बार Steam को भेजा जाता है और कभी सहेजा नहीं जाता। सत्र टोकन लॉन्चर की सुरक्षित तिजोरी में रहता है।",
+  "steamDirect.emailCode": "Steam द्वारा आपके ईमेल पर भेजा गया Steam Guard कोड दर्ज करें।",
+  "steamDirect.mobileOnly": "यह खाता केवल Steam मोबाइल ऐप में स्वीकृति स्वीकार करता है। इसके बजाय QR साइन-इन का उपयोग करें।",
+  "steamDirect.codeExpired": "साइन-इन अनुरोध समाप्त हो गया। फिर से शुरू करें।"
 }

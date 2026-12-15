@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "無法驗證移動後的情單；遊戲已復原。",
   "steamDirect.warnInstallScript": "此遊戲附帶用於首次設定的安裝腳本。直接安裝會略過它；如果遊戲需要這些步驟，請使用「使用 Steam 用戶端安裝」。",
   "steamDirect.warnSharedDepots": "共用倉庫內容已記錄在清單中；Steam 會在首次啟動時安裝它。",
-  "steamDirect.addLibraryHint": "選擇一個資料夾；將在其中建立 steamapps/common。"
+  "steamDirect.addLibraryHint": "選擇一個資料夾；將在其中建立 steamapps/common。",
+  "steamDirect.passwordLogin": "使用密碼登入",
+  "steamDirect.passwordDesc": "使用您的 Steam 帳戶名稱與密碼。Steam 可能會寄送 Steam Guard 驗證碼到您的電子郵件；密碼絕不會被儲存。",
+  "steamDirect.passwordNote": "密碼僅傳送給 Steam 一次，絕不儲存。工作階段權杖保存在啟動器的加密保管庫中。",
+  "steamDirect.emailCode": "輸入 Steam 寄送到您電子郵件的 Steam Guard 驗證碼。",
+  "steamDirect.mobileOnly": "此帳戶僅接受在 Steam 手機應用程式中核准。請改用 QR 登入。",
+  "steamDirect.codeExpired": "登入要求已過期。請重新開始。"
 }

@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "ตรวจสอบแมนิเฟสต์ที่ย้ายไม่ได้ เกมถูกย้ายกลับแล้ว",
   "steamDirect.warnInstallScript": "เกมนี้มีสคริปต์ติดตั้งสำหรับการตั้งค่าครั้งแรก การติดตั้งโดยตรงจะข้ามไป ใช้ “ติดตั้งด้วยไคลเอนต์ Steam” หากเกมต้องใช้ขั้นตอนนั้น",
   "steamDirect.warnSharedDepots": "เนื้อหาดีพอตที่แชร์จะถูกบันทึกในแมนิเฟสต์ และ Steam จะติดตั้งเมื่อเปิดครั้งแรก",
-  "steamDirect.addLibraryHint": "เลือกโฟลเดอร์ ระบบจะสร้าง steamapps/common ไว้ข้างใน"
+  "steamDirect.addLibraryHint": "เลือกโฟลเดอร์ ระบบจะสร้าง steamapps/common ไว้ข้างใน",
+  "steamDirect.passwordLogin": "ลงชื่อเข้าใช้ด้วยรหัสผ่าน",
+  "steamDirect.passwordDesc": "ใช้ชื่อบัญชีและรหัสผ่าน Steam ของคุณ Steam อาจส่งรหัส Steam Guard ไปยังอีเมลของคุณ รหัสผ่านจะไม่ถูกบันทึก",
+  "steamDirect.passwordNote": "รหัสผ่านถูกส่งไปยัง Steam เพียงครั้งเดียวและไม่ถูกบันทึก โทเค็นเซสชันจะเก็บไว้ในตู้เซฟของตัวเปิดเกม",
+  "steamDirect.emailCode": "ป้อนรหัส Steam Guard ที่ Steam ส่งไปยังอีเมลของคุณ",
+  "steamDirect.mobileOnly": "บัญชีนี้ยอมรับการอนุมัติในแอป Steam บนมือถือเท่านั้น ใช้การเข้าสู่ระบบด้วย QR แทน",
+  "steamDirect.codeExpired": "คำขอลงชื่อเข้าใช้หมดอายุแล้ว เริ่มใหม่อีกครั้ง"
 }

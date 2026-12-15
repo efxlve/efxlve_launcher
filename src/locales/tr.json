@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "Taşınan manifest doğrulanamadı; oyun geri alındı.",
   "steamDirect.warnInstallScript": "Bu oyun ilk kurulum için bir kurulum betiği içeriyor. Doğrudan kurulum bunu çalıştırmaz; oyun bu adımlara ihtiyaç duyuyorsa Steam istemcisiyle kurun.",
   "steamDirect.warnSharedDepots": "Paylaşılan depot içeriği manifeste kaydedilir; Steam ilk açılışta bunu kurar.",
-  "steamDirect.addLibraryHint": "Bir klasör seçin; içinde steamapps/common oluşturulur."
+  "steamDirect.addLibraryHint": "Bir klasör seçin; içinde steamapps/common oluşturulur.",
+  "steamDirect.passwordLogin": "Şifreyle giriş yap",
+  "steamDirect.passwordDesc": "Steam hesap adınızı ve şifrenizi kullanın. Steam e-postanıza bir Steam Guard kodu gönderebilir; şifre hiçbir zaman saklanmaz.",
+  "steamDirect.passwordNote": "Şifre Steam'e yalnızca bir kez iletilir ve saklanmaz. Oturum token'ı launcher'ın mühürlü kasasında tutulur.",
+  "steamDirect.emailCode": "Steam'in e-postanıza gönderdiği Steam Guard kodunu girin.",
+  "steamDirect.mobileOnly": "Bu hesap yalnızca Steam mobil uygulamasından onaya izin veriyor. Bunun yerine QR ile giriş yapın.",
+  "steamDirect.codeExpired": "Giriş isteğinin süresi doldu. Baştan başlayın."
 }

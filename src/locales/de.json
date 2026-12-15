@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "Das verschobene Manifest konnte nicht geprüft werden; das Spiel wurde zurückgesetzt.",
   "steamDirect.warnInstallScript": "Dieses Spiel enthält ein Installationsskript für die Ersteinrichtung. Die Direktinstallation überspringt es; verwenden Sie „Mit Steam-Client installieren“, wenn das Spiel diese Schritte braucht.",
   "steamDirect.warnSharedDepots": "Geteilte Depot-Inhalte werden im Manifest registriert; Steam installiert sie beim ersten Start.",
-  "steamDirect.addLibraryHint": "Wählen Sie einen Ordner; darin wird steamapps/common angelegt."
+  "steamDirect.addLibraryHint": "Wählen Sie einen Ordner; darin wird steamapps/common angelegt.",
+  "steamDirect.passwordLogin": "Mit Passwort anmelden",
+  "steamDirect.passwordDesc": "Verwenden Sie Ihren Steam-Kontonamen und Ihr Passwort. Steam sendet möglicherweise einen Steam-Guard-Code an Ihre E-Mail; das Passwort wird nie gespeichert.",
+  "steamDirect.passwordNote": "Das Passwort wird einmal an Steam gesendet und nie gespeichert. Das Sitzungstoken bleibt im versiegelten Tresor des Launchers.",
+  "steamDirect.emailCode": "Geben Sie den Steam-Guard-Code ein, den Steam an Ihre E-Mail gesendet hat.",
+  "steamDirect.mobileOnly": "Dieses Konto akzeptiert nur eine Bestätigung in der Steam-Mobil-App. Verwenden Sie stattdessen die QR-Anmeldung.",
+  "steamDirect.codeExpired": "Die Anmeldeanfrage ist abgelaufen. Beginnen Sie erneut."
 }

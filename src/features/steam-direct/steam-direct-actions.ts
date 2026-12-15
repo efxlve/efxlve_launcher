@@ -3,7 +3,9 @@
  *
  * The direct path uses its own SteamClient-audience session (separate from the
  * WebBrowser session used for the owned library). QR is the primary sign-in;
- * importing the local Steam client token is a shortcut for this PC.
+ * passwords with an email/authenticator Steam Guard code are supported for
+ * accounts without a phone, and importing the local Steam client token is a
+ * shortcut for this PC.
  */
 
 import { render } from "../../core/render";
@@ -12,11 +14,15 @@ import { toast } from "../../core/toast";
 import { localizeMessage, t } from "../../i18n";
 import {
   steamDirectCheckUpdates,
+  steamDirectLoginCancel,
+  steamDirectLoginCode,
+  steamDirectLoginCredentials,
   steamDirectLoginLocal,
   steamDirectLogout,
   steamDirectQrBegin,
   steamDirectQrCancel,
   steamDirectStatus,
+  type SteamDirectAuthStatus,
   type SteamDirectStatus,
   type SteamDirectUpdate,
 } from "../../steam";
@@ -114,6 +120,9 @@ function startSteamDirectQrPoll(): void {
 export async function beginSteamDirectQr(): Promise<void> {
   if (S.steamDirectBusy) return;
   S.steamDirectBusy = true;
+  S.steamDirectAuthStep = "idle";
+  S.steamDirectAuthError = "";
+  S.steamDirectAuthKinds = [];
   S.steamDirectQrSvg = "";
   S.steamDirectQrUrl = "";
   render();
@@ -158,6 +167,9 @@ export async function cancelSteamDirectQr(): Promise<void> {
 export async function loginSteamDirectLocal(): Promise<void> {
   if (S.steamDirectBusy) return;
   S.steamDirectBusy = true;
+  S.steamDirectAuthStep = "idle";
+  S.steamDirectAuthError = "";
+  S.steamDirectAuthKinds = [];
   render();
   try {
     const auth = await steamDirectLoginLocal();
@@ -193,8 +205,136 @@ export async function logoutSteamDirect(): Promise<void> {
   }
   S.steamDirectQrSvg = "";
   S.steamDirectQrUrl = "";
+  S.steamDirectAuthStep = "idle";
+  S.steamDirectAuthError = "";
+  S.steamDirectAuthKinds = [];
   S.steamDirectUpdates = {};
   await hydrateSteamDirectStatus();
+  render();
+}
+
+/** Opens the account-name/password step for accounts without a phone. */
+export function beginSteamDirectPassword(): void {
+  if (S.steamDirectBusy || S.steamDirectStatus?.auth.state === "signed_in") return;
+  stopSteamDirectQrPoll();
+  S.steamDirectAuthStep = "credentials";
+  S.steamDirectAuthUser = "";
+  S.steamDirectAuthError = "";
+  S.steamDirectAuthKinds = [];
+  render();
+}
+
+function applyDirectSignedIn(accountName: string): void {
+  const base: SteamDirectStatus = S.steamDirectStatus ?? {
+    enabled: S.steamDirectEnabled,
+    installed: true,
+    clientRunning: false,
+    auth: { state: "idle", accountName: "", steamId: "", error: "" },
+    active: [],
+    lastError: "",
+  };
+  const auth: SteamDirectAuthStatus = {
+    state: "signed_in",
+    accountName,
+    steamId: "",
+    error: "",
+  };
+  S.steamDirectStatus = { ...base, auth };
+  stopSteamDirectQrPoll();
+  S.steamDirectQrSvg = "";
+  S.steamDirectQrUrl = "";
+  S.steamDirectAuthStep = "idle";
+  S.steamDirectAuthError = "";
+  S.steamDirectAuthKinds = [];
+  S.steamDirectBusy = false;
+  toast(t("accounts.connected"), "ok");
+  void refreshSteamDirectUpdates();
+  render();
+}
+
+/** Step 1: account name + password. The field is wiped after the request. */
+export async function submitSteamDirectPassword(): Promise<void> {
+  if (S.steamDirectBusy) return;
+  const userInput = document.getElementById("steam-direct-user") as HTMLInputElement | null;
+  const passInput = document.getElementById("steam-direct-pass") as HTMLInputElement | null;
+  const user = userInput?.value.trim() ?? "";
+  const pass = passInput?.value ?? "";
+  if (!user || !pass) {
+    toast(t("steam.err.empty"), "err");
+    return;
+  }
+  S.steamDirectAuthUser = user;
+  S.steamDirectBusy = true;
+  S.steamDirectAuthError = "";
+  render();
+  try {
+    const step = await steamDirectLoginCredentials(user, pass);
+    if (step.state === "code") {
+      S.steamDirectAuthStep = "code";
+      S.steamDirectAuthKinds = step.guardKinds ?? [];
+      S.steamDirectBusy = false;
+      render();
+      return;
+    }
+    applyDirectSignedIn(user);
+  } catch (error) {
+    S.steamDirectAuthError = localizeMessage(String(error));
+    S.steamDirectBusy = false;
+    toast(S.steamDirectAuthError, "err");
+    render();
+  } finally {
+    // The password is needed once; wipe it before anything else can read it.
+    const input = document.getElementById("steam-direct-pass") as HTMLInputElement | null;
+    if (input) input.value = "";
+  }
+}
+
+/** Step 2: the Steam Guard code from email or the mobile authenticator. */
+export async function submitSteamDirectCode(): Promise<void> {
+  if (S.steamDirectBusy) return;
+  const codeInput = document.getElementById("steam-direct-code") as HTMLInputElement | null;
+  const code = codeInput?.value.trim() ?? "";
+  if (!code) {
+    toast(t("steam.err.code"), "err");
+    return;
+  }
+  S.steamDirectBusy = true;
+  S.steamDirectAuthError = "";
+  render();
+  try {
+    const auth = await steamDirectLoginCode(code);
+    if (auth.state === "signed_in") {
+      applyDirectSignedIn(auth.accountName || S.steamDirectAuthUser);
+      return;
+    }
+    S.steamDirectBusy = false;
+    render();
+  } catch (error) {
+    const raw = String(error);
+    S.steamDirectAuthError = localizeMessage(raw);
+    if (raw.includes("steamDirect.codeExpired") || raw.includes("steamDirect.mobileOnly")) {
+      S.steamDirectAuthStep = "credentials";
+      S.steamDirectAuthKinds = [];
+    }
+    S.steamDirectBusy = false;
+    toast(S.steamDirectAuthError, "err");
+    render();
+  }
+}
+
+/** Leaves the password/Steam Guard flow and abandons its CM challenge. */
+export async function cancelSteamDirectPassword(): Promise<void> {
+  if (S.steamDirectBusy) return;
+  S.steamDirectAuthStep = "idle";
+  S.steamDirectAuthUser = "";
+  S.steamDirectAuthError = "";
+  S.steamDirectAuthKinds = [];
+  S.steamDirectBusy = false;
+  try {
+    await steamDirectLoginCancel();
+  } catch {
+    // An already-cancelled challenge is fine.
+  }
   render();
 }
 

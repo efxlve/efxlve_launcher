@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "Nie udało się zweryfikować przeniesionego manifestu; grę przywrócono.",
   "steamDirect.warnInstallScript": "Ta gra zawiera skrypt instalacyjny konfiguracji początkowej. Instalacja bezpośrednia go pomija; użyj „Zainstaluj przez klienta Steam”, jeśli gra wymaga tych kroków.",
   "steamDirect.warnSharedDepots": "Zawartość wspólnych depotów jest zapisywana w manifeście; Steam instaluje ją przy pierwszym uruchomieniu.",
-  "steamDirect.addLibraryHint": "Wybierz folder; w jego wnętrzu zostanie utworzona steamapps/common."
+  "steamDirect.addLibraryHint": "Wybierz folder; w jego wnętrzu zostanie utworzona steamapps/common.",
+  "steamDirect.passwordLogin": "Zaloguj się hasłem",
+  "steamDirect.passwordDesc": "Użyj nazwy konta Steam i hasła. Steam może wysłać kod Steam Guard na Twój e-mail; hasło nie jest nigdzie zapisywane.",
+  "steamDirect.passwordNote": "Hasło jest wysyłane do Steam tylko raz i nie jest zapisywane. Token sesji pozostaje w zabezpieczonym sejfie launchera.",
+  "steamDirect.emailCode": "Wpisz kod Steam Guard, który Steam wysłał na Twój e-mail.",
+  "steamDirect.mobileOnly": "To konto akceptuje tylko zatwierdzenie w aplikacji mobilnej Steam. Użyj zamiast tego logowania QR.",
+  "steamDirect.codeExpired": "Żądanie logowania wygasło. Zacznij od nowa."
 }

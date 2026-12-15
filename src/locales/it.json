@@ -5146,5 +5146,11 @@
   "steamDirect.moveVerify": "Impossibile verificare il manifest spostato; il gioco è stato ripristinato.",
   "steamDirect.warnInstallScript": "Questo gioco include uno script di installazione per la configurazione iniziale. L'installazione diretta lo salta; usa «Installa con il client Steam» se il gioco richiede quei passaggi.",
   "steamDirect.warnSharedDepots": "Il contenuto dei depot condivisi viene registrato nel manifest; Steam lo installa al primo avvio.",
-  "steamDirect.addLibraryHint": "Scegli una cartella; al suo interno verrà creata steamapps/common."
+  "steamDirect.addLibraryHint": "Scegli una cartella; al suo interno verrà creata steamapps/common.",
+  "steamDirect.passwordLogin": "Accedi con password",
+  "steamDirect.passwordDesc": "Usa il nome account e la password di Steam. Steam può inviare un codice Steam Guard alla tua email; la password non viene mai salvata.",
+  "steamDirect.passwordNote": "La password viene inviata a Steam una sola volta e non viene mai salvata. Il token di sessione resta nella cassaforte sigillata del launcher.",
+  "steamDirect.emailCode": "Inserisci il codice Steam Guard che Steam ha inviato alla tua email.",
+  "steamDirect.mobileOnly": "Questo account accetta solo l'approvazione nell'app mobile di Steam. Usa l'accesso con QR.",
+  "steamDirect.codeExpired": "La richiesta di accesso è scaduta. Ricomincia."
 }
