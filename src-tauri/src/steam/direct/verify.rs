@@ -10,6 +10,7 @@
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sha1::{Digest, Sha1};
@@ -44,45 +45,159 @@ enum FileState {
     Corrupt,
 }
 
-fn check_file(path: &Path, expected_size: u64, expected_sha: Option<[u8; 20]>) -> FileState {
+/// Progress sink for the hashing pass. It stays silent for a plain verify with
+/// no cancel token, and emits `steam-direct-progress` during repair (whose
+/// download card already exists) while checking cancellation between chunks.
+struct VerifySink {
+    app: Option<tauri::AppHandle>,
+    app_id: String,
+    name: String,
+    cancel: Option<Arc<CancelToken>>,
+    total_bytes: u64,
+    total_files: u64,
+    done_bytes: u64,
+    files_done: u64,
+    last_emit: Instant,
+}
+
+impl VerifySink {
+    fn new(
+        app: Option<&tauri::AppHandle>,
+        app_id: &str,
+        name: &str,
+        cancel: Option<Arc<CancelToken>>,
+        manifests: &[&DepotManifest],
+    ) -> Self {
+        let mut total_bytes = 0u64;
+        let mut total_files = 0u64;
+        for manifest in manifests {
+            for file in &manifest.files {
+                let flags = DepotFileFlags::from_bits_retain(file.flags);
+                if flags.is_directory() {
+                    continue;
+                }
+                total_files += 1;
+                total_bytes = total_bytes.saturating_add(file.size);
+            }
+        }
+        Self {
+            app: app.cloned(),
+            app_id: app_id.to_string(),
+            name: name.to_string(),
+            cancel,
+            total_bytes,
+            total_files,
+            done_bytes: 0,
+            files_done: 0,
+            last_emit: Instant::now(),
+        }
+    }
+
+    fn check_cancel(&self) -> Result<(), String> {
+        if self
+            .cancel
+            .as_deref()
+            .map(CancelToken::is_cancelled)
+            .unwrap_or(false)
+        {
+            return Err("@t:dl.cancelled".to_string());
+        }
+        Ok(())
+    }
+
+    fn advance(&mut self, bytes: u64, file: &str, file_done: bool) -> Result<(), String> {
+        self.check_cancel()?;
+        self.done_bytes = self.done_bytes.saturating_add(bytes);
+        if file_done {
+            self.files_done = self.files_done.saturating_add(1);
+        }
+        if self.cancel.is_some()
+            && (file_done || self.last_emit.elapsed() >= Duration::from_millis(250))
+        {
+            super::emit_progress(
+                self.app.as_ref(),
+                &self.app_id,
+                &self.name,
+                "repair",
+                self.done_bytes.min(self.total_bytes),
+                self.total_bytes.max(1),
+                0,
+                self.files_done,
+                self.total_files,
+                file,
+            );
+            self.last_emit = Instant::now();
+        }
+        Ok(())
+    }
+}
+
+fn check_file_with<F>(
+    path: &Path,
+    expected_size: u64,
+    expected_sha: Option<[u8; 20]>,
+    mut on_read: F,
+) -> Result<FileState, String>
+where
+    F: FnMut(u64) -> Result<(), String>,
+{
     let meta = match std::fs::symlink_metadata(path) {
         Ok(meta) => meta,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return FileState::Missing,
-        Err(_) => return FileState::Corrupt,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(FileState::Missing),
+        Err(_) => return Ok(FileState::Corrupt),
     };
     if meta.is_dir() {
-        return FileState::Corrupt;
+        return Ok(FileState::Corrupt);
     }
     if meta.len() != expected_size {
-        return FileState::Corrupt;
+        return Ok(FileState::Corrupt);
     }
     let Some(expected) = expected_sha else {
-        return FileState::Ok;
+        return Ok(FileState::Ok);
     };
     let Ok(mut file) = std::fs::File::open(path) else {
         // Read-only files are fine; a permission error is a real failure.
-        return FileState::Corrupt;
+        return Ok(FileState::Corrupt);
     };
     let mut hasher = Sha1::new();
     let mut buf = [0u8; 64 * 1024];
     loop {
         match file.read(&mut buf) {
             Ok(0) => break,
-            Ok(read) => hasher.update(&buf[..read]),
-            Err(_) => return FileState::Corrupt,
+            Ok(read) => {
+                hasher.update(&buf[..read]);
+                on_read(read as u64)?;
+            }
+            Err(_) => return Ok(FileState::Corrupt),
         }
     }
     let digest: [u8; 20] = hasher.finalize().into();
     if digest == expected {
-        FileState::Ok
+        Ok(FileState::Ok)
     } else {
-        FileState::Corrupt
+        Ok(FileState::Corrupt)
     }
 }
 
-fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirectVerifyReport {
+fn link_target_ok(path: &Path, expected: Option<&str>) -> bool {
+    let Some(expected) = expected else {
+        return true;
+    };
+    let Ok(actual) = std::fs::read_link(path) else {
+        return false;
+    };
+    let actual = actual.to_string_lossy();
+    actual == expected || actual.replace('\\', "/") == expected.replace('\\', "/")
+}
+
+fn verify_manifests_inner(
+    game_dir: &Path,
+    manifests: &[&DepotManifest],
+    mut sink: Option<&mut VerifySink>,
+) -> Result<(SteamDirectVerifyReport, Vec<bool>), String> {
     let mut report = SteamDirectVerifyReport::default();
-    for manifest in manifests {
+    let mut bad_depots = vec![false; manifests.len()];
+    for (depot_index, manifest) in manifests.iter().enumerate() {
         for file in &manifest.files {
             let flags = DepotFileFlags::from_bits_retain(file.flags);
             // Directory entries are placeholders for empty folders, not files
@@ -91,48 +206,87 @@ fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirect
             if flags.is_directory() {
                 continue;
             }
+            if let Some(sink) = sink.as_deref() {
+                sink.check_cancel()?;
+            }
             report.files += 1;
             let rel = file.normalized_path();
+            let mut consumed = 0u64;
+            let mut advance = |bytes: u64, done: bool| -> Result<(), String> {
+                if let Some(sink) = sink.as_deref_mut() {
+                    sink.advance(bytes, &rel, done)?;
+                }
+                Ok(())
+            };
             let path = match library::safe_install_path(game_dir, &rel) {
                 Ok(path) => path,
                 Err(_) => {
                     report.corrupt += 1;
+                    bad_depots[depot_index] = true;
                     if report.bad_files.len() < 200 {
-                        report.bad_files.push(rel);
+                        report.bad_files.push(rel.clone());
                     }
+                    advance(file.size, true)?;
                     continue;
                 }
             };
             if flags.is_symlink() || file.link_target.is_some() {
                 match std::fs::symlink_metadata(&path) {
-                    Ok(_) => report.checked += 1,
+                    Ok(_) if link_target_ok(&path, file.link_target.as_deref()) => {
+                        report.checked += 1;
+                    }
+                    Ok(_) => {
+                        report.corrupt += 1;
+                        bad_depots[depot_index] = true;
+                        if report.bad_files.len() < 200 {
+                            report.bad_files.push(rel.clone());
+                        }
+                    }
                     Err(_) => {
                         report.missing += 1;
+                        bad_depots[depot_index] = true;
                         if report.bad_files.len() < 200 {
-                            report.bad_files.push(rel);
+                            report.bad_files.push(rel.clone());
                         }
                     }
                 }
+                advance(file.size, true)?;
                 continue;
             }
-            match check_file(&path, file.size, file.sha_content) {
+            let state = check_file_with(&path, file.size, file.sha_content, |delta| {
+                consumed = consumed.saturating_add(delta);
+                advance(delta, false)
+            })?;
+            match state {
                 FileState::Ok => report.checked += 1,
                 FileState::Missing => {
                     report.missing += 1;
+                    bad_depots[depot_index] = true;
                     if report.bad_files.len() < 200 {
-                        report.bad_files.push(rel);
+                        report.bad_files.push(rel.clone());
                     }
                 }
                 FileState::Corrupt => {
                     report.corrupt += 1;
+                    bad_depots[depot_index] = true;
                     if report.bad_files.len() < 200 {
-                        report.bad_files.push(rel);
+                        report.bad_files.push(rel.clone());
                     }
                 }
             }
+            let remaining = file.size.saturating_sub(consumed);
+            advance(remaining, true)?;
         }
     }
-    report
+    Ok((report, bad_depots))
+}
+
+#[cfg(test)]
+fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirectVerifyReport {
+    let refs: Vec<&DepotManifest> = manifests.iter().collect();
+    verify_manifests_inner(game_dir, &refs, None)
+        .map(|(report, _)| report)
+        .unwrap_or_default()
 }
 
 async fn resolve_depots(
@@ -141,6 +295,7 @@ async fn resolve_depots(
     app_id: u32,
     acf: &library::AcfInfo,
     record: Option<&library::SteamDirectRecord>,
+    allow_active_job: bool,
 ) -> Result<Vec<ResolvedDepot>, String> {
     let mut resolved: Vec<ResolvedDepot> = Vec::new();
     let mut pending: Vec<(u32, u64, Option<DepotKey>)> = Vec::new();
@@ -180,6 +335,11 @@ async fn resolve_depots(
         // Only the network resolution needs the CM slot; hashing the game
         // afterwards must not block other read-only commands.
         let _read = super::READ_CM_LOCK.lock().await;
+        // A transfer may have been registered while this read waited for the
+        // lock; opening a second CM session would close the active transfer.
+        if !allow_active_job {
+            super::ensure_idle()?;
+        }
         let client = auth::connect_any(app).await?;
         let (servers, pool) = content::cdn_pool(&client).await?;
         let cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
@@ -221,15 +381,35 @@ pub(crate) async fn verify_app(
         .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
     let game_dir = acf.game_dir()?;
     let record = library::find_record(&app_id_text);
-    let resolved = resolve_depots(app, &steam, app_id, &acf, record.as_ref()).await?;
-    let manifests: Vec<DepotManifest> = resolved
-        .iter()
-        .map(|depot| depot.manifest.clone())
-        .collect();
+    let name = if acf.name.trim().is_empty() {
+        format!("Steam App {app_id}")
+    } else {
+        acf.name.clone()
+    };
+    let resolved = Arc::new(
+        resolve_depots(app, &steam, app_id, &acf, record.as_ref(), repair).await?,
+    );
+    let manifests_for_sink: Vec<&DepotManifest> =
+        resolved.iter().map(|depot| &depot.manifest).collect();
+    let sink = VerifySink::new(
+        app,
+        &app_id_text,
+        &name,
+        cancel.clone(),
+        &manifests_for_sink,
+    );
     let dir_for_hash = game_dir.clone();
-    let mut report = tokio::task::spawn_blocking(move || verify_manifests(&dir_for_hash, &manifests))
-        .await
-        .map_err(|error| error.to_string())?;
+    let resolved_for_hash = Arc::clone(&resolved);
+    let (mut report, bad_depots) = tokio::task::spawn_blocking(move || {
+        let manifests: Vec<&DepotManifest> = resolved_for_hash
+            .iter()
+            .map(|depot| &depot.manifest)
+            .collect();
+        let mut sink = Some(sink);
+        verify_manifests_inner(&dir_for_hash, &manifests, sink.as_mut())
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     if !repair || (report.missing == 0 && report.corrupt == 0) {
         return Ok(report);
     }
@@ -239,25 +419,32 @@ pub(crate) async fn verify_app(
     if cancel.is_cancelled() {
         return Err("@t:dl.cancelled".to_string());
     }
-    let client = auth::connect_any(app).await?;
+    let client = {
+        // Wait for any read-only CM command that started before this repair
+        // job was registered; new read commands are rejected by ensure_idle.
+        let _read = super::READ_CM_LOCK.lock().await;
+        auth::connect_any(app).await?
+    };
     let (servers, _pool) = content::cdn_pool(&client).await?;
-    let total_bytes: u64 = resolved
+    let bad_depots_total_bytes: u64 = resolved
         .iter()
-        .map(|depot| transfer::manifest_install_bytes(&depot.manifest))
+        .enumerate()
+        .filter(|(index, _)| bad_depots.get(*index).copied().unwrap_or(false))
+        .map(|(_, depot)| transfer::manifest_install_bytes(&depot.manifest))
         .sum();
     let total_files: u64 = resolved
         .iter()
-        .map(|depot| depot.manifest.files.len() as u64)
+        .enumerate()
+        .filter(|(index, _)| bad_depots.get(*index).copied().unwrap_or(false))
+        .map(|(_, depot)| depot.manifest.files.len() as u64)
         .sum();
     let bad_count = report.missing + report.corrupt;
-    let name = if acf.name.trim().is_empty() {
-        format!("Steam App {app_id}")
-    } else {
-        acf.name.clone()
-    };
     let mut base_bytes = 0u64;
     let mut base_files = 0u64;
-    for depot in &resolved {
+    for (index, depot) in resolved.iter().enumerate() {
+        if !bad_depots.get(index).copied().unwrap_or(false) {
+            continue;
+        }
         if cancel.is_cancelled() {
             return Err("@t:dl.cancelled".to_string());
         }
@@ -275,14 +462,14 @@ pub(crate) async fn verify_app(
             &cancel,
             base_bytes,
             base_files,
-            total_bytes.max(1),
+            bad_depots_total_bytes.max(1),
             "repair",
         )
         .await?;
         base_bytes = base_bytes.saturating_add(run.bytes);
         base_files = base_files.saturating_add(run.files);
     }
-    let final_total = total_bytes.max(base_bytes).max(1);
+    let final_total = bad_depots_total_bytes.max(base_bytes).max(1);
     super::emit_progress(
         app,
         &app_id_text,
