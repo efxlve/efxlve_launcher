@@ -273,7 +273,6 @@ pub(crate) async fn verify_app(
             &depot.key,
             &game_dir,
             None,
-            None,
             &servers,
             cdn_auth,
             &cancel,

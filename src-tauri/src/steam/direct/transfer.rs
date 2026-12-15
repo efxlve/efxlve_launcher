@@ -135,14 +135,28 @@ fn recorded_old_files(
         .filter(|files| !files.is_empty())
 }
 
-/// Removes recorded paths that disappeared from the new manifest. This is a
-/// safety net beside DepotJob's own stale-file pass, which needs the old file
-/// list to be provided when the old manifest itself is no longer available.
+fn path_compare_key(value: &str) -> String {
+    if cfg!(any(target_os = "windows", target_os = "macos")) {
+        value.to_lowercase()
+    } else {
+        value.to_string()
+    }
+}
+
+/// Removes old manifest paths that are absent from every new planned manifest.
+/// `new_files` is the union across all depots of the plan, so a file moved from
+/// one depot to another is not treated as stale. Matching follows the host
+/// filesystem's case rules and parent directories are canonicalized first so
+/// an intermediate link cannot point deletion outside the game folder.
 fn prune_stale_files(game_dir: &Path, old_files: &[String], new_files: &HashSet<String>) -> usize {
+    let Ok(root_canon) = game_dir.canonicalize() else {
+        return 0;
+    };
+    let new_keys: HashSet<String> = new_files.iter().map(|name| path_compare_key(name)).collect();
     let mut removed = 0usize;
     let mut parents: Vec<PathBuf> = Vec::new();
     for name in old_files {
-        if new_files.contains(name) {
+        if new_keys.contains(&path_compare_key(name)) {
             continue;
         }
         let Ok(path) = library::safe_install_path(game_dir, name) else {
@@ -151,6 +165,15 @@ fn prune_stale_files(game_dir: &Path, old_files: &[String], new_files: &HashSet<
         let Ok(meta) = std::fs::symlink_metadata(&path) else {
             continue;
         };
+        let Some(parent) = path.parent() else {
+            continue;
+        };
+        let Ok(parent_canon) = parent.canonicalize() else {
+            continue;
+        };
+        if !parent_canon.starts_with(&root_canon) {
+            continue;
+        }
         let ok = if meta.is_dir() {
             std::fs::remove_dir(&path).is_ok()
         } else {
@@ -293,9 +316,6 @@ pub(crate) async fn download_one_depot(
     key: &DepotKey,
     game_dir: &Path,
     old_manifest: Option<&DepotManifest>,
-    // Recorded file list used for stale cleanup when the old manifest cannot
-    // be fetched (only meaningful without `old_manifest`).
-    fallback_old_files: Option<&[String]>,
     servers: &[CdnServer],
     cdn_auth_token: Option<String>,
     cancel: &Arc<CancelToken>,
@@ -320,17 +340,12 @@ pub(crate) async fn download_one_depot(
         .max_downloads(8)
         .event_sender(tx);
     if let Some(old) = old_manifest {
-        let (files, layouts) = old_layouts(old);
-        if !files.is_empty() {
-            builder = builder
-                .old_manifest_files(files)
-                .old_file_layouts(layouts);
-        }
-    } else if let Some(files) = fallback_old_files {
-        // No chunk layout here: the new content is verified normally, but the
-        // file list still removes paths that are gone from the new manifest.
-        if !files.is_empty() {
-            builder = builder.old_manifest_files(files.to_vec());
+        let (_files, layouts) = old_layouts(old);
+        if !layouts.is_empty() {
+            // Only the chunk layout feeds delta reuse; stale-file deletion is
+            // done once for the whole plan in `install_app` so a path moved to
+            // another depot or renamed by case is not removed.
+            builder = builder.old_file_layouts(layouts);
         }
     }
     let job = builder
@@ -438,16 +453,6 @@ pub(crate) async fn download_one_depot(
             return Err(error);
         }
     };
-    if old_manifest.is_none() {
-        if let Some(old_files) = fallback_old_files {
-            let new_files: HashSet<String> = manifest
-                .files
-                .iter()
-                .map(|file| file.normalized_path())
-                .collect();
-            let _ = prune_stale_files(game_dir, old_files, &new_files);
-        }
-    }
     Ok(DepotRun {
         bytes: depot_bytes,
         files: depot_files,
@@ -657,6 +662,8 @@ pub(crate) async fn install_app(
     let record = library::find_record(&app_id_text);
     let mut depot_keys: BTreeMap<String, String> = BTreeMap::new();
     let mut depot_files: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut all_new_files: HashSet<String> = HashSet::new();
+    let mut all_old_files: Vec<String> = Vec::new();
     let mut done_bytes = 0u64;
     let mut done_files = 0u64;
     let global_total = plan.install_bytes.max(1);
@@ -702,15 +709,20 @@ pub(crate) async fn install_app(
         )
         .await?;
         depot_keys.insert(depot.depot_id.clone(), key_hex(&key));
-        depot_files.insert(
-            depot.depot_id.clone(),
-            manifest.files.iter().map(|file| file.normalized_path()).collect(),
-        );
+        let depot_paths: Vec<String> = manifest
+            .files
+            .iter()
+            .map(|file| file.normalized_path())
+            .collect();
+        all_new_files.extend(depot_paths.iter().cloned());
+        depot_files.insert(depot.depot_id.clone(), depot_paths);
 
+        let mut old_manifest_changed = false;
         let old_manifest = if let Some(info) = &existing {
             if let Some(old) = info.depots.iter().find(|entry| entry.depot_id == depot.depot_id) {
                 if let Ok(old_id) = old.manifest_id.parse::<u64>() {
                     if old_id != 0 && old_id != manifest_id {
+                        old_manifest_changed = true;
                         if let Some(cached) = content::cached_manifest(depot_id, old_id, &key) {
                             Some(cached)
                         } else if let Some(cached) =
@@ -747,13 +759,15 @@ pub(crate) async fn install_app(
         } else {
             None
         };
+        if old_manifest_changed {
+            if let Some(old) = &old_manifest {
+                all_old_files.extend(old.files.iter().map(|file| file.normalized_path()));
+            } else if let Some(files) = recorded_old_files(record.as_ref(), &depot.depot_id) {
+                all_old_files.extend(files);
+            }
+        }
 
         let cdn_auth = cdn_auth_for(&client, app_id, depot_id, &servers).await;
-        let fallback_old_files = if old_manifest.is_none() {
-            recorded_old_files(record.as_ref(), &depot.depot_id)
-        } else {
-            None
-        };
         let run = download_one_depot(
             app,
             &app_id_text,
@@ -763,7 +777,6 @@ pub(crate) async fn install_app(
             &key,
             &game_dir,
             old_manifest.as_ref(),
-            fallback_old_files.as_deref(),
             &servers,
             cdn_auth,
             &cancel,
@@ -785,6 +798,9 @@ pub(crate) async fn install_app(
     if steam_client_running_now(&steam) {
         return Err("@t:steamDirect.closeSteam".to_string());
     }
+    if !all_old_files.is_empty() {
+        let _ = prune_stale_files(&game_dir, &all_old_files, &all_new_files);
+    }
     let final_total = global_total.max(done_bytes);
     super::emit_progress(
         app,
@@ -799,8 +815,9 @@ pub(crate) async fn install_app(
         "",
     );
 
-    // The ACF is the last write: a failure above leaves the old manifest and
-    // files intact so Steam still sees a consistent install.
+    // The ACF is the last write: a failure above keeps the old registration so
+    // Steam still sees a runnable install; a retry or repair finishes updating
+    // any files already replaced.
     library::write_acf(&steam, &library_root, &plan, &owner)?;
     let record = library::plan_record(
         &plan,
@@ -1068,15 +1085,18 @@ mod tests {
         std::fs::write(game.join("keep").join("kept.bin"), b"keep").unwrap();
         std::fs::write(game.join("current.bin"), b"current").unwrap();
 
+        std::fs::create_dir_all(game.join("moved")).unwrap();
+        std::fs::write(game.join("moved").join("from-b.bin"), b"moved").unwrap();
         let old = vec![
             "stale.bin".to_string(),
             "data/removed.bin".to_string(),
             "data".to_string(),
             "keep/kept.bin".to_string(),
             "current.bin".to_string(),
+            "moved/from-b.bin".to_string(),
             "../outside.bin".to_string(),
         ];
-        let new: HashSet<String> = ["keep/kept.bin", "current.bin"]
+        let new: HashSet<String> = ["keep/kept.bin", "current.bin", "moved/from-b.bin"]
             .iter()
             .map(|value| value.to_string())
             .collect();
@@ -1087,6 +1107,27 @@ mod tests {
         assert!(!game.join("data").exists());
         assert!(game.join("keep").join("kept.bin").exists());
         assert!(game.join("current.bin").exists());
+        // A file that moved from another depot's old manifest to this depot's
+        // new manifest is not stale.
+        assert!(game.join("moved").join("from-b.bin").exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn stale_prune_keeps_a_file_renamed_only_by_case() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-prune-case-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        std::fs::create_dir_all(game.join("data")).unwrap();
+        std::fs::write(game.join("data").join("foo.dll"), b"new").unwrap();
+        let old = vec!["Data/Foo.dll".to_string()];
+        let new: HashSet<String> = ["data/foo.dll"].iter().map(|value| value.to_string()).collect();
+        let removed = prune_stale_files(&game, &old, &new);
+        assert_eq!(removed, 0);
+        assert!(game.join("data").join("foo.dll").is_file());
         let _ = std::fs::remove_dir_all(root);
     }
 }
