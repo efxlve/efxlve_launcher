@@ -115,7 +115,8 @@ impl VerifySink {
             self.files_done = self.files_done.saturating_add(1);
         }
         if self.cancel.is_some()
-            && (file_done || self.last_emit.elapsed() >= Duration::from_millis(250))
+            && ((file_done && self.files_done >= self.total_files)
+                || self.last_emit.elapsed() >= Duration::from_millis(250))
         {
             super::emit_progress(
                 self.app.as_ref(),

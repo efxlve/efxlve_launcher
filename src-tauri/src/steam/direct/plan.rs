@@ -477,6 +477,7 @@ pub(crate) fn select_plan_for(
         .copied()
         .filter(|depot| depot.config.language.as_deref() == Some("english"))
         .collect();
+    let has_language_depots = candidates.iter().any(|depot| !is_untagged(depot));
     let (selected, language_used) = if lang == "english" {
         let mut selected = base;
         selected.extend(matching);
@@ -485,6 +486,10 @@ pub(crate) fn select_plan_for(
         let mut selected = base;
         selected.extend(matching);
         (selected, lang.clone())
+    } else if !candidates.is_empty() && !has_language_depots {
+        // The game has only untagged base content and no per-language depots;
+        // keep the requested UI/audio language and do not claim a fallback.
+        (base, lang.clone())
     } else if !candidates.is_empty() {
         warnings.push("@t:steamDirect.warnLanguageFallback".to_string());
         // The requested language has no depot. Keep untagged base content and
@@ -689,6 +694,20 @@ mod tests {
         assert_eq!(ids_for("windows"), ["481", "482"]);
         assert_eq!(ids_for("linux"), ["481"]);
         assert_eq!(ids_for("macos"), ["481", "484"]);
+    }
+
+    #[test]
+    fn plan_keeps_requested_language_when_game_has_only_untagged_depots() {
+        let mut details = details();
+        details.depots.retain(|depot| matches!(depot.id, 481 | 229006));
+        let plan = select_plan_for(&details, "public", "turkish", "windows", "64").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        assert_eq!(ids, ["481"]);
+        assert_eq!(plan.language, "turkish");
+        assert!(!plan
+            .warnings
+            .iter()
+            .any(|w| w == "@t:steamDirect.warnLanguageFallback"));
     }
 
     #[test]

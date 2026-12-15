@@ -131,6 +131,7 @@ fn cleanup_source_after_copy(source_dir: &Path) -> Result<(), String> {
 
 /// Moves one installed app to another registered Steam library. `steam` is the
 /// Steam install root; exposed separately so tests run on an isolated tree.
+#[cfg(test)]
 pub(crate) fn move_game_at(
     steam: &Path,
     app_id: &str,
@@ -139,6 +140,7 @@ pub(crate) fn move_game_at(
     move_game_with(steam, app_id, destination_library, false, &cleanup_source_after_copy)
 }
 
+#[cfg(test)]
 fn move_game_with(
     steam: &Path,
     app_id: &str,
