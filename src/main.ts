@@ -89,6 +89,7 @@ import { applyGameScene, initGameSceneHover } from "./core/game-scene";
 import { initChristmasTheme, syncChristmasTheme } from "./features/christmas/christmas-scene";
 import { LIBRARY_RESULTS_EVENT, isSteamDeckDevice } from "./core/constants";
 import { eaDirectStatus, ubiDirectStatus } from "./companion";
+import { hydrateSteamDirectStatus, refreshSteamDirectUpdates } from "./features/steam-direct/steam-direct-actions";
 
 applySurface(S.surface, false);
 registerAchTitleLookup((appName) => S.allGamesMap.get(appName)?.title);
@@ -121,6 +122,11 @@ void eaDirectStatus()
   .then((status) => {
     S.eaDirectEnabled = status.enabled;
     S.eaDirectLastError = status.lastError;
+  })
+  .catch(() => undefined);
+void hydrateSteamDirectStatus()
+  .then(() => {
+    if (S.steamDirectEnabled) void refreshSteamDirectUpdates();
   })
   .catch(() => undefined);
 applyReduceEffects(S.reduceEffects);

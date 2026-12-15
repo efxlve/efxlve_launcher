@@ -627,3 +627,160 @@ export const steamLaunchGame = (appId: string) =>
 /** Every owned game (installed or not); refreshes the access token silently. */
 export const steamOwnedGames = (force = false) =>
   invoke<SteamOwnedGames>("steam_owned_games", { force });
+
+/* ---------- Direct downloads (experimental) ---------- */
+
+export interface SteamDirectAuthStatus {
+  state: "idle" | "pending" | "signed_in" | "failed";
+  accountName: string;
+  steamId: string;
+  error: string;
+}
+
+export interface SteamDirectStatus {
+  enabled: boolean;
+  installed: boolean;
+  clientRunning: boolean;
+  auth: SteamDirectAuthStatus;
+  active: string[];
+  lastError: string;
+}
+
+export interface SteamDirectQr {
+  challengeUrl: string;
+  svg: string;
+  interval: number;
+}
+
+export interface SteamDirectLibrary {
+  path: string;
+  label: string;
+  freeBytes: number;
+  isDefault: boolean;
+}
+
+export interface SteamDirectPlanDepot {
+  depotId: string;
+  manifestId: string;
+  sizeBytes: number;
+  downloadBytes: number;
+}
+
+export interface SteamDirectSharedDepot {
+  depotId: string;
+  fromApp: string;
+}
+
+export interface SteamDirectPlan {
+  appId: string;
+  name: string;
+  installDir: string;
+  libraryPath: string;
+  targetPath: string;
+  language: string;
+  buildId: string;
+  downloadBytes: number;
+  installBytes: number;
+  depots: SteamDirectPlanDepot[];
+  sharedDepots: SteamDirectSharedDepot[];
+  warnings: string[];
+  installed: boolean;
+  installedLibrary: string;
+  installedDir: string;
+  updateAvailable: boolean;
+}
+
+export interface SteamDirectProgress {
+  appId: string;
+  name: string;
+  phase: string;
+  doneBytes: number;
+  totalBytes: number;
+  bytesPerSec: number;
+  filesDone: number;
+  totalFiles: number;
+  file: string;
+}
+
+export interface SteamDirectSummary {
+  appId: string;
+  name: string;
+  installDir: string;
+  bytes: number;
+  files: number;
+  mode: string;
+  buildId: string;
+}
+
+export interface SteamDirectUpdate {
+  appId: string;
+  name: string;
+  installDir: string;
+  installedBuildId: string;
+  latestBuildId: string;
+  updateAvailable: boolean;
+  downloadBytes: number;
+  installBytes: number;
+}
+
+export interface SteamDirectVerifyReport {
+  files: number;
+  checked: number;
+  missing: number;
+  corrupt: number;
+  repaired: number;
+  badFiles: string[];
+}
+
+export const steamDirectStatus = () => invoke<SteamDirectStatus>("steam_direct_status");
+
+export const steamDirectSetEnabled = (enabled: boolean) =>
+  invoke<void>("steam_direct_set_enabled", { enabled });
+
+export const steamDirectQrBegin = () => invoke<SteamDirectQr>("steam_direct_qr_begin");
+
+export const steamDirectQrCancel = () => invoke<void>("steam_direct_qr_cancel");
+
+export const steamDirectLoginLocal = () =>
+  invoke<SteamDirectAuthStatus>("steam_direct_login_local");
+
+export const steamDirectLogout = () => invoke<void>("steam_direct_logout");
+
+export const steamDirectLibraries = () => invoke<SteamDirectLibrary[]>("steam_direct_libraries");
+
+export const steamDirectPlan = (
+  appId: string,
+  libraryPath?: string | null,
+  language?: string | null,
+) =>
+  invoke<SteamDirectPlan>("steam_direct_plan", {
+    appId,
+    libraryPath: libraryPath || null,
+    language: language || null,
+  });
+
+export const steamDirectInstall = (
+  appId: string,
+  libraryPath?: string | null,
+  language?: string | null,
+) =>
+  invoke<void>("steam_direct_install", {
+    appId,
+    libraryPath: libraryPath || null,
+    language: language || null,
+  });
+
+export const steamDirectCancel = (appId: string) =>
+  invoke<void>("steam_direct_cancel", { appId });
+
+export const steamDirectVerify = (appId: string, repair = false) =>
+  invoke<SteamDirectVerifyReport>("steam_direct_verify", { appId, repair });
+
+export const steamDirectUninstall = (appId: string, deleteFiles = true) =>
+  invoke<void>("steam_direct_uninstall", { appId, deleteFiles });
+
+export const steamDirectCheckUpdate = (appId: string) =>
+  invoke<SteamDirectUpdate>("steam_direct_check_update", { appId });
+
+export const steamDirectCheckUpdates = () =>
+  invoke<SteamDirectUpdate[]>("steam_direct_check_updates");

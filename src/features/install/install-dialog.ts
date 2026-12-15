@@ -22,6 +22,8 @@ import { scheduleRender } from "../../core/render";
 import { currentLanguage, localizeMessage, t } from "../../i18n";
 import { gogInstallSize } from "../../gog";
 import { amazonDefaultInstallDir, nileInstallInfo } from "../../nile";
+import { steamDirectInstall, steamDirectLibraries, steamDirectPlan, steamGameAction } from "../../steam";
+import { steamDepotLanguage } from "../steam-direct/steam-direct-actions";
 import { installAmazonGame } from "../auth/amazon-auth-actions";
 import { gogInstallOrQueue } from "../downloads/gog-queue";
 import { companionGameAction, companionRunningClients, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiCloseClient, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
@@ -116,6 +118,18 @@ export async function openInstallDialog(appName: string): Promise<void> {
       toast(localizeMessage(String(e)), "err");
       return;
     }
+  }
+
+  if (appName.startsWith("steam::")) {
+    if (!S.steamDirectEnabled) {
+      const steamId = appName.slice(7);
+      void steamGameAction(steamId, s.installed ? "update" : "install").catch((e: unknown) =>
+        toast(localizeMessage(String(e)), "err"),
+      );
+      return;
+    }
+    await openSteamInstallDialog(appName);
+    return;
   }
 
   if (appName.startsWith("ea::")) {
@@ -328,6 +342,64 @@ export function eaLocale(language: string): string {
     "zh-Hant": "zh_TW",
   };
   return map[language] || map[language.split("-")[0]] || "en_US";
+}
+
+/**
+ * The Steam direct install/update dialog. The PICS plan resolves the live
+ * public branch, selected depots and library folder before the user commits.
+ */
+async function openSteamInstallDialog(appName: string): Promise<void> {
+  const s = summaryOf(appName);
+  if (!s) return;
+  const appId = appName.slice(7);
+  if (S.steamDirectInstalling.has(appId)) {
+    setView("downloads");
+    return;
+  }
+  S.installDialogAppName = appName;
+  S.installDialogFolder = s.title.replace(/[<>:"/\\|?*]+/g, "").trim() || appId;
+  S.installDialogDownloadSize = 0;
+  S.installDialogDiskSize = 0;
+  S.installDialogAutoUpdate = false;
+  S.installDialogShortcut = false;
+  S.installDialogHasOptions = false;
+  S.installDialogLoading = true;
+  S.installDialogDir = "";
+  S.steamDirectPlan = null;
+  S.steamDirectLibraries = [];
+  S.steamDirectLibrary = "";
+  S.steamDirectLanguage = steamDepotLanguage(currentLanguage());
+  renderInstallDialog();
+  try {
+    const [libraries, plan] = await Promise.all([
+      steamDirectLibraries().catch(() => []),
+      steamDirectPlan(appId, null, S.steamDirectLanguage),
+    ]);
+    if (S.installDialogAppName !== appName) return;
+    S.steamDirectLibraries = libraries;
+    S.steamDirectPlan = plan;
+    S.steamDirectLanguage = plan.language || S.steamDirectLanguage;
+    S.installDialogFolder = plan.installDir || S.installDialogFolder;
+    S.installDialogDownloadSize = plan.downloadBytes || plan.installBytes;
+    S.installDialogDiskSize = plan.installBytes;
+    const existing = plan.installed ? plan.libraryPath.toLowerCase() : "";
+    const chosen =
+      libraries.find((lib) => lib.path.toLowerCase() === existing) ||
+      libraries.find((lib) => lib.isDefault) ||
+      libraries[0];
+    // An existing install stays in its Steam library; do not offer a choice
+    // that the backend would ignore for the update.
+    S.steamDirectLibraries = plan.installed
+      ? libraries.filter((lib) => lib.path.toLowerCase() === existing)
+      : libraries;
+    S.steamDirectLibrary = chosen?.path || plan.libraryPath || "";
+    S.installDialogLoading = false;
+    renderInstallDialog();
+  } catch (e) {
+    if (S.installDialogAppName !== appName) return;
+    closeInstallDialog();
+    toast(localizeMessage(String(e)), "err");
+  }
 }
 
 /**
@@ -666,13 +738,16 @@ export function renderInstallDialog(): void {
   const isAmazon = appName.startsWith("amazon::");
   const isEa = appName.startsWith("ea::");
   const isUbi = appName.startsWith("ubisoft::");
+  const isSteam = appName.startsWith("steam::");
   // The direct dialog is the default, but a first-time user may want the
   // official client to own the install. Keep that path one click away.
-  const clientInstall = isUbi
-    ? `<button type="button" class="btn ghost" data-act="install-client" data-id="${esc(appName)}">${icon("external", 14)} ${t("accounts.ubiClientInstall")}</button>`
-    : isEa
-      ? `<button type="button" class="btn ghost" data-act="install-client" data-id="${esc(appName)}">${icon("external", 14)} ${t("accounts.eaClientInstall")}</button>`
-      : "";
+  const clientInstall = isSteam
+    ? `<button type="button" class="btn ghost" data-act="steam-client-install" data-id="${esc(appName)}">${icon("external", 14)} ${t("steamDirect.clientInstall")}</button>`
+    : isUbi
+      ? `<button type="button" class="btn ghost" data-act="install-client" data-id="${esc(appName)}">${icon("external", 14)} ${t("accounts.ubiClientInstall")}</button>`
+      : isEa
+        ? `<button type="button" class="btn ghost" data-act="install-client" data-id="${esc(appName)}">${icon("external", 14)} ${t("accounts.eaClientInstall")}</button>`
+        : "";
   const s = summaryOf(appName);
   if (!s) return;
 
@@ -735,7 +810,15 @@ export function renderInstallDialog(): void {
             ? `<div class="install-ea-note">${icon("alert-triangle", 14)}<span>${esc(t("accounts.ubiClientRunning"))}</span></div>`
             : ""}
 
-          ${ubiBlocked ? "" : `<div class="install-field-label">${t("install.pathLabel")}</div>
+          ${isSteam
+            ? `<div class="install-field-label">${t("steamDirect.libraryLabel")}</div>
+          <div class="install-path-row" style="flex-wrap:wrap;gap:6px;">
+            ${S.steamDirectLibraries.map((lib) => `<button type="button" class="btn ${lib.path === S.steamDirectLibrary ? "primary" : "ghost"} small" data-act="steam-install-library" data-path="${esc(lib.path)}" ${loading ? "disabled" : ""}>${icon("hard-drive", 13)} ${esc(lib.label || lib.path)}${lib.isDefault ? ` · ${esc(t("steamDirect.defaultLibrary"))}` : ""}</button>`).join("")}
+          </div>
+          <div class="install-final-path">${t("install.finalPath")}: <span id="install-final-path">${esc(joinPath(joinPath(S.steamDirectLibrary || S.installDialogDir, "steamapps"), joinPath("common", S.installDialogFolder)))}</span></div>
+          ${S.steamDirectPlan?.warnings?.length ? `<div class="mg-note">${icon("info", 12)} ${esc(S.steamDirectPlan.warnings.map((warning) => localizeMessage(warning)).join(" · "))}</div>` : ""}
+          <div class="mg-note">${icon("info", 12)} ${esc(t("steamDirect.installNote"))}</div>`
+            : ubiBlocked ? "" : `<div class="install-field-label">${t("install.pathLabel")}</div>
           <div class="install-path-row">
             <div class="install-path-input-wrap">
               ${icon("folder", 14)}
@@ -766,7 +849,7 @@ export function renderInstallDialog(): void {
                     </label>`
                   : ""}
               </div>`
-            : isEa || isUbi || isAmazon ? "" : `<div class="install-prefs">
+            : isEa || isUbi || isAmazon || isSteam ? "" : `<div class="install-prefs">
             <label class="install-check-row">
               <input type="checkbox" class="selective-checkbox" data-act="install-toggle-autoupdate" ${S.installDialogAutoUpdate ? "checked" : ""} />
               <span>${t("install.autoUpdate")}</span>
@@ -831,6 +914,45 @@ export async function confirmInstall(): Promise<void> {
   const input = document.getElementById("install-dir-input") as HTMLInputElement | null;
   const dir = (input?.value ?? S.installDialogDir).trim() || null;
   const hasOptions = S.installDialogHasOptions;
+
+  if (appName.startsWith("steam::")) {
+    const appId = appName.slice(7);
+    const plan = S.steamDirectPlan;
+    const name = plan?.name || summaryOf(appName)?.title || appId;
+    const library = S.steamDirectLibrary || plan?.libraryPath || null;
+    const language = S.steamDirectLanguage || plan?.language || null;
+    closeInstallDialog();
+    if (S.steamDirectInstalling.has(appId)) {
+      setView("downloads");
+      return;
+    }
+    S.steamDirectInstalling.add(appId);
+    S.steamDirectApps[appId] = { appName, title: name };
+    S.steamDirectProgress[appId] = {
+      appId,
+      name,
+      phase: "downloading",
+      doneBytes: 0,
+      totalBytes: plan?.installBytes || 0,
+      bytesPerSec: 0,
+      filesDone: 0,
+      totalFiles: 0,
+      file: "",
+    };
+    updateBadge("progress");
+    setView("downloads");
+    try {
+      await steamDirectInstall(appId, library, language);
+    } catch (e) {
+      S.steamDirectInstalling.delete(appId);
+      delete S.steamDirectProgress[appId];
+      delete S.steamDirectApps[appId];
+      updateBadge("full");
+      toast(localizeMessage(String(e)), "err");
+      scheduleRender();
+    }
+    return;
+  }
 
   if (appName.startsWith("ubisoft::")) {
     const running = await companionRunningClients().catch(() => [] as string[]);
@@ -972,6 +1094,9 @@ export function closeInstallDialog(): void {
   S.installDialogUbiClosingClient = false;
   S.installDialogHasOptions = false;
   S.installDialogLanguages = [];
+  S.steamDirectPlan = null;
+  S.steamDirectLibraries = [];
+  S.steamDirectLibrary = "";
   S.selectiveInstallOptions = null;
   S.selectiveInstallDir = null;
   S.selectedInstallTags.clear();

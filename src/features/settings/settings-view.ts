@@ -119,6 +119,7 @@ import { loadGameAutomation } from "../../core/game-automation";
 import { suggestStoreSiteIcon } from "../store/store-icon";
 import { MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate, visibleStoreCount } from "../store/store-view";
 import { companionGetClientSettings, eaDefaultInstallDir, eaDirectStatus, eaInstallDir, ubiDefaultInstallDir, ubiDirectStatus, ubiInstallDir } from "../../companion";
+import { steamDirectStatus } from "../../steam";
 import { controllerKind, refreshConnectedControllers } from "../gamepad/gamepad";
 import {
   achievementClearCustomSound,
@@ -991,6 +992,61 @@ function renderController(): string {
 }
 
 /** Steam card: the optional Web API key. Behavior toggles live in After playing. */
+function renderSteamDirectGroup(): string {
+  if (!S.steamStatus?.installed) return "";
+  const status = S.steamDirectStatus;
+  const auth = status?.auth;
+  const signedIn = auth?.state === "signed_in";
+  const pending = auth?.state === "pending";
+  const failed = auth?.state === "failed";
+  const chip = signedIn
+    ? `<span class="chip ok">${esc(auth?.accountName || t("settings.connected"))}</span>`
+    : pending
+      ? `<span class="chip">${t("steam.waiting")}</span>`
+      : `<span class="chip">${t("accounts.notConnected")}</span>`;
+  const authActions = signedIn
+    ? `<button class="btn ghost small" data-act="steam-direct-logout">${t("steam.logout")}</button>`
+    : `<button class="btn primary small" data-act="steam-direct-qr-start" ${S.steamDirectBusy ? "disabled" : ""}>${icon("qr-code", 13)} ${t("steam.qrLogin")}</button>
+       <button class="btn ghost small" data-act="steam-direct-login-local" ${S.steamDirectBusy ? "disabled" : ""}>${icon("monitor", 13)} ${t("steamDirect.useLocal")}</button>`;
+  const qrBlock = pending
+    ? `<div class="acc-signin">
+         <p class="acc-lead">${t("steamDirect.qrHint")}</p>
+         <div class="acc-qr-box">${S.steamDirectQrSvg || `<span class="spinner"></span>`}</div>
+         <div class="acc-actions">
+           <span class="acc-spacer"></span>
+           <button class="btn ghost small" data-act="steam-direct-qr-cancel">${t("common.cancel")}</button>
+         </div>
+       </div>`
+    : "";
+  const error = failed && auth?.error
+    ? `<div class="mg-note is-err">${icon("alert-triangle", 12)} ${esc(localizeMessage(auth.error))}</div>`
+    : "";
+  const clientNote = status?.clientRunning
+    ? `<div class="row-meta">${icon("info", 12)} ${t("steamDirect.closeSteamNote")}</div>`
+    : "";
+  const rows = [
+    row(
+      t("settings.steamDirectTitle"),
+      `${t("settings.steamDirectDesc")}`,
+      toggle("toggle-steam-direct", S.steamDirectEnabled),
+    ),
+    ...(S.steamDirectEnabled
+      ? [
+          row(
+            t("steamDirect.sessionTitle"),
+            `${t("steamDirect.sessionDesc")}`,
+            `${chip} ${authActions}`,
+          ),
+          qrBlock,
+          error,
+          clientNote,
+          `<div class="mg-note">${icon("info", 12)} ${t("steamDirect.steamClientNote")}</div>`,
+        ]
+      : []),
+  ].join("");
+  return group(rows, t("steamDirect.settingsGroup"));
+}
+
 function renderSteamGroup(): string {
   const status = S.steamStatus;
   if (!status) return "";
@@ -1007,7 +1063,7 @@ function renderSteamGroup(): string {
      <button class="btn ghost small" data-act="open-external-url" data-url="https://steamcommunity.com/dev/apikey">${t("settings.getFreeKey")}</button>`,
     t("settings.steamApiHint"),
   );
-  return group(apiKey, "Steam");
+  return group(apiKey, "Steam") + renderSteamDirectGroup();
 }
 
 /** Page-size picker shared by Settings and the library pagination bar. */
@@ -3028,7 +3084,7 @@ export async function loadIntegrationsView(force = false): Promise<void> {
   S.settingsIntegrationsLoading = true;
   render();
   try {
-    const [eglList, eglPresent, eos, galaxyList, steamState, clientSettings, ubiDirectState, eaDirect] = await Promise.all([
+    const [eglList, eglPresent, eos, galaxyList, steamState, clientSettings, ubiDirectState, eaDirect, steamDirect] = await Promise.all([
       epicDetectEglGames().catch(() => [] as EglDetectedGame[]),
       eglLauncherPresent().catch(() => false),
       eosOverlayStatus().catch(() => null),
@@ -3037,6 +3093,7 @@ export async function loadIntegrationsView(force = false): Promise<void> {
       companionGetClientSettings().catch(() => null),
       ubiDirectStatus().catch(() => null),
       eaDirectStatus().catch(() => null),
+      steamDirectStatus().catch(() => null),
     ]);
     // A null from the backend (older binary, shape change) must not white-screen
     // the page: the lists are read with .length right after this.
@@ -3049,6 +3106,10 @@ export async function loadIntegrationsView(force = false): Promise<void> {
     S.ubiDirectEnabled = ubiDirectState?.enabled ?? S.ubiDirectEnabled;
     S.eaDirectEnabled = eaDirect?.enabled ?? S.eaDirectEnabled;
     S.eaDirectLastError = eaDirect?.lastError ?? "";
+    if (steamDirect) {
+      S.steamDirectStatus = steamDirect;
+      S.steamDirectEnabled = steamDirect.enabled;
+    }
     syncEosNotice();
     S.settingsIntegrationsLoaded = true;
   } catch {

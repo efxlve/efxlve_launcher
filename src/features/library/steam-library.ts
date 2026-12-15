@@ -183,7 +183,9 @@ export function steamGameToItem(g: SteamGame): LibraryItem {
     coverUrl: `${STEAM_CDN}/${g.appId}/library_600x900.jpg`,
     heroUrl: `${STEAM_CDN}/${g.appId}/library_hero.jpg`,
     description: "",
-    updateAvailable: steamUpdatePending(g.stateFlags, g.downloading, g.preloaded),
+    updateAvailable:
+      steamUpdatePending(g.stateFlags, g.downloading, g.preloaded) ||
+      Boolean(S.steamDirectUpdates[g.appId]?.updateAvailable),
     downloading: g.downloading,
     bytesDownloaded: g.bytesDownloaded,
     bytesToDownload: g.bytesToDownload,
@@ -346,6 +348,9 @@ async function loadSteamLibraryOnce(force = false): Promise<string | null> {
           iconUrl: "",
         }),
       );
+    }
+    for (const item of items) {
+      if (S.steamDirectUpdates[item.id]?.updateAvailable) item.updateAvailable = true;
     }
     setSteamSummaries(items);
   } catch (e) {
@@ -569,7 +574,9 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
       continue;
     }
     const downloading = g.downloading;
-    const updateAvailable = steamUpdatePending(g.stateFlags, downloading, g.preloaded);
+    const updateAvailable =
+      steamUpdatePending(g.stateFlags, downloading, g.preloaded) ||
+      Boolean(S.steamDirectUpdates[g.appId]?.updateAvailable);
     const installed = g.installDir.length > 0 || (g.stateFlags & 4) !== 0;
     const title = steamGameTitle(g);
     // A placeholder name ("appid 739") must not overwrite a real title.

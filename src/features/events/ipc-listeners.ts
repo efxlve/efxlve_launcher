@@ -68,11 +68,15 @@ import {
   steamLaunchPrefs,
   steamLoginAccounts,
   type AchievementNotificationOptions,
+  type SteamDirectProgress,
+  type SteamDirectSummary,
 } from "../../steam";
 import { clearLaunchStatus, loadEpicResumableDownloads, refreshEpicInstalled, epicPlay, updateLaunchStatus } from "../../core/epic-actions";
 import { advanceGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
-import { loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
+import { checkAndPollSteamDownloads, loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
+import { steamDirectRowMeta } from "../downloads/downloads-view";
+import { clearSteamDirectUpdate } from "../steam-direct/steam-direct-actions";
 import { syncInstalledWatch } from "../library/installed-watch";
 import { clearUbiDirectUpdate, companionStoreId, loadCompanionLibrary, syncCompanionAccounts } from "../library/companion-library";
 import { loadCustomGamesLibrary } from "../custom-games/custom-games-library";
@@ -719,6 +723,120 @@ export async function initApp(hooks: {
       const cancelled = failure.error.includes("cancelled");
       toast(
         cancelled ? t("ea.cancelled") : localizeMessage(failure.error),
+        cancelled ? "" : "err",
+      );
+      hooks.scheduleRender();
+    });
+
+    // Steam direct downloads (experimental): progress, completion and failure.
+    const findSteamDirectRow = (appId: string) => {
+      const key = `steam::${appId}`;
+      return (
+        S.steamSummariesMap.get(key) ??
+        S.steamSummaries.find((row) => row.key === key) ??
+        S.allGamesMap.get(key)
+      );
+    };
+
+    listenLater<SteamDirectProgress>("steam-direct-progress", (event) => {
+      const progress = event.payload;
+      noteDownloadActivity();
+      const wasActive = S.steamDirectInstalling.has(progress.appId);
+      S.steamDirectInstalling.add(progress.appId);
+      S.steamDirectProgress[progress.appId] = progress;
+      const row = findSteamDirectRow(progress.appId);
+      if (row) {
+        if (!S.steamDirectApps[progress.appId]) {
+          S.steamDirectApps[progress.appId] = { appName: row.key, title: row.title };
+        }
+        row.downloading = true;
+        row.bytesDownloaded = progress.doneBytes;
+        row.bytesToDownload = progress.totalBytes;
+        const mapped = S.allGamesMap.get(row.key);
+        if (mapped && mapped !== row) {
+          mapped.downloading = true;
+          mapped.bytesDownloaded = progress.doneBytes;
+          mapped.bytesToDownload = progress.totalBytes;
+        }
+        if (S.view === "library") patchLibraryCardDom(row.key);
+      }
+      if (!wasActive) updateBadge("progress");
+      const pct = progress.totalBytes > 0
+        ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100))
+        : 0;
+      for (const selector of [
+        `[data-steam-direct-bar="${progress.appId}"]`,
+        `[data-steam-direct-page-bar="${progress.appId}"]`,
+      ]) {
+        const bar = document.querySelector<HTMLElement>(selector);
+        if (bar) bar.style.width = `${pct}%`;
+      }
+      const metaEl = document.querySelector<HTMLElement>(
+        `[data-steam-direct-meta="${progress.appId}"]`,
+      );
+      if (metaEl) metaEl.textContent = steamDirectRowMeta(progress);
+      const pageRow = document.querySelector(
+        `[data-steam-direct-page-bar="${progress.appId}"]`,
+      );
+      if (!wasActive || (S.view === "downloads" && !pageRow)) {
+        hooks.scheduleRender();
+      }
+    });
+
+    listenLater<SteamDirectSummary>("steam-direct-done", (event) => {
+      const summary = event.payload;
+      noteDownloadFinished();
+      const row = findSteamDirectRow(summary.appId);
+      S.steamDirectInstalling.delete(summary.appId);
+      S.steamDirectVerifying.delete(summary.appId);
+      delete S.steamDirectProgress[summary.appId];
+      delete S.steamDirectApps[summary.appId];
+      clearSteamDirectUpdate(summary.appId);
+      if (row) {
+        row.downloading = false;
+        row.updateAvailable = false;
+        row.installed = true;
+        if (summary.installDir) row.installPath = summary.installDir;
+        const mapped = S.allGamesMap.get(row.key);
+        if (mapped && mapped !== row) {
+          mapped.downloading = false;
+          mapped.updateAvailable = false;
+          mapped.installed = true;
+          if (summary.installDir) mapped.installPath = summary.installDir;
+        }
+        pushRecentInstall(row.key, summary.bytes);
+      }
+      updateBadge("full");
+      const verb = summary.mode === "update"
+        ? t("steamDirect.updated")
+        : summary.mode === "repair"
+          ? t("steamDirect.repaired")
+          : t("common.installed");
+      toast(`${summary.name || t("common.installed")} — ${verb}`, "ok");
+      void refreshSteamInstalled()
+        .then(() => checkAndPollSteamDownloads())
+        .catch(() => {});
+      hooks.scheduleRender();
+    });
+
+    listenLater<{ appId: string; error: string }>("steam-direct-failed", (event) => {
+      const failure = event.payload;
+      noteDownloadInterrupted();
+      const row = findSteamDirectRow(failure.appId);
+      S.steamDirectInstalling.delete(failure.appId);
+      S.steamDirectVerifying.delete(failure.appId);
+      delete S.steamDirectProgress[failure.appId];
+      delete S.steamDirectApps[failure.appId];
+      if (row) {
+        row.downloading = false;
+        const mapped = S.allGamesMap.get(row.key);
+        if (mapped && mapped !== row) mapped.downloading = false;
+        if (S.view === "library") patchLibraryCardDom(row.key);
+      }
+      updateBadge("full");
+      const cancelled = failure.error.includes("cancelled") || failure.error.includes("dl.cancelled");
+      toast(
+        cancelled ? t("dl.cancelled") : localizeMessage(failure.error),
         cancelled ? "" : "err",
       );
       hooks.scheduleRender();

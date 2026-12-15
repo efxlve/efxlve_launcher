@@ -21,7 +21,7 @@ import { storeName } from "../profile/profile-view";
 import { storeLogo } from "../store/store-logos";
 import { getRecentDownloads, type RecentDownload } from "../../core/recent";
 import type { EpicSummary } from "../../epic";
-import type { SteamGame } from "../../steam";
+import type { SteamDirectProgress, SteamGame } from "../../steam";
 import { steamDownloadLabel, steamDownloadWaiting } from "../library/steam-library";
 import { gogQueuedInstalls } from "./gog-queue";
 import { amazonQueuedInstalls } from "./amazon-queue";
@@ -70,6 +70,26 @@ export function ubiDirectRowMeta(job: UbiDirectProgress): string {
     `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`,
     speed,
     eta,
+    files,
+    job.file,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Live meta line for one Steam direct-download row. */
+export function steamDirectRowMeta(job: SteamDirectProgress): string {
+  const speed = job.bytesPerSec > 0 ? fmtSpeed(job.bytesPerSec, S.speedInBits) : "";
+  const files = job.totalFiles > 0 ? `${job.filesDone}/${job.totalFiles}` : "";
+  const phase = job.phase === "repair"
+    ? t("steamDirect.phaseRepair")
+    : job.phase === "finalizing"
+      ? t("steamDirect.phaseFinalizing")
+      : "";
+  return [
+    phase,
+    `${fmtBytes(job.doneBytes)} / ${fmtBytes(job.totalBytes)}`,
+    speed,
     files,
     job.file,
   ]
@@ -874,6 +894,30 @@ export function renderDownloads(): string {
     })
     .join("");
 
+  // Steam direct jobs (experimental): own CDN transfer with cancel.
+  const steamDirectJobs = Object.values(S.steamDirectProgress)
+    .filter((job) => S.steamDirectInstalling.has(job.appId))
+    .sort((left, right) => left.appId.localeCompare(right.appId));
+  const steamDirectRows = steamDirectJobs
+    .map((job) => {
+      const name = S.steamDirectApps[job.appId]?.title || job.name || `Steam App ${job.appId}`;
+      const pct = job.totalBytes > 0
+        ? Math.min(100, Math.round((job.doneBytes / job.totalBytes) * 100))
+        : 0;
+      const meta = steamDirectRowMeta(job);
+      return `<div class="row">
+        <div class="row-main">
+          <div class="row-title">${esc(name)}</div>
+          <div class="row-meta tabular-nums" data-steam-direct-meta="${esc(job.appId)}">${esc(meta)}</div>
+          <div class="progress"><span data-steam-direct-page-bar="${esc(job.appId)}" style="width:${pct}%"></span></div>
+        </div>
+        <div class="row-actions">
+          <button class="icon-btn danger" data-act="steam-direct-cancel" data-id="${esc(job.appId)}" title="${t("common.cancel")}">${icon("x", 16)}</button>
+        </div>
+      </div>`;
+    })
+    .join("");
+
   // Xbox installs run inside the Microsoft Store. The app only watches for the
   // package to register, so the Downloads page lists the hand-off with a way to
   // stop watching instead of pretending it owns the transfer.
@@ -892,7 +936,7 @@ export function renderDownloads(): string {
     })
     .join("");
 
-  const idle = !active && itchActive.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && xboxWaiting.length === 0
+  const idle = !active && itchActive.length === 0 && itchQueued.length === 0 && resumable.length === 0 && queueApps.length === 0 && updates.length === 0 && steamDownloading.length === 0 && ubiJobs.length === 0 && ubiClientDownloading.length === 0 && eaJobs.length === 0 && steamDirectJobs.length === 0 && xboxWaiting.length === 0
     ? emptyState("download", t("downloads.emptyTitle"), t("downloads.emptyDesc"), `<button class="btn" data-act="goto-library">${t("downloads.goLibrary")}</button>`)
     : "";
 
@@ -913,6 +957,7 @@ export function renderDownloads(): string {
       ${ubiRows ? section(t("external.ubisoftTitle"), ubiJobs.length, ubiRows) : ""}
       ${ubiClientRows ? section(t("external.ubisoftTitle"), ubiClientDownloading.length, ubiClientRows) : ""}
       ${eaRows ? section(t("downloads.eaDirectTitle"), eaJobs.length, eaRows) : ""}
+      ${steamDirectRows ? section(t("steamDirect.downloadsTitle"), steamDirectJobs.length, steamDirectRows) : ""}
       ${xboxRows ? section(t("external.xboxTitle"), xboxWaiting.length, xboxRows) : ""}
       ${updateRows ? section(t("lib.updates"), updates.length, updateRows) : ""}
       ${completedRows ? section(t("downloads.completedTitle"), completed.length, completedRows, `<button class="btn ghost small" data-act="dl-completed-clear">${icon("trash", 13)} ${t("downloads.completedClear")}</button>`) : ""}

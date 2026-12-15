@@ -1160,12 +1160,32 @@ export function renderDrawerManage(s: EpicSummary): string {
     const steamId = s.appName.slice(7);
     const ptSteam = S.playtimeMap.get(s.appName);
     const playtimeSteam = playtimeTotalLabel(s.appName, s.title);
+    const direct = S.steamDirectEnabled;
+    const directUpdateRow = direct
+      ? row(
+          t("manage.ubiUpdateTitle"),
+          t("steamDirect.updateDesc"),
+          `<button class="btn ghost small" data-act="steam-direct-check-update" data-id="${steamId}">${icon("refresh", 13)} ${t("manage.ubiUpdateCheck")}</button>
+           <span class="row-meta" data-steam-direct-status></span>`,
+        )
+      : "";
+    const verifyRow = direct
+      ? row(
+          t("manage.verifyTitle"),
+          t("manage.verifyDesc"),
+          `<button class="btn ghost small" data-act="steam-direct-verify" data-id="${steamId}">${icon("shield-check", 13)} ${t("manage.verify")}</button>`,
+        )
+      : row(
+          t("manage.verifyTitle"),
+          t("steam.verifyDesc"),
+          `<button class="btn ghost small" data-act="steam-action" data-id="${steamId}" data-mode="validate">${icon("shield", 13)} ${t("steam.validate")}</button>`,
+        );
     // An owned-but-not-installed Steam game has no files of ours to manage:
-    // the panel only hands the install request to the client.
+    // the panel hands the install request to the client or the direct dialog.
     if (!s.installed) {
       return `
         <div class="manage-tab-content">
-          ${group("files", "folder", t("manage.groupFiles"), row(t("steam.managedBy"), t("steam.managedByDesc"),
+          ${group("files", "folder", t("manage.groupFiles"), row(t("steam.managedBy"), direct ? t("steamDirect.installDesc") : t("steam.managedByDesc"),
             `<button class="btn primary small" data-act="steam-action" data-id="${steamId}" data-mode="install">${icon("download", 13)} ${t("common.install")}</button>`))}
           ${group("saves", "cloud", t("manage.groupSaves"), `
             <div class="row mg-row stack mg-callout">
@@ -1190,8 +1210,8 @@ export function renderDrawerManage(s: EpicSummary): string {
           ${row(t("manage.installLocation"), `<span id="manage-install-path" class="mg-path">${esc(s.installPath || t("manage.unspecified"))}</span>`,
             `<button class="btn ghost small" data-act="epic-open-folder" data-id="${s.appName}">${icon("folder", 13)} ${t("manage.openFolder")}</button>`)}
           ${installSizeRow(s.installSize, s.installed, s.appName)}
-          ${row(t("manage.verifyTitle"), t("steam.verifyDesc"),
-            `<button class="btn ghost small" data-act="steam-action" data-id="${steamId}" data-mode="validate">${icon("shield", 13)} ${t("steam.validate")}</button>`)}
+          ${verifyRow}
+          ${directUpdateRow}
           ${archiveManageRow(s)}
         `)}
 
@@ -1215,8 +1235,10 @@ export function renderDrawerManage(s: EpicSummary): string {
 
         ${libraryManageGroup(s.appName, s.title)}
 
-        ${dangerGroup(row(t("manage.dangerTitle"), t("steam.uninstallDesc"),
-          `<button class="btn danger small" data-act="steam-action" data-id="${steamId}" data-mode="uninstall">${icon("trash", 13)} ${t("steam.uninstall")}</button>`))}
+        ${dangerGroup(row(t("manage.dangerTitle"), direct ? t("manage.dangerDesc") : t("steam.uninstallDesc"),
+          direct
+            ? `<button class="btn danger small" data-act="steam-direct-uninstall" data-id="${steamId}" data-app="${esc(s.appName)}">${icon("trash", 13)} ${t("steam.uninstall")}</button>`
+            : `<button class="btn danger small" data-act="steam-action" data-id="${steamId}" data-mode="uninstall">${icon("trash", 13)} ${t("steam.uninstall")}</button>`))}
       </div>`;
   }
 

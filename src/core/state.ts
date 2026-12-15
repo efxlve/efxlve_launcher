@@ -1177,6 +1177,22 @@ export const S = {
   eaContentUpdates: ({} as Record<string, import("../companion").EaContentUpdate>),
   /** Launcher-managed Ubisoft installs with a newer live build, keyed by product id. */
   ubiDirectUpdates: ({} as Record<number, import("../companion").UbiDirectUpdate>),
+  /** Steam direct downloads (experimental, off by default). */
+  steamDirectStatus: (null) as import("../steam").SteamDirectStatus | null,
+  steamDirectEnabled: false,
+  steamDirectQrSvg: "",
+  steamDirectQrUrl: "",
+  steamDirectQrPolling: false,
+  steamDirectBusy: false,
+  steamDirectLibraries: [] as import("../steam").SteamDirectLibrary[],
+  steamDirectPlan: (null) as import("../steam").SteamDirectPlan | null,
+  steamDirectLibrary: "",
+  steamDirectLanguage: "english",
+  steamDirectProgress: ({} as Record<string, import("../steam").SteamDirectProgress>),
+  steamDirectInstalling: (new Set<string>()) as Set<string>,
+  steamDirectApps: ({} as Record<string, { appName: string; title: string }>),
+  steamDirectUpdates: ({} as Record<string, import("../steam").SteamDirectUpdate>),
+  steamDirectVerifying: (new Set<string>()) as Set<string>,
   steamApiKey: (null) as string | null,
   steamDetails: (new Map()) as Map<string, import("../steam").SteamGameDetails>,
   /** Steam account sign-in (ROADMAP §13). `null` until the first status call. */
