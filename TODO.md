@@ -374,6 +374,7 @@ for it.
 
 - DLC depots and `installscript.vdf` redistribution steps are not downloaded or executed by the direct path; plans warn about DLC depots and detected install scripts and shared depots, and the install dialog keeps the "Install with Steam client" hand-off for titles that need them. Shared depots are recorded in the ACF and Steam installs them on first launch.
 - Old manifests can be blocked by Steam; direct-managed installs keep the previous manifest's file list in their record, and Steam's own `depotcache` is read for Steam-owned installs, so both paths remove stale files when the CDN will not serve the old manifest. Only an install whose old manifest is in neither place falls back to a full update without stale-file removal. A real owned commercial title (not only Spacewar) still needs a live field pass, plus live sign-in checks for the password/email-code path and QR phone approval on a second account.
+- A multi-depot update writes each finished depot into the game folder before the ACF is replaced; if a later depot or the ACF write fails, Steam sees the old ACF with some updated files until Resume or Repair finishes. Partial `.DepotDownloader` staging is preserved, so Resume reuses it and converges the tree. Verify/repair also hashes and repairs without progress/cancel events yet.
 - Linux/macOS keep the `steam://` hand-off; direct file transfer and Steam runtime/Proton integration are Windows-first.
 
 ## Mod support
