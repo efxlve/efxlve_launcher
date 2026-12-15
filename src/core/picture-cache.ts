@@ -126,11 +126,21 @@ function restorePlaceholder(node: HTMLElement, src: string): void {
   img.className = node.className.replace(/\bpcover\b/g, "").trim();
   img.alt = "";
   img.decoding = "async";
+  const loading = node.getAttribute("loading");
+  if (loading) img.setAttribute("loading", loading);
   for (const attr of [...node.attributes]) {
     if (attr.name.startsWith("data-")) img.setAttribute(attr.name, attr.value);
   }
   img.src = src;
   node.replaceWith(img);
+}
+
+function rememberFailure(key: string): void {
+  failedAt.set(key, Date.now());
+  if (failedAt.size > 512) {
+    const oldest = failedAt.keys().next().value;
+    if (oldest !== undefined) failedAt.delete(oldest);
+  }
 }
 
 /** Writes one local answer into the DOM and returns true when it was painted. */
@@ -214,7 +224,7 @@ export function refreshPaintedImages(): void {
     if (!url || !url.startsWith("http")) return;
     const width = Number(node.dataset.imgWidth ?? "0") || 0;
     applyPaintedImage(node, url, width);
-    if (remoteImagesAllowed() && !localImage(url, width)) {
+    if (!localImage(url, width)) {
       let group = missing.get(width);
       if (!group) {
         group = new Set();
@@ -223,7 +233,10 @@ export function refreshPaintedImages(): void {
       group.add(url);
     }
   });
-  for (const [width, urls] of missing) warmImages([...urls], width);
+  for (const [width, urls] of missing) {
+    if (remoteImagesAllowed()) warmImages([...urls], width);
+    else void primeCachedImages([...urls], width);
+  }
 }
 
 /** Clears failure cooldowns and re-syncs painted pictures after a switch or an
@@ -274,28 +287,29 @@ export function warmImages(
         .then((entries) => {
           const returned = new Map<string, string>();
           for (const entry of entries) returned.set(entry.url, entry.dataUrl || "");
+          let painted = false;
           for (const url of chunk) {
             const key = pictureKey(url, width);
             const data = returned.get(url) || "";
             if (data) {
               rememberPicture(url, width, data);
               failedAt.delete(key);
-              // Swap after each answer: the memory map is bounded, so a large
-              // batch can evict the first picture before the last one arrives.
-              swapPaintedImages();
+              painted = true;
             } else {
               // A miss may be a dropped connection: keep it retryable instead
               // of latching the URL for the rest of the session.
-              failedAt.set(key, Date.now());
+              rememberFailure(key);
             }
             requested.delete(key);
           }
+          // One DOM pass per batch instead of one per picture.
+          if (painted) swapPaintedImages();
         })
         .catch(() => {
           for (const url of chunk) {
             const key = pictureKey(url, width);
             requested.delete(key);
-            failedAt.set(key, Date.now());
+            rememberFailure(key);
           }
         });
     }
@@ -330,12 +344,14 @@ export async function primeCachedImages(
       const chunk = wanted.slice(start, start + MAX_BATCH_URLS);
       try {
         const entries = await invoke<CachedImage[]>("cached_images", { urls: chunk, maxWidth: width });
+        let painted = false;
         for (const entry of entries) {
           if (!entry.dataUrl) continue;
           rememberPicture(entry.url, width, entry.dataUrl);
-          swapPaintedImages();
+          painted = true;
           landed += 1;
         }
+        if (painted) swapPaintedImages();
       } catch {
         // A cache miss is not an error.
       } finally {

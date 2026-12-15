@@ -75,6 +75,29 @@ describe("library cover cache", () => {
     img.remove();
   });
 
+  it("primes an offline image from disk before leaving it blank", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(invoke).mockResolvedValue([{ url: COVER, dataUrl: DATA }]);
+    const { handleImageConnectivityChange } = await import("./picture-cache");
+    const { S } = await import("./state");
+    const img = document.createElement("img");
+    img.dataset.imgUrl = COVER;
+    img.dataset.imgWidth = "480";
+    img.src = COVER;
+    document.body.appendChild(img);
+    S.offlineMode = true;
+    vi.mocked(invoke).mockClear();
+    handleImageConnectivityChange();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith("cached_images", {
+      urls: [COVER],
+      maxWidth: 480,
+    });
+    expect(img.getAttribute("src")).toBe(DATA);
+    S.offlineMode = false;
+    img.remove();
+  });
+
   it("does not latch a failed cover fetch for the whole session", async () => {
     const { invoke } = await import("@tauri-apps/api/core");
     vi.mocked(invoke).mockResolvedValueOnce([{ url: COVER, dataUrl: "" }]);

@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::OnceLock;
 use std::time::{Duration, SystemTime};
 
 use base64::Engine;
@@ -111,17 +112,24 @@ fn image_extension(bytes: &[u8]) -> Option<&'static str> {
 }
 
 fn http_client() -> Option<reqwest::Client> {
-    let mut headers = reqwest::header::HeaderMap::new();
-    headers.insert(
-        reqwest::header::ACCEPT,
-        reqwest::header::HeaderValue::from_static("image/avif,image/webp,image/apng,image/*,*/*;q=0.8"),
-    );
-    reqwest::Client::builder()
-        .timeout(REQUEST_TIMEOUT)
-        .user_agent(USER_AGENT)
-        .default_headers(headers)
-        .build()
-        .ok()
+    static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert(
+                reqwest::header::ACCEPT,
+                reqwest::header::HeaderValue::from_static(
+                    "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+                ),
+            );
+            reqwest::Client::builder()
+                .timeout(REQUEST_TIMEOUT)
+                .user_agent(USER_AGENT)
+                .default_headers(headers)
+                .build()
+                .ok()
+        })
+        .clone()
 }
 
 /// The media type for a cached file, by the extension it landed with.
@@ -221,7 +229,12 @@ async fn resize_cached_source(
         return Some(source);
     }
     let bytes = tokio::fs::read(&source).await.ok()?;
-    if let Some(resized) = resize_image(&bytes, max_width) {
+    let resized = tokio::task::spawn_blocking(move || resize_image(&bytes, max_width))
+        .await
+        .ok()
+        .flatten()
+        .filter(|output| output.len() <= MAX_FILE_BYTES);
+    if let Some(resized) = resized {
         let target = variant_path(dir, key, max_width);
         if write_atomic(dir, &target, &resized).await.is_ok() {
             return Some(target);
@@ -332,7 +345,12 @@ async fn cache_one(
         return fallback;
     };
     let resized = if max_width > 0 {
-        resize_image(&bytes, max_width)
+        let source = bytes.clone();
+        tokio::task::spawn_blocking(move || resize_image(&source, max_width))
+            .await
+            .ok()
+            .flatten()
+            .filter(|output| output.len() <= MAX_FILE_BYTES)
     } else {
         None
     };
