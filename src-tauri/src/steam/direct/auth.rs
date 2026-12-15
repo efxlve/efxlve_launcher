@@ -160,31 +160,43 @@ pub(crate) fn auth_status(app: &tauri::AppHandle) -> SteamDirectAuthStatus {
 
 fn login_error(error: LoginError) -> String {
     match error {
-        LoginError::LogonFailed(_) | LoginError::InvalidPassword => {
+        LoginError::InvalidPassword => "@t:steam.err.notSignedIn".to_string(),
+        LoginError::LogonFailed(code) if is_permanent_logon_code(code) => {
             "@t:steam.err.notSignedIn".to_string()
+        }
+        // Busy/timeout/rate-limit/logged-in-elsewhere/no-connection are
+        // transient: the vault stays intact and the UI must not claim the user
+        // was signed out.
+        LoginError::LogonFailed(code) => format!("@t:steamDirect.failed\u{1f}{code:?}"),
+        LoginError::Transport(_) | LoginError::NoCmServers => {
+            "@t:steam.err.network".to_string()
         }
         other => format!("@t:steamDirect.failed\u{1f}{other}"),
     }
+}
+
+fn is_permanent_logon_code(code: steamroom::enums::EResultError) -> bool {
+    use steamroom::enums::EResultError;
+    matches!(
+        code,
+        EResultError::InvalidPassword
+            | EResultError::AccountNotFound
+            | EResultError::Banned
+            | EResultError::Expired
+            | EResultError::Revoked
+            | EResultError::AccessDenied
+            | EResultError::InvalidSteamID
+            | EResultError::InsufficientPrivilege
+    )
 }
 
 /// Only a real credential/token rejection should erase the sealed session.
 /// Steam maintenance replies (`Busy`, `Timeout`, `ServiceUnavailable`, rate
 /// limits, connection drops) are transient and must keep the vault intact.
 fn is_permanent_login_rejection(error: &LoginError) -> bool {
-    use steamroom::enums::EResultError;
     match error {
         LoginError::InvalidPassword => true,
-        LoginError::LogonFailed(code) => matches!(
-            code,
-            EResultError::InvalidPassword
-                | EResultError::AccountNotFound
-                | EResultError::Banned
-                | EResultError::Expired
-                | EResultError::Revoked
-                | EResultError::AccessDenied
-                | EResultError::InvalidSteamID
-                | EResultError::InsufficientPrivilege
-        ),
+        LoginError::LogonFailed(code) => is_permanent_logon_code(*code),
         _ => false,
     }
 }
@@ -200,12 +212,19 @@ pub(crate) async fn connect(app: &tauri::AppHandle) -> Result<SteamClient<Logged
             return Err("@t:steam.err.notSignedIn".to_string());
         }
     };
+    let expected_id = account.steam_id.clone();
+    let expected_token = account.refresh_token.clone();
     match login_client(account.account_name, account.refresh_token).await {
         Ok(client) => Ok(client),
         Err(error) => {
             if is_permanent_login_rejection(&error) {
-                // An expired/revoked token must not keep the UI in signed_in.
-                crate::steam_auth::invalidate_active_session(app);
+                // Only remove the session whose exact token Steam rejected;
+                // a concurrent account switch or fresh login must survive.
+                crate::steam_auth::invalidate_active_session(
+                    app,
+                    &expected_id,
+                    &expected_token,
+                );
             }
             Err(login_error(error))
         }
@@ -381,5 +400,21 @@ mod tests {
         }
         assert!(is_permanent_login_rejection(&LoginError::InvalidPassword));
         assert!(!is_permanent_login_rejection(&LoginError::NoCmServers));
+    }
+
+    #[test]
+    fn transient_logon_failures_are_not_reported_as_signed_out() {
+        use steamroom::enums::EResultError;
+        assert_eq!(
+            login_error(LoginError::InvalidPassword),
+            "@t:steam.err.notSignedIn"
+        );
+        assert_eq!(
+            login_error(LoginError::LogonFailed(EResultError::Expired)),
+            "@t:steam.err.notSignedIn"
+        );
+        let busy = login_error(LoginError::LogonFailed(EResultError::Busy));
+        assert!(busy.starts_with("@t:steamDirect.failed\u{1f}"));
+        assert_eq!(login_error(LoginError::NoCmServers), "@t:steam.err.network");
     }
 }

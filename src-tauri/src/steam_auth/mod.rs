@@ -167,15 +167,18 @@ pub(crate) fn adopt_client_session(
         refresh_token.zeroize();
         return Err("@t:steam.err.account".to_string());
     }
-    let session = SteamSession {
+    let mut session = SteamSession {
         account_name,
         steam_id,
         refresh_token,
         access_token: None,
         access_token_exp: 0,
     };
-    persist_session(app, &session);
     let mut state = lock();
+    if let Err(error) = persist_session(app, &session) {
+        session.refresh_token.zeroize();
+        return Err(error);
+    }
     state.pending = None;
     state.disk_checked = true;
     state.session = Some(session);
@@ -185,33 +188,38 @@ pub(crate) fn adopt_client_session(
     Ok(())
 }
 
-/// Drops the active account session after Steam rejects its refresh token and
-/// removes that account from the vault; other saved accounts stay inactive.
-pub(crate) fn invalidate_active_session(app: &tauri::AppHandle) {
-    let active_id = {
-        let mut state = lock();
-        let session_id = state.session.as_ref().map(|session| session.steam_id.clone());
-        if let Some(mut session) = state.session.take() {
-            session.refresh_token.zeroize();
-            if let Some(token) = session.access_token.as_mut() {
-                token.zeroize();
-            }
-        }
-        session_id.or_else(|| {
-            load_meta(&auth_dir(app))
-                .into_iter()
-                .find(|account| account.is_active)
-                .map(|account| account.steam_id)
-        })
-    };
-    if let Some(steam_id) = active_id {
-        remove_vault_session(app, &steam_id);
-        let mut accounts = load_meta(&auth_dir(app));
-        accounts.retain(|account| account.steam_id != steam_id);
-        save_meta(&auth_dir(app), &accounts);
+/// Drops the active account session only when it is still the exact session
+/// whose refresh token Steam rejected. A concurrent account switch or fresh
+/// sign-in must never lose its vault because an older CM logon failed.
+/// Returns whether the matching session was removed.
+pub(crate) fn invalidate_active_session(
+    app: &tauri::AppHandle,
+    expected_steam_id: &str,
+    expected_refresh_token: &str,
+) -> bool {
+    let mut state = lock();
+    let matches = state.session.as_ref().is_some_and(|session| {
+        session.steam_id == expected_steam_id
+            && session.refresh_token == expected_refresh_token
+    });
+    if !matches {
+        return false;
     }
+    if let Some(mut session) = state.session.take() {
+        session.refresh_token.zeroize();
+        if let Some(token) = session.access_token.as_mut() {
+            token.zeroize();
+        }
+    }
+    let dir = auth_dir(app);
+    remove_vault_session(app, expected_steam_id);
+    let mut accounts = load_meta(&dir);
+    accounts.retain(|account| account.steam_id != expected_steam_id);
+    let _ = vault::write_meta(&dir, &accounts);
+    drop(state);
     clear_legacy_direct_vault(app);
     let _ = app.emit("steam-auth-changed", ());
+    true
 }
 
 pub(crate) fn clear_legacy_direct_vault(app: &tauri::AppHandle) {

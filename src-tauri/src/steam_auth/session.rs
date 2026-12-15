@@ -542,20 +542,24 @@ pub async fn steam_login_status(app: tauri::AppHandle) -> Result<SteamLoginStatu
             if let Some(token) = session.access_token.clone() {
                 session.access_token_exp = token_exp_secs(&token);
             }
+            let status = SteamLoginStatus::signed_in(&session);
+            // Hold the account lock across vault/meta updates so a concurrent
+            // direct CM rejection cannot race a fresh login's persisted token.
+            let mut state = lock();
             if pending.remember {
-                persist_session(&app, &session);
+                // A disk failure is non-fatal: the in-memory session still works
+                // for this run and the next sign-in retries persistence.
+                let _ = persist_session(&app, &session);
             } else {
                 // A one-off session must not resurrect an older sealed token.
                 deactivate_vault(&app);
             }
-            // A new account session owns the direct-download path too, so an
-            // older account's running transfer must not keep using its CM login.
-            crate::steam::cancel_all_jobs();
-            let status = SteamLoginStatus::signed_in(&session);
-            let mut state = lock();
             state.pending = None;
             state.session = Some(session);
             drop(state);
+            // A new account session owns the direct-download path too, so an
+            // older account's running transfer must not keep using its CM login.
+            crate::steam::cancel_all_jobs();
             clear_legacy_direct_vault(&app);
             Ok(status)
         }
@@ -585,9 +589,9 @@ pub fn steam_logout(app: tauri::AppHandle) {
         }
     }
     state.disk_checked = true;
+    deactivate_vault(&app);
     drop(state);
     crate::steam::cancel_all_jobs();
-    deactivate_vault(&app);
     clear_legacy_direct_vault(&app);
 }
 
@@ -610,6 +614,8 @@ pub fn steam_switch_account(
     let Some(session) = read_vault_session(&app, &steam_id) else {
         return Err("@t:steam.err.notSignedIn".to_string());
     };
+    let status = SteamLoginStatus::signed_in(&session);
+    let mut state = lock();
     let mut accounts = load_meta(&auth_dir(&app));
     for account in accounts.iter_mut() {
         account.is_active = account.steam_id == steam_id;
@@ -618,8 +624,6 @@ pub fn steam_switch_account(
         }
     }
     save_meta(&auth_dir(&app), &accounts);
-    let status = SteamLoginStatus::signed_in(&session);
-    let mut state = lock();
     state.pending = None;
     state.session = Some(session);
     state.disk_checked = true;
@@ -636,12 +640,11 @@ pub fn steam_remove_saved_account(app: tauri::AppHandle, steam_id: String) {
     if !valid_steam_id(&steam_id) {
         return;
     }
+    let mut state = lock();
     remove_vault_session(&app, &steam_id);
     let mut accounts = load_meta(&auth_dir(&app));
     accounts.retain(|account| account.steam_id != steam_id);
     save_meta(&auth_dir(&app), &accounts);
-
-    let mut state = lock();
     let is_active = state
         .session
         .as_ref()
@@ -651,7 +654,9 @@ pub fn steam_remove_saved_account(app: tauri::AppHandle, steam_id: String) {
         if let Some(mut session) = state.session.take() {
             session.refresh_token.zeroize();
         }
-        drop(state);
+    }
+    drop(state);
+    if is_active {
         crate::steam::cancel_all_jobs();
         clear_legacy_direct_vault(&app);
     }

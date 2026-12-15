@@ -212,11 +212,17 @@ pub fn load_meta(dir: &Path) -> Vec<SteamSavedAccount> {
         .unwrap_or_default()
 }
 
+pub(crate) fn write_meta(dir: &Path, accounts: &[SteamSavedAccount]) -> Result<(), String> {
+    std::fs::create_dir_all(dir.join("accounts"))
+        .map_err(|_| "@t:steam.err.secureStore".to_string())?;
+    let text = serde_json::to_string(accounts)
+        .map_err(|_| "@t:steam.err.secureStore".to_string())?;
+    write_private(&meta_path(dir), text.as_bytes())
+        .map_err(|_| "@t:steam.err.secureStore".to_string())
+}
+
 pub fn save_meta(dir: &Path, accounts: &[SteamSavedAccount]) {
-    let _ = std::fs::create_dir_all(dir.join("accounts"));
-    if let Ok(text) = serde_json::to_string(accounts) {
-        let _ = write_private(&meta_path(dir), text.as_bytes());
-    }
+    let _ = write_meta(dir, accounts);
 }
 
 /// SteamID64-scoped key for the OS keychain on Unix.
@@ -240,9 +246,10 @@ fn session_from_stored(stored: StoredSession) -> Option<SteamSession> {
 
 /// Seals the refresh token into the account vault and marks that account
 /// active. Windows uses DPAPI in a file; Unix prefers the OS keychain and only
-/// falls back to the 0600 file when the Secret Service is unavailable.
-/// Failures are non-fatal: the session stays usable in memory.
-pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) {
+/// falls back to the 0600 file when the Secret Service is unavailable. Returns
+/// an error when the token or account metadata could not be persisted, so a
+/// caller migrating an older vault never deletes its only copy on failure.
+pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) -> Result<(), String> {
     use zeroize::Zeroizing;
     let stored = StoredSession {
         account_name: session.account_name.clone(),
@@ -262,17 +269,16 @@ pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) {
     if keychain_saved {
         let _ = std::fs::remove_file(vault_path(&auth_dir(app), &session.steam_id));
     } else {
-        let Ok(json) = serde_json::to_vec(&stored).map(Zeroizing::new) else {
-            return;
-        };
-        let Ok(mut sealed) = dpapi::protect(&json) else {
-            return;
-        };
-        let _ = write_private(
+        let json = serde_json::to_vec(&stored)
+            .map(Zeroizing::new)
+            .map_err(|_| "@t:steam.err.secureStore".to_string())?;
+        let mut sealed = dpapi::protect(&json)?;
+        let write = write_private(
             &vault_path(&auth_dir(app), &session.steam_id),
             &sealed,
         );
         sealed.zeroize();
+        write.map_err(|_| "@t:steam.err.secureStore".to_string())?;
     }
 
     let mut accounts = load_meta(&auth_dir(app));
@@ -294,7 +300,7 @@ pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) {
             is_active: true,
         }),
     }
-    save_meta(&auth_dir(app), &accounts);
+    write_meta(&auth_dir(app), &accounts)
 }
 
 /// Marks every vault entry inactive without deleting it: signing out keeps the
@@ -369,7 +375,7 @@ pub fn migrate_legacy_session(app: &tauri::AppHandle) {
     if stored.steam_id.is_empty() {
         return;
     }
-    persist_session(
+    if persist_session(
         app,
         &SteamSession {
             account_name: stored.account_name,
@@ -378,8 +384,11 @@ pub fn migrate_legacy_session(app: &tauri::AppHandle) {
             access_token: None,
             access_token_exp: 0,
         },
-    );
-    let _ = std::fs::remove_file(&legacy);
+    )
+    .is_ok()
+    {
+        let _ = std::fs::remove_file(&legacy);
+    }
 }
 
 /// Loads the sealed session once per process, without ever blocking the UI.
