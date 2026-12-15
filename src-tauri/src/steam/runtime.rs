@@ -137,14 +137,20 @@ pub(super) fn steam_client_running_now(steam: &Path) -> bool {
     }
     #[cfg(windows)]
     {
-        crate::legendary::transfers::is_game_process_running(None, &["steam.exe".to_string()])
+        // Do not use `is_game_process_running(None, ...)`: its shared-host
+        // filter deliberately drops `steam.exe`, which is exactly the process
+        // a direct transfer must see. The process-name snapshot is the raw
+        // Toolhelp list.
+        crate::legendary::transfers::process_name_snapshot()
+            .iter()
+            .any(|name| name == "steam.exe")
     }
     #[cfg(not(windows))]
     {
-        crate::legendary::transfers::is_game_process_running(
-            None,
-            &["steam".to_string(), "steam_osx".to_string()],
-        )
+        let names = crate::legendary::transfers::process_name_snapshot();
+        names
+            .iter()
+            .any(|name| name == "steam" || name == "steam_osx")
     }
 }
 
