@@ -7,10 +7,11 @@
 //! closed while the move runs.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use super::super::runtime::path_key;
+use super::super::runtime::{path_key, steam_client_running_now};
 use super::{library, transfer};
 
 #[derive(Debug, Clone, Serialize)]
@@ -32,16 +33,22 @@ fn io_error(error: std::io::Error) -> String {
     format!("@t:steamDirect.failed\u{1f}{error}")
 }
 
-fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
+fn copy_tree_checked(
+    source: &Path,
+    destination: &Path,
+    check: &dyn Fn() -> Result<(), String>,
+) -> Result<(), String> {
+    check()?;
     std::fs::create_dir_all(destination).map_err(io_error)?;
     let entries = std::fs::read_dir(source).map_err(io_error)?;
     for entry in entries {
+        check()?;
         let entry = entry.map_err(io_error)?;
         let file_type = entry.file_type().map_err(io_error)?;
         let from = entry.path();
         let to = destination.join(entry.file_name());
         if file_type.is_dir() {
-            copy_tree(&from, &to)?;
+            copy_tree_checked(&from, &to, check)?;
         } else if file_type.is_symlink() {
             #[cfg(unix)]
             {
@@ -64,6 +71,30 @@ fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
+    copy_tree_checked(source, destination, &|| Ok(()))
+}
+
+fn tree_size(path: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() {
+            total = total.saturating_add(tree_size(&entry.path()));
+        } else if !file_type.is_symlink() {
+            if let Ok(meta) = entry.metadata() {
+                total = total.saturating_add(meta.len());
+            }
+        }
+    }
+    total
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -115,6 +146,24 @@ fn move_game_with(
     force_copy: bool,
     cleanup_source: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<SteamDirectMove, String> {
+    move_game_inner(
+        steam,
+        app_id,
+        destination_library,
+        force_copy,
+        cleanup_source,
+        &|| Ok(()),
+    )
+}
+
+fn move_game_inner(
+    steam: &Path,
+    app_id: &str,
+    destination_library: &str,
+    force_copy: bool,
+    cleanup_source: &dyn Fn(&Path) -> Result<(), String>,
+    check_copy: &dyn Fn() -> Result<(), String>,
+) -> Result<SteamDirectMove, String> {
     let acf = library::find_installed(steam, app_id)
         .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
     let destination_root = library::resolve_library(steam, Some(destination_library))?;
@@ -155,9 +204,15 @@ fn move_game_with(
     };
 
     if !moved_by_rename {
-        if let Err(error) = copy_tree(&source_dir, &destination_dir) {
-            // A full disk mid-copy must not leave a partial destination folder
-            // that makes the next move fail with "target exists".
+        let needed = tree_size(&source_dir);
+        if let Some(free) = library::available_space_checked(&destination_root) {
+            if needed > free {
+                return Err("@t:dl.diskFull".to_string());
+            }
+        }
+        if let Err(error) = copy_tree_checked(&source_dir, &destination_dir, check_copy) {
+            // A full disk or an abort mid-copy must not leave a partial
+            // destination folder that makes the next move fail "target exists".
             let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
             return Err(error);
         }
@@ -217,7 +272,26 @@ pub(crate) fn move_game(
     destination_library: &str,
 ) -> Result<SteamDirectMove, String> {
     let steam = transfer::ensure_closed()?;
-    move_game_at(&steam, app_id, destination_library)
+    // A cross-drive copy can take minutes; stop before Steam writes the same
+    // library if the client is opened during the copy.
+    let last_check = std::cell::Cell::new(Instant::now());
+    let check_copy = || {
+        if last_check.get().elapsed() >= Duration::from_secs(2) {
+            last_check.set(Instant::now());
+            if steam_client_running_now(&steam) {
+                return Err("@t:steamDirect.closeSteam".to_string());
+            }
+        }
+        Ok(())
+    };
+    move_game_inner(
+        &steam,
+        app_id,
+        destination_library,
+        false,
+        &cleanup_source_after_copy,
+        &check_copy,
+    )
 }
 
 #[cfg(test)]
@@ -300,6 +374,35 @@ mod tests {
             .is_file());
         assert!(second.join("steamapps").join("appmanifest_480.acf").is_file());
         assert!(!main_apps.join("appmanifest_480.acf").exists());
+        let _ = std::fs::remove_dir_all(_root);
+    }
+
+    #[test]
+    fn copy_move_abort_removes_partial_destination_and_keeps_source() {
+        let (_root, steam, second, main_apps, game_dir) = move_fixture("copy-abort");
+        let destination = second.join("steamapps").join("common").join("TestGame");
+        let checks = std::cell::Cell::new(0usize);
+        let error = move_game_inner(
+            &steam,
+            "480",
+            &second.to_string_lossy(),
+            true,
+            &cleanup_source_after_copy,
+            &|| {
+                checks.set(checks.get() + 1);
+                if checks.get() >= 2 {
+                    Err("@t:steamDirect.closeSteam".to_string())
+                } else {
+                    Ok(())
+                }
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error, "@t:steamDirect.closeSteam");
+        assert!(!destination.exists());
+        assert!(game_dir.join("game.exe").is_file());
+        assert!(main_apps.join("appmanifest_480.acf").is_file());
+        assert!(!second.join("steamapps").join("appmanifest_480.acf").exists());
         let _ = std::fs::remove_dir_all(_root);
     }
 
