@@ -223,7 +223,7 @@ pub(crate) async fn verify_app(
         return Ok(report);
     }
     let _ = transfer::ensure_closed()?;
-    let _cleanup = transfer::StagingGuard::new(&game_dir);
+    let cleanup = transfer::StagingGuard::new(&game_dir);
     let cancel = cancel.unwrap_or_else(|| Arc::new(CancelToken::new()));
     if cancel.is_cancelled() {
         return Err("@t:dl.cancelled".to_string());
@@ -299,6 +299,7 @@ pub(crate) async fn verify_app(
         "",
     );
     report.repaired = bad_count;
+    cleanup.finish();
     Ok(report)
 }
 

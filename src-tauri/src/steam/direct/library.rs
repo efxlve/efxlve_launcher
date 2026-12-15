@@ -547,10 +547,7 @@ pub(crate) fn write_acf(
     Ok(path)
 }
 
-pub(crate) fn cleanup_staging(game_dir: &Path, existed_before: bool) {
-    if existed_before {
-        return;
-    }
+pub(crate) fn cleanup_staging(game_dir: &Path) {
     let staging = game_dir.join(".DepotDownloader");
     if staging.is_dir() {
         let _ = crate::legendary::transfers::force_remove_dir_all(&staging);

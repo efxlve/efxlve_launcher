@@ -69,25 +69,22 @@ pub(crate) fn ensure_closed() -> Result<PathBuf, String> {
     Ok(steam)
 }
 
-/// Removes steamroom's `.DepotDownloader` staging folder from the game folder
-/// when this job created it. Removes on drop so failed transfers stay tidy too.
+/// Removes steamroom's `.DepotDownloader` staging folder after a successful
+/// job. On pause or error the guard is simply dropped without cleaning, so
+/// partially downloaded staged files stay available for Resume to reuse.
 pub(crate) struct StagingGuard {
     game_dir: PathBuf,
-    existed_before: bool,
 }
 
 impl StagingGuard {
     pub(crate) fn new(game_dir: &Path) -> Self {
         Self {
             game_dir: game_dir.to_path_buf(),
-            existed_before: game_dir.join(".DepotDownloader").exists(),
         }
     }
-}
 
-impl Drop for StagingGuard {
-    fn drop(&mut self) {
-        library::cleanup_staging(&self.game_dir, self.existed_before);
+    pub(crate) fn finish(self) {
+        library::cleanup_staging(&self.game_dir);
     }
 }
 
@@ -655,7 +652,7 @@ pub(crate) async fn install_app(
 
     let (servers, manifest_pool) = content::cdn_pool(&client).await?;
     let manifest_cdn = steamroom::cdn::CdnClient::new().map_err(steam_error)?;
-    let _cleanup = StagingGuard::new(&game_dir);
+    let cleanup = StagingGuard::new(&game_dir);
     std::fs::create_dir_all(&game_dir)
         .map_err(|error| format!("@t:steamDirect.failed\u{1f}creating {}: {error}", game_dir.display()))?;
 
@@ -827,6 +824,7 @@ pub(crate) async fn install_app(
         record.as_ref(),
     );
     library::save_record(&record);
+    cleanup.finish();
     let _ = final_total;
 
     Ok(TransferSummary {
@@ -1004,6 +1002,26 @@ mod tests {
         let result = fetcher.fetch_chunk(DepotId(1), &ChunkId([0u8; 20])).await;
         assert!(result.is_err());
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn staging_guard_preserves_partial_files_until_success() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-staging-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        let staged = game.join(".DepotDownloader").join("staging");
+        std::fs::create_dir_all(&staged).unwrap();
+        std::fs::write(staged.join("partial.bin"), b"partial").unwrap();
+
+        drop(StagingGuard::new(&game));
+        assert!(staged.join("partial.bin").is_file());
+
+        StagingGuard::new(&game).finish();
+        assert!(!game.join(".DepotDownloader").exists());
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
