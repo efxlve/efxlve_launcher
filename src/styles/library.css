@@ -45,14 +45,14 @@
   scroll-padding-top: 66px;
 }
 .lib-tools { display: flex; align-items: center; gap: clamp(5px, 0.7vw, 8px); flex-shrink: 0; }
-.lib-tools .btn { height: 40px; font-size: 14px; }
-.lib-tools .seg { height: 40px; }
-.lib-tools .seg > button { height: 34px; }
+.lib-tools .btn { height: 36px; font-size: 14px; }
+.lib-tools .seg { height: 36px; }
+.lib-tools .seg > button { height: 30px; }
 /* The 4px inline padding gives the controller focus pill a little breathing
    room while keeping the tab text aligned with the cover grid. */
 .lib-filters .tab { height: 48px; font-size: clamp(14px, 1.05vw, 16px); padding-inline: 4px; }
 .lib-filters.tabs { gap: clamp(8px, 1.2vw, 20px); }
-.lib-tools .lib-hide-btn { width: 40px; height: 40px; }
+.lib-tools .lib-hide-btn { width: 36px; height: 36px; }
 .lib-sort-icon { display: inline-flex; color: var(--text-3); transition: color var(--ease); }
 /* Stepped on purpose: a smooth 60 fps rotation repaints the header every frame
    (measured ~70% of a core plus the GPU). Twelve steps per turn keeps the
@@ -181,7 +181,7 @@
 /* --- Cover size menu --- */
 .lib-view-group { position: relative; display: flex; align-items: center; }
 .lib-tools .seg > .lib-cover-size-btn {
-  position: relative; width: 20px; height: 34px; padding: 0; margin-left: 2px;
+  position: relative; width: 20px; height: 30px; padding: 0; margin-left: 2px;
   display: grid; place-items: center; border: 0; background: transparent;
   color: var(--text-3); border-radius: 4px;
 }
