@@ -1024,6 +1024,16 @@ function renderSteamDirectGroup(): string {
   const clientNote = status?.clientRunning
     ? `<div class="row-meta">${icon("info", 12)} ${t("steamDirect.closeSteamNote")}</div>`
     : "";
+  // Notes and the QR block live inside the group card as normal rows, so
+  // padding and dividers match the rows above them.
+  const noteRow = (content: string, search: string) =>
+    `<div class="row settings-row settings-row-note" data-search="${esc(search)}"><div class="row-main">${content}</div></div>`;
+  const steamClientNote = t("steamDirect.steamClientNote");
+  const extras: string[] = [];
+  if (qrBlock) extras.push(`<div class="row settings-row stacked">${qrBlock}</div>`);
+  if (error) extras.push(noteRow(error, localizeMessage(auth?.error || "")));
+  if (clientNote) extras.push(noteRow(clientNote, t("steamDirect.closeSteamNote")));
+  extras.push(noteRow(`<div class="mg-note">${icon("info", 12)} ${steamClientNote}</div>`, steamClientNote));
   const rows = [
     row(
       t("settings.steamDirectTitle"),
@@ -1037,10 +1047,7 @@ function renderSteamDirectGroup(): string {
             `${t("steamDirect.sessionDesc")}`,
             `${chip} ${authActions}`,
           ),
-          qrBlock,
-          error,
-          clientNote,
-          `<div class="mg-note">${icon("info", 12)} ${t("steamDirect.steamClientNote")}</div>`,
+          ...extras,
         ]
       : []),
   ].join("");
