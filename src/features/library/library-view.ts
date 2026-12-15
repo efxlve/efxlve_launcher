@@ -39,7 +39,7 @@ import { coverSizeMenuHtml, listDensityMenuHtml, syncDensityMenu } from "./libra
 import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, renderActiveFilterChips, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
 import { initLibraryHeadAutoHide } from "./library-head";
-import { buildLibraryGroups, effectiveLibGroupBy, getGroupByOptions, renderGroupedLibraryItems } from "./library-groups";
+import { buildLibraryGroups, effectiveLibGroupBy, getGroupByOptions, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
 import { effectiveReleaseYear, getSortOptions, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
 
@@ -839,29 +839,44 @@ export function jumpToLibraryLetter(index: number, instant = false): void {
     }
   } else if (S.renderedCardCount <= target) {
     const nextCount = Math.min(visible.length, target + INITIAL_CARD_CHUNK);
-    const container = effectiveLibGroupBy() === "none"
-      ? document.querySelector<HTMLElement>("#lib-results > .pgrid, #lib-results > .lib-list")
-      : null;
-    if (container) {
-      const slice = visible.slice(S.renderedCardCount, nextCount);
+    const oldCount = S.renderedCardCount;
+    if (effectiveLibGroupBy() !== "none") {
       S.renderedCardCount = nextCount;
-      const sentinel = document.getElementById("lib-scroll-sentinel");
-      const html = slice.map(renderItem).join("");
-      if (sentinel && container.contains(sentinel)) {
-        sentinel.insertAdjacentHTML("beforebegin", html);
-        if (S.renderedCardCount >= visible.length) {
-          sentinel.remove();
+      const appended = appendGroupedLibraryCards(visible, oldCount, nextCount);
+      if (!appended.ok) {
+        if (!refreshLibraryResultsInPlace()) return;
+      } else {
+        if (!appended.hasMore) {
+          document.getElementById("lib-scroll-sentinel")?.remove();
           S.libScrollObserver?.disconnect();
           S.libScrollObserver = null;
         }
-      } else {
-        container.insertAdjacentHTML("beforeend", html);
+        notifyLibraryResultsRendered();
+        warmCoverItems(appended.added, true);
       }
-      notifyLibraryResultsRendered();
-      warmCoverItems(slice, true);
     } else {
-      S.renderedCardCount = nextCount;
-      if (!refreshLibraryResultsInPlace()) return;
+      const container = document.querySelector<HTMLElement>("#lib-results > .pgrid, #lib-results > .lib-list");
+      if (container) {
+        const slice = visible.slice(oldCount, nextCount);
+        S.renderedCardCount = nextCount;
+        const sentinel = document.getElementById("lib-scroll-sentinel");
+        const html = slice.map(renderItem).join("");
+        if (sentinel && container.contains(sentinel)) {
+          sentinel.insertAdjacentHTML("beforebegin", html);
+          if (S.renderedCardCount >= visible.length) {
+            sentinel.remove();
+            S.libScrollObserver?.disconnect();
+            S.libScrollObserver = null;
+          }
+        } else {
+          container.insertAdjacentHTML("beforeend", html);
+        }
+        notifyLibraryResultsRendered();
+        warmCoverItems(slice, true);
+      } else {
+        S.renderedCardCount = nextCount;
+        if (!refreshLibraryResultsInPlace()) return;
+      }
     }
   }
 
@@ -1062,9 +1077,12 @@ function warmCoverItems(items: EpicSummary[], immediate = false): void {
     return;
   }
   // `requestIdleCallback` is the point of this: a start-up burst of requests is
-  // what the chunked grid exists to avoid.
-  const idleHost = window as Window & { requestIdleCallback?: (cb: () => void) => number };
-  if (typeof idleHost.requestIdleCallback === "function") idleHost.requestIdleCallback(run);
+  // what the chunked grid exists to avoid. The timeout keeps a long scroll
+  // session from starving the disk warm pass forever.
+  const idleHost = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+  };
+  if (typeof idleHost.requestIdleCallback === "function") idleHost.requestIdleCallback(run, { timeout: 2000 });
   else window.setTimeout(run, 1500);
 }
 
@@ -1085,7 +1103,7 @@ function renderedSlice(visible: EpicSummary[]): EpicSummary[] {
  * re-decode every cover. Returns false when the grid needs a full rebuild.
  */
 export function patchLibraryGridInPlace(): boolean {
-  if (S.view !== "library" || effectiveLibGroupBy() !== "none") return false;
+  if (S.view !== "library") return false;
   const resultsEl = document.getElementById("lib-results");
   if (!resultsEl) return false;
   // Collection counts and labels live in the header; a change needs the full
@@ -1094,12 +1112,33 @@ export function patchLibraryGridInPlace(): boolean {
   // The sync note sits outside the grid; a changed note needs a full rebuild.
   const noteEl = document.getElementById("lib-sync-note");
   if ((noteEl?.textContent ?? "") !== (S.epicSyncNote || "")) return false;
+  let expectedIds: string[];
+  if (effectiveLibGroupBy() !== "none") {
+    const visible = epicVisibleSummaries();
+    const sourceList = S.libPagination ? renderedSlice(visible) : visible;
+    const groups = buildLibraryGroups(sourceList);
+    const maxCards = S.libPagination ? sourceList.length : S.renderedCardCount;
+    const plan = planGroupedLibraryMounts(groups, maxCards);
+    expectedIds = plan.mountedItems.map((item) => item.appName);
+    // Verify the shelves too: an install/playtime update can move a card to
+    // another group without changing the flattened id list.
+    const sections = [...resultsEl.querySelectorAll<HTMLElement>(".lib-group")];
+    if (sections.length !== groups.length) return false;
+    for (let i = 0; i < groups.length; i++) {
+      const section = sections[i];
+      const group = groups[i];
+      if ((section.dataset.libGroup || "") !== group.collapseKey) return false;
+      if (section.classList.contains("is-collapsed") !== group.collapsed) return false;
+      const countEl = section.querySelector<HTMLElement>(":scope > .lib-group-head .lib-group-count");
+      if (!countEl || countEl.textContent !== String(group.items.length)) return false;
+    }
+  } else {
+    expectedIds = renderedSlice(epicVisibleSummaries()).map((item) => item.appName);
+  }
   const rendered = [...resultsEl.querySelectorAll<HTMLElement>("[data-lib-item]")];
-  if (rendered.length === 0) return false;
-  const expected = renderedSlice(epicVisibleSummaries());
-  if (expected.length !== rendered.length) return false;
+  if (rendered.length === 0 || rendered.length !== expectedIds.length) return false;
   for (let i = 0; i < rendered.length; i++) {
-    if ((rendered[i].dataset.libItem || "") !== expected[i].appName) return false;
+    if ((rendered[i].dataset.libItem || "") !== expectedIds[i]) return false;
   }
   for (const item of rendered) {
     const id = item.dataset.libItem;
@@ -1110,14 +1149,82 @@ export function patchLibraryGridInPlace(): boolean {
   return true;
 }
 
+/**
+ * Appends only the cards newly covered by the grown chunk budget to their
+ * existing group shelves. Returns the added summaries so the caller can warm
+ * only those covers; a structural mismatch falls back to a full rebuild.
+ */
+function appendGroupedLibraryCards(
+  visible: EpicSummary[],
+  oldMax: number,
+  newMax: number,
+): { ok: boolean; added: EpicSummary[]; hasMore: boolean } {
+  const resultsEl = document.getElementById("lib-results");
+  if (!resultsEl) return { ok: false, added: [], hasMore: false };
+  const groups = buildLibraryGroups(visible);
+  const oldPlan = planGroupedLibraryMounts(groups, oldMax);
+  const newPlan = planGroupedLibraryMounts(groups, newMax);
+  const additions: Array<{ groupKey: string; items: EpicSummary[] }> = [];
+  for (const group of groups) {
+    const before = oldPlan.counts.get(group.collapseKey) ?? 0;
+    const after = newPlan.counts.get(group.collapseKey) ?? 0;
+    if (after > before) additions.push({ groupKey: group.collapseKey, items: group.items.slice(before, after) });
+  }
+  if (additions.length === 0) return { ok: true, added: [], hasMore: newPlan.hasMore };
+
+  const sections = new Map<string, HTMLElement>();
+  resultsEl.querySelectorAll<HTMLElement>(".lib-group").forEach((section) => {
+    const key = section.dataset.libGroup || "";
+    if (key) sections.set(key, section);
+  });
+  for (const addition of additions) {
+    if (!sections.has(addition.groupKey)) return { ok: false, added: [], hasMore: newPlan.hasMore };
+  }
+
+  const added: EpicSummary[] = [];
+  for (const addition of additions) {
+    const section = sections.get(addition.groupKey);
+    if (!section) return { ok: false, added: [], hasMore: newPlan.hasMore };
+    const html = addition.items.map(renderItem).join("");
+    added.push(...addition.items);
+    const body = section.querySelector<HTMLElement>(":scope > .lib-group-body");
+    if (!body) {
+      section.insertAdjacentHTML("beforeend", `<div class="lib-group-body">${renderResults(html, "")}</div>`);
+      continue;
+    }
+    const container = body.querySelector<HTMLElement>(":scope > .pgrid, :scope > .lib-list");
+    if (!container) return { ok: false, added: [], hasMore: newPlan.hasMore };
+    container.insertAdjacentHTML("beforeend", html);
+  }
+  return { ok: true, added, hasMore: newPlan.hasMore };
+}
+
 let cardSettleWired = false;
 let activeTiltCard: HTMLElement | null = null;
 let tiltRaf = 0;
 let lastPointerX = 0;
 let lastPointerY = 0;
+let hasPointerPosition = false;
 let cachedCardRect: DOMRect | null = null;
 let lastRectCard: HTMLElement | null = null;
+let cardScrollTimer = 0;
+let cardScrollActive = false;
 const cardSettleTimers = new WeakMap<HTMLElement, number>();
+const reducedMotionMql =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+const TILT_CARD_SELECTOR = ".pgrid > .pcard, .profile-ach-card, .profile-recent-card";
+
+function clearCardVars(card: HTMLElement): void {
+  card.style.removeProperty("--rx");
+  card.style.removeProperty("--ry");
+  card.style.removeProperty("--mx");
+  card.style.removeProperty("--my");
+  card.style.removeProperty("--nx");
+  card.style.removeProperty("--ny");
+  card.style.removeProperty("--glare-angle");
+}
 
 function clearCardTilt(card: HTMLElement): void {
   card.classList.remove("pcard-tilting", "pcard-hovering");
@@ -1130,15 +1237,78 @@ function clearCardTilt(card: HTMLElement): void {
   const timer = window.setTimeout(() => {
     cardSettleTimers.delete(card);
     card.classList.remove("pcard-settling");
-    card.style.removeProperty("--rx");
-    card.style.removeProperty("--ry");
-    card.style.removeProperty("--mx");
-    card.style.removeProperty("--my");
-    card.style.removeProperty("--nx");
-    card.style.removeProperty("--ny");
-    card.style.removeProperty("--glare-angle");
+    clearCardVars(card);
   }, 260);
   cardSettleTimers.set(card, timer);
+}
+
+/** Drops hover/settle motion immediately (no 260 ms teardown) during scroll. */
+function resetCardMotion(card: HTMLElement): void {
+  card.classList.remove("pcard-tilting", "pcard-hovering", "pcard-settling");
+  const existing = cardSettleTimers.get(card);
+  if (existing) {
+    window.clearTimeout(existing);
+    cardSettleTimers.delete(card);
+  }
+  clearCardVars(card);
+}
+
+function markCardHovering(card: HTMLElement): void {
+  const existing = cardSettleTimers.get(card);
+  if (existing) {
+    window.clearTimeout(existing);
+    cardSettleTimers.delete(card);
+    card.classList.remove("pcard-settling");
+  }
+  card.classList.add("pcard-hovering");
+}
+
+function scheduleCardTilt(card: HTMLElement): void {
+  activeTiltCard = card;
+  if (tiltRaf) return;
+  tiltRaf = window.requestAnimationFrame(() => {
+    tiltRaf = 0;
+    const current = activeTiltCard;
+    if (!current || !current.isConnected) return;
+    if (current !== lastRectCard || !cachedCardRect) {
+      lastRectCard = current;
+      cachedCardRect = current.getBoundingClientRect();
+    }
+    const rect = cachedCardRect;
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const px = Math.min(1, Math.max(0, (lastPointerX - rect.left) / rect.width));
+    const py = Math.min(1, Math.max(0, (lastPointerY - rect.top) / rect.height));
+    const nx = (px - 0.5) * 2;
+    const ny = (py - 0.5) * 2;
+    const isCase = current.classList.contains("is-case");
+    // Normal covers get a calmer tilt than the full physical-box physics.
+    const maxRx = isCase ? (S.caseTilt ? 9.5 : 0) : 4;
+    const maxRy = isCase ? (S.caseTilt ? 11.5 : 0) : 5;
+    const rx = -ny * maxRx;
+    const ry = nx * maxRy;
+    const glareAngle = 122 + nx * 34 - ny * 18;
+    current.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+    current.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+    current.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+    current.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+    current.style.setProperty("--nx", nx.toFixed(3));
+    current.style.setProperty("--ny", ny.toFixed(3));
+    current.style.setProperty("--glare-angle", `${glareAngle.toFixed(1)}deg`);
+    current.classList.add("pcard-tilting");
+  });
+}
+
+function finishCardScroll(): void {
+  cardScrollActive = false;
+  viewEl?.classList.remove("lib-card-scrolling");
+  if (!hasPointerPosition) return;
+  if (S.view !== "library" && S.view !== "profile") return;
+  if (S.reduceEffects || reducedMotionMql?.matches) return;
+  const target = document.elementFromPoint(lastPointerX, lastPointerY);
+  const card = (target as HTMLElement | null)?.closest<HTMLElement>(TILT_CARD_SELECTOR) ?? null;
+  if (!card) return;
+  markCardHovering(card);
+  scheduleCardTilt(card);
 }
 
 /**
@@ -1150,13 +1320,31 @@ function wireCardSettle(): void {
   if (cardSettleWired) return;
   cardSettleWired = true;
 
-  window.addEventListener("scroll", () => { cachedCardRect = null; }, { passive: true });
+  // `#view` is its own scroll container; scroll events do not bubble to window.
+  if (viewEl) {
+    viewEl.addEventListener("scroll", () => {
+      cachedCardRect = null;
+      if (!cardScrollActive) {
+        cardScrollActive = true;
+        viewEl.classList.add("lib-card-scrolling");
+        if (tiltRaf) {
+          window.cancelAnimationFrame(tiltRaf);
+          tiltRaf = 0;
+        }
+        if (activeTiltCard) {
+          resetCardMotion(activeTiltCard);
+          activeTiltCard = null;
+        }
+        viewEl.querySelectorAll<HTMLElement>(".pcard-hovering, .pcard-tilting, .pcard-settling").forEach(resetCardMotion);
+      }
+      window.clearTimeout(cardScrollTimer);
+      cardScrollTimer = window.setTimeout(finishCardScroll, 140);
+    }, { passive: true });
+  }
   window.addEventListener("resize", () => {
     cachedCardRect = null;
     if (S.isCoverSizeOpen) syncDensityMenu();
   }, { passive: true });
-
-  const TILT_CARD_SELECTOR = ".pgrid > .pcard, .profile-ach-card, .profile-recent-card";
 
   // The lifted/tilted cover is driven by this class, not :hover. The browser
   // can drop :hover before pointerout runs, which used to start the leave
@@ -1164,21 +1352,16 @@ function wireCardSettle(): void {
   document.addEventListener(
     "pointerover",
     (e) => {
+      if (cardScrollActive) return;
       if (
         e.pointerType === "touch" ||
         (S.view !== "library" && S.view !== "profile") ||
         S.reduceEffects ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        Boolean(reducedMotionMql?.matches)
       ) return;
       const card = (e.target as HTMLElement | null)?.closest<HTMLElement>(TILT_CARD_SELECTOR);
       if (!card) return;
-      const existing = cardSettleTimers.get(card);
-      if (existing) {
-        window.clearTimeout(existing);
-        cardSettleTimers.delete(card);
-        card.classList.remove("pcard-settling");
-      }
-      card.classList.add("pcard-hovering");
+      markCardHovering(card);
     },
     { passive: true },
   );
@@ -1186,7 +1369,7 @@ function wireCardSettle(): void {
   document.addEventListener(
     "pointermove",
     (e) => {
-      if (e.pointerType === "touch") return;
+      if (cardScrollActive || e.pointerType === "touch") return;
       // The tilt only exists on the library and profile cover grids. Every other
       // view skips the `closest()` walk on pointer move.
       if (S.view !== "library" && S.view !== "profile") {
@@ -1202,52 +1385,17 @@ function wireCardSettle(): void {
         activeTiltCard = null;
       }
       if (!card) return;
-      const existing = cardSettleTimers.get(card);
-      if (existing) {
-        window.clearTimeout(existing);
-        cardSettleTimers.delete(card);
-        card.classList.remove("pcard-settling");
-      }
-      card.classList.add("pcard-hovering");
-      activeTiltCard = card;
+      markCardHovering(card);
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      if (tiltRaf) return;
-      tiltRaf = window.requestAnimationFrame(() => {
-        tiltRaf = 0;
-        const current = activeTiltCard;
-        if (!current || !current.isConnected) return;
-        if (current !== lastRectCard || !cachedCardRect) {
-          lastRectCard = current;
-          cachedCardRect = current.getBoundingClientRect();
-        }
-        const rect = cachedCardRect;
-        if (!rect || rect.width <= 0 || rect.height <= 0) return;
-        const px = Math.min(1, Math.max(0, (lastPointerX - rect.left) / rect.width));
-        const py = Math.min(1, Math.max(0, (lastPointerY - rect.top) / rect.height));
-        const nx = (px - 0.5) * 2;
-        const ny = (py - 0.5) * 2;
-        const isCase = current.classList.contains("is-case");
-        // Normal covers get a calmer tilt than the full physical-box physics.
-        const maxRx = isCase ? (S.caseTilt ? 9.5 : 0) : 4;
-        const maxRy = isCase ? (S.caseTilt ? 11.5 : 0) : 5;
-        const rx = -ny * maxRx;
-        const ry = nx * maxRy;
-        const glareAngle = 122 + nx * 34 - ny * 18;
-        current.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
-        current.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
-        current.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
-        current.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
-        current.style.setProperty("--nx", nx.toFixed(3));
-        current.style.setProperty("--ny", ny.toFixed(3));
-        current.style.setProperty("--glare-angle", `${glareAngle.toFixed(1)}deg`);
-        current.classList.add("pcard-tilting");
-      });
+      hasPointerPosition = true;
+      scheduleCardTilt(card);
     },
     { passive: true },
   );
 
   document.addEventListener("pointerout", (e) => {
+    if (cardScrollActive) return;
     const card = (e.target as HTMLElement | null)?.closest<HTMLElement>(".pcard, .profile-ach-card, .profile-recent-card");
     if (!card) return;
     const next = e.relatedTarget as Node | null;
@@ -1284,18 +1432,36 @@ export function setupLibScrollObserver(): void {
   S.libScrollObserver = new IntersectionObserver((entries) => {
     if (busy || !entries[0]?.isIntersecting) return;
     const visible = epicVisibleSummaries();
-    if (effectiveLibGroupBy() !== "none") {
-      busy = true;
-      S.libScrollObserver?.disconnect();
-      S.renderedCardCount = Math.min(visible.length, S.renderedCardCount + MORE_CARD_CHUNK);
-      refreshLibraryResultsInPlace();
-      return;
-    }
-    if (S.renderedCardCount >= visible.length) {
+    const oldCount = S.renderedCardCount;
+    if (oldCount >= visible.length) {
       stop();
       return;
     }
-    const nextSlice = visible.slice(S.renderedCardCount, S.renderedCardCount + MORE_CARD_CHUNK);
+    const nextCount = Math.min(visible.length, oldCount + MORE_CARD_CHUNK);
+    if (effectiveLibGroupBy() !== "none") {
+      busy = true;
+      S.libScrollObserver?.disconnect();
+      S.renderedCardCount = nextCount;
+      const appended = appendGroupedLibraryCards(visible, oldCount, nextCount);
+      if (!appended.ok) {
+        refreshLibraryResultsInPlace();
+        return;
+      }
+      // Only the newly appended cards need covers; re-warming the already
+      // mounted grid would thrash the bounded memory cache on every chunk.
+      warmCoverItems(appended.added);
+      notifyLibraryResultsRendered();
+      if (!appended.hasMore || S.renderedCardCount >= visible.length) {
+        stop();
+        return;
+      }
+      requestAnimationFrame(() => {
+        busy = false;
+        if (sentinel.isConnected) S.libScrollObserver?.observe(sentinel);
+      });
+      return;
+    }
+    const nextSlice = visible.slice(oldCount, nextCount);
     if (nextSlice.length === 0) {
       stop();
       return;
@@ -1307,7 +1473,7 @@ export function setupLibScrollObserver(): void {
     sentinel.insertAdjacentHTML("beforebegin", nextSlice.map(renderItem).join(""));
     // A chunk appended by scrolling painted new covers too; cache them now so
     // going offline later does not turn the older part of the grid blank.
-    warmCoverItems(nextSlice, true);
+    warmCoverItems(nextSlice);
     notifyLibraryResultsRendered();
     if (viewEl.scrollHeight <= before || S.renderedCardCount >= visible.length) {
       stop();

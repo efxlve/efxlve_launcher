@@ -283,6 +283,49 @@ export function buildLibraryGroups(visible: EpicSummary[]): LibGroupSection[] {
   return [];
 }
 
+export interface LibGroupMountPlan {
+  /** Cards mounted per `collapseKey` for this budget. */
+  counts: Map<string, number>;
+  mountedItems: EpicSummary[];
+  mountedCount: number;
+  hasMore: boolean;
+}
+
+/**
+ * Splits a card budget (`maxCards`) across the non-collapsed groups in order.
+ * Shared by the string renderer and the scroll-append path so a chunk lands in
+ * the same shelves without rebuilding the mounted ones.
+ */
+export function planGroupedLibraryMounts(groups: LibGroupSection[], maxCards: number): LibGroupMountPlan {
+  let remaining = Math.max(1, maxCards);
+  let mountedCount = 0;
+  let hasMore = false;
+  const counts = new Map<string, number>();
+  const mountedItems: EpicSummary[] = [];
+
+  for (const group of groups) {
+    if (group.collapsed) {
+      counts.set(group.collapseKey, 0);
+      continue;
+    }
+    if (remaining > 0) {
+      const take = Math.min(group.items.length, remaining);
+      remaining -= take;
+      counts.set(group.collapseKey, take);
+      if (take > 0) {
+        mountedCount += take;
+        mountedItems.push(...group.items.slice(0, take));
+      }
+      if (take < group.items.length) hasMore = true;
+    } else {
+      counts.set(group.collapseKey, 0);
+      hasMore = true;
+    }
+  }
+
+  return { counts, mountedItems, mountedCount, hasMore };
+}
+
 /**
  * Renders collapsible library groups while respecting progressive card chunking
  * (`maxCards`). Every group header is always painted with its full item count so
@@ -294,26 +337,16 @@ export function renderGroupedLibraryItems(
   renderCard: (item: EpicSummary) => string,
   wrapContainer: (innerHtml: string) => string,
 ): { html: string; hasMore: boolean; mountedCount: number; mountedItems: EpicSummary[] } {
-  let remaining = Math.max(1, maxCards);
-  let mountedCount = 0;
-  let hasMore = false;
-  const mountedItems: EpicSummary[] = [];
+  const plan = planGroupedLibraryMounts(groups, maxCards);
 
   const sectionsHtml = groups
     .map((group) => {
       const chevron = group.collapsed ? icon("chevron-right", 14) : icon("chevron-down", 14);
+      const count = plan.counts.get(group.collapseKey) ?? 0;
       let bodyHtml = "";
-      if (!group.collapsed) {
-        if (remaining > 0) {
-          const slice = group.items.slice(0, remaining);
-          remaining -= slice.length;
-          mountedCount += slice.length;
-          mountedItems.push(...slice);
-          if (slice.length < group.items.length) hasMore = true;
-          bodyHtml = `<div class="lib-group-body">${wrapContainer(slice.map(renderCard).join(""))}</div>`;
-        } else {
-          hasMore = true;
-        }
+      if (!group.collapsed && count > 0) {
+        const slice = group.items.slice(0, count);
+        bodyHtml = `<div class="lib-group-body">${wrapContainer(slice.map(renderCard).join(""))}</div>`;
       }
       return `<section class="lib-group${group.collapsed ? " is-collapsed" : ""}" data-lib-group="${esc(group.collapseKey)}">
         <button type="button" class="lib-group-head" data-act="toggle-lib-group" data-group-key="${esc(group.collapseKey)}" aria-expanded="${!group.collapsed}">
@@ -329,8 +362,8 @@ export function renderGroupedLibraryItems(
 
   return {
     html: `<div class="lib-groups" id="lib-groups">${sectionsHtml}</div>`,
-    hasMore,
-    mountedCount,
-    mountedItems,
+    hasMore: plan.hasMore,
+    mountedCount: plan.mountedCount,
+    mountedItems: plan.mountedItems,
   };
 }

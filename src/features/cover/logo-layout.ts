@@ -223,6 +223,8 @@ export function startLogoHeroAdjust(appName: string): void {
   if (!appName || !customLogoOf(appName)) return;
   S.isAdjustingLogo = true;
   repaintGameHero(appName);
+  const hero = document.querySelector<HTMLElement>(".gp-hero.is-adjusting-logo");
+  if (hero) wireLogoAdjustWheel(hero);
 }
 
 export function stopLogoHeroAdjust(appName?: string): void {
@@ -233,6 +235,25 @@ export function stopLogoHeroAdjust(appName?: string): void {
 }
 
 let dragWired = false;
+const logoWheelWired = new WeakSet<HTMLElement>();
+
+/** Mouse wheel over the adjusting hero scales the logo; element-scoped so the
+ *  document never carries a non-passive wheel listener. */
+function wireLogoAdjustWheel(hero: HTMLElement): void {
+  if (logoWheelWired.has(hero)) return;
+  logoWheelWired.add(hero);
+  hero.addEventListener(
+    "wheel",
+    (ev) => {
+      if (!S.isAdjustingLogo || !S.currentModalAppName) return;
+      ev.preventDefault();
+      const layout = getLogoLayout(S.currentModalAppName);
+      const step = ev.deltaY < 0 ? 0.05 : -0.05;
+      setLogoScale(S.currentModalAppName, layout.scale + step);
+    },
+    { passive: false },
+  );
+}
 
 /**
  * Global pointer & wheel handler for interactive logo dragging on `.gp-hero`
@@ -312,18 +333,10 @@ export function initLogoHeroDrag(): void {
   document.addEventListener("pointerup", endDrag);
   document.addEventListener("pointercancel", endDrag);
 
-  // Mouse wheel over `.gp-hero.is-adjusting-logo` scales the logo smoothly.
-  document.addEventListener(
-    "wheel",
-    (ev) => {
-      if (!S.isAdjustingLogo || !S.currentModalAppName) return;
-      const target = ev.target as HTMLElement | null;
-      if (!target?.closest(".gp-hero.is-adjusting-logo")) return;
-      ev.preventDefault();
-      const layout = getLogoLayout(S.currentModalAppName);
-      const step = ev.deltaY < 0 ? 0.05 : -0.05;
-      setLogoScale(S.currentModalAppName, layout.scale + step);
-    },
-    { passive: false },
-  );
+  // Covers a hero whose adjust class was toggled by an in-place repaint.
+  document.addEventListener("pointerover", (ev) => {
+    if (!S.isAdjustingLogo) return;
+    const hero = (ev.target as HTMLElement | null)?.closest<HTMLElement>(".gp-hero.is-adjusting-logo");
+    if (hero) wireLogoAdjustWheel(hero);
+  }, { passive: true, capture: true });
 }

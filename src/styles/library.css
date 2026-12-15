@@ -329,6 +329,17 @@
 .pcard {
   position: relative; cursor: pointer; min-width: 0;
 }
+/* Scrolling moves cards under a stationary pointer; keep them out of hover
+   hit-testing and drop transitions until the scroll settles. */
+#view.lib-card-scrolling .pgrid > .pcard,
+#view.lib-card-scrolling .profile-ach-card,
+#view.lib-card-scrolling .profile-recent-card {
+  pointer-events: none;
+}
+#view.lib-card-scrolling .pgrid > .pcard .pcard-art,
+#view.lib-card-scrolling .pgrid > .pcard .pcard-caption {
+  transition: none;
+}
 /* Containment stays while the grid is idle. Hover drops paint containment only,
    so the lifted cover and its shadow can spill; layout containment stays, which
    is what keeps the card from twitching by a pixel. content-visibility is

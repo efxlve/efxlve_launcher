@@ -39,7 +39,7 @@ import { closeInstallDialog } from "./features/install/install-dialog";
 import { closeAddCustomGameModal } from "./features/custom-games/add-game-dialog";
 import { drawSpeedCanvas, renderDownloads, startSpeedChartTimer } from "./features/downloads/downloads-view";
 import "./features/events/click-router";
-import "./features/events/input-listeners";
+import { wireHorizontalWheelStrips } from "./features/events/input-listeners";
 import { initApp } from "./features/events/ipc-listeners";
 import { refreshGamepadFocus, updateGamepadHud } from "./features/gamepad/gamepad";
 import { updateFullscreenUi } from "./features/gamepad/fullscreen-mode";
@@ -322,6 +322,7 @@ function render(): void {
   if (pageReplaced) {
     viewEl.innerHTML = pageHtml;
     rememberViewHtml(pageHtml);
+    wireHorizontalWheelStrips(viewEl);
   }
   if (S.view === "library") {
     setupLibScrollObserver();

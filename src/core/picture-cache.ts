@@ -23,6 +23,8 @@ interface CachedImage {
 
 /** URL → `data:` URL, for the pictures already on disk. */
 const cachedPictures = new Map<string, string>();
+/** `url` → `width` → `data:` URL, so a fallback lookup never scans the LRU. */
+const cachedByUrl = new Map<string, Map<number, string>>();
 /** Keep the decoded data URLs bounded; a long session must not grow forever. */
 const PICTURE_CACHE_LIMIT = 96;
 /** Strings are UTF-16; a 16 MB payload is roughly 32 MB of JS memory. */
@@ -65,15 +67,13 @@ function remoteImagesAllowed(): boolean {
 export function localImage(url: string | null | undefined, width = 0): string | null {
   if (!url) return null;
   if (!url.startsWith("http")) return url;
-  const exact = cachedPictures.get(pictureKey(url, width));
+  const widths = cachedByUrl.get(url);
+  if (!widths) return null;
+  const exact = widths.get(width);
   if (exact) return exact;
-  const original = cachedPictures.get(pictureKey(url, 0));
+  const original = widths.get(0);
   if (original) return original;
-  for (const [key, value] of cachedPictures) {
-    const sep = key.indexOf("|");
-    if (sep >= 0 && key.slice(sep + 1) === url) return value;
-  }
-  return null;
+  return widths.values().next().value ?? null;
 }
 
 /**
@@ -95,6 +95,12 @@ function rememberPicture(url: string, width: number, dataUrl: string): void {
   if (previous) cachedBytes -= previous.length;
   cachedPictures.set(key, dataUrl);
   cachedBytes += dataUrl.length;
+  let byUrl = cachedByUrl.get(url);
+  if (!byUrl) {
+    byUrl = new Map();
+    cachedByUrl.set(url, byUrl);
+  }
+  byUrl.set(width, dataUrl);
   while (
     cachedPictures.size > PICTURE_CACHE_LIMIT ||
     cachedBytes > PICTURE_CACHE_BYTES_LIMIT
@@ -103,6 +109,16 @@ function rememberPicture(url: string, width: number, dataUrl: string): void {
     if (!oldest) break;
     cachedBytes -= cachedPictures.get(oldest)?.length ?? 0;
     cachedPictures.delete(oldest);
+    const sep = oldest.indexOf("|");
+    if (sep >= 0) {
+      const oldUrl = oldest.slice(sep + 1);
+      const oldWidth = Number(oldest.slice(0, sep));
+      const widths = cachedByUrl.get(oldUrl);
+      if (widths) {
+        widths.delete(oldWidth);
+        if (widths.size === 0) cachedByUrl.delete(oldUrl);
+      }
+    }
   }
 }
 
@@ -116,6 +132,12 @@ export function releaseLogoImages(): void {
     if (!key.startsWith("0|")) continue;
     cachedBytes -= value.length;
     cachedPictures.delete(key);
+    const url = key.slice(2);
+    const widths = cachedByUrl.get(url);
+    if (widths) {
+      widths.delete(0);
+      if (widths.size === 0) cachedByUrl.delete(url);
+    }
   }
 }
 
@@ -206,10 +228,11 @@ function applyPaintedImage(node: HTMLElement, url: string, width: number): void 
  * hero paints its picture twice (an `<img>` over a blurred backdrop), and a
  * backdrop left on the network URL would download again on every open.
  */
-function swapPaintedImages(): void {
+function swapPaintedImages(urls?: ReadonlySet<string>): void {
   document.querySelectorAll<HTMLElement>("[data-img-url]").forEach((node) => {
     const url = node.dataset.imgUrl;
     if (!url || !url.startsWith("http")) return;
+    if (urls && !urls.has(url)) return;
     const width = Number(node.dataset.imgWidth ?? "0") || 0;
     applyPaintedImage(node, url, width);
   });
@@ -292,6 +315,7 @@ export function warmImages(
           const returned = new Map<string, string>();
           for (const entry of entries) returned.set(entry.url, entry.dataUrl || "");
           let painted = false;
+          const paintedUrls = new Set<string>();
           for (const url of chunk) {
             const key = pictureKey(url, width);
             const data = returned.get(url) || "";
@@ -299,6 +323,7 @@ export function warmImages(
               rememberPicture(url, width, data);
               failedAt.delete(key);
               painted = true;
+              paintedUrls.add(url);
             } else {
               // A miss may be a dropped connection: keep it retryable instead
               // of latching the URL for the rest of the session.
@@ -306,8 +331,8 @@ export function warmImages(
             }
             requested.delete(key);
           }
-          // One DOM pass per batch instead of one per picture.
-          if (painted) swapPaintedImages();
+          // One pass per batch, touching only the URLs this batch added.
+          if (painted) swapPaintedImages(paintedUrls);
         })
         .catch(() => {
           for (const url of chunk) {
@@ -349,13 +374,15 @@ export async function primeCachedImages(
       try {
         const entries = await invoke<CachedImage[]>("cached_images", { urls: chunk, maxWidth: width });
         let painted = false;
+        const paintedUrls = new Set<string>();
         for (const entry of entries) {
           if (!entry.dataUrl) continue;
           rememberPicture(entry.url, width, entry.dataUrl);
           painted = true;
+          paintedUrls.add(entry.url);
           landed += 1;
         }
-        if (painted) swapPaintedImages();
+        if (painted) swapPaintedImages(paintedUrls);
       } catch {
         // A cache miss is not an error.
       } finally {
@@ -375,6 +402,7 @@ export const imageCacheSize = () => invoke<number>("image_cache_size");
 export async function clearImageCache(): Promise<number> {
   const bytes = await invoke<number>("clear_image_cache");
   cachedPictures.clear();
+  cachedByUrl.clear();
   requested.clear();
   failedAt.clear();
   cachedBytes = 0;
