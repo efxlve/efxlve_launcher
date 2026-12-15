@@ -634,19 +634,25 @@ pub(crate) async fn install_app(
         return Err("@t:dl.cancelled".to_string());
     }
 
-    // A fresh install needs room for the assembled files and the temporary
-    // chunk staging; fail before a long transfer fills the drive. A partial
-    // folder from an interrupted attempt already holds verified files, so only
-    // the temporary download needs headroom there.
-    if existing.is_none() {
-        let free = library::available_space(&library_root);
-        let required = if game_dir.exists() {
-            plan.download_bytes
-        } else {
-            plan.install_bytes.saturating_add(plan.download_bytes)
-        };
-        if free > 0 && required > free {
-            return Err("@t:dl.diskFull".to_string());
+    // `DepotJob` stages one file at a time and renames it into place, so a
+    // fresh install needs roughly the assembled size, not install + download
+    // (which rejected games fitting on the drive). An update/repair needs room
+    // for growth plus the changed download. A partial folder resumes with its
+    // verified files already present. When the mount is unknown the transfer
+    // proceeds and the filesystem reports a real write failure.
+    let required = match &existing {
+        None if game_dir.exists() => plan.download_bytes,
+        None => plan.install_bytes,
+        Some(info) => plan
+            .install_bytes
+            .saturating_sub(info.size_on_disk)
+            .saturating_add(plan.download_bytes),
+    };
+    if required > 0 {
+        if let Some(free) = library::available_space_checked(&library_root) {
+            if required > free {
+                return Err("@t:dl.diskFull".to_string());
+            }
         }
     }
 

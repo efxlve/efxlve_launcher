@@ -130,20 +130,56 @@ pub struct SteamDirectLibrary {
     pub is_default: bool,
 }
 
-pub(crate) fn available_space(path: &Path) -> u64 {
-    let normalized = path.to_string_lossy().replace('/', "\\").to_lowercase();
+fn mount_matches_path(path: &Path, mount: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let normalize = |value: &Path| {
+            value
+                .to_string_lossy()
+                .replace('/', "\\")
+                .to_ascii_lowercase()
+        };
+        let path = normalize(path);
+        let mount = normalize(mount);
+        let mount = mount.trim_end_matches('\\');
+        if mount.is_empty() {
+            return false;
+        }
+        if path == mount {
+            return true;
+        }
+        // Drive roots are "c:" after trimming, so the boundary is "c:\".
+        let prefix = format!("{mount}\\");
+        path == prefix || path.starts_with(&prefix)
+    }
+    #[cfg(not(windows))]
+    {
+        // Path::starts_with compares complete components and is case-sensitive
+        // on Unix, so /mnt/data never matches mount /mnt/d.
+        path.starts_with(mount)
+    }
+}
+
+/// Free bytes on the filesystem holding `path`, or `None` when no mounted disk
+/// matches (for example an unknown UNC share). A real zero-byte disk is
+/// `Some(0)` and must still fail a space preflight.
+pub(crate) fn available_space_checked(path: &Path) -> Option<u64> {
     let disks = sysinfo::Disks::new_with_refreshed_list();
     let mut best: Option<(usize, u64)> = None;
     for disk in disks.iter() {
-        let mount = disk.mount_point().to_string_lossy().replace('/', "\\").to_lowercase();
-        if normalized.starts_with(&mount) {
-            let length = mount.len();
+        let mount = disk.mount_point();
+        if mount_matches_path(path, mount) {
+            let length = mount.as_os_str().len();
             if best.map(|(current, _)| length > current).unwrap_or(true) {
                 best = Some((length, disk.available_space()));
             }
         }
     }
-    best.map(|(_, bytes)| bytes).unwrap_or(0)
+    best.map(|(_, bytes)| bytes)
+}
+
+pub(crate) fn available_space(path: &Path) -> u64 {
+    available_space_checked(path).unwrap_or(0)
 }
 
 fn library_labels(steam: &Path) -> Vec<(String, String)> {
@@ -1087,6 +1123,44 @@ mod tests {
         assert!(library_jfolders_contains(&main, &library));
         assert!(!vdf_backup_path(&main).exists());
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn mount_match_respects_unix_component_boundary() {
+        assert!(mount_matches_path(
+            Path::new("/mnt/data/SteamLibrary"),
+            Path::new("/mnt/data")
+        ));
+        assert!(!mount_matches_path(
+            Path::new("/mnt/database/SteamLibrary"),
+            Path::new("/mnt/d")
+        ));
+        assert!(!mount_matches_path(
+            Path::new("/mnt/DATA/SteamLibrary"),
+            Path::new("/mnt/data")
+        ));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn mount_match_respects_windows_component_boundary() {
+        assert!(mount_matches_path(
+            Path::new(r"D:\Games\SteamLibrary"),
+            Path::new(r"D:\Games")
+        ));
+        assert!(mount_matches_path(
+            Path::new(r"d:\games\steamlibrary"),
+            Path::new(r"D:\Games")
+        ));
+        assert!(!mount_matches_path(
+            Path::new(r"D:\Games2\SteamLibrary"),
+            Path::new(r"D:\Games")
+        ));
+        assert!(mount_matches_path(
+            Path::new(r"C:\SteamLibrary"),
+            Path::new(r"C:\")
+        ));
     }
 
     fn library_jfolders_contains(file: &Path, path: &Path) -> bool {
