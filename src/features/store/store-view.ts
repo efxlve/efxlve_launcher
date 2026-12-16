@@ -653,6 +653,7 @@ if (isTauri) {
       if (pending) pending.hidden = true;
       if (S.view === "store") scheduleRender();
       else syncStoreViewSize();
+      window.dispatchEvent(new Event("efxlve-pointer-sync"));
     }
   });
 }
@@ -934,6 +935,7 @@ export async function openStoreUrl(url: string, mode: "store" | "profile", store
         if (epoch === storeOpenEpoch) setStoreProgress(false);
       }, 250);
     }
+    window.dispatchEvent(new Event("efxlve-pointer-sync"));
     window.setTimeout(syncStoreViewSize, 50);
     window.setTimeout(syncStoreViewSize, 200);
   } catch (e) {
@@ -1054,6 +1056,7 @@ export async function showEmbeddedStore(url: string, rect: StoreRect): Promise<v
     if (!S.storeLoading) {
       document.getElementById("tv-store-pending")?.setAttribute("hidden", "");
     }
+    window.dispatchEvent(new Event("efxlve-pointer-sync"));
     window.setTimeout(syncStoreViewSize, 50);
     window.setTimeout(syncStoreViewSize, 200);
   } catch (e) {

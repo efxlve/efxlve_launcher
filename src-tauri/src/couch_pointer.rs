@@ -37,13 +37,15 @@ fn eval_child(view: &Webview, script: &str) -> Result<(), String> {
     view.eval(script).map_err(|e| e.to_string())
 }
 
-fn label_for_view(view: &str) -> Option<String> {
+fn label_for_view(view: &str, store_id: Option<&str>) -> Option<String> {
     match view {
         "spotify" => Some("spotify-player".to_string()),
         "ytmusic" => Some("ytmusic-player".to_string()),
         "youtube" => Some("youtube-player".to_string()),
         "discord" => Some("discord-view".to_string()),
-        "store" => crate::store_host::active_store_label(),
+        "store" => store_id
+            .and_then(crate::store_host::label_for_store_id)
+            .or_else(crate::store_host::active_store_label),
         _ => crate::web_apps::web_app_label_for(view),
     }
 }
@@ -63,12 +65,16 @@ pub fn couch_pointer_action(
     action: String,
     dx: Option<f64>,
     dy: Option<f64>,
+    store: Option<String>,
 ) -> Result<(), String> {
-    if !matches!(action.as_str(), "show" | "hide" | "center" | "move" | "click" | "scroll" | "back")
-    {
+    if !matches!(
+        action.as_str(),
+        "show" | "hide" | "center" | "move" | "click" | "scroll" | "back"
+    ) {
         return Err("bad_pointer_action".to_string());
     }
-    let label = label_for_view(&view).ok_or_else(|| "no_pointer_view".to_string())?;
+    let label =
+        label_for_view(&view, store.as_deref()).ok_or_else(|| "no_pointer_view".to_string())?;
     let window = app
         .get_window("main")
         .ok_or_else(|| "no_main_window".to_string())?;
@@ -106,5 +112,23 @@ mod tests {
         assert!(POINTER_SCRIPT.contains("elementFromPoint"));
         assert!(!POINTER_SCRIPT.contains("__TAURI__"));
         assert!(!POINTER_SCRIPT.contains("invoke("));
+    }
+
+    #[test]
+    fn store_pointer_targets_are_sanitized_webview_labels() {
+        assert_eq!(
+            label_for_view("store", Some("Epic")),
+            Some("store-view-epic".to_string())
+        );
+        assert_eq!(
+            label_for_view("store", Some("../steam")),
+            Some("store-view-steam".to_string())
+        );
+        assert_eq!(
+            crate::store_host::label_for_store_id("hello world"),
+            Some("store-view-helloworld".to_string())
+        );
+        assert_eq!(crate::store_host::label_for_store_id(""), None);
+        assert_eq!(crate::store_host::label_for_store_id("../.."), None);
     }
 }

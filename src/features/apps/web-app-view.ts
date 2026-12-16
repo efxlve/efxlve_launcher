@@ -378,6 +378,7 @@ function syncWebApp(): void {
       const currentBounds = childBounds(currentRect);
       const currentKey = `${app}|${currentBounds.x}|${currentBounds.y}|${currentBounds.width}|${currentBounds.height}`;
       if (currentKey !== lastBounds) scheduleSync();
+      window.dispatchEvent(new Event("efxlve-pointer-sync"));
     })
     .catch(() => {
       if (lastBounds === key) lastBounds = "";

@@ -335,6 +335,7 @@ function syncPlayer(): void {
     })
       .then(() => {
         if (!onMediaView() || activeMediaSource() !== "spotify") hideSource("spotify");
+        else window.dispatchEvent(new Event("efxlve-pointer-sync"));
       })
       .catch(() => {
         if (lastAppliedBounds === boundsKey) lastAppliedBounds = "";
@@ -359,6 +360,7 @@ function syncPlayer(): void {
       const curBounds = childBounds(curRect);
       const curKey = `${source}|${curBounds.x}|${curBounds.y}|${curBounds.width}|${curBounds.height}`;
       if (curKey !== lastAppliedBounds) scheduleSync();
+      window.dispatchEvent(new Event("efxlve-pointer-sync"));
     })
     .catch(() => {
       if (lastAppliedBounds === boundsKey) lastAppliedBounds = "";

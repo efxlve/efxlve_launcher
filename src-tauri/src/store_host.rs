@@ -155,6 +155,21 @@ pub(crate) fn active_store_label() -> Option<String> {
         .filter(|label| !label.is_empty())
 }
 
+/// Webview label for one explicitly named storefront. The label is built from
+/// the same sanitized id and length cap as `normalize_store_id`, so a pointer
+/// command can target the old or new storefront before the backend switches
+/// the active label.
+pub(crate) fn label_for_store_id(raw: &str) -> Option<String> {
+    let id: String = raw
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .take(32)
+        .collect();
+    (!id.is_empty()).then(|| format!("store-view-{id}"))
+}
+
 /// Storefront hosted in the embedded store view. `epic` additionally gets the
 /// owned-library decoration; every other storefront is a plain web storefront.
 fn store_id_for_url(url: &str) -> &'static str {

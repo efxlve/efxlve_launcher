@@ -156,7 +156,9 @@ function syncDiscordPage(): void {
     y: bounds.y,
     width: bounds.width,
     height: bounds.height,
-  }).catch((error) => {
+  })
+    .then(() => window.dispatchEvent(new Event("efxlve-pointer-sync")))
+    .catch((error) => {
     viewVisible = false;
     if (showErrorToasted) return;
     showErrorToasted = true;
