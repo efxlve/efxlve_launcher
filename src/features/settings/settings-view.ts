@@ -1001,7 +1001,7 @@ function renderSteamDirectGroup(): string {
   const chip = signedIn
     ? `<span class="chip ok">${esc(auth?.accountName || t("settings.connected"))}</span>`
     : reauth
-      ? `<span class="chip warn">${t("accounts.notConnected")}</span>`
+      ? `<span class="chip warn">${esc(auth?.accountName || t("settings.connected"))}</span>`
       : `<span class="chip">${t("accounts.notConnected")}</span>`;
   const accountAction = `<button class="btn ${signedIn ? "ghost" : "primary"} small" data-view="accounts">${icon("user", 13)} ${t("accounts.manageAccounts")}</button>`;
   const clientNote = status?.clientRunning

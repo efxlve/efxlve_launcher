@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "添加库文件夹",
   "steamDirect.addLibraryTitle": "选择新的 Steam 库文件夹",
   "steamDirect.libraryAdded": "已添加 Steam 库文件夹。",
-  "steamDirect.noOtherLibrary": "没有注册其他 Steam 库文件夹。",
   "steamDirect.moveChoose": "选择要将此游戏移动到的 Steam 库文件夹。Steam 必须关闭。",
   "steamDirect.moveDone": "已将 {name} 移动到 {library}。",
   "steamDirect.moveLeftover": "已移动 {name}，但来源文件夹有锁定内容留在 {path}。移回前请先删除它。",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "卸载前请先关闭游戏。",
   "steamDirect.cleanupPartialConfirm": "移除此暂停的下载并删除其部分文件？",
   "steamDirect.passwordRequired": "此 Steam 分支需要密码；请选择公共分支或使用 Steam 客户端。",
-  "steamDirect.windowsOnly": "Steam 直接下载目前仅在 Windows 上可用。"
+  "steamDirect.windowsOnly": "Steam 直接下载目前仅在 Windows 上可用。",
+  "changelog.release108.added2": "Steam 直接下载为可选实验功能；现在使用账户页面的一次 Steam 登录，旧版保存的会话需要重新登录一次。"
 }

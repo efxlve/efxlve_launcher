@@ -11,7 +11,12 @@ import { appAvailable, appFor, appLabel, availableApps, pinnedApps, type AppDef 
 import { downloadBadgeCounts } from "../../core/download-badge";
 import { epicArt } from "../../core/game-view";
 import { icon } from "../../core/icons";
-import { cachedImage, IMAGE_HERO_WIDTH } from "../../core/picture-cache";
+import {
+  cachedImage,
+  IMAGE_COVER_WIDTH,
+  IMAGE_HERO_WIDTH,
+  warmImages,
+} from "../../core/picture-cache";
 import { recentApps } from "../../core/recent-apps";
 import { S } from "../../core/state";
 import { esc, fmtPlaytime } from "../../core/utils";
@@ -95,6 +100,14 @@ export function renderCouchHome(): string {
   const installed = games.filter((game) => game.installed);
   const recentGames = (installed.length ? installed : games).slice(0, 10);
   const hero = recentGames[0];
+  // Prime hero and shelf art through the shared disk cache so a cold start in
+  // Full Screen Home paints cached covers offline without visiting Library.
+  const heroArt = hero ? epicWideArt(hero) : null;
+  if (heroArt?.startsWith("http")) warmImages([heroArt], IMAGE_HERO_WIDTH);
+  const coverUrls = recentGames
+    .map((game) => game.cover)
+    .filter((url): url is string => Boolean(url?.startsWith("http")));
+  if (coverUrls.length > 0) warmImages(coverUrls, IMAGE_COVER_WIDTH);
 
   const pins = pinnedApps()
     .map((id) => appFor(id))

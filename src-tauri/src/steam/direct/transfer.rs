@@ -358,6 +358,17 @@ impl HostTokenCdnFetcher {
         }
         let auth = {
             let client = self.client.lock().await;
+            // Another chunk task may have refreshed the host token while this
+            // task waited for the client lock; re-check before calling Steam.
+            {
+                let tokens = self.tokens.lock().await;
+                let now = unix_now();
+                if let Some(entry) = tokens.get(host) {
+                    if now < entry.refresh_at {
+                        return entry.token.clone();
+                    }
+                }
+            }
             client
                 .get_cdn_auth_token(AppId(self.app_id), DepotId(self.depot_id), host)
                 .await
@@ -373,7 +384,9 @@ impl HostTokenCdnFetcher {
                     .max(unix_now().saturating_add(30));
                 (auth.token, refresh)
             }
-            Err(_) => (None, unix_now().saturating_add(120)),
+            // Keep a short negative cache so a transient CM hiccup is retried
+            // soon instead of pinning the host without a token for minutes.
+            Err(_) => (None, unix_now().saturating_add(15)),
         };
         self.tokens.lock().await.insert(
             host.to_string(),
@@ -1307,7 +1320,7 @@ pub(crate) async fn install_app(
             &depot_files,
             record.as_ref(),
         );
-        library::save_record(&record);
+        library::save_record(&record)?;
         cleanup.finish();
         Ok(())
     })

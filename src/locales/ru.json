@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Добавить папку библиотеки",
   "steamDirect.addLibraryTitle": "Выберите новую папку библиотеки Steam",
   "steamDirect.libraryAdded": "Папка библиотеки Steam добавлена.",
-  "steamDirect.noOtherLibrary": "Других зарегистрированных папок библиотеки Steam нет.",
   "steamDirect.moveChoose": "Выберите папку библиотеки Steam, куда переместить игру. Steam должен быть закрыт.",
   "steamDirect.moveDone": "{name} перемещена в {library}.",
   "steamDirect.moveLeftover": "{name} перемещена, но заблокированная исходная папка осталась в {path}. Удалите её перед обратным перемещением.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Закройте игру перед удалением.",
   "steamDirect.cleanupPartialConfirm": "Удалить эту приостановленную загрузку и её частичные файлы?",
   "steamDirect.passwordRequired": "Эта ветка Steam требует пароль; выберите публичную ветку или используйте клиент Steam.",
-  "steamDirect.windowsOnly": "Прямые загрузки Steam сейчас доступны только в Windows."
+  "steamDirect.windowsOnly": "Прямые загрузки Steam сейчас доступны только в Windows.",
+  "changelog.release108.added2": "Прямые загрузки Steam необязательны и экспериментальны; теперь они используют единый вход Steam в разделе «Аккаунты», а старым сохранённым сессиям нужен новый вход."
 }

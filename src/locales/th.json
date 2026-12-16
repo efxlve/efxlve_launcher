@@ -5096,8 +5096,8 @@
   "settings.steamDirectDesc": "ทดลอง: ดาวน์โหลด อัปเดต ตรวจสอบ และลบไฟล์เกม Steam โดยไม่ส่งการโอนให้ไคลเอนต์ Steam ต้องปิด Steam ขณะแก้ไข การเปิดเกมและฟีเจอร์ Steamworks ยังใช้ Steam",
   "steamDirect.settingsGroup": "ดาวน์โหลด Steam โดยตรง",
   "steamDirect.sessionTitle": "บัญชี Steam",
-  "steamDirect.sessionDesc": "ใช้บัญชี Steam ที่เข้าสู่ระบบไว้ใน บัญชี การเข้าสู่ระบบครั้งเดียวใช้ได้ทั้งคลังเกมและการดาวน์โหลดโดยตรง",
-  "steamDirect.reauthNotice": "การเข้าสู่ระบบ Steam ที่บันทึกไว้นี้มาจากเวอร์ชันเก่า ออกจากระบบแล้วเข้าสู่ระบบอีกครั้งใน บัญชี เพื่อเปิดใช้การดาวน์โหลดโดยตรง",
+  "steamDirect.sessionDesc": "ใช้บัญชี Steam ที่เข้าสู่ระบบไว้ในบัญชี การเข้าสู่ระบบครั้งเดียวใช้ได้ทั้งคลังเกมและการดาวน์โหลดโดยตรง",
+  "steamDirect.reauthNotice": "การเข้าสู่ระบบ Steam ที่บันทึกไว้นี้มาจากเวอร์ชันเก่า ออกจากระบบแล้วเข้าสู่ระบบอีกครั้งในบัญชี เพื่อเปิดใช้การดาวน์โหลดโดยตรง",
   "steamDirect.closeSteamNote": "Steam กำลังทำงาน ปิดก่อนติดตั้ง อัปเดต ตรวจสอบ ซ่อมแซม หรือถอนการติดตั้ง",
   "steamDirect.steamClientNote": "การเปิดเกมยังส่งต่อให้ Steam เพื่อให้ DRM ของ Steamworks โอเวอร์เลย์ ความสำเร็จ และเซฟคลาวด์ทำงาน ไม่มีการข้าม DRM",
   "steamDirect.downloadsTitle": "Steam โดยตรง",
@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "เพิ่มโฟลเดอร์คลังเกม",
   "steamDirect.addLibraryTitle": "เลือกโฟลเดอร์คลังเกม Steam ใหม่",
   "steamDirect.libraryAdded": "เพิ่มโฟลเดอร์คลังเกม Steam แล้ว",
-  "steamDirect.noOtherLibrary": "ไม่มีโฟลเดอร์คลังเกม Steam อื่นที่ลงทะเบียน",
   "steamDirect.moveChoose": "เลือกโฟลเดอร์คลังเกม Steam ที่จะย้ายเกมนี้ไป ต้องปิด Steam",
   "steamDirect.moveDone": "ย้าย {name} ไปที่ {library} แล้ว",
   "steamDirect.moveLeftover": "ย้าย {name} แล้ว แต่โฟลเดอร์ต้นทางที่ถูกล็อกยังคงอยู่ที่ {path} โปรดลบออกก่อนย้ายกลับ",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "ปิดเกมก่อนถอนการติดตั้ง",
   "steamDirect.cleanupPartialConfirm": "ลบการดาวน์โหลดที่หยุดชั่วคราวนี้และลบไฟล์บางส่วนออกหรือไม่",
   "steamDirect.passwordRequired": "สาขา Steam นี้ต้องใช้รหัสผ่าน โปรดเลือกสาขาสาธารณะหรือใช้ไคลเอนต์ Steam",
-  "steamDirect.windowsOnly": "การดาวน์โหลดโดยตรงของ Steam ใช้ได้เฉพาะบน Windows ในขณะนี้"
+  "steamDirect.windowsOnly": "การดาวน์โหลดโดยตรงของ Steam ใช้ได้เฉพาะบน Windows ในขณะนี้",
+  "changelog.release108.added2": "การดาวน์โหลดโดยตรงของ Steam เป็นตัวเลือกและยังเป็นการทดลอง ตอนนี้ใช้การเข้าสู่ระบบ Steam เดียวในบัญชี และเซสชันที่บันทึกไว้เดิมต้องเข้าสู่ระบบใหม่อีกครั้ง"
 }

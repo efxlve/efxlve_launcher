@@ -18,6 +18,7 @@ import {
 } from "../../steam";
 
 const STEAM_DIRECT_PAUSED_KEY = "efxlve.steamDirectPaused.v1";
+let directUpdatesGeneration = 0;
 
 /** Keeps explicitly paused jobs across app restarts; the partial files stay. */
 export function persistSteamDirectPaused(): void {
@@ -86,6 +87,7 @@ export function restoreSteamDirectPaused(): void {
  * another account resume the old account's game or leave dead rows behind.
  */
 export function resetSteamDirectSessionState(): void {
+  directUpdatesGeneration += 1;
   S.steamDirectPaused = {};
   S.steamDirectPauseRequested.clear();
   S.steamDirectCleanupRequested.clear();
@@ -133,6 +135,7 @@ export async function hydrateSteamDirectStatus(): Promise<void> {
 
 /** Refreshes direct status and update markers after the shared account changes. */
 export async function refreshSteamDirectAfterAccountChange(): Promise<void> {
+  directUpdatesGeneration += 1;
   applySteamDirectUpdates([]);
   await hydrateSteamDirectStatus();
   if (S.steamDirectEnabled && S.steamDirectStatus?.auth.state === "signed_in") {
@@ -173,8 +176,17 @@ export async function refreshSteamDirectUpdates(): Promise<void> {
   if (!S.steamDirectEnabled) return;
   const auth = S.steamDirectStatus?.auth.state;
   if (auth !== "signed_in") return;
+  const generation = ++directUpdatesGeneration;
   try {
     const updates = await steamDirectCheckUpdates();
+    // An account change/disable during the request invalidates this answer.
+    if (
+      generation !== directUpdatesGeneration ||
+      !S.steamDirectEnabled ||
+      S.steamDirectStatus?.auth.state !== "signed_in"
+    ) {
+      return;
+    }
     applySteamDirectUpdates(updates ?? []);
   } catch {
     // An offline or closed session keeps the previous list.

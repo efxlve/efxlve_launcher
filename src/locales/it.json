@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Aggiungi cartella libreria",
   "steamDirect.addLibraryTitle": "Scegli una nuova cartella della libreria Steam",
   "steamDirect.libraryAdded": "Cartella della libreria Steam aggiunta.",
-  "steamDirect.noOtherLibrary": "Nessun'altra cartella della libreria Steam è registrata.",
   "steamDirect.moveChoose": "Scegli la cartella della libreria Steam in cui spostare questo gioco. Steam deve essere chiuso.",
   "steamDirect.moveDone": "{name} spostato in {library}.",
   "steamDirect.moveLeftover": "{name} è stato spostato, ma una cartella di origine bloccata resta in {path}. Rimuovila prima di spostarlo indietro.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Chiudi il gioco prima di disinstallarlo.",
   "steamDirect.cleanupPartialConfirm": "Rimuovere questo download in pausa ed eliminare i file parziali?",
   "steamDirect.passwordRequired": "Questo ramo di Steam richiede una password; scegli il ramo pubblico o usa il client Steam.",
-  "steamDirect.windowsOnly": "I download diretti di Steam sono attualmente disponibili solo su Windows."
+  "steamDirect.windowsOnly": "I download diretti di Steam sono attualmente disponibili solo su Windows.",
+  "changelog.release108.added2": "I download diretti di Steam sono opzionali e sperimentali; ora usano l'unico accesso Steam in Account e le vecchie sessioni salvate richiedono un nuovo accesso."
 }

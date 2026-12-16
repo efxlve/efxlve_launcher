@@ -1018,7 +1018,13 @@ export function renderEpicItems(): string {
     const sentinelHtml = !S.libPagination && grouped.hasMore
       ? `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`
       : "";
-    const ahead = S.libPagination ? [] : sourceList.slice(maxCards, maxCards + prefetchCount);
+    const mounted = new Set(grouped.mountedItems.map((item) => item.appName));
+    const ordered = groups
+      .filter((group) => !group.collapsed)
+      .flatMap((group) => group.items);
+    const ahead = S.libPagination
+      ? []
+      : ordered.filter((item) => !mounted.has(item.appName)).slice(0, prefetchCount);
     warmCoverItems([...grouped.mountedItems, ...ahead]);
     return `${bannerHtml}${activeChipsHtml}${grouped.html}${sentinelHtml}${renderLibraryPager(visible.length)}`;
   }
@@ -1093,14 +1099,18 @@ function scheduleWarmCovers(): void {
  * disk cache is read, so covers seen online still paint later.
  */
 function warmCoverItems(items: EpicSummary[], immediate = false): void {
+  if (S.view !== "library") return;
   const urls = coverUrls(items);
   if (urls.length === 0) return;
   if (immediate) {
     warmImages(urls, IMAGE_COVER_WIDTH);
     return;
   }
-  for (const url of urls) pendingWarmCoverUrls.add(url);
-  scheduleWarmCovers();
+  for (const url of urls) {
+    if (pendingWarmCoverUrls.size >= 128) break;
+    pendingWarmCoverUrls.add(url);
+  }
+  if (pendingWarmCoverUrls.size > 0) scheduleWarmCovers();
 }
 
 /** The summaries the current grid renders, in order (page or chunk). */

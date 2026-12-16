@@ -458,7 +458,7 @@ fn move_game_inner(
     if let Some(mut record) = library::find_record(app_id) {
         record.library_path = destination_root.to_string_lossy().to_string();
         record.install_dir = destination_dir.to_string_lossy().to_string();
-        library::save_record(&record);
+        library::save_record(&record)?;
     }
 
     Ok(SteamDirectMove {

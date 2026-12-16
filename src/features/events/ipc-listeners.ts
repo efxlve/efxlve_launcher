@@ -59,7 +59,8 @@ import { initAppUpdater } from "../updates/update-manager";
 import { CONTROLLER_BRIDGE_KEY, AUTOSTART_INIT_KEY, OVERLAY_ENABLED_KEY, OVERLAY_HINT_SEEN_KEY, OVERLAY_HUD_KEY, OVERLAY_DISABLED_KEY, isTauri } from "../../core/constants";
 import { overlayAntiCheatOverride, overlayEnabled, overlayHotkey, overlayHotkeyLabel } from "../../core/page-visibility";
 import { achGameNotificationsEnabled } from "../../core/ach-game-prefs";
-import { storeAchievementAnswer } from "../../core/achievement-answer";
+import { clearAchievementAnswer, storeAchievementAnswer } from "../../core/achievement-answer";
+import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { syncAchievementIcon } from "../../core/achievements";
 import { appMinimize, appSetAutostart } from "../../core/window";
 import { modalRoot } from "../../core/dom";
@@ -85,7 +86,7 @@ import { onArchiveProgress, onXtoolProgress } from "../archive/archive-actions";
 import type { ArchiveProgress, XtoolProgress } from "../../archive";
 import { syncEpicServerPlaytimes } from "../../core/epic-playtime";
 import { patchLibraryCardDom, refreshGameActionUi } from "../../core/game-view";
-import { loadCachedAchievementSummaries } from "../../core/achievement-cache";
+import { clearAchievementSummaryCacheFor, loadCachedAchievementSummaries } from "../../core/achievement-cache";
 import { recordAchievementUnlocks, attachAchievementScreenshot } from "../../core/achievement-history";
 import { raStatus } from "../../retroachievements";
 import { exophaseStatus } from "../../exophase";
@@ -160,7 +161,7 @@ import { notifyBackgrounded } from "../../core/system-notify";
 import { handleImageConnectivityChange, prefetchRecentPicturesWhenIdle } from "../../core/picture-cache";
 import { ensureGameRatingsLoaded } from "../../core/game-ratings";
 import { syncHltbLengths } from "../library/hltb-lengths";
-import { initHoverPrefetch, prefetchGamePagesWhenIdle, prefetchVisibleAchievements } from "../drawer/game-prefetch";
+import { initHoverPrefetch, prefetchGamePagesWhenIdle, prefetchVisibleAchievements, resetProfileAchievementPrefetch } from "../drawer/game-prefetch";
 import { feedbackRecoveryPending } from "../../feedback";
 import { openFeedback } from "../feedback/feedback-view";
 
@@ -755,6 +756,14 @@ export async function initApp(hooks: {
             ? `${fmtBytes(progress.doneBytes)} / ${fmtBytes(progress.totalBytes)}`
             : t("manage.move");
         }
+        return;
+      }
+      // Plain verify streams hashing progress; it is not a download and must
+      // not create an active download card/cancel row.
+      if (
+        S.steamDirectVerifying.has(progress.appId) &&
+        !S.steamDirectInstalling.has(progress.appId)
+      ) {
         return;
       }
       // Ignore a late progress tick that arrives after done/failed/repair
@@ -1659,7 +1668,20 @@ export async function initApp(hooks: {
   });
 
   listenLater("steam-auth-changed", () => {
-    void hydrateSteamAuth().then(() => refreshSteamDirectAfterAccountChange());
+    const previousId = S.steamAuth?.steamId || "";
+    void hydrateSteamAuth().then(() => {
+      const nextId = S.steamAuth?.steamId || "";
+      if (previousId !== nextId) {
+        // The session changed or was invalidated in the background: drop the
+        // old account's achievement/library answers like a normal switch.
+        clearStoreAchievementMemory("steam::");
+        clearAchievementSummaryCacheFor("steam::");
+        clearAchievementAnswer();
+        resetProfileAchievementPrefetch();
+        void loadSteamLibrary(true);
+      }
+      return refreshSteamDirectAfterAccountChange();
+    });
   });
 
   listenLater("steam-library-changed", () => {

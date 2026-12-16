@@ -622,6 +622,12 @@ export function openCouchMenu(): void {
         <span class="couch-sheet-hint">${esc(t("couch.menuHint"))}</span>
       </footer>` : ""}
     </div>`;
+  // Exactly one item may own data-gp-default even when several menu groups
+  // want focus in their own context.
+  const defaults = layer.querySelectorAll<HTMLElement>("[data-gp-default]");
+  defaults.forEach((item, index) => {
+    if (index > 0) item.removeAttribute("data-gp-default");
+  });
   root.appendChild(layer);
 }
 

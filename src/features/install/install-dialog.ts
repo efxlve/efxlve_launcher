@@ -13,7 +13,7 @@ import { installRoot } from "../../core/dom";
 import { epicArt, epicDlProgress } from "../../core/game-view";
 import { icon } from "../../core/icons";
 import { updateBadge } from "../../core/nav";
-import { IS_WINDOWS } from "../../core/platform";
+import { IS_MACOS, IS_WINDOWS } from "../../core/platform";
 import { rawOf, summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc, fmtBytes } from "../../core/utils";
@@ -356,7 +356,12 @@ async function openSteamInstallDialog(appName: string): Promise<void> {
     setView("downloads");
     return;
   }
-  if (S.steamDirectInstalling.size > 0) {
+  if (
+    S.steamDirectInstalling.size > 0 ||
+    S.steamDirectMoving.size > 0 ||
+    S.steamDirectVerifying.size > 0 ||
+    S.steamDirectBusy
+  ) {
     toast(t("steamDirect.busy"), "");
     return;
   }
@@ -386,15 +391,19 @@ async function openSteamInstallDialog(appName: string): Promise<void> {
     S.installDialogFolder = plan.installDir || S.installDialogFolder;
     S.installDialogDownloadSize = plan.downloadBytes || plan.installBytes;
     S.installDialogDiskSize = plan.installBytes;
-    const existing = plan.installed ? plan.libraryPath.toLowerCase() : "";
+    const pathKey = (value: string): string => {
+      const normalized = value.replace(/\\/g, "/").replace(/\/+$/, "");
+      return IS_WINDOWS || IS_MACOS ? normalized.toLowerCase() : normalized;
+    };
+    const existing = plan.installed ? pathKey(plan.libraryPath) : "";
     const chosen =
-      libraries.find((lib) => lib.path.toLowerCase() === existing) ||
+      libraries.find((lib) => pathKey(lib.path) === existing) ||
       libraries.find((lib) => lib.isDefault) ||
       libraries[0];
     // An existing install stays in its Steam library; do not offer a choice
     // that the backend would ignore for the update.
     S.steamDirectLibraries = plan.installed
-      ? libraries.filter((lib) => lib.path.toLowerCase() === existing)
+      ? libraries.filter((lib) => pathKey(lib.path) === existing)
       : libraries;
     S.steamDirectLibrary = chosen?.path || plan.libraryPath || "";
     S.installDialogLoading = false;
@@ -905,7 +914,7 @@ export function renderInstallDialog(): void {
           ${footerAlt ? `<div class="install-footer-alt">${footerAlt}</div>` : ""}
           <div class="install-footer-main">
             <button type="button" class="btn primary" data-act="install-confirm" data-id="${esc(appName)}" data-gp-default ${loading ? "disabled" : ""}>
-              ${icon("download", 14)} ${isEa && S.installDialogEaUpdate ? t("common.update") : t("common.install")}
+              ${icon("download", 14)} ${(isEa && S.installDialogEaUpdate) || (appName.startsWith("steam::") && S.steamDirectPlan?.installed) ? t("common.update") : t("common.install")}
             </button>
           </div>
         </div>`}
@@ -974,11 +983,9 @@ export async function confirmInstall(): Promise<void> {
     updateBadge("progress");
     setView("downloads");
     try {
+      // Keep any paused entry until the job actually succeeds: a failed run
+      // emits steam-direct-failed, where Resume must still be available.
       await steamDirectInstall(appId, library, language);
-      // Only drop a paused entry once the backend accepted the job; a rejected
-      // start (Steam open, not signed in, busy) must keep Resume available.
-      delete S.steamDirectPaused[appId];
-      persistSteamDirectPaused();
     } catch (e) {
       S.steamDirectInstalling.delete(appId);
       delete S.steamDirectProgress[appId];

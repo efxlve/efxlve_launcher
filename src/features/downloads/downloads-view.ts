@@ -32,17 +32,25 @@ import { ubiClientDownloads, type UbiDirectProgress } from "../../companion";
 import { companionStoreId } from "../library/companion-library";
 import { scheduleRender } from "../../core/render";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
+import { persistSteamDirectPaused } from "../steam-direct/steam-direct-actions";
 
 const ubiClientKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+const percentFormatters = new Map<string, Intl.NumberFormat>();
 
 /** Locale-correct percent label (tr `%50`, en `50%`). */
 function fmtPercent(value: number): string {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   try {
-    return new Intl.NumberFormat(currentLanguage(), {
-      style: "percent",
-      maximumFractionDigits: 0,
-    }).format(clamped / 100);
+    const language = currentLanguage();
+    let formatter = percentFormatters.get(language);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(language, {
+        style: "percent",
+        maximumFractionDigits: 0,
+      });
+      percentFormatters.set(language, formatter);
+    }
+    return formatter.format(clamped / 100);
   } catch {
     return `${Math.round(clamped)}%`;
   }
@@ -369,7 +377,7 @@ export function startSpeedChartTimer(): void {
           genericRateSample = null;
         }
         const now = performance.now();
-        if (job.speedBytes <= 0) {
+        if (job.speedBytes <= 0 && job.deriveSpeed !== false) {
           if (
             genericRateSample &&
             genericRateSample.key === job.key &&
@@ -571,6 +579,8 @@ interface GenericHeroJob {
   actions: string;
   barAttr: string;
   metaAttr: string;
+  /** False while hashing/verifying so done-byte deltas are not shown as speed. */
+  deriveSpeed?: boolean;
 }
 
 function heroSummary(key: string, fallback = ""): { title: string; art: string | null } {
@@ -631,6 +641,7 @@ export function genericActiveJob(): GenericHeroJob | null {
       actions: `${pause}<button class="icon-btn" data-act="manage-game" data-id="${esc(appName)}" title="${t("common.manage")}">${icon("settings", 16)}</button><button class="icon-btn danger" data-act="steam-direct-cancel" data-id="${esc(direct.appId)}" title="${t("common.cancel")}">${icon("x", 16)}</button>`,
       barAttr: `data-steam-direct-page-bar="${esc(direct.appId)}"`,
       metaAttr: `data-steam-direct-meta="${esc(direct.appId)}"`,
+      deriveSpeed: direct.phase === "downloading",
     };
   }
 
@@ -1290,22 +1301,28 @@ export function renderDownloads(): string {
     })
     .join("");
 
+  // Drop paused fresh-install entries once another path installed the game;
+  // hiding them alone would resurrect the dead row if the game is later removed.
+  let pausedPruned = false;
+  for (const entry of Object.values(S.steamDirectPaused)) {
+    if (S.steamDirectInstalling.has(entry.appId)) continue;
+    const game = S.steamGames.find((row) => row.appId === entry.appId);
+    if (
+      game &&
+      !game.downloading &&
+      (game.stateFlags & 4) !== 0 &&
+      entry.plan &&
+      !entry.plan.installed
+    ) {
+      delete S.steamDirectPaused[entry.appId];
+      pausedPruned = true;
+    }
+  }
+  if (pausedPruned) persistSteamDirectPaused();
   const steamDirectPaused = Object.values(S.steamDirectPaused)
     .filter((entry) => {
       if (!S.steamDirectEnabled) return false;
       if (S.steamDirectInstalling.has(entry.appId)) return false;
-      // A paused fresh install whose game is now installed by Steam/another
-      // path is finished; do not keep a dead Resume row.
-      const game = S.steamGames.find((row) => row.appId === entry.appId);
-      if (
-        game &&
-        !game.downloading &&
-        (game.stateFlags & 4) !== 0 &&
-        entry.plan &&
-        !entry.plan.installed
-      ) {
-        return false;
-      }
       return true;
     })
     .sort((left, right) => left.appId.localeCompare(right.appId));

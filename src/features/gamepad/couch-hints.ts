@@ -39,7 +39,7 @@ export function couchHintIds(ctx: CouchHintContext): CouchHintId[] {
   }
   if (ctx.embedded) {
     if (ctx.cloud) return ["guide"];
-    return ["select", "pointer", "scroll", "back", "menu"];
+    return ["select", "pointer", "scroll", "back", "search", "menu"];
   }
   if (ctx.view === "home") {
     return ["select", "search", "pages", "menu"];

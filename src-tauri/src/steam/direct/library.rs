@@ -86,8 +86,12 @@ pub(crate) fn data_dir() -> PathBuf {
             PathBuf::from(".").join(".config").join("efxlve").join("steam_direct")
         });
     if !current.exists() {
-        if let Some(legacy) = legacy.as_ref().filter(|path| path.is_dir()) {
-            copy_dir_missing(legacy, &current);
+        static MIGRATION_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = MIGRATION_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        if !current.exists() {
+            if let Some(legacy) = legacy.as_ref().filter(|path| path.is_dir()) {
+                copy_dir_missing(legacy, &current);
+            }
         }
     }
     current
@@ -213,76 +217,81 @@ pub(crate) fn find_record(app_id: &str) -> Option<SteamDirectRecord> {
         .find(|record| record.app_id == app_id)
 }
 
-fn save_records_unlocked(records: &[SteamDirectRecord]) {
+fn save_failed() -> String {
+    "@t:steam.err.secureStore".to_string()
+}
+
+fn save_records_unlocked(records: &[SteamDirectRecord]) -> Result<(), String> {
     let mut sealed = records.to_vec();
     for record in &mut sealed {
         for value in record.depot_keys.values_mut() {
             let Some(encoded) = encode_secret(value) else {
                 // Never overwrite a record with plaintext depot keys if the OS
                 // seal is unavailable; keep the previous record intact.
-                return;
+                return Err(save_failed());
             };
             *value = encoded;
         }
     }
-    let Ok(text) = serde_json::to_string_pretty(&sealed) else {
-        return;
-    };
+    let text = serde_json::to_string_pretty(&sealed).map_err(|_| save_failed())?;
     let path = record_path();
     if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+        std::fs::create_dir_all(parent).map_err(|_| save_failed())?;
     }
     if let Ok(existing) = std::fs::read_to_string(&path) {
         if serde_json::from_str::<Vec<SteamDirectRecord>>(&existing).is_ok() {
-            let _ = crate::steam_auth::vault::write_private(
+            crate::steam_auth::vault::write_private(
                 &sibling_path(&path, "bak"),
                 existing.as_bytes(),
-            );
+            )
+            .map_err(|_| save_failed())?;
         } else {
             // Keep a corrupt file for recovery instead of silently discarding it.
-            let _ = crate::steam_auth::vault::write_private(
+            crate::steam_auth::vault::write_private(
                 &sibling_path(&path, "corrupt"),
                 existing.as_bytes(),
-            );
+            )
+            .map_err(|_| save_failed())?;
         }
     }
     let tmp = sibling_path(&path, "tmp");
-    if crate::steam_auth::vault::write_private(&tmp, text.as_bytes()).is_err() {
-        return;
-    }
+    crate::steam_auth::vault::write_private(&tmp, text.as_bytes())
+        .map_err(|_| save_failed())?;
     if std::fs::read_to_string(&tmp).ok().as_deref() != Some(text.as_str()) {
         let _ = std::fs::remove_file(&tmp);
-        return;
+        return Err(save_failed());
     }
     if std::fs::rename(&tmp, &path).is_err() {
         if std::fs::copy(&tmp, &path).is_err() {
             let _ = std::fs::remove_file(&tmp);
-            return;
+            return Err(save_failed());
         }
         let _ = std::fs::remove_file(&tmp);
     }
     // Keep the backup at the latest valid state so a later corruption never
     // rolls back to an older save.
-    let _ = crate::steam_auth::vault::write_private(
+    crate::steam_auth::vault::write_private(
         &sibling_path(&path, "bak"),
         text.as_bytes(),
-    );
+    )
+    .map_err(|_| save_failed())?;
+    Ok(())
 }
 
-pub(crate) fn save_record(record: &SteamDirectRecord) {
+pub(crate) fn save_record(record: &SteamDirectRecord) -> Result<(), String> {
     let _guard = records_guard();
     let mut records = load_records_unlocked();
     records.retain(|existing| existing.app_id != record.app_id);
     records.push(record.clone());
     records.sort_by(|a, b| a.app_id.cmp(&b.app_id));
-    save_records_unlocked(&records);
+    save_records_unlocked(&records)
 }
 
-pub(crate) fn remove_record(app_id: &str) {
+pub(crate) fn remove_record(app_id: &str) -> Result<(), String> {
     let _guard = records_guard();
     let mut records = load_records_unlocked();
     records.retain(|record| record.app_id != app_id);
-    save_records_unlocked(&records);
+    save_records_unlocked(&records)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -653,6 +662,7 @@ fn parse_acf(text: &str, path: PathBuf, steamapps: PathBuf) -> Option<AcfInfo> {
     let beta_key = user_config
         .and_then(|node| node.get("betakey").or_else(|| node.get("beta")))
         .or_else(|| state.get("BetaKey"))
+        .or_else(|| mounted_config.and_then(|node| node.get("betakey")))
         .and_then(Vdf::as_str)
         .unwrap_or("")
         .trim()
@@ -671,8 +681,11 @@ fn parse_acf(text: &str, path: PathBuf, steamapps: PathBuf) -> Option<AcfInfo> {
         .unwrap_or_else(|| "0".to_string());
     let compat_tool = state
         .get("CompatTool")
+        .or_else(|| state.get("compatTool"))
         .or_else(|| user_config.and_then(|node| node.get("CompatTool")))
+        .or_else(|| user_config.and_then(|node| node.get("compatTool")))
         .or_else(|| mounted_config.and_then(|node| node.get("CompatTool")))
+        .or_else(|| mounted_config.and_then(|node| node.get("compatTool")))
         .and_then(Vdf::as_str)
         .unwrap_or("")
         .trim()
@@ -861,12 +874,13 @@ fn acf_text(
             escape_vdf(beta_key)
         ));
     }
+    let mounted_beta_key = beta_key;
     if let Some(compat_tool) = existing
         .map(|info| info.compat_tool.as_str())
         .filter(|value| !value.is_empty())
     {
         text.push_str(&format!(
-            "\t\t\"compatTool\"\t\t\"{}\"\n",
+            "\t\t\"CompatTool\"\t\t\"{}\"\n",
             escape_vdf(compat_tool)
         ));
     }
@@ -875,6 +889,12 @@ fn acf_text(
         "\t\t\"language\"\t\t\"{}\"\n",
         escape_vdf(&plan.language)
     ));
+    if !mounted_beta_key.trim().is_empty() {
+        text.push_str(&format!(
+            "\t\t\"betakey\"\t\t\"{}\"\n",
+            escape_vdf(mounted_beta_key)
+        ));
+    }
     text.push_str("\t}\n}\n");
     text
 }
@@ -1037,6 +1057,53 @@ fn vdf_backup_path(path: &Path) -> PathBuf {
     path.with_file_name(format!("{name}.efxlve-backup"))
 }
 
+/// Last structural `}` of a VDF document, skipping quoted strings and line
+/// comments so a trailing `// }` comment is not treated as a block close.
+fn last_root_brace(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut index = 0usize;
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut line_comment = false;
+    let mut last = None;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if line_comment {
+            if byte == b'\n' {
+                line_comment = false;
+            }
+            index += 1;
+            continue;
+        }
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                in_string = false;
+            }
+            index += 1;
+            continue;
+        }
+        if byte == b'/' && bytes.get(index + 1) == Some(&b'/') {
+            line_comment = true;
+            index += 2;
+            continue;
+        }
+        if byte == b'"' {
+            in_string = true;
+            index += 1;
+            continue;
+        }
+        if byte == b'}' {
+            last = Some(index);
+        }
+        index += 1;
+    }
+    last
+}
+
 /// Inserts a library folder into an existing `libraryfolders.vdf` text while
 /// keeping every existing entry and comment byte-for-byte.
 pub(crate) fn insert_library_vdf(text: &str, path: &Path) -> Result<String, String> {
@@ -1064,8 +1131,7 @@ pub(crate) fn insert_library_vdf(text: &str, path: &Path) -> Result<String, Stri
     let block = format!(
         "\t\"{next_index}\"{newline}\t{{{newline}\t\t\"path\"\t\t\"{escaped}\"{newline}\t\t\"label\"\t\t\"\"{newline}\t\t\"apps\"{newline}\t\t{{{newline}\t\t}}{newline}\t}}{newline}"
     );
-    let close = text
-        .rfind('}')
+    let close = last_root_brace(text)
         .ok_or_else(|| "@t:steamDirect.badLibrary".to_string())?;
     let mut out = text[..close].to_string();
     if !out.ends_with('\n') {
@@ -1224,6 +1290,15 @@ pub(crate) fn register_library(steam: &Path, raw_path: &str) -> Result<PathBuf, 
     std::fs::create_dir_all(path.join("steamapps").join("common"))
         .map_err(steam_error_io)?;
     let main_existed = main.is_file();
+    // Seed a missing steamapps VDF from config when only the legacy config
+    // copy exists, otherwise the other libraries in it would be dropped.
+    if !main_existed && config.is_file() {
+        let seed = std::fs::read_to_string(&config).map_err(steam_error_io)?;
+        if let Some(parent) = main.parent() {
+            std::fs::create_dir_all(parent).map_err(steam_error_io)?;
+        }
+        std::fs::write(&main, seed).map_err(steam_error_io)?;
+    }
     let main_changed = update_library_vdf(&main, &path, Some(steam))?;
     if config.is_file() {
         if let Err(error) = update_library_vdf(&config, &path, None) {
@@ -1252,14 +1327,19 @@ pub(crate) fn safe_to_delete(common: &Path, target: &Path) -> bool {
         // common exists in every real library; if it does not, refuse.
         return false;
     };
-    if target.exists() {
-        let Ok(target_canon) = target.canonicalize() else {
-            return false;
-        };
-        target_canon.starts_with(&common_canon) && target_canon != common_canon
-    } else {
-        // Nothing to delete; the caller still removes the ACF.
-        true
+    match std::fs::symlink_metadata(target) {
+        Ok(meta) if meta.file_type().is_symlink() => false,
+        Ok(_) => {
+            let Ok(target_canon) = target.canonicalize() else {
+                return false;
+            };
+            target_canon.starts_with(&common_canon) && target_canon != common_canon
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            // Nothing to delete; the caller still removes the ACF.
+            true
+        }
+        Err(_) => false,
     }
 }
 
@@ -1370,6 +1450,7 @@ mod tests {
         assert_eq!(info.allow_other_downloads, "2");
         assert_eq!(info.compat_tool, "proton_experimental");
         assert_eq!(info.language, "turkish");
+        assert_eq!(text.matches("\"betakey\"").count(), 2);
     }
 
     #[test]
@@ -1410,9 +1491,9 @@ mod tests {
             depot_keys: BTreeMap::from([("481".into(), "00".into())]),
             installed_at: 1,
         };
-        save_record(&record);
+        save_record(&record).unwrap();
         assert_eq!(find_record("480").unwrap().depots.len(), 1);
-        remove_record("480");
+        remove_record("480").unwrap();
         assert!(find_record("480").is_none());
         match previous {
             Some(value) => std::env::set_var("EFXLVE_STEAM_DIRECT_RECORD", value),
@@ -1448,11 +1529,11 @@ mod tests {
         let _ = std::fs::remove_file(sibling_path(&temp, "bak"));
         let _ = std::fs::remove_file(sibling_path(&temp, "corrupt"));
 
-        save_record(&sample_record("480"));
-        save_record(&sample_record("481"));
+        save_record(&sample_record("480")).unwrap();
+        save_record(&sample_record("481")).unwrap();
         std::fs::write(&temp, "{ broken").unwrap();
         assert_eq!(load_records().len(), 2);
-        save_record(&sample_record("482"));
+        save_record(&sample_record("482")).unwrap();
         let saved = load_records();
         assert_eq!(saved.len(), 3);
         assert_eq!(std::fs::read_to_string(sibling_path(&temp, "corrupt")).unwrap(), "{ broken");
@@ -1482,7 +1563,7 @@ mod tests {
         let hex = "ab".repeat(32);
         let mut record = sample_record("480");
         record.depot_keys.insert("481".into(), hex.clone());
-        save_record(&record);
+        save_record(&record).unwrap();
         let on_disk = std::fs::read_to_string(&temp).unwrap();
         assert!(!on_disk.contains(&hex));
         assert!(on_disk.contains("dpapi:"));
@@ -1492,7 +1573,7 @@ mod tests {
         let legacy = serde_json::to_string(&vec![record]).unwrap();
         std::fs::write(&temp, legacy).unwrap();
         assert_eq!(find_record("480").unwrap().depot_keys["481"], hex);
-        save_record(&sample_record("481"));
+        save_record(&sample_record("481")).unwrap();
         let sealed = std::fs::read_to_string(&temp).unwrap();
         assert!(!sealed.contains(&hex));
 
@@ -1521,7 +1602,7 @@ mod tests {
         let handles: Vec<_> = (0..8)
             .map(|index| {
                 std::thread::spawn(move || {
-                    save_record(&sample_record(&(500 + index).to_string()));
+                    save_record(&sample_record(&(500 + index).to_string())).unwrap();
                 })
             })
             .collect();
@@ -1587,6 +1668,15 @@ mod tests {
             assert!(validate_manifest_file(&game, "escape/file.bin", None).is_err());
         }
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn library_vdf_insert_ignores_a_brace_in_a_trailing_comment() {
+        let original = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Steam\"\n\t\t\"label\"\t\t\"\"\n\t\t\"apps\"\n\t\t{\n\t\t}\n\t}\n}\n// }\n";
+        let new_path = Path::new(r"D:\SteamLibrary");
+        let updated = insert_library_vdf(original, new_path).unwrap();
+        assert_eq!(parse_vdf(&updated).get("libraryfolders").unwrap().entries().len(), 2);
+        assert!(updated.ends_with("// }\n"));
     }
 
     #[test]

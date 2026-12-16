@@ -215,10 +215,22 @@
         remainingX -= node.scrollLeft - beforeX;
       }
       if (Math.abs(remainingX) <= 0.5 && Math.abs(remainingY) <= 0.5) return;
-      node = node.parentElement;
+      if (node.parentElement) {
+        node = node.parentElement;
+      } else if (node.getRootNode && node.getRootNode().host) {
+        node = node.getRootNode().host;
+      } else {
+        break;
+      }
     }
     // Once the inner box reaches its end, scroll the page with what is left.
-    window.scrollBy(remainingX, remainingY);
+    var pageWindow =
+      (el && el.ownerDocument && el.ownerDocument.defaultView) || window;
+    try {
+      pageWindow.scrollBy(remainingX, remainingY);
+    } catch (_) {
+      window.scrollBy(remainingX, remainingY);
+    }
   }
 
   window.__efxlveCouchPointer = function (action, a, b) {

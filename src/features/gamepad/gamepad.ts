@@ -368,7 +368,9 @@ function quickFavoriteAction(): void {
     const app = appFor(appId);
     paintPinnedApps();
     render();
-    if (app) toast(t(result === "pinned" ? "apps.pin" : "apps.unpin", { name: appLabel(app) }), "ok");
+    if (app) {
+      toast(`${t(result === "pinned" ? "apps.pin" : "apps.unpin")}: ${appLabel(app)}`, "ok");
+    }
     return;
   }
   if (S.view !== "library" || !currentFocusedEl) return;
@@ -761,7 +763,12 @@ function gamepadLoop(): void {
   // The classic shell keeps the ring where it is while the right stick scrolls
   // a long settings page or an open dialog; the pad has no wheel.
   const ry = gp.axes[3] ?? 0;
-  if (S.isFullscreen && !pointerView && !dirResult.activeDir && Math.abs(ry) > 0.3) {
+  if (
+    S.isFullscreen &&
+    (!pointerView || Boolean(topOverlay())) &&
+    !dirResult.activeDir &&
+    Math.abs(ry) > 0.3
+  ) {
     scrollFocusedPane(Math.round(ry * 22));
   }
 

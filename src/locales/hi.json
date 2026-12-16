@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "लाइब्रेरी फ़ोल्डर जोड़ें",
   "steamDirect.addLibraryTitle": "नया Steam लाइब्रेरी फ़ोल्डर चुनें",
   "steamDirect.libraryAdded": "Steam लाइब्रेरी फ़ोल्डर जोड़ा गया।",
-  "steamDirect.noOtherLibrary": "कोई अन्य पंजीकृत Steam लाइब्रेरी फ़ोल्डर नहीं है।",
   "steamDirect.moveChoose": "इस गेम को किस Steam लाइब्रेरी फ़ोल्डर में ले जाना है उसे चुनें। Steam बंद होना चाहिए।",
   "steamDirect.moveDone": "{name} को {library} में ले जाया गया।",
   "steamDirect.moveLeftover": "{name} स्थानांतरित हो गया, लेकिन {path} पर एक लॉक किया हुआ स्रोत फ़ोल्डर बचा है। वापस ले जाने से पहले उसे हटाएँ।",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "अनइंस्टॉल करने से पहले गेम बंद करें।",
   "steamDirect.cleanupPartialConfirm": "क्या इस रुके हुए डाउनलोड को हटाकर इसकी आंशिक फ़ाइलें हटा दें?",
   "steamDirect.passwordRequired": "इस Steam ब्रांच के लिए पासवर्ड आवश्यक है; सार्वजनिक ब्रांच चुनें या Steam क्लाइंट का उपयोग करें।",
-  "steamDirect.windowsOnly": "Steam सीधे डाउनलोड अभी केवल Windows पर उपलब्ध हैं।"
+  "steamDirect.windowsOnly": "Steam सीधे डाउनलोड अभी केवल Windows पर उपलब्ध हैं।",
+  "changelog.release108.added2": "Steam सीधे डाउनलोड वैकल्पिक और प्रयोगात्मक हैं; ये अब अकाउंट्स में एक ही Steam साइन-इन का उपयोग करते हैं, और पुराने सहेजे गए सत्रों को एक बार फिर साइन-इन करना होगा।"
 }

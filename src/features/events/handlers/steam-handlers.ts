@@ -451,7 +451,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
             if (actions && !actions.querySelector("[data-act='steam-direct-update']")) {
               actions.insertAdjacentHTML(
                 "beforeend",
-                `<button class="btn primary small" data-act="steam-direct-update" data-id="${id}">${i18nT("manage.ubiUpdateApply")}</button>`,
+                `<button class="btn primary small" data-act="steam-direct-update" data-id="${esc(id)}">${i18nT("manage.ubiUpdateApply")}</button>`,
               );
             }
           } else {
@@ -599,6 +599,10 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
 
     case "steam-direct-uninstall": {
       if (!id) return true;
+      if (steamDirectBusyNow()) {
+        toast(i18nT("steamDirect.busy"), "");
+        return true;
+      }
       const appName = target.dataset.app || `steam::${id}`;
       const title = summaryOf(appName)?.title || id;
       void askConfirm({
@@ -611,9 +615,13 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         if (!ok) return;
         const button = target instanceof HTMLButtonElement ? target : null;
         if (button) button.disabled = true;
+        S.steamDirectMoving.add(id);
         void steamDirectUninstall(id, true)
           .then(() => {
             S.steamDirectNeedsRepair.delete(id);
+            delete S.steamDirectPaused[id];
+            S.steamDirectPauseRequested.delete(id);
+            persistSteamDirectPaused();
             clearSteamDirectUpdate(id);
             toast(i18nT("dl.uninstalled", { a1: title }), "ok");
             closeManagePopup();
@@ -622,6 +630,9 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           .catch((e: unknown) => {
             if (button?.isConnected) button.disabled = false;
             toast(localizeMessage(String(e)), "err");
+          })
+          .finally(() => {
+            S.steamDirectMoving.delete(id);
           });
       });
       return true;

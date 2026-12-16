@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Adicionar pasta de biblioteca",
   "steamDirect.addLibraryTitle": "Escolha uma nova pasta de biblioteca do Steam",
   "steamDirect.libraryAdded": "Pasta de biblioteca do Steam adicionada.",
-  "steamDirect.noOtherLibrary": "Nenhuma outra pasta de biblioteca do Steam está registrada.",
   "steamDirect.moveChoose": "Escolha a pasta de biblioteca do Steam para onde mover este jogo. O Steam deve estar fechado.",
   "steamDirect.moveDone": "{name} movido para {library}.",
   "steamDirect.moveLeftover": "{name} foi movido, mas uma pasta de origem bloqueada permanece em {path}. Remova-a antes de mover de volta.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Feche o jogo antes de desinstalá-lo.",
   "steamDirect.cleanupPartialConfirm": "Remover este download pausado e excluir os arquivos parciais?",
   "steamDirect.passwordRequired": "Este branch da Steam exige uma senha; escolha o branch público ou use o cliente Steam.",
-  "steamDirect.windowsOnly": "Os downloads diretos da Steam estão disponíveis atualmente apenas no Windows."
+  "steamDirect.windowsOnly": "Os downloads diretos da Steam estão disponíveis atualmente apenas no Windows.",
+  "changelog.release108.added2": "Os downloads diretos da Steam são opcionais e experimentais; agora usam o único login Steam em Contas e sessões salvas antigas pedem um novo login."
 }

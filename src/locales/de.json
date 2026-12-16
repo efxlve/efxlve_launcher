@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Bibliotheksordner hinzufügen",
   "steamDirect.addLibraryTitle": "Neuen Steam-Bibliotheksordner wählen",
   "steamDirect.libraryAdded": "Steam-Bibliotheksordner hinzugefügt.",
-  "steamDirect.noOtherLibrary": "Kein weiterer Steam-Bibliotheksordner ist registriert.",
   "steamDirect.moveChoose": "Wählen Sie den Steam-Bibliotheksordner, in den das Spiel verschoben wird. Steam muss geschlossen sein.",
   "steamDirect.moveDone": "{name} nach {library} verschoben.",
   "steamDirect.moveLeftover": "{name} wurde verschoben, aber ein gesperrter Quellordner bleibt unter {path}. Entferne ihn vor einem Rückverschieben.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Schließe das Spiel, bevor du es deinstallierst.",
   "steamDirect.cleanupPartialConfirm": "Diesen pausierten Download entfernen und die unvollständigen Dateien löschen?",
   "steamDirect.passwordRequired": "Dieser Steam-Zweig erfordert ein Passwort; wähle den öffentlichen Zweig oder nutze den Steam-Client.",
-  "steamDirect.windowsOnly": "Steam-Direktdownloads sind derzeit nur unter Windows verfügbar."
+  "steamDirect.windowsOnly": "Steam-Direktdownloads sind derzeit nur unter Windows verfügbar.",
+  "changelog.release108.added2": "Steam-Direktdownloads sind optional und experimentell; sie nutzen jetzt die einzige Steam-Anmeldung unter Konten, und ältere gespeicherte Sitzungen brauchen eine neue Anmeldung."
 }

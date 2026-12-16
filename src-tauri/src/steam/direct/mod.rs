@@ -603,6 +603,10 @@ pub async fn steam_direct_verify(
     let (guard, cancel) = register_job(id)?;
     let result = verify::verify_app(Some(&app), id, repair, Some(cancel)).await;
     drop(guard);
+    match &result {
+        Ok(_) => clear_last_error(),
+        Err(error) => set_last_error(error),
+    }
     result
 }
 

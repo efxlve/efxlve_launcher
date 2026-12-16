@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Kütüphane klasörü ekle",
   "steamDirect.addLibraryTitle": "Yeni Steam kütüphane klasörü seçin",
   "steamDirect.libraryAdded": "Steam kütüphane klasörü eklendi.",
-  "steamDirect.noOtherLibrary": "Kayıtlı başka Steam kütüphane klasörü yok.",
   "steamDirect.moveChoose": "Bu oyunu taşımak istediğiniz Steam kütüphane klasörünü seçin. Steam kapalı olmalı.",
   "steamDirect.moveDone": "{name} oyunu {library} klasörüne taşındı.",
   "steamDirect.moveLeftover": "{name} taşındı, ancak kaynak klasörde kilitli bir kısım {path} konumunda kaldı. Geri taşımadan önce onu kaldırın.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Kaldırmadan önce oyunu kapatın.",
   "steamDirect.cleanupPartialConfirm": "Bu duraklatılmış indirmeyi listeden kaldırıp kısmi dosyalarını silmek istiyor musunuz?",
   "steamDirect.passwordRequired": "Bu Steam dalı parola gerektiriyor; genel dalı seçin veya Steam istemcisini kullanın.",
-  "steamDirect.windowsOnly": "Steam doğrudan indirmeleri şu anda yalnızca Windows'ta kullanılabilir."
+  "steamDirect.windowsOnly": "Steam doğrudan indirmeleri şu anda yalnızca Windows'ta kullanılabilir.",
+  "changelog.release108.added2": "Steam doğrudan indirme isteğe bağlı ve deneyseldir; artık tek Accounts Steam girişini kullanır ve eski kayıtlı oturumlar bir kez yeniden giriş ister."
 }

@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "إضافة مجلد مكتبة",
   "steamDirect.addLibraryTitle": "اختر مجلد مكتبة Steam جديداً",
   "steamDirect.libraryAdded": "تمت إضافة مجلد مكتبة Steam.",
-  "steamDirect.noOtherLibrary": "لا يوجد مجلد مكتبة Steam آخر مسجل.",
   "steamDirect.moveChoose": "اختر مجلد مكتبة Steam لنقل هذه اللعبة إليه. يجب إغلاق Steam.",
   "steamDirect.moveDone": "تم نقل {name} إلى {library}.",
   "steamDirect.moveLeftover": "تم نقل {name}، لكن مجلد المصدر المقفل بقي في {path}. أزله قبل نقله مرة أخرى.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "أغلق اللعبة قبل إزالتها.",
   "steamDirect.cleanupPartialConfirm": "هل تريد إزالة هذا التنزيل الموقوف مؤقتًا وحذف ملفاته الجزئية؟",
   "steamDirect.passwordRequired": "يتطلب هذا الفرع من Steam كلمة مرور؛ اختر الفرع العام أو استخدم عميل Steam.",
-  "steamDirect.windowsOnly": "تنزيلات Steam المباشرة متاحة حاليًا على Windows فقط."
+  "steamDirect.windowsOnly": "تنزيلات Steam المباشرة متاحة حاليًا على Windows فقط.",
+  "changelog.release108.added2": "تنزيلات Steam المباشرة اختيارية وتجريبية؛ تستخدم الآن تسجيل دخول Steam الواحد في قسم الحسابات، وتحتاج الجلسات المحفوظة القديمة إلى تسجيل دخول جديد."
 }

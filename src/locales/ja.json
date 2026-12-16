@@ -5096,8 +5096,8 @@
   "settings.steamDirectDesc": "試験的機能: 転送を Steam クライアントに任せず、Steam ゲームのファイルをダウンロード、更新、検証、削除します。変更時は Steam を閉じる必要があります。起動と Steamworks 機能は引き続き Steam を使用します。",
   "steamDirect.settingsGroup": "Steam 直接ダウンロード",
   "steamDirect.sessionTitle": "Steam アカウント",
-  "steamDirect.sessionDesc": "アカウント でサインインした Steam アカウントを使います。1 回のサインインでライブラリと直接ダウンロードの両方に使えます。",
-  "steamDirect.reauthNotice": "この保存された Steam サインインは古いバージョンのものです。直接ダウンロードを有効にするには、アカウント でサインアウトしてから再度サインインしてください。",
+  "steamDirect.sessionDesc": "アカウントでサインインした Steam アカウントを使います。1 回のサインインでライブラリと直接ダウンロードの両方に使えます。",
+  "steamDirect.reauthNotice": "この保存された Steam サインインは古いバージョンのものです。直接ダウンロードを有効にするには、アカウントでサインアウトしてから再度サインインしてください。",
   "steamDirect.closeSteamNote": "Steam が実行中です。インストール、更新、検証、修復、削除の前に閉じてください。",
   "steamDirect.steamClientNote": "起動は引き続き Steam に渡されるため、Steamworks DRM、オーバーレイ、実績、クラウドセーブが動作します。DRM は回避しません。",
   "steamDirect.downloadsTitle": "Steam 直接",
@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "ライブラリフォルダを追加",
   "steamDirect.addLibraryTitle": "新しい Steam ライブラリフォルダを選択",
   "steamDirect.libraryAdded": "Steam ライブラリフォルダを追加しました。",
-  "steamDirect.noOtherLibrary": "登録済みの別の Steam ライブラリフォルダはありません。",
   "steamDirect.moveChoose": "このゲームを移動する Steam ライブラリフォルダを選択してください。Steam は閉じている必要があります。",
   "steamDirect.moveDone": "{name} を {library} に移動しました。",
   "steamDirect.moveLeftover": "{name} を移動しましたが、ロックされた移行元フォルダーが {path} に残っています。戻す前に削除してください。",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "アンインストールする前にゲームを閉じてください。",
   "steamDirect.cleanupPartialConfirm": "この一時停止中のダウンロードを一覧から削除し、途中のファイルも削除しますか？",
   "steamDirect.passwordRequired": "この Steam ブランチにはパスワードが必要です。パブリックブランチを選ぶか、Steam クライアントを使用してください。",
-  "steamDirect.windowsOnly": "Steam の直接ダウンロードは現在 Windows でのみ利用できます。"
+  "steamDirect.windowsOnly": "Steam の直接ダウンロードは現在 Windows でのみ利用できます。",
+  "changelog.release108.added2": "Steam の直接ダウンロードは任意の実験的機能です。アカウントの 1 つの Steam サインインを使うようになり、古い保存済みセッションは一度再サインインが必要です。"
 }

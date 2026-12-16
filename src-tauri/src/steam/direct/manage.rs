@@ -122,7 +122,7 @@ fn uninstall_at_with_cancel(
     // Backups and half-written manifest temps must not outlive the install.
     let _ = std::fs::remove_file(acf.path.with_extension("acf.efxlve-backup"));
     let _ = std::fs::remove_file(acf.path.with_extension("acf.efxlve-new"));
-    library::remove_record(app_id);
+    library::remove_record(app_id)?;
     Ok(())
 }
 

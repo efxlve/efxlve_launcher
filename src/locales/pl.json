@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Dodaj folder biblioteki",
   "steamDirect.addLibraryTitle": "Wybierz nowy folder biblioteki Steam",
   "steamDirect.libraryAdded": "Dodano folder biblioteki Steam.",
-  "steamDirect.noOtherLibrary": "Nie zarejestrowano innego folderu biblioteki Steam.",
   "steamDirect.moveChoose": "Wybierz folder biblioteki Steam, do którego przenieść tę grę. Steam musi być zamknięty.",
   "steamDirect.moveDone": "Przeniesiono {name} do {library}.",
   "steamDirect.moveLeftover": "Przeniesiono {name}, ale w {path} pozostał zablokowany folder źródłowy. Usuń go przed przeniesieniem z powrotem.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Zamknij grę przed jej odinstalowaniem.",
   "steamDirect.cleanupPartialConfirm": "Usunąć to wstrzymane pobieranie i jego częściowe pliki?",
   "steamDirect.passwordRequired": "Ta gałąź Steam wymaga hasła; wybierz gałąź publiczną lub użyj klienta Steam.",
-  "steamDirect.windowsOnly": "Pobieranie bezpośrednie Steam jest obecnie dostępne tylko w systemie Windows."
+  "steamDirect.windowsOnly": "Pobieranie bezpośrednie Steam jest obecnie dostępne tylko w systemie Windows.",
+  "changelog.release108.added2": "Pobieranie bezpośrednie Steam jest opcjonalne i eksperymentalne; korzysta teraz z jednego logowania Steam w sekcji Konta, a starsze zapisane sesje wymagają ponownego logowania."
 }

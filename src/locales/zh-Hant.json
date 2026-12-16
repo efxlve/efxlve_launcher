@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "新增媒體庫資料夾",
   "steamDirect.addLibraryTitle": "選擇新的 Steam 媒體庫資料夾",
   "steamDirect.libraryAdded": "已新增 Steam 媒體庫資料夾。",
-  "steamDirect.noOtherLibrary": "沒有註冊其他 Steam 媒體庫資料夾。",
   "steamDirect.moveChoose": "選擇要將此遊戲移至哪個 Steam 媒體庫資料夾。Steam 必須關閉。",
   "steamDirect.moveDone": "已將 {name} 移至 {library}。",
   "steamDirect.moveLeftover": "已移動 {name}，但來源資料夾有鎖定內容留在 {path}。移回前請先移除它。",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "解除安裝前請先關閉遊戲。",
   "steamDirect.cleanupPartialConfirm": "移除此暫停的下載並刪除其部分檔案？",
   "steamDirect.passwordRequired": "此 Steam 分支需要密碼；請選擇公開分支或使用 Steam 用戶端。",
-  "steamDirect.windowsOnly": "Steam 直接下載目前僅在 Windows 上可用。"
+  "steamDirect.windowsOnly": "Steam 直接下載目前僅在 Windows 上可用。",
+  "changelog.release108.added2": "Steam 直接下載為可選實驗功能；現在使用帳戶頁面的一次 Steam 登入，舊版儲存的會話需要重新登入一次。"
 }

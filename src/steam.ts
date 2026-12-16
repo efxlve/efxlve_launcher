@@ -671,6 +671,7 @@ export interface SteamDirectPlan {
   installDir: string;
   libraryPath: string;
   targetPath: string;
+  branch: string;
   language: string;
   buildId: string;
   downloadBytes: number;

@@ -48,6 +48,7 @@ interface PendingImageBatch {
   width: number;
 }
 let activeImageBatches = 0;
+let cacheGeneration = 0;
 const pendingImageBatches: PendingImageBatch[] = [];
 /** A 1x1 transparent GIF: what an uncached image paints while offline, so the
     WebView never reaches for its network URL behind the offline gate. */
@@ -82,7 +83,15 @@ export function localImage(url: string | null | undefined, width = 0): string | 
   if (exact) return exact;
   const original = widths.get(0);
   if (original) return original;
-  return widths.values().next().value ?? null;
+  let bestWidth = -1;
+  let best: string | null = null;
+  for (const [cachedWidth, data] of widths) {
+    if (cachedWidth > bestWidth) {
+      bestWidth = cachedWidth;
+      best = data;
+    }
+  }
+  return best;
 }
 
 /**
@@ -260,7 +269,9 @@ export function refreshPaintedImages(): void {
     if (!url || !url.startsWith("http")) return;
     const width = Number(node.dataset.imgWidth ?? "0") || 0;
     applyPaintedImage(node, url, width);
-    if (!localImage(url, width)) {
+    // A fallback rendition paints something now, but the requested width is
+    // still worth downloading once back online.
+    if (!cachedPictures.has(pictureKey(url, width))) {
       let group = missing.get(width);
       if (!group) {
         group = new Set();
@@ -293,9 +304,13 @@ function drainImageBatches(): void {
     if (!batch) break;
     activeImageBatches += 1;
     const { urls: chunk, width } = batch;
+    const generation = cacheGeneration;
     const command = remoteImagesAllowed() ? "cache_images" : "cached_images";
     void invoke<CachedImage[]>(command, { urls: chunk, maxWidth: width })
       .then((entries) => {
+        // clearImageCache() ran while this answer was in flight; do not
+        // repopulate memory with pictures from the cleared cache.
+        if (generation !== cacheGeneration) return;
         const returned = new Map<string, string>();
         for (const entry of entries) returned.set(entry.url, entry.dataUrl || "");
         let painted = false;
@@ -319,6 +334,7 @@ function drainImageBatches(): void {
         if (painted) swapPaintedImages(paintedUrls);
       })
       .catch(() => {
+        if (generation !== cacheGeneration) return;
         for (const url of chunk) {
           const key = pictureKey(url, width);
           requested.delete(key);
@@ -395,6 +411,7 @@ export async function primeCachedImages(
     wanted.push(url);
   }
   if (wanted.length === 0) return 0;
+  const generation = cacheGeneration;
 
   let landed = 0;
   try {
@@ -402,6 +419,7 @@ export async function primeCachedImages(
       const chunk = wanted.slice(start, start + MAX_BATCH_URLS);
       try {
         const entries = await invoke<CachedImage[]>("cached_images", { urls: chunk, maxWidth: width });
+        if (generation !== cacheGeneration) return landed;
         let painted = false;
         const paintedUrls = new Set<string>();
         for (const entry of entries) {
@@ -430,6 +448,7 @@ export const imageCacheSize = () => invoke<number>("image_cache_size");
 /** Empties the picture cache; returns the bytes it held. */
 export async function clearImageCache(): Promise<number> {
   const bytes = await invoke<number>("clear_image_cache");
+  cacheGeneration += 1;
   pendingImageBatches.length = 0;
   cachedPictures.clear();
   cachedByUrl.clear();

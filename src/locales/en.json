@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Add library folder",
   "steamDirect.addLibraryTitle": "Choose a new Steam library folder",
   "steamDirect.libraryAdded": "Steam library folder added.",
-  "steamDirect.noOtherLibrary": "No other Steam library folder is registered.",
   "steamDirect.moveChoose": "Choose the Steam library folder to move this game into. Steam must be closed.",
   "steamDirect.moveDone": "Moved {name} to {library}.",
   "steamDirect.moveLeftover": "Moved {name}, but a locked source folder remains at {path}. Remove it before moving back.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Close the game before uninstalling it.",
   "steamDirect.cleanupPartialConfirm": "Remove this paused download and delete its partial files?",
   "steamDirect.passwordRequired": "This Steam branch requires a password; choose the public branch or use the Steam client.",
-  "steamDirect.windowsOnly": "Steam Direct downloads are currently available on Windows only."
+  "steamDirect.windowsOnly": "Steam Direct downloads are currently available on Windows only.",
+  "changelog.release108.added2": "Steam Direct is opt-in and experimental; it now uses the single Accounts Steam sign-in, and older saved sessions need one fresh sign-in."
 }

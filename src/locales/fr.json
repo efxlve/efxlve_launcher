@@ -5134,7 +5134,6 @@
   "steamDirect.addLibrary": "Ajouter un dossier de bibliothèque",
   "steamDirect.addLibraryTitle": "Choisir un nouveau dossier de bibliothèque Steam",
   "steamDirect.libraryAdded": "Dossier de bibliothèque Steam ajouté.",
-  "steamDirect.noOtherLibrary": "Aucun autre dossier de bibliothèque Steam n'est enregistré.",
   "steamDirect.moveChoose": "Choisissez le dossier de bibliothèque Steam où déplacer ce jeu. Steam doit être fermé.",
   "steamDirect.moveDone": "{name} déplacé vers {library}.",
   "steamDirect.moveLeftover": "{name} a été déplacé, mais un dossier source verrouillé subsiste à {path}. Supprimez-le avant de le déplacer à nouveau.",
@@ -5152,5 +5151,6 @@
   "steamDirect.gameRunning": "Fermez le jeu avant de le désinstaller.",
   "steamDirect.cleanupPartialConfirm": "Retirer ce téléchargement en pause et supprimer ses fichiers partiels ?",
   "steamDirect.passwordRequired": "Cette branche Steam nécessite un mot de passe ; choisissez la branche publique ou utilisez le client Steam.",
-  "steamDirect.windowsOnly": "Les téléchargements directs Steam ne sont actuellement disponibles que sous Windows."
+  "steamDirect.windowsOnly": "Les téléchargements directs Steam ne sont actuellement disponibles que sous Windows.",
+  "changelog.release108.added2": "Les téléchargements directs Steam sont facultatifs et expérimentaux ; ils utilisent désormais la connexion Steam unique de Comptes, et les anciennes sessions enregistrées demandent une nouvelle connexion."
 }

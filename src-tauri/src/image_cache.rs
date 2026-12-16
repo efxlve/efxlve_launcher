@@ -119,7 +119,9 @@ fn http_client() -> Option<reqwest::Client> {
             headers.insert(
                 reqwest::header::ACCEPT,
                 reqwest::header::HeaderValue::from_static(
-                    "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+                    // AVIF is not decodable by the image crate build, so do not
+                    // invite servers to send it when resize is requested.
+                    "image/webp,image/apng,image/*,*/*;q=0.8",
                 ),
             );
             reqwest::Client::builder()

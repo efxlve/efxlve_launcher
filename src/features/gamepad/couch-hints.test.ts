@@ -33,7 +33,7 @@ describe("couchHintIds", () => {
 
   it("replaces page hints with pointer controls inside embedded apps", () => {
     const web = couchHintIds({ view: "spotify", fullscreen: true, embedded: true });
-    expect(web).toEqual(["select", "pointer", "scroll", "back", "menu"]);
+    expect(web).toEqual(["select", "pointer", "scroll", "back", "search", "menu"]);
     expect(web).not.toContain("favorite");
     expect(couchHintIds({ view: "geforcenow", fullscreen: true, embedded: true, cloud: true })).toEqual([
       "guide",

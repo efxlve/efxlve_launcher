@@ -68,8 +68,8 @@ const CAPS: Record<string, Cap[]> = {
   ],
   steam: [
     { key: "library", state: "yes" },
-    { key: "install", state: "yes" },
-    { key: "uninstall", state: "yes" },
+    { key: "install", state: "via" },
+    { key: "uninstall", state: "via" },
     { key: "launch", state: "via" },
     { key: "achievements", state: "yes" },
     { key: "playtime", state: "yes" },

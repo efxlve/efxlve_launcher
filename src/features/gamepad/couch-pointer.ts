@@ -29,6 +29,7 @@ export function couchPointerView(
 }
 
 let shownView: string | null = null;
+let shownStore = "";
 
 function send(view: string, action: string, dx = 0, dy = 0): void {
   if (!isTauri) return;
@@ -38,9 +39,13 @@ function send(view: string, action: string, dx = 0, dy = 0): void {
 /** Keep the child cursor in step with the active view and controller state. */
 export function syncCouchPointer(): void {
   const view = S.gamepadPolling ? couchPointerView() : null;
-  if (view === shownView) return;
+  // Store tabs all report `store`; hide the old tab's cursor and show the new
+  // tab's when the active store changes.
+  const store = view === "store" ? S.activeStore : "";
+  if (view === shownView && store === shownStore) return;
   if (shownView) send(shownView, "hide");
   shownView = view;
+  shownStore = store;
   if (view) send(view, "show");
 }
 
@@ -48,6 +53,7 @@ export function syncCouchPointer(): void {
 export function hideCouchPointer(): void {
   if (shownView) send(shownView, "hide");
   shownView = null;
+  shownStore = "";
 }
 
 export function moveCouchPointer(dx: number, dy: number): void {
