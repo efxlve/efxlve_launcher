@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "रोके गए Steam डाउनलोड",
   "steamDirect.sharedInstallDir": "यह गेम फ़ोल्डर Steam ऐप {a1} द्वारा भी उपयोग किया जा रहा है; पहले उस कॉपी को अनइंस्टॉल करें।",
   "steamDirect.gameRunning": "अनइंस्टॉल करने से पहले गेम बंद करें।",
-  "steamDirect.cleanupPartialConfirm": "क्या इस रुके हुए डाउनलोड को हटाकर इसकी आंशिक फ़ाइलें हटा दें?"
+  "steamDirect.cleanupPartialConfirm": "क्या इस रुके हुए डाउनलोड को हटाकर इसकी आंशिक फ़ाइलें हटा दें?",
+  "steamDirect.passwordRequired": "इस Steam ब्रांच के लिए पासवर्ड आवश्यक है; सार्वजनिक ब्रांच चुनें या Steam क्लाइंट का उपयोग करें।",
+  "steamDirect.windowsOnly": "Steam सीधे डाउनलोड अभी केवल Windows पर उपलब्ध हैं।"
 }

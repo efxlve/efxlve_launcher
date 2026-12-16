@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Téléchargements Steam en pause",
   "steamDirect.sharedInstallDir": "Ce dossier de jeu est aussi utilisé par l'application Steam {a1} ; désinstallez d'abord cette copie.",
   "steamDirect.gameRunning": "Fermez le jeu avant de le désinstaller.",
-  "steamDirect.cleanupPartialConfirm": "Retirer ce téléchargement en pause et supprimer ses fichiers partiels ?"
+  "steamDirect.cleanupPartialConfirm": "Retirer ce téléchargement en pause et supprimer ses fichiers partiels ?",
+  "steamDirect.passwordRequired": "Cette branche Steam nécessite un mot de passe ; choisissez la branche publique ou utilisez le client Steam.",
+  "steamDirect.windowsOnly": "Les téléchargements directs Steam ne sont actuellement disponibles que sous Windows."
 }

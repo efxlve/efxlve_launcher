@@ -383,6 +383,9 @@ pub(crate) fn select_plan_for(
     let lang = if lang.is_empty() { "english".to_string() } else { lang };
     let mut warnings: Vec<String> = Vec::new();
 
+    if details.branch(branch).map(|b| b.pwd_required).unwrap_or(false) {
+        return Err("@t:steamDirect.passwordRequired".to_string());
+    }
     let build_id = details
         .branch(branch)
         .and_then(|b| b.build_id)

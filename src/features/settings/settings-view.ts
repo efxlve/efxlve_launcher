@@ -993,7 +993,7 @@ function renderController(): string {
 
 /** Steam Direct card: the shared Accounts session plus transfer options. */
 function renderSteamDirectGroup(): string {
-  if (!S.steamStatus?.installed) return "";
+  if (!IS_WINDOWS || !S.steamStatus?.installed) return "";
   const status = S.steamDirectStatus;
   const auth = status?.auth;
   const signedIn = auth?.state === "signed_in";

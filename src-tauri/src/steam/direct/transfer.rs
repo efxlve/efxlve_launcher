@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -216,11 +217,28 @@ impl std::error::Error for ChunkCancelled {}
 struct CancellableChunkFetcher<F> {
     inner: Arc<F>,
     cancel: Arc<CancelToken>,
+    network_bytes: Option<Arc<AtomicU64>>,
 }
 
 impl<F> CancellableChunkFetcher<F> {
     fn new(inner: Arc<F>, cancel: Arc<CancelToken>) -> Self {
-        Self { inner, cancel }
+        Self {
+            inner,
+            cancel,
+            network_bytes: None,
+        }
+    }
+
+    fn with_network_meter(
+        inner: Arc<F>,
+        cancel: Arc<CancelToken>,
+        network_bytes: Arc<AtomicU64>,
+    ) -> Self {
+        Self {
+            inner,
+            cancel,
+            network_bytes: Some(network_bytes),
+        }
     }
 }
 
@@ -263,7 +281,12 @@ impl<F: ChunkFetcher> ChunkFetcher for CancellableChunkFetcher<F> {
                 result = &mut fetch => result,
             };
             match result {
-                Ok(data) => return Ok(data),
+                Ok(data) => {
+                    if let Some(meter) = &self.network_bytes {
+                        meter.fetch_add(data.len() as u64, Ordering::Relaxed);
+                    }
+                    return Ok(data);
+                }
                 Err(error) if attempt < attempts => {
                     let wait = chunk_retry_delay(&error, delay);
                     tokio::select! {
@@ -726,7 +749,8 @@ pub(crate) async fn download_one_depot(
         .parse::<u32>()
         .map_err(|_| "@t:steamDirect.badAppId".to_string())?;
     let cdn = CdnClient::new().map_err(steam_error)?;
-    let fetcher = Arc::new(CancellableChunkFetcher::new(
+    let network_bytes = Arc::new(AtomicU64::new(0));
+    let fetcher = Arc::new(CancellableChunkFetcher::with_network_meter(
         Arc::new(HostTokenCdnFetcher::new(
             client,
             app_number,
@@ -735,6 +759,7 @@ pub(crate) async fn download_one_depot(
             servers,
         )),
         cancel.clone(),
+        network_bytes.clone(),
     ));
 
     let app_for_task = app.cloned();
@@ -745,7 +770,7 @@ pub(crate) async fn download_one_depot(
         let mut progress = DepotProgressTracker::new(base_files, depot_files);
         let mut last_emit = Instant::now();
         let mut last_time = Instant::now();
-        let mut last_bytes = 0u64;
+        let mut last_network_bytes = 0u64;
         super::emit_progress(
             app_for_task.as_ref(),
             &app_id_owned,
@@ -763,12 +788,16 @@ pub(crate) async fn download_one_depot(
             if last_emit.elapsed() >= Duration::from_millis(250) {
                 let local_done = progress.done_bytes();
                 let elapsed = last_time.elapsed().as_secs_f64().max(0.001);
-                let rate = if local_done >= last_bytes {
-                    ((local_done - last_bytes) as f64 / elapsed) as u64
+                // Network speed must come from bytes actually fetched from the
+                // CDN; local in-place reuse and skipped files would otherwise
+                // produce multi-GB/s spikes in the progress event.
+                let network_now = network_bytes.load(Ordering::Relaxed);
+                let rate = if network_now >= last_network_bytes {
+                    ((network_now - last_network_bytes) as f64 / elapsed) as u64
                 } else {
                     0
                 };
-                last_bytes = local_done;
+                last_network_bytes = network_now;
                 last_time = Instant::now();
                 let done = base_bytes.saturating_add(local_done).min(total_bytes);
                 super::emit_progress(
@@ -886,6 +915,14 @@ pub(crate) async fn plan_for(
         .map(|info| info.branch().to_string())
         .unwrap_or_else(|| "public".to_string());
     let mut plan = plan::select_plan(&details, &branch, &chosen_language)?;
+    if let Some(info) = &installed {
+        // Keep an existing install in its ACF folder even if the publisher
+        // changed `installdir` in PICS; otherwise Steam would see two copies.
+        let common = library::common_dir(&chosen_library);
+        if library::safe_install_path(&common, &info.install_dir).is_ok() {
+            plan.install_dir = info.install_dir.clone();
+        }
+    }
     let game_dir = library::safe_install_path(
         &library::common_dir(&chosen_library),
         &plan.install_dir,
@@ -994,7 +1031,9 @@ pub(crate) async fn install_app(
     language: Option<String>,
     cancel: Arc<CancelToken>,
 ) -> Result<TransferSummary, String> {
-    let steam = ensure_closed()?;
+    let steam = tokio::task::spawn_blocking(ensure_closed)
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
     let client = {
         // Wait for a read-only CM command that may have started before this
         // job was registered; once the job exists, new read commands are
@@ -1233,13 +1272,6 @@ pub(crate) async fn install_app(
     if cancel.is_cancelled() {
         return Err("@t:dl.cancelled".to_string());
     }
-    // The ACF is written last, and only while Steam stays closed.
-    if steam_client_running_now(&steam) {
-        return Err("@t:steamDirect.closeSteam".to_string());
-    }
-    if !all_old_files.is_empty() {
-        let _ = prune_stale_files(&game_dir, &all_old_files, &all_new_files);
-    }
     let final_total = global_total.max(done_bytes);
     super::emit_progress(
         app,
@@ -1254,19 +1286,33 @@ pub(crate) async fn install_app(
         "",
     );
 
-    // The ACF is the last write: a failure above keeps the old registration so
-    // Steam still sees a runnable install; a retry or repair finishes updating
-    // any files already replaced.
-    library::write_acf(&steam, &library_root, &plan, &owner)?;
-    let record = library::plan_record(
-        &plan,
-        &library_root,
-        &depot_keys,
-        &depot_files,
-        record.as_ref(),
-    );
-    library::save_record(&record);
-    cleanup.finish();
+    // The ACF is the last write, and only while Steam stays closed. Keep the
+    // process probe, stale prune and record/ACF writes off the async worker.
+    let steam_for_final = steam.clone();
+    let library_for_final = library_root.clone();
+    let game_dir_for_final = game_dir.clone();
+    let plan_for_final = plan.clone();
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        if steam_client_running_now(&steam_for_final) {
+            return Err("@t:steamDirect.closeSteam".to_string());
+        }
+        if !all_old_files.is_empty() {
+            let _ = prune_stale_files(&game_dir_for_final, &all_old_files, &all_new_files);
+        }
+        library::write_acf(&steam_for_final, &library_for_final, &plan_for_final, &owner)?;
+        let record = library::plan_record(
+            &plan_for_final,
+            &library_for_final,
+            &depot_keys,
+            &depot_files,
+            record.as_ref(),
+        );
+        library::save_record(&record);
+        cleanup.finish();
+        Ok(())
+    })
+    .await
+    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
     let _ = final_total;
 
     Ok(TransferSummary {

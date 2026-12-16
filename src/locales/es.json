@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Descargas de Steam en pausa",
   "steamDirect.sharedInstallDir": "Esta carpeta de juego también la usa la app de Steam {a1}; desinstala primero esa copia.",
   "steamDirect.gameRunning": "Cierra el juego antes de desinstalarlo.",
-  "steamDirect.cleanupPartialConfirm": "¿Quitar esta descarga en pausa y eliminar sus archivos parciales?"
+  "steamDirect.cleanupPartialConfirm": "¿Quitar esta descarga en pausa y eliminar sus archivos parciales?",
+  "steamDirect.passwordRequired": "Esta rama de Steam requiere contraseña; elige la rama pública o usa el cliente de Steam.",
+  "steamDirect.windowsOnly": "Las descargas directas de Steam solo están disponibles actualmente en Windows."
 }

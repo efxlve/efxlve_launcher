@@ -746,6 +746,17 @@ export async function initApp(hooks: {
 
     listenLater<SteamDirectProgress>("steam-direct-progress", (event) => {
       const progress = event.payload;
+      if (progress.phase === "moving") {
+        const moveStatus = document.querySelector<HTMLElement>(
+          `[data-steam-direct-move-status="${progress.appId}"]`,
+        );
+        if (moveStatus) {
+          moveStatus.textContent = progress.totalBytes > 0
+            ? `${fmtBytes(progress.doneBytes)} / ${fmtBytes(progress.totalBytes)}`
+            : t("manage.move");
+        }
+        return;
+      }
       // Ignore a late progress tick that arrives after done/failed/repair
       // cleared the row; it must not recreate a ghost download card.
       if (

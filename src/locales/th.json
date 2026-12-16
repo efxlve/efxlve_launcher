@@ -5096,8 +5096,8 @@
   "settings.steamDirectDesc": "ทดลอง: ดาวน์โหลด อัปเดต ตรวจสอบ และลบไฟล์เกม Steam โดยไม่ส่งการโอนให้ไคลเอนต์ Steam ต้องปิด Steam ขณะแก้ไข การเปิดเกมและฟีเจอร์ Steamworks ยังใช้ Steam",
   "steamDirect.settingsGroup": "ดาวน์โหลด Steam โดยตรง",
   "steamDirect.sessionTitle": "บัญชี Steam",
-  "steamDirect.sessionDesc": "ใช้บัญชี Steam ที่เข้าสู่ระบบไว้ใน Accounts การเข้าสู่ระบบครั้งเดียวใช้ได้ทั้งคลังเกมและการดาวน์โหลดโดยตรง",
-  "steamDirect.reauthNotice": "การเข้าสู่ระบบ Steam ที่บันทึกไว้นี้มาจากเวอร์ชันเก่า ออกจากระบบแล้วเข้าสู่ระบบอีกครั้งใน Accounts เพื่อเปิดใช้การดาวน์โหลดโดยตรง",
+  "steamDirect.sessionDesc": "ใช้บัญชี Steam ที่เข้าสู่ระบบไว้ใน บัญชี การเข้าสู่ระบบครั้งเดียวใช้ได้ทั้งคลังเกมและการดาวน์โหลดโดยตรง",
+  "steamDirect.reauthNotice": "การเข้าสู่ระบบ Steam ที่บันทึกไว้นี้มาจากเวอร์ชันเก่า ออกจากระบบแล้วเข้าสู่ระบบอีกครั้งใน บัญชี เพื่อเปิดใช้การดาวน์โหลดโดยตรง",
   "steamDirect.closeSteamNote": "Steam กำลังทำงาน ปิดก่อนติดตั้ง อัปเดต ตรวจสอบ ซ่อมแซม หรือถอนการติดตั้ง",
   "steamDirect.steamClientNote": "การเปิดเกมยังส่งต่อให้ Steam เพื่อให้ DRM ของ Steamworks โอเวอร์เลย์ ความสำเร็จ และเซฟคลาวด์ทำงาน ไม่มีการข้าม DRM",
   "steamDirect.downloadsTitle": "Steam โดยตรง",
@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "การดาวน์โหลด Steam ที่หยุดชั่วคราว",
   "steamDirect.sharedInstallDir": "โฟลเดอร์เกมนี้ถูกใช้โดยแอป Steam {a1} ด้วย โปรดถอนการติดตั้งสำเนานั้นก่อน",
   "steamDirect.gameRunning": "ปิดเกมก่อนถอนการติดตั้ง",
-  "steamDirect.cleanupPartialConfirm": "ลบการดาวน์โหลดที่หยุดชั่วคราวนี้และลบไฟล์บางส่วนออกหรือไม่"
+  "steamDirect.cleanupPartialConfirm": "ลบการดาวน์โหลดที่หยุดชั่วคราวนี้และลบไฟล์บางส่วนออกหรือไม่",
+  "steamDirect.passwordRequired": "สาขา Steam นี้ต้องใช้รหัสผ่าน โปรดเลือกสาขาสาธารณะหรือใช้ไคลเอนต์ Steam",
+  "steamDirect.windowsOnly": "การดาวน์โหลดโดยตรงของ Steam ใช้ได้เฉพาะบน Windows ในขณะนี้"
 }

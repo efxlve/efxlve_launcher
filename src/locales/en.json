@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Paused Steam downloads",
   "steamDirect.sharedInstallDir": "This game folder is also used by Steam app {a1}; uninstall that copy first.",
   "steamDirect.gameRunning": "Close the game before uninstalling it.",
-  "steamDirect.cleanupPartialConfirm": "Remove this paused download and delete its partial files?"
+  "steamDirect.cleanupPartialConfirm": "Remove this paused download and delete its partial files?",
+  "steamDirect.passwordRequired": "This Steam branch requires a password; choose the public branch or use the Steam client.",
+  "steamDirect.windowsOnly": "Steam Direct downloads are currently available on Windows only."
 }

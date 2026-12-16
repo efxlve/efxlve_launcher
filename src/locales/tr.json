@@ -5096,8 +5096,8 @@
   "settings.steamDirectDesc": "Deneysel: Steam oyun dosyalarını indirme, güncelleme, doğrulama ve silme işlerini Steam istemcisine devretmeden yapar. Değişiklikler için Steam kapalı olmalı; başlatma ve Steamworks özellikleri yine Steam üzerinden çalışır.",
   "steamDirect.settingsGroup": "Steam doğrudan indirme",
   "steamDirect.sessionTitle": "Steam hesabı",
-  "steamDirect.sessionDesc": "Accounts bölümünde oturum açtığınız Steam hesabını kullanır. Tek giriş hem kitaplığınız hem de doğrudan indirmeler için geçerlidir.",
-  "steamDirect.reauthNotice": "Kayıtlı Steam oturumu eski bir sürümden. Doğrudan indirmeleri etkinleştirmek için Accounts bölümünde çıkış yapıp yeniden giriş yapın.",
+  "steamDirect.sessionDesc": "Hesaplar bölümünde oturum açtığınız Steam hesabını kullanır. Tek giriş hem kitaplığınız hem de doğrudan indirmeler için geçerlidir.",
+  "steamDirect.reauthNotice": "Kayıtlı Steam oturumu eski bir sürümden. Doğrudan indirmeleri etkinleştirmek için Hesaplar bölümünde çıkış yapıp yeniden giriş yapın.",
   "steamDirect.closeSteamNote": "Steam açık. İndirme, güncelleme, doğrulama, onarım veya kaldırma öncesinde Steam'i kapatın.",
   "steamDirect.steamClientNote": "Başlatma yine Steam'e devredilir; Steamworks DRM, overlay, başarımlar ve bulut kayıtları çalışmaya devam eder. DRM atlatılmaz.",
   "steamDirect.downloadsTitle": "Steam doğrudan",
@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Duraklatılan Steam indirmeleri",
   "steamDirect.sharedInstallDir": "Bu oyun klasörü Steam uygulaması {a1} tarafından da kullanılıyor; önce o kopyayı kaldırın.",
   "steamDirect.gameRunning": "Kaldırmadan önce oyunu kapatın.",
-  "steamDirect.cleanupPartialConfirm": "Bu duraklatılmış indirmeyi listeden kaldırıp kısmi dosyalarını silmek istiyor musunuz?"
+  "steamDirect.cleanupPartialConfirm": "Bu duraklatılmış indirmeyi listeden kaldırıp kısmi dosyalarını silmek istiyor musunuz?",
+  "steamDirect.passwordRequired": "Bu Steam dalı parola gerektiriyor; genel dalı seçin veya Steam istemcisini kullanın.",
+  "steamDirect.windowsOnly": "Steam doğrudan indirmeleri şu anda yalnızca Windows'ta kullanılabilir."
 }

@@ -137,8 +137,9 @@ pub(super) fn steam_client_running_now(steam: &Path) -> bool {
     }
     // Do not use `is_game_process_running(None, ...)`: its shared-host filter
     // deliberately drops `steam.exe`, which is exactly the process a direct
-    // transfer must see. The process-name snapshot is the raw process list.
-    crate::legendary::transfers::process_name_snapshot()
+    // transfer must see. For a guard this must be an uncached snapshot: a
+    // process launched in the last second must not slip past the check.
+    crate::legendary::transfers::process_name_snapshot_uncached()
         .iter()
         .any(|name| is_steam_process_name(name))
 }

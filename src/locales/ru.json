@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Приостановленные загрузки Steam",
   "steamDirect.sharedInstallDir": "Эта папка игры также используется приложением Steam {a1}; сначала удалите ту копию.",
   "steamDirect.gameRunning": "Закройте игру перед удалением.",
-  "steamDirect.cleanupPartialConfirm": "Удалить эту приостановленную загрузку и её частичные файлы?"
+  "steamDirect.cleanupPartialConfirm": "Удалить эту приостановленную загрузку и её частичные файлы?",
+  "steamDirect.passwordRequired": "Эта ветка Steam требует пароль; выберите публичную ветку или используйте клиент Steam.",
+  "steamDirect.windowsOnly": "Прямые загрузки Steam сейчас доступны только в Windows."
 }

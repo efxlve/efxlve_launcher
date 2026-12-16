@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Wstrzymane pobierania Steam",
   "steamDirect.sharedInstallDir": "Ten folder gry jest używany również przez aplikację Steam {a1}; najpierw odinstaluj tę kopię.",
   "steamDirect.gameRunning": "Zamknij grę przed jej odinstalowaniem.",
-  "steamDirect.cleanupPartialConfirm": "Usunąć to wstrzymane pobieranie i jego częściowe pliki?"
+  "steamDirect.cleanupPartialConfirm": "Usunąć to wstrzymane pobieranie i jego częściowe pliki?",
+  "steamDirect.passwordRequired": "Ta gałąź Steam wymaga hasła; wybierz gałąź publiczną lub użyj klienta Steam.",
+  "steamDirect.windowsOnly": "Pobieranie bezpośrednie Steam jest obecnie dostępne tylko w systemie Windows."
 }

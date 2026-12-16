@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "تنزيلات Steam المتوقفة مؤقتًا",
   "steamDirect.sharedInstallDir": "مجلد اللعبة هذا مستخدم أيضًا بواسطة تطبيق Steam {a1}؛ أزل تلك النسخة أولًا.",
   "steamDirect.gameRunning": "أغلق اللعبة قبل إزالتها.",
-  "steamDirect.cleanupPartialConfirm": "هل تريد إزالة هذا التنزيل الموقوف مؤقتًا وحذف ملفاته الجزئية؟"
+  "steamDirect.cleanupPartialConfirm": "هل تريد إزالة هذا التنزيل الموقوف مؤقتًا وحذف ملفاته الجزئية؟",
+  "steamDirect.passwordRequired": "يتطلب هذا الفرع من Steam كلمة مرور؛ اختر الفرع العام أو استخدم عميل Steam.",
+  "steamDirect.windowsOnly": "تنزيلات Steam المباشرة متاحة حاليًا على Windows فقط."
 }

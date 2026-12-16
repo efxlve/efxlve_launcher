@@ -98,7 +98,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         // Direct downloads own install/update when the experimental switch is
         // on; launch/uninstall/validate keep their Steam hand-off until the
         // direct Manage actions are used explicitly.
-        if (S.steamDirectEnabled && (mode === "install" || mode === "update")) {
+        if (IS_WINDOWS && S.steamDirectEnabled && (mode === "install" || mode === "update")) {
           void openInstallDialog(`steam::${id}`);
           return true;
         }
@@ -191,6 +191,10 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
     }
 
     case "toggle-steam-direct": {
+      if (!IS_WINDOWS) {
+        render();
+        return true;
+      }
       const enabled = (target as HTMLInputElement).checked;
       S.steamDirectEnabled = enabled;
       if (S.steamDirectStatus) S.steamDirectStatus.enabled = enabled;
@@ -205,19 +209,27 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           }
           render();
         })
-        .catch((e: unknown) => toast(String(e), "err"));
+        .catch((e: unknown) => {
+          S.steamDirectEnabled = !enabled;
+          if (S.steamDirectStatus) S.steamDirectStatus.enabled = !enabled;
+          toast(localizeMessage(String(e)), "err");
+          render();
+        });
       render();
       return true;
     }
 
     case "steam-direct-cancel":
       if (id) {
+        const moving = S.steamDirectMoving.has(id);
         // Cancel overrides a pause request: a paused row must not appear after
-        // the user explicitly cancelled the job.
-        S.steamDirectPauseRequested.delete(id);
-        if (S.steamDirectInstalling.has(id)) S.steamDirectCleanupRequested.add(id);
-        delete S.steamDirectPaused[id];
-        persistSteamDirectPaused();
+        // the user explicitly cancelled the job. A move keeps its paused row.
+        if (!moving) {
+          S.steamDirectPauseRequested.delete(id);
+          if (S.steamDirectInstalling.has(id)) S.steamDirectCleanupRequested.add(id);
+          delete S.steamDirectPaused[id];
+          persistSteamDirectPaused();
+        }
         void steamDirectCancel(id).catch((e: unknown) => {
           S.steamDirectCleanupRequested.delete(id);
           toast(localizeMessage(String(e)), "err");
@@ -394,6 +406,20 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
               }),
               "",
             );
+          }
+          const paused = S.steamDirectPaused[id];
+          if (paused) {
+            paused.library = moved.toLibrary;
+            if (paused.plan) {
+              paused.plan = {
+                ...paused.plan,
+                libraryPath: moved.toLibrary,
+                targetPath: moved.installDir,
+                installedLibrary: moved.toLibrary,
+                installedDir: moved.installDir,
+              };
+            }
+            persistSteamDirectPaused();
           }
           closeManagePopup();
           await loadSteamLibrary(true);

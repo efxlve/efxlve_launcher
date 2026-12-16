@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Angehaltene Steam-Downloads",
   "steamDirect.sharedInstallDir": "Dieser Spielordner wird auch von Steam-App {a1} verwendet; deinstalliere zuerst diese Kopie.",
   "steamDirect.gameRunning": "Schließe das Spiel, bevor du es deinstallierst.",
-  "steamDirect.cleanupPartialConfirm": "Diesen pausierten Download entfernen und die unvollständigen Dateien löschen?"
+  "steamDirect.cleanupPartialConfirm": "Diesen pausierten Download entfernen und die unvollständigen Dateien löschen?",
+  "steamDirect.passwordRequired": "Dieser Steam-Zweig erfordert ein Passwort; wähle den öffentlichen Zweig oder nutze den Steam-Client.",
+  "steamDirect.windowsOnly": "Steam-Direktdownloads sind derzeit nur unter Windows verfügbar."
 }

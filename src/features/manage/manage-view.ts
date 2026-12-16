@@ -1182,11 +1182,15 @@ export function renderDrawerManage(s: EpicSummary): string {
           t("steam.verifyDesc"),
           `<button class="btn ghost small" data-act="steam-action" data-id="${steamId}" data-mode="validate">${icon("shield", 13)} ${t("steam.validate")}</button>`,
         );
+    const movingDirect = S.steamDirectMoving.has(steamId);
     const moveRow = direct
       ? row(
           t("manage.moveTitle"),
           t("steamDirect.moveDesc"),
-          `<button class="btn ghost small" data-act="steam-direct-move" data-id="${steamId}" data-app="${esc(s.appName)}">${icon("hard-drive", 13)} ${t("manage.move")}</button>`,
+          `${movingDirect
+            ? `<button class="btn ghost small" data-act="steam-direct-cancel" data-id="${esc(steamId)}">${icon("x", 13)} ${t("common.cancel")}</button>`
+            : `<button class="btn ghost small" data-act="steam-direct-move" data-id="${steamId}" data-app="${esc(s.appName)}">${icon("hard-drive", 13)} ${t("manage.move")}</button>`}
+           <span class="row-meta tabular-nums" data-steam-direct-move-status="${esc(steamId)}">${movingDirect ? esc(t("steam.waiting")) : ""}</span>`,
         )
       : "";
     // An owned-but-not-installed Steam game has no files of ours to manage:

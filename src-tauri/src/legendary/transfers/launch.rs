@@ -691,6 +691,12 @@ mod win_process {
         process_names()
     }
 
+    /// Uncached snapshot for callers that must see a process started/closed in
+    /// the last second (direct-transfer guards).
+    pub fn process_name_snapshot_uncached() -> std::sync::Arc<Vec<String>> {
+        std::sync::Arc::new(walk_process_names())
+    }
+
     pub fn game_process_pids(install_path: Option<&Path>, candidate_exes: &[String]) -> Vec<u32> {
         if candidate_exes.is_empty() && install_path.is_none() {
             return Vec::new();
@@ -948,9 +954,18 @@ mod win_process {
                 .collect(),
         )
     }
+
+    pub fn process_name_snapshot_uncached() -> std::sync::Arc<Vec<String>> {
+        process_name_snapshot()
+    }
 }
 
-pub use win_process::{game_process_pids, is_game_process_running, process_name_snapshot};
+pub use win_process::{
+    game_process_pids,
+    is_game_process_running,
+    process_name_snapshot,
+    process_name_snapshot_uncached,
+};
 
 /// Epic ships some titles behind a small `PlayTitle.exe`. Rockstar then
 /// refuses to start unless Epic Games Launcher is the parent process, so

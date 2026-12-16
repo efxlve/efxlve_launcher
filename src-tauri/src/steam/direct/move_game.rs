@@ -6,13 +6,14 @@
 //! libraries must belong to the local Steam installation and Steam must be
 //! closed while the move runs.
 
+use std::io::{Read, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use super::super::runtime::{path_key, steam_client_running_now};
-use super::{library, transfer};
+use super::{library, transfer, CancelToken};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,32 +34,85 @@ fn io_error(error: std::io::Error) -> String {
     format!("@t:steamDirect.failed\u{1f}{error}")
 }
 
-fn copy_tree_checked(
+fn check_cancel(cancel: Option<&CancelToken>) -> Result<(), String> {
+    if cancel.map(CancelToken::is_cancelled).unwrap_or(false) {
+        return Err("@t:dl.cancelled".to_string());
+    }
+    Ok(())
+}
+
+fn copy_file_checked(
+    from: &Path,
+    to: &Path,
+    check: &dyn Fn() -> Result<(), String>,
+    cancel: Option<&CancelToken>,
+    on_chunk: &mut dyn FnMut(u64),
+) -> Result<(), String> {
+    let mut source = std::fs::File::open(from).map_err(io_error)?;
+    let mut target = std::fs::File::create(to).map_err(io_error)?;
+    let mut buffer = vec![0u8; 4 * 1024 * 1024];
+    loop {
+        check()?;
+        check_cancel(cancel)?;
+        let read = source.read(&mut buffer).map_err(io_error)?;
+        if read == 0 {
+            break;
+        }
+        target.write_all(&buffer[..read]).map_err(io_error)?;
+        on_chunk(read as u64);
+    }
+    target.flush().map_err(io_error)?;
+    if let Ok(meta) = std::fs::metadata(from) {
+        let _ = std::fs::set_permissions(to, meta.permissions());
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn copy_tree_checked_inner(
     source: &Path,
     destination: &Path,
     check: &dyn Fn() -> Result<(), String>,
+    cancel: Option<&CancelToken>,
+    total: u64,
+    copied: &mut u64,
+    on_progress: &mut dyn FnMut(u64, u64, &Path),
 ) -> Result<(), String> {
     check()?;
+    check_cancel(cancel)?;
     std::fs::create_dir_all(destination).map_err(io_error)?;
     let entries = std::fs::read_dir(source).map_err(io_error)?;
     for entry in entries {
         check()?;
+        check_cancel(cancel)?;
         let entry = entry.map_err(io_error)?;
         let file_type = entry.file_type().map_err(io_error)?;
         let from = entry.path();
         let to = destination.join(entry.file_name());
         if file_type.is_dir() {
-            copy_tree_checked(&from, &to, check)?;
+            copy_tree_checked_inner(
+                &from,
+                &to,
+                check,
+                cancel,
+                total,
+                copied,
+                on_progress,
+            )?;
         } else if file_type.is_symlink() {
             #[cfg(unix)]
             {
                 let target = std::fs::read_link(&from).map_err(io_error)?;
                 std::os::unix::fs::symlink(target, &to).map_err(io_error)?;
+                on_progress(*copied, total, &from);
             }
             #[cfg(not(unix))]
             {
                 if from.is_file() {
-                    std::fs::copy(&from, &to).map_err(io_error)?;
+                    copy_file_checked(&from, &to, check, cancel, &mut |bytes| {
+                        *copied = copied.saturating_add(bytes);
+                        on_progress(*copied, total, &from);
+                    })?;
                 } else {
                     return Err(format!(
                         "@t:steamDirect.failed\u{1f}symlink directory cannot be copied: {}",
@@ -67,14 +121,44 @@ fn copy_tree_checked(
                 }
             }
         } else {
-            std::fs::copy(&from, &to).map_err(io_error)?;
+            copy_file_checked(&from, &to, check, cancel, &mut |bytes| {
+                *copied = copied.saturating_add(bytes);
+                on_progress(*copied, total, &from);
+            })?;
         }
     }
     Ok(())
 }
 
+fn copy_tree_checked(
+    source: &Path,
+    destination: &Path,
+    check: &dyn Fn() -> Result<(), String>,
+    cancel: Option<&CancelToken>,
+    total: u64,
+    on_progress: &mut dyn FnMut(u64, u64, &Path),
+) -> Result<(), String> {
+    let mut copied = 0u64;
+    copy_tree_checked_inner(
+        source,
+        destination,
+        check,
+        cancel,
+        total,
+        &mut copied,
+        on_progress,
+    )
+}
+
 fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
-    copy_tree_checked(source, destination, &|| Ok(()))
+    copy_tree_checked(
+        source,
+        destination,
+        &|| Ok(()),
+        None,
+        tree_size(source),
+        &mut |_, _, _| {},
+    )
 }
 
 fn tree_size(path: &Path) -> u64 {
@@ -91,6 +175,15 @@ fn tree_size(path: &Path) -> u64 {
         } else if !file_type.is_symlink() {
             if let Ok(meta) = entry.metadata() {
                 total = total.saturating_add(meta.len());
+            }
+        } else {
+            // Unix symlinks are recreated as links (no file bytes). On Windows
+            // a symlinked file is copied as a real file, so count its target.
+            #[cfg(not(unix))]
+            if entry.path().is_file() {
+                if let Ok(meta) = std::fs::metadata(entry.path()) {
+                    total = total.saturating_add(meta.len());
+                }
             }
         }
     }
@@ -111,13 +204,33 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn move_tree_back(from: &Path, to: &Path) {
-    if from.exists() && !to.exists() {
-        if std::fs::rename(from, to).is_err() {
-            if copy_tree(from, to).is_ok() {
-                let _ = crate::legendary::transfers::force_remove_dir_all(from);
-            }
-        }
+fn move_tree_back(from: &Path, to: &Path) -> bool {
+    if !from.exists() || to.exists() {
+        return to.exists();
+    }
+    if std::fs::rename(from, to).is_ok() {
+        return true;
+    }
+    if copy_tree(from, to).is_ok() {
+        let _ = crate::legendary::transfers::force_remove_dir_all(from);
+        return true;
+    }
+    false
+}
+
+fn is_cross_device(error: &std::io::Error) -> bool {
+    #[cfg(unix)]
+    {
+        error.raw_os_error() == Some(17) // EXDEV
+    }
+    #[cfg(windows)]
+    {
+        error.raw_os_error() == Some(17) // ERROR_NOT_SAME_DEVICE
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = error;
+        false
     }
 }
 
@@ -148,16 +261,31 @@ fn move_game_with(
     force_copy: bool,
     cleanup_source: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<SteamDirectMove, String> {
+    move_game_with_check(steam, app_id, destination_library, force_copy, cleanup_source, &|| Ok(()))
+}
+
+#[cfg(test)]
+fn move_game_with_check(
+    steam: &Path,
+    app_id: &str,
+    destination_library: &str,
+    force_copy: bool,
+    cleanup_source: &dyn Fn(&Path) -> Result<(), String>,
+    check_copy: &dyn Fn() -> Result<(), String>,
+) -> Result<SteamDirectMove, String> {
     move_game_inner(
         steam,
         app_id,
         destination_library,
         force_copy,
         cleanup_source,
-        &|| Ok(()),
+        check_copy,
+        None,
+        None,
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn move_game_inner(
     steam: &Path,
     app_id: &str,
@@ -165,6 +293,8 @@ fn move_game_inner(
     force_copy: bool,
     cleanup_source: &dyn Fn(&Path) -> Result<(), String>,
     check_copy: &dyn Fn() -> Result<(), String>,
+    cancel: Option<&CancelToken>,
+    app: Option<&tauri::AppHandle>,
 ) -> Result<SteamDirectMove, String> {
     let acf = library::find_installed(steam, app_id)
         .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
@@ -176,6 +306,17 @@ fn move_game_inner(
     let source_dir = acf.game_dir()?;
     if !source_dir.is_dir() {
         return Err("@t:dl.notInstalled".to_string());
+    }
+    if let Some(other_app) = library::shared_install_dir(steam, app_id, &source_dir) {
+        return Err(format!(
+            "@t:steamDirect.sharedInstallDir\u{1f}{other_app}"
+        ));
+    }
+    let exes = crate::legendary::transfers::discover_game_executables(&source_dir, None);
+    if !exes.is_empty()
+        && crate::legendary::transfers::is_game_process_running(Some(&source_dir), &exes)
+    {
+        return Err("@t:steamDirect.gameRunning".to_string());
     }
     if !library::safe_to_delete(&source_common, &source_dir) {
         return Err("@t:steamDirect.unsafeMove".to_string());
@@ -191,16 +332,29 @@ fn move_game_inner(
         return Err("@t:steamDirect.moveTargetExists".to_string());
     }
     let acf_bytes = std::fs::read(&acf.path).map_err(io_error)?;
+    check_cancel(cancel)?;
 
-    let moved_by_rename = !force_copy && std::fs::rename(&source_dir, &destination_dir).is_ok();
+    let moved_by_rename = if force_copy {
+        false
+    } else {
+        match std::fs::rename(&source_dir, &destination_dir) {
+            Ok(()) => true,
+            Err(error) if is_cross_device(&error) => false,
+            Err(error) => return Err(io_error(error)),
+        }
+    };
     // Roll back a move that failed before the source manifest was removed.
     // A cross-drive copy still has its complete source, so only the partial
     // destination copy is discarded; a same-volume rename moves files back.
+    // Keep the destination ACF if the tree could not be moved back so the
+    // complete destination copy stays registered instead of orphaned.
     let rollback_before_source_removed = |destination_acf: &Path| {
-        let _ = std::fs::remove_file(destination_acf);
         if moved_by_rename {
-            move_tree_back(&destination_dir, &source_dir);
+            if move_tree_back(&destination_dir, &source_dir) {
+                let _ = std::fs::remove_file(destination_acf);
+            }
         } else {
+            let _ = std::fs::remove_file(destination_acf);
             let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
         }
     };
@@ -212,13 +366,63 @@ fn move_game_inner(
                 return Err("@t:dl.diskFull".to_string());
             }
         }
-        if let Err(error) = copy_tree_checked(&source_dir, &destination_dir, check_copy) {
+        super::emit_progress(
+            app,
+            app_id,
+            &acf.name,
+            "moving",
+            0,
+            needed.max(1),
+            0,
+            0,
+            0,
+            "",
+        );
+        let last_emit = std::cell::Cell::new(Instant::now());
+        let mut on_progress = |done: u64, total: u64, file: &Path| {
+            if last_emit.get().elapsed() >= Duration::from_millis(250) || done >= total {
+                last_emit.set(Instant::now());
+                super::emit_progress(
+                    app,
+                    app_id,
+                    &acf.name,
+                    "moving",
+                    done,
+                    total.max(1),
+                    0,
+                    0,
+                    0,
+                    &file.to_string_lossy(),
+                );
+            }
+        };
+        if let Err(error) = copy_tree_checked(
+            &source_dir,
+            &destination_dir,
+            check_copy,
+            cancel,
+            needed,
+            &mut on_progress,
+        ) {
             // A full disk or an abort mid-copy must not leave a partial
             // destination folder that makes the next move fail "target exists".
             let _ = crate::legendary::transfers::force_remove_dir_all(&destination_dir);
             return Err(error);
         }
+        super::emit_progress(
+            app,
+            app_id,
+            &acf.name,
+            "moving",
+            needed,
+            needed.max(1),
+            0,
+            0,
+            0,
+            "",
+        );
     }
+    check_cancel(cancel)?;
 
     let destination_acf = destination_steamapps.join(format!("appmanifest_{app_id}.acf"));
     if let Err(error) = write_atomic(&destination_acf, &acf_bytes) {
@@ -270,14 +474,17 @@ fn move_game_inner(
 /// Moves one installed app; the caller already verified Steam is closed and no
 /// direct job is running.
 pub(crate) fn move_game(
+    app: Option<&tauri::AppHandle>,
     app_id: &str,
     destination_library: &str,
+    cancel: Option<&CancelToken>,
 ) -> Result<SteamDirectMove, String> {
     let steam = transfer::ensure_closed()?;
     // A cross-drive copy can take minutes; stop before Steam writes the same
     // library if the client is opened during the copy.
     let last_check = std::cell::Cell::new(Instant::now());
     let check_copy = || {
+        check_cancel(cancel)?;
         if last_check.get().elapsed() >= Duration::from_secs(2) {
             last_check.set(Instant::now());
             if steam_client_running_now(&steam) {
@@ -293,6 +500,8 @@ pub(crate) fn move_game(
         false,
         &cleanup_source_after_copy,
         &check_copy,
+        cancel,
+        app,
     )
 }
 
@@ -384,7 +593,7 @@ mod tests {
         let (_root, steam, second, main_apps, game_dir) = move_fixture("copy-abort");
         let destination = second.join("steamapps").join("common").join("TestGame");
         let checks = std::cell::Cell::new(0usize);
-        let error = move_game_inner(
+        let error = move_game_with_check(
             &steam,
             "480",
             &second.to_string_lossy(),

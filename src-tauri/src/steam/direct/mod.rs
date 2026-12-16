@@ -238,12 +238,30 @@ fn enabled(app: &AppHandle) -> bool {
     crate::load_settings(app).steam_direct_enabled.unwrap_or(false)
 }
 
+fn require_supported() -> Result<(), String> {
+    if cfg!(windows) {
+        Ok(())
+    } else {
+        Err("@t:steamDirect.windowsOnly".to_string())
+    }
+}
+
+
+
 fn require_enabled(app: &AppHandle) -> Result<(), String> {
+    require_supported()?;
     if enabled(app) {
         Ok(())
     } else {
         Err("@t:steamDirect.disabled".to_string())
     }
+}
+
+/// Runs the blocking Steam install/process probe off the async runtime worker.
+async fn ensure_closed_blocking() -> Result<std::path::PathBuf, String> {
+    tokio::task::spawn_blocking(transfer::ensure_closed)
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?
 }
 
 /// Guards commands that need a connected account token with CM audience.
@@ -284,7 +302,7 @@ pub struct SteamDirectStatus {
 
 #[tauri::command]
 pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
-    let enabled_now = enabled(&app);
+    let enabled_now = cfg!(windows) && enabled(&app);
     let last_error_now = last_error();
     let app_for_task = app.clone();
     match tokio::task::spawn_blocking(move || {
@@ -331,6 +349,7 @@ pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
 
 #[tauri::command]
 pub fn steam_direct_set_enabled(app: AppHandle, enabled: bool) {
+    let enabled = enabled && cfg!(windows);
     let mut settings = crate::load_settings(&app);
     settings.steam_direct_enabled = Some(enabled);
     crate::save_settings(&app, &settings);
@@ -342,6 +361,7 @@ pub fn steam_direct_set_enabled(app: AppHandle, enabled: bool) {
 
 #[tauri::command]
 pub async fn steam_direct_libraries() -> Result<Vec<SteamDirectLibrary>, String> {
+    require_supported()?;
     let steam = tokio::task::spawn_blocking(|| steam_install_path())
         .await
         .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?
@@ -361,8 +381,7 @@ pub async fn steam_direct_register_library(
     require_enabled(&app)?;
     let _library = LIBRARY_LOCK.lock().await;
     ensure_idle()?;
-    transfer::ensure_closed()?;
-    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    let steam = ensure_closed_blocking().await?;
     let steam_for_task = steam.clone();
     let path_for_task = path.clone();
     tokio::task::spawn_blocking(move || {
@@ -370,7 +389,9 @@ pub async fn steam_direct_register_library(
     })
     .await
     .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
-    Ok(library::list_libraries(&steam))
+    tokio::task::spawn_blocking(move || library::list_libraries(&steam))
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))
 }
 
 /// Moves one installed app to another registered Steam library.
@@ -385,10 +406,18 @@ pub async fn steam_direct_move(
     if job_running(id) {
         return Err("@t:dl.alreadyQueued".to_string());
     }
-    let (guard, _cancel) = register_job(id)?;
+    let _library = LIBRARY_LOCK.lock().await;
+    let (guard, cancel) = register_job(id)?;
     let app_id_owned = app_id.clone();
+    let app_for_task = app.clone();
+    let cancel_for_task = cancel.clone();
     let result = tokio::task::spawn_blocking(move || {
-        move_game::move_game(&app_id_owned, &destination)
+        move_game::move_game(
+            Some(&app_for_task),
+            &app_id_owned,
+            &destination,
+            Some(&cancel_for_task),
+        )
     })
     .await
     .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
@@ -412,7 +441,10 @@ pub async fn steam_direct_plan(
     let _read = READ_CM_LOCK.lock().await;
     ensure_idle()?;
     let id = parse_app_id(&app_id)?;
-    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+    let steam = tokio::task::spawn_blocking(steam_install_path)
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?
+        .ok_or_else(|| "@t:steam.notInstalled".to_string())?;
     let client = auth::connect(&app).await.map_err(|error| {
         set_last_error(&error);
         error
@@ -438,9 +470,15 @@ pub async fn steam_direct_check_update(
     let _read = READ_CM_LOCK.lock().await;
     ensure_idle()?;
     parse_app_id(&app_id)?;
-    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
-    let acf = library::find_installed(&steam, &app_id)
-        .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
+    let app_id_for_lookup = app_id.clone();
+    let (steam, acf) = tokio::task::spawn_blocking(move || -> Result<_, String> {
+        let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+        let acf = library::find_installed(&steam, &app_id_for_lookup)
+            .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
+        Ok((steam, acf))
+    })
+    .await
+    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
     let client = auth::connect(&app).await?;
     transfer::check_update_with(&client, &steam, &acf).await
 }
@@ -450,8 +488,13 @@ pub async fn steam_direct_check_updates(app: AppHandle) -> Result<Vec<SteamDirec
     if !enabled(&app) {
         return Ok(Vec::new());
     }
-    let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
-    let records = library::load_records();
+    let (steam, records) = tokio::task::spawn_blocking(|| -> Result<_, String> {
+        let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
+        let records = library::load_records();
+        Ok((steam, records))
+    })
+    .await
+    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
     if records.is_empty() {
         return Ok(Vec::new());
     }
@@ -461,12 +504,19 @@ pub async fn steam_direct_check_updates(app: AppHandle) -> Result<Vec<SteamDirec
     let client = auth::connect(&app).await?;
     let mut updates = Vec::new();
     for record in records {
-        let Some(acf) = library::find_installed(&steam, &record.app_id) else {
-            continue;
-        };
         if job_running(record.app_id.parse::<u32>().unwrap_or(0)) {
             continue;
         }
+        let steam_for_lookup = steam.clone();
+        let record_id = record.app_id.clone();
+        let acf = tokio::task::spawn_blocking(move || {
+            library::find_installed(&steam_for_lookup, &record_id)
+        })
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?;
+        let Some(acf) = acf else {
+            continue;
+        };
         if let Ok(update) = transfer::check_update_with(&client, &steam, &acf).await {
             if update.update_available {
                 updates.push(update);
@@ -485,7 +535,7 @@ pub async fn steam_direct_install(
 ) -> Result<(), String> {
     require_enabled(&app)?;
     let id = parse_app_id(&app_id)?;
-    transfer::ensure_closed()?;
+    ensure_closed_blocking().await?;
     require_signed_in(&app)?;
     let (guard, cancel) = register_job(id)?;
     clear_last_error();
@@ -493,6 +543,7 @@ pub async fn steam_direct_install(
     tauri::async_runtime::spawn(async move {
         use tauri::Emitter;
         let result = {
+            let _library = LIBRARY_LOCK.lock().await;
             let _guard = guard;
             transfer::install_app(
                 Some(&app_for_task),
@@ -545,7 +596,7 @@ pub async fn steam_direct_verify(
     let id = parse_app_id(&app_id)?;
     let repair = repair.unwrap_or(false);
     if repair {
-        transfer::ensure_closed()?;
+        ensure_closed_blocking().await?;
         require_signed_in(&app)?;
     }
     ensure_idle()?;
@@ -566,6 +617,7 @@ pub async fn steam_direct_uninstall(
     if job_running(id) {
         return Err("@t:dl.alreadyQueued".to_string());
     }
+    let _library = LIBRARY_LOCK.lock().await;
     let (guard, cancel) = register_job(id)?;
     let delete_files = delete_files.unwrap_or(true);
     let id_text = app_id.clone();
@@ -595,6 +647,7 @@ pub async fn steam_direct_cleanup_partial(
 ) -> Result<(), String> {
     require_enabled(&app)?;
     let id = parse_app_id(&app_id)?;
+    let _library = LIBRARY_LOCK.lock().await;
     ensure_idle()?;
     let id_text = id.to_string();
     tokio::task::spawn_blocking(move || {

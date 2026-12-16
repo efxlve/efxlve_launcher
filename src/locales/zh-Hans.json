@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "已暂停的 Steam 下载",
   "steamDirect.sharedInstallDir": "此游戏文件夹也被 Steam 应用 {a1} 使用；请先卸载该副本。",
   "steamDirect.gameRunning": "卸载前请先关闭游戏。",
-  "steamDirect.cleanupPartialConfirm": "移除此暂停的下载并删除其部分文件？"
+  "steamDirect.cleanupPartialConfirm": "移除此暂停的下载并删除其部分文件？",
+  "steamDirect.passwordRequired": "此 Steam 分支需要密码；请选择公共分支或使用 Steam 客户端。",
+  "steamDirect.windowsOnly": "Steam 直接下载目前仅在 Windows 上可用。"
 }

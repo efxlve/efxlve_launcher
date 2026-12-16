@@ -5150,5 +5150,7 @@
   "steamDirect.pausedTitle": "Downloads do Steam pausados",
   "steamDirect.sharedInstallDir": "Esta pasta de jogo também é usada pelo app Steam {a1}; desinstale essa cópia primeiro.",
   "steamDirect.gameRunning": "Feche o jogo antes de desinstalá-lo.",
-  "steamDirect.cleanupPartialConfirm": "Remover este download pausado e excluir os arquivos parciais?"
+  "steamDirect.cleanupPartialConfirm": "Remover este download pausado e excluir os arquivos parciais?",
+  "steamDirect.passwordRequired": "Este branch da Steam exige uma senha; escolha o branch público ou use o cliente Steam.",
+  "steamDirect.windowsOnly": "Os downloads diretos da Steam estão disponíveis atualmente apenas no Windows."
 }
