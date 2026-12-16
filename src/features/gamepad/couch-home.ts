@@ -9,7 +9,7 @@
 import { allStoreSummaries, canonicalGameTitle, compareLibraryRecent, epicWideArt, libraryPlaytime } from "../../core/selectors";
 import { appAvailable, appFor, appLabel, availableApps, pinnedApps, type AppDef } from "../../core/apps";
 import { downloadBadgeCounts } from "../../core/download-badge";
-import { epicArt } from "../../core/game-view";
+import { epicArt, epicArtUrl } from "../../core/game-view";
 import { icon } from "../../core/icons";
 import {
   cachedImage,
@@ -105,7 +105,7 @@ export function renderCouchHome(): string {
   const heroArt = hero ? epicWideArt(hero) : null;
   if (heroArt?.startsWith("http")) warmImages([heroArt], IMAGE_HERO_WIDTH);
   const coverUrls = recentGames
-    .map((game) => game.cover)
+    .map((game) => epicArtUrl(game))
     .filter((url): url is string => Boolean(url?.startsWith("http")));
   if (coverUrls.length > 0) warmImages(coverUrls, IMAGE_COVER_WIDTH);
 
