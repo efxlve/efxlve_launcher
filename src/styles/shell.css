@@ -441,8 +441,12 @@ html.sb-narrow .sb-pinned-label {
   display: none;
 }
 html.sb-narrow .sb-pinned {
-  /* Compact 2x5 micro-grid fits all 10 pinned apps with no scrollbar. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Compact 2x5 micro-grid fits all 10 pinned apps with no scrollbar. Flex wrap
+     centers one pin and any short last row under the rest of the icon rail. */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
   gap: 3px;
   max-height: none;
   overflow-y: visible;
@@ -452,6 +456,8 @@ html.sb-narrow .sb-pinned::-webkit-scrollbar {
   display: none;
 }
 html.sb-narrow .sb-app {
+  flex: 0 0 28px;
+  width: 28px;
   height: 28px;
   aspect-ratio: auto;
   max-height: none;
