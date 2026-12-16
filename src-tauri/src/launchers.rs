@@ -387,7 +387,7 @@ fn watch_delegated_session(app: AppHandle, store: String, key: String, game: Cli
             None => serde_json::json!({ "id": key, "running": false }),
         };
         let _ = app.emit("game-status", payload);
-        crate::legendary::transfers::wake_main_window(&app);
+        crate::legendary::transfers::refresh_main_window(&app);
     });
 }
 

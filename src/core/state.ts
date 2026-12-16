@@ -55,6 +55,7 @@ import {
   INITIAL_CARD_CHUNK,
   MINIMIZE_TRAY_KEY,
   MINIMIZE_ON_GAME_KEY,
+  RESTORE_ON_GAME_EXIT_KEY,
   COVER_STATS_KEY,
   SURFACE_KEY,
   APP_ICON_KEY,
@@ -960,6 +961,8 @@ export const S = {
   pictureCacheBytes: null as number | null,
   /** Default off: only an explicit `"true"` minimizes on game start. */
   minimizeOnGame: (localStorage.getItem(MINIMIZE_ON_GAME_KEY) === "true") as boolean,
+  /** Default off: only an explicit `"true"` brings the launcher back on game exit. */
+  restoreOnGameExit: (localStorage.getItem(RESTORE_ON_GAME_EXIT_KEY) === "true") as boolean,
   showCoverStats: (localStorage.getItem(COVER_STATS_KEY) !== "false") as boolean,
   showCoverTitles: (localStorage.getItem(COVER_TITLES_KEY) === "true") as boolean,
   /** Library grid density; "auto" keeps the responsive six-column default. */

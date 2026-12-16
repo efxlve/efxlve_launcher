@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "يفتح المشغّل تلقائيًا عند تسجيل الدخول.",
   "settings.minimizeOnGame": "تصغير عند بدء اللعبة",
   "settings.minimizeOnGameDesc": "يُرسل المشغّل إلى شريط المهام فور بدء اللعبة.",
+  "settings.restoreOnGameExit": "إظهار المشغّل عند إغلاق اللعبة",
+  "settings.restoreOnGameExitDesc": "يستعيد المشغّل ويضعه في المقدمة بعد إغلاق اللعبة. متوقف افتراضيًا.",
   "settings.autostartFailed": "تعذّر تحديث إدخال بدء التشغيل في Windows.",
   "tray.show": "إظهار",
   "tray.quit": "إنهاء",

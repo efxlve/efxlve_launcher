@@ -256,6 +256,8 @@
   "settings.startWithWindowsDesc": "Opens the launcher automatically when you sign in.",
   "settings.minimizeOnGame": "Minimize when a game starts",
   "settings.minimizeOnGameDesc": "Sends the launcher to the taskbar as soon as a game launches.",
+  "settings.restoreOnGameExit": "Bring launcher to front when a game closes",
+  "settings.restoreOnGameExitDesc": "Restores and focuses the launcher after a game exits. Off by default.",
   "settings.autostartFailed": "Could not update the Windows startup entry.",
   "tray.show": "Show",
   "tray.quit": "Quit",

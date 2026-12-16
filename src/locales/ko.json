@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "로그인하면 런처가 자동으로 열립니다.",
   "settings.minimizeOnGame": "게임 시작 시 최소화",
   "settings.minimizeOnGameDesc": "게임이 시작되면 런처를 작업 표시줄로 내립니다.",
+  "settings.restoreOnGameExit": "게임 종료 시 런처를 앞으로 가져오기",
+  "settings.restoreOnGameExitDesc": "게임이 끝나면 런처를 복원하고 앞으로 가져옵니다. 기본적으로 꺼져 있습니다.",
   "settings.autostartFailed": "Windows 시작 항목을 업데이트할 수 없습니다.",
   "tray.show": "표시",
   "tray.quit": "종료",

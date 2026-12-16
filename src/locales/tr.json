@@ -256,6 +256,8 @@
   "settings.startWithWindowsDesc": "Oturum açtığında launcher kendiliğinden açılır.",
   "settings.minimizeOnGame": "Oyun başlayınca simge durumuna küçült",
   "settings.minimizeOnGameDesc": "Oyun açılır açılmaz launcher'ı görev çubuğuna indirir.",
+  "settings.restoreOnGameExit": "Oyun kapanınca launcher'ı öne getir",
+  "settings.restoreOnGameExitDesc": "Oyun kapandıktan sonra launcher'ı geri yükler ve öne getirir. Varsayılan olarak kapalıdır.",
   "settings.autostartFailed": "Windows başlangıç kaydı güncellenemedi.",
   "tray.show": "Göster",
   "tray.quit": "Çıkış",

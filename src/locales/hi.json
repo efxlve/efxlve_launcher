@@ -256,6 +256,8 @@
   "settings.startWithWindowsDesc": "साइन इन करने पर लॉन्चर को स्वचालित रूप से खोलता है।",
   "settings.minimizeOnGame": "गेम शुरू होने पर न्यूनतम करें",
   "settings.minimizeOnGameDesc": "गेम लॉन्च होते ही लॉन्चर को टास्कबार में भेज देता है।",
+  "settings.restoreOnGameExit": "गेम बंद होने पर लॉन्चर को सामने लाएं",
+  "settings.restoreOnGameExitDesc": "गेम बंद होने के बाद लॉन्चर को बहाल कर सामने लाता है। डिफ़ॉल्ट रूप से बंद।",
   "settings.autostartFailed": "Windows स्टार्टअप प्रविष्टि अपडेट नहीं की जा सकी।",
   "tray.show": "दिखाएं",
   "tray.quit": "बाहर निकलें",

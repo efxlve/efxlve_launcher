@@ -683,6 +683,17 @@ fn app_minimize(app: AppHandle) -> Result<(), String> {
     window.minimize().map_err(|e| e.to_string())
 }
 
+/// Opt-in "bring launcher to front when a game closes" action from the UI.
+#[tauri::command]
+fn app_restore_window(app: AppHandle) -> Result<(), String> {
+    let window = app
+        .get_window("main")
+        .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
+    let _ = window.unminimize();
+    let _ = window.show();
+    window.set_focus().map_err(|e| e.to_string())
+}
+
 /// Starts the native window drag from the HTML window bar. The bar does not
 /// use `data-tauri-drag-region`; on Windows that becomes a caption click whose
 /// state can outlive a modal or an HMR reload and swallow the top strip.
@@ -2401,6 +2412,7 @@ fn main() {
             image_cache::image_cache_size,
             image_cache::clear_image_cache,
             app_minimize,
+            app_restore_window,
             app_start_drag,
             app_get_autostart,
             perf::perf_mark,

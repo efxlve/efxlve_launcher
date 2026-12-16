@@ -113,6 +113,8 @@ export const STEAM_TRY_RATE_TIME_KEY = "efxlve-steam-try-rate-time";
 
 /** Settings > System: send the launcher to the taskbar when a game starts. */
 export const MINIMIZE_ON_GAME_KEY = "efxlve-minimize-on-game";
+/** Settings > System: bring the launcher back when a game closes. Off by default. */
+export const RESTORE_ON_GAME_EXIT_KEY = "efxlve-restore-on-game-exit";
 
 /** Set once, so the "start with Windows" default never overrides a choice. */
 export const AUTOSTART_INIT_KEY = "efxlve-autostart-init";

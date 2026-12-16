@@ -148,7 +148,7 @@ pub async fn epic_stop_game(app: AppHandle, app_name: String) -> Result<String, 
         kill_process_tree(*pid).await;
     }
     crate::legendary::screenshots::clear_active_running_game(&app_name);
-    wake_main_window(&app);
+    refresh_main_window(&app);
     let _ = app.emit(
         "game-status",
         serde_json::json!({ "id": app_name, "running": false }),
@@ -177,7 +177,7 @@ pub async fn stop_game_at_path(
         kill_process_tree(*pid).await;
     }
     crate::legendary::screenshots::clear_active_running_game(&app_name);
-    wake_main_window(&app);
+    refresh_main_window(&app);
     let _ = app.emit(
         "game-status",
         serde_json::json!({ "id": app_name, "running": false }),
@@ -372,15 +372,19 @@ pub(super) fn shared_host_exe(name: &str) -> bool {
 }
 
 /// WebView2 goes blank after a fullscreen game is killed. Nudging the window
-/// size forces the surface to composite again.
-pub fn wake_main_window(app: &AppHandle) {
+/// size forces the surface to composite again. Closing a game must not pull the
+/// launcher forward: a minimized or hidden window stays where the player left
+/// it, and a background window is nudged without being shown or focused.
+pub fn refresh_main_window(app: &AppHandle) {
     let Some(window) = app.get_window("main") else {
         return;
     };
-    let _ = window.unminimize();
-    let _ = window.show();
-    let _ = window.set_focus();
-    if window.is_fullscreen().unwrap_or(false) || window.is_maximized().unwrap_or(false) {
+    if !should_refresh_main_window(
+        window.is_visible().unwrap_or(false),
+        window.is_minimized().unwrap_or(false),
+        window.is_fullscreen().unwrap_or(false),
+        window.is_maximized().unwrap_or(false),
+    ) {
         return;
     }
     let Ok(size) = window.inner_size() else {
@@ -392,6 +396,17 @@ pub fn wake_main_window(app: &AppHandle) {
     };
     let _ = window.set_size(tauri::Size::Physical(nudged));
     let _ = window.set_size(tauri::Size::Physical(size));
+}
+
+/// Only a visible, restored window has a surface worth nudging. Minimized,
+/// hidden, fullscreen and maximized windows are left alone.
+fn should_refresh_main_window(
+    visible: bool,
+    minimized: bool,
+    fullscreen: bool,
+    maximized: bool,
+) -> bool {
+    visible && !minimized && !fullscreen && !maximized
 }
 
 #[cfg(target_os = "windows")]
@@ -1435,7 +1450,7 @@ pub(super) async fn spawn_launched(
             );
         }
 
-        wake_main_window(&app_bg);
+        refresh_main_window(&app_bg);
         let _ = app_bg.emit(
             "game-status",
             serde_json::json!({
@@ -1630,6 +1645,15 @@ mod tests {
             "executable": executable,
         }))
         .expect("installed game")
+    }
+
+    #[test]
+    fn a_closed_game_never_refreshes_a_minimized_or_hidden_launcher() {
+        assert!(should_refresh_main_window(true, false, false, false));
+        assert!(!should_refresh_main_window(false, false, false, false));
+        assert!(!should_refresh_main_window(true, true, false, false));
+        assert!(!should_refresh_main_window(true, false, true, false));
+        assert!(!should_refresh_main_window(true, false, false, true));
     }
 
     #[test]

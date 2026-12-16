@@ -61,6 +61,7 @@ import {
   FULLSCREEN_HINTS_KEY,
   CONTROLLER_BRIDGE_KEY,
   MINIMIZE_ON_GAME_KEY,
+  RESTORE_ON_GAME_EXIT_KEY,
   AUTOSTART_INIT_KEY,
   isTauri,
 } from "../../core/constants";
@@ -2187,6 +2188,10 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-minimize-on-game") {
     S.minimizeOnGame = !S.minimizeOnGame;
     localStorage.setItem(MINIMIZE_ON_GAME_KEY, String(S.minimizeOnGame));
+    render();
+  } else if (act === "toggle-restore-on-game-exit") {
+    S.restoreOnGameExit = !S.restoreOnGameExit;
+    localStorage.setItem(RESTORE_ON_GAME_EXIT_KEY, String(S.restoreOnGameExit));
     render();
   } else if (act === "toggle-auto-backup") {
     S.autoBackupOnExit = !S.autoBackupOnExit;

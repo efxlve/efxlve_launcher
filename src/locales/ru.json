@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "Автоматически открывает лаунчер при входе в систему.",
   "settings.minimizeOnGame": "Сворачивать при запуске игры",
   "settings.minimizeOnGameDesc": "Сворачивает лаунчер в панель задач при запуске игры.",
+  "settings.restoreOnGameExit": "Показывать лаунчер при закрытии игры",
+  "settings.restoreOnGameExitDesc": "Восстанавливает и выводит лаунчер на передний план после выхода из игры. По умолчанию выключено.",
   "settings.autostartFailed": "Не удалось обновить запись автозапуска Windows.",
   "tray.show": "Показать",
   "tray.quit": "Выйти",

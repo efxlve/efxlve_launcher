@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "登录 Windows 时自动打开启动器。",
   "settings.minimizeOnGame": "游戏启动时最小化",
   "settings.minimizeOnGameDesc": "游戏启动后立即将启动器最小化到任务栏。",
+  "settings.restoreOnGameExit": "游戏关闭时将启动器置于前台",
+  "settings.restoreOnGameExitDesc": "游戏退出后恢复启动器并将其置于前台。默认关闭。",
   "settings.autostartFailed": "无法更新 Windows 启动项。",
   "tray.show": "显示",
   "tray.quit": "退出",

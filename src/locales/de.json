@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "Öffnet den Launcher automatisch bei der Anmeldung.",
   "settings.minimizeOnGame": "Beim Spielstart minimieren",
   "settings.minimizeOnGameDesc": "Schickt den Launcher in die Taskleiste, sobald ein Spiel startet.",
+  "settings.restoreOnGameExit": "Launcher beim Schließen eines Spiels in den Vordergrund holen",
+  "settings.restoreOnGameExitDesc": "Stellt den Launcher nach dem Beenden eines Spiels wieder her und holt ihn in den Vordergrund. Standardmäßig aus.",
   "settings.autostartFailed": "Der Windows-Autostart-Eintrag konnte nicht aktualisiert werden.",
   "tray.show": "Anzeigen",
   "tray.quit": "Beenden",

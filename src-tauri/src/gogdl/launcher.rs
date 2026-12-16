@@ -266,7 +266,7 @@ pub async fn gog_stop_game(app: AppHandle, game_id: String) -> Result<String, St
     crate::legendary::playtime_session::finish();
     crate::legendary::screenshots::clear_active_running_game(&composite_id);
     crate::comet::stop();
-    crate::legendary::transfers::wake_main_window(&app);
+    crate::legendary::transfers::refresh_main_window(&app);
 
     let _ = app.emit(
         "game-status",

@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "เปิดตัวเรียกเกมอัตโนมัติเมื่อคุณลงชื่อเข้าใช้",
   "settings.minimizeOnGame": "ย่อหน้าต่างเมื่อเกมเริ่ม",
   "settings.minimizeOnGameDesc": "ย่อตัวเรียกเกมลงแถบงานทันทีที่เกมเริ่ม",
+  "settings.restoreOnGameExit": "นำตัวเรียกเกมขึ้นมาเมื่อเกมปิด",
+  "settings.restoreOnGameExitDesc": "คืนค่าและนำตัวเรียกเกมขึ้นมาด้านหน้าหลังเกมปิด ปิดเป็นค่าเริ่มต้น",
   "settings.autostartFailed": "อัปเดตรายการเริ่มต้นของ Windows ไม่สำเร็จ",
   "tray.show": "แสดง",
   "tray.quit": "ออก",

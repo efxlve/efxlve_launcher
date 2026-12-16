@@ -62,7 +62,7 @@ import { achGameNotificationsEnabled } from "../../core/ach-game-prefs";
 import { clearAchievementAnswer, storeAchievementAnswer } from "../../core/achievement-answer";
 import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { syncAchievementIcon } from "../../core/achievements";
-import { appMinimize, appSetAutostart } from "../../core/window";
+import { appMinimize, appRestoreWindow, appSetAutostart } from "../../core/window";
 import { modalRoot } from "../../core/dom";
 
 import {
@@ -1427,6 +1427,11 @@ export async function initApp(hooks: {
         }
         // A duplicate stop event must not toast again.
         if (!wasRunning) return;
+        // Opt-in: bring the launcher back after a game closes. Off by default
+        // so a minimized launcher stays in the taskbar.
+        if (S.restoreOnGameExit) {
+          void appRestoreWindow().catch(() => {});
+        }
         if (sum && S.currentModalAppName === id) paintGameMeta(sum);
         if (S.currentModalAppName === id) refreshGameActionUi(id);
         void invoke("overlay_clear_active_game", { appName: id }).catch(() => {});

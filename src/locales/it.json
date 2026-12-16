@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "Apre il launcher automaticamente all'accesso.",
   "settings.minimizeOnGame": "Riduci all'avvio di un gioco",
   "settings.minimizeOnGameDesc": "Manda il launcher nella barra delle applicazioni all'avvio di un gioco.",
+  "settings.restoreOnGameExit": "Porta il launcher in primo piano alla chiusura di un gioco",
+  "settings.restoreOnGameExitDesc": "Ripristina e mette in primo piano il launcher quando un gioco termina. Disattivato per impostazione predefinita.",
   "settings.autostartFailed": "Impossibile aggiornare la voce di avvio di Windows.",
   "tray.show": "Mostra",
   "tray.quit": "Esci",

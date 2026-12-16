@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "Abre o launcher automaticamente ao entrar.",
   "settings.minimizeOnGame": "Minimizar quando um jogo inicia",
   "settings.minimizeOnGameDesc": "Envia o launcher para a barra de tarefas assim que um jogo inicia.",
+  "settings.restoreOnGameExit": "Trazer o launcher para frente quando um jogo fechar",
+  "settings.restoreOnGameExitDesc": "Restaura e foca o launcher quando um jogo termina. Desativado por padrão.",
   "settings.autostartFailed": "Não foi possível atualizar a entrada de inicialização do Windows.",
   "tray.show": "Mostrar",
   "tray.quit": "Sair",

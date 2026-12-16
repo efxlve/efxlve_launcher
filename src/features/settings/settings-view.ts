@@ -2344,6 +2344,7 @@ function renderSystem(): string {
       row(t("settings.minimizeToTray"), t("settings.minimizeToTrayDesc"), toggle("toggle-minimize-tray", S.minimizeToTray)) +
       (IS_WINDOWS ? row(t("settings.startWithWindows"), t("settings.startWithWindowsDesc"), toggle("toggle-autostart", S.startWithWindows)) : "") +
       row(t("settings.minimizeOnGame"), t("settings.minimizeOnGameDesc"), toggle("toggle-minimize-on-game", S.minimizeOnGame)) +
+      row(t("settings.restoreOnGameExit"), t("settings.restoreOnGameExitDesc"), toggle("toggle-restore-on-game-exit", S.restoreOnGameExit)) +
       row(t("settings.autoBackup"), t("settings.autoBackupDesc"), toggle("toggle-auto-backup", S.autoBackupOnExit)),
       t("settings.secSystem"),
     ) +

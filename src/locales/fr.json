@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "Ouvre le launcher automatiquement à l'ouverture de session.",
   "settings.minimizeOnGame": "Réduire au lancement d'un jeu",
   "settings.minimizeOnGameDesc": "Réduit le launcher dans la barre des tâches dès qu'un jeu se lance.",
+  "settings.restoreOnGameExit": "Mettre le launcher au premier plan à la fermeture d'un jeu",
+  "settings.restoreOnGameExitDesc": "Restaure et met le launcher au premier plan après la fermeture d'un jeu. Désactivé par défaut.",
   "settings.autostartFailed": "Impossible de mettre à jour l'entrée de démarrage Windows.",
   "tray.show": "Afficher",
   "tray.quit": "Quitter",

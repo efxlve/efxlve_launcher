@@ -238,6 +238,8 @@
   "settings.startWithWindowsDesc": "Otwiera launcher automatycznie po zalogowaniu.",
   "settings.minimizeOnGame": "Minimalizuj przy starcie gry",
   "settings.minimizeOnGameDesc": "Minimalizuje launcher do paska zadań po uruchomieniu gry.",
+  "settings.restoreOnGameExit": "Przywracaj launcher po zamknięciu gry",
+  "settings.restoreOnGameExitDesc": "Przywraca i ustawia launcher na pierwszym planie po zakończeniu gry. Domyślnie wyłączone.",
   "settings.autostartFailed": "Nie udało się zaktualizować wpisu autostartu Windows.",
   "tray.show": "Pokaż",
   "tray.quit": "Zakończ",
