@@ -1,6 +1,6 @@
 /**
  * Curated pastel, cozy, minimal, OLED and architectural studio themes
- * (50 built-in recipes: 22 dark, 28 light).
+ * (51 built-in recipes: 23 dark, 28 light).
  */
 import type { ThemeDef } from "./types";
 import { defineTheme } from "./recipe";
@@ -607,6 +607,36 @@ export const CATALOG_ATELIER_THEMES: readonly ThemeDef[] = [
       "--shell-bg": "#000000",
       "--winbar-bg": "#000000",
       "--sidebar-bg": "#04060a",
+    },
+  }),
+  defineTheme({
+    id: "oled-liquid-glass",
+    name: "OLED Liquid Glass",
+    bg: "#000000",
+    surface: "#161d28",
+    accent: "#bae6fd",
+    accentHover: "#e0f2fe",
+    accent2: "#7dd3fc",
+    light: false,
+    radius: "round",
+    glow: "subtle",
+    cardGlass: true,
+    borderStyle: "subtle",
+    tags: ["minimal", "oled", "glass", "liquid", "blue", "dark"],
+    tokens: {
+      "--shell-bg":
+        "radial-gradient(ellipse 60% 46% at 16% 6%, rgba(56, 189, 248, 0.18) 0%, transparent 70%), radial-gradient(ellipse 52% 42% at 86% 18%, rgba(129, 140, 248, 0.14) 0%, transparent 72%), radial-gradient(ellipse 58% 46% at 54% 104%, rgba(45, 212, 191, 0.1) 0%, transparent 74%), #000000",
+      "--winbar-bg": "rgba(8, 12, 18, 0.62)",
+      "--sidebar-bg": "rgba(8, 12, 18, 0.58)",
+      "--surface-1": "rgba(14, 20, 29, 0.6)",
+      "--surface-2": "rgba(26, 37, 52, 0.58)",
+      "--surface-3": "rgba(42, 58, 80, 0.55)",
+      "--line": "rgba(186, 230, 253, 0.14)",
+      "--line-strong": "rgba(186, 230, 253, 0.28)",
+      "--accent-tint": "rgba(186, 230, 253, 0.14)",
+      "--text": "#f4f9ff",
+      "--text-2": "#a9bdd1",
+      "--text-3": "#6b8299",
     },
   }),
   defineTheme({

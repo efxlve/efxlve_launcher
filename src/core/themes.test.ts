@@ -182,12 +182,12 @@ describe("theme registry", () => {
     }
   });
 
-  it("ships 251 built-in themes after the catalog loads", async () => {
+  it("ships 252 built-in themes after the catalog loads", async () => {
     await ensureThemeCatalog();
     const builtins = themes().filter((theme) => !theme.custom);
-    expect(builtins).toHaveLength(251);
-    expect(new Set(builtins.map((theme) => theme.id)).size).toBe(251);
-    expect(new Set(builtins.map((theme) => theme.name ?? theme.labelKey)).size).toBe(251);
+    expect(builtins).toHaveLength(252);
+    expect(new Set(builtins.map((theme) => theme.id)).size).toBe(252);
+    expect(new Set(builtins.map((theme) => theme.name ?? theme.labelKey)).size).toBe(252);
   });
 });
 
