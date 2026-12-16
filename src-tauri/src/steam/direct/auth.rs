@@ -168,9 +168,7 @@ fn login_error(error: LoginError) -> String {
         // transient: the vault stays intact and the UI must not claim the user
         // was signed out.
         LoginError::LogonFailed(code) => format!("@t:steamDirect.failed\u{1f}{code:?}"),
-        LoginError::Transport(_) | LoginError::NoCmServers => {
-            "@t:steam.err.network".to_string()
-        }
+        LoginError::Transport(_) | LoginError::NoCmServers => "@t:steam.err.network".to_string(),
         other => format!("@t:steamDirect.failed\u{1f}{other}"),
     }
 }
@@ -220,11 +218,7 @@ pub(crate) async fn connect(app: &tauri::AppHandle) -> Result<SteamClient<Logged
             if is_permanent_login_rejection(&error) {
                 // Only remove the session whose exact token Steam rejected;
                 // a concurrent account switch or fresh login must survive.
-                crate::steam_auth::invalidate_active_session(
-                    app,
-                    &expected_id,
-                    &expected_token,
-                );
+                crate::steam_auth::invalidate_active_session(app, &expected_id, &expected_token);
             }
             Err(login_error(error))
         }
@@ -286,7 +280,9 @@ pub(crate) fn owner_any(app: Option<&tauri::AppHandle>) -> String {
     if let Some(app) = app {
         return steam_id(app);
     }
-    local_token().map(|(_, steam_id, _)| steam_id).unwrap_or_default()
+    local_token()
+        .map(|(_, steam_id, _)| steam_id)
+        .unwrap_or_default()
 }
 
 #[derive(Debug, Clone)]
@@ -346,7 +342,8 @@ mod tests {
 
     #[test]
     fn login_users_pick_the_newest_timestamp_when_no_most_recent_flag() {
-        let dir = std::env::temp_dir().join(format!("efxlve-steam-direct-users-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("efxlve-steam-direct-users-{}", std::process::id()));
         let config = dir.join("config");
         std::fs::create_dir_all(&config).unwrap();
         std::fs::write(
@@ -396,7 +393,9 @@ mod tests {
             EResultError::LoggedInElsewhere,
             EResultError::NoConnection,
         ] {
-            assert!(!is_permanent_login_rejection(&LoginError::LogonFailed(code)));
+            assert!(!is_permanent_login_rejection(&LoginError::LogonFailed(
+                code
+            )));
         }
         assert!(is_permanent_login_rejection(&LoginError::InvalidPassword));
         assert!(!is_permanent_login_rejection(&LoginError::NoCmServers));

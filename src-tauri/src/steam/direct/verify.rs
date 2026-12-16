@@ -166,7 +166,9 @@ where
 {
     let meta = match std::fs::symlink_metadata(path) {
         Ok(meta) => meta,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(FileState::Missing),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(FileState::Missing)
+        }
         Err(_) => return Ok(FileState::Corrupt),
     };
     if meta.is_dir() || meta.file_type().is_symlink() {
@@ -349,10 +351,9 @@ async fn resolve_depots(
     let mut resolved: Vec<ResolvedDepot> = Vec::new();
     let mut pending: Vec<(u32, u64, Option<DepotKey>)> = Vec::new();
     for old in &acf.depots {
-        let (Ok(depot_id), Ok(manifest_id)) = (
-            old.depot_id.parse::<u32>(),
-            old.manifest_id.parse::<u64>(),
-        ) else {
+        let (Ok(depot_id), Ok(manifest_id)) =
+            (old.depot_id.parse::<u32>(), old.manifest_id.parse::<u64>())
+        else {
             continue;
         };
         let key = record
@@ -503,8 +504,7 @@ pub(crate) async fn verify_app(
         let _read = cancel_or(Some(&cancel), super::READ_CM_LOCK.lock()).await?;
         cancel_or(Some(&cancel), auth::connect_any(app)).await??
     };
-    let (servers, _pool) =
-        cancel_or(Some(&cancel), content::cdn_pool(&client)).await??;
+    let (servers, _pool) = cancel_or(Some(&cancel), content::cdn_pool(&client)).await??;
     let bad_depots_total_bytes: u64 = resolved
         .iter()
         .enumerate()
@@ -579,10 +579,8 @@ mod tests {
 
     #[test]
     fn directory_entries_are_not_reported_as_corrupt_files() {
-        let root = std::env::temp_dir().join(format!(
-            "efxlve-steam-direct-verify-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("efxlve-steam-direct-verify-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let game = root.join("Game");
         std::fs::create_dir_all(game.join("sub")).unwrap();

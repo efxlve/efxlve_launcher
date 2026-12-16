@@ -14,6 +14,7 @@ import { summaryOf } from "../../../core/selectors";
 import { patchLibraryCardDom } from "../../../core/game-view";
 import { localizeMessage, t as i18nT } from "../../../i18n";
 import { esc } from "../../../core/utils";
+import { icon } from "../../../core/icons";
 import { IS_MACOS, IS_WINDOWS } from "../../../core/platform";
 
 /** Path identity for comparing registered library folders on this host. */
@@ -224,7 +225,13 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         const moving = S.steamDirectMoving.has(id);
         // Cancel overrides a pause request: a paused row must not appear after
         // the user explicitly cancelled the job. A move keeps its paused row.
-        if (!moving) {
+        // Cancelling a plain verify or repair only stops verification; it must
+        // not touch a paused install/update row for the same app.
+        const repairOnly =
+          S.steamDirectVerifying.has(id) && S.steamDirectProgress[id]?.phase === "repair";
+        const verifyOnly =
+          S.steamDirectVerifying.has(id) && !S.steamDirectInstalling.has(id);
+        if (!moving && !verifyOnly && !repairOnly) {
           S.steamDirectPauseRequested.delete(id);
           if (S.steamDirectInstalling.has(id)) S.steamDirectCleanupRequested.add(id);
           delete S.steamDirectPaused[id];
@@ -481,6 +488,20 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       const verifyStatus = verifyRow?.querySelector<HTMLElement>("[data-steam-direct-status]");
       const verifyButton = target instanceof HTMLButtonElement ? target : null;
       if (verifyButton) verifyButton.disabled = true;
+      const verifyActions = verifyRow?.querySelector<HTMLElement>(".row-actions");
+      const verifyCancel = verifyActions?.querySelector<HTMLElement>(
+        "[data-act='steam-direct-cancel']",
+      ) ?? null;
+      let verifyCancelButton: HTMLButtonElement | null = null;
+      if (verifyActions && !verifyCancel) {
+        verifyActions.insertAdjacentHTML(
+          "beforeend",
+          `<button class="btn ghost small" data-act="steam-direct-cancel" data-id="${esc(id)}">${icon("x", 13)} ${i18nT("common.cancel")}</button>`,
+        );
+        verifyCancelButton = verifyActions.querySelector<HTMLButtonElement>(
+          "[data-act='steam-direct-cancel']",
+        );
+      }
       if (verifyStatus) verifyStatus.textContent = i18nT("manage.verifying");
       toast(i18nT("manage.verifying"), "");
       void steamDirectVerify(id, false)
@@ -527,6 +548,8 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           if (mappedRow) mappedRow.downloading = false;
           if (S.view === "library") patchLibraryCardDom(verifiedApp);
           if (verifyButton?.isConnected) verifyButton.disabled = false;
+          if (verifyCancelButton?.isConnected) verifyCancelButton.remove();
+          S.steamDirectCleanupRequested.delete(id);
           updateBadge("full");
           scheduleRender();
         });
@@ -581,6 +604,9 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           S.steamDirectVerifying.delete(id);
           S.steamDirectInstalling.delete(id);
           S.steamDirectPauseRequested.delete(id);
+          // Repair cancels don't emit steam-direct-failed; drop the cleanup
+          // marker here so a later failed job cannot consume a stale flag.
+          S.steamDirectCleanupRequested.delete(id);
           if (repairButton?.isConnected) repairButton.disabled = false;
           delete S.steamDirectApps[id];
           delete S.steamDirectProgress[id];

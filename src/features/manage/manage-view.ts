@@ -1175,7 +1175,7 @@ export function renderDrawerManage(s: EpicSummary): string {
           t("manage.verifyDesc"),
           `<button class="btn ghost small" data-act="steam-direct-verify" data-id="${steamId}">${icon("shield-check", 13)} ${t("manage.verify")}</button>
            ${S.steamDirectNeedsRepair.has(steamId) ? `<button class="btn primary small" data-act="steam-direct-repair" data-id="${steamId}">${icon("refresh", 13)} ${t("manage.eaContentRepair")}</button>` : ""}
-           <span class="row-meta" data-steam-direct-status></span>`,
+           <span class="row-meta tabular-nums" data-steam-direct-status="${esc(steamId)}"></span>`,
         )
       : row(
           t("manage.verifyTitle"),

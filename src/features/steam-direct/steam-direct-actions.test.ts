@@ -26,6 +26,7 @@ beforeEach(() => {
   S.steamDirectUpdates = {};
   S.steamDirectStatus = null;
   S.steamDirectEnabled = false;
+  S.steamAuth = null;
   S.offlineMode = false;
   steam.directStatus.mockReset();
   steam.checkUpdates.mockReset();
@@ -53,6 +54,7 @@ describe("steam direct paused persistence", () => {
       appId: "480",
       appName: "steam::480",
       title: "Spacewar",
+      steamId: "76561198000000001",
       library: null,
       language: "english",
       plan: null,
@@ -64,6 +66,7 @@ describe("steam direct paused persistence", () => {
 
     restoreSteamDirectPaused();
     expect(S.steamDirectPaused["480"]?.title).toBe("Spacewar");
+    expect(S.steamDirectPaused["480"]?.steamId).toBe("76561198000000001");
     expect(S.steamDirectPaused["480"]?.doneBytes).toBe(5);
   });
 
@@ -83,6 +86,7 @@ describe("steam direct paused persistence", () => {
       appId: "480",
       appName: "steam::480",
       title: "Spacewar",
+      steamId: "76561198000000001",
       library: null,
       language: "english",
       plan: null,
@@ -91,6 +95,9 @@ describe("steam direct paused persistence", () => {
     };
     S.steamDirectPauseRequested.add("480");
     S.steamDirectNeedsRepair.add("480");
+    S.steamDirectInstalling.add("480");
+    S.steamDirectVerifying.add("480");
+    S.steamDirectMoving.add("480");
     persistSteamDirectPaused();
 
     resetSteamDirectSessionState();
@@ -98,8 +105,50 @@ describe("steam direct paused persistence", () => {
     expect(Object.keys(S.steamDirectPaused)).toHaveLength(0);
     expect(S.steamDirectPauseRequested.size).toBe(0);
     expect(S.steamDirectNeedsRepair.size).toBe(0);
+    expect(S.steamDirectInstalling.size).toBe(0);
+    expect(S.steamDirectVerifying.size).toBe(0);
+    expect(S.steamDirectMoving.size).toBe(0);
     const saved = JSON.parse(localStorage.getItem("efxlve.steamDirectPaused.v1") || "{}");
     expect(saved.entries).toEqual([]);
+  });
+
+  it("drops paused rows that belong to another Steam account", async () => {
+    S.steamDirectPaused["480"] = {
+      appId: "480",
+      appName: "steam::480",
+      title: "Spacewar",
+      steamId: "76561198000000001",
+      library: null,
+      language: "english",
+      plan: null,
+      doneBytes: 5,
+      totalBytes: 10,
+    };
+    S.steamDirectPaused["481"] = {
+      ...S.steamDirectPaused["480"],
+      appId: "481",
+      steamId: "76561198000000002",
+    };
+    S.steamAuth = {
+      state: "signed_in",
+      accountName: "other",
+      steamId: "76561198000000002",
+      emailHint: "",
+      interval: 0,
+      confirm: false,
+    };
+    steam.directStatus.mockResolvedValue({
+      ...directStatus("signed_in"),
+      auth: {
+        state: "signed_in",
+        accountName: "other",
+        steamId: "76561198000000002",
+      },
+    });
+
+    await refreshSteamDirectAfterAccountChange();
+
+    expect(Object.keys(S.steamDirectPaused)).toEqual(["481"]);
   });
 });
 

@@ -104,13 +104,11 @@ pub(crate) fn decode_app_kv(buf: &[u8]) -> Result<KeyValue, String> {
     }
     let binary = buf.first() == Some(&0);
     let parsed = if binary {
-        parse_binary_kv(buf).or_else(|_| {
-            parse_text_kv(&String::from_utf8_lossy(buf)).map_err(|_| ())
-        })
+        parse_binary_kv(buf)
+            .or_else(|_| parse_text_kv(&String::from_utf8_lossy(buf)).map_err(|_| ()))
     } else {
-        parse_text_kv(&String::from_utf8_lossy(buf)).or_else(|_| {
-            parse_binary_kv(buf).map_err(|_| ())
-        })
+        parse_text_kv(&String::from_utf8_lossy(buf))
+            .or_else(|_| parse_binary_kv(buf).map_err(|_| ()))
     };
     parsed.map_err(|_| "@t:steamDirect.appUnavailable".to_string())
 }
@@ -250,8 +248,8 @@ pub(crate) fn parse_app_info(app_id: u32, info: &AppInfo) -> Result<AppDetails, 
     let app_type = kv_str(root.get("common").and_then(|c| c.get("type")))
         .unwrap_or_default()
         .to_ascii_lowercase();
-    let install_dir = kv_str(root.get("config").and_then(|c| c.get("installdir")))
-        .unwrap_or_default();
+    let install_dir =
+        kv_str(root.get("config").and_then(|c| c.get("installdir"))).unwrap_or_default();
     let depots_kv = root.get("depots");
     let depots = depots_kv.map(parse_depots).unwrap_or_default();
     let branches = depots_kv
@@ -279,17 +277,29 @@ pub(crate) fn parse_app_info(app_id: u32, info: &AppInfo) -> Result<AppDetails, 
 
 /// The base install folder name. Rejects absolute paths and parent traversal.
 pub(crate) fn safe_install_dir(raw: &str, fallback: &str) -> Result<String, String> {
-    let candidate = if raw.trim().is_empty() { fallback } else { raw.trim() };
+    let candidate = if raw.trim().is_empty() {
+        fallback
+    } else {
+        raw.trim()
+    };
     let cleaned = candidate.replace('\\', "/");
     let parts: Vec<&str> = cleaned.split('/').filter(|part| !part.is_empty()).collect();
     if parts.is_empty() {
-        return Ok(format!("SteamApp_{}", fallback.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()));
+        return Ok(format!(
+            "SteamApp_{}",
+            fallback
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect::<String>()
+        ));
     }
     for part in &parts {
         if *part == "." || *part == ".." || part.contains(':') {
             return Err("@t:steamDirect.badInstallDir".to_string());
         }
-        if part.chars().any(|c| c == '\0' || c == '"' || c == '<' || c == '>' || c == '|' || c == '?' || c == '*') {
+        if part.chars().any(|c| {
+            c == '\0' || c == '"' || c == '<' || c == '>' || c == '|' || c == '?' || c == '*'
+        }) {
             return Err("@t:steamDirect.badInstallDir".to_string());
         }
     }
@@ -380,10 +390,18 @@ pub(crate) fn select_plan_for(
     arch: &str,
 ) -> Result<SteamDirectPlan, String> {
     let lang = language.trim().to_ascii_lowercase();
-    let lang = if lang.is_empty() { "english".to_string() } else { lang };
+    let lang = if lang.is_empty() {
+        "english".to_string()
+    } else {
+        lang
+    };
     let mut warnings: Vec<String> = Vec::new();
 
-    if details.branch(branch).map(|b| b.pwd_required).unwrap_or(false) {
+    if details
+        .branch(branch)
+        .map(|b| b.pwd_required)
+        .unwrap_or(false)
+    {
         return Err("@t:steamDirect.passwordRequired".to_string());
     }
     let build_id = details
@@ -435,12 +453,17 @@ pub(crate) fn select_plan_for(
         if depot.config.low_violence {
             continue;
         }
-        if !depot.config.os_list.is_empty()
-            && !depot.config.os_list.iter().any(|entry| entry == os)
+        if !depot.config.os_list.is_empty() && !depot.config.os_list.iter().any(|entry| entry == os)
         {
             continue;
         }
-        if let Some(depot_arch) = depot.config.os_arch.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        if let Some(depot_arch) = depot
+            .config
+            .os_arch
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
             let mut values = depot_arch.split(',').map(str::trim);
             let matches_exact = values.clone().any(|value| value == arch);
             let matches_32 = values.any(|value| value == "32");
@@ -520,10 +543,7 @@ pub(crate) fn select_plan_for(
             continue;
         }
         let size = manifest.size.unwrap_or(0);
-        let download = manifest
-            .download_size
-            .filter(|v| *v > 0)
-            .unwrap_or(size);
+        let download = manifest.download_size.filter(|v| *v > 0).unwrap_or(size);
         install_bytes = install_bytes.saturating_add(size);
         download_bytes = download_bytes.saturating_add(download);
         depots.push(SteamDirectPlanDepot {
@@ -676,7 +696,11 @@ mod tests {
         assert!(depot(481).system_defined);
 
         let plan = select_plan_for(&details, "public", "english", "windows", "64").unwrap();
-        let ids: Vec<&str> = plan.depots.iter().map(|entry| entry.depot_id.as_str()).collect();
+        let ids: Vec<&str> = plan
+            .depots
+            .iter()
+            .map(|entry| entry.depot_id.as_str())
+            .collect();
         assert_eq!(ids, ["481", "482"]);
         assert!(!ids.contains(&"485"));
         assert!(!ids.contains(&"486"));
@@ -702,7 +726,9 @@ mod tests {
     #[test]
     fn plan_keeps_requested_language_when_game_has_only_untagged_depots() {
         let mut details = details();
-        details.depots.retain(|depot| matches!(depot.id, 481 | 229006));
+        details
+            .depots
+            .retain(|depot| matches!(depot.id, 481 | 229006));
         let plan = select_plan_for(&details, "public", "turkish", "windows", "64").unwrap();
         let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
         assert_eq!(ids, ["481"]);

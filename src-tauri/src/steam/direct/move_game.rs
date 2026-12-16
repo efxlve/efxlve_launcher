@@ -90,15 +90,7 @@ fn copy_tree_checked_inner(
         let from = entry.path();
         let to = destination.join(entry.file_name());
         if file_type.is_dir() {
-            copy_tree_checked_inner(
-                &from,
-                &to,
-                check,
-                cancel,
-                total,
-                copied,
-                on_progress,
-            )?;
+            copy_tree_checked_inner(&from, &to, check, cancel, total, copied, on_progress)?;
         } else if file_type.is_symlink() {
             #[cfg(unix)]
             {
@@ -221,7 +213,8 @@ fn move_tree_back(from: &Path, to: &Path) -> bool {
 fn is_cross_device(error: &std::io::Error) -> bool {
     #[cfg(unix)]
     {
-        error.raw_os_error() == Some(17) // EXDEV
+        // POSIX EXDEV is 18 on Linux and macOS (17 is EEXIST).
+        error.raw_os_error() == Some(18)
     }
     #[cfg(windows)]
     {
@@ -250,7 +243,13 @@ pub(crate) fn move_game_at(
     app_id: &str,
     destination_library: &str,
 ) -> Result<SteamDirectMove, String> {
-    move_game_with(steam, app_id, destination_library, false, &cleanup_source_after_copy)
+    move_game_with(
+        steam,
+        app_id,
+        destination_library,
+        false,
+        &cleanup_source_after_copy,
+    )
 }
 
 #[cfg(test)]
@@ -261,7 +260,14 @@ fn move_game_with(
     force_copy: bool,
     cleanup_source: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<SteamDirectMove, String> {
-    move_game_with_check(steam, app_id, destination_library, force_copy, cleanup_source, &|| Ok(()))
+    move_game_with_check(
+        steam,
+        app_id,
+        destination_library,
+        force_copy,
+        cleanup_source,
+        &|| Ok(()),
+    )
 }
 
 #[cfg(test)]
@@ -296,8 +302,8 @@ fn move_game_inner(
     cancel: Option<&CancelToken>,
     app: Option<&tauri::AppHandle>,
 ) -> Result<SteamDirectMove, String> {
-    let acf = library::find_installed(steam, app_id)
-        .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
+    let acf =
+        library::find_installed(steam, app_id).ok_or_else(|| "@t:dl.notInstalled".to_string())?;
     let destination_root = library::resolve_library(steam, Some(destination_library))?;
     if path_key(&destination_root) == path_key(&acf.library_root) {
         return Err("@t:steamDirect.sameLibrary".to_string());
@@ -308,9 +314,7 @@ fn move_game_inner(
         return Err("@t:dl.notInstalled".to_string());
     }
     if let Some(other_app) = library::shared_install_dir(steam, app_id, &source_dir) {
-        return Err(format!(
-            "@t:steamDirect.sharedInstallDir\u{1f}{other_app}"
-        ));
+        return Err(format!("@t:steamDirect.sharedInstallDir\u{1f}{other_app}"));
     }
     let exes = crate::legendary::transfers::discover_game_executables(&source_dir, None);
     if !exes.is_empty()
@@ -508,6 +512,7 @@ pub(crate) fn move_game(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::steam::direct::test_lock;
     use crate::steam::vdf::parse_vdf;
 
     fn write_vdf(steam: &Path, root: &Path) -> String {
@@ -522,7 +527,15 @@ mod tests {
         text
     }
 
-    fn move_fixture(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+    fn move_fixture(
+        tag: &str,
+    ) -> (
+        std::path::PathBuf,
+        std::path::PathBuf,
+        std::path::PathBuf,
+        std::path::PathBuf,
+        std::path::PathBuf,
+    ) {
         let root = std::env::temp_dir().join(format!(
             "efxlve-steam-direct-move-{tag}-{}",
             std::process::id()
@@ -546,15 +559,24 @@ mod tests {
 
     #[test]
     fn copy_move_keeps_verified_destination_when_source_cleanup_fails() {
+        let _guard = test_lock()
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let (_root, steam, second, main_apps, game_dir) = move_fixture("copy-leftover");
         let destination = second.join("steamapps").join("common").join("TestGame");
         let moved = move_game_with(&steam, "480", &second.to_string_lossy(), true, &|_| {
             Err("file is locked".to_string())
         })
         .unwrap();
-        assert_eq!(moved.leftover_source.as_deref(), Some(game_dir.to_string_lossy().as_ref()));
+        assert_eq!(
+            moved.leftover_source.as_deref(),
+            Some(game_dir.to_string_lossy().as_ref())
+        );
         assert!(destination.join("game.exe").is_file());
-        assert!(second.join("steamapps").join("appmanifest_480.acf").is_file());
+        assert!(second
+            .join("steamapps")
+            .join("appmanifest_480.acf")
+            .is_file());
         assert!(!main_apps.join("appmanifest_480.acf").exists());
         // The locked source leftover exists, but the destination is intact and
         // is the install Steam finds.
@@ -566,6 +588,9 @@ mod tests {
 
     #[test]
     fn copy_move_removes_source_after_verified_destination() {
+        let _guard = test_lock()
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let (_root, steam, second, main_apps, game_dir) = move_fixture("copy-clean");
         let moved = move_game_with(
             &steam,
@@ -583,13 +608,19 @@ mod tests {
             .join("TestGame")
             .join("game.exe")
             .is_file());
-        assert!(second.join("steamapps").join("appmanifest_480.acf").is_file());
+        assert!(second
+            .join("steamapps")
+            .join("appmanifest_480.acf")
+            .is_file());
         assert!(!main_apps.join("appmanifest_480.acf").exists());
         let _ = std::fs::remove_dir_all(_root);
     }
 
     #[test]
     fn copy_move_abort_removes_partial_destination_and_keeps_source() {
+        let _guard = test_lock()
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let (_root, steam, second, main_apps, game_dir) = move_fixture("copy-abort");
         let destination = second.join("steamapps").join("common").join("TestGame");
         let checks = std::cell::Cell::new(0usize);
@@ -613,16 +644,20 @@ mod tests {
         assert!(!destination.exists());
         assert!(game_dir.join("game.exe").is_file());
         assert!(main_apps.join("appmanifest_480.acf").is_file());
-        assert!(!second.join("steamapps").join("appmanifest_480.acf").exists());
+        assert!(!second
+            .join("steamapps")
+            .join("appmanifest_480.acf")
+            .exists());
         let _ = std::fs::remove_dir_all(_root);
     }
 
     #[test]
     fn move_between_libraries_moves_files_and_acf() {
-        let root = std::env::temp_dir().join(format!(
-            "efxlve-steam-direct-move-{}",
-            std::process::id()
-        ));
+        let _guard = test_lock()
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let root =
+            std::env::temp_dir().join(format!("efxlve-steam-direct-move-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let steam = root.join("Steam");
         let second = root.join("SecondLibrary");
@@ -639,8 +674,16 @@ mod tests {
         library::register_library(&steam, &second.to_string_lossy()).unwrap();
         let moved = move_game_at(&steam, "480", &second.to_string_lossy()).unwrap();
         assert!(!game_dir.exists());
-        assert!(second.join("steamapps").join("common").join("TestGame").join("game.exe").is_file());
-        assert!(second.join("steamapps").join("appmanifest_480.acf").is_file());
+        assert!(second
+            .join("steamapps")
+            .join("common")
+            .join("TestGame")
+            .join("game.exe")
+            .is_file());
+        assert!(second
+            .join("steamapps")
+            .join("appmanifest_480.acf")
+            .is_file());
         assert!(!main_apps.join("appmanifest_480.acf").exists());
         assert_eq!(moved.app_id, "480");
         let parsed = parse_vdf(

@@ -154,10 +154,7 @@ fn jobs() -> &'static Mutex<HashMap<u32, Arc<CancelToken>>> {
 /// True while a direct install, update or repair is active, read by the close
 /// guard in `main.rs`.
 pub(crate) fn is_downloading() -> bool {
-    jobs()
-        .lock()
-        .map(|map| !map.is_empty())
-        .unwrap_or(false)
+    jobs().lock().map(|map| !map.is_empty()).unwrap_or(false)
 }
 
 /// Re-exported through `steam` for the window close guard.
@@ -179,7 +176,9 @@ impl Drop for ActiveJobGuard {
 
 fn register_job(app_id: u32) -> Result<(ActiveJobGuard, Arc<CancelToken>), String> {
     let cancel = Arc::new(CancelToken::new());
-    let mut map = jobs().lock().map_err(|_| "@t:steamDirect.failed\u{1f}job lock".to_string())?;
+    let mut map = jobs()
+        .lock()
+        .map_err(|_| "@t:steamDirect.failed\u{1f}job lock".to_string())?;
     // One CM job at a time: a second logon for the same account can close the
     // first session, which would interrupt its manifest fetches.
     if !map.is_empty() {
@@ -235,7 +234,9 @@ fn last_error() -> String {
 }
 
 fn enabled(app: &AppHandle) -> bool {
-    crate::load_settings(app).steam_direct_enabled.unwrap_or(false)
+    crate::load_settings(app)
+        .steam_direct_enabled
+        .unwrap_or(false)
 }
 
 fn require_supported() -> Result<(), String> {
@@ -245,8 +246,6 @@ fn require_supported() -> Result<(), String> {
         Err("@t:steamDirect.windowsOnly".to_string())
     }
 }
-
-
 
 fn require_enabled(app: &AppHandle) -> Result<(), String> {
     require_supported()?;
@@ -308,10 +307,7 @@ pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
     match tokio::task::spawn_blocking(move || {
         let steam = steam_install_path();
         let installed = steam.is_some();
-        let client_running = steam
-            .as_deref()
-            .map(steam_client_running)
-            .unwrap_or(false);
+        let client_running = steam.as_deref().map(steam_client_running).unwrap_or(false);
         let active = jobs()
             .lock()
             .map(|map| {
@@ -384,11 +380,9 @@ pub async fn steam_direct_register_library(
     let steam = ensure_closed_blocking().await?;
     let steam_for_task = steam.clone();
     let path_for_task = path.clone();
-    tokio::task::spawn_blocking(move || {
-        library::register_library(&steam_for_task, &path_for_task)
-    })
-    .await
-    .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
+    tokio::task::spawn_blocking(move || library::register_library(&steam_for_task, &path_for_task))
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))??;
     tokio::task::spawn_blocking(move || library::list_libraries(&steam))
         .await
         .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))
@@ -449,13 +443,18 @@ pub async fn steam_direct_plan(
         set_last_error(&error);
         error
     })?;
-    let (mut plan, _, _, _) =
-        transfer::plan_for(&client, &steam, id, library_path.as_deref(), language.as_deref())
-            .await
-            .map_err(|error| {
-                set_last_error(&error);
-                error
-            })?;
+    let (mut plan, _, _, _) = transfer::plan_for(
+        &client,
+        &steam,
+        id,
+        library_path.as_deref(),
+        language.as_deref(),
+    )
+    .await
+    .map_err(|error| {
+        set_last_error(&error);
+        error
+    })?;
     transfer::inspect_plan_content(&client, &mut plan).await;
     Ok(plan)
 }
@@ -488,6 +487,7 @@ pub async fn steam_direct_check_updates(app: AppHandle) -> Result<Vec<SteamDirec
     if !enabled(&app) {
         return Ok(Vec::new());
     }
+    require_supported()?;
     let (steam, records) = tokio::task::spawn_blocking(|| -> Result<_, String> {
         let steam = steam_install_path().ok_or_else(|| "@t:steam.notInstalled".to_string())?;
         let records = library::load_records();
@@ -545,14 +545,7 @@ pub async fn steam_direct_install(
         let result = {
             let _library = LIBRARY_LOCK.lock().await;
             let _guard = guard;
-            transfer::install_app(
-                Some(&app_for_task),
-                id,
-                library_path,
-                language,
-                cancel,
-            )
-            .await
+            transfer::install_app(Some(&app_for_task), id, library_path, language, cancel).await
         };
         match result {
             Ok(summary) => {
@@ -655,11 +648,7 @@ pub async fn steam_direct_cleanup_partial(
     ensure_idle()?;
     let id_text = id.to_string();
     tokio::task::spawn_blocking(move || {
-        manage::cleanup_partial(
-            &id_text,
-            library_path.as_deref(),
-            install_dir.as_deref(),
-        )
+        manage::cleanup_partial(&id_text, library_path.as_deref(), install_dir.as_deref())
     })
     .await
     .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?
@@ -743,15 +732,10 @@ mod tests {
             manage::uninstall("480", true).expect("clean previous Spacewar test install");
         }
         let client = auth::connect_any(None).await.expect("local Steam token");
-        let (plan, _, root, game_dir) = transfer::plan_for(
-            &client,
-            &steam,
-            480,
-            None,
-            Some("english"),
-        )
-        .await
-        .expect("plan Spacewar");
+        let (plan, _, root, game_dir) =
+            transfer::plan_for(&client, &steam, 480, None, Some("english"))
+                .await
+                .expect("plan Spacewar");
         assert_eq!(plan.name, "Spacewar");
         assert!(plan.depots.iter().any(|depot| depot.depot_id == "481"));
         assert_eq!(plan.build_id, "3538192");
@@ -790,7 +774,9 @@ mod tests {
         assert!(report.checked >= 7);
         println!("verify clean: {:?}", report);
 
-        let client = auth::connect_any(None).await.expect("client for update check");
+        let client = auth::connect_any(None)
+            .await
+            .expect("client for update check");
         let update = transfer::check_update_with(&client, &steam, &acf)
             .await
             .expect("update check");
@@ -803,14 +789,9 @@ mod tests {
             .await
             .expect("verify corrupt");
         assert_eq!(broken.corrupt, 1);
-        let repaired = verify::verify_app(
-            None,
-            480,
-            true,
-            Some(Arc::new(CancelToken::new())),
-        )
-        .await
-        .expect("repair corrupt file");
+        let repaired = verify::verify_app(None, 480, true, Some(Arc::new(CancelToken::new())))
+            .await
+            .expect("repair corrupt file");
         assert_eq!(repaired.repaired, 1);
         assert!(!game_dir.join(".DepotDownloader").exists());
         let clean = verify::verify_app(None, 480, false, None)
@@ -895,15 +876,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data);
         std::env::set_var("EFXLVE_STEAM_DIRECT_DATA_DIR", &data);
         let client = auth::connect_any(None).await.expect("local Steam token");
-        let (mut plan, _, _, _) = transfer::plan_for(
-            &client,
-            &_steam,
-            480,
-            None,
-            Some("english"),
-        )
-        .await
-        .expect("plan Spacewar");
+        let (mut plan, _, _, _) = transfer::plan_for(&client, &_steam, 480, None, Some("english"))
+            .await
+            .expect("plan Spacewar");
         transfer::inspect_plan_content(&client, &mut plan).await;
         println!("warnings: {:?}", plan.warnings);
         assert!(plan
@@ -930,14 +905,8 @@ mod tests {
         let cancel = Arc::new(CancelToken::new());
         cancel.cancel();
         if library::find_installed(&steam, "480").is_none() {
-            let result = transfer::install_app(
-                None,
-                480,
-                None,
-                Some("english".into()),
-                cancel,
-            )
-            .await;
+            let result =
+                transfer::install_app(None, 480, None, Some("english".into()), cancel).await;
             assert_eq!(result.unwrap_err(), "@t:dl.cancelled");
             assert!(library::find_installed(&steam, "480").is_none());
         }

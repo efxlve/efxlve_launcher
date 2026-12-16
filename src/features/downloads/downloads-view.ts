@@ -1319,9 +1319,11 @@ export function renderDownloads(): string {
     }
   }
   if (pausedPruned) persistSteamDirectPaused();
+  const steamAccountId = S.steamDirectStatus?.auth.steamId || S.steamAuth?.steamId || "";
   const steamDirectPaused = Object.values(S.steamDirectPaused)
     .filter((entry) => {
       if (!S.steamDirectEnabled) return false;
+      if (!steamAccountId || entry.steamId !== steamAccountId) return false;
       if (S.steamDirectInstalling.has(entry.appId)) return false;
       return true;
     })

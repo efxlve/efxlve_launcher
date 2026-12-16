@@ -15,7 +15,7 @@ use steamroom::depot::{AppId, CellId, DepotId, DepotKey, ManifestId};
 use steamroom_client::manifest::parse_cdn_manifest;
 
 use super::plan::{parse_app_info, AppDetails};
-use super::{steam_error, data_dir};
+use super::{data_dir, steam_error};
 
 pub(crate) fn manifest_cache_path(depot_id: u32, manifest_id: u64) -> PathBuf {
     data_dir()
@@ -41,11 +41,7 @@ pub(crate) fn save_cached_raw(depot_id: u32, manifest_id: u64, raw: &[u8]) {
         .file_name()
         .map(|value| value.to_string_lossy().to_string())
         .unwrap_or_else(|| format!("{depot_id}_{manifest_id}.zip"));
-    let tmp = path.with_file_name(format!(
-        "{name}.{}.{}.tmp",
-        std::process::id(),
-        sequence
-    ));
+    let tmp = path.with_file_name(format!("{name}.{}.{}.tmp", std::process::id(), sequence));
     if std::fs::write(&tmp, raw).is_ok() {
         if std::fs::rename(&tmp, &path).is_err() {
             // Another download may have cached the same manifest first; keep

@@ -20,12 +20,22 @@ import {
 const STEAM_DIRECT_PAUSED_KEY = "efxlve.steamDirectPaused.v1";
 let directUpdatesGeneration = 0;
 
+/** Steam account id that owns the current direct-download UI state. */
+function currentSteamAccountId(): string {
+  return S.steamAuth?.steamId || S.steamDirectStatus?.auth.steamId || "";
+}
+
 /** Keeps explicitly paused jobs across app restarts; the partial files stay. */
 export function persistSteamDirectPaused(): void {
   try {
+    const accountId = currentSteamAccountId();
+    const entries = Object.values(S.steamDirectPaused).map((entry) => ({
+      ...entry,
+      steamId: entry.steamId || accountId,
+    }));
     localStorage.setItem(
       STEAM_DIRECT_PAUSED_KEY,
-      JSON.stringify({ version: 1, entries: Object.values(S.steamDirectPaused) }),
+      JSON.stringify({ version: 1, entries }),
     );
   } catch {
     // Storage can be disabled; the in-memory pause rows still work.
@@ -57,6 +67,7 @@ function normalizePausedEntry(
     appId: entry.appId,
     appName: entry.appName,
     title: entry.title,
+    steamId: typeof entry.steamId === "string" ? entry.steamId : "",
     library: typeof entry.library === "string" ? entry.library : null,
     language: typeof entry.language === "string" ? entry.language : null,
     plan,
@@ -92,8 +103,36 @@ export function resetSteamDirectSessionState(): void {
   S.steamDirectPauseRequested.clear();
   S.steamDirectCleanupRequested.clear();
   S.steamDirectNeedsRepair.clear();
+  S.steamDirectInstalling.clear();
+  S.steamDirectVerifying.clear();
+  S.steamDirectMoving.clear();
+  S.steamDirectProgress = {};
+  S.steamDirectApps = {};
+  S.steamDirectJobMeta = {};
+  S.steamDirectBusy = false;
   S.steamDirectPlan = null;
   persistSteamDirectPaused();
+}
+
+/**
+ * Drops paused rows that belong to another Steam account (or to no signed-in
+ * account). Runs after the shared account status hydrates so a session
+ * invalidated in the background cannot leave the previous account's transfers
+ * ready to resume under the next sign-in.
+ */
+export function pruneSteamDirectPausedForAccount(): void {
+  const status = S.steamDirectStatus;
+  if (!status) return;
+  const accountId = status.auth.steamId || S.steamAuth?.steamId || "";
+  const signedOut = status.auth.state === "idle";
+  let changed = false;
+  for (const entry of Object.values(S.steamDirectPaused)) {
+    if (signedOut || !accountId || entry.steamId !== accountId) {
+      delete S.steamDirectPaused[entry.appId];
+      changed = true;
+    }
+  }
+  if (changed) persistSteamDirectPaused();
 }
 
 /** Maps the launcher locale to a Steam depot language name. */
@@ -128,6 +167,7 @@ function applyStatus(status: SteamDirectStatus): void {
 export async function hydrateSteamDirectStatus(): Promise<void> {
   try {
     applyStatus(await steamDirectStatus());
+    pruneSteamDirectPausedForAccount();
   } catch {
     // Keep the last known status; the settings row simply stays unavailable.
   }

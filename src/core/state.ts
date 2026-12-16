@@ -1198,7 +1198,7 @@ export const S = {
   steamDirectNeedsRepair: (new Set<string>()) as Set<string>,
   /** Parameters of the running install/update, kept for pause + resume. */
   steamDirectJobMeta: ({} as Record<string, { appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null }>),
-  steamDirectPaused: ({} as Record<string, { appId: string; appName: string; title: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null; doneBytes: number; totalBytes: number }>),
+  steamDirectPaused: ({} as Record<string, { appId: string; appName: string; title: string; steamId: string; library: string | null; language: string | null; plan: import("../steam").SteamDirectPlan | null; doneBytes: number; totalBytes: number }>),
   steamDirectPauseRequested: (new Set<string>()) as Set<string>,
   /** Active download ids cancelled by the user whose partial files should be cleaned after the job stops. */
   steamDirectCleanupRequested: (new Set<string>()) as Set<string>,

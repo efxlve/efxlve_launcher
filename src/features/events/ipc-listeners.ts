@@ -78,7 +78,7 @@ import { advanceGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { checkAndPollSteamDownloads, loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
 import { steamDirectRowMeta } from "../downloads/downloads-view";
-import { clearSteamDirectUpdate, persistSteamDirectPaused, refreshSteamDirectAfterAccountChange } from "../steam-direct/steam-direct-actions";
+import { clearSteamDirectUpdate, persistSteamDirectPaused, refreshSteamDirectAfterAccountChange, resetSteamDirectSessionState } from "../steam-direct/steam-direct-actions";
 import { syncInstalledWatch } from "../library/installed-watch";
 import { clearUbiDirectUpdate, companionStoreId, loadCompanionLibrary, syncCompanionAccounts } from "../library/companion-library";
 import { loadCustomGamesLibrary } from "../custom-games/custom-games-library";
@@ -758,12 +758,19 @@ export async function initApp(hooks: {
         }
         return;
       }
-      // Plain verify streams hashing progress; it is not a download and must
-      // not create an active download card/cancel row.
+      // Plain verify streams hashing progress; keep its status line live but do
+      // not create an active download card/cancel row for idempotent hashing.
       if (
         S.steamDirectVerifying.has(progress.appId) &&
         !S.steamDirectInstalling.has(progress.appId)
       ) {
+        const statusEl = document.querySelector<HTMLElement>(
+          `[data-steam-direct-status="${progress.appId}"]`,
+        );
+        if (statusEl) {
+          statusEl.textContent = steamDirectRowMeta(progress);
+          statusEl.title = progress.file || "";
+        }
         return;
       }
       // Ignore a late progress tick that arrives after done/failed/repair
@@ -882,6 +889,7 @@ export async function initApp(hooks: {
           appId: failure.appId,
           appName: meta?.appName || `steam::${failure.appId}`,
           title: meta?.title || row?.title || failure.appId,
+          steamId: S.steamAuth?.steamId || S.steamDirectStatus?.auth.steamId || "",
           library: meta?.library ?? null,
           language: meta?.language ?? null,
           plan: meta?.plan ?? null,
@@ -1673,7 +1681,9 @@ export async function initApp(hooks: {
       const nextId = S.steamAuth?.steamId || "";
       if (previousId !== nextId) {
         // The session changed or was invalidated in the background: drop the
-        // old account's achievement/library answers like a normal switch.
+        // old account's achievement/library and Steam Direct answers like a
+        // normal switch before the new account takes over.
+        resetSteamDirectSessionState();
         clearStoreAchievementMemory("steam::");
         clearAchievementSummaryCacheFor("steam::");
         clearAchievementAnswer();

@@ -68,6 +68,7 @@ fn remove_staging_dir(game_dir: &Path) -> Result<(), String> {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn uninstall(app_id: &str, delete_files: bool) -> Result<(), String> {
     uninstall_with_cancel(app_id, delete_files, None)
 }
@@ -82,6 +83,7 @@ pub(crate) fn uninstall_with_cancel(
 }
 
 /// Uninstall from an explicit Steam root; exposed for isolated tests.
+#[cfg(test)]
 pub(crate) fn uninstall_at(steam: &Path, app_id: &str, delete_files: bool) -> Result<(), String> {
     uninstall_at_with_cancel(steam, app_id, delete_files, None)
 }
@@ -92,17 +94,13 @@ fn uninstall_at_with_cancel(
     delete_files: bool,
     cancel: Option<&CancelToken>,
 ) -> Result<(), String> {
-    let acf = library::find_installed(steam, app_id)
-        .ok_or_else(|| "@t:dl.notInstalled".to_string())?;
+    let acf =
+        library::find_installed(steam, app_id).ok_or_else(|| "@t:dl.notInstalled".to_string())?;
     let common = library::common_dir(&acf.library_root);
     let game_dir = acf.game_dir()?;
     if delete_files && game_dir.exists() {
-        if let Some(other_app) =
-            library::shared_install_dir(steam, app_id, &game_dir)
-        {
-            return Err(format!(
-                "@t:steamDirect.sharedInstallDir\u{1f}{other_app}"
-            ));
+        if let Some(other_app) = library::shared_install_dir(steam, app_id, &game_dir) {
+            return Err(format!("@t:steamDirect.sharedInstallDir\u{1f}{other_app}"));
         }
         let exes = crate::legendary::transfers::discover_game_executables(&game_dir, None);
         if !exes.is_empty()
@@ -115,7 +113,10 @@ fn uninstall_at_with_cancel(
         }
         remove_tree_cancellable(&game_dir, cancel)?;
         if game_dir.exists() {
-            return Err(format!("@t:dl.uninstallLeftFiles\u{1f}{}", game_dir.display()));
+            return Err(format!(
+                "@t:dl.uninstallLeftFiles\u{1f}{}",
+                game_dir.display()
+            ));
         }
     }
     std::fs::remove_file(&acf.path).map_err(steam_error)?;
@@ -164,9 +165,7 @@ pub(crate) fn cleanup_partial_at(
         return Ok(());
     }
     if let Some(other_app) = library::shared_install_dir(steam, app_id, &game_dir) {
-        return Err(format!(
-            "@t:steamDirect.sharedInstallDir\u{1f}{other_app}"
-        ));
+        return Err(format!("@t:steamDirect.sharedInstallDir\u{1f}{other_app}"));
     }
     let exes = crate::legendary::transfers::discover_game_executables(&game_dir, None);
     if !exes.is_empty()
@@ -179,7 +178,10 @@ pub(crate) fn cleanup_partial_at(
     }
     remove_tree_cancellable(&game_dir, None)?;
     if game_dir.exists() {
-        return Err(format!("@t:dl.uninstallLeftFiles\u{1f}{}", game_dir.display()));
+        return Err(format!(
+            "@t:dl.uninstallLeftFiles\u{1f}{}",
+            game_dir.display()
+        ));
     }
     Ok(())
 }
