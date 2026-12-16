@@ -10,8 +10,9 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { SURFACE_KEY, isTauri } from "./constants";
+import { REDUCE_EFFECTS_EVENT, isReduceEffectsEnabled } from "./effects";
 import { t } from "../i18n";
-import type { CustomThemeInput, ThemeDef, ThemePreset, PresetWallpaper } from "./theme/types";
+import type { CustomThemeInput, ThemeDef, ThemePreset, PresetWallpaper, WindowBackdrop } from "./theme/types";
 import { PRESET_WALLPAPERS, THEME_PRESETS } from "./theme/presets";
 import { CORE_THEMES, DEFAULT_THEME, LEGACY_SURFACE_IDS } from "./theme/core";
 import {
@@ -78,6 +79,11 @@ export function ensureThemeCatalog(): Promise<void> {
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
     if (event.key === CUSTOM_KEY || event.key === null) clearThemeCache();
+  });
+  window.addEventListener(REDUCE_EFFECTS_EVENT, () => {
+    if (activeWindowBackdrop || backdropRequested) {
+      syncWindowSurface(activeWindowBg, activeWindowBackdrop);
+    }
   });
 }
 const THEME_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -461,6 +467,7 @@ function bootSnapshotTheme(): ThemeDef | null {
       accent,
       scheme: parsed.scheme === "light" ? "light" : "dark",
       tokens,
+      windowBackdrop: parsed.windowBackdrop === "acrylic" ? "acrylic" : undefined,
       tags: Array.isArray(parsed.tags)
         ? parsed.tags.filter((tag): tag is string => typeof tag === "string")
         : undefined,
@@ -1043,9 +1050,7 @@ const PREVIEW_THEME_ID = "custom-preview";
  * `applySurface(S.surface, false)` and restores the previous look.
  */
 export function previewCustomTheme(input: CustomThemeInput): void {
-  if (isTauri && HEX.test(input.bg)) {
-    void invoke("app_set_background_color", { color: input.bg }).catch(() => undefined);
-  }
+  syncWindowSurface(input.bg, undefined);
   paintTheme({
     id: PREVIEW_THEME_ID,
     labelKey: "",
@@ -1070,22 +1075,74 @@ export function previewCustomTheme(input: CustomThemeInput): void {
  */
 export const SURFACE_APPLIED_EVENT = "efxlve:surface-applied";
 
+let backdropSeq = 0;
+let backdropRequested = false;
+let activeWindowBg = "#000000";
+let activeWindowBackdrop: WindowBackdrop | undefined;
+
+function resolveWindowBackdrop(theme: ThemeDef): WindowBackdrop | undefined {
+  if (theme.scene || theme.customInput?.scene || theme.customInput?.sourceSceneOff) return undefined;
+  if (theme.windowBackdrop) return theme.windowBackdrop;
+  const sourceId = theme.customInput?.sourceId;
+  if (!sourceId) return undefined;
+  return allBuiltinThemes().find((item) => item.id === sourceId)?.windowBackdrop;
+}
+
+/** Keeps the native window's background colour and frosted backdrop in sync. */
+function syncWindowSurface(bg: string, backdrop: WindowBackdrop | undefined): void {
+  const safeBg = HEX.test(bg) ? bg : "#000000";
+  activeWindowBg = safeBg;
+  activeWindowBackdrop = backdrop;
+  const wanted = backdrop && !isReduceEffectsEnabled() ? backdrop : undefined;
+  const seq = ++backdropSeq;
+  const root = typeof document !== "undefined" ? document.documentElement : null;
+
+  if (!wanted && root) delete root.dataset.windowBackdrop;
+  if (!isTauri) {
+    backdropRequested = false;
+    return;
+  }
+  if (wanted) {
+    backdropRequested = true;
+    void invoke<boolean>("app_set_window_backdrop", { mode: wanted, color: safeBg })
+      .then((active) => {
+        if (seq !== backdropSeq || !root) return;
+        if (active) root.dataset.windowBackdrop = wanted;
+        else delete root.dataset.windowBackdrop;
+      })
+      .catch(() => {
+        if (seq === backdropSeq && root) delete root.dataset.windowBackdrop;
+      });
+    return;
+  }
+  if (backdropRequested) {
+    backdropRequested = false;
+    void invoke<boolean>("app_set_window_backdrop", { mode: "none", color: safeBg }).catch(() => undefined);
+    return;
+  }
+  if (HEX.test(bg)) {
+    void invoke("app_set_background_color", { color: bg }).catch(() => undefined);
+  }
+}
+
 /**
  * The boot script in index.html cannot import the registry. A tiny snapshot of
  * the applied theme paints the first frame without hard-coding theme ids.
  */
-function writeBootSnapshot(theme: ThemeDef): void {
+function writeBootSnapshot(theme: ThemeDef): { bg: string; windowBackdrop: WindowBackdrop | undefined } {
+  const tokens = theme.custom ? sanitizeThemeTokens(theme.tokens) : theme.tokens;
+  const custom = theme.customInput ?? getCustomThemeInput(theme.id);
+  const tokenBg = tokens?.["--bg"];
+  const bg = tokenBg ?? BOOT_BG[theme.id] ?? (HEX.test(theme.bg) ? theme.bg : theme.scheme === "light" ? "#f3f4f6" : "#000000");
+  const windowBackdrop = resolveWindowBackdrop(theme);
   try {
-    const tokens = theme.custom ? sanitizeThemeTokens(theme.tokens) : theme.tokens;
-    const custom = theme.customInput ?? getCustomThemeInput(theme.id);
-    const tokenBg = tokens?.["--bg"];
-    const bg = tokenBg ?? BOOT_BG[theme.id] ?? (HEX.test(theme.bg) ? theme.bg : theme.scheme === "light" ? "#f3f4f6" : "#000000");
     const snapshot = {
       id: theme.id,
       cssSurface: themeSurfaceId(theme, custom),
       scheme: theme.scheme,
       bg,
       tokens,
+      windowBackdrop,
       labelKey: theme.labelKey,
       name: theme.name,
       accent: theme.accent,
@@ -1095,12 +1152,10 @@ function writeBootSnapshot(theme: ThemeDef): void {
     localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(snapshot));
     bootSnapshotRaw = null;
     bootSnapshotCache = null;
-    if (isTauri && HEX.test(bg)) {
-      void invoke("app_set_background_color", { color: bg }).catch(() => undefined);
-    }
   } catch {
     /* private mode: the boot script falls back to black */
   }
+  return { bg, windowBackdrop };
 }
 
 /**
@@ -1110,7 +1165,8 @@ function writeBootSnapshot(theme: ThemeDef): void {
 export function applySurface(id: string, persist = true): string {
   const theme = themeById(normalizeSurface(id));
   paintTheme(theme);
-  writeBootSnapshot(theme);
+  const { bg, windowBackdrop } = writeBootSnapshot(theme);
+  syncWindowSurface(bg, windowBackdrop);
 
   if (persist) {
     try {

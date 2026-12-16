@@ -1,6 +1,6 @@
 /** Compact authoring helper for new built-in palettes. */
 
-import type { CustomThemeInput, ThemeDef } from "./types";
+import type { CustomThemeInput, ThemeDef, WindowBackdrop } from "./types";
 import { customTokens } from "./tokens";
 
 export interface ThemeRecipe extends Omit<CustomThemeInput, "name"> {
@@ -8,6 +8,7 @@ export interface ThemeRecipe extends Omit<CustomThemeInput, "name"> {
   labelKey?: string;
   name?: string;
   tags?: readonly string[];
+  windowBackdrop?: WindowBackdrop;
 }
 
 /**
@@ -16,7 +17,7 @@ export interface ThemeRecipe extends Omit<CustomThemeInput, "name"> {
  * component shape still gets a `[data-surface]` block in themes.css.
  */
 export function defineTheme(recipe: ThemeRecipe): ThemeDef {
-  const { id, labelKey = "", name, tags, ...input } = recipe;
+  const { id, labelKey = "", name, tags, windowBackdrop, ...input } = recipe;
   return {
     id,
     labelKey,
@@ -30,6 +31,7 @@ export function defineTheme(recipe: ThemeRecipe): ThemeDef {
       ...customTokens({ ...input, name: name ?? id }),
       ...(input.tokens ?? {}),
     },
+    windowBackdrop,
     scene: input.scene,
     sceneBlur: input.sceneBlur,
     sceneOpacity: input.sceneOpacity,

@@ -182,12 +182,12 @@ describe("theme registry", () => {
     }
   });
 
-  it("ships 252 built-in themes after the catalog loads", async () => {
+  it("ships 253 built-in themes after the catalog loads", async () => {
     await ensureThemeCatalog();
     const builtins = themes().filter((theme) => !theme.custom);
-    expect(builtins).toHaveLength(252);
-    expect(new Set(builtins.map((theme) => theme.id)).size).toBe(252);
-    expect(new Set(builtins.map((theme) => theme.name ?? theme.labelKey)).size).toBe(252);
+    expect(builtins).toHaveLength(253);
+    expect(new Set(builtins.map((theme) => theme.id)).size).toBe(253);
+    expect(new Set(builtins.map((theme) => theme.name ?? theme.labelKey)).size).toBe(253);
   });
 });
 
@@ -699,5 +699,24 @@ describe("boot snapshot", () => {
     const christmasCss = document.getElementById("efxlve-theme-tokens")?.textContent ?? "";
     expect(christmasCss).toContain("--scene-bg");
     expect(christmasCss).toContain("christmas-scene.svg");
+  });
+
+  it("stores the native window backdrop flag for OLED HyperGlass in its boot snapshot", async () => {
+    await ensureThemeCatalog();
+    const theme = themeById("oled-hyperglass");
+    expect(theme.name).toBe("OLED HyperGlass");
+    expect(theme.windowBackdrop).toBe("acrylic");
+    expect(theme.tokens?.["--bg"]).toBe("#000000");
+
+    applySurface("oled-hyperglass", false);
+    const snapshot = JSON.parse(localStorage.getItem(BOOT_THEME_KEY)!) as {
+      id: string;
+      bg: string;
+      windowBackdrop?: string;
+    };
+    expect(snapshot.id).toBe("oled-hyperglass");
+    expect(snapshot.bg).toBe("#000000");
+    expect(snapshot.windowBackdrop).toBe("acrylic");
+    expect(document.documentElement.dataset.windowBackdrop).toBeUndefined();
   });
 });

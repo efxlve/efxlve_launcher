@@ -1,5 +1,8 @@
 /** Theme data shapes shared by the registry, storage, designer and transfer. */
 
+/** Optional OS-level frosted backdrop drawn behind the main window. */
+export type WindowBackdrop = "acrylic";
+
 export interface ThemeDef {
   /** Stored in `localStorage` and used as the `data-surface` value. */
   id: string;
@@ -17,6 +20,8 @@ export interface ThemeDef {
   scheme: "dark" | "light";
   /** Runtime token overrides; omit when `themes.css` owns the theme's block. */
   tokens?: Record<string, string>;
+  /** Requests a real translucent OS window backdrop where the platform supports it. */
+  windowBackdrop?: WindowBackdrop;
   /** True for a theme the user saved from Settings. */
   custom?: boolean;
   /** Free-form discovery tags used by the gallery search. */

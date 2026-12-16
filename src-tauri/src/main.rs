@@ -784,9 +784,192 @@ fn app_set_background_color(app: AppHandle, color: String) -> Result<(), String>
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowBackdropMode {
+    None,
+    Acrylic,
+}
+
+fn parse_window_backdrop(mode: &str) -> WindowBackdropMode {
+    if mode.trim().eq_ignore_ascii_case("acrylic") {
+        WindowBackdropMode::Acrylic
+    } else {
+        WindowBackdropMode::None
+    }
+}
+
+#[cfg(windows)]
+static WINDOW_BACKDROP_ACTIVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(windows)]
+fn set_windows_backdrop_frame(window: &tauri::Window, acrylic: bool) -> bool {
+    let Ok(hwnd) = window.hwnd() else {
+        return false;
+    };
+    #[repr(C)]
+    struct Margins {
+        left: i32,
+        right: i32,
+        top: i32,
+        bottom: i32,
+    }
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: *mut core::ffi::c_void,
+            dw_attribute: u32,
+            pv_attribute: *const core::ffi::c_void,
+            cb_attribute: u32,
+        ) -> i32;
+        fn DwmExtendFrameIntoClientArea(
+            hwnd: *mut core::ffi::c_void,
+            margins: *const Margins,
+        ) -> i32;
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowPos(
+            hwnd: *mut core::ffi::c_void,
+            insert_after: *mut core::ffi::c_void,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            flags: u32,
+        ) -> i32;
+    }
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const SWP_NOSIZE: u32 = 0x0001;
+    const SWP_NOMOVE: u32 = 0x0002;
+    const SWP_NOZORDER: u32 = 0x0004;
+    const SWP_NOACTIVATE: u32 = 0x0010;
+    const SWP_FRAMECHANGED: u32 = 0x0020;
+
+    let margins = if acrylic {
+        Margins {
+            left: -1,
+            right: -1,
+            top: -1,
+            bottom: -1,
+        }
+    } else {
+        Margins {
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 0,
+        }
+    };
+    unsafe {
+        if acrylic {
+            // Force dark Acrylic so a light Windows theme does not wash out the OLED tint.
+            let dark: u32 = 1;
+            let _ = DwmSetWindowAttribute(
+                hwnd.0,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                &dark as *const u32 as *const core::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+        }
+        let _ = DwmExtendFrameIntoClientArea(hwnd.0, &margins);
+        let _ = SetWindowPos(
+            hwnd.0,
+            std::ptr::null_mut(),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
+    }
+    if acrylic {
+        use tauri::utils::config::WindowEffectsConfig;
+        use tauri::window::Effect;
+        let _ = window.set_effects(Some(WindowEffectsConfig {
+            effects: vec![Effect::Acrylic],
+            color: Some(tauri::window::Color(0, 0, 0, 145)),
+            ..Default::default()
+        }));
+    } else {
+        let _ = window.set_effects(None);
+    }
+    true
+}
+
+#[cfg(windows)]
+fn reapply_windows_backdrop(window: &tauri::Window) {
+    if WINDOW_BACKDROP_ACTIVE.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = set_windows_backdrop_frame(window, true);
+    }
+}
+
+#[cfg(not(windows))]
+fn reapply_windows_backdrop(_window: &tauri::Window) {}
+
+/// Toggles the native frosted-glass backdrop on the main window and updates
+/// its background colour atomically. Returns `true` when the OS backdrop is active.
+#[tauri::command]
+async fn app_set_window_backdrop(
+    app: AppHandle,
+    mode: String,
+    color: Option<String>,
+) -> Result<bool, String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
+    let fallback = color
+        .as_deref()
+        .and_then(parse_hex_color)
+        .unwrap_or(tauri::window::Color(0, 0, 0, 255));
+    let mode = parse_window_backdrop(&mode);
+
+    #[cfg(windows)]
+    {
+        let win = app
+            .get_window("main")
+            .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
+        let wv = window.clone();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let result = if mode == WindowBackdropMode::Acrylic {
+                // GDI black (0, 0, 0) carries alpha 0 on an extended DWM glass sheet,
+                // and WebView2 alpha 0 lets the blurred desktop composite through.
+                let _ = wv.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                let applied = set_windows_backdrop_frame(&win, true);
+                WINDOW_BACKDROP_ACTIVE.store(applied, std::sync::atomic::Ordering::SeqCst);
+                if !applied {
+                    let _ = wv.set_background_color(Some(fallback));
+                }
+                Ok(applied)
+            } else {
+                if WINDOW_BACKDROP_ACTIVE.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                    let _ = set_windows_backdrop_frame(&win, false);
+                    hide_accent_border(&win);
+                }
+                wv.set_background_color(Some(fallback))
+                    .map(|()| false)
+                    .map_err(|e| e.to_string())
+            };
+            let _ = tx.send(result);
+        })
+        .map_err(|e| e.to_string())?;
+        rx.await.unwrap_or(Ok(false))
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = mode;
+        window
+            .set_background_color(Some(fallback))
+            .map_err(|e| e.to_string())?;
+        Ok(false)
+    }
+}
+
 #[cfg(test)]
 mod background_color_tests {
-    use super::parse_hex_color;
+    use super::{parse_hex_color, parse_window_backdrop, WindowBackdropMode};
 
     #[test]
     fn parses_theme_hex_colours() {
@@ -799,6 +982,14 @@ mod background_color_tests {
         assert!(parse_hex_color("").is_none());
         assert!(parse_hex_color("#12345").is_none());
         assert!(parse_hex_color("#gggggg").is_none());
+    }
+
+    #[test]
+    fn parses_window_backdrop_modes() {
+        assert_eq!(parse_window_backdrop("acrylic"), WindowBackdropMode::Acrylic);
+        assert_eq!(parse_window_backdrop(" Acrylic "), WindowBackdropMode::Acrylic);
+        assert_eq!(parse_window_backdrop("none"), WindowBackdropMode::None);
+        assert_eq!(parse_window_backdrop(""), WindowBackdropMode::None);
     }
 }
 
@@ -1002,6 +1193,7 @@ pub(crate) fn set_fullscreen_mode(app: &AppHandle, enabled: bool) -> Result<bool
         set_fullscreen_native(&window, false);
         window.set_fullscreen(false).map_err(|e| e.to_string())?;
         hide_accent_border(&window);
+        reapply_windows_backdrop(&window);
 
         #[cfg(windows)]
         {
@@ -2423,6 +2615,7 @@ fn main() {
             app_toggle_maximize,
             app_is_maximized,
             app_set_background_color,
+            app_set_window_backdrop,
             app_set_fullscreen,
             app_close,
             app_set_decorations,

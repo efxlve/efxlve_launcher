@@ -1,6 +1,6 @@
 /**
  * Curated pastel, cozy, minimal, OLED and architectural studio themes
- * (51 built-in recipes: 23 dark, 28 light).
+ * (52 built-in recipes: 24 dark, 28 light).
  */
 import type { ThemeDef } from "./types";
 import { defineTheme } from "./recipe";
@@ -639,6 +639,64 @@ export const CATALOG_ATELIER_THEMES: readonly ThemeDef[] = [
       "--text-3": "#6b8299",
     },
   }),
+  {
+    ...defineTheme({
+      id: "oled-hyperglass",
+      name: "OLED HyperGlass",
+      bg: "#000000",
+      surface: "#09090b",
+      accent: "#ffffff",
+      accentHover: "#e4e4e7",
+      accent2: "#d4d4d8",
+      light: false,
+      radius: "default",
+      glow: "none",
+      cardGlass: true,
+      borderStyle: "subtle",
+      windowBackdrop: "acrylic",
+      tags: [
+        "minimal",
+        "oled",
+        "glass",
+        "hyperglass",
+        "frosted",
+        "acrylic",
+        "blur",
+        "translucent",
+        "modern",
+        "monochrome",
+        "dark",
+        "cam",
+        "buzlu",
+      ],
+      tokens: {
+        // Fallback shell when native OS acrylic is inactive (non-Windows or web preview).
+        "--shell-bg":
+          "radial-gradient(ellipse 68% 48% at 14% 0%, rgba(255, 255, 255, 0.065) 0%, transparent 66%), radial-gradient(ellipse 56% 44% at 88% 100%, rgba(212, 212, 224, 0.045) 0%, transparent 68%), #000000",
+        "--winbar-bg": "rgba(4, 4, 5, 0.78)",
+        "--sidebar-bg": "rgba(6, 6, 8, 0.74)",
+        "--surface-1": "rgba(12, 12, 15, 0.72)",
+        "--surface-2": "rgba(22, 22, 27, 0.68)",
+        "--surface-3": "rgba(36, 36, 43, 0.64)",
+        "--line": "rgba(255, 255, 255, 0.09)",
+        "--line-strong": "rgba(255, 255, 255, 0.18)",
+        "--accent-tint": "rgba(255, 255, 255, 0.12)",
+        "--accent-gradient": "linear-gradient(180deg, #ffffff 0%, #ebebef 100%)",
+        "--on-accent": "#000000",
+        "--text": "#f5f5f7",
+        "--text-2": "#a1a1aa",
+        "--text-3": "#6e6e77",
+        "--r-sm": "8px",
+        "--r-md": "12px",
+        "--r-lg": "16px",
+        "--shadow-pop": "0 20px 56px rgba(0, 0, 0, 0.68)",
+        "--scrollbar-thumb": "rgba(255, 255, 255, 0.24)",
+        "--scrollbar-thumb-hover": "rgba(255, 255, 255, 0.48)",
+      },
+    }),
+    // Smoked-glass preview swatch; `--bg` stays pure `#000000` for OLED fidelity.
+    bg: "linear-gradient(135deg, #000000 0%, #1d1f26 38%, #09090c 68%, #2a2d36 100%)",
+  },
   defineTheme({
     id: "bauhaus-grid",
     name: "Bauhaus Grid",

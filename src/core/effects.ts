@@ -21,6 +21,23 @@ export function initialReduceEffects(): boolean {
   return systemReducesMotion();
 }
 
+/** Fires when reduced-effects mode changes so native window blur stays in sync. */
+export const REDUCE_EFFECTS_EVENT = "efxlve:reduce-effects";
+
+let reduceEffectsApplied: boolean | null = null;
+
+export function isReduceEffectsEnabled(): boolean {
+  if (reduceEffectsApplied !== null) return reduceEffectsApplied;
+  if (typeof document !== "undefined" && document.documentElement.classList.contains("reduce-effects")) {
+    return true;
+  }
+  return initialReduceEffects();
+}
+
 export function applyReduceEffects(enabled: boolean): void {
+  reduceEffectsApplied = enabled;
   document.documentElement.classList.toggle("reduce-effects", enabled);
-} 
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(REDUCE_EFFECTS_EVENT, { detail: enabled }));
+  }
+}
