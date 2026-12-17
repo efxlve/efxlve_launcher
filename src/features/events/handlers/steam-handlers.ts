@@ -96,9 +96,9 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         ? target.dataset.mode
         : "launch";
       if (id) {
-        // Direct downloads own install/update when the experimental switch is
-        // on; launch/uninstall/validate keep their Steam hand-off until the
-        // direct Manage actions are used explicitly.
+        // Direct downloads own install/update when the switch is on, and the
+        // launcher's uninstall action uses the direct path too; launch and
+        // validate keep their Steam hand-off.
         if (IS_WINDOWS && S.steamDirectEnabled && (mode === "install" || mode === "update")) {
           void openInstallDialog(`steam::${id}`);
           return true;

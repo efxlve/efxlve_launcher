@@ -83,7 +83,7 @@ export function showContextMenu(x: number, y: number, appName: string): void {
   menu.setAttribute("role", "menu");
   // Games from another saved account: no install/manage, only the switch.
   const shared = sharedOwnerOf(appName);
-  // Steam games: every file action belongs to the Steam client.
+  // Steam games: direct actions follow the Steam Direct switch; launch stays with the client.
   const isSteam = appName.startsWith("steam::");
   // Companion games: install/uninstall go through their own client. Amazon
   // Games is launcher-managed (Nile), so it gets its own items below.
@@ -167,7 +167,9 @@ const isRiot = source === "riot";
     ${item("hide-game", t("ctx.hide"), "eye-off")}
     ${!shared && (installed || isCustom)
       ? `<div class="ctx-sep"></div>${isSteam
-          ? steamItem("uninstall", t("steam.uninstall"), "trash", true)
+          ? S.steamDirectEnabled
+            ? `<button class="ctx-item danger" role="menuitem" data-act="steam-direct-uninstall" data-id="${esc(appName.slice(7))}" data-app="${esc(appName)}">${icon("trash", 15)}<span>${t("steam.uninstall")}</span></button>`
+            : steamItem("uninstall", t("steam.uninstall"), "trash", true)
           : isAmazon
             ? amazonItem("amazon-uninstall", t("common.uninstall"), "trash", true)
             : isItch
