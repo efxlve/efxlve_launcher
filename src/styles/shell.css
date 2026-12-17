@@ -329,32 +329,12 @@ body.sb-resizing iframe {
   overflow: hidden;
 }
 .sb-pinned {
+  /* Up to five pins fill one responsive row: tracks cap at the 44px tile size
+     and spread across a wide sidebar, then shrink as the rail narrows. */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 44px));
+  justify-content: space-between;
   gap: 4px;
-  /* Up to 10 pinned apps (two 5-wide rows). Scroll fallback only kicks in if
-     narrowed below five columns. */
-  max-height: 188px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-}
-.sb-pinned::-webkit-scrollbar {
-  width: 4px;
-}
-.sb-pinned::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border-radius: 4px;
-}
-.sb-pinned::-webkit-scrollbar-track {
-  background: transparent;
-}
-/* Short windows give the transport priority: three rows, then scroll. */
-@media (max-height: 760px) {
-  .sb-pinned {
-    max-height: 140px;
-  }
 }
 .sb-app {
   position: relative;
@@ -409,8 +389,9 @@ body.sb-resizing iframe {
   background: var(--warn, #f59e0b);
 }
 .sb-app svg {
-  width: 19px;
-  height: 19px;
+  width: clamp(14px, 60%, 19px);
+  height: auto;
+  aspect-ratio: 1;
 }
 .sb-app .sb-count {
   position: absolute;
@@ -441,19 +422,13 @@ html.sb-narrow .sb-pinned-label {
   display: none;
 }
 html.sb-narrow .sb-pinned {
-  /* Compact 2x5 micro-grid fits all 10 pinned apps with no scrollbar. Flex wrap
-     centers one pin and any short last row under the rest of the icon rail. */
+  /* Flex wrap keeps the compact tiles centered in the rail and lets them flow
+     into fewer columns as the rail is resized. */
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-content: flex-start;
   gap: 3px;
-  max-height: none;
-  overflow-y: visible;
-  scrollbar-width: none;
-}
-html.sb-narrow .sb-pinned::-webkit-scrollbar {
-  display: none;
 }
 html.sb-narrow .sb-app {
   flex: 0 0 28px;
