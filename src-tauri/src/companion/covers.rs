@@ -104,6 +104,117 @@ fn riot_art(id: &str) -> Option<&'static str> {
     RIOT_ART.iter().find(|(code, _)| *code == id).map(|(_, url)| *url)
 }
 
+/// Blizzard's official store art for the Battle.net titles whose product
+/// configs carry no images. Portrait cards and wide heroes live on the same
+/// `bnetproduct-a.akamaihd.net` CDN; that old host answers 503 over HTTPS, so
+/// the URLs stay HTTP and the Rust image cache fetches them like any other
+/// cover. Titles that are also on Steam still hit this table first.
+const BNET_ART: &[(&str, &str, &str)] = &[
+    (
+        "wow",
+        "http://bnetproduct-a.akamaihd.net//fab/a25ed0ddd3225929bc3ad5139ebc7483-prod-card-tall.jpg",
+        "http://bnetproduct-a.akamaihd.net//fe4/e09d3a01538f92686e2d7e30dc89ee1e-prod-mobile-bg.jpg",
+    ),
+    (
+        "s2",
+        "http://bnetproduct-a.akamaihd.net//fd8/18fb5862b6d5aea418ad4102ed48aa63-prod-card-tall.jpg",
+        "http://bnetproduct-a.akamaihd.net//fcd/ab0419d498190f5f2ccf69414265b70b-prod-mobile-bg.jpg",
+    ),
+    (
+        "s1",
+        "http://bnetproduct-a.akamaihd.net//f95/6d9453be1750dbf035f0ee574cff2c25-prod-card-tall.jpg",
+        "http://bnetproduct-a.akamaihd.net//fb2/eb1b3feb5cc03da2d05f3e9e88aaec2a-prod-mobile-bg.jpg",
+    ),
+    (
+        "hs_beta",
+        "http://bnetproduct-a.akamaihd.net//f89/c074270c5024a5bb627d46cddf024dad-prod-card-tall.jpg",
+        "http://bnetproduct-a.akamaihd.net//fac/895ca992a21d9c960bd30f9738d7bfb8-prod-mobile-bg.jpg",
+    ),
+    (
+        "heroes",
+        "http://bnetproduct-a.akamaihd.net//f8c/0f2efeb8d64127edb647a95c236c92ba-prod-card-tall.jpg",
+        "http://bnetproduct-a.akamaihd.net//f88/9eaac80f3496502843198b092eb35b84-prod-mobile-bg.jpg",
+    ),
+    (
+        "d2",
+        "http://bnetproduct-a.akamaihd.net//7f/a31777e05911989e7839ea02435c9eb5-prod-card-tall.jpg",
+        "http://bnetproduct-a.akamaihd.net//70/23fd57c691805861a899eabaa12f39f5-prod-mobile-bg.jpg",
+    ),
+    (
+        "viper",
+        "http://bnetproduct-a.akamaihd.net//62/a346ee691a8d0829c5a895200dd17cbf-prod-card-tall-v2.jpg",
+        "http://bnetproduct-a.akamaihd.net//5d/411c53766cdf6155fcc952f79f304b4a-prod-mobile-bg.jpg",
+    ),
+    (
+        "odin",
+        "http://bnetproduct-a.akamaihd.net//5e/294eb830c6db1959b3db3b4cbbcfe7fc-_Kronos-Bnet_Game-Card_Product_Vert-700x850.jpg",
+        "http://bnetproduct-a.akamaihd.net//59/326ed260bc958ddd26713761683a4489-_Kronos-Bnet_Game-Shop_Background_Desktop-2280x910.jpg",
+    ),
+    (
+        "w3",
+        "http://bnetproduct-a.akamaihd.net//5f/3d885e4077747a04a646186a17607769-WC3R_2020_Orc_Art_Shop_Product_Page_Assets_prod-card-vert_TS03.jpg",
+        "http://bnetproduct-a.akamaihd.net//faf/44004fe111706bac3ad1c9a5c7264d1f-WC3R_2020_Orc_Art_Shop_Product_Page_Assets_prod-full-bg_TS03.jpg",
+    ),
+    (
+        "lazarus",
+        "http://bnetproduct-a.akamaihd.net//f/7e875975619de0671dc538c8d85ba550-Lazarus-Bnet_Placeholder-Card_Product_Vert-700x850-For_2020406-Corrected.jpg",
+        "http://bnetproduct-a.akamaihd.net//f90/ca5641d89e0495fcd468350d298097d5-Lazarus-Bnet_Placeholder-Shop_Background_Desktop-2280x910-For_20200331.jpg",
+    ),
+    (
+        "fore",
+        "http://bnetproduct-a.akamaihd.net//6a/238445d222b2b650eec86a37e4c2ba67-CODVG_Reveal_Ultimate_Keyart_Textless-Bnet-Shop_Card_Product_Vert-700x850_02a.jpg",
+        "http://bnetproduct-a.akamaihd.net//f94/d9d4f33efd0ed10acacf1d032479cd01-CODVG_Reveal_Standard_Keyart_Textless-Bnet-Shop_Background_Desktop-1600x680.jpg",
+    ),
+];
+
+/// Battle.net ids and titles come from `product.db`, the account page and the
+/// install folders, so the same game can arrive under several codes.
+pub(crate) fn bnet_art(id: &str, name: &str) -> Option<(&'static str, &'static str)> {
+    let code = match norm(id).as_str() {
+        "wow" | "world of warcraft" => "wow",
+        "diablo3" | "d3" | "diablo iii" => "diablo3",
+        "s2" | "starcraft2" | "starcraft ii" => "s2",
+        "s1" | "starcraft" | "starcraft remastered" => "s1",
+        "hsb" | "hs" | "hs beta" | "hs_beta" | "wtcg" | "hearthstone" => "hs_beta",
+        "hero" | "heroes" | "heroes of the storm" => "heroes",
+        "d2" | "diablo2" | "diablo ii" => "d2",
+        "d2lod" | "diablo ii lord of destruction" => "d2lod",
+        "viper" | "call of duty black ops 4" => "viper",
+        "odin" | "call of duty modern warfare" => "odin",
+        "w3" | "w3r" | "warcraft3" | "warcraft iii reforged" => "w3",
+        "lazarus" | "lazr" | "call of duty modern warfare 2 campaign remastered" => "lazarus",
+        "zeus" | "call of duty black ops cold war" => "zeus",
+        "osi" | "diablo ii resurrected" => "osi",
+        "fore" | "call of duty vanguard" => "fore",
+        other => match norm(name).as_str() {
+            "world of warcraft" => "wow",
+            "diablo iii" => "diablo3",
+            "starcraft ii" => "s2",
+            "starcraft" => "s1",
+            "hearthstone" => "hs_beta",
+            "heroes of the storm" => "heroes",
+            "diablo ii" => "d2",
+            "diablo ii lord of destruction" => "d2lod",
+            "call of duty black ops 4" => "viper",
+            "call of duty modern warfare" => "odin",
+            "warcraft iii reign of chaos" | "warcraft iii the frozen throne" => "w3",
+            "warcraft iii reforged" => "w3",
+            "call of duty modern warfare 2 campaign remastered" => "lazarus",
+            "call of duty black ops cold war" => "zeus",
+            "diablo ii resurrected" => "osi",
+            "call of duty vanguard" => "fore",
+            _ => {
+                let _ = other;
+                return None;
+            }
+        },
+    };
+    BNET_ART
+        .iter()
+        .find(|(key, _, _)| *key == code)
+        .map(|(_, cover, hero)| (*cover, *hero))
+}
+
 /// A flat `cdn.*.steamstatic.com/steam/apps/<id>/...` path. Newer titles only
 /// publish the art under a content-hash path, so a flat one 404s and must be
 /// resolved again instead of being trusted from the cache.
@@ -139,6 +250,25 @@ pub async fn resolve_covers(queries: Vec<CoverQuery>) -> Vec<CoverHit> {
                 developer,
             });
             continue;
+        }
+        // Blizzard art outranks a cached Steam match: an older cache may still
+        // hold the wrong store's capsule for a Battle.net-only title.
+        if query.store == "battlenet" {
+            if let Some((cover, hero)) = bnet_art(&query.id, &query.name) {
+                let developer = "Blizzard Entertainment".to_string();
+                cache.insert(
+                    cache_key(&query.store, &query.id),
+                    CachedArt { cover: cover.to_string(), hero: hero.to_string(), developer: developer.clone(), dev_checked: true },
+                );
+                hits.push(CoverHit {
+                    store: query.store,
+                    id: query.id,
+                    cover_url: cover.to_string(),
+                    hero_url: hero.to_string(),
+                    developer,
+                });
+                continue;
+            }
         }
         let art = cached_art(&cache, &query.store, &query.id);
         // The caller's catalog cover outranks the cached Steam cover.
@@ -498,6 +628,17 @@ fn norm(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn battle_net_art_matches_product_codes_and_display_names() {
+        let (cover, hero) = bnet_art("hsb", "Hearthstone").expect("Hearthstone art");
+        assert!(cover.contains("c074270c5024a5bb627d46cddf024dad"));
+        assert!(hero.contains("895ca992a21d9c960bd30f9738d7bfb8"));
+        // The account page stores "prometheus" while product.db uses "wow".
+        assert!(bnet_art("wow", "World of Warcraft").is_some());
+        assert!(bnet_art("diablo2", "Diablo II").is_some());
+        assert!(bnet_art("unknown", "Some Other Game").is_none());
+    }
 
     #[test]
     fn steam_names_match_editions_and_reject_a_different_game() {
