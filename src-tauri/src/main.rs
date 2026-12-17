@@ -415,7 +415,9 @@ pub struct EpicSettings {
     #[serde(default)]
     pub itch_install_dir: Option<String>,
     /// Install, update, verify and uninstall Steam games from the launcher
-    /// (experimental and off by default). Off keeps the `steam://` hand-off.
+    /// (experimental). `None` follows readiness: Windows, Steam installed and a
+    /// signed-in Accounts session; an explicit off keeps the `steam://`
+    /// hand-off.
     #[serde(default)]
     pub steam_direct_enabled: Option<bool>,
     /// Linux/macOS compatibility manager: the runner used for new launches.

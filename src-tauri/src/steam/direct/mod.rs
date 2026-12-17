@@ -1,11 +1,13 @@
 //! Steam direct downloads, updates, verification and uninstall.
 //!
-//! Experimental and opt-in while the Steam protocol path matures. The Steam
-//! client stays the launcher for DRM, overlay, achievements and cloud saves;
-//! this module owns the file lifecycle and writes a standard appmanifest ACF so
-//! the client recognizes the install. Direct mutations require the Steam client
-//! to be closed and fall back to the existing `steam://` hand-off when the
-//! setting is off.
+//! Experimental while the Steam protocol path matures. An untouched setting is
+//! on when Steam is installed and the shared Accounts session is signed in;
+//! an explicit toggle in Settings always wins. The Steam client stays the
+//! launcher for DRM, overlay, achievements and cloud saves; this module owns
+//! the file lifecycle and writes a standard appmanifest ACF so the client
+//! recognizes the install. Direct mutations require the Steam client to be
+//! closed and fall back to the existing `steam://` hand-off when the setting
+//! is off.
 
 mod auth;
 mod content;
@@ -233,10 +235,27 @@ fn last_error() -> String {
         .unwrap_or_default()
 }
 
+/// Effective direct-download switch. An explicit user choice wins; an untouched
+/// setting (`None`) follows readiness: Windows, a Steam install and a signed-in
+/// Accounts session that carries a SteamClient token.
+fn effective_enabled(
+    setting: Option<bool>,
+    supported: bool,
+    installed: bool,
+    signed_in: bool,
+) -> bool {
+    supported && setting.unwrap_or(installed && signed_in)
+}
+
 fn enabled(app: &AppHandle) -> bool {
-    crate::load_settings(app)
-        .steam_direct_enabled
-        .unwrap_or(false)
+    if !cfg!(windows) {
+        return false;
+    }
+    let setting = crate::load_settings(app).steam_direct_enabled;
+    if let Some(value) = setting {
+        return value;
+    }
+    super::runtime::steam_install_path().is_some() && auth::auth_status(app).state == "signed_in"
 }
 
 fn require_supported() -> Result<(), String> {
@@ -301,13 +320,19 @@ pub struct SteamDirectStatus {
 
 #[tauri::command]
 pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
-    let enabled_now = cfg!(windows) && enabled(&app);
     let last_error_now = last_error();
     let app_for_task = app.clone();
     match tokio::task::spawn_blocking(move || {
         let steam = steam_install_path();
         let installed = steam.is_some();
         let client_running = steam.as_deref().map(steam_client_running).unwrap_or(false);
+        let auth = auth::auth_status(&app_for_task);
+        let enabled_now = effective_enabled(
+            crate::load_settings(&app_for_task).steam_direct_enabled,
+            cfg!(windows),
+            installed,
+            auth.state == "signed_in",
+        );
         let active = jobs()
             .lock()
             .map(|map| {
@@ -320,7 +345,7 @@ pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
             enabled: enabled_now,
             installed,
             client_running,
-            auth: auth::auth_status(&app_for_task),
+            auth,
             active,
             last_error: last_error_now,
         }
@@ -329,7 +354,12 @@ pub async fn steam_direct_status(app: AppHandle) -> SteamDirectStatus {
     {
         Ok(status) => status,
         Err(_) => SteamDirectStatus {
-            enabled: enabled_now,
+            enabled: effective_enabled(
+                crate::load_settings(&app).steam_direct_enabled,
+                cfg!(windows),
+                steam_install_path().is_some(),
+                false,
+            ),
             installed: false,
             client_running: false,
             auth: SteamDirectAuthStatus {
@@ -672,6 +702,21 @@ mod tests {
         assert!(!valid_app_id("../480"));
         assert!(!valid_app_id("480a"));
         assert!(parse_app_id("480").is_ok());
+    }
+
+    #[test]
+    fn untouched_setting_follows_account_readiness_and_explicit_choice_wins() {
+        // Untouched: on only on a supported platform with Steam installed and a
+        // signed-in account.
+        assert!(effective_enabled(None, true, true, true));
+        assert!(!effective_enabled(None, true, true, false));
+        assert!(!effective_enabled(None, true, false, true));
+        assert!(!effective_enabled(None, false, true, true));
+        // Explicit off stays off even when everything is ready.
+        assert!(!effective_enabled(Some(false), true, true, true));
+        // Explicit on is kept even before readiness (matches the stored toggle).
+        assert!(effective_enabled(Some(true), true, false, false));
+        assert!(!effective_enabled(Some(true), false, true, true));
     }
 
     #[test]
