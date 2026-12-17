@@ -407,6 +407,13 @@ pub struct EpicSettings {
     /// Base folder for experimental Rockstar direct installs.
     #[serde(default)]
     pub rockstar_install_dir: Option<String>,
+    /// Experimental Battle.net CDN downloads. Off by default; the normal install
+    /// path hands the game to the Battle.net client.
+    #[serde(default)]
+    pub battlenet_direct_enabled: Option<bool>,
+    /// Base folder for experimental Battle.net direct installs.
+    #[serde(default)]
+    pub battlenet_install_dir: Option<String>,
     /// Install eligible Ubisoft games from Ubisoft's CDN while handing launch
     /// to Ubisoft Connect (A2, on by default). Turning this off delegates
     /// installs to Ubisoft Connect and disables Demux calls (A1).
@@ -2650,6 +2657,15 @@ fn main() {
             companion::rockstar_direct_install,
             companion::rockstar_direct_cancel,
             companion::rockstar_direct_uninstall,
+            companion::battlenet_direct_status,
+            companion::battlenet_direct_set_enabled,
+            companion::battlenet_direct_default_install_dir,
+            companion::battlenet_direct_install_dir,
+            companion::battlenet_direct_set_install_dir,
+            companion::battlenet_direct_plan,
+            companion::battlenet_direct_install,
+            companion::battlenet_direct_cancel,
+            companion::battlenet_direct_uninstall,
             companion::companion_open_client,
             companion::companion_running_clients,
             companion::ubi_close_client,

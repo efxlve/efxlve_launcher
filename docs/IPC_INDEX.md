@@ -57,6 +57,15 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `archive_start` | `archiveStart({ ... })` | `src-tauri/src/media_archive/commands.rs` |
 | `archive_verify` | `archiveVerify({ ... })` | `src-tauri/src/media_archive/commands.rs` |
 | `archive_xtool_install` | `archiveXtoolInstall({ ... })` | `src-tauri/src/media_archive/commands.rs` |
+| `battlenet_direct_cancel` | `battlenetDirectCancel({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_default_install_dir` | `battlenetDirectDefaultInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_install` | `battlenetDirectInstall({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_install_dir` | `battlenetDirectInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_plan` | `battlenetDirectPlan({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_set_enabled` | `battlenetDirectSetEnabled({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_set_install_dir` | `battlenetDirectSetInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_status` | `battlenetDirectStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `battlenet_direct_uninstall` | `battlenetDirectUninstall({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `cache_images` | `cacheImages({ ... })` | `src-tauri/src/image_cache.rs` |
 | `cached_images` | `cachedImages({ ... })` | `src-tauri/src/image_cache.rs` |
 | `capture_profile_screenshot` | `captureProfileScreenshot({ ... })` | `src-tauri/src/profile_screenshot.rs` |

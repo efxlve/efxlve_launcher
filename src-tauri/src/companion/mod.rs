@@ -8,6 +8,7 @@
 mod accounts;
 pub(crate) use signin::{accept_library as accept_bnet_library, watch_script as bnet_watch_script};
 mod battlenet;
+mod battlenet_direct;
 mod client_diet;
 mod covers;
 mod ea;
@@ -758,6 +759,77 @@ pub fn rockstar_direct_cancel(id: String) {
 #[tauri::command]
 pub fn rockstar_direct_uninstall(id: String) -> Result<(), String> {
     rockstar_direct::uninstall_game(&id)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BnetDirectStatus {
+    pub enabled: bool,
+}
+
+#[tauri::command]
+pub fn battlenet_direct_status(app: tauri::AppHandle) -> BnetDirectStatus {
+    BnetDirectStatus {
+        enabled: battlenet_direct::enabled(&app),
+    }
+}
+
+/// Experimental Battle.net CDN downloads are opt-in and off by default.
+#[tauri::command]
+pub fn battlenet_direct_set_enabled(app: tauri::AppHandle, enabled: bool) {
+    let mut settings = crate::load_settings(&app);
+    settings.battlenet_direct_enabled = Some(enabled);
+    crate::save_settings(&app, &settings);
+}
+
+#[tauri::command]
+pub fn battlenet_direct_default_install_dir() -> String {
+    battlenet_direct::default_install_dir()
+}
+
+#[tauri::command]
+pub fn battlenet_direct_install_dir(app: tauri::AppHandle) -> Option<String> {
+    crate::load_settings(&app)
+        .battlenet_install_dir
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty())
+}
+
+#[tauri::command]
+pub fn battlenet_direct_set_install_dir(app: tauri::AppHandle, path: Option<String>) {
+    let mut settings = crate::load_settings(&app);
+    settings.battlenet_install_dir = path
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty());
+    crate::save_settings(&app, &settings);
+}
+
+#[tauri::command]
+pub async fn battlenet_direct_plan(
+    app: tauri::AppHandle,
+    id: String,
+    path: Option<String>,
+) -> Result<battlenet_direct::BnetDirectPlan, String> {
+    battlenet_direct::plan(&app, &id, path).await
+}
+
+#[tauri::command]
+pub fn battlenet_direct_install(
+    app: tauri::AppHandle,
+    id: String,
+    path: Option<String>,
+) -> Result<(), String> {
+    battlenet_direct::start_install(app, id, path)
+}
+
+#[tauri::command]
+pub fn battlenet_direct_cancel(id: String) {
+    battlenet_direct::cancel(&id);
+}
+
+#[tauri::command]
+pub fn battlenet_direct_uninstall(id: String) -> Result<(), String> {
+    battlenet_direct::uninstall_game(&id)
 }
 
 #[tauri::command]
@@ -2913,6 +2985,22 @@ pub async fn companion_game_action(
                 }
             }
         }
+    }
+    // Battle.net: experimental direct CDN installs are opt-in; uninstalling a
+    // launcher-managed copy removes its folder, and every other action stays
+    // with the client.
+    if store == "battlenet" && action == "install" && battlenet_direct::enabled(&app) {
+        battlenet_direct::start_install(app.clone(), game.id.clone(), None)?;
+        return Ok(false);
+    }
+    if store == "battlenet"
+        && action == "uninstall"
+        && battlenet_direct::installed_records()
+            .iter()
+            .any(|record| record.id == game.id)
+    {
+        battlenet_direct::uninstall_game(&game.id)?;
+        return Ok(true);
     }
     // Rockstar: direct CDN downloads are experimental and opt-in; the default
     // path hands install/uninstall to Launcher.exe and launch to its redirector.

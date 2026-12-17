@@ -450,6 +450,45 @@ pub(crate) fn merged_games(installed: &[FoundGame]) -> Vec<FoundGame> {
             description: String::new(),
         });
     }
+    // Launcher-managed direct installs stay visible even when the client has
+    // not scanned them yet.
+    for record in super::battlenet_direct::installed_records() {
+        if record.install_dir.is_empty() || !Path::new(&record.install_dir).is_dir() {
+            continue;
+        }
+        let key = slug(&record.name);
+        if let Some(game) = games
+            .iter_mut()
+            .find(|g| g.id == record.id || slug(&g.name) == key)
+        {
+            game.installed = true;
+            game.install_path = record.install_dir.clone();
+            if game.launch_uri.is_empty() {
+                game.launch_uri = family(&game.id)
+                    .or_else(|| family(&record.id))
+                    .map(|f| format!("battlenet://{f}"))
+                    .unwrap_or_default();
+            }
+            continue;
+        }
+        games.push(FoundGame {
+            store: "battlenet".into(),
+            id: record.id.clone(),
+            name: record.name.clone(),
+            install_path: record.install_dir.clone(),
+            installed: true,
+            store_id: String::new(),
+            launch_exe: String::new(),
+            launch_uri: family(&record.id)
+                .map(|f| format!("battlenet://{f}"))
+                .unwrap_or_default(),
+            install_uri: String::new(),
+            uninstall_uri: String::new(),
+            cover_url: String::new(),
+            hero_url: String::new(),
+            description: String::new(),
+        });
+    }
     games.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     games
 }

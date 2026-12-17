@@ -442,6 +442,61 @@ export const rockstarDirectCancel = (id: string) => invoke<void>("rockstar_direc
 export const rockstarDirectUninstall = (id: string) =>
   invoke<void>("rockstar_direct_uninstall", { id });
 
+/** Experimental Battle.net CDN downloads are opt-in and off by default. */
+export interface BnetDirectStatus {
+  enabled: boolean;
+}
+
+export interface BnetDirectPlan {
+  id: string;
+  name: string;
+  productCode: string;
+  version: string;
+  buildId: string;
+  installDir: string;
+  archives: number;
+  files: number;
+  bytes: number;
+  flavor: string;
+  executable: string;
+}
+
+export interface BnetDirectProgress {
+  id: string;
+  name: string;
+  phase: "preparing" | "downloading" | "extracting" | "done" | string;
+  doneBytes: number;
+  totalBytes: number;
+  files: number;
+}
+
+export const battlenetDirectStatus = () => invoke<BnetDirectStatus>("battlenet_direct_status");
+
+export const battlenetDirectSetEnabled = (enabled: boolean) =>
+  invoke<void>("battlenet_direct_set_enabled", { enabled });
+
+export const battlenetDirectDefaultInstallDir = () =>
+  invoke<string>("battlenet_direct_default_install_dir");
+
+export const battlenetDirectInstallDir = () => invoke<string | null>("battlenet_direct_install_dir");
+
+export const battlenetDirectSetInstallDir = (path?: string | null) =>
+  invoke<void>("battlenet_direct_set_install_dir", { path: path || null });
+
+/** Reads the live Battle.net build without downloading any files. */
+export const battlenetDirectPlan = (id: string, path?: string | null) =>
+  invoke<BnetDirectPlan>("battlenet_direct_plan", { id, path: path || null });
+
+/** Starts the experimental CDN install; progress arrives as `battlenet-direct-*` events. */
+export const battlenetDirectInstall = (id: string, path?: string | null) =>
+  invoke<void>("battlenet_direct_install", { id, path: path || null });
+
+export const battlenetDirectCancel = (id: string) =>
+  invoke<void>("battlenet_direct_cancel", { id });
+
+export const battlenetDirectUninstall = (id: string) =>
+  invoke<void>("battlenet_direct_uninstall", { id });
+
 export const companionLaunch = (store: CompanionStore, id: string) =>
   invoke<void>("companion_launch", { store, id });
 

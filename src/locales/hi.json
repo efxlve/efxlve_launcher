@@ -5170,5 +5170,9 @@
   "rockstar.otherStore": "This Rockstar title is owned through another store and installs from there.",
   "rockstar.preloadLocked": "This Rockstar title is still a preload and cannot be downloaded yet.",
   "rockstar.downloadBusy": "A Rockstar download for this game is already running.",
-  "rockstar.notManaged": "This folder is not managed by the experimental Rockstar installer."
+  "rockstar.notManaged": "This folder is not managed by the experimental Rockstar installer.",
+  "external.battlenetTitle": "Battle.net",
+  "settings.battlenetDirectTitle": "Install Battle.net games from the CDN (experimental)",
+  "settings.battlenetDirectDesc": "Experimental and off by default: the launcher downloads the build from Blizzard's CDN, writes the CASC store and extracts the game files. The Battle.net client still launches the game and owns the account session; turn this on only if you want to test the direct path.",
+  "settings.battlenetDirectDisabled": "Experimental Battle.net CDN downloads are turned off in Settings."
 }

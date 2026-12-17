@@ -5170,5 +5170,9 @@
   "rockstar.otherStore": "Bu Rockstar oyunu başka bir mağazadan alınmış ve oradan kuruluyor.",
   "rockstar.preloadLocked": "Bu Rockstar oyunu henüz ön yükleme aşamasında ve indirilemez.",
   "rockstar.downloadBusy": "Bu oyun için zaten bir Rockstar indirmesi çalışıyor.",
-  "rockstar.notManaged": "Bu klasör deneysel Rockstar kurucusu tarafından yönetilmiyor."
+  "rockstar.notManaged": "Bu klasör deneysel Rockstar kurucusu tarafından yönetilmiyor.",
+  "external.battlenetTitle": "Battle.net",
+  "settings.battlenetDirectTitle": "Battle.net oyunlarını CDN'den kur (deneysel)",
+  "settings.battlenetDirectDesc": "Deneysel ve varsayılan olarak kapalı: başlatıcı derlemeyi Blizzard CDN'sinden indirir, CASC deposunu yazar ve oyun dosyalarını çıkarır. Oyunu yine Battle.net istemcisi başlatır ve hesap oturumunu o yönetir; bunu yalnızca doğrudan yolu test etmek istiyorsan aç.",
+  "settings.battlenetDirectDisabled": "Deneysel Battle.net CDN indirmeleri Ayarlar'da kapalı."
 }
