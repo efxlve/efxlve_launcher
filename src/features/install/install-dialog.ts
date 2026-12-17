@@ -380,10 +380,17 @@ async function openSteamInstallDialog(appName: string): Promise<void> {
   S.steamDirectLanguage = steamDepotLanguage(currentLanguage());
   renderInstallDialog();
   try {
-    const [libraries, plan] = await Promise.all([
-      steamDirectLibraries().catch(() => []),
-      steamDirectPlan(appId, null, S.steamDirectLanguage),
-    ]);
+    // The library list is local and paints at once; only the remote plan keeps
+    // the sizes and the library selection pending.
+    const librariesPromise = steamDirectLibraries().catch(() => []);
+    void librariesPromise.then((libraries) => {
+      if (S.installDialogAppName !== appName) return;
+      S.steamDirectLibraries = libraries;
+      renderInstallDialog();
+    });
+    const plan = await steamDirectPlan(appId, null, S.steamDirectLanguage);
+    if (S.installDialogAppName !== appName) return;
+    const libraries = await librariesPromise;
     if (S.installDialogAppName !== appName) return;
     S.steamDirectLibraries = libraries;
     S.steamDirectPlan = plan;
@@ -853,7 +860,7 @@ export function renderInstallDialog(): void {
                   <span class="steam-install-path-value" id="install-final-path">${esc(joinPath(joinPath(S.steamDirectLibrary || S.installDialogDir, "steamapps"), joinPath("common", S.installDialogFolder)))}</span>
                 </div>
                 <div class="steam-install-notes">
-                  ${(S.steamDirectPlan?.warnings ?? []).map((warning) => `<div class="steam-install-note is-warn">${icon("alert-triangle", 13)}<span>${esc(localizeMessage(warning))}</span></div>`).join("")}
+                  ${(S.steamDirectPlan?.warnings ?? []).map((warning) => `<div class="steam-install-note">${icon("info", 13)}<span>${esc(localizeMessage(warning))}</span></div>`).join("")}
                   <div class="steam-install-note">${icon("info", 13)}<span>${esc(t("steamDirect.installNote"))}</span></div>
                 </div>
               </div>`

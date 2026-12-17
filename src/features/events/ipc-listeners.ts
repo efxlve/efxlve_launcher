@@ -78,6 +78,7 @@ import { advanceGogQueue } from "../downloads/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { checkAndPollSteamDownloads, loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
 import { steamDirectRowMeta } from "../downloads/downloads-view";
+import { renderInstallDialog } from "../install/install-dialog";
 import { clearSteamDirectUpdate, persistSteamDirectPaused, refreshSteamDirectAfterAccountChange, resetSteamDirectSessionState } from "../steam-direct/steam-direct-actions";
 import { syncInstalledWatch } from "../library/installed-watch";
 import { clearUbiDirectUpdate, companionStoreId, loadCompanionLibrary, syncCompanionAccounts } from "../library/companion-library";
@@ -944,6 +945,20 @@ export async function initApp(hooks: {
         cancelled ? "" : "err",
       );
       hooks.scheduleRender();
+    });
+
+    // The install dialog paints from the PICS plan first; the manifest probe
+    // appends its warning when the background scan finds an install script.
+    listenLater<{ appId: string; warnings: string[] }>("steam-direct-plan-warnings", (event) => {
+      const plan = S.steamDirectPlan;
+      if (!plan || plan.appId !== event.payload.appId) return;
+      const merged = [...plan.warnings];
+      for (const warning of event.payload.warnings ?? []) {
+        if (!merged.includes(warning)) merged.push(warning);
+      }
+      if (merged.length === plan.warnings.length) return;
+      S.steamDirectPlan = { ...plan, warnings: merged };
+      if (S.installDialogAppName === `steam::${plan.appId}`) renderInstallDialog();
     });
 
     // A transfer can spend minutes in Legendary's analysis or finalization

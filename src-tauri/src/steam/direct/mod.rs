@@ -19,8 +19,9 @@ mod transfer;
 mod verify;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::AppHandle;
@@ -148,6 +149,19 @@ static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 static READ_CM_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// Serializes `libraryfolders.vdf` read-modify-write updates.
 static LIBRARY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// The detached manifest probe for the newest plan request. A newer plan, an
+/// update check or a mutation cancels it so the read lock is released at once.
+static PLAN_PROBE: Mutex<Option<Arc<CancelToken>>> = Mutex::new(None);
+static PLAN_EPOCH: AtomicU64 = AtomicU64::new(0);
+const PLAN_PROBE_TIMEOUT: Duration = Duration::from_secs(6);
+
+fn cancel_plan_probe() {
+    if let Ok(mut slot) = PLAN_PROBE.lock() {
+        if let Some(token) = slot.take() {
+            token.cancel();
+        }
+    }
+}
 
 fn jobs() -> &'static Mutex<HashMap<u32, Arc<CancelToken>>> {
     JOBS.get_or_init(|| Mutex::new(HashMap::new()))
@@ -187,6 +201,10 @@ fn register_job(app_id: u32) -> Result<(ActiveJobGuard, Arc<CancelToken>), Strin
         return Err("@t:steamDirect.busy".to_string());
     }
     map.insert(app_id, cancel.clone());
+    drop(map);
+    // A detached plan probe holds the shared CM read lock; let it go so the
+    // job can open its own session on the same account without waiting.
+    cancel_plan_probe();
     Ok((ActiveJobGuard { app_id }, cancel))
 }
 
@@ -453,6 +471,13 @@ pub async fn steam_direct_move(
     result
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlanWarningsEvent {
+    app_id: String,
+    warnings: Vec<String>,
+}
+
 #[tauri::command]
 pub async fn steam_direct_plan(
     app: AppHandle,
@@ -460,6 +485,9 @@ pub async fn steam_direct_plan(
     library_path: Option<String>,
     language: Option<String>,
 ) -> Result<SteamDirectPlan, String> {
+    // A new plan supersedes any detached manifest probe from an earlier one.
+    let plan_epoch = PLAN_EPOCH.fetch_add(1, Ordering::SeqCst) + 1;
+    cancel_plan_probe();
     require_enabled(&app)?;
     ensure_idle()?;
     let _read = READ_CM_LOCK.lock().await;
@@ -473,7 +501,7 @@ pub async fn steam_direct_plan(
         set_last_error(&error);
         error
     })?;
-    let (mut plan, _, _, _) = transfer::plan_for(
+    let (plan, _, _, _) = transfer::plan_for(
         &client,
         &steam,
         id,
@@ -485,7 +513,61 @@ pub async fn steam_direct_plan(
         set_last_error(&error);
         error
     })?;
-    transfer::inspect_plan_content(&client, &mut plan).await;
+    // Manifest lookups only feed the install-script warning. Run them off the
+    // dialog's critical path on the same CM session, keeping the read lock so
+    // no second logon closes it; a newer plan or a job preempts the probe.
+    let probe_cancel = Arc::new(CancelToken::new());
+    if let Ok(mut slot) = PLAN_PROBE.lock() {
+        *slot = Some(probe_cancel.clone());
+    }
+    let inspected_plan = plan.clone();
+    let app_for_task = app.clone();
+    let app_id_for_task = app_id.clone();
+    let client_for_task = client;
+    let read_guard = _read;
+    tauri::async_runtime::spawn(async move {
+        use tauri::Emitter;
+        let mut inspected = inspected_plan;
+        let known_warnings = inspected.warnings.clone();
+        let finished = if PLAN_EPOCH.load(Ordering::SeqCst) == plan_epoch && !is_downloading() {
+            tokio::select! {
+                _ = transfer::inspect_plan_content(&client_for_task, &mut inspected) => {
+                    PLAN_EPOCH.load(Ordering::SeqCst) == plan_epoch
+                }
+                _ = probe_cancel.wait() => false,
+                _ = tokio::time::sleep(PLAN_PROBE_TIMEOUT) => false,
+            }
+        } else {
+            false
+        };
+        if let Ok(mut slot) = PLAN_PROBE.lock() {
+            if slot
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, &probe_cancel))
+            {
+                *slot = None;
+            }
+        }
+        drop(read_guard);
+        if !finished {
+            return;
+        }
+        let added: Vec<String> = inspected
+            .warnings
+            .into_iter()
+            .filter(|warning| !known_warnings.contains(warning))
+            .collect();
+        if added.is_empty() {
+            return;
+        }
+        let _ = app_for_task.emit(
+            "steam-direct-plan-warnings",
+            PlanWarningsEvent {
+                app_id: app_id_for_task,
+                warnings: added,
+            },
+        );
+    });
     Ok(plan)
 }
 
@@ -496,6 +578,8 @@ pub async fn steam_direct_check_update(
 ) -> Result<SteamDirectUpdate, String> {
     require_enabled(&app)?;
     ensure_idle()?;
+    PLAN_EPOCH.fetch_add(1, Ordering::SeqCst);
+    cancel_plan_probe();
     let _read = READ_CM_LOCK.lock().await;
     ensure_idle()?;
     parse_app_id(&app_id)?;
@@ -529,6 +613,8 @@ pub async fn steam_direct_check_updates(app: AppHandle) -> Result<Vec<SteamDirec
         return Ok(Vec::new());
     }
     ensure_idle()?;
+    PLAN_EPOCH.fetch_add(1, Ordering::SeqCst);
+    cancel_plan_probe();
     let _read = READ_CM_LOCK.lock().await;
     ensure_idle()?;
     let client = auth::connect(&app).await?;

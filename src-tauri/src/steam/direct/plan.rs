@@ -561,6 +561,9 @@ pub(crate) fn select_plan_for(
     if !details.dlc_ids.is_empty() || skipped_dlc_depot {
         warnings.push("@t:steamDirect.warnDlc".to_string());
     }
+    if !shared_depots.is_empty() {
+        warnings.push("@t:steamDirect.warnSharedDepots".to_string());
+    }
     let install_dir = safe_install_dir(&details.install_dir, &details.name)?;
     Ok(SteamDirectPlan {
         app_id: details.app_id.to_string(),
@@ -683,6 +686,10 @@ mod tests {
         assert_eq!(plan.shared_depots[0].depot_id, "229006");
         assert_eq!(plan.shared_depots[0].from_app, "228980");
         assert!(plan.warnings.iter().any(|w| w == "@t:steamDirect.warnDlc"));
+        assert!(plan
+            .warnings
+            .iter()
+            .any(|w| w == "@t:steamDirect.warnSharedDepots"));
         assert_eq!(plan.install_dir, "Spacewar");
     }
 

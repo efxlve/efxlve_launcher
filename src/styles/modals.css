@@ -440,7 +440,6 @@
 }
 .steam-install-note { display: flex; align-items: flex-start; gap: 8px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
 .steam-install-note svg { flex-shrink: 0; margin-top: 1px; color: var(--text-3); }
-.steam-install-note.is-warn svg { color: var(--warn); }
 .install-check-row { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
 
 /* --- Playtime editor --- */
