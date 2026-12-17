@@ -1649,9 +1649,15 @@ export function openEpicModal(
       btn.classList.toggle("active", active);
       if (active && tabs) ensureTabVisible(btn, tabs);
     });
+    // The game page scrolls in `.overlay`; the achievement panes are only
+    // inner scrollers. Rebuilding the tab must not throw the reader back to
+    // the hero when they pick an achievement.
+    const overlay = modalRoot.querySelector<HTMLElement>(".overlay");
+    const pageScroll = overlay?.scrollTop ?? 0;
     const achList = contentEl.querySelector<HTMLElement>(".ach-list-container");
     const achScroll = achList ? achList.scrollTop : 0;
     contentEl.innerHTML = renderActiveTab(s, partner, antiCheat);
+    if (overlay) overlay.scrollTop = pageScroll;
     if (achScroll > 0) {
       const next = contentEl.querySelector<HTMLElement>(".ach-list-container");
       if (next) next.scrollTop = achScroll;
@@ -2555,15 +2561,18 @@ export function repaintAchievementsTab(appName: string, force = false): void {
   if (!s || !content) return;
   const list = content.querySelector<HTMLElement>(".ach-list-container");
   const pane = document.getElementById("ach-detail-pane");
+  const overlay = content.closest<HTMLElement>(".overlay");
   const personalWasOpen = Boolean(content.querySelector("details.ach-personal[open]"));
   const guidesWereOpen = Boolean(content.querySelector("details.ach-detail-guides[open]"));
   const listScroll = list?.scrollTop ?? 0;
   const paneScroll = pane?.scrollTop ?? 0;
+  const pageScroll = overlay?.scrollTop ?? 0;
   content.innerHTML = renderDrawerAchievements(s);
   const nextList = content.querySelector<HTMLElement>(".ach-list-container");
   const nextPane = document.getElementById("ach-detail-pane");
   const nextPersonal = content.querySelector<HTMLDetailsElement>("details.ach-personal");
   const nextGuides = content.querySelector<HTMLDetailsElement>("details.ach-detail-guides");
+  if (overlay) overlay.scrollTop = pageScroll;
   if (nextList) nextList.scrollTop = listScroll;
   if (nextPane) nextPane.scrollTop = paneScroll;
   if (nextPersonal) nextPersonal.open = personalWasOpen;

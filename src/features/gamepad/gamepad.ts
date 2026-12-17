@@ -23,7 +23,7 @@ import { canNavBack, closeGamePage, navGoBack, pushNavHistory } from "../../core
 import { toggleFav } from "../../core/game-view";
 import { closePalette, isPaletteOpen, openPalette } from "../palette/palette";
 import { setView, syncStoreViewSize } from "../store/store-view";
-import { currentFocusedEl, getNavigableElements, initGamepadFocus, isVisibleEl, lastFocusedKey, moveGamepadFocus, refreshGamepadFocus, setFocus, topOverlay, visibleIn } from "./focus-engine";
+import { currentFocusedEl, focusScopeKey, getNavigableElements, initGamepadFocus, isVisibleEl, lastFocusedKey, moveGamepadFocus, refreshGamepadFocus, setFocus, topOverlay, visibleIn } from "./focus-engine";
 import { libraryFiltersFavorites, refreshLibraryResultsInPlace } from "../library/library-view";
 export { initGamepadFocus, moveGamepadFocus, refreshGamepadFocus, setGamepadFocus } from "./focus-engine";
 import { isCouchControlsOpen, isCouchMenuOpen, couchBack, openCouchMenu, refreshCouchBar } from "./couch-shell";
@@ -1045,13 +1045,20 @@ export function initGamepadSupport(): void {
   // connected but no ring yet (the page was opened with the mouse), give the
   // new scope its primary action so the game page is usable from the couch.
   let scopeRaf = 0;
+  // A content repaint inside the open game page is the same scope. Without
+  // this check a controller-connected mouse user had the ring dropped onto the
+  // page's primary action after every click, scrolling back to the top.
+  let observedScope = focusScopeKey();
   const onScopeChange = (): void => {
     if (scopeRaf) return;
     scopeRaf = requestAnimationFrame(() => {
       scopeRaf = 0;
       if (!S.gamepadPolling) return;
+      const scope = focusScopeKey();
+      const scopeChanged = scope !== observedScope;
+      observedScope = scope;
       if (currentFocusedEl || lastFocusedKey) refreshGamepadFocus();
-      else if (topOverlay()) initGamepadFocus();
+      else if (scopeChanged && topOverlay()) initGamepadFocus();
       updateGamepadHud(S.gamepadPolling);
       // A field that the page or a dialog focused by itself becomes typeable
       // when the pad was the last input device. A mouse click stays a mouse

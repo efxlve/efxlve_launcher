@@ -21,7 +21,7 @@ let lastScopeKey = "";
 /** A ring existed before entering an embedded child with no DOM candidates. */
 let focusSuspended = false;
 
-function focusScopeKey(): string {
+export function focusScopeKey(): string {
   const overlay = topOverlay();
   if (overlay) {
     // The game page is one overlay root for every game; keep its per-game
@@ -63,7 +63,8 @@ function focusKeyOf(el: HTMLElement): string {
           : el.classList.contains("dl-row-open")
             ? "download"
             : "id";
-    return `${kind}:${el.dataset.id}:${el.dataset.act || ""}`;
+    const ach = el.dataset.ach ? `:${el.dataset.ach}` : "";
+    return `${kind}:${el.dataset.id}:${el.dataset.act || ""}${ach}`;
   }
   if (el.dataset.libItem) return `lib:${el.dataset.libItem}`;
   if (el.dataset.view) return `view:${el.dataset.view}`;
@@ -85,6 +86,7 @@ function focusKeyOf(el: HTMLElement): string {
       el.dataset.index,
       el.dataset.store,
       el.dataset.source,
+      el.dataset.ach,
     ].filter(Boolean).join(":");
     return `act:${el.dataset.act}:${variant}`;
   }

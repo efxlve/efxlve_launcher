@@ -513,6 +513,58 @@ describe("gamepad focus engine dialogs", () => {
   });
 });
 
+describe("gamepad focus keys across achievement rows", () => {
+  afterEach(() => {
+    setFocus(null);
+    S.currentModalAppName = null;
+    document.body.innerHTML = "";
+  });
+
+  it("restores the selected achievement row instead of the first row after a repaint", () => {
+    document.body.innerHTML = "";
+    S.currentModalAppName = "steam::123";
+    const root = document.createElement("div");
+    root.id = "modal-root";
+    const overlay = document.createElement("div");
+    overlay.className = "overlay";
+    setBox(overlay, { left: 0, top: 0, width: 1200, height: 800 });
+    const list = document.createElement("div");
+    const makeRow = (ach: string): HTMLElement => {
+      const row = setBox(document.createElement("div"), {
+        left: 20,
+        top: 100,
+        width: 800,
+        height: 50,
+      });
+      row.className = "ach-row";
+      row.dataset.act = "ach-open";
+      row.dataset.id = "steam::123";
+      row.dataset.ach = ach;
+      row.setAttribute("role", "button");
+      row.tabIndex = 0;
+      return row;
+    };
+    const rowA = makeRow("roll");
+    const rowB = makeRow("swing");
+    list.append(rowA, rowB);
+    overlay.appendChild(list);
+    root.appendChild(overlay);
+    document.body.appendChild(root);
+
+    // Settle the game scope first, then move the ring to the second row.
+    setFocus(rowA);
+    refreshGamepadFocus();
+    setFocus(rowB);
+    const nextA = makeRow("roll");
+    const nextB = makeRow("swing");
+    list.replaceChildren(nextA, nextB);
+    refreshGamepadFocus();
+
+    expect(currentFocusedEl).toBe(nextB);
+    expect(currentFocusedEl?.dataset.ach).toBe("swing");
+  });
+});
+
 describe("gamepad focus across embedded children", () => {
   afterEach(() => {
     S.isFullscreen = false;
