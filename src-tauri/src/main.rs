@@ -79,7 +79,7 @@ mod media_bus;
 mod store_theme;
 mod system_media;
 mod vault_id;
-mod window_backdrop;
+mod wallpaper_glass;
 mod window_state;
 mod winreg;
 
@@ -785,64 +785,6 @@ fn app_set_background_color(app: AppHandle, color: String) -> Result<(), String>
     Ok(())
 }
 
-/// Toggles the native frosted-glass backdrop on the main window and updates
-/// its background colour atomically. Returns `true` when the OS backdrop is active.
-#[tauri::command]
-async fn app_set_window_backdrop(
-    app: AppHandle,
-    mode: String,
-    color: Option<String>,
-) -> Result<bool, String> {
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
-    let fallback = color
-        .as_deref()
-        .and_then(parse_hex_color)
-        .unwrap_or(tauri::window::Color(0, 0, 0, 255));
-    let mode = window_backdrop::parse_mode(&mode);
-
-    #[cfg(windows)]
-    {
-        let win = app
-            .get_window("main")
-            .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
-        let wv = window.clone();
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        app.run_on_main_thread(move || {
-            let result = if mode == window_backdrop::WindowBackdropMode::Acrylic {
-                // GDI black (0, 0, 0) carries alpha 0 on an extended DWM glass sheet,
-                // and WebView2 alpha 0 lets the Composition backdrop composite through.
-                let _ = wv.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
-                let applied = window_backdrop::enable(&win);
-                if !applied {
-                    let _ = wv.set_background_color(Some(fallback));
-                }
-                Ok(applied)
-            } else {
-                if window_backdrop::disable(&win) {
-                    hide_accent_border(&win);
-                }
-                wv.set_background_color(Some(fallback))
-                    .map(|()| false)
-                    .map_err(|e| e.to_string())
-            };
-            let _ = tx.send(result);
-        })
-        .map_err(|e| e.to_string())?;
-        rx.await.unwrap_or(Ok(false))
-    }
-
-    #[cfg(not(windows))]
-    {
-        let _ = mode;
-        window
-            .set_background_color(Some(fallback))
-            .map_err(|e| e.to_string())?;
-        Ok(false)
-    }
-}
-
 #[cfg(test)]
 mod background_color_tests {
     use super::parse_hex_color;
@@ -1061,7 +1003,6 @@ pub(crate) fn set_fullscreen_mode(app: &AppHandle, enabled: bool) -> Result<bool
         set_fullscreen_native(&window, false);
         window.set_fullscreen(false).map_err(|e| e.to_string())?;
         hide_accent_border(&window);
-        window_backdrop::reapply(&window);
 
         #[cfg(windows)]
         {
@@ -2483,7 +2424,7 @@ fn main() {
             app_toggle_maximize,
             app_is_maximized,
             app_set_background_color,
-            app_set_window_backdrop,
+            wallpaper_glass::app_blurred_wallpaper,
             app_set_fullscreen,
             app_close,
             app_set_decorations,

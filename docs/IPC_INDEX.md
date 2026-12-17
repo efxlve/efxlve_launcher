@@ -22,6 +22,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `amazon_saved_accounts` | `amazonSavedAccounts({ ... })` | `src-tauri/src/nile/accounts.rs` |
 | `amazon_set_install_dir` | `amazonSetInstallDir({ ... })` | `src-tauri/src/nile/mod.rs` |
 | `amazon_switch_account` | `amazonSwitchAccount({ ... })` | `src-tauri/src/nile/accounts.rs` |
+| `app_blurred_wallpaper` | `appBlurredWallpaper({ ... })` | `src-tauri/src/wallpaper_glass.rs` |
 | `app_close` | `appClose({ ... })` | `src-tauri/src/main.rs` |
 | `app_get_autostart` | `appGetAutostart({ ... })` | `src-tauri/src/main.rs` |
 | `app_is_maximized` | `appIsMaximized({ ... })` | `src-tauri/src/main.rs` |
@@ -35,7 +36,6 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `app_set_minimize_to_tray` | `appSetMinimizeToTray({ ... })` | `src-tauri/src/main.rs` |
 | `app_set_taskbar_badge` | `appSetTaskbarBadge({ ... })` | `src-tauri/src/taskbar_badge.rs` |
 | `app_set_tray_labels` | `appSetTrayLabels({ ... })` | `src-tauri/src/main.rs` |
-| `app_set_window_backdrop` | `appSetWindowBackdrop({ ... })` | `src-tauri/src/main.rs` |
 | `app_start_drag` | `appStartDrag({ ... })` | `src-tauri/src/main.rs` |
 | `app_toggle_maximize` | `appToggleMaximize({ ... })` | `src-tauri/src/main.rs` |
 | `apps_get_game_automation` | `appsGetGameAutomation({ ... })` | `src-tauri/src/media_bus.rs` |

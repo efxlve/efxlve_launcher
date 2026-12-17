@@ -845,12 +845,12 @@
   background: linear-gradient(180deg, #f0f9ff 0%, #cfeefe 48%, #93dcff 100%);
 }
 
-/* ---------- 28. OLED HyperGlass (Liquid Glass over Native HostBackdropBrush) ----------
-   The OS Composition layer (`window_backdrop.rs`) already blurs everything
-   behind the window at DWM speed with zero milky-grey luminosity clamp.
-   Keep CSS `backdrop-filter` and `background-attachment: fixed` completely off
-   every surface: in WebView2 over a transparent HWND they both turn panels
-   opaque black and trigger costly full-frame readbacks while scrolling. */
+/* ---------- 28. OLED HyperGlass (Liquid Glass over blurred desktop wallpaper) ----------
+   `core/wallpaper-glass.ts` pins a once-blurred copy of the desktop wallpaper
+   to a fixed layer behind an opaque webview, so the frosted look costs one
+   static texture per frame. Keep `backdrop-filter`, `background-attachment:
+   fixed` and full-window overlays off this theme: each one re-reads that layer
+   on every scroll frame. */
 :root[data-surface="oled-hyperglass"] {
   --hg-panel-bg: linear-gradient(
     155deg,
@@ -872,6 +872,12 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     inset 1px 0 0 rgba(255, 255, 255, 0.09),
     inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  /* Solid strip shared by the page header and the pinned library bar. */
+  --hg-strip-bg: #060709;
+}
+:root[data-surface="oled-hyperglass"] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 :root[data-surface="oled-hyperglass"] #main-col,
 :root[data-surface="oled-hyperglass"] #content,
@@ -886,14 +892,22 @@
 :root[data-surface="oled-hyperglass"] #page-header:not(:has(#store-tabs-bar:not([hidden]))) {
   background: rgba(0, 0, 0, 0.18);
   border-bottom-color: rgba(255, 255, 255, 0.075);
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* Embedded storefront children render behind the header strip; keep tabs solid. */
 :root[data-surface="oled-hyperglass"] #page-header:has(#store-tabs-bar:not([hidden])) {
   background: rgba(4, 5, 8, 0.96);
 }
+/* The pinned library bar rides over scrolling covers, so it is fully opaque;
+   the header above it turns the same colour while the bar is in view, so the
+   two read as one strip instead of a dark band under a clear one. */
 :root[data-surface="oled-hyperglass"] #view.lib-head-pinned .lib-head {
-  background: rgba(5, 6, 9, 0.9);
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.09);
+  background: var(--hg-strip-bg);
+  box-shadow: 0 -2px 0 var(--hg-strip-bg), inset 0 -1px 0 rgba(255, 255, 255, 0.09);
+}
+:root[data-surface="oled-hyperglass"] #main-col:has(#view.lib-head-pinned:not(.lib-head-hidden)) #page-header:not(:has(#store-tabs-bar:not([hidden]))) {
+  background: var(--hg-strip-bg);
+  border-bottom-color: transparent;
 }
 :root[data-surface="oled-hyperglass"] .overlay {
   background: rgba(0, 0, 0, 0.86);
@@ -926,7 +940,7 @@
   background: var(--hg-panel-bg);
   border-color: rgba(255, 255, 255, 0.13);
   border-radius: var(--r-md);
-  box-shadow: var(--hg-rim-shadow), 0 12px 32px rgba(0, 0, 0, 0.34);
+  box-shadow: var(--hg-rim-shadow), 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 :root[data-surface="oled-hyperglass"] .settings-group :is(.list, .card, .info-box) {
   background: rgba(255, 255, 255, 0.025);
@@ -957,7 +971,7 @@
   .lib-filter-panel,
   .col-gallery
 ) {
-  background: linear-gradient(160deg, rgba(22, 26, 34, 0.95) 0%, rgba(9, 11, 15, 0.97) 100%);
+  background: linear-gradient(160deg, rgba(22, 24, 30, 0.97) 0%, rgba(9, 10, 13, 0.98) 100%);
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
@@ -993,34 +1007,34 @@
   box-shadow: none;
 }
 :root[data-surface="oled-hyperglass"] .sb-item.active::before {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.035) 100%);
-  border-color: rgba(255, 255, 255, 0.26);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border-color: rgba(255, 255, 255, 0.3);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
     inset 0 -1px 0 rgba(255, 255, 255, 0.08),
     0 4px 16px rgba(0, 0, 0, 0.32);
 }
 :root[data-surface="oled-hyperglass"] .sb-item.active svg {
-  color: #56c8ff;
+  color: #ffffff;
 }
 :root[data-surface="oled-hyperglass"] .sb-count {
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.6);
 }
 :root[data-surface="oled-hyperglass"] .settings-nav-item {
   border-radius: 999px;
 }
 :root[data-surface="oled-hyperglass"] .settings-nav-item.active {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 100%);
   color: #ffffff;
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
 }
 :root[data-surface="oled-hyperglass"] .settings-nav-item.active .settings-nav-icon {
-  color: #56c8ff;
+  color: #ffffff;
 }
 
 /* Circular and capsule Liquid Glass controls in header, library and sidebar. */
@@ -1066,11 +1080,11 @@
   border-radius: 999px;
 }
 :root[data-surface="oled-hyperglass"] .seg > button.active {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.07) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
   color: #ffffff;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 0 0 1px rgba(255, 255, 255, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 :root[data-surface="oled-hyperglass"] .store-tabs {
   border-radius: 999px;
@@ -1078,9 +1092,9 @@
   border-color: rgba(255, 255, 255, 0.14);
 }
 :root[data-surface="oled-hyperglass"] .tab.active::after {
-  background: #4cc2ff;
+  background: #ffffff;
   border-radius: 999px;
-  box-shadow: 0 0 10px rgba(76, 194, 255, 0.55);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
 }
 
 /* Buttons, inputs, toggles and subtle cover framing. */
@@ -1094,20 +1108,23 @@
   border-color: rgba(255, 255, 255, 0.28);
 }
 :root[data-surface="oled-hyperglass"] :is(.btn.primary, .btn.play, .btn.install) {
-  color: #04101a;
-  background: linear-gradient(180deg, #8ce0ff 0%, #4cc2ff 52%, #35b4f5 100%);
-  border-color: rgba(186, 238, 255, 0.45);
+  color: #000000;
+  background: linear-gradient(180deg, #ffffff 0%, #ececef 55%, #d9d9de 100%);
+  border-color: rgba(255, 255, 255, 0.7);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 4px 18px rgba(76, 194, 255, 0.28);
+    inset 0 1px 0 #ffffff,
+    0 4px 16px rgba(255, 255, 255, 0.14);
 }
 :root[data-surface="oled-hyperglass"] :is(.btn.primary, .btn.play, .btn.install):hover {
-  background: linear-gradient(180deg, #a6e8ff 0%, #68ceff 52%, #4cc2ff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f6f6f8 55%, #e6e6ea 100%);
 }
 :root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, select) {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+:root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, select):focus {
+  border-color: rgba(255, 255, 255, 0.5);
 }
 :root[data-surface="oled-hyperglass"] .switch .track {
   background: rgba(255, 255, 255, 0.07);
@@ -1117,14 +1134,14 @@
   background: #d4d8e0;
 }
 :root[data-surface="oled-hyperglass"] .switch input:checked + .track {
-  background: linear-gradient(180deg, #74d4ff 0%, #38bdf8 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 0 12px rgba(76, 194, 255, 0.42);
+    inset 0 1px 0 #ffffff,
+    0 0 10px rgba(255, 255, 255, 0.28);
 }
 :root[data-surface="oled-hyperglass"] .switch input:checked + .track::before {
-  background: #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  background: #000000;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 :root[data-surface="oled-hyperglass"] .pcard:not(.is-case) {
   border-color: rgba(255, 255, 255, 0.11);
@@ -1134,16 +1151,12 @@
   color: #f8fafc;
 }
 
-/* Active native Windows.UI.Composition HostBackdropBrush: keep the whole window
-   open so the Gaussian-blurred desktop/windows sweep across sidebar and body. */
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"] {
-  background-color: transparent;
-  --shell-bg: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.44) 0%,
-    rgba(0, 0, 0, 0.32) 48%,
-    rgba(0, 0, 0, 0.48) 100%
-  );
+/* Blurred desktop wallpaper layer. It sits behind #app (negative z-index) and
+   is sized/offset by JS so the image lines up with the real desktop. The tint
+   is part of the same static paint, not an extra overlay. */
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"] {
+  background-color: #000000;
+  --shell-bg: transparent;
   --winbar-bg: rgba(0, 0, 0, 0.26);
   --sidebar-bg: rgba(0, 0, 0, 0.22);
   --surface-1: rgba(12, 14, 19, 0.36);
@@ -1154,34 +1167,42 @@
     rgba(0, 0, 0, 0.42) 100%
   );
 }
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"] #page-header:not(:has(#store-tabs-bar:not([hidden]))) {
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"] #wallpaper-glass {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  contain: strict;
+  will-change: transform;
+  background-color: #000000;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), var(--wallpaper-glass);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"] #view {
+  will-change: scroll-position;
+}
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"] #page-header:not(:has(#store-tabs-bar:not([hidden]))) {
   background: rgba(0, 0, 0, 0.12);
 }
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"] #app::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"] #main-col:has(#view.lib-head-pinned:not(.lib-head-hidden)) #page-header:not(:has(#store-tabs-bar:not([hidden]))) {
+  background: var(--hg-strip-bg);
 }
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"] .overlay {
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"] .overlay {
   background: rgba(0, 0, 0, 0.46);
 }
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"] #view.lib-head-pinned .lib-head {
-  background: rgba(4, 5, 8, 0.88);
-}
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"][data-game-scene="on"] #game-scene {
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"][data-game-scene="on"] #game-scene {
   background: transparent;
 }
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"][data-game-scene="on"] .game-scene-layer.is-active {
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"][data-game-scene="on"] .game-scene-layer.is-active {
   opacity: 0.28;
 }
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"] body.fullscreen-mode {
+:root[data-surface="oled-hyperglass"][data-window-backdrop="wallpaper"] body.fullscreen-mode {
   background: rgba(0, 0, 0, 0.92);
-}
-:root[data-surface="oled-hyperglass"][data-window-backdrop="acrylic"] body.fullscreen-mode #app::after {
-  display: none;
 }
 
 /* Reduced-effects mode returns to solid OLED Black with crisp hairline borders. */
@@ -1195,6 +1216,7 @@
   --hg-panel-bg: #0b0d11;
   --hg-pill-bg: #12151c;
   --hg-pill-hover-bg: #1b202a;
+  --hg-strip-bg: #000000;
 }
 :root.reduce-effects[data-surface="oled-hyperglass"] #page-header:not(:has(#store-tabs-bar:not([hidden]))),
 :root.reduce-effects[data-surface="oled-hyperglass"] .overlay,

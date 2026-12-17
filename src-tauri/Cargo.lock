@@ -1576,8 +1576,6 @@ dependencies = [
  "webpki-roots 0.26.11",
  "webview2-com",
  "windows 0.61.3",
- "windows-core 0.61.2",
- "windows-numerics",
  "xz2",
  "zeroize",
  "zip 4.6.1",

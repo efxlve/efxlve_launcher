@@ -11,6 +11,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { SURFACE_KEY, isTauri } from "./constants";
 import { REDUCE_EFFECTS_EVENT, isReduceEffectsEnabled } from "./effects";
+import { setWallpaperGlass } from "./wallpaper-glass";
 import { t } from "../i18n";
 import type { CustomThemeInput, ThemeDef, ThemePreset, PresetWallpaper, WindowBackdrop } from "./theme/types";
 import { PRESET_WALLPAPERS, THEME_PRESETS } from "./theme/presets";
@@ -81,7 +82,7 @@ if (typeof window !== "undefined") {
     if (event.key === CUSTOM_KEY || event.key === null) clearThemeCache();
   });
   window.addEventListener(REDUCE_EFFECTS_EVENT, () => {
-    if (activeWindowBackdrop || backdropRequested) {
+    if (activeWindowBackdrop) {
       syncWindowSurface(activeWindowBg, activeWindowBackdrop);
     }
   });
@@ -467,7 +468,8 @@ function bootSnapshotTheme(): ThemeDef | null {
       accent,
       scheme: parsed.scheme === "light" ? "light" : "dark",
       tokens,
-      windowBackdrop: parsed.windowBackdrop === "acrylic" ? "acrylic" : undefined,
+      // "acrylic" is what older builds stored for the same theme.
+      windowBackdrop: parsed.windowBackdrop === "wallpaper" || parsed.windowBackdrop === "acrylic" ? "wallpaper" : undefined,
       tags: Array.isArray(parsed.tags)
         ? parsed.tags.filter((tag): tag is string => typeof tag === "string")
         : undefined,
@@ -1075,8 +1077,6 @@ export function previewCustomTheme(input: CustomThemeInput): void {
  */
 export const SURFACE_APPLIED_EVENT = "efxlve:surface-applied";
 
-let backdropSeq = 0;
-let backdropRequested = false;
 let activeWindowBg = "#000000";
 let activeWindowBackdrop: WindowBackdrop | undefined;
 
@@ -1088,39 +1088,15 @@ function resolveWindowBackdrop(theme: ThemeDef): WindowBackdrop | undefined {
   return allBuiltinThemes().find((item) => item.id === sourceId)?.windowBackdrop;
 }
 
-/** Keeps the native window's background colour and frosted backdrop in sync. */
+/**
+ * Keeps the native window's background colour in sync and turns the blurred
+ * wallpaper layer on for themes that ask for it. The webview stays opaque.
+ */
 function syncWindowSurface(bg: string, backdrop: WindowBackdrop | undefined): void {
-  const safeBg = HEX.test(bg) ? bg : "#000000";
-  activeWindowBg = safeBg;
+  activeWindowBg = HEX.test(bg) ? bg : "#000000";
   activeWindowBackdrop = backdrop;
-  const wanted = backdrop && !isReduceEffectsEnabled() ? backdrop : undefined;
-  const seq = ++backdropSeq;
-  const root = typeof document !== "undefined" ? document.documentElement : null;
-
-  if (!wanted && root) delete root.dataset.windowBackdrop;
-  if (!isTauri) {
-    backdropRequested = false;
-    return;
-  }
-  if (wanted) {
-    backdropRequested = true;
-    void invoke<boolean>("app_set_window_backdrop", { mode: wanted, color: safeBg })
-      .then((active) => {
-        if (seq !== backdropSeq || !root) return;
-        if (active) root.dataset.windowBackdrop = wanted;
-        else delete root.dataset.windowBackdrop;
-      })
-      .catch(() => {
-        if (seq === backdropSeq && root) delete root.dataset.windowBackdrop;
-      });
-    return;
-  }
-  if (backdropRequested) {
-    backdropRequested = false;
-    void invoke<boolean>("app_set_window_backdrop", { mode: "none", color: safeBg }).catch(() => undefined);
-    return;
-  }
-  if (HEX.test(bg)) {
+  setWallpaperGlass(backdrop === "wallpaper" && !isReduceEffectsEnabled());
+  if (isTauri && HEX.test(bg)) {
     void invoke("app_set_background_color", { color: bg }).catch(() => undefined);
   }
 }

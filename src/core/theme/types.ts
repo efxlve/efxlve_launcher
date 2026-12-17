@@ -1,7 +1,7 @@
 /** Theme data shapes shared by the registry, storage, designer and transfer. */
 
-/** Optional OS-level frosted backdrop drawn behind the main window. */
-export type WindowBackdrop = "acrylic";
+/** Optional blurred desktop wallpaper painted behind the shell. */
+export type WindowBackdrop = "wallpaper";
 
 export interface ThemeDef {
   /** Stored in `localStorage` and used as the `data-surface` value. */
@@ -20,7 +20,7 @@ export interface ThemeDef {
   scheme: "dark" | "light";
   /** Runtime token overrides; omit when `themes.css` owns the theme's block. */
   tokens?: Record<string, string>;
-  /** Requests a real translucent OS window backdrop where the platform supports it. */
+  /** Paints the blurred desktop wallpaper behind the shell where the platform supports it. */
   windowBackdrop?: WindowBackdrop;
   /** True for a theme the user saved from Settings. */
   custom?: boolean;

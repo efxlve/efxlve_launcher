@@ -701,11 +701,11 @@ describe("boot snapshot", () => {
     expect(christmasCss).toContain("christmas-scene.svg");
   });
 
-  it("stores the native window backdrop flag for OLED HyperGlass in its boot snapshot", async () => {
+  it("stores the wallpaper glass flag for OLED HyperGlass in its boot snapshot", async () => {
     await ensureThemeCatalog();
     const theme = themeById("oled-hyperglass");
     expect(theme.name).toBe("OLED HyperGlass");
-    expect(theme.windowBackdrop).toBe("acrylic");
+    expect(theme.windowBackdrop).toBe("wallpaper");
     expect(theme.tokens?.["--bg"]).toBe("#000000");
 
     applySurface("oled-hyperglass", false);
@@ -716,7 +716,7 @@ describe("boot snapshot", () => {
     };
     expect(snapshot.id).toBe("oled-hyperglass");
     expect(snapshot.bg).toBe("#000000");
-    expect(snapshot.windowBackdrop).toBe("acrylic");
+    expect(snapshot.windowBackdrop).toBe("wallpaper");
     expect(document.documentElement.dataset.windowBackdrop).toBeUndefined();
   });
 });
