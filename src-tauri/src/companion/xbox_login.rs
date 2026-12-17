@@ -42,6 +42,8 @@ const HERO_KINDS: &[&str] = &["SuperHeroArt", "TitledHeroArt", "Hero", "Transpar
 static SESSION: Mutex<Option<XboxTokens>> = Mutex::new(None);
 /// Short-lived XSTS token (about an hour); re-issued on demand.
 static XSTS: Mutex<Option<Xsts>> = Mutex::new(None);
+/// XSTS token for the Xbox package update service (`packagespc.xboxlive.com`).
+static UPDATE_XSTS: Mutex<Option<Xsts>> = Mutex::new(None);
 /// Playtime is asked for on every library paint; cache the batch answer.
 static PLAYTIME: Mutex<Option<(std::time::Instant, Vec<(String, u64)>)>> = Mutex::new(None);
 const PLAYTIME_TTL: std::time::Duration = std::time::Duration::from_secs(5 * 60);
@@ -128,6 +130,7 @@ pub(crate) fn clear_owned() {
 pub(crate) fn clear_session() {
     *SESSION.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     *XSTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    *UPDATE_XSTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     *PLAYTIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     *ACHIEVEMENT_TOTALS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
 }
@@ -219,6 +222,39 @@ pub(crate) async fn ensure_xsts() -> Result<Xsts, String> {
     Ok(xsts)
 }
 
+/// XSTS token for `http://update.xboxlive.com`, the relying party the Xbox
+/// package service accepts. Re-issued from the stored Microsoft refresh token
+/// like [`ensure_xsts`], but cached separately because the relying party is
+/// baked into the token.
+pub(crate) async fn ensure_update_xsts() -> Result<Xsts, String> {
+    if let Some(xsts) = UPDATE_XSTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone() {
+        if xsts.not_after > now_secs() + 60 && !xsts.token.is_empty() {
+            return Ok(xsts);
+        }
+    }
+    let tokens = {
+        let memory = SESSION.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        memory.or_else(xbox_vault::load)
+    };
+    let Some(tokens) = tokens else {
+        return Err("@t:accounts.xboxSessionExpired".into());
+    };
+    if tokens.refresh.is_empty() {
+        return Err("@t:accounts.xboxSessionExpired".into());
+    }
+    let refreshed = refresh_microsoft(&tokens.refresh).await?;
+    let xsts = xbl_auth_for(&refreshed.access, "http://update.xboxlive.com").await?;
+    let stored = XboxTokens {
+        refresh: if refreshed.refresh.is_empty() { tokens.refresh } else { refreshed.refresh },
+        name: if xsts.name.is_empty() { tokens.name } else { xsts.name.clone() },
+        xuid: if xsts.xuid.is_empty() { tokens.xuid } else { xsts.xuid.clone() },
+        saved_at: 0,
+    };
+    xbox_vault::save(&stored);
+    *UPDATE_XSTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(xsts.clone());
+    Ok(xsts)
+}
+
 /// One Microsoft OAuth answer.
 #[derive(Debug, Clone, Default)]
 struct MsTokens {
@@ -277,6 +313,10 @@ async fn token_request(params: &[(&str, &str)]) -> Result<MsTokens, String> {
 
 /// Microsoft token → Xbox Live user token → XSTS token.
 async fn xbl_auth(access: &str) -> Result<Xsts, String> {
+    xbl_auth_for(access, "http://xboxlive.com").await
+}
+
+async fn xbl_auth_for(access: &str, relying_party: &str) -> Result<Xsts, String> {
     let client = http_client()?;
     let auth_body = json!({
         "Properties": {
@@ -304,7 +344,7 @@ async fn xbl_auth(access: &str) -> Result<Xsts, String> {
 
     let xsts_body = json!({
         "Properties": { "SandboxId": "RETAIL", "UserTokens": [user_token] },
-        "RelyingParty": "http://xboxlive.com",
+        "RelyingParty": relying_party,
         "TokenType": "JWT"
     });
     let response = client

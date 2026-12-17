@@ -5174,5 +5174,11 @@
   "external.battlenetTitle": "Battle.net",
   "settings.battlenetDirectTitle": "Battle.net oyunlarını CDN'den kur (deneysel)",
   "settings.battlenetDirectDesc": "Deneysel ve varsayılan olarak kapalı: başlatıcı derlemeyi Blizzard CDN'sinden indirir, CASC deposunu yazar ve oyun dosyalarını çıkarır. Oyunu yine Battle.net istemcisi başlatır ve hesap oturumunu o yönetir; bunu yalnızca doğrudan yolu test etmek istiyorsan aç.",
-  "settings.battlenetDirectDisabled": "Deneysel Battle.net CDN indirmeleri Ayarlar'da kapalı."
+  "settings.battlenetDirectDisabled": "Deneysel Battle.net CDN indirmeleri Ayarlar'da kapalı.",
+  "settings.xboxDirectTitle": "Xbox paketlerini CDN'den indir (deneysel)",
+  "settings.xboxDirectDesc": "Deneysel ve varsayılan olarak kapalı: başlatıcı, hesabına ait bir Xbox oyununun paketini Microsoft'un paket hizmetinden çözer ve tam MSIXVC dosyasını Xbox CDN'sinden kaldığı yerden devam ederek indirir. Kurulum yine lisans ve şifreleme anahtarlarını elinde tutan Microsoft Store üzerinden yapılır.",
+  "settings.xboxDirectDisabled": "Deneysel Xbox paket indirmeleri Ayarlar'da kapalı.",
+  "accounts.xboxNotOwned": "Bu Xbox oyunu bağlı hesaba ait değil.",
+  "accounts.xboxNoProduct": "Xbox bu oyunun Store ürününü çözemedi.",
+  "xbox.downloadBusy": "Bu oyun için Xbox paket indirmesi zaten çalışıyor."
 }

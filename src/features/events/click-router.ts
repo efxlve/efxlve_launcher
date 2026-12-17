@@ -175,7 +175,7 @@ import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadCompanionLibrary, syncXboxOwned } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
-import { battlenetDirectSetEnabled, companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionSync, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, rockstarDirectSetEnabled, rockstarLoginOpen, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
+import { battlenetDirectSetEnabled, companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionSync, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, rockstarDirectSetEnabled, rockstarLoginOpen, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxDirectSetEnabled, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
 import { collectionGames } from "../../core/game-collections";
 import { allStoreSummaries, rebuildAllGamesMap, summaryOf } from "../../core/selectors";
@@ -2304,6 +2304,11 @@ document.addEventListener("click", (e) => {
     const enabled = (t as HTMLInputElement).checked;
     S.battlenetDirectEnabled = enabled;
     void battlenetDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
+    render();
+  } else if (act === "toggle-xbox-direct") {
+    const enabled = (t as HTMLInputElement).checked;
+    S.xboxDirectEnabled = enabled;
+    void xboxDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
     render();
   } else if (act === "toggle-screenshot-compression") {
     S.screenshotCompressionEnabled = !S.screenshotCompressionEnabled;

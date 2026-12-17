@@ -414,6 +414,13 @@ pub struct EpicSettings {
     /// Base folder for experimental Battle.net direct installs.
     #[serde(default)]
     pub battlenet_install_dir: Option<String>,
+    /// Experimental Xbox package downloads from Microsoft's CDN. Off by
+    /// default; installing still goes through the Microsoft Store.
+    #[serde(default)]
+    pub xbox_direct_enabled: Option<bool>,
+    /// Base folder for experimental Xbox package downloads.
+    #[serde(default)]
+    pub xbox_download_dir: Option<String>,
     /// Install eligible Ubisoft games from Ubisoft's CDN while handing launch
     /// to Ubisoft Connect (A2, on by default). Turning this off delegates
     /// installs to Ubisoft Connect and disables Demux calls (A1).
@@ -2666,6 +2673,15 @@ fn main() {
             companion::battlenet_direct_install,
             companion::battlenet_direct_cancel,
             companion::battlenet_direct_uninstall,
+            companion::xbox_direct_status,
+            companion::xbox_direct_set_enabled,
+            companion::xbox_direct_default_install_dir,
+            companion::xbox_direct_install_dir,
+            companion::xbox_direct_set_install_dir,
+            companion::xbox_direct_plan,
+            companion::xbox_direct_download,
+            companion::xbox_direct_cancel,
+            companion::xbox_direct_downloaded,
             companion::companion_open_client,
             companion::companion_running_clients,
             companion::ubi_close_client,

@@ -44,6 +44,7 @@ mod ubisoft_login;
 mod ubi_vault;
 mod xbox_catalog;
 mod xbox_deploy;
+mod xbox_direct;
 mod xbox_entitlements;
 mod xbox_installed;
 mod xbox_login;
@@ -830,6 +831,77 @@ pub fn battlenet_direct_cancel(id: String) {
 #[tauri::command]
 pub fn battlenet_direct_uninstall(id: String) -> Result<(), String> {
     battlenet_direct::uninstall_game(&id)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct XboxDirectStatus {
+    pub enabled: bool,
+}
+
+#[tauri::command]
+pub fn xbox_direct_status(app: tauri::AppHandle) -> XboxDirectStatus {
+    XboxDirectStatus {
+        enabled: xbox_direct::enabled(&app),
+    }
+}
+
+/// Experimental Xbox package downloads are opt-in and off by default.
+#[tauri::command]
+pub fn xbox_direct_set_enabled(app: tauri::AppHandle, enabled: bool) {
+    let mut settings = crate::load_settings(&app);
+    settings.xbox_direct_enabled = Some(enabled);
+    crate::save_settings(&app, &settings);
+}
+
+#[tauri::command]
+pub fn xbox_direct_default_install_dir() -> String {
+    xbox_direct::default_install_dir()
+}
+
+#[tauri::command]
+pub fn xbox_direct_install_dir(app: tauri::AppHandle) -> Option<String> {
+    crate::load_settings(&app)
+        .xbox_download_dir
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty())
+}
+
+#[tauri::command]
+pub fn xbox_direct_set_install_dir(app: tauri::AppHandle, path: Option<String>) {
+    let mut settings = crate::load_settings(&app);
+    settings.xbox_download_dir = path
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty());
+    crate::save_settings(&app, &settings);
+}
+
+#[tauri::command]
+pub async fn xbox_direct_plan(
+    app: tauri::AppHandle,
+    id: String,
+    path: Option<String>,
+) -> Result<xbox_direct::XboxDirectPlan, String> {
+    xbox_direct::plan(&app, &id, path).await
+}
+
+#[tauri::command]
+pub fn xbox_direct_download(
+    app: tauri::AppHandle,
+    id: String,
+    path: Option<String>,
+) -> Result<(), String> {
+    xbox_direct::start_download(app, id, path)
+}
+
+#[tauri::command]
+pub fn xbox_direct_cancel(id: String) {
+    xbox_direct::cancel(&id);
+}
+
+#[tauri::command]
+pub fn xbox_direct_downloaded() -> Vec<xbox_direct::DownloadRecord> {
+    xbox_direct::downloaded_records()
 }
 
 #[tauri::command]

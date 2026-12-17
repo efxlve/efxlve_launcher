@@ -497,6 +497,70 @@ export const battlenetDirectCancel = (id: string) =>
 export const battlenetDirectUninstall = (id: string) =>
   invoke<void>("battlenet_direct_uninstall", { id });
 
+/** Experimental Xbox package downloads from Microsoft's CDN are opt-in. */
+export interface XboxDirectStatus {
+  enabled: boolean;
+}
+
+export interface XboxDirectPlan {
+  id: string;
+  name: string;
+  productId: string;
+  contentId: string;
+  packageFamilyName: string;
+  version: string;
+  versionId: string;
+  fileName: string;
+  size: number;
+  downloadDir: string;
+  /** The MSIXVC package is encrypted; installing still needs the Store licence. */
+  licenseRequired: boolean;
+}
+
+export interface XboxDirectProgress {
+  id: string;
+  name: string;
+  doneBytes: number;
+  totalBytes: number;
+}
+
+export interface XboxDownloadRecord {
+  id: string;
+  name: string;
+  productId: string;
+  contentId: string;
+  fileName: string;
+  filePath: string;
+  size: number;
+  version: string;
+  downloadedAt: number;
+}
+
+export const xboxDirectStatus = () => invoke<XboxDirectStatus>("xbox_direct_status");
+
+export const xboxDirectSetEnabled = (enabled: boolean) =>
+  invoke<void>("xbox_direct_set_enabled", { enabled });
+
+export const xboxDirectDefaultInstallDir = () =>
+  invoke<string>("xbox_direct_default_install_dir");
+
+export const xboxDirectInstallDir = () => invoke<string | null>("xbox_direct_install_dir");
+
+export const xboxDirectSetInstallDir = (path?: string | null) =>
+  invoke<void>("xbox_direct_set_install_dir", { path: path || null });
+
+/** Resolves the owned Xbox title's package and CDN URL without downloading it. */
+export const xboxDirectPlan = (id: string, path?: string | null) =>
+  invoke<XboxDirectPlan>("xbox_direct_plan", { id, path: path || null });
+
+/** Downloads the full MSIXVC package; progress arrives as `xbox-direct-*` events. */
+export const xboxDirectDownload = (id: string, path?: string | null) =>
+  invoke<void>("xbox_direct_download", { id, path: path || null });
+
+export const xboxDirectCancel = (id: string) => invoke<void>("xbox_direct_cancel", { id });
+
+export const xboxDirectDownloaded = () => invoke<XboxDownloadRecord[]>("xbox_direct_downloaded");
+
 export const companionLaunch = (store: CompanionStore, id: string) =>
   invoke<void>("companion_launch", { store, id });
 

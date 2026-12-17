@@ -693,6 +693,15 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `web_app_reload` | `webAppReload({ ... })` | `src-tauri/src/web_apps/mod.rs` |
 | `web_app_show` | `webAppShow({ ... })` | `src-tauri/src/web_apps/mod.rs` |
 | `web_app_sync_custom` | `webAppSyncCustom({ ... })` | `src-tauri/src/web_apps/mod.rs` |
+| `xbox_direct_cancel` | `xboxDirectCancel({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_default_install_dir` | `xboxDirectDefaultInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_download` | `xboxDirectDownload({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_downloaded` | `xboxDirectDownloaded({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_install_dir` | `xboxDirectInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_plan` | `xboxDirectPlan({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_set_enabled` | `xboxDirectSetEnabled({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_set_install_dir` | `xboxDirectSetInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `xbox_direct_status` | `xboxDirectStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_gamepass_catalog` | `xboxGamepassCatalog({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_gamepass_detail` | `xboxGamepassDetail({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `xbox_install` | `xboxInstall({ ... })` | `src-tauri/src/companion/mod.rs` |

@@ -655,6 +655,14 @@ function renderBattlenetDirect(): string {
   );
 }
 
+function renderXboxDirect(): string {
+  return row(
+    t("settings.xboxDirectTitle"),
+    t("settings.xboxDirectDesc"),
+    toggle("toggle-xbox-direct", S.xboxDirectEnabled),
+  );
+}
+
 /**
  * Detection lists can hold every game on the PC (a full EGL install reports
  * hundreds), so their rows stay behind one disclosure instead of stretching the
@@ -857,6 +865,7 @@ function renderIntegrations(): string {
     group(galaxyGroup, t("settings.gogGalaxyTitle")) +
     group(nileGroup, t("settings.nileTitle")) +
     group(renderUbiDirect(), t("external.ubisoftTitle")) +
+    group(renderXboxDirect(), t("external.xboxTitle")) +
     group(renderBattlenetDirect(), t("external.battlenetTitle")) +
     group(renderRockstarDirect(), t("external.rockstarTitle")) +
     renderSteamGroup() +

@@ -5174,5 +5174,11 @@
   "external.battlenetTitle": "Battle.net",
   "settings.battlenetDirectTitle": "Install Battle.net games from the CDN (experimental)",
   "settings.battlenetDirectDesc": "Experimental and off by default: the launcher downloads the build from Blizzard's CDN, writes the CASC store and extracts the game files. The Battle.net client still launches the game and owns the account session; turn this on only if you want to test the direct path.",
-  "settings.battlenetDirectDisabled": "Experimental Battle.net CDN downloads are turned off in Settings."
+  "settings.battlenetDirectDisabled": "Experimental Battle.net CDN downloads are turned off in Settings.",
+  "settings.xboxDirectTitle": "Download Xbox packages from the CDN (experimental)",
+  "settings.xboxDirectDesc": "Experimental and off by default: the launcher resolves an owned Xbox title's package through Microsoft's package service and downloads the full MSIXVC file from the Xbox CDN with resume support. Installing still goes through the Microsoft Store, which owns the licence and encryption keys.",
+  "settings.xboxDirectDisabled": "Experimental Xbox package downloads are turned off in Settings.",
+  "accounts.xboxNotOwned": "This Xbox title is not owned by the linked account.",
+  "accounts.xboxNoProduct": "Xbox could not resolve this title's Store product.",
+  "xbox.downloadBusy": "An Xbox package download for this game is already running."
 }

@@ -1167,6 +1167,8 @@ export const S = {
   rockstarDirectEnabled: false,
   /** Experimental Battle.net CDN downloads (Integrations page). Off by default; the normal path delegates to the client. */
   battlenetDirectEnabled: false,
+  /** Experimental Xbox package downloads (Integrations page). Off by default; the Store still installs. */
+  xboxDirectEnabled: false,
   /** Direct EA CDN installs and launches (Integrations page). On by default; off delegates to the EA app. */
   eaDirectEnabled: true,
   eaDirectLastError: "",
