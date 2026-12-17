@@ -429,6 +429,16 @@ export function epicDlProgress(appName: string): number | null {
   const dl = S.downloads.get(appName);
   if (dl && !dl.done) return dl.progress;
   if (S.dlQueueStatus.active === appName || S.dlQueueStatus.queue.includes(appName)) return 0;
+  if (appName.startsWith("steam::")) {
+    const id = appName.slice(7);
+    // A launcher-owned direct install knows its progress before the first
+    // manifest tick, so cards and the game page switch to Downloading at once.
+    if (S.steamDirectInstalling.has(id)) {
+      const direct = S.steamDirectProgress[id];
+      if (!direct || direct.totalBytes <= 0) return 0;
+      return Math.min(100, Math.round((direct.doneBytes / direct.totalBytes) * 100));
+    }
+  }
   if (appName.startsWith("steam::") || appName.startsWith("ubisoft::") || appName.startsWith("ea::")) {
     const item = S.steamSummariesMap.get(appName) || S.allGamesMap.get(appName);
     if (!item?.downloading) return null;
@@ -667,7 +677,7 @@ export function epicActionButtons(
   // Steam games belong to the Steam client: play/install/update all go through it.
   if (s.appName.startsWith("steam::")) {
     const steamId = s.appName.slice(7);
-    if (s.downloading) {
+    if (isAppDownloading(s.appName)) {
       const p = epicDlProgress(s.appName);
       const label = p !== null ? t("common.downloading", { p }) : t("steam.downloading");
       return `<button class="btn primary${btn}" data-view="downloads" data-dlbtn="${s.appName}" title="${esc(t("steam.downloadingHint"))}">${icon("download", 12)} ${label}</button>`;

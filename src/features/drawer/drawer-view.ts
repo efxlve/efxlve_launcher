@@ -554,6 +554,17 @@ export function repaintGameActions(appName: string): void {
   repaintDrawerActions(appName);
 }
 
+/** Updates the primary download button's percentage on the open game page. */
+export function patchGameDownloadButton(appName: string, percent: number): boolean {
+  if (S.currentModalAppName !== appName) return false;
+  const button = modalRoot.querySelector<HTMLElement>(
+    `.gp-actions [data-dlbtn="${appName}"]`,
+  );
+  if (!button) return false;
+  button.innerHTML = `${icon("download", 16)} ${esc(t("common.downloading", { p: percent }))}`;
+  return true;
+}
+
 /** Repaints only the drawer action row after the copy-health answer. */
 function repaintDrawerActions(appName: string): void {
   if (S.currentModalAppName !== appName) return;

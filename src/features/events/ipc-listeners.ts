@@ -134,6 +134,8 @@ import {
   paintGameMeta,
   refreshAchievementsAfterSession,
   repaintGameHero,
+  patchGameDownloadButton,
+  repaintGameActions,
   startStoreAchievementSession,
 } from "../drawer/drawer-view";
 import { rememberCloudSync } from "../drawer/drawer-widgets";
@@ -786,6 +788,9 @@ export async function initApp(hooks: {
       const wasActive = S.steamDirectInstalling.has(progress.appId);
       S.steamDirectInstalling.add(progress.appId);
       S.steamDirectProgress[progress.appId] = progress;
+      const pct = progress.totalBytes > 0
+        ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100))
+        : 0;
       const row = findSteamDirectRow(progress.appId);
       if (row) {
         if (!S.steamDirectApps[progress.appId]) {
@@ -802,10 +807,13 @@ export async function initApp(hooks: {
         }
         if (S.view === "library") patchLibraryCardDom(row.key);
       }
+      const directKey = `steam::${progress.appId}`;
+      if (S.currentModalAppName === directKey && !patchGameDownloadButton(directKey, pct)) {
+        // The page was open before the transfer started: rebuild its action
+        // row once so Install becomes Downloading, then patch the label.
+        repaintGameActions(directKey);
+      }
       if (!wasActive) updateBadge("progress");
-      const pct = progress.totalBytes > 0
-        ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100))
-        : 0;
       for (const selector of [
         `[data-steam-direct-bar="${progress.appId}"]`,
         `[data-steam-direct-page-bar="${progress.appId}"]`,
@@ -857,6 +865,9 @@ export async function initApp(hooks: {
         }
         pushRecentInstall(row.key, summary.bytes);
       }
+      if (S.currentModalAppName === `steam::${summary.appId}`) {
+        repaintGameActions(`steam::${summary.appId}`);
+      }
       updateBadge("full");
       const verb = summary.mode === "update"
         ? t("steamDirect.updated")
@@ -904,6 +915,9 @@ export async function initApp(hooks: {
           if (mapped && mapped !== row) mapped.downloading = false;
           if (S.view === "library") patchLibraryCardDom(row.key);
         }
+        if (S.currentModalAppName === `steam::${failure.appId}`) {
+          repaintGameActions(`steam::${failure.appId}`);
+        }
         updateBadge("full");
         toast(t("steamDirect.paused"), "");
         hooks.scheduleRender();
@@ -928,6 +942,9 @@ export async function initApp(hooks: {
         const mapped = S.allGamesMap.get(row.key);
         if (mapped && mapped !== row) mapped.downloading = false;
         if (S.view === "library") patchLibraryCardDom(row.key);
+      }
+      if (S.currentModalAppName === `steam::${failure.appId}`) {
+        repaintGameActions(`steam::${failure.appId}`);
       }
       updateBadge("full");
       const cancelled = failure.error.includes("cancelled") || failure.error.includes("dl.cancelled");
