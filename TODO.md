@@ -368,6 +368,11 @@ for it.
 - Multi-note tabs: open three notes for one game, switch between them while the
   700 ms save is pending, and confirm no note is duplicated or overwritten.
 
+## Companion CDN downloads
+
+- Battle.net direct installs (`src-tauri/src/companion/battlenet_direct/`) need a full live pass on a real title: plan, download, extract, Battle.net Locate/Play adoption, launch and uninstall. Tag selection is covered for WoW/Diablo III/StarCraft II/Heroes of the Storm/Diablo IV/Overwatch 2 and picks Windows/desktop defaults for Hearthstone; storefront and texture variants of other titles may need product-specific tags. BLTE encrypted chunks are stored raw for the game client but are not decrypted during install-file extraction; if an install manifest file is encrypted the run stops with a clear key name.
+- Xbox direct package downloads (`src-tauri/src/companion/xbox_direct.rs`) need a live signed-in pass for Display Catalog lookup, `GetBasePackage` and a real `.msixvc` download. Turning the downloaded package into an installed game still needs the device licence/content-key flow (`licensing.mp.microsoft.com` SPLicense/CIK), MSIXVC decryption and Windows package registration; upstream open-source MSIXVC2 support is still incomplete, so the Store hand-off stays the install path.
+
 ## Steam direct downloads
 
 `src-tauri/src/steam/direct/` (experimental; on by default on Windows once Steam is installed and an account is signed in) downloads, updates, verifies, repairs, moves and safely uninstalls Steam games from Steam's CDN; see `ARCHITECTURE.md` §3.12. Live Spacewar (480/481) install, clean verify, corrupt-file repair, resume over partial files, delta update check, cancellation and uninstall pass on Windows with Steam closed; the real Steam client loads the written ACF and marks app 480 installed. The install dialog adds library folders, Manage moves an install to another registered library, and Downloads pauses/resumes a transfer; all 16 locales carry the Steam direct strings. Steam Direct reuses the launcher's single Accounts sign-in (a SteamClient-audience token); legacy direct-only sessions migrate once, and old web-only saved tokens prompt one re-sign-in in Accounts.
