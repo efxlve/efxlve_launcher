@@ -193,26 +193,26 @@ async fn pre_cancelled_chunk_fetcher_never_calls_the_cdn() {
 }
 
 #[test]
-fn foreign_target_folders_block_a_fresh_install_but_staging_is_resumable() {
+fn leftover_files_in_a_game_folder_do_not_block_a_fresh_install() {
     let root = std::env::temp_dir().join(format!(
         "efxlve-steam-direct-target-guard-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
     let game = root.join("Game");
-    assert!(!target_folder_has_foreign_files(&game));
+    assert!(!target_folder_blocks_install(&game));
 
     std::fs::create_dir_all(&game).unwrap();
-    assert!(!target_folder_has_foreign_files(&game));
+    assert!(!target_folder_blocks_install(&game));
     std::fs::write(game.join("other.exe"), b"existing").unwrap();
-    assert!(target_folder_has_foreign_files(&game));
+    assert!(!target_folder_blocks_install(&game));
 
     std::fs::create_dir_all(game.join(".DepotDownloader").join("staging")).unwrap();
-    assert!(!target_folder_has_foreign_files(&game));
+    assert!(!target_folder_blocks_install(&game));
 
     let file_target = root.join("GameFile");
     std::fs::write(&file_target, b"not a folder").unwrap();
-    assert!(target_folder_has_foreign_files(&file_target));
+    assert!(target_folder_blocks_install(&file_target));
     let _ = std::fs::remove_dir_all(root);
 }
 

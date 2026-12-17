@@ -893,23 +893,14 @@ fn resolve_language(installed: Option<&library::AcfInfo>, requested: Option<&str
         .unwrap_or_else(|| "english".to_string())
 }
 
-/// True when a fresh install would land on an existing folder with files that
-/// the launcher did not stage itself. A paused install keeps its
-/// `.DepotDownloader` staging folder beside completed files, so that case stays
-/// resumable; an empty folder or a missing one is fine.
-fn target_folder_has_foreign_files(game_dir: &Path) -> bool {
-    let Ok(meta) = std::fs::symlink_metadata(game_dir) else {
-        return false;
-    };
-    if !meta.is_dir() {
-        return true;
+/// True when a fresh install target exists but is not a real directory (a file
+/// or a symlink/junction). Existing files inside a previous game folder are
+/// leftovers that Steam's own installer merges over, so they stay installable.
+fn target_folder_blocks_install(game_dir: &Path) -> bool {
+    match std::fs::symlink_metadata(game_dir) {
+        Ok(meta) => !meta.is_dir(),
+        Err(_) => false,
     }
-    if game_dir.join(".DepotDownloader").exists() {
-        return false;
-    }
-    std::fs::read_dir(game_dir)
-        .map(|mut entries| entries.next().is_some())
-        .unwrap_or(true)
 }
 
 /// Resolves PICS + an existing ACF into a complete plan for one app.
@@ -947,7 +938,7 @@ pub(crate) async fn plan_for(
         if let Some(other_app) = library::shared_install_dir(steam, &app_id_text, &game_dir) {
             return Err(format!("@t:steamDirect.sharedInstallDir\u{1f}{other_app}"));
         }
-        if target_folder_has_foreign_files(&game_dir) {
+        if target_folder_blocks_install(&game_dir) {
             return Err("@t:steamDirect.moveTargetExists".to_string());
         }
     }
