@@ -1334,6 +1334,18 @@ pub(crate) fn achievement_id_for(id: &str, title: &str) -> Option<&'static str> 
         .and_then(|def| def.achievement_id)
 }
 
+/// The `platform` parameter SCAPI expects for a title. GTA V Enhanced keeps
+/// its unlocks under the alt platform; every other PC title uses `pc`.
+pub(crate) fn scapi_platform_for(id: &str, title: &str) -> &'static str {
+    let lower = title.to_ascii_lowercase();
+    if id.eq_ignore_ascii_case("gta5_gen9")
+        || (lower.contains("grand theft auto v") && lower.contains("enhanced"))
+    {
+        return "pcalt";
+    }
+    "pc"
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2570,7 +2570,12 @@ pub async fn companion_achievements(
         };
         xbox_login::achievements(&title_id).await
     } else if store == "rockstar" {
-        rockstar_achievements::achievements_for(&id, title.as_deref().unwrap_or("")).await
+        rockstar_achievements::achievements_for(
+            &id,
+            title.as_deref().unwrap_or(""),
+            language.as_deref().unwrap_or("en"),
+        )
+        .await
     } else if store == "ubisoft" {
         let title_text = title.as_deref().unwrap_or("");
         let language_text = language.as_deref().unwrap_or("en");
