@@ -22,12 +22,24 @@ export function initWinbarDrag(): void {
     if (event.button !== 0) return;
     const target = event.target as HTMLElement | null;
     if (!target || target.closest(INTERACTIVE)) return;
-    void invoke("app_start_drag").catch(() => undefined);
-  });
 
-  bar.addEventListener("dblclick", (event) => {
-    const target = event.target as HTMLElement | null;
-    if (!target || target.closest(INTERACTIVE)) return;
-    void invoke<boolean>("app_toggle_maximize").catch(() => undefined);
+    // Wait for real pointer movement before entering the native drag loop.
+    // Starting a drag on mousedown hands the mouseup to Windows, so the bar
+    // never sees the second click of a double-click.
+    const startX = event.screenX;
+    const startY = event.screenY;
+    const onMove = (move: MouseEvent) => {
+      if (Math.abs(move.screenX - startX) < 4 && Math.abs(move.screenY - startY) < 4) return;
+      cleanup();
+      void invoke("app_start_drag").catch(() => undefined);
+    };
+    const cleanup = () => {
+      window.removeEventListener("mousemove", onMove, true);
+      window.removeEventListener("mouseup", cleanup, true);
+      window.removeEventListener("blur", cleanup);
+    };
+    window.addEventListener("mousemove", onMove, true);
+    window.addEventListener("mouseup", cleanup, true);
+    window.addEventListener("blur", cleanup);
   });
 }
