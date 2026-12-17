@@ -59,7 +59,7 @@ pub(crate) fn save_accounts(path: &Path, accounts: &[CompanionAccount]) -> Resul
 }
 
 pub(crate) fn is_store(store: &str) -> bool {
-    matches!(store, "ea" | "ubisoft" | "xbox" | "battlenet" | "riot")
+    matches!(store, "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "rockstar")
 }
 
 /// Persona already signed in to the client, when the client stores one in a
@@ -75,6 +75,7 @@ pub(crate) fn detected_name(store: &str) -> String {
             }
         }
         "battlenet" => bnet_saved_name(),
+        "rockstar" => super::rockstar_login::saved_name(),
         _ => String::new(),
     }
 }

@@ -26,6 +26,7 @@ pub(crate) fn client_images(store: &str) -> &'static [&'static str] {
         "ubisoft" => &["upc.exe", "UbisoftConnect.exe"],
         "battlenet" => &["Battle.net.exe"],
         "riot" => &["RiotClientServices.exe", "RiotClient.exe"],
+        "rockstar" => &["Launcher.exe", "LauncherPatcher.exe"],
         "epic" => &["EpicGamesLauncher.exe"],
         "gog" => &["GalaxyClient.exe"],
         "amazon" => &["Amazon Games.exe", "AmazonGames.exe"],

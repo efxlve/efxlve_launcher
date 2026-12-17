@@ -8,7 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { GameSource, LibraryItem } from "./core/types";
 
-export type CompanionStore = "ea" | "ubisoft" | "xbox" | "battlenet" | "riot";
+export type CompanionStore = "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "rockstar";
 
 /** Product name of one companion client, for status text and toasts. */
 export function companionBrand(store: CompanionStore): string {
@@ -16,6 +16,7 @@ export function companionBrand(store: CompanionStore): string {
   if (store === "ubisoft") return "Ubisoft Connect";
   if (store === "xbox") return "Xbox";
   if (store === "riot") return "Riot Client";
+  if (store === "rockstar") return "Rockstar Games";
   return "Battle.net";
 }
 
@@ -404,6 +405,42 @@ export const xboxLoginOpen = () => invoke<void>("xbox_login_open");
 
 /** Closes the Xbox sign-in window without importing. */
 export const xboxLoginHide = () => invoke<void>("xbox_login_hide");
+
+/** Opens the Rockstar Games sign-in page over the main window. */
+export const rockstarLoginOpen = () => invoke<void>("rockstar_login_open");
+
+/** Closes the Rockstar sign-in page without importing. */
+export const rockstarLoginHide = () => invoke<void>("rockstar_login_hide");
+
+/** Experimental Rockstar CDN downloads are opt-in and off by default. */
+export interface RockstarDirectStatus {
+  enabled: boolean;
+}
+
+export interface RockstarDirectPlan {
+  id: string;
+  name: string;
+  buildId: string;
+  version: string;
+  files: number;
+  bytes: number;
+  preload: boolean;
+  installDir: string;
+}
+
+export const rockstarDirectStatus = () => invoke<RockstarDirectStatus>("rockstar_direct_status");
+
+export const rockstarDirectSetEnabled = (enabled: boolean) =>
+  invoke<void>("rockstar_direct_set_enabled", { enabled });
+
+/** Starts the experimental CDN download; progress arrives as `rockstar-direct-*` events. */
+export const rockstarDirectInstall = (id: string, path?: string | null) =>
+  invoke<void>("rockstar_direct_install", { id, path: path || null });
+
+export const rockstarDirectCancel = (id: string) => invoke<void>("rockstar_direct_cancel", { id });
+
+export const rockstarDirectUninstall = (id: string) =>
+  invoke<void>("rockstar_direct_uninstall", { id });
 
 export const companionLaunch = (store: CompanionStore, id: string) =>
   invoke<void>("companion_launch", { store, id });

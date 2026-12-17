@@ -6,7 +6,7 @@
  */
 
 import { listen } from "@tauri-apps/api/event";
-import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaContentCheckUpdates, eaDirectStatus, ubiDirectCheckUpdates, ubiDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore, type UbiDirectUpdate } from "../../companion";
+import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaContentCheckUpdates, eaDirectStatus, rockstarDirectStatus, ubiDirectCheckUpdates, ubiDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore, type UbiDirectUpdate } from "../../companion";
 import { clearWideArtCache, rebuildAllGamesMap } from "../../core/selectors";
 import { scheduleRender, render, openEpicModal } from "../../core/render";
 import { setView, hideStore } from "../store/store-view";
@@ -14,7 +14,7 @@ import { loadEpicAchSummaries } from "../../core/achievement-summaries";
 import { clearAchievementSummaryCache, rememberAchievementSummary } from "../../core/achievement-cache";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
-import { currentLanguage, t } from "../../i18n";
+import { currentLanguage, localizeMessage, t } from "../../i18n";
 import { pushNotification } from "../notifications/notifications";
 import type { EpicAchievementSummary } from "../../epic";
 
@@ -84,6 +84,20 @@ function bindCompanionLogin(): void {
   void listen("companion-store-changed", () => {
     void loadCompanionLibrary();
   });
+  void listen<{ id: string; name?: string; installDir?: string; version?: string }>("rockstar-direct-done", (event) => {
+    toast(t("rockstar.installDone", { a1: event.payload.name || event.payload.id }), "ok");
+    void loadCompanionLibrary();
+  });
+  void listen<{ id: string; error?: string }>("rockstar-direct-failed", (event) => {
+    const reason = event.payload.error || "";
+    toast(
+      reason === "cancelled"
+        ? t("rockstar.installCancelled")
+        : t("rockstar.installFailed", { a1: event.payload.id, a2: localizeMessage(reason) }),
+      "err",
+    );
+    void loadCompanionLibrary();
+  });
   // A boot pass that ran while Windows reported no connection leaves covers
   // unresolved. Misses are per pass, so a retry is all it takes once the
   // network is back.
@@ -141,13 +155,20 @@ export async function syncCompanionAccounts(): Promise<void> {
   } catch {
     // Not linked or offline: the cached list stays.
   }
+  try {
+    const report = await companionSync("rockstar");
+    if (report.needsLogin) toast(t("accounts.rockstarSessionExpired"), "err");
+    if (report.updated || report.needsLogin) changed = true;
+  } catch {
+    // Not linked or offline: the cached list stays.
+  }
   if (changed) await loadCompanionLibrary();
 }
 
 async function loadCompanionLibraryOnce(): Promise<void> {
   bindCompanionLogin();
   try {
-    const [games, status, eaDirect, ubiDirectState, xboxService] = await Promise.all([
+    const [games, status, eaDirect, ubiDirectState, xboxService, rockstarDirect] = await Promise.all([
       companionLibrary(),
       companionStoreStatus().catch(() => []),
       // The install button decides between our dialog and the EA App; load the
@@ -157,7 +178,10 @@ async function loadCompanionLibraryOnce(): Promise<void> {
       ubiDirectStatus().catch(() => null),
       // One registry read; the Xbox card warns only when the service is off.
       xboxServiceStatus().catch(() => null),
+      // Rockstar CDN downloads are opt-in/experimental and off by default.
+      rockstarDirectStatus().catch(() => null),
     ]);
+    if (rockstarDirect) S.rockstarDirectEnabled = rockstarDirect.enabled;
     if (eaDirect) {
       S.eaDirectEnabled = eaDirect.enabled;
       S.eaDirectLastError = eaDirect.lastError;

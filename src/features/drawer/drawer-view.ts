@@ -162,6 +162,7 @@ function gamePartner(s: EpicSummary, g: ReturnType<typeof rawOf>): ThirdPartyLau
     case "xbox": return { name: "Xbox", type: "other", shortName: "Xbox" };
     case "battlenet": return { name: "Battle.net", type: "other", shortName: "Battle.net" };
     case "riot": return { name: "Riot Client", type: "other", shortName: "Riot" };
+    case "rockstar": return { name: "Rockstar Games Launcher", type: "rockstar", shortName: "Rockstar" };
     default: break;
   }
   const notice = S.steamDetails.get(s.appName)?.extUserAccountNotice || "";
@@ -254,7 +255,7 @@ function cloudProvider(
   if (partner?.type === "ubisoft" || source === "ubisoft") {
     return { name: t("feat.ubiCloud"), external: true, tip: t("feat.ubiCloudTip") };
   }
-  if (partner?.type === "rockstar") {
+  if (partner?.type === "rockstar" || source === "rockstar") {
     return {
       name: t("cloud.rockstar"),
       external: true,
@@ -1157,7 +1158,7 @@ function aboutSourceText(s: EpicSummary, storeDesc: string, wikiText: string): s
   if (s.appName.startsWith("custom::") && epicDescription(s)) return t("drawer.sourceCustom");
   if (igdbAboutText(s)) return t("drawer.sourceIgdb");
   const source = sourceOfKey(s.appName);
-  const storeName = source === "gog" ? "GOG" : source === "steam" ? "Steam" : source === "ea" ? "EA App" : source === "ubisoft" ? "Ubisoft Connect" : source === "xbox" ? "Xbox" : source === "battlenet" ? "Battle.net" : source === "riot" ? "Riot Games" : source === "amazon" ? "Amazon Games" : "Epic Games Store";
+  const storeName = source === "gog" ? "GOG" : source === "steam" ? "Steam" : source === "ea" ? "EA App" : source === "ubisoft" ? "Ubisoft Connect" : source === "xbox" ? "Xbox" : source === "battlenet" ? "Battle.net" : source === "riot" ? "Riot Games" : source === "rockstar" ? "Rockstar Games" : source === "amazon" ? "Amazon Games" : "Epic Games Store";
   if (!storeDesc && wikiText) return t("drawer.wikiSource", { store: storeName });
   if (source === "gog") return t("drawer.sourceGog");
   if (source === "steam") return t("drawer.sourceSteam");
@@ -2124,6 +2125,8 @@ function storeLabelForSource(source: string): string {
       return "Battle.net";
     case "riot":
       return "Riot Client";
+    case "rockstar":
+      return "Rockstar Games";
     default:
       return "Epic Games";
   }
@@ -2687,6 +2690,7 @@ function achievementStoreLabel(appName: string): string {
     case "xbox": return "Xbox";
     case "battlenet": return "Battle.net";
     case "riot": return "Riot Client";
+    case "rockstar": return "Rockstar Games";
     case "gog": return "GOG";
     case "amazon": return "Amazon Games";
     case "itch": return "itch.io";
@@ -3998,7 +4002,7 @@ export async function fetchAndRenderAchievements(
               : { achievements: [], hidden: [], user_unlocked: 0, user_xp: 0, total_achievements: 0, total_xp: 0, is_platinum: false }
             : isCompanion
               ? await companionAchievements(
-                  source as "ea" | "ubisoft" | "xbox" | "battlenet" | "riot",
+                  source as "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "rockstar",
                   appName.slice(appName.indexOf("::") + 2),
                   summaryOf(appName)?.title || appName,
                   currentLanguage(),

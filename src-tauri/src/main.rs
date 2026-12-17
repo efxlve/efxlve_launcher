@@ -400,6 +400,13 @@ pub struct EpicSettings {
     /// Base folder for EA installs (empty = `<home>/Games/EA`).
     #[serde(default)]
     pub ea_install_dir: Option<String>,
+    /// Experimental Rockstar Games CDN downloads. Off by default; the normal
+    /// install path hands the game to the Rockstar Games Launcher.
+    #[serde(default)]
+    pub rockstar_direct_enabled: Option<bool>,
+    /// Base folder for experimental Rockstar direct installs.
+    #[serde(default)]
+    pub rockstar_install_dir: Option<String>,
     /// Install eligible Ubisoft games from Ubisoft's CDN while handing launch
     /// to Ubisoft Connect (A2, on by default). Turning this off delegates
     /// installs to Ubisoft Connect and disables Demux calls (A1).
@@ -2632,6 +2639,17 @@ fn main() {
             companion::ea_login_hide,
             companion::xbox_login_open,
             companion::xbox_login_hide,
+            companion::rockstar_login_open,
+            companion::rockstar_login_hide,
+            companion::rockstar_direct_status,
+            companion::rockstar_direct_set_enabled,
+            companion::rockstar_direct_default_install_dir,
+            companion::rockstar_direct_install_dir,
+            companion::rockstar_direct_set_install_dir,
+            companion::rockstar_direct_plan,
+            companion::rockstar_direct_install,
+            companion::rockstar_direct_cancel,
+            companion::rockstar_direct_uninstall,
             companion::companion_open_client,
             companion::companion_running_clients,
             companion::ubi_close_client,

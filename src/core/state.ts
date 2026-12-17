@@ -145,14 +145,14 @@ import type { StartupTab, AppNotification, AppUpdateStatus, ControllerKind, Cust
 import type { CriticData, ConnectedController, ControllerSupportStatus, DlQueueStatus, EglDetectedGame, EosOverlayStatus, EpicAchievementSummary, EpicAchievementsData, EpicGame, EpicPlayerProfile, EpicResumableDownload, EpicSettings, EpicSummary, GameCollection, GameDlcResponse, GameInstallOptions, GameLocalSettings, GameRequirementsResponse, GameScreenshotItem, GameUpdateInfo, HltbData, MoveGameProgress, PlaytimeRecord, SaveBackupInfo, SetupStatus, SteamGridGame, SteamGridImage, SystemDriveInfo } from "../epic";
 
 
-const ALL_STORES: readonly GameSource[] = ["epic", "gog", "amazon", "itch", "steam", "ea", "ubisoft", "xbox", "battlenet", "riot", "custom"];
+const ALL_STORES: readonly GameSource[] = ["epic", "gog", "amazon", "itch", "steam", "ea", "ubisoft", "xbox", "battlenet", "riot", "rockstar", "custom"];
 
 /**
  * Storefronts that joined the filter after it shipped. A saved selection
  * predates them, so each is turned on once instead of hiding its library; from
  * the next launch on, the player's own selection wins. A new store appends here.
  */
-const INTRODUCED_STORES: readonly GameSource[] = ["amazon", "itch", "custom"];
+const INTRODUCED_STORES: readonly GameSource[] = ["amazon", "itch", "rockstar", "custom"];
 
 /** Every store is visible, so none needs the one-time introduction later. */
 function allStoresOn(): Set<GameSource> {
@@ -1163,6 +1163,8 @@ export const S = {
   companionBusy: "",
   /** Per-store "close the client after playing" toggles (Integrations page). */
   companionCloseAfterPlay: {} as Record<string, boolean>,
+  /** Experimental Rockstar CDN downloads (Integrations page). Off by default; the normal path delegates to RGL. */
+  rockstarDirectEnabled: false,
   /** Direct EA CDN installs and launches (Integrations page). On by default; off delegates to the EA app. */
   eaDirectEnabled: true,
   eaDirectLastError: "",

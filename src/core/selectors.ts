@@ -127,6 +127,7 @@ function companionStoreLabel(source: string): string {
     case "xbox": return "Xbox";
     case "battlenet": return "Battle.net";
     case "riot": return "Riot Games";
+    case "rockstar": return "Rockstar Games";
     default: return source;
   }
 }

@@ -90,7 +90,7 @@ import { applyCrosshairConfig, loadCrosshair, setCrosshairVisible } from "./core
 import { applyGameScene, initGameSceneHover } from "./core/game-scene";
 import { initChristmasTheme, syncChristmasTheme } from "./features/christmas/christmas-scene";
 import { LIBRARY_RESULTS_EVENT, isSteamDeckDevice } from "./core/constants";
-import { eaDirectStatus, ubiDirectStatus } from "./companion";
+import { eaDirectStatus, rockstarDirectStatus, ubiDirectStatus } from "./companion";
 import { hydrateSteamDirectStatus, refreshSteamDirectUpdates, restoreSteamDirectPaused } from "./features/steam-direct/steam-direct-actions";
 import { hydrateSteamAuth } from "./features/auth/steam-auth-actions";
 
@@ -126,6 +126,11 @@ void eaDirectStatus()
   .then((status) => {
     S.eaDirectEnabled = status.enabled;
     S.eaDirectLastError = status.lastError;
+  })
+  .catch(() => undefined);
+void rockstarDirectStatus()
+  .then((status) => {
+    S.rockstarDirectEnabled = status.enabled;
   })
   .catch(() => undefined);
 void hydrateSteamDirectStatus()

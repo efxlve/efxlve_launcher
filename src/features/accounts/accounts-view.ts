@@ -819,7 +819,7 @@ function steamCard(): string {
     </section>`;
 }
 
-function companionCard(store: "ea" | "ubisoft" | "xbox" | "battlenet" | "riot", title: string): string {
+function companionCard(store: "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "rockstar", title: string): string {
   const status = S.companionStatus.find((row) => row.store === store);
   const linked = status?.linked ?? false;
   const needsLogin = status?.needsLogin ?? false;
@@ -827,7 +827,7 @@ function companionCard(store: "ea" | "ubisoft" | "xbox" | "battlenet" | "riot", 
   const count = status?.gameCount ?? S.companionSummaries.filter((g) => g.source === store).length;
   const name = status?.accountName || "";
   const busy = S.companionBusy === store;
-  const webLogin = store === "ea" || store === "xbox" || store === "battlenet" || store === "ubisoft";
+  const webLogin = store === "ea" || store === "xbox" || store === "battlenet" || store === "ubisoft" || store === "rockstar";
   const canSignIn = webLogin && (!linked || needsLogin);
   const loginHint = store === "ea"
     ? t("accounts.eaLogin")
@@ -835,12 +835,16 @@ function companionCard(store: "ea" | "ubisoft" | "xbox" | "battlenet" | "riot", 
       ? t("accounts.xboxLogin")
       : store === "ubisoft"
         ? t("accounts.ubiLogin")
-        : t("accounts.bnetLogin");
+        : store === "rockstar"
+          ? t("accounts.rockstarLogin")
+          : t("accounts.bnetLogin");
   const expired = store === "ea"
     ? t("accounts.eaSessionExpired")
     : store === "xbox"
       ? t("accounts.xboxSessionExpired")
-      : t("accounts.ubiSessionExpired");
+      : store === "rockstar"
+        ? t("accounts.rockstarSessionExpired")
+        : t("accounts.ubiSessionExpired");
   const meta = !client
     ? t("accounts.clientMissing")
     : linked
@@ -917,6 +921,7 @@ function accountCards(): string {
     ${companionCard("battlenet", "Battle.net")}
     ${companionCard("ubisoft", "Ubisoft Connect")}
     ${companionCard("ea", "EA App")}
+    ${companionCard("rockstar", "Rockstar Games")}
     ${companionCard("riot", "Riot Games")}`;
 }
 

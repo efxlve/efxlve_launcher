@@ -521,6 +521,17 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `ra_status` | `raStatus({ ... })` | `src-tauri/src/retroachievements.rs` |
 | `ra_test` | `raTest({ ... })` | `src-tauri/src/retroachievements.rs` |
 | `resize_store_view` | `resizeStoreView({ ... })` | `src-tauri/src/store_host.rs` |
+| `rockstar_direct_cancel` | `rockstarDirectCancel({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_default_install_dir` | `rockstarDirectDefaultInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_install` | `rockstarDirectInstall({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_install_dir` | `rockstarDirectInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_plan` | `rockstarDirectPlan({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_set_enabled` | `rockstarDirectSetEnabled({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_set_install_dir` | `rockstarDirectSetInstallDir({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_status` | `rockstarDirectStatus({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_direct_uninstall` | `rockstarDirectUninstall({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_login_hide` | `rockstarLoginHide({ ... })` | `src-tauri/src/companion/mod.rs` |
+| `rockstar_login_open` | `rockstarLoginOpen({ ... })` | `src-tauri/src/companion/mod.rs` |
 | `screenshot_scan_roots` | `screenshotScanRoots({ ... })` | `src-tauri/src/legendary/screenshots.rs` |
 | `screenshot_share_discord` | `screenshotShareDiscord({ ... })` | `src-tauri/src/legendary/screenshots.rs` |
 | `screenshot_webhook_info` | `screenshotWebhookInfo({ ... })` | `src-tauri/src/legendary/screenshots.rs` |

@@ -193,6 +193,8 @@ fn store_id_for_url(url: &str) -> &'static str {
         "luna"
     } else if url.contains("riotgames.com") {
         "riot"
+    } else if url.contains("rockstargames.com") {
+        "rockstar"
     } else {
         "epic"
     }

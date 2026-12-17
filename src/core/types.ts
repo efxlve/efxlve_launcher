@@ -48,7 +48,7 @@ export type View =
   | `custom:${string}`;
 
 /** Store or catalog provider source for a game. */
-export type GameSource = "epic" | "gog" | "steam" | "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "amazon" | "itch" | "custom";
+export type GameSource = "epic" | "gog" | "steam" | "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "rockstar" | "amazon" | "itch" | "custom";
 
 /** Account/setup lifecycle phase for GOG.COM. */
 export type GogPhase = "checking" | "setup" | "login" | "library" | "error";

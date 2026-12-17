@@ -5154,5 +5154,21 @@
   "steamDirect.cleanupPartialConfirm": "일시 중지된 다운로드를 목록에서 제거하고 부분 파일도 삭제할까요?",
   "steamDirect.passwordRequired": "이 Steam 브랜치에는 비밀번호가 필요합니다. 공개 브랜치를 선택하거나 Steam 클라이언트를 사용하세요.",
   "steamDirect.windowsOnly": "Steam 직접 다운로드는 현재 Windows에서만 사용할 수 있습니다.",
-  "changelog.release108.added2": "Steam 직접 다운로드는 선택적 실험 기능입니다. 이제 계정의 단일 Steam 로그인을 사용하며, 이전에 저장된 세션은 한 번 다시 로그인해야 합니다."
+  "changelog.release108.added2": "Steam 직접 다운로드는 선택적 실험 기능입니다. 이제 계정의 단일 Steam 로그인을 사용하며, 이전에 저장된 세션은 한 번 다시 로그인해야 합니다.",
+  "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
+  "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
+  "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",
+  "settings.rockstarDirectTitle": "Install Rockstar games from the CDN (experimental)",
+  "settings.rockstarDirectDesc": "Experimental and off by default: the launcher downloads chunks from Rockstar's CDN and resumes interrupted transfers. The Rockstar Games Launcher normally installs and updates games; turn this on only if you want to test the direct path.",
+  "settings.rockstarDirectDisabled": "Experimental Rockstar CDN downloads are turned off in Settings.",
+  "external.rockstarTitle": "Rockstar Games",
+  "settings.rockstarExitAfterPlay": "Close Rockstar Games Launcher after playing",
+  "rockstar.installDone": "{a1} finished downloading.",
+  "rockstar.installFailed": "{a1} download failed: {a2}",
+  "rockstar.installCancelled": "Rockstar download cancelled.",
+  "rockstar.notOwned": "This game is not in the linked Rockstar Games account.",
+  "rockstar.otherStore": "This Rockstar title is owned through another store and installs from there.",
+  "rockstar.preloadLocked": "This Rockstar title is still a preload and cannot be downloaded yet.",
+  "rockstar.downloadBusy": "A Rockstar download for this game is already running.",
+  "rockstar.notManaged": "This folder is not managed by the experimental Rockstar installer."
 }

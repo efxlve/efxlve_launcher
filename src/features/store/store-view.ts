@@ -277,7 +277,7 @@ export function paintStoreLoadingScreen(host: HTMLElement): void {
 }
 
 /** Storefronts that can live in the embedded store webview, in menu order. */
-export type StoreId = "epic" | "gog" | "steam" | "itch" | "battlenet" | "ubisoft" | "ea" | "xbox" | "luna";
+export type StoreId = "epic" | "gog" | "steam" | "itch" | "battlenet" | "ubisoft" | "ea" | "xbox" | "luna" | "rockstar";
 
 /** A storefront the user added; its URL lives in localStorage, not in the bundle. */
 export interface CustomStore {
@@ -325,10 +325,11 @@ export const STORE_LABELS: Record<StoreId, string> = {
   ea: "EA App",
   xbox: "Xbox",
   luna: "Amazon Games",
+  rockstar: "Rockstar Games",
 };
 
 /** Storefronts shown in the Stores header. */
-export const DEFAULT_HEADER_STORES: StoreId[] = ["epic", "gog", "steam", "itch", "xbox", "battlenet", "ubisoft", "ea", "luna"];
+export const DEFAULT_HEADER_STORES: StoreId[] = ["epic", "gog", "steam", "itch", "xbox", "battlenet", "ubisoft", "ea", "luna", "rockstar"];
 
 /**
  * User-added storefronts, oldest first. A record that no longer matches the
@@ -469,6 +470,7 @@ const BUILTIN_STORE_HOSTS = [
   "xbox.com",
   "microsoft.com",
   "luna.amazon.com",
+  "rockstargames.com",
 ];
 
 function isBuiltinStoreHost(host: string): boolean {
@@ -593,6 +595,7 @@ export const LUNA_STORE_URL = "https://luna.amazon.com/claims/home";
  */
 export const XBOX_STORE_URL = "https://www.xbox.com/games/all-games/pc?PlayWith=PC";
 export const UBISOFT_STORE_URL = "https://store.ubi.com/";
+export const ROCKSTAR_STORE_URL = "https://store.rockstargames.com/";
 
 const STORE_URLS: Record<StoreId, string> = {
   epic: EPIC_STORE_URL,
@@ -604,6 +607,7 @@ const STORE_URLS: Record<StoreId, string> = {
   ea: EA_STORE_URL,
   xbox: XBOX_STORE_URL,
   luna: LUNA_STORE_URL,
+  rockstar: ROCKSTAR_STORE_URL,
 };
 
 /** Storefront a URL belongs to (drives the header tabs and the warm cache). */
@@ -619,6 +623,7 @@ export function storeIdForUrl(url: string): string {
   if (lower.includes("ea.com")) return "ea";
   if (lower.includes("xbox.com") || lower.includes("microsoft.com")) return "xbox";
   if (lower.includes("luna.amazon.com")) return "luna";
+  if (lower.includes("rockstargames.com")) return "rockstar";
   return "epic";
 }
 

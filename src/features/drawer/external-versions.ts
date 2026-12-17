@@ -21,6 +21,8 @@ export function storeVersionLabel(source: GameVersionSource): string {
       return "Battle.net";
     case "riot":
       return "Riot Games";
+    case "rockstar":
+      return "Rockstar Games";
     case "amazon":
       return "Amazon Games";
     case "itch":

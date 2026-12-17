@@ -393,6 +393,7 @@ function storeLabel(store: string): string {
     case "ubisoft": return "Ubisoft Connect";
     case "ea": return "EA App";
     case "riot": return "Riot Games";
+    case "rockstar": return "Rockstar Games";
     case "game": return t("overlay.gameLabel");
     default: return store;
   }

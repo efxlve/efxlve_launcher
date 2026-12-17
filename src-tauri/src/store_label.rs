@@ -20,6 +20,8 @@ pub fn store_of(app_name: &str) -> &'static str {
         "battlenet"
     } else if app_name.starts_with("riot::") {
         "riot"
+    } else if app_name.starts_with("rockstar::") {
+        "rockstar"
     } else {
         "epic"
     }

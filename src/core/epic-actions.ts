@@ -294,7 +294,7 @@ export async function epicPlay(appName: string): Promise<void> {
   if (isCompanionKey(appName)) {
     pushRecent(appName);
     toast(t("dl.launching"), "");
-    const store = appName.slice(0, appName.indexOf("::")) as "ea" | "ubisoft" | "xbox" | "battlenet" | "riot";
+    const store = appName.slice(0, appName.indexOf("::")) as "ea" | "ubisoft" | "xbox" | "battlenet" | "riot" | "rockstar";
     const gameId = appName.slice(appName.indexOf("::") + 2);
     try {
       await companionLaunch(store, gameId);

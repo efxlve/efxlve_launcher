@@ -5154,5 +5154,21 @@
   "steamDirect.cleanupPartialConfirm": "Usunąć to wstrzymane pobieranie i jego częściowe pliki?",
   "steamDirect.passwordRequired": "Ta gałąź Steam wymaga hasła; wybierz gałąź publiczną lub użyj klienta Steam.",
   "steamDirect.windowsOnly": "Pobieranie bezpośrednie Steam jest obecnie dostępne tylko w systemie Windows.",
-  "changelog.release108.added2": "Pobieranie bezpośrednie Steam jest opcjonalne i eksperymentalne; korzysta teraz z jednego logowania Steam w sekcji Konta, a starsze zapisane sesje wymagają ponownego logowania."
+  "changelog.release108.added2": "Pobieranie bezpośrednie Steam jest opcjonalne i eksperymentalne; korzysta teraz z jednego logowania Steam w sekcji Konta, a starsze zapisane sesje wymagają ponownego logowania.",
+  "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
+  "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
+  "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",
+  "settings.rockstarDirectTitle": "Install Rockstar games from the CDN (experimental)",
+  "settings.rockstarDirectDesc": "Experimental and off by default: the launcher downloads chunks from Rockstar's CDN and resumes interrupted transfers. The Rockstar Games Launcher normally installs and updates games; turn this on only if you want to test the direct path.",
+  "settings.rockstarDirectDisabled": "Experimental Rockstar CDN downloads are turned off in Settings.",
+  "external.rockstarTitle": "Rockstar Games",
+  "settings.rockstarExitAfterPlay": "Close Rockstar Games Launcher after playing",
+  "rockstar.installDone": "{a1} finished downloading.",
+  "rockstar.installFailed": "{a1} download failed: {a2}",
+  "rockstar.installCancelled": "Rockstar download cancelled.",
+  "rockstar.notOwned": "This game is not in the linked Rockstar Games account.",
+  "rockstar.otherStore": "This Rockstar title is owned through another store and installs from there.",
+  "rockstar.preloadLocked": "This Rockstar title is still a preload and cannot be downloaded yet.",
+  "rockstar.downloadBusy": "A Rockstar download for this game is already running.",
+  "rockstar.notManaged": "This folder is not managed by the experimental Rockstar installer."
 }

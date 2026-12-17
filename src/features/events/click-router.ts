@@ -175,7 +175,7 @@ import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadCompanionLibrary, syncXboxOwned } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
-import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
+import { companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionSync, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, rockstarDirectSetEnabled, rockstarLoginOpen, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
 import { collectionGames } from "../../core/game-collections";
 import { allStoreSummaries, rebuildAllGamesMap, summaryOf } from "../../core/selectors";
@@ -1198,11 +1198,11 @@ document.addEventListener("click", (e) => {
     const store = id as CompanionStore;
     void companionOpenClient(store).catch((e: unknown) => toast(String(e), "err"));
   } else if (act === "companion-signin" || (act === "companion-link" && id === "battlenet")) {
-    if (id === "ea" || id === "xbox") {
-      // These stores sign in through their own OAuth window; it closes itself
+    if (id === "ea" || id === "xbox" || id === "rockstar") {
+      // These stores sign in through their own page/window; it closes itself
       // once the redirect comes back.
-      const open = id === "ea" ? eaLoginOpen : xboxLoginOpen;
-      const failure = id === "ea" ? "@t:accounts.eaLoginFailed" : "@t:accounts.xboxLoginFailed";
+      const open = id === "ea" ? eaLoginOpen : id === "xbox" ? xboxLoginOpen : rockstarLoginOpen;
+      const failure = id === "ea" ? "@t:accounts.eaLoginFailed" : id === "xbox" ? "@t:accounts.xboxLoginFailed" : "@t:accounts.rockstarLoginFailed";
       void open().catch((e: unknown) => {
         const raw = String(e);
         toast(raw.startsWith("@t:") ? i18nT(raw.slice(3)) : raw || i18nT(failure.slice(3)), "err");
@@ -1257,6 +1257,9 @@ document.addEventListener("click", (e) => {
     if (t.dataset.id === "xbox") {
       // The Store's owned list is read with a catalog call, not the disk scan.
       void syncXboxOwned();
+    }
+    if (t.dataset.id === "rockstar") {
+      void companionSync("rockstar").catch(() => undefined).then(() => loadCompanionLibrary());
     }
   } else if (act === "xbox-open-services") {
     // The player makes the change; the launcher never edits a privacy service.
@@ -2290,6 +2293,12 @@ document.addEventListener("click", (e) => {
       S.ubiDirect = null;
     }
     void ubiDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
+    render();
+  } else if (act === "toggle-rockstar-direct") {
+    // Experimental CDN downloads are opt-in and off by default.
+    const enabled = (t as HTMLInputElement).checked;
+    S.rockstarDirectEnabled = enabled;
+    void rockstarDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
     render();
   } else if (act === "toggle-screenshot-compression") {
     S.screenshotCompressionEnabled = !S.screenshotCompressionEnabled;

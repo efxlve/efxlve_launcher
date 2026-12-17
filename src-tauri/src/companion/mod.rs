@@ -28,6 +28,11 @@ pub(crate) use ubi_direct::save_path_for_product as ubi_save_path_for_product;
 mod pcsign;
 mod proto;
 mod riot;
+mod rockstar;
+mod rockstar_achievements;
+mod rockstar_direct;
+mod rockstar_login;
+mod rockstar_vault;
 mod scan;
 mod signin;
 mod ubi_achievements;
@@ -167,7 +172,7 @@ pub enum CompanionAccess {
     Unknown,
 }
 
-const STORES: &[&str] = &["ea", "ubisoft", "xbox", "battlenet", "riot"];
+const STORES: &[&str] = &["ea", "ubisoft", "xbox", "battlenet", "riot", "rockstar"];
 
 fn discover(store: &str) -> Vec<FoundGame> {
     let installed = scan::uninstall_games();
@@ -181,6 +186,7 @@ fn discover(store: &str) -> Vec<FoundGame> {
         "xbox" => xbox_login::merged_games(&xbox_installed::installed_games()),
         "battlenet" => battlenet::merged_games(&installed),
         "riot" => riot::games(),
+        "rockstar" => rockstar::discover(),
         _ => Vec::new(),
     }
 }
@@ -474,6 +480,11 @@ pub fn companion_unlink(store: String) -> Result<(), String> {
         xbox_login::clear_session();
         xbox_login::clear_owned();
     }
+    if store == "rockstar" {
+        rockstar_vault::clear();
+        rockstar_login::clear_session();
+        rockstar::clear_owned();
+    }
     accounts::unlink_store(&store)
 }
 
@@ -543,6 +554,24 @@ pub async fn companion_sync(
         return Ok(match xbox_login::sync_owned().await {
             Ok(count) => CompanionSyncReport { updated: true, count: count as u32, needs_login: false },
             Err(message) if message == "@t:accounts.xboxSessionExpired" => CompanionSyncReport {
+                updated: false,
+                count: 0,
+                needs_login: true,
+            },
+            Err(message) => return Err(message),
+        });
+    }
+    if store == "rockstar" {
+        if !accounts::is_linked("rockstar") {
+            return Ok(CompanionSyncReport {
+                updated: false,
+                count: discover("rockstar").len() as u32,
+                needs_login: false,
+            });
+        }
+        return Ok(match rockstar_login::sync_owned().await {
+            Ok(count) => CompanionSyncReport { updated: true, count: count as u32, needs_login: false },
+            Err(message) if message == "@t:accounts.rockstarSessionExpired" => CompanionSyncReport {
                 updated: false,
                 count: 0,
                 needs_login: true,
@@ -647,6 +676,90 @@ pub fn xbox_login_hide(app: tauri::AppHandle) {
     xbox_login::hide_login(&app);
 }
 
+/// Opens the Rockstar Games sign-in page over the main window.
+#[tauri::command]
+pub async fn rockstar_login_open(app: tauri::AppHandle) -> Result<(), String> {
+    rockstar_login::open_login(app).await
+}
+
+#[tauri::command]
+pub fn rockstar_login_hide(app: tauri::AppHandle) {
+    rockstar_login::hide_login(&app);
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RockstarDirectStatus {
+    pub enabled: bool,
+}
+
+#[tauri::command]
+pub fn rockstar_direct_status(app: tauri::AppHandle) -> RockstarDirectStatus {
+    RockstarDirectStatus {
+        enabled: rockstar_direct::enabled(&app),
+    }
+}
+
+/// Experimental direct CDN downloads are opt-in and off by default.
+#[tauri::command]
+pub fn rockstar_direct_set_enabled(app: tauri::AppHandle, enabled: bool) {
+    let mut settings = crate::load_settings(&app);
+    settings.rockstar_direct_enabled = Some(enabled);
+    crate::save_settings(&app, &settings);
+}
+
+#[tauri::command]
+pub fn rockstar_direct_default_install_dir() -> String {
+    rockstar_direct::default_install_dir()
+}
+
+#[tauri::command]
+pub fn rockstar_direct_install_dir(app: tauri::AppHandle) -> Option<String> {
+    crate::load_settings(&app)
+        .rockstar_install_dir
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty())
+}
+
+#[tauri::command]
+pub fn rockstar_direct_set_install_dir(app: tauri::AppHandle, path: Option<String>) {
+    let mut settings = crate::load_settings(&app);
+    settings.rockstar_install_dir = path
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty());
+    crate::save_settings(&app, &settings);
+}
+
+#[tauri::command]
+pub async fn rockstar_direct_plan(
+    app: tauri::AppHandle,
+    id: String,
+    path: Option<String>,
+) -> Result<rockstar_direct::RockstarDirectPlan, String> {
+    rockstar_direct::plan(&app, &id, path).await
+}
+
+#[tauri::command]
+pub fn rockstar_direct_install(
+    app: tauri::AppHandle,
+    id: String,
+    path: Option<String>,
+) -> Result<(), String> {
+    rockstar_direct::start_install(app, id, path)
+}
+
+#[tauri::command]
+pub fn rockstar_direct_cancel(id: String) {
+    rockstar_direct::cancel(&id);
+}
+
+/// Removes a folder installed by the experimental direct path. The normal
+/// Rockstar Games Launcher uninstall stays with the client.
+#[tauri::command]
+pub fn rockstar_direct_uninstall(id: String) -> Result<(), String> {
+    rockstar_direct::uninstall_game(&id)
+}
+
 #[tauri::command]
 pub fn companion_open_client(store: String) -> Result<(), String> {
     launch::open_client(&store)
@@ -698,6 +811,7 @@ pub async fn companion_running_clients() -> Vec<String> {
             "gog",
             "riot",
             "amazon",
+            "rockstar",
         ])
     })
     .await
@@ -808,6 +922,14 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     // Note the client's state right before a client-mediated hand-off, so the
     // exit watcher never quits or minimizes a client the player already had open.
     client_diet::note_launch(&store);
+    if store == "rockstar" {
+        client_diet::note_launch(&store);
+        let res = rockstar::launch_game(&game);
+        if res.is_ok() {
+            track_companion_session(&app, &game, install_path, false, true);
+        }
+        return res;
+    }
     // Riot hands every action to RiotClientServices.exe with a product flag.
     if store == "riot" {
         let res = match riot::action_command(&id, "launch") {
@@ -2432,7 +2554,7 @@ pub async fn companion_achievements(
     language: Option<String>,
     force_refresh: Option<bool>,
 ) -> GameAchievementsResponse {
-    let cacheable = store == "ea" || store == "xbox";
+    let cacheable = store == "ea" || store == "xbox" || store == "rockstar";
     let cache_key = format!("{store}:{id}:{}", language.as_deref().unwrap_or(""));
     if cacheable && !force_refresh.unwrap_or(false) {
         if let Some(cached) = cached_companion_achievements(&cache_key) {
@@ -2447,6 +2569,8 @@ pub async fn companion_achievements(
             return GameAchievementsResponse::default();
         };
         xbox_login::achievements(&title_id).await
+    } else if store == "rockstar" {
+        rockstar_achievements::achievements_for(&id, title.as_deref().unwrap_or("")).await
     } else if store == "ubisoft" {
         let title_text = title.as_deref().unwrap_or("");
         let language_text = language.as_deref().unwrap_or("en");
@@ -2785,6 +2909,37 @@ pub async fn companion_game_action(
             }
         }
     }
+    // Rockstar: direct CDN downloads are experimental and opt-in; the default
+    // path hands install/uninstall to Launcher.exe and launch to its redirector.
+    if store == "rockstar" {
+        return match action.as_str() {
+            "launch" => rockstar::launch_game(&game).map(|_| false),
+            "install" => {
+                if rockstar_direct::enabled(&app) {
+                    rockstar_direct::start_install(app.clone(), game.id.clone(), None)?;
+                    return Ok(false);
+                }
+                match rockstar::launcher_action(&game.id, "install") {
+                    Ok(()) => Ok(false),
+                    Err(_) => launch::open_client("rockstar").map(|_| false),
+                }
+            }
+            "uninstall" => {
+                if rockstar_direct::installed_records()
+                    .iter()
+                    .any(|record| record.id == game.id)
+                {
+                    rockstar_direct::uninstall_game(&game.id)?;
+                    return Ok(true);
+                }
+                match rockstar::launcher_action(&game.id, "uninstall") {
+                    Ok(()) => Ok(false),
+                    Err(_) => launch::open_client("rockstar").map(|_| false),
+                }
+            }
+            _ => launch::open_client("rockstar").map(|_| false),
+        };
+    }
     // Riot: launch, install and uninstall are product flags on the client exe.
     if store == "riot" {
         return match riot::action_command(&game.id, &action) {
@@ -2865,12 +3020,12 @@ mod tests {
 
     #[test]
     fn close_after_play_covers_companion_and_managed_stores() {
-        for store in ["ea", "ubisoft", "battlenet", "riot", "epic", "gog", "amazon"] {
+        for store in ["ea", "ubisoft", "battlenet", "riot", "rockstar", "epic", "gog", "amazon"] {
             assert!(is_close_after_play_store(store), "{store} should be accepted");
         }
         // `xbox` is a companion store even though it has no close row.
         assert!(is_close_after_play_store("xbox"));
-        for store in ["", "steam", "rockstar"] {
+        for store in ["", "steam"] {
             assert!(!is_close_after_play_store(store), "{store} should be rejected");
         }
     }

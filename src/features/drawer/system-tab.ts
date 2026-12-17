@@ -343,6 +343,7 @@ function sourceActions(s: EpicSummary): string {
     : "";
   const storeSource =
     s.appName.startsWith("riot::") ||
+    s.appName.startsWith("rockstar::") ||
     s.appName.startsWith("amazon::") ||
     s.appName.startsWith("custom::")
       ? ""

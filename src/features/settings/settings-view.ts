@@ -639,6 +639,14 @@ function renderUbiDirect(): string {
   );
 }
 
+function renderRockstarDirect(): string {
+  return row(
+    t("settings.rockstarDirectTitle"),
+    t("settings.rockstarDirectDesc"),
+    toggle("toggle-rockstar-direct", S.rockstarDirectEnabled),
+  );
+}
+
 /**
  * Detection lists can hold every game on the PC (a full EGL install reports
  * hundreds), so their rows stay behind one disclosure instead of stretching the
@@ -814,7 +822,8 @@ function renderIntegrations(): string {
     row(t("settings.eaExitAfterPlay"), t("settings.clientExitAfterPlayDesc"), exitToggle("ea")) +
     row(t("settings.ubiExitAfterPlay"), t("settings.clientExitAfterPlayDesc"), exitToggle("ubisoft")) +
     row(t("settings.bnetExitAfterPlay"), t("settings.clientExitAfterPlayDesc"), exitToggle("battlenet")) +
-    row(t("settings.riotExitAfterPlay"), t("settings.clientExitAfterPlayDesc"), exitToggle("riot")),
+    row(t("settings.riotExitAfterPlay"), t("settings.clientExitAfterPlayDesc"), exitToggle("riot")) +
+    row(t("settings.rockstarExitAfterPlay"), t("settings.clientExitAfterPlayDesc"), exitToggle("rockstar")),
     t("settings.afterPlayingTitle"),
   );
 
@@ -840,6 +849,7 @@ function renderIntegrations(): string {
     group(galaxyGroup, t("settings.gogGalaxyTitle")) +
     group(nileGroup, t("settings.nileTitle")) +
     group(renderUbiDirect(), t("external.ubisoftTitle")) +
+    group(renderRockstarDirect(), t("external.rockstarTitle")) +
     renderSteamGroup() +
     eaDirectGroup +
     afterPlaying +
@@ -1327,6 +1337,7 @@ const CASE_STORE_NAMES: Partial<Record<GameSource, string>> = {
   ubisoft: "Ubisoft Connect",
   battlenet: "Battle.net",
   riot: "Riot Games",
+  rockstar: "Rockstar Games",
   amazon: "Amazon Games",
   itch: "itch.io",
 };
@@ -1457,7 +1468,7 @@ function renderCasesSection(): string {
     t("settings.caseEffectsGroup"),
   );
 
-  const storeRows = (["steam", "epic", "gog", "xbox", "ea", "ubisoft", "battlenet", "riot", "amazon"] as GameSource[]).map((store) => {
+  const storeRows = (["steam", "epic", "gog", "xbox", "ea", "ubisoft", "battlenet", "riot", "rockstar", "amazon"] as GameSource[]).map((store) => {
     const defaultColor = DEFAULT_STORE_COLORS[store];
     const currentColor = S.caseStoreColors?.[store] || defaultColor;
     const isCustom = Boolean(S.caseStoreColors?.[store]);

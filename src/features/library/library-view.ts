@@ -410,6 +410,7 @@ const CASE_BRAND_LABELS: Record<GameSource, string> = {
   xbox: "XBOX",
   battlenet: "BATTLE.NET",
   riot: "RIOT GAMES",
+  rockstar: "ROCKSTAR GAMES",
   amazon: "AMAZON",
   itch: "ITCH.IO",
   custom: "CUSTOM",
@@ -1969,6 +1970,7 @@ export function renderEpic(): string {
       xbox: companionCount("xbox"),
       battlenet: companionCount("battlenet"),
       riot: companionCount("riot"),
+      rockstar: companionCount("rockstar"),
     },
   );
 

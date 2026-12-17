@@ -71,6 +71,7 @@ const STORE_GROUP_ORDER: readonly GameSource[] = [
   "ubisoft",
   "battlenet",
   "riot",
+  "rockstar",
   "custom",
 ];
 
@@ -96,6 +97,8 @@ function storeGroupLabel(source: GameSource): string {
       return "Battle.net";
     case "riot":
       return "Riot Games";
+    case "rockstar":
+      return "Rockstar Games";
     case "custom":
       return t("customGames.storeLabel");
   }

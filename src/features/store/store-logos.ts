@@ -33,6 +33,7 @@ export const STORE_LOGOS: Record<StoreId, string> = {
   ea,
   xbox,
   luna,
+  rockstar,
 };
 
 /** Marks for services that are not storefronts (the Accounts page uses them). */

@@ -133,6 +133,7 @@ export function inferStoreLabel(appName: string): string {
   if (appName.startsWith("xbox::")) return "Xbox";
   if (appName.startsWith("battlenet::")) return "Battle.net";
   if (appName.startsWith("riot::")) return "Riot";
+  if (appName.startsWith("rockstar::")) return "Rockstar Games";
   if (appName.startsWith("custom::")) return t("customGames.storeLabel");
   return "Epic Games";
 }
@@ -417,7 +418,7 @@ export async function launchRecentGame(appName: string): Promise<void> {
       await invoke("itch_launch", { gameId });
     } else if (store === "custom") {
       await invoke("custom_games_launch", { id });
-    } else if (store === "ea" || store === "ubisoft" || store === "xbox" || store === "battlenet" || store === "riot") {
+    } else if (store === "ea" || store === "ubisoft" || store === "xbox" || store === "battlenet" || store === "riot" || store === "rockstar") {
       await invoke("companion_launch", { store, id });
     } else if (store === "gog") {
       await invoke("gog_launch_game", { gameId: appName });

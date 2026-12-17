@@ -5154,5 +5154,21 @@
   "steamDirect.cleanupPartialConfirm": "Bu duraklatılmış indirmeyi listeden kaldırıp kısmi dosyalarını silmek istiyor musunuz?",
   "steamDirect.passwordRequired": "Bu Steam dalı parola gerektiriyor; genel dalı seçin veya Steam istemcisini kullanın.",
   "steamDirect.windowsOnly": "Steam doğrudan indirmeleri şu anda yalnızca Windows'ta kullanılabilir.",
-  "changelog.release108.added2": "Steam doğrudan indirme isteğe bağlı ve deneyseldir; artık tek Accounts Steam girişini kullanır ve eski kayıtlı oturumlar bir kez yeniden giriş ister."
+  "changelog.release108.added2": "Steam doğrudan indirme isteğe bağlı ve deneyseldir; artık tek Accounts Steam girişini kullanır ve eski kayıtlı oturumlar bir kez yeniden giriş ister.",
+  "accounts.rockstarLogin": "Rockstar Games giriş sayfasını açar. Giriş yaptıktan sonra Rockstar Games Launcher'da sahip olduğun oyunlar içe aktarılır.",
+  "accounts.rockstarSessionExpired": "Rockstar oturumu sona erdi. Kütüphaneyi yenilemek için tekrar giriş yap.",
+  "accounts.rockstarLoginFailed": "Rockstar girişi tamamlanamadı. Tekrar dene.",
+  "settings.rockstarDirectTitle": "Rockstar oyunlarını CDN'den kur (deneysel)",
+  "settings.rockstarDirectDesc": "Deneysel ve varsayılan olarak kapalı: başlatıcı Rockstar CDN'sinden parça indirir ve kesilen aktarımları kaldığı yerden sürdürür. Normalde oyunları Rockstar Games Launcher kurar ve günceller; bunu yalnızca doğrudan yolu test etmek istiyorsan aç.",
+  "settings.rockstarDirectDisabled": "Deneysel Rockstar CDN indirmeleri Ayarlar'da kapalı.",
+  "external.rockstarTitle": "Rockstar Games",
+  "settings.rockstarExitAfterPlay": "Oyun bittikten sonra Rockstar Games Launcher'ı kapat",
+  "rockstar.installDone": "{a1} indirmesi tamamlandı.",
+  "rockstar.installFailed": "{a1} indirmesi başarısız: {a2}",
+  "rockstar.installCancelled": "Rockstar indirmesi iptal edildi.",
+  "rockstar.notOwned": "Bu oyun bağlı Rockstar Games hesabında bulunmuyor.",
+  "rockstar.otherStore": "Bu Rockstar oyunu başka bir mağazadan alınmış ve oradan kuruluyor.",
+  "rockstar.preloadLocked": "Bu Rockstar oyunu henüz ön yükleme aşamasında ve indirilemez.",
+  "rockstar.downloadBusy": "Bu oyun için zaten bir Rockstar indirmesi çalışıyor.",
+  "rockstar.notManaged": "Bu klasör deneysel Rockstar kurucusu tarafından yönetilmiyor."
 }

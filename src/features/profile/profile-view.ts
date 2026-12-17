@@ -313,9 +313,9 @@ function totalSteamGames(): number {
 }
 
 /** Every storefront the profile shows. */
-export type StoreKind = "epic" | "gog" | "steam" | "amazon" | "itch" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "custom";
+export type StoreKind = "epic" | "gog" | "steam" | "amazon" | "itch" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "rockstar" | "custom";
 
-export const ALL_PROFILE_STORES: StoreKind[] = ["epic", "gog", "steam", "amazon", "itch", "xbox", "battlenet", "ubisoft", "ea", "riot", "custom"];
+export const ALL_PROFILE_STORES: StoreKind[] = ["epic", "gog", "steam", "amazon", "itch", "xbox", "battlenet", "ubisoft", "ea", "riot", "rockstar", "custom"];
 
 /** One selectable account in the profile header. */
 export interface ProfileAccount {
@@ -329,6 +329,7 @@ export interface ProfileAccount {
 export function storeName(kind: StoreKind): string {
   if (kind === "amazon") return "Amazon Games";
   if (kind === "riot") return "Riot Games";
+  if (kind === "rockstar") return "Rockstar Games";
   if (kind === "custom") return t("customGames.storeLabel");
   return STORE_LABELS[kind as keyof typeof STORE_LABELS] || "Riot Games";
 }
@@ -344,6 +345,7 @@ const STORE_CODES: Record<StoreKind, string> = {
   ubisoft: "UBI",
   ea: "EA",
   riot: "RIOT",
+  rockstar: "RSG",
   custom: "CUST",
 };
 

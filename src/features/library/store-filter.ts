@@ -17,7 +17,7 @@ import { esc } from "../../core/utils";
 import type { EpicSummary } from "../../epic";
 import { t } from "../../i18n";
 
-const STORE_ORDER: readonly GameSource[] = ["epic", "gog", "amazon", "itch", "steam", "xbox", "battlenet", "ubisoft", "ea", "riot", "custom"];
+const STORE_ORDER: readonly GameSource[] = ["epic", "gog", "amazon", "itch", "steam", "xbox", "battlenet", "ubisoft", "ea", "riot", "rockstar", "custom"];
 
 /** Stable signature fragment for the visible-library cache. */
 export function enabledStoreKey(): string {
@@ -74,6 +74,7 @@ function storeName(id: GameSource, short: boolean): string {
     case "xbox": return "Xbox";
     case "battlenet": return "Battle.net";
     case "riot": return "Riot Games";
+    case "rockstar": return "Rockstar Games";
     case "custom": return t("customGames.storeLabel");
   }
 }
@@ -94,6 +95,7 @@ export function storeShortName(id: GameSource): string {
     case "xbox": return "Xbox";
     case "battlenet": return "Battle.net";
     case "riot": return "Riot";
+    case "rockstar": return "Rockstar";
     case "custom": return t("customGames.storeLabel");
   }
 }
