@@ -543,6 +543,9 @@ const LAUNCHER_OPEN: Record<string, { act: string; withId: boolean }> = {
   riot: { act: "companion-open", withId: true },
 };
 
+/** Stores Efxlve installs, updates and launches on its own; their clients are optional. */
+const MANAGED_LAUNCHERS = new Set(["epic", "gog", "amazon", "itch"]);
+
 /** One info box per category: what the launcher manages, what the clients do. */
 function launcherInfoBox(): string {
   return `${infoBox("launchers.infoManaged")}${infoBox("launchers.infoDelegated")}`;
@@ -574,15 +577,17 @@ function renderLaunchers(): string {
     const downloadBtn = l.installed
       ? ""
       : `<button type="button" class="btn ghost small" data-act="open-external-url" data-url="${esc(l.downloadUrl)}">${t("launchers.download")}</button>`;
-    // Epic, GOG and Amazon Games are fully managed by the launcher; their
-    // clients are only needed to import what those clients installed.
+    // Epic, GOG, Amazon Games and itch.io are fully managed by the launcher;
+    // their clients are only needed to import what those clients installed.
     const note = l.id === "epic"
       ? t("launchers.epicNote", { section: t("settings.secIntegrations") })
       : l.id === "gog"
         ? t("launchers.gogNote", { section: t("settings.secIntegrations") })
         : l.id === "amazon"
           ? t("launchers.amazonNote")
-          : "";
+          : l.id === "itch"
+            ? t("launchers.itchNote")
+            : "";
     const rowHtml = `
       <div class="row settings-row">
         <span class="acc-store-mark">${storeLogo(l.id, 24) || icon("layers", 24)}</span>
@@ -593,9 +598,8 @@ function renderLaunchers(): string {
         </div>
         <div class="settings-row-control">${chip}${openBtn}${downloadBtn}</div>
       </div>`;
-    // Epic, GOG and Amazon Games are managed here; Steam and the companion
-    // clients own the play.
-    if (l.id === "epic" || l.id === "gog" || l.id === "amazon") managed.push(rowHtml);
+    // Managed stores are handled here; Steam and the companion clients own the play.
+    if (MANAGED_LAUNCHERS.has(l.id)) managed.push(rowHtml);
     else delegated.push(rowHtml);
     // The optional handoff gets its own labelled row: a bare switch in the
     // store row did not say what it would do.

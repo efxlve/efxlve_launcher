@@ -2,9 +2,9 @@
 //!
 //! The launcher hands play back to these clients (Steam, Ubisoft Connect, ...),
 //! so this page reports which ones are installed and where they live. The
-//! managed stores (Epic, GOG, Amazon Games) are listed too: their clients are
-//! optional, and the row says so. Missing clients link to their official
-//! download page; nothing installs from here.
+//! managed stores (Epic, GOG, Amazon Games, itch.io) are listed too: their
+//! clients are optional, and the row says so. Missing clients link to their
+//! official download page; nothing installs from here.
 
 use std::path::{Path, PathBuf};
 
@@ -28,10 +28,11 @@ const AMAZON_GAMES_DOWNLOAD: &str =
     "https://www.amazon.com/gp/help/customer/display.html?nodeId=TQ1wROUN7BTxoTBbAk";
 
 /// Store clients in the same order as the storefront header.
-const LAUNCHERS: [(&str, &str, &str); 10] = [
+const LAUNCHERS: [(&str, &str, &str); 11] = [
     ("epic", "Epic Games Launcher", "https://store.epicgames.com/download"),
     ("gog", "GOG Galaxy", "https://www.gog.com/galaxy"),
     ("amazon", "Amazon Games", AMAZON_GAMES_DOWNLOAD),
+    ("itch", "itch.io", "https://itch.io/app"),
     ("steam", "Steam", "https://store.steampowered.com/about/"),
     ("xbox", "Xbox", "https://www.xbox.com/apps/xbox-app-for-pc"),
     ("battlenet", "Battle.net", "https://www.blizzard.com/download"),
@@ -193,6 +194,32 @@ fn is_amazon_client_path(path: &Path) -> bool {
     })
 }
 
+/// Core executables of the itch desktop app inside its install folder.
+///
+/// Modern itch-setup keeps a stable launcher copy at `%LOCALAPPDATA%\itch`
+/// and starts the versioned app from there; older layouts put `itch.exe` in
+/// the same folder. Linux uses the per-user `~/.itch` directory.
+fn itch_app_at(dir: &Path) -> Option<PathBuf> {
+    ["itch-setup.exe", "itch.exe", "itch-setup"]
+        .into_iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.is_file())
+}
+
+fn itch_app() -> Option<PathBuf> {
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        if let Some(path) = itch_app_at(&PathBuf::from(local).join("itch")) {
+            return Some(path);
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        if let Some(path) = itch_app_at(&PathBuf::from(home).join(".itch")) {
+            return Some(path);
+        }
+    }
+    None
+}
+
 /// Installation state and path of one client.
 fn state(id: &str) -> (bool, String) {
     // The Xbox app ships as a Store package and has no single path.
@@ -205,6 +232,7 @@ fn state(id: &str) -> (bool, String) {
         "epic" => crate::legendary::import_installed::epic_launcher_executable(),
         "gog" => gog_galaxy().or_else(gog_storage),
         "amazon" => amazon_games().or_else(amazon_uri_handler),
+        "itch" => itch_app(),
         "steam" => crate::steam::steam_install_path(),
         _ => crate::companion::client_path(id),
     };
@@ -442,6 +470,23 @@ pub fn launcher_client_open(store: String) -> Result<(), String> {
         "xbox" | "battlenet" | "ubisoft" | "ea" | "rockstar" | "riot" => {
             crate::companion::companion_open_client(store.clone())
         }
+        "itch" => {
+            let Some(path) = itch_app() else {
+                return Err("@t:accounts.clientMissing".into());
+            };
+            // itch-setup without flags reruns setup; --prefer-launch starts the
+            // current version directly, the same way its shortcuts do.
+            let setup = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("itch-setup"));
+            let args: &[&str] = if setup {
+                &["--prefer-launch", "--appname", "itch"]
+            } else {
+                &[]
+            };
+            spawn_client(&path, args)
+        }
         _ => {
             let Some(path) = managed_client_executable(&store) else {
                 return Err("@t:accounts.clientMissing".into());
@@ -548,6 +593,28 @@ mod tests {
             launcher_client_open("custom-example".into()).unwrap_err(),
             "@t:accounts.clientMissing"
         );
+    }
+
+    #[test]
+    fn itch_is_listed_with_the_managed_stores() {
+        let ids: Vec<&str> = LAUNCHERS.iter().map(|(id, _, _)| *id).collect();
+        let itch = ids.iter().position(|id| *id == "itch").expect("itch row");
+        let steam = ids.iter().position(|id| *id == "steam").expect("steam row");
+        assert!(itch < steam);
+        let (_, name, download) = LAUNCHERS[itch];
+        assert_eq!(name, "itch.io");
+        assert_eq!(download, "https://itch.io/app");
+    }
+
+    #[test]
+    fn itch_app_finds_the_setup_launcher() {
+        let dir = std::env::temp_dir().join(format!("efxlve-itch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(itch_app_at(&dir), None);
+        std::fs::write(dir.join("itch-setup.exe"), b"").unwrap();
+        assert_eq!(itch_app_at(&dir), Some(dir.join("itch-setup.exe")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
