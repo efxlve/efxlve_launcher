@@ -11,7 +11,7 @@ import { S } from "../../../core/state";
 import { toast } from "../../../core/toast";
 import { askChoice, askConfirm } from "../../../core/confirm-dialog";
 import { summaryOf } from "../../../core/selectors";
-import { patchLibraryCardDom } from "../../../core/game-view";
+import { patchLibraryCardDom, refreshGameActionUi } from "../../../core/game-view";
 import { localizeMessage, t as i18nT } from "../../../i18n";
 import { esc } from "../../../core/utils";
 import { icon } from "../../../core/icons";
@@ -649,6 +649,20 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
             S.steamDirectPauseRequested.delete(id);
             persistSteamDirectPaused();
             clearSteamDirectUpdate(id);
+            // Reflect the removed copy at once; the library reload below is
+            // authoritative but the open game page must not keep showing Play.
+            const item = S.steamSummariesMap.get(appName);
+            const mapped = S.allGamesMap.get(appName);
+            for (const entry of [item, mapped]) {
+              if (!entry) continue;
+              entry.installed = false;
+              entry.installPath = null;
+              entry.updateAvailable = false;
+              entry.downloading = false;
+              entry.bytesDownloaded = 0;
+              entry.bytesToDownload = 0;
+            }
+            refreshGameActionUi(appName);
             toast(i18nT("dl.uninstalled", { a1: title }), "ok");
             closeManagePopup();
             return loadSteamLibrary(true);

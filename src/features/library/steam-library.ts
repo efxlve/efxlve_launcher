@@ -262,6 +262,13 @@ export async function refreshSteamStatus(): Promise<void> {
   }
 }
 
+/** Keeps an open Steam game page in step with a fresh library snapshot. */
+function refreshOpenSteamModal(): void {
+  if (S.currentModalAppName?.startsWith("steam::")) {
+    openEpicModal(S.currentModalAppName, false, false);
+  }
+}
+
 /**
  * Reads installed games, the owned library (when signed in) and playtime, then
  * repaints. Installed manifests paint first; the owned library (network) merges
@@ -311,6 +318,7 @@ async function loadSteamLibraryOnce(force = false): Promise<string | null> {
     S.steamOwnedCount = 0;
     S.steamSharedIds = new Set();
     S.steamLibrarySyncing = false;
+    refreshOpenSteamModal();
     return null;
   }
 
@@ -363,6 +371,7 @@ async function loadSteamLibraryOnce(force = false): Promise<string | null> {
     }
   } finally {
     S.steamLibrarySyncing = false;
+    refreshOpenSteamModal();
   }
   scheduleRender();
   void syncUncachedLibraryIgdb(1200);
