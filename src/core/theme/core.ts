@@ -1,5 +1,6 @@
 /** Themes that must paint before the lazy catalog loads. */
 import type { ThemeDef } from "./types";
+import { defineTheme } from "./recipe";
 import bladesScene from "../../assets/blades-scene.svg";
 import christmasScene from "../../assets/christmas-scene.svg";
 import glossScene from "../../assets/gloss-scene.svg";
@@ -231,6 +232,68 @@ const CORE_THEME_DEFS: readonly ThemeDef[] = [
   },
 ];
 
+/** Smoked-glass OLED theme kept beside OLED Black in the core picker row. */
+const OLED_HYPERGLASS: ThemeDef = {
+  ...defineTheme({
+    id: "oled-hyperglass",
+    name: "OLED HyperGlass",
+    bg: "#000000",
+    surface: "#0b0d12",
+    accent: "#ffffff",
+    accentHover: "#e4e4e7",
+    accent2: "#d4d4d8",
+    light: false,
+    radius: "default",
+    glow: "none",
+    cardGlass: true,
+    borderStyle: "subtle",
+    windowBackdrop: "wallpaper",
+    tags: [
+      "minimal",
+      "oled",
+      "glass",
+      "liquid",
+      "hyperglass",
+      "frosted",
+      "acrylic",
+      "blur",
+      "translucent",
+      "modern",
+      "monochrome",
+      "white",
+      "dark",
+      "cam",
+      "buzlu",
+    ],
+    tokens: {
+      // Fallback silk-smoke wave over pure #000000 when no desktop wallpaper is available.
+      "--shell-bg":
+        "radial-gradient(ellipse 58% 42% at 62% 28%, rgba(210, 216, 228, 0.14) 0%, transparent 66%), radial-gradient(ellipse 46% 36% at 24% 82%, rgba(190, 198, 214, 0.12) 0%, transparent 64%), radial-gradient(ellipse 50% 34% at 86% 78%, rgba(160, 170, 188, 0.09) 0%, transparent 68%), #000000",
+      "--winbar-bg": "rgba(0, 0, 0, 0.56)",
+      "--sidebar-bg": "rgba(0, 0, 0, 0.46)",
+      "--surface-1": "rgba(18, 20, 26, 0.48)",
+      "--surface-2": "rgba(255, 255, 255, 0.075)",
+      "--surface-3": "rgba(255, 255, 255, 0.13)",
+      "--line": "rgba(255, 255, 255, 0.085)",
+      "--line-strong": "rgba(255, 255, 255, 0.19)",
+      "--accent-tint": "rgba(255, 255, 255, 0.12)",
+      "--accent-gradient": "linear-gradient(180deg, #ffffff 0%, #e8e8ec 100%)",
+      "--on-accent": "#000000",
+      "--text": "#f8fafc",
+      "--text-2": "#9ca3af",
+      "--text-3": "#6b7280",
+      "--r-sm": "10px",
+      "--r-md": "14px",
+      "--r-lg": "18px",
+      "--shadow-pop": "0 24px 60px rgba(0, 0, 0, 0.72)",
+      "--scrollbar-thumb": "rgba(255, 255, 255, 0.24)",
+      "--scrollbar-thumb-hover": "rgba(255, 255, 255, 0.48)",
+    },
+  }),
+  // Smoked-glass preview swatch; `--bg` stays pure `#000000` for OLED fidelity.
+  bg: "linear-gradient(135deg, #000000 0%, #1f242c 38%, #07090c 66%, #343b46 100%)",
+};
+
 export const CORE_THEMES: readonly ThemeDef[] = CORE_THEME_DEFS.map((theme) => {
   const base = TOKENS["black"] ?? {};
   const tokens = { ...base, ...theme.tokens, ...(TOKENS[theme.id] ?? {}) };
@@ -239,7 +302,7 @@ export const CORE_THEMES: readonly ThemeDef[] = CORE_THEME_DEFS.map((theme) => {
     tags: theme.tags ?? TAGS[theme.id] ?? [],
     tokens: Object.keys(tokens).length > 0 ? tokens : undefined,
   };
-});
+}).flatMap((theme) => (theme.id === DEFAULT_THEME ? [theme, OLED_HYPERGLASS] : [theme]));
 
 /** A stored id that no longer exists falls back to the default theme. */
 export const LEGACY_SURFACE_IDS: Record<string, string> = {
