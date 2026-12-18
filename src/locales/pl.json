@@ -3334,7 +3334,7 @@
   "settings.storeHiddenBadge": "Ukryty",
   "settings.storeOrderNote": "Użyj strzałek, aby zmienić kolejność kart sklepów. Pierwszy widoczny sklep otwiera się domyślnie.",
   "settings.storeThirdPartyTitle": "Sklepy innych firm",
-  "settings.storeThirdPartyNote": "Dodaj dowolny sklep internetowy. Jednocześnie może być aktywnych najwyżej {max} kart (teraz {active}/{max}). Nowy sklep pojawia się od razu, jeśli jest miejsce; w przeciwnym razie zaczyna jako ukryty i można go pokazać po ukryciu karty. Możesz zachować do {customMax} niestandardowych sklepów.",
+  "settings.storeThirdPartyNote": "Dodaj dowolny sklep internetowy. Wszystkie widoczne sklepy pojawiają się na pasku sklepów, który przewija się poziomo, gdy karty się nie mieszczą. Możesz zachować do {customMax} niestandardowych sklepów.",
   "settings.storeIconTitle": "Ikona sklepu",
   "settings.storeIconHint": "Wybierz ikonę dla {name}. Domyślnie używana jest litera; przezroczysty obraz najlepiej pasuje do pozostałych kart.",
   "settings.storeIconLetter": "Litera",

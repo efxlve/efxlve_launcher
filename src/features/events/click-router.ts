@@ -190,7 +190,7 @@ import { prefetchProfileAchievements } from "../drawer/game-prefetch";
 import { applyPresenceSettings } from "../presence/presence";
 import { checkForAppUpdate, downloadAppUpdate, installAppUpdate, setAppAutoUpdate } from "../updates/update-manager";
 import { closeStorageMenus } from "../storage/storage-view";
-import { BATTLENET_ACCOUNT_URL, MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, addCustomStore, loadPlayerProfile, moveStoreOrder, openStore, openStoreClient, openStoreUrl, playerProfileStale, purgeStoreViews, removeCustomStore, resetStoreOrder, scrollStoreTabs, setStoreHidden, setStorePrewarm, setView, storePrewarmEnabled, storeEpicAssistantEnabled, setStoreEpicAssistant, storeSteamCurrencyEnabled, setStoreSteamCurrency, storeUrlFor, visibleHeaderStores } from "../store/store-view";
+import { BATTLENET_ACCOUNT_URL, MAX_CUSTOM_STORES, addCustomStore, loadPlayerProfile, moveStoreOrder, openStore, openStoreClient, openStoreUrl, playerProfileStale, purgeStoreViews, removeCustomStore, resetStoreOrder, scrollStoreTabs, setStoreHidden, setStorePrewarm, setView, storePrewarmEnabled, storeEpicAssistantEnabled, setStoreEpicAssistant, storeSteamCurrencyEnabled, setStoreSteamCurrency, storeUrlFor, visibleHeaderStores } from "../store/store-view";
 import { applyStoreIcon, closeStoreIconPicker, openStoreIconPicker, pickStoreIconFile, useStoreSiteIcon } from "../store/store-icon";
 import {
   clearNotifications,
@@ -2020,10 +2020,7 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-store-visible") {
     const id = t.dataset.store;
     if (id) {
-      const result = setStoreHidden(id, !S.hiddenStores.has(id));
-      if (result === "limit") {
-        toast(i18nT("settings.storeTabLimit", { max: MAX_VISIBLE_STORE_TABS }), "err");
-      }
+      setStoreHidden(id, !S.hiddenStores.has(id));
       scheduleRender();
     }
   } else if (act === "add-custom-store") {
@@ -2037,7 +2034,7 @@ document.addEventListener("click", (e) => {
     } else if (added.status === "limit") {
       toast(i18nT("settings.storeCustomLimit", { max: MAX_CUSTOM_STORES }), "err");
     } else {
-      toast(i18nT(added.status === "added-hidden" ? "settings.storeAddedHidden" : "settings.storeAdded"), "ok");
+      toast(i18nT("settings.storeAdded"), "ok");
       render();
     }
   } else if (act === "remove-custom-store") {

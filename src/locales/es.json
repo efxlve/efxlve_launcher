@@ -3334,7 +3334,7 @@
   "settings.storeHiddenBadge": "Oculto",
   "settings.storeOrderNote": "Usa los botones de flecha para reordenar las pestañas de las tiendas. La primera tienda visible se abre por defecto.",
   "settings.storeThirdPartyTitle": "Tiendas de terceros",
-  "settings.storeThirdPartyNote": "Añade cualquier tienda web. Como máximo {max} pestañas pueden estar activas a la vez (ahora {active}/{max}). Una tienda nueva aparece al instante si hay hueco; si no, empieza oculta y puedes mostrarla al ocultar otra pestaña. Puedes guardar hasta {customMax} tiendas personalizadas.",
+  "settings.storeThirdPartyNote": "Añade cualquier tienda web. Todas las tiendas visibles aparecen en la barra de tiendas, que se desplaza horizontalmente cuando las pestañas no caben. Puedes guardar hasta {customMax} tiendas personalizadas.",
   "settings.storeIconTitle": "Icono de la tienda",
   "settings.storeIconHint": "Elige un icono para {name}. La letra es lo predeterminado; una imagen transparente encaja mejor con las demás pestañas.",
   "settings.storeIconLetter": "Letra",

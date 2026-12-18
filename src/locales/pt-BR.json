@@ -3334,7 +3334,7 @@
   "settings.storeHiddenBadge": "Oculto",
   "settings.storeOrderNote": "Use as setas para reordenar as abas das lojas. A primeira loja visível é aberta por padrão.",
   "settings.storeThirdPartyTitle": "Lojas de terceiros",
-  "settings.storeThirdPartyNote": "Adicione qualquer loja web. No máximo {max} abas podem ficar ativas ao mesmo tempo (agora {active}/{max}). Uma loja nova aparece na hora se houver espaço; caso contrário, começa oculta e pode ser exibida ao ocultar outra aba. Você pode manter até {customMax} lojas personalizadas.",
+  "settings.storeThirdPartyNote": "Adicione qualquer loja web. Todas as lojas visíveis aparecem na barra de lojas, que rola horizontalmente quando as abas não cabem. Você pode manter até {customMax} lojas personalizadas.",
   "settings.storeIconTitle": "Ícone da loja",
   "settings.storeIconHint": "Escolha um ícone para {name}. A letra é o padrão; uma imagem transparente combina melhor com as outras abas.",
   "settings.storeIconLetter": "Letra",

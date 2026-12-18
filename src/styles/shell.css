@@ -1031,11 +1031,17 @@ html.sb-narrow .sb-toggle-label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 0 auto 0 16px;
+  margin: 0 0 0 16px;
+  /* Fill the room between the title and the right-side header actions, then
+     let the inner strip scroll when there are more stores than fit. */
+  flex: 1 1 0;
   min-width: 0;
-  max-width: 100%;
 }
 .store-tabs-bar[hidden] { display: none !important; }
+#page-header > .page-search,
+#page-header > .page-header-actions,
+#page-header > .page-icon-btn,
+#page-header > .page-filter-btn { flex-shrink: 0; }
 .store-tabs-arrow {
   display: none;
   align-items: center;
@@ -1068,10 +1074,12 @@ html.sb-narrow .sb-toggle-label {
   border-radius: var(--r-sm);
   contain: layout;
   user-select: none;
-  /* Seven storefronts: never squash the segmented control, scroll it instead. */
+  /* Keep every store tab usable: never squash the control, scroll it instead. */
   flex: 0 1 auto;
   min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   scrollbar-width: none;
 }
 .store-tabs::-webkit-scrollbar { display: none; }
@@ -1191,6 +1199,30 @@ html.sb-narrow .sb-toggle-label {
   transform: translateX(0);
   pointer-events: auto;
   text-overflow: ellipsis;
+}
+/* Compact windows give the store strip more room: the title steps aside, the
+   tabs get tighter, and the open store's label stops eating half the bar. */
+html.win-compact #page-header:has(#store-tabs-bar:not([hidden])) .page-header-title {
+  display: none;
+}
+html.win-compact .store-tabs {
+  height: 36px;
+  padding: 2px;
+}
+html.win-compact .store-tabs .tab {
+  height: 30px;
+  padding: 0 8px;
+}
+html.win-compact .store-tabs .tab.active {
+  padding: 0 10px 0 8px;
+}
+html.win-compact .store-tabs.logos-only .tab.active .store-tab-label {
+  max-width: 96px;
+  margin-left: 5px;
+}
+html.win-compact .store-tabs-arrow {
+  width: 22px;
+  height: 22px;
 }
 /* --- Profile page switcher: the same segmented control as the store tabs --- */
 .profile-tabs {

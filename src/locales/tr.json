@@ -3334,7 +3334,7 @@
   "settings.storeHiddenBadge": "Gizli",
   "settings.storeOrderNote": "Ok butonlarını kullanarak mağaza sekmelerini dilediğiniz sıraya taşıyabilirsiniz. En üstteki görünür mağaza varsayılan olarak açılır.",
   "settings.storeThirdPartyTitle": "Üçüncü taraf mağazalar",
-  "settings.storeThirdPartyNote": "İstediğiniz web mağazasını ekleyin. Aynı anda en fazla {max} sekme aktif olabilir (şu anda {active}/{max}). Boş yer varsa yeni mağaza hemen görünür; yoksa gizli başlar ve bir sekmeyi gizleyince gösterebilirsiniz. Toplamda en fazla {customMax} özel mağaza tutabilirsiniz.",
+  "settings.storeThirdPartyNote": "İstediğiniz web mağazasını ekleyin. Görünür olan tüm mağazalar Mağazalar çubuğunda yer alır; sekmeler sığmadığında çubuk yatay olarak kaydırılır. Toplamda en fazla {customMax} özel mağaza tutabilirsiniz.",
   "settings.storeIconTitle": "Mağaza simgesi",
   "settings.storeIconHint": "{name} için bir simge seçin. Varsayılan harftir; diğer sekmelerle uyum için saydam bir görsel en iyisidir.",
   "settings.storeIconLetter": "Harf",

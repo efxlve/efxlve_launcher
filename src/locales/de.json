@@ -3334,7 +3334,7 @@
   "settings.storeHiddenBadge": "Ausgeblendet",
   "settings.storeOrderNote": "Verwenden Sie die Pfeile, um Storefront-Tabs neu anzuordnen. Der oberste sichtbare Store öffnet standardmäßig.",
   "settings.storeThirdPartyTitle": "Drittanbieter-Stores",
-  "settings.storeThirdPartyNote": "Fügen Sie beliebige Web-Stores hinzu. Höchstens {max} Tabs können gleichzeitig aktiv sein (aktuell {active}/{max}). Bei freiem Platz erscheint ein neuer Store sofort; sonst startet er ausgeblendet und lässt sich zeigen, sobald Sie einen Tab ausblenden. Sie können bis zu {customMax} eigene Stores behalten.",
+  "settings.storeThirdPartyNote": "Fügen Sie beliebige Web-Stores hinzu. Alle sichtbaren Stores erscheinen in der Store-Leiste, die horizontal scrollt, wenn die Tabs nicht hineinpassen. Sie können bis zu {customMax} eigene Stores behalten.",
   "settings.storeIconTitle": "Store-Symbol",
   "settings.storeIconHint": "Wählen Sie ein Symbol für {name}. Der Buchstabe ist die Vorgabe; ein transparentes Bild passt am besten zu den anderen Tabs.",
   "settings.storeIconLetter": "Buchstabe",

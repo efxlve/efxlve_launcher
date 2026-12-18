@@ -117,7 +117,7 @@ import { storeLogo } from "../store/store-logos";
 import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../../core/app-idle";
 import { loadGameAutomation } from "../../core/game-automation";
 import { suggestStoreSiteIcon } from "../store/store-icon";
-import { MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate, visibleStoreCount } from "../store/store-view";
+import { MAX_CUSTOM_STORES, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate } from "../store/store-view";
 import {
   battlenetDirectDefaultInstallDir,
   battlenetDirectInstallDir,
@@ -1308,7 +1308,6 @@ function renderStores(): string {
     row(t("settings.storePurgeTitle"), t("settings.storePurgeDesc"), purgeBtn);
 
   const order = storeOrder();
-  const activeTabs = visibleStoreCount();
   const userStores = customStores();
   const addDisabled = userStores.length >= MAX_CUSTOM_STORES;
   // A store added before the icon picker existed (or one whose favicon was not
@@ -1363,7 +1362,7 @@ function renderStores(): string {
   }).join("") +
   row(
     t("settings.storeThirdPartyTitle"),
-    t("settings.storeThirdPartyNote", { active: activeTabs, max: MAX_VISIBLE_STORE_TABS, customMax: MAX_CUSTOM_STORES }) +
+    t("settings.storeThirdPartyNote", { customMax: MAX_CUSTOM_STORES }) +
       (addDisabled ? `<div class="custom-store-limit">${t("settings.storeCustomLimit", { max: MAX_CUSTOM_STORES })}</div>` : ""),
     `<div class="custom-store-form">
       <input id="custom-store-name" class="input settings-path-input" maxlength="48" placeholder="${esc(t("settings.storeAddName"))}" aria-label="${esc(t("settings.storeAddName"))}" autocomplete="off" spellcheck="false" />

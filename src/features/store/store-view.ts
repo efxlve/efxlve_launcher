@@ -309,9 +309,7 @@ function normalizeStoreIcon(raw: unknown): string {
   return "";
 }
 
-/** Store tabs the Stores bar can show at once. More tabs scroll away and stop fitting. */
-export const MAX_VISIBLE_STORE_TABS = 12;
-/** Keeps the settings list and the stored record bounded while hidden stores pile up. */
+/** Keeps the custom-store list bounded; the bar itself scrolls when tabs overflow. */
 export const MAX_CUSTOM_STORES = 24;
 
 /** Brand names are not translated: they read the same in every locale. */
@@ -450,10 +448,6 @@ export function visibleHeaderStores(): string[] {
   return storeOrder().filter((id) => !S.hiddenStores.has(id));
 }
 
-export function visibleStoreCount(): number {
-  return visibleHeaderStores().length;
-}
-
 export function isHeaderStore(id: string): boolean {
   return (DEFAULT_HEADER_STORES as string[]).includes(id) || customStores().some((store) => store.id === id);
 }
@@ -513,16 +507,16 @@ function newCustomStoreId(name: string, list: CustomStore[]): string {
   return id;
 }
 
-export type AddCustomStoreStatus = "added" | "added-hidden" | "invalid" | "duplicate" | "limit";
+export type AddCustomStoreStatus = "added" | "invalid" | "duplicate" | "limit";
 export interface AddCustomStoreResult {
   status: AddCustomStoreStatus;
-  /** Id of the store that was created; present only for the two `added` paths. */
+  /** Id of the store that was created; present for `added`. */
   id?: string;
 }
 
 /**
- * Adds a third-party storefront. A new tab joins the bar only while there is a
- * free slot; otherwise it lands hidden and the user frees a slot first.
+ * Adds a third-party storefront. It joins the Stores bar visible right away;
+ * the bar scrolls horizontally when there is no room left.
  */
 export function addCustomStore(name: string, url: string): AddCustomStoreResult {
   const cleanName = name.trim().replace(/\s+/g, " ").slice(0, 48);
@@ -544,15 +538,11 @@ export function addCustomStore(name: string, url: string): AddCustomStoreResult 
   if (list.some((store) => knownHost(store.url) === parsed.host.toLowerCase())) return { status: "duplicate" };
 
   const id = newCustomStoreId(cleanName, list);
-  // Check the bar before the new store joins the order, or its own free slot
-  // would make every add look full.
-  const hidden = visibleStoreCount() >= MAX_VISIBLE_STORE_TABS;
   saveCustomStores([...list, { id, name: cleanName, url: normalized, icon: "" }]);
-  if (hidden) S.hiddenStores.add(id);
-  else S.hiddenStores.delete(id);
+  S.hiddenStores.delete(id);
   saveHiddenStores();
   applyStoreTabs();
-  return { status: hidden ? "added-hidden" : "added", id };
+  return { status: "added", id };
 }
 
 /** Drops a user-added storefront and every trace of it outside localStorage. */
@@ -1111,34 +1101,44 @@ export function setView(next: View): void {
 
 /**
  * Puts a storefront's mark and name inside its tab. Built-in tabs are static in
- * `index.html`; a user-added tab is created by `syncCustomStoreTabs`.
+ * `index.html`; missing built-ins and user-added tabs are created by
+ * `syncStoreTabs` so every known storefront always has a button.
  */
 function renderStoreTab(btn: HTMLButtonElement, id: string): void {
   if (btn.dataset.rendered === "1") return;
-  btn.innerHTML = `${storeMark(id, 16, "store-tab-logo")}<span class="store-tab-label">${esc(storeLabel(id))}</span>`;
+  const label = storeLabel(id);
+  btn.innerHTML = `${storeMark(id, 16, "store-tab-logo")}<span class="store-tab-label">${esc(label)}</span>`;
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
   btn.dataset.rendered = "1";
 }
 
-/** Creates the tab buttons for user-added stores and drops deleted ones. */
-function syncCustomStoreTabs(switcher: HTMLElement): void {
-  const wanted = new Set(customStores().map((store) => store.id));
+/** Creates missing built-in tabs and the user-added storefront tabs; drops deleted custom ones. */
+function syncStoreTabs(switcher: HTMLElement): void {
+  const custom = customStores();
+  const wantedCustom = new Set(custom.map((store) => store.id));
   switcher.querySelectorAll<HTMLElement>('[data-store][data-custom="1"]').forEach((btn) => {
-    if (!wanted.has(btn.dataset.store ?? "")) btn.remove();
+    if (!wantedCustom.has(btn.dataset.store ?? "")) btn.remove();
   });
   const present = new Set<string>();
   switcher.querySelectorAll<HTMLElement>("[data-store]").forEach((btn) => {
     if (btn.dataset.store) present.add(btn.dataset.store);
   });
-  for (const store of customStores()) {
-    if (present.has(store.id)) continue;
+  const createTab = (id: string, isCustom: boolean): void => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tab";
     btn.dataset.act = "open-store";
-    btn.dataset.store = store.id;
-    btn.dataset.custom = "1";
+    btn.dataset.store = id;
+    if (isCustom) btn.dataset.custom = "1";
     btn.setAttribute("aria-current", "false");
     switcher.append(btn);
+  };
+  for (const id of DEFAULT_HEADER_STORES) {
+    if (!present.has(id)) createTab(id, false);
+  }
+  for (const store of custom) {
+    if (!present.has(store.id)) createTab(store.id, true);
   }
 }
 
@@ -1150,7 +1150,7 @@ function syncCustomStoreTabs(switcher: HTMLElement): void {
 export function applyStoreTabs(): void {
   const switcher = document.getElementById("store-switcher");
   if (!switcher) return;
-  syncCustomStoreTabs(switcher);
+  syncStoreTabs(switcher);
   // The saved order is applied by moving the buttons. Hiding alone left the
   // Stores bar in its built-in order.
   const byStore = new Map<string, HTMLButtonElement>();
@@ -1179,9 +1179,9 @@ export function applyStoreTabs(): void {
   updateStoreTabsArrows();
 }
 
-export type StoreVisibilityResult = "ok" | "limit" | "last";
+export type StoreVisibilityResult = "ok" | "last";
 
-/** Persists a store's visibility. The cap and the last visible store hold. */
+/** Persists a store's visibility. Hiding the last visible store is refused. */
 export function setStoreHidden(id: string, hidden: boolean): StoreVisibilityResult {
   if (!isHeaderStore(id)) return "last";
   if (hidden) {
@@ -1189,7 +1189,6 @@ export function setStoreHidden(id: string, hidden: boolean): StoreVisibilityResu
     if (remaining.length === 0) return "last";
     S.hiddenStores.add(id);
   } else {
-    if (visibleStoreCount() >= MAX_VISIBLE_STORE_TABS) return "limit";
     S.hiddenStores.delete(id);
   }
   saveHiddenStores();
@@ -1215,9 +1214,33 @@ export function syncStoreTabsPill(): void {
   }
 }
 
+/**
+ * One-time migration for the removed 12-tab cap: custom stores added while the
+ * bar was "full" were persisted hidden. Unhide them once so they appear now.
+ */
+function migrateHiddenCustomStores(): void {
+  const key = "efxlve-store-tab-cap-migrated";
+  try {
+    if (localStorage.getItem(key) === "1") return;
+    const customIds = new Set(customStores().map((store) => store.id));
+    let changed = false;
+    for (const id of [...S.hiddenStores]) {
+      if (customIds.has(id)) {
+        S.hiddenStores.delete(id);
+        changed = true;
+      }
+    }
+    if (changed) saveHiddenStores();
+    localStorage.setItem(key, "1");
+  } catch {
+    // Storage is best-effort; the bar still renders with whatever loaded.
+  }
+}
+
 // The strip is built from static markup plus the user's own tabs: apply the
 // stored choices once at boot and keep the active tab and scroll arrows in step
 // with every later switch or new tab.
+migrateHiddenCustomStores();
 applyStoreTabs();
 syncStoreTabsPill();
 if (typeof MutationObserver !== "undefined") {
@@ -1261,9 +1284,23 @@ function initStoreTabsBar(): void {
   const scroller = document.getElementById("store-switcher");
   if (!scroller) return;
   scroller.addEventListener("scroll", updateStoreTabsArrows, { passive: true });
+  // A vertical wheel over an overflowing strip scrolls it sideways; the page
+  // behind it stays put while the pointer is over the tabs.
+  scroller.addEventListener("wheel", (event) => {
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.deltaY === 0) return;
+    scroller.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }, { passive: false });
   // ResizeObserver on this strip feeds itself: showing the arrows changes the
   // scroller's size, which fires the observer again and never returns to paint.
+  // Watch the header instead: sidebar resizes and window resizes change its
+  // width without the arrows affecting it.
   window.addEventListener("resize", updateStoreTabsArrows);
+  if (typeof ResizeObserver !== "undefined") {
+    const header = document.getElementById("page-header");
+    if (header) new ResizeObserver(() => updateStoreTabsArrows()).observe(header);
+  }
   updateStoreTabsArrows();
 }
 initStoreTabsBar();

@@ -3334,7 +3334,7 @@
   "settings.storeHiddenBadge": "Hidden",
   "settings.storeOrderNote": "Use the arrow buttons to reorder storefront tabs. The top visible store opens by default.",
   "settings.storeThirdPartyTitle": "Third-party stores",
-  "settings.storeThirdPartyNote": "Add any web store you want. Up to {max} tabs can be active at once (currently {active}/{max}). A new store appears immediately while there is room; otherwise it starts hidden and can be shown after you hide a tab. You can keep up to {customMax} custom stores.",
+  "settings.storeThirdPartyNote": "Add any web store you want. Every visible store appears in the Stores bar, which scrolls horizontally when the tabs do not fit. You can keep up to {customMax} custom stores.",
   "settings.storeIconTitle": "Store icon",
   "settings.storeIconHint": "Choose a mark for {name}. The letter is the default; a transparent image fits the other tabs best.",
   "settings.storeIconLetter": "Letter",
