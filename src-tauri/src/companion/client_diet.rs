@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn every_closeable_store_names_its_images() {
-        for store in ["ea", "ubisoft", "battlenet", "riot", "epic", "gog", "amazon"] {
+        for store in ["ea", "ubisoft", "battlenet", "riot", "rockstar", "epic", "gog", "amazon"] {
             assert!(!client_images(store).is_empty(), "{store} has no image");
         }
         assert!(client_images("ubisoft").contains(&"upc.exe"));

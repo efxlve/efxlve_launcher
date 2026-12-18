@@ -5181,5 +5181,6 @@
   "settings.xboxDirectDisabled": "Deneysel Xbox paket indirmeleri Ayarlar'da kapalı.",
   "accounts.xboxNotOwned": "Bu Xbox oyunu bağlı hesaba ait değil.",
   "accounts.xboxNoProduct": "Xbox bu oyunun Store ürününü çözemedi.",
-  "xbox.downloadBusy": "Bu oyun için Xbox paket indirmesi zaten çalışıyor."
+  "xbox.downloadBusy": "Bu oyun için Xbox paket indirmesi zaten çalışıyor.",
+  "accounts.note.rockstar": "Kütüphane, Rockstar Games hesabındaki sahip olunan oyunlardan gelir; deneysel CDN yolu açılmadıkça oyunları Rockstar Games Launcher kurar, günceller ve başlatır."
 }

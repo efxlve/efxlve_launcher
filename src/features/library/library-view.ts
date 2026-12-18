@@ -75,6 +75,7 @@ function parseQuery(q: string): {
     else if (tk === "is:ubisoft") out.source = "ubisoft";
     else if (tk === "is:battlenet" || tk === "is:bnet") out.source = "battlenet";
     else if (tk === "is:riot") out.source = "riot";
+    else if (tk === "is:rockstar") out.source = "rockstar";
     else if (tk === "is:custom") out.source = "custom";
     else out.terms.push(tk);
   }
@@ -638,6 +639,7 @@ export function resetCardChunk(): void {
 function sourceLabel(source: string): string {
   if (source === "amazon") return "Amazon Games";
   if (source === "riot") return "Riot Games";
+  if (source === "rockstar") return "Rockstar Games";
   if (source === "custom") return t("customGames.storeLabel");
   return (STORE_LABELS as Record<string, string>)[source] ?? source;
 }
@@ -653,6 +655,7 @@ const SHORT_SOURCE_LABELS: Record<string, string> = {
   xbox: "Xbox",
   amazon: "Amazon",
   riot: "Riot",
+  rockstar: "Rockstar",
 };
 
 function shortSourceLabel(source: string): string {

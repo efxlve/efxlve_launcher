@@ -1078,7 +1078,6 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     // exit watcher never quits or minimizes a client the player already had open.
     client_diet::note_launch(&store);
     if store == "rockstar" {
-        client_diet::note_launch(&store);
         let res = rockstar::launch_game(&game);
         if res.is_ok() {
             track_companion_session(&app, &game, install_path, false, true);

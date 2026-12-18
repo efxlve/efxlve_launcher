@@ -293,6 +293,7 @@ function gameStoreLabel(store: string): string {
     case "ubisoft": return "Ubisoft";
     case "ea": return "EA";
     case "riot": return "Riot Games";
+    case "rockstar": return "Rockstar Games";
     case "xbox": return "Xbox";
     case "custom": return t("settings.customKey");
     default: return store.charAt(0).toUpperCase() + store.slice(1);

@@ -25,6 +25,7 @@ export function storeLabel(key: string): string {
   if (key.startsWith("xbox::")) return "Xbox";
   if (key.startsWith("battlenet::")) return "Battle.net";
   if (key.startsWith("riot::")) return "Riot Games";
+  if (key.startsWith("rockstar::")) return "Rockstar Games";
   if (key.startsWith("custom::")) return t("backups.storeCustom");
   return "Epic";
 }
@@ -39,6 +40,7 @@ function storeLogoId(key: string): string {
   if (key.startsWith("xbox::")) return "xbox";
   if (key.startsWith("battlenet::")) return "battlenet";
   if (key.startsWith("riot::")) return "riot";
+  if (key.startsWith("rockstar::")) return "rockstar";
   if (key.startsWith("custom::")) return "custom";
   return "epic";
 }

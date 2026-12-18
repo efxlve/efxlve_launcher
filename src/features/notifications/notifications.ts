@@ -245,6 +245,7 @@ export function storeKeyFromAppName(appName?: string): string | null {
   if (appName.startsWith("custom::")) return "custom";
   if (appName.startsWith("battlenet::")) return "battlenet";
   if (appName.startsWith("riot::")) return "riot";
+  if (appName.startsWith("rockstar::")) return "rockstar";
   return "epic";
 }
 

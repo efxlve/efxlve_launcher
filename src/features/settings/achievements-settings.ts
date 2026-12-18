@@ -323,6 +323,7 @@ export function renderAchievementsSettingsView(): string {
     { id: "ea", label: "EA App", logoId: "ea" },
     { id: "xbox", label: "Xbox / Game Pass", logoId: "xbox" },
     { id: "amazon", label: "Amazon Games", logoId: "amazon" },
+    { id: "rockstar", label: "Rockstar Games", logoId: "rockstar" },
     { id: "custom", label: t("settings.storeCustom"), ico: "gamepad-2" },
   ];
 
@@ -353,6 +354,7 @@ export function renderAchievementsSettingsView(): string {
     { id: "ea", label: "EA App", logoId: "ea" },
     { id: "xbox", label: "Xbox / Game Pass", logoId: "xbox" },
     { id: "amazon", label: "Amazon Games", logoId: "amazon" },
+    { id: "rockstar", label: "Rockstar Games", logoId: "rockstar" },
     { id: "custom", label: t("settings.storeCustom"), ico: "gamepad-2" },
   ];
 

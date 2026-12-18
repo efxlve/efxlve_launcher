@@ -636,6 +636,7 @@ export function sourceOfKey(key: string): import("./types").GameSource {
   if (key.startsWith("xbox::")) return "xbox";
   if (key.startsWith("battlenet::")) return "battlenet";
   if (key.startsWith("riot::")) return "riot";
+  if (key.startsWith("rockstar::")) return "rockstar";
   if (key.startsWith("amazon::")) return "amazon";
   if (key.startsWith("itch::")) return "itch";
   return "epic";
@@ -648,7 +649,7 @@ export function isCompanionSource(source: string): boolean {
   return source !== "epic" && source !== "gog" && source !== "steam" && source !== "amazon" && source !== "itch" && source !== "custom";
 }
 
-/** True for games owned and launched by another client (EA, Ubisoft, Xbox, Battle.net, Riot). */
+/** True for games owned and launched by another client (EA, Ubisoft, Xbox, Battle.net, Riot, Rockstar). */
 export function isCompanionKey(appName: string): boolean {
   return isCompanionSource(sourceOfKey(appName));
 }
@@ -873,6 +874,7 @@ export function gameStoresLabel(appNameOrTitle: string): string {
   if (appNameOrTitle.startsWith("xbox::")) return "Xbox";
   if (appNameOrTitle.startsWith("battlenet::")) return "Battle.net";
   if (appNameOrTitle.startsWith("riot::")) return "Riot Games";
+  if (appNameOrTitle.startsWith("rockstar::")) return "Rockstar Games";
   return "Epic";
 }
 

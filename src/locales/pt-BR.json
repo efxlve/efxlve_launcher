@@ -5181,5 +5181,6 @@
   "settings.xboxDirectDisabled": "Experimental Xbox package downloads are turned off in Settings.",
   "accounts.xboxNotOwned": "This Xbox title is not owned by the linked account.",
   "accounts.xboxNoProduct": "Xbox could not resolve this title's Store product.",
-  "xbox.downloadBusy": "An Xbox package download for this game is already running."
+  "xbox.downloadBusy": "An Xbox package download for this game is already running.",
+  "accounts.note.rockstar": "The library comes from the Rockstar Games account's owned titles; the Rockstar Games Launcher installs, updates and launches games unless the experimental CDN path is turned on."
 }

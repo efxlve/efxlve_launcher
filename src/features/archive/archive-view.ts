@@ -33,6 +33,7 @@ function storeName(key: string): string {
   if (key.startsWith("xbox::")) return "Xbox";
   if (key.startsWith("battlenet::")) return "Battle.net";
   if (key.startsWith("riot::")) return "Riot Games";
+  if (key.startsWith("rockstar::")) return "Rockstar Games";
   return "Epic";
 }
 

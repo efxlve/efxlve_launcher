@@ -40,6 +40,7 @@ function storeLabel(key: string): string {
   if (key.startsWith("amazon::")) return "Amazon Games";
   if (key.startsWith("ubisoft::")) return "Ubisoft";
   if (key.startsWith("ea::")) return "EA";
+  if (key.startsWith("rockstar::")) return "Rockstar Games";
   if (key.startsWith("custom::")) return "Custom";
   return "Epic";
 }

@@ -967,7 +967,7 @@ export function libraryCount(scope: "all" | StoreKind): number {
     }
     return n;
   }
-  return totalEpicGames() + totalSteamGames() + libraryCount("gog") + libraryCount("amazon") + libraryCount("itch") + libraryCount("xbox") + libraryCount("battlenet") + libraryCount("ubisoft") + libraryCount("ea") + libraryCount("riot") + libraryCount("custom");
+  return totalEpicGames() + totalSteamGames() + libraryCount("gog") + libraryCount("amazon") + libraryCount("itch") + libraryCount("xbox") + libraryCount("battlenet") + libraryCount("ubisoft") + libraryCount("ea") + libraryCount("riot") + libraryCount("rockstar") + libraryCount("custom");
 }
 
 /**
@@ -1083,6 +1083,7 @@ function heroChipStoreName(kind: StoreKind): string {
   if (kind === "ubisoft") return "Ubisoft";
   if (kind === "ea") return "EA";
   if (kind === "riot") return "Riot";
+  if (kind === "rockstar") return "Rockstar";
   // Custom games are not a storefront: without its own label they fell through
   // to the Riot fallback and the chip claimed to be Riot Games.
   if (kind === "custom") return t("customGames.storeLabel");

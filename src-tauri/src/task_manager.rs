@@ -307,6 +307,8 @@ fn game_store(key: &str) -> &'static str {
         "ea"
     } else if key.starts_with("riot::") {
         "riot"
+    } else if key.starts_with("rockstar::") {
+        "rockstar"
     } else if key.starts_with("xbox::") {
         "xbox"
     } else if key.contains("::") {
@@ -880,6 +882,7 @@ mod tests {
         assert_eq!(game_store("custom::my-game"), "custom");
         assert_eq!(game_store("steam::440"), "steam");
         assert_eq!(game_store("battlenet::wow"), "battlenet");
+        assert_eq!(game_store("rockstar::gta5"), "rockstar");
         assert_eq!(game_store("unknown::x"), "other");
     }
 

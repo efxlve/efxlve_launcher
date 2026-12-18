@@ -161,6 +161,19 @@ const CAPS: Record<string, Cap[]> = {
     { key: "store", state: "no" },
     { key: "screenshots", state: "hotkey" },
   ],
+  rockstar: [
+    { key: "library", state: "yes" },
+    { key: "install", state: "yes" },
+    { key: "uninstall", state: "yes" },
+    { key: "launch", state: "yes" },
+    { key: "achievements", state: "yes" },
+    { key: "playtime", state: "local" },
+    // Social Club cloud saves belong to the Rockstar Games Launcher; the
+    // launcher only relays launches, so the client keeps the sync.
+    { key: "cloud", state: "via" },
+    { key: "store", state: "yes" },
+    { key: "screenshots", state: "hotkey" },
+  ],
 };
 
 /** One row of the support matrix: feature, how it is provided, and the state. */
@@ -176,10 +189,16 @@ function capsForStore(store: string): Cap[] {
   const base = CAPS[store] || [];
   if (
     (store === "ubisoft" && !S.ubiDirectEnabled) ||
-    (store === "ea" && !S.eaDirectEnabled)
+    (store === "ea" && !S.eaDirectEnabled) ||
+    (store === "rockstar" && !S.rockstarDirectEnabled)
   ) {
     return base.map((cap) =>
       cap.key === "install" || cap.key === "uninstall" ? { ...cap, state: "via" } : cap,
+    );
+  }
+  if (store === "battlenet" && S.battlenetDirectEnabled) {
+    return base.map((cap) =>
+      cap.key === "install" || cap.key === "uninstall" ? { ...cap, state: "yes" } : cap,
     );
   }
   return base;

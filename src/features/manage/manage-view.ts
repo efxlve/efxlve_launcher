@@ -558,7 +558,7 @@ function playtimeBreakdownHtml(appName: string, title: string): string {
 /** Renders the Manage tab for an installed game. */
 /** Manage panel for a game owned by EA, Ubisoft, Xbox, Battle.net or Riot. */
 function companionManageBody(s: EpicSummary, source: GameSource): string {
-  const brand = source === "ea" ? "EA App" : source === "ubisoft" ? "Ubisoft Connect" : source === "xbox" ? "Xbox" : source === "riot" ? "Riot Client" : "Battle.net";
+  const brand = source === "ea" ? "EA App" : source === "ubisoft" ? "Ubisoft Connect" : source === "xbox" ? "Xbox" : source === "riot" ? "Riot Client" : source === "rockstar" ? "Rockstar Games" : "Battle.net";
   const pt = S.playtimeMap.get(s.appName);
   const playtime = playtimeTotalLabel(s.appName, s.title);
   const verify =

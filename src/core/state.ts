@@ -697,7 +697,7 @@ export const S = {
       : "progress"
   ) as "progress" | "recent" | "xp" | "playtime" | "alpha",
   /** Hero chips: which store's achievements and totals the page is showing. */
-  profileStore: ("all") as "all" | "epic" | "gog" | "steam" | "amazon" | "itch" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "custom",
+  profileStore: ("all") as "all" | "epic" | "gog" | "steam" | "amazon" | "itch" | "xbox" | "battlenet" | "ubisoft" | "ea" | "riot" | "rockstar" | "custom",
   /** Play activity chart & top games window on the profile page. */
   profileActivityRange: (localStorage.getItem(PROFILE_ACTIVITY_RANGE_KEY) === "30d" ? "30d" : "7d") as "7d" | "30d",
   profileSearchQuery: "",
