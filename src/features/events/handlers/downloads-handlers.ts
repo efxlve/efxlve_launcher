@@ -78,7 +78,17 @@ import {
 } from "../../../epic";
 import { cancelAmazonDownload, installAmazonGame, uninstallAmazonGame } from "../../auth/amazon-auth-actions";
 import { uninstallItchGame } from "../../auth/itch-auth-actions";
-import { companionBrand, companionGameAction, eaSetInstallDir, ubiSetInstallDir, xboxUninstall, type CompanionStore } from "../../../companion";
+import {
+  battlenetDirectSetInstallDir,
+  companionBrand,
+  companionGameAction,
+  eaSetInstallDir,
+  rockstarDirectSetInstallDir,
+  ubiSetInstallDir,
+  xboxDirectSetInstallDir,
+  xboxUninstall,
+  type CompanionStore,
+} from "../../../companion";
 import { loadCompanionLibrary } from "../../library/companion-library";
 import { steamGameAction } from "../../../steam";
 
@@ -553,6 +563,99 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
         try {
           await ubiSetInstallDir(chosen);
           S.ubiInstallDir = chosen;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        } catch (e) {
+          toast(String(e), "err");
+        }
+      })();
+      return true;
+
+    case "xbox-save-install-dir": {
+      const input = document.getElementById("xbox-install-dir") as HTMLInputElement | null;
+      const value = input?.value?.trim() ?? "";
+      xboxDirectSetInstallDir(value || null)
+        .then(() => {
+          S.xboxInstallDir = value;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        })
+        .catch((e: unknown) => toast(String(e), "err"));
+      return true;
+    }
+
+    case "dl-pick-xbox-install-dir":
+      void (async () => {
+        const input = document.getElementById("xbox-install-dir") as HTMLInputElement | null;
+        const current = input?.value?.trim() || S.xboxInstallDir || S.xboxDefaultDir || null;
+        const chosen = await epicSelectFolderDialog(current, i18nT("move.pickerTitle")).catch(() => null);
+        if (!chosen) return;
+        if (input) input.value = chosen;
+        try {
+          await xboxDirectSetInstallDir(chosen);
+          S.xboxInstallDir = chosen;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        } catch (e) {
+          toast(String(e), "err");
+        }
+      })();
+      return true;
+
+    case "battlenet-save-install-dir": {
+      const input = document.getElementById("battlenet-install-dir") as HTMLInputElement | null;
+      const value = input?.value?.trim() ?? "";
+      battlenetDirectSetInstallDir(value || null)
+        .then(() => {
+          S.battlenetInstallDir = value;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        })
+        .catch((e: unknown) => toast(String(e), "err"));
+      return true;
+    }
+
+    case "dl-pick-battlenet-install-dir":
+      void (async () => {
+        const input = document.getElementById("battlenet-install-dir") as HTMLInputElement | null;
+        const current = input?.value?.trim() || S.battlenetInstallDir || S.battlenetDefaultDir || null;
+        const chosen = await epicSelectFolderDialog(current, i18nT("move.pickerTitle")).catch(() => null);
+        if (!chosen) return;
+        if (input) input.value = chosen;
+        try {
+          await battlenetDirectSetInstallDir(chosen);
+          S.battlenetInstallDir = chosen;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        } catch (e) {
+          toast(String(e), "err");
+        }
+      })();
+      return true;
+
+    case "rockstar-save-install-dir": {
+      const input = document.getElementById("rockstar-install-dir") as HTMLInputElement | null;
+      const value = input?.value?.trim() ?? "";
+      rockstarDirectSetInstallDir(value || null)
+        .then(() => {
+          S.rockstarInstallDir = value;
+          toast(i18nT("dl.installDirSaved"), "ok");
+          render();
+        })
+        .catch((e: unknown) => toast(String(e), "err"));
+      return true;
+    }
+
+    case "dl-pick-rockstar-install-dir":
+      void (async () => {
+        const input = document.getElementById("rockstar-install-dir") as HTMLInputElement | null;
+        const current = input?.value?.trim() || S.rockstarInstallDir || S.rockstarDefaultDir || null;
+        const chosen = await epicSelectFolderDialog(current, i18nT("move.pickerTitle")).catch(() => null);
+        if (!chosen) return;
+        if (input) input.value = chosen;
+        try {
+          await rockstarDirectSetInstallDir(chosen);
+          S.rockstarInstallDir = chosen;
           toast(i18nT("dl.installDirSaved"), "ok");
           render();
         } catch (e) {

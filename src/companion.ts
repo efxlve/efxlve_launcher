@@ -433,6 +433,17 @@ export const rockstarDirectStatus = () => invoke<RockstarDirectStatus>("rockstar
 export const rockstarDirectSetEnabled = (enabled: boolean) =>
   invoke<void>("rockstar_direct_set_enabled", { enabled });
 
+/** Saved Rockstar base folder, or null when the default is used. */
+export const rockstarDirectInstallDir = () =>
+  invoke<string | null>("rockstar_direct_install_dir");
+
+/** `<home>/Games/Rockstar`, the default Rockstar base folder. */
+export const rockstarDirectDefaultInstallDir = () =>
+  invoke<string>("rockstar_direct_default_install_dir");
+
+export const rockstarDirectSetInstallDir = (path?: string | null) =>
+  invoke<void>("rockstar_direct_set_install_dir", { path: path || null });
+
 /** Starts the experimental CDN download; progress arrives as `rockstar-direct-*` events. */
 export const rockstarDirectInstall = (id: string, path?: string | null) =>
   invoke<void>("rockstar_direct_install", { id, path: path || null });

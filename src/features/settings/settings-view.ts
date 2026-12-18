@@ -118,7 +118,21 @@ import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../../core/ap
 import { loadGameAutomation } from "../../core/game-automation";
 import { suggestStoreSiteIcon } from "../store/store-icon";
 import { MAX_CUSTOM_STORES, MAX_VISIBLE_STORE_TABS, customStores, moveStoreOrder, resetStoreOrder, storeIdleTimeout, storeLabel, storeMark, storeOrder, storePrewarmEnabled, storeWarmLimit, storeEpicAssistantEnabled, storeSteamCurrencyEnabled, getSteamTryRate, visibleStoreCount } from "../store/store-view";
-import { companionGetClientSettings, eaDefaultInstallDir, eaDirectStatus, eaInstallDir, ubiDefaultInstallDir, ubiDirectStatus, ubiInstallDir } from "../../companion";
+import {
+  battlenetDirectDefaultInstallDir,
+  battlenetDirectInstallDir,
+  companionGetClientSettings,
+  eaDefaultInstallDir,
+  eaDirectStatus,
+  eaInstallDir,
+  rockstarDirectDefaultInstallDir,
+  rockstarDirectInstallDir,
+  ubiDefaultInstallDir,
+  ubiDirectStatus,
+  ubiInstallDir,
+  xboxDirectDefaultInstallDir,
+  xboxDirectInstallDir,
+} from "../../companion";
 import { steamDirectStatus } from "../../steam";
 import { controllerKind, refreshConnectedControllers } from "../gamepad/gamepad";
 import {
@@ -324,6 +338,36 @@ function renderDownloads(): string {
      <button type="button" class="btn primary small" data-act="ubi-save-install-dir">${t("common.save")}</button>`,
   );
 
+  const xboxSavedDir = S.xboxInstallDir.trim();
+  const xboxShownDir = xboxSavedDir || S.xboxDefaultDir || "—";
+  const xboxDir = row(
+    t("settings.xboxDownloadDirTitle"),
+    `${t("settings.xboxDownloadDirHint")} <code>${esc(xboxShownDir)}</code>`,
+    `<input id="xbox-install-dir" class="input settings-path-input" value="${esc(xboxSavedDir)}" placeholder="${esc(S.xboxDefaultDir || t("downloads.defaultPlaceholder"))}" autocomplete="off" spellcheck="false" />
+     <button type="button" class="btn ghost small" data-act="dl-pick-xbox-install-dir">${t("common.browse")}</button>
+     <button type="button" class="btn primary small" data-act="xbox-save-install-dir">${t("common.save")}</button>`,
+  );
+
+  const bnetSavedDir = S.battlenetInstallDir.trim();
+  const bnetShownDir = bnetSavedDir || S.battlenetDefaultDir || "—";
+  const bnetDir = row(
+    t("settings.battlenetInstallDirTitle"),
+    `${t("settings.battlenetInstallDirHint")} <code>${esc(bnetShownDir)}</code>`,
+    `<input id="battlenet-install-dir" class="input settings-path-input" value="${esc(bnetSavedDir)}" placeholder="${esc(S.battlenetDefaultDir || t("downloads.defaultPlaceholder"))}" autocomplete="off" spellcheck="false" />
+     <button type="button" class="btn ghost small" data-act="dl-pick-battlenet-install-dir">${t("common.browse")}</button>
+     <button type="button" class="btn primary small" data-act="battlenet-save-install-dir">${t("common.save")}</button>`,
+  );
+
+  const rockstarSavedDir = S.rockstarInstallDir.trim();
+  const rockstarShownDir = rockstarSavedDir || S.rockstarDefaultDir || "—";
+  const rockstarDir = row(
+    t("settings.rockstarInstallDirTitle"),
+    `${t("settings.rockstarInstallDirHint")} <code>${esc(rockstarShownDir)}</code>`,
+    `<input id="rockstar-install-dir" class="input settings-path-input" value="${esc(rockstarSavedDir)}" placeholder="${esc(S.rockstarDefaultDir || t("downloads.defaultPlaceholder"))}" autocomplete="off" spellcheck="false" />
+     <button type="button" class="btn ghost small" data-act="dl-pick-rockstar-install-dir">${t("common.browse")}</button>
+     <button type="button" class="btn primary small" data-act="rockstar-save-install-dir">${t("common.save")}</button>`,
+  );
+
   const profileDesc = S.networkProfile === "max" ? t("settings.netMaxDesc") : S.networkProfile === "low" ? t("settings.netLowDesc") : t("settings.netBalancedDesc");
   const profile = row(t("settings.netCardsTitle"), profileDesc, `
     <div class="seg" role="radiogroup">
@@ -373,7 +417,7 @@ function renderDownloads(): string {
 
   return (
     infoBox("downloads.scopeInfo") +
-    group(dir + gogDir + amazonDir + itchDir + eaDir + ubiDir + row(
+    group(dir + gogDir + amazonDir + itchDir + eaDir + ubiDir + xboxDir + bnetDir + rockstarDir + row(
       t("settings.importInstalled"),
       t("settings.importInstalledDesc"),
       `<button type="button" class="btn ghost small" data-act="import-installed-folder">${t("settings.importInstalledBtn")}</button>`,
@@ -2907,7 +2951,7 @@ export async function loadSettingsView(force = false): Promise<void> {
   if (isTauri && !settingsLoading && (force || !fresh)) {
     settingsLoading = true;
     try {
-      const [st, dir, sgdbKey, , ssDir, steamKey, gogDir, gogDefault, autostart, amazonDir, amazonDefault, itchDir, itchDefault, eaDir, eaDefault, ubiDir, ubiDefault, igdb, ssRoots, ssScanAll, ssSubfolders, cacheBytes, achOptions] = await Promise.all([
+      const [st, dir, sgdbKey, , ssDir, steamKey, gogDir, gogDefault, autostart, amazonDir, amazonDefault, itchDir, itchDefault, eaDir, eaDefault, ubiDir, ubiDefault, igdb, ssRoots, ssScanAll, ssSubfolders, cacheBytes, achOptions, rockstarDir, rockstarDefault, battlenetDir, battlenetDefault, xboxDir, xboxDefault] = await Promise.all([
         epicGetSettings(),
         epicDefaultInstallDir(),
         epicGetSteamGridKey().catch(() => null),
@@ -2931,6 +2975,12 @@ export async function loadSettingsView(force = false): Promise<void> {
         epicGetScreenshotScanSubfolders().catch(() => true),
         imageCacheSize().catch(() => null),
         achievementGetNotificationOptions().catch(() => null),
+        rockstarDirectInstallDir().catch(() => null),
+        rockstarDirectDefaultInstallDir().catch(() => ""),
+        battlenetDirectInstallDir().catch(() => null),
+        battlenetDirectDefaultInstallDir().catch(() => ""),
+        xboxDirectInstallDir().catch(() => null),
+        xboxDirectDefaultInstallDir().catch(() => ""),
       ]);
       S.epicSettingsCache = st ?? S.epicSettingsCache;
       S.epicDefaultDir = dir ?? "";
@@ -2949,6 +2999,12 @@ export async function loadSettingsView(force = false): Promise<void> {
       S.eaDefaultDir = eaDefault || "";
       S.ubiInstallDir = ubiDir || "";
       S.ubiDefaultDir = ubiDefault || "";
+      S.rockstarInstallDir = rockstarDir || "";
+      S.rockstarDefaultDir = rockstarDefault || "";
+      S.battlenetInstallDir = battlenetDir || "";
+      S.battlenetDefaultDir = battlenetDefault || "";
+      S.xboxInstallDir = xboxDir || "";
+      S.xboxDefaultDir = xboxDefault || "";
       S.screenshotScanRoots = Array.isArray(ssRoots) ? ssRoots : [];
       S.screenshotScanAll = ssScanAll !== false;
       S.screenshotScanSubfolders = ssSubfolders !== false;

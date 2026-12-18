@@ -18,6 +18,12 @@ beforeEach(() => {
   S.pictureCacheBytes = null;
   S.steamGridApiKey = null;
   S.igdbMode = "off";
+  S.rockstarInstallDir = "";
+  S.rockstarDefaultDir = "";
+  S.battlenetInstallDir = "";
+  S.battlenetDefaultDir = "";
+  S.xboxInstallDir = "";
+  S.xboxDefaultDir = "";
 });
 
 describe("settings snapshot", () => {
@@ -31,6 +37,12 @@ describe("settings snapshot", () => {
     S.pictureCacheBytes = 1234;
     S.steamGridApiKey = "key";
     S.igdbMode = "proxy";
+    S.rockstarInstallDir = "H:\\Rockstar";
+    S.rockstarDefaultDir = "H:\\Games\\Rockstar";
+    S.battlenetInstallDir = "H:\\Battle.net";
+    S.battlenetDefaultDir = "H:\\Games\\Battle.net";
+    S.xboxInstallDir = "H:\\Xbox";
+    S.xboxDefaultDir = "H:\\Games\\Xbox";
     saveSettingsSnapshot(1_700_000_000_000);
 
     S.epicDefaultDir = "";
@@ -42,6 +54,12 @@ describe("settings snapshot", () => {
     S.pictureCacheBytes = null;
     S.steamGridApiKey = null;
     S.igdbMode = "off";
+    S.rockstarInstallDir = "";
+    S.rockstarDefaultDir = "";
+    S.battlenetInstallDir = "";
+    S.battlenetDefaultDir = "";
+    S.xboxInstallDir = "";
+    S.xboxDefaultDir = "";
 
     const savedAt = loadSettingsSnapshot(1_700_000_001_000);
 
@@ -55,6 +73,12 @@ describe("settings snapshot", () => {
     expect(S.pictureCacheBytes).toBe(1234);
     expect(S.steamGridApiKey).toBe("key");
     expect(S.igdbMode).toBe("proxy");
+    expect(S.rockstarInstallDir).toBe("H:\\Rockstar");
+    expect(S.rockstarDefaultDir).toBe("H:\\Games\\Rockstar");
+    expect(S.battlenetInstallDir).toBe("H:\\Battle.net");
+    expect(S.battlenetDefaultDir).toBe("H:\\Games\\Battle.net");
+    expect(S.xboxInstallDir).toBe("H:\\Xbox");
+    expect(S.xboxDefaultDir).toBe("H:\\Games\\Xbox");
   });
 
   it("restores a cleared API key instead of keeping the old one", () => {

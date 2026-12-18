@@ -1180,6 +1180,15 @@ export const S = {
   /** Ubisoft base install folder from Settings > Downloads (empty = default). */
   ubiInstallDir: "",
   ubiDefaultDir: "",
+  /** Experimental Rockstar base install folder from Settings > Downloads (empty = default). */
+  rockstarInstallDir: "",
+  rockstarDefaultDir: "",
+  /** Experimental Battle.net base install folder from Settings > Downloads (empty = default). */
+  battlenetInstallDir: "",
+  battlenetDefaultDir: "",
+  /** Experimental Xbox package download folder from Settings > Downloads (empty = default). */
+  xboxInstallDir: "",
+  xboxDefaultDir: "",
   /** Product resolved by the Ubisoft install dialog for the final install call. */
   ubiInstallProductId: 0,
   ubiInstallName: "",

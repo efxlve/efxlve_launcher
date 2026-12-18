@@ -29,6 +29,12 @@ interface SettingsSnapshot {
   eaDefaultDir: string;
   ubiInstallDir: string;
   ubiDefaultDir: string;
+  rockstarInstallDir: string;
+  rockstarDefaultDir: string;
+  battlenetInstallDir: string;
+  battlenetDefaultDir: string;
+  xboxInstallDir: string;
+  xboxDefaultDir: string;
   screenshotScanRoots: string[];
   screenshotScanAll: boolean;
   screenshotScanSubfolders: boolean;
@@ -110,6 +116,18 @@ export function loadSettingsSnapshot(now = Date.now()): number {
     if (ubiInstallDir !== null) S.ubiInstallDir = ubiInstallDir;
     const ubiDefaultDir = text(parsed.ubiDefaultDir);
     if (ubiDefaultDir !== null) S.ubiDefaultDir = ubiDefaultDir;
+    const rockstarInstallDir = text(parsed.rockstarInstallDir);
+    if (rockstarInstallDir !== null) S.rockstarInstallDir = rockstarInstallDir;
+    const rockstarDefaultDir = text(parsed.rockstarDefaultDir);
+    if (rockstarDefaultDir !== null) S.rockstarDefaultDir = rockstarDefaultDir;
+    const battlenetInstallDir = text(parsed.battlenetInstallDir);
+    if (battlenetInstallDir !== null) S.battlenetInstallDir = battlenetInstallDir;
+    const battlenetDefaultDir = text(parsed.battlenetDefaultDir);
+    if (battlenetDefaultDir !== null) S.battlenetDefaultDir = battlenetDefaultDir;
+    const xboxInstallDir = text(parsed.xboxInstallDir);
+    if (xboxInstallDir !== null) S.xboxInstallDir = xboxInstallDir;
+    const xboxDefaultDir = text(parsed.xboxDefaultDir);
+    if (xboxDefaultDir !== null) S.xboxDefaultDir = xboxDefaultDir;
     if (Array.isArray(parsed.screenshotScanRoots)) {
       S.screenshotScanRoots = parsed.screenshotScanRoots.filter(
         (root): root is string => typeof root === "string",
@@ -162,6 +180,12 @@ export function saveSettingsSnapshot(now = Date.now()): void {
       eaDefaultDir: S.eaDefaultDir,
       ubiInstallDir: S.ubiInstallDir,
       ubiDefaultDir: S.ubiDefaultDir,
+      rockstarInstallDir: S.rockstarInstallDir,
+      rockstarDefaultDir: S.rockstarDefaultDir,
+      battlenetInstallDir: S.battlenetInstallDir,
+      battlenetDefaultDir: S.battlenetDefaultDir,
+      xboxInstallDir: S.xboxInstallDir,
+      xboxDefaultDir: S.xboxDefaultDir,
       screenshotScanRoots: S.screenshotScanRoots,
       screenshotScanAll: S.screenshotScanAll,
       screenshotScanSubfolders: S.screenshotScanSubfolders,
