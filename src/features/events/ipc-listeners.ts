@@ -1030,6 +1030,7 @@ export async function initApp(hooks: {
         // "Starting…" instead of "Downloading" until bytes actually move.
         const phase = progress >= 99.9 ? "finishing" : progress <= 0 ? "starting" : "downloading";
         const cur = S.downloads.get(id);
+        const wasDownloading = Boolean(cur && !cur.done);
         if (cur) cur.progress = progress;
         else S.downloads.set(id, { progress, done: false, title });
 
@@ -1061,6 +1062,14 @@ export async function initApp(hooks: {
           if (eta) S.activeDlMetrics.eta = eta;
           if (downloadedBytes) S.activeDlMetrics.downloadedBytes = downloadedBytes;
           if (totalBytes) S.activeDlMetrics.totalBytes = totalBytes;
+        }
+        // The first progress line is what turns an Install/Update button into
+        // Downloading; later lines only patch the percentage. GOG (and any
+        // store that relies on this event alone) never pre-sets S.downloads
+        // before the backend answers.
+        if (!wasDownloading) {
+          if (S.view === "library") patchLibraryCardDom(id);
+          if (S.currentModalAppName === id) repaintGameActions(id);
         }
         // The one-second speed sampler owns the chart ring. Progress lines
         // arrive up to four times a second; pushing here advanced the "60 s"
@@ -1099,6 +1108,9 @@ export async function initApp(hooks: {
       S.diskHistory.fill(0);
       stopSpeedChartTimer();
       updateBadge();
+      const repaintGamePage = () => {
+        if (S.currentModalAppName === id) repaintGameActions(id);
+      };
       void epicGetQueue().then((q) => {
         S.dlQueueStatus = q;
         if (S.view === "downloads") render();
@@ -1118,6 +1130,7 @@ export async function initApp(hooks: {
           S.gogUpdates.delete(id);
           rebuildAllGamesMap();
           if (S.view === "library") patchLibraryCardDom(id);
+          repaintGamePage();
         }
         // The installed record now has the real folder and version. Re-read the
         // local cache so Open Folder and the game page do not wait for a restart.
@@ -1154,6 +1167,7 @@ export async function initApp(hooks: {
         }
         void refreshEpicInstalled().then(() => {
           if (S.view === "library") patchLibraryCardDom(id);
+          if (S.currentModalAppName === id) repaintGameActions(id);
         });
       }
     });
@@ -1192,6 +1206,7 @@ export async function initApp(hooks: {
       S.diskHistory.fill(0);
       stopSpeedChartTimer();
       updateBadge();
+      if (S.currentModalAppName === event.payload.id) repaintGameActions(event.payload.id);
       const failTitle = libraryItemOf(event.payload.id)?.title ?? summaryOf(event.payload.id)?.title ?? event.payload.id;
       pushNotification({
         kind: "error",
@@ -1210,6 +1225,7 @@ export async function initApp(hooks: {
       if (!event.payload.id.includes("::") && summaryOf(event.payload.id)) {
         void refreshEpicInstalled().then(() => {
           if (S.view === "library") patchLibraryCardDom(event.payload.id);
+          if (S.currentModalAppName === event.payload.id) repaintGameActions(event.payload.id);
         });
       }
       // A failed attempt keeps its partial files and resume record, so the game
@@ -1230,6 +1246,7 @@ export async function initApp(hooks: {
       S.diskHistory.fill(0);
       stopSpeedChartTimer();
       updateBadge();
+      if (S.currentModalAppName === event.payload.id) repaintGameActions(event.payload.id);
       toast(t("dl.cancelled"), "");
       if (event.payload.id.startsWith("gog::")) void advanceGogQueue();
       void epicGetQueue().then((q) => {
