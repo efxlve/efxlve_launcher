@@ -222,6 +222,15 @@ pub fn release_observed_running_game(app_name: &str) {
     }
 }
 
+/// True when a session the launcher itself started is registered for this
+/// game; the launcher's exit watcher owns that session's playtime record.
+pub fn owned_running_session(app_name: &str) -> bool {
+    RUNNING_GAMES
+        .read()
+        .map(|games| games.iter().any(|game| game.app_name == app_name && game.owned))
+        .unwrap_or(false)
+}
+
 /// True while any registered game is running. Closing the window keeps the
 /// screenshot hotkey and the overlay alive for it.
 pub fn has_running_game() -> bool {
@@ -2886,6 +2895,17 @@ mod tests {
         // 1700000000 = 14.11.2023 22:13:20
         let date_str = chrono_fallback(1700000000);
         assert!(date_str.contains("2023"));
+    }
+
+    #[test]
+    fn owned_running_session_distinguishes_launcher_sessions_from_observed() {
+        clear_active_running_game("steam::owned-test");
+        observe_running_game("steam::owned-test", "Observed", None, Vec::new());
+        assert!(!owned_running_session("steam::owned-test"));
+        set_active_running_game("steam::owned-test", "Owned", None, Vec::new());
+        assert!(owned_running_session("steam::owned-test"));
+        clear_active_running_game("steam::owned-test");
+        assert!(!owned_running_session("steam::owned-test"));
     }
 
     #[test]

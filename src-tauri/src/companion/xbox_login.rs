@@ -250,6 +250,9 @@ pub(crate) async fn ensure_update_xsts() -> Result<Xsts, String> {
         xuid: if xsts.xuid.is_empty() { tokens.xuid } else { xsts.xuid.clone() },
         saved_at: 0,
     };
+    // Refresh token rotation invalidates the previous one; keep the shared
+    // session in step so a later library/achievement call does not reuse it.
+    *SESSION.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(stored.clone());
     xbox_vault::save(&stored);
     *UPDATE_XSTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(xsts.clone());
     Ok(xsts)

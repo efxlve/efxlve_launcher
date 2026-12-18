@@ -15,6 +15,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use futures::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,7 @@ use super::rockstar_login;
 
 const ROS_BASE: &str = "https://rgl-prod.ros.rockstargames.com/launcher/11/launcherservices/";
 const LEDGER: &str = ".efxlve-rockstar-chunks";
+const MARKER: &str = ".efxlve-rockstar.json";
 const WORKERS: usize = 4;
 const BATCH_BYTES: u64 = 48 * 1024 * 1024;
 const BATCH_COUNT: usize = 16;
@@ -70,15 +72,22 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
+static RECORDS_LOCK: Mutex<()> = Mutex::new(());
+
 fn records_path() -> PathBuf {
     accounts::data_dir().join("companion_rockstar_installs.json")
 }
 
-pub(crate) fn installed_records() -> Vec<InstallRecord> {
+fn read_records() -> Vec<InstallRecord> {
     let Ok(text) = std::fs::read_to_string(records_path()) else {
         return Vec::new();
     };
     serde_json::from_str(&text).unwrap_or_default()
+}
+
+pub(crate) fn installed_records() -> Vec<InstallRecord> {
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    read_records()
 }
 
 fn save_records(records: &[InstallRecord]) {
@@ -86,21 +95,27 @@ fn save_records(records: &[InstallRecord]) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if let Ok(text) = serde_json::to_string(records) {
-        let _ = std::fs::write(path, text);
+    let Ok(text) = serde_json::to_string(records) else {
+        return;
+    };
+    let temp = path.with_extension("json.tmp");
+    if std::fs::write(&temp, text).is_ok() {
+        let _ = std::fs::rename(&temp, path);
     }
 }
 
 fn upsert_record(record: InstallRecord) {
-    let mut records = installed_records();
-    records.retain(|row| row.id != record.id);
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut records = read_records();
+    records.retain(|row| !row.id.eq_ignore_ascii_case(&record.id));
     records.push(record);
     save_records(&records);
 }
 
 fn remove_record(id: &str) {
-    let mut records = installed_records();
-    records.retain(|row| row.id != id);
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut records = read_records();
+    records.retain(|row| !row.id.eq_ignore_ascii_case(id));
     save_records(&records);
 }
 
@@ -109,14 +124,15 @@ pub(crate) fn enabled(app: &AppHandle) -> bool {
     crate::load_settings(app).rockstar_direct_enabled.unwrap_or(false)
 }
 
-pub(crate) fn default_install_dir() -> String {
+fn home_dir() -> PathBuf {
     std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join("Games")
-        .join("Rockstar")
-        .to_string_lossy()
-        .to_string()
+}
+
+pub(crate) fn default_install_dir() -> String {
+    home_dir().join("Games").join("Rockstar").to_string_lossy().to_string()
 }
 
 fn saved_install_dir(app: &AppHandle) -> Option<String> {
@@ -127,16 +143,32 @@ fn saved_install_dir(app: &AppHandle) -> Option<String> {
 }
 
 fn folder_name(name: &str, fallback: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') { ' ' } else { c })
-        .collect();
-    let cleaned = cleaned.trim().trim_end_matches('.').trim().to_string();
-    if cleaned.is_empty() {
-        fallback.to_string()
-    } else {
-        cleaned
-    }
+    let clean = |raw: &str| -> Option<String> {
+        let cleaned: String = raw
+            .chars()
+            .map(|c| {
+                if c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .collect();
+        let cleaned = cleaned.trim().trim_end_matches(['.', ' ']).trim().to_string();
+        if cleaned.is_empty()
+            || cleaned == "."
+            || cleaned == ".."
+            || cleaned.contains("..")
+            || super::rockstar::is_reserved_name(&cleaned)
+        {
+            None
+        } else {
+            Some(cleaned)
+        }
+    };
+    clean(name)
+        .or_else(|| clean(fallback))
+        .unwrap_or_else(|| "Rockstar Game".to_string())
 }
 
 fn target_dir(path: Option<String>, app: &AppHandle, name: &str, id: &str) -> PathBuf {
@@ -200,7 +232,10 @@ pub(crate) fn safe_relative_path(raw: &str) -> Option<String> {
     for part in &parts {
         if *part == ".."
             || part.contains(':')
-            || part.chars().any(|c| matches!(c, '<' | '>' | '"' | '|' | '?' | '*') || c == '\0')
+            || part.ends_with('.')
+            || part.ends_with(' ')
+            || part.chars().any(|c| c.is_control() || matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
+            || super::rockstar::is_reserved_name(part)
         {
             return None;
         }
@@ -234,6 +269,9 @@ pub(crate) fn parse_manifest(xml: &str) -> Option<BuildManifest> {
                     .unwrap_or_default()
                     .trim()
                     .to_ascii_lowercase();
+                if chunk_size == 0 || hash.is_empty() {
+                    return None;
+                }
                 if let Some(end) = offset.checked_add(chunk_size) {
                     if end > size {
                         return None;
@@ -249,6 +287,30 @@ pub(crate) fn parse_manifest(xml: &str) -> Option<BuildManifest> {
                     size: chunk_size,
                 });
             }
+        }
+        if size > 0 {
+            // A file without full, non-overlapping chunk coverage would be left
+            // as zero-filled holes and accepted as installed.
+            if chunks.is_empty() {
+                return None;
+            }
+            let mut ranges: Vec<(u64, u64)> = chunks
+                .iter()
+                .map(|chunk| (chunk.offset, chunk.offset.saturating_add(chunk.size)))
+                .collect();
+            ranges.sort_unstable();
+            let mut cursor = 0u64;
+            for (start, end) in ranges {
+                if start != cursor || end <= start {
+                    return None;
+                }
+                cursor = end;
+            }
+            if cursor != size {
+                return None;
+            }
+        } else if !chunks.is_empty() {
+            return None;
         }
         files.push(FileEntry {
             entry_id,
@@ -363,6 +425,10 @@ pub(crate) async fn plan(app: &AppHandle, id: &str, path: Option<String>) -> Res
 
 static JOBS: Mutex<Option<HashMap<String, Arc<AtomicBool>>>> = Mutex::new(None);
 
+fn job_key(id: &str) -> String {
+    id.trim().to_ascii_lowercase()
+}
+
 fn job_flag(id: &str) -> Result<Arc<AtomicBool>, String> {
     let mut guard = JOBS
         .lock()
@@ -377,18 +443,36 @@ fn job_flag(id: &str) -> Result<Arc<AtomicBool>, String> {
 }
 
 fn finish_job(id: &str) {
-    if let Ok(mut guard) = JOBS.lock() {
-        if let Some(map) = guard.as_mut() {
-            map.remove(id);
-        }
+    let mut guard = JOBS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(map) = guard.as_mut() {
+        map.remove(id);
     }
 }
 
+pub(crate) fn job_running(id: &str) -> bool {
+    let guard = JOBS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard
+        .as_ref()
+        .is_some_and(|map| map.contains_key(&job_key(id)))
+}
+
+pub(crate) fn active() -> bool {
+    let guard = JOBS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard.as_ref().is_some_and(|map| !map.is_empty())
+}
+
 pub(crate) fn cancel(id: &str) {
-    if let Ok(guard) = JOBS.lock() {
-        if let Some(flag) = guard.as_ref().and_then(|map| map.get(id)) {
-            flag.store(true, Ordering::SeqCst);
-        }
+    let guard = JOBS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(flag) = guard.as_ref().and_then(|map| map.get(&job_key(id))) {
+        flag.store(true, Ordering::SeqCst);
     }
 }
 
@@ -534,6 +618,32 @@ async fn chunk_urls(
     Ok(urls)
 }
 
+async fn wait_cancelled(cancelled: &AtomicBool) {
+    while !cancelled.load(Ordering::SeqCst) {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+fn verify_file_hash(path: &Path, expected: &str) -> bool {
+    let wanted = expected.trim();
+    if wanted.len() != 64 || !wanted.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return false;
+    }
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut buf = vec![0u8; 1024 * 1024];
+    let mut digest = Sha256::new();
+    loop {
+        match file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(read) => digest.update(&buf[..read]),
+            Err(_) => return false,
+        }
+    }
+    hex_digest(digest.finalize().as_slice()).eq_ignore_ascii_case(wanted)
+}
+
 async fn download_chunk(
     client: &reqwest::Client,
     url: &str,
@@ -571,15 +681,17 @@ pub(crate) fn start_install(app: AppHandle, id: String, path: Option<String>) ->
     if !enabled(&app) {
         return Err("@t:settings.rockstarDirectDisabled".into());
     }
-    if id.is_empty() {
+    if id.trim().is_empty() {
         return Err("Unknown game".into());
     }
-    let flag = job_flag(&id)?;
+    let key = job_key(&id);
+    let flag = job_flag(&key)?;
     let handle = app.clone();
     let job_id = id.clone();
+    let finish_key = key.clone();
     tauri::async_runtime::spawn(async move {
         let result = run_install(&handle, &job_id, path, &flag).await;
-        finish_job(&job_id);
+        finish_job(&finish_key);
         match result {
             Ok(record) => {
                 let _ = handle.emit(
@@ -614,7 +726,25 @@ async fn run_install(
     if owned.id.is_empty() || manifest.files.is_empty() {
         return Err("Rockstar manifest had no files".into());
     }
+    if dir.exists() {
+        if let Ok(text) = std::fs::read_to_string(dir.join(MARKER)) {
+            let marker_id = serde_json::from_str::<serde_json::Value>(&text)
+                .ok()
+                .and_then(|value| value.get("id").and_then(|v| v.as_str()).map(str::to_string));
+            if !marker_id.as_deref().is_some_and(|value| value.eq_ignore_ascii_case(&owned.id)) {
+                return Err("Rockstar install folder belongs to another title".into());
+            }
+        } else {
+            let empty = std::fs::read_dir(&dir).map(|mut rows| rows.next().is_none()).unwrap_or(true);
+            if !empty {
+                return Err("Rockstar install folder is not empty and is not managed by Efxlve".into());
+            }
+        }
+    }
     std::fs::create_dir_all(&dir).map_err(|e| format!("create install folder failed: {e}"))?;
+    let early_marker = serde_json::json!({ "id": owned.id });
+    std::fs::write(dir.join(MARKER), early_marker.to_string())
+        .map_err(|e| format!("write install marker failed: {e}"))?;
     let total = manifest.total_bytes().max(1);
     let file_count = manifest.files.len();
     let client = client()?;
@@ -701,7 +831,10 @@ async fn run_install(
                     }
                 };
                 let size = pending_chunk.chunk.size;
-                download_chunk(&client, &url, &pending_chunk.target, &pending_chunk.chunk).await?;
+                tokio::select! {
+                    result = download_chunk(&client, &url, &pending_chunk.target, &pending_chunk.chunk) => result?,
+                    _ = wait_cancelled(cancelled) => return Err("cancelled".to_string()),
+                }
                 let done_bytes = done.fetch_add(size, Ordering::SeqCst) + size;
                 let _ = app.emit(
                     "rockstar-direct-progress",
@@ -716,21 +849,44 @@ async fn run_install(
         .buffer_unordered(WORKERS)
         .collect::<Vec<_>>()
         .await;
+        let mut failure: Option<String> = None;
         for result in results {
             match result {
                 Ok((key, _target)) => {
+                    // Every finished chunk keeps its verified bytes on disk; record
+                    // all of them even when a sibling in the batch failed.
                     ledger.insert(key.clone());
                     append_ledger(&dir, &key);
                 }
-                Err(error) => return Err(error),
+                Err(error) => {
+                    if failure.is_none() {
+                        failure = Some(error);
+                    }
+                }
             }
+        }
+        if let Some(error) = failure {
+            return Err(error);
         }
     }
 
     if cancelled.load(Ordering::SeqCst) {
         return Err("cancelled".into());
     }
+    for file in &manifest.files {
+        if file.sha256.is_empty() {
+            continue;
+        }
+        let target = safe_join(&dir, &file.path)?;
+        if !verify_file_hash(&target, &file.sha256) {
+            let _ = std::fs::remove_file(ledger_path(&dir));
+            return Err(format!("file {} failed its SHA-256 check", file.path));
+        }
+    }
     let _ = std::fs::remove_file(ledger_path(&dir));
+    let marker = serde_json::json!({ "id": owned.id, "version": manifest.version });
+    std::fs::write(dir.join(MARKER), marker.to_string())
+        .map_err(|e| format!("write install marker failed: {e}"))?;
     let exe = owned
         .exe
         .replace('\\', "/")
@@ -756,31 +912,42 @@ async fn run_install(
 }
 
 pub(crate) fn uninstall_game(id: &str) -> Result<(), String> {
-    let record = installed_records()
-        .into_iter()
-        .find(|row| row.id == id)
+    let records = installed_records();
+    let record = records
+        .iter()
+        .find(|row| row.id.eq_ignore_ascii_case(id))
+        .cloned()
         .ok_or_else(|| "@t:rockstar.notManaged".to_string())?;
+    if job_running(&record.id) {
+        return Err("@t:rockstar.downloadBusy".into());
+    }
     let folder = PathBuf::from(&record.install_dir);
     if !folder.is_dir() {
-        remove_record(id);
+        remove_record(&record.id);
         return Ok(());
     }
     let canonical = folder.canonicalize().map_err(|e| e.to_string())?;
-    let home = PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default());
-    // Only remove a normal game folder: never a drive root, a home directory
-    // or a folder shared with another recorded title.
-    if canonical.parent().is_none()
-        || canonical == home
-        || canonical == home.join("Documents")
-        || canonical == home.join("Games")
-        || installed_records()
-            .iter()
-            .any(|row| row.id != id && Path::new(&row.install_dir).canonicalize().ok().as_ref() == Some(&canonical))
-    {
-        return Err("Refusing to remove an unsafe Rockstar install folder".into());
+    // Only remove a folder this installer created and still marks as its own:
+    // never a drive root, home/shell folder or a folder shared with another record.
+    let owned_by_record = std::fs::read_to_string(canonical.join(MARKER))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|value| value.get("id").and_then(|v| v.as_str()).map(str::to_string))
+        .is_some_and(|marker_id| marker_id.eq_ignore_ascii_case(&record.id));
+    if !owned_by_record || !super::safe_install_remove_target(&canonical, &home_dir()) {
+        return Err("@t:rockstar.notManaged".into());
+    }
+    if records.iter().any(|row| {
+        !row.id.eq_ignore_ascii_case(&record.id)
+            && Path::new(&row.install_dir).canonicalize().ok().as_ref() == Some(&canonical)
+    }) {
+        return Err("Refusing to remove a Rockstar install folder shared with another title".into());
+    }
+    if crate::legendary::transfers::is_game_process_running(Some(&canonical), &[]) {
+        return Err("@t:move.gameRunning".into());
     }
     std::fs::remove_dir_all(&canonical).map_err(|e| format!("remove failed: {e}"))?;
-    remove_record(id);
+    remove_record(&record.id);
     Ok(())
 }
 
@@ -846,5 +1013,28 @@ mod tests {
         let bad = Chunk { sha256: "00".into(), ..chunk };
         assert!(!verify_chunk(&file, &bad));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reserved_windows_names_and_trailing_dots_are_rejected() {
+        assert!(safe_relative_path("CON").is_none());
+        assert!(safe_relative_path("folder/NUL.txt").is_none());
+        assert!(safe_relative_path("folder./file.bin").is_none());
+        assert!(safe_relative_path("folder /file.bin").is_none());
+        assert!(safe_relative_path("folder:stream").is_none());
+        assert!(safe_relative_path("folder/file.bin").is_some());
+        assert_eq!(folder_name("..", "Fallback"), "Fallback");
+        assert_eq!(folder_name("CON", "Fallback"), "Fallback");
+        assert_eq!(folder_name("GTA V Enhanced", "gta5"), "GTA V Enhanced");
+    }
+
+    #[test]
+    fn a_file_must_have_complete_chunk_coverage_and_hashes() {
+        let missing = r#"<Result BuildId="1"><FileDetails FileEntryId="1" FileSize="20"><RelativePath>a.exe</RelativePath><FileChunks><Chunk FileChunkId="1" SHA256Hash="aa" StartByteOffset="0" Size="10" /></FileChunks></FileDetails></Result>"#;
+        assert!(parse_manifest(missing).is_none());
+        let overlap = r#"<Result BuildId="1"><FileDetails FileEntryId="1" FileSize="20"><RelativePath>a.exe</RelativePath><FileChunks><Chunk FileChunkId="1" SHA256Hash="aa" StartByteOffset="0" Size="11" /><Chunk FileChunkId="2" SHA256Hash="bb" StartByteOffset="10" Size="10" /></FileChunks></FileDetails></Result>"#;
+        assert!(parse_manifest(overlap).is_none());
+        let no_hash = r#"<Result BuildId="1"><FileDetails FileEntryId="1" FileSize="10"><RelativePath>a.exe</RelativePath><FileChunks><Chunk FileChunkId="1" StartByteOffset="0" Size="10" /></FileChunks></FileDetails></Result>"#;
+        assert!(parse_manifest(no_hash).is_none());
     }
 }

@@ -56,6 +56,7 @@ pub(crate) use ubisoft_login::{accept_session as accept_ubi_session, watch_scrip
 use ubisoft_login::UbiSync;
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -2278,6 +2279,47 @@ fn is_close_after_play_store(store: &str) -> bool {
     accounts::is_store(store) || matches!(store, "epic" | "gog" | "amazon")
 }
 
+/// True while any new experimental CDN install job (Battle.net, Xbox,
+/// Rockstar) is running, so the window close/tray quit guard keeps it alive.
+pub(crate) fn companion_direct_downloads_active() -> bool {
+    battlenet_direct::active() || xbox_direct::active() || rockstar_direct::active()
+}
+
+/// Whether a launcher-owned install folder may be removed recursively.
+///
+/// Refuses a drive root, the home directory, any ancestor of the home
+/// directory, and the usual shell folders under it, so a stale or tampered
+/// install record can never point `remove_dir_all` at user data.
+pub(crate) fn safe_install_remove_target(folder: &Path, home: &Path) -> bool {
+    let folder = folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf());
+    let home = home.canonicalize().unwrap_or_else(|_| home.to_path_buf());
+    if folder.parent().is_none() {
+        return false;
+    }
+    if folder == home || home.starts_with(&folder) {
+        return false;
+    }
+    for name in [
+        "Documents",
+        "Desktop",
+        "Downloads",
+        "Games",
+        "Saved Games",
+        "Pictures",
+        "Videos",
+        "Music",
+        "AppData",
+        "Application Data",
+        "Local Settings",
+    ] {
+        let protected = home.join(name);
+        if folder == protected || protected.starts_with(&folder) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Quits a store client by image name. Ubisoft Connect is terminated without
 /// `/T` (targeting only `upc.exe`, `UbisoftConnect.exe`, and `UplayWebCore.exe`)
 /// so child game processes launched via Steam or Epic are never killed.
@@ -3084,14 +3126,16 @@ pub async fn companion_game_action(
         battlenet_direct::start_install(app.clone(), game.id.clone(), None)?;
         return Ok(false);
     }
-    if store == "battlenet"
-        && action == "uninstall"
-        && battlenet_direct::installed_records()
-            .iter()
-            .any(|record| record.id == game.id)
-    {
-        battlenet_direct::uninstall_game(&game.id)?;
-        return Ok(true);
+    if store == "battlenet" && action == "uninstall" {
+        let wanted = scan::slug(&game.name);
+        let record = battlenet_direct::installed_records().into_iter().find(|record| {
+            record.id.eq_ignore_ascii_case(&game.id)
+                || (!wanted.is_empty() && scan::slug(&record.name) == wanted)
+        });
+        if let Some(record) = record {
+            battlenet_direct::uninstall_game(&record.id)?;
+            return Ok(true);
+        }
     }
     // Rockstar: direct CDN downloads are experimental and opt-in; the default
     // path hands install/uninstall to Launcher.exe and launch to its redirector.
@@ -3109,11 +3153,13 @@ pub async fn companion_game_action(
                 }
             }
             "uninstall" => {
-                if rockstar_direct::installed_records()
-                    .iter()
-                    .any(|record| record.id == game.id)
-                {
-                    rockstar_direct::uninstall_game(&game.id)?;
+                let wanted = scan::slug(&game.name);
+                let record = rockstar_direct::installed_records().into_iter().find(|record| {
+                    record.id.eq_ignore_ascii_case(&game.id)
+                        || (!wanted.is_empty() && scan::slug(&record.name) == wanted)
+                });
+                if let Some(record) = record {
+                    rockstar_direct::uninstall_game(&record.id)?;
                     return Ok(true);
                 }
                 match rockstar::launcher_action(&game.id, "uninstall") {
@@ -3212,6 +3258,23 @@ mod tests {
         for store in ["", "steam"] {
             assert!(!is_close_after_play_store(store), "{store} should be rejected");
         }
+    }
+
+    #[test]
+    fn install_folder_safety_refuses_home_and_shell_ancestors() {
+        let root = std::env::temp_dir().join(format!("efxlve-remove-guard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let home = root.join("home");
+        let game = home.join("Games").join("Rockstar").join("GTA V");
+        let documents = home.join("Documents");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::create_dir_all(&documents).unwrap();
+        assert!(!safe_install_remove_target(&home, &home));
+        assert!(!safe_install_remove_target(&home.join("Games"), &home));
+        assert!(!safe_install_remove_target(&documents, &home));
+        assert!(!safe_install_remove_target(&root, &home));
+        assert!(safe_install_remove_target(&game, &home));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

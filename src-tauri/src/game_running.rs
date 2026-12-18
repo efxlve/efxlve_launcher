@@ -40,7 +40,7 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 /// so the watcher sums sessions however the game was started (their own client,
 /// a desktop shortcut, anything).
 fn tracked_locally(id: &str) -> bool {
-    id.starts_with("riot::") || id.starts_with("battlenet::")
+    id.starts_with("riot::") || id.starts_with("battlenet::") || id.starts_with("rockstar::")
 }
 
 /// Ubisoft Connect has its own F12 screenshot tool, so `companion_launch`
@@ -131,7 +131,12 @@ fn watch_loop(app: AppHandle) {
                 }
             }
             emit_status(&app, id, true, initial_tick);
-            if tracked_locally(id) || id.starts_with("custom::") {
+            // A launcher-started companion session is recorded by its own exit
+            // watcher; the poller only counts external launches, so the same
+            // minutes are never added twice.
+            if (tracked_locally(id) && !crate::legendary::screenshots::owned_running_session(id))
+                || id.starts_with("custom::")
+            {
                 started.insert(id.clone(), Instant::now());
             }
         }
@@ -203,7 +208,7 @@ pub fn game_watch_installed(app: AppHandle, games: Vec<WatchGame>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{status_payload, tracked_for_hotkey};
+    use super::{status_payload, tracked_for_hotkey, tracked_locally};
 
     #[test]
     fn boot_status_is_marked_initial() {
@@ -218,5 +223,12 @@ mod tests {
         assert!(!tracked_for_hotkey("ubisoft::123"));
         assert!(tracked_for_hotkey("gog::123"));
         assert!(tracked_for_hotkey("custom::abc"));
+    }
+
+    #[test]
+    fn rockstar_sessions_are_tracked_locally() {
+        assert!(tracked_locally("rockstar::gta5"));
+        assert!(tracked_locally("riot::valorant"));
+        assert!(!tracked_locally("steam::10"));
     }
 }

@@ -89,29 +89,40 @@ pub(crate) struct PackageFile {
 }
 
 impl PackageFile {
-    /// Download URLs in the order worth trying: TLS first, then the plain
-    /// HTTP origin Microsoft's CDN also publishes.
+    /// Download URLs in the order worth trying: every TLS origin first, then
+    /// the plain HTTP origins Microsoft's CDN also publishes as fallbacks.
     pub(crate) fn download_urls(&self) -> Vec<String> {
         let relative = self.relative_url.trim().trim_start_matches('/');
         if relative.is_empty() {
             return Vec::new();
         }
-        let mut urls = Vec::new();
-        let mut push = |url: String| {
-            if (url.starts_with("https://") || url.starts_with("http://")) && !urls.contains(&url) {
-                urls.push(url);
-            }
-        };
+        let mut tls = Vec::new();
+        let mut plain = Vec::new();
         for root in self.cdn_roots.iter().chain(self.background_roots.iter()) {
             let root = root.trim().trim_end_matches('/');
-            if root.starts_with("https://") {
-                push(format!("{root}/{relative}"));
-            } else if let Some(rest) = root.strip_prefix("http://") {
-                push(format!("https://{rest}/{relative}"));
-                push(format!("http://{rest}/{relative}"));
+            let url = if root.starts_with("https://") {
+                Some(format!("{root}/{relative}"))
+            } else {
+                root.strip_prefix("http://")
+                    .map(|rest| format!("https://{rest}/{relative}"))
+            };
+            if let Some(url) = url {
+                if !tls.contains(&url) {
+                    tls.push(url);
+                }
             }
         }
-        urls
+        for root in self.cdn_roots.iter().chain(self.background_roots.iter()) {
+            let root = root.trim().trim_end_matches('/');
+            if let Some(rest) = root.strip_prefix("http://") {
+                let url = format!("http://{rest}/{relative}");
+                if !tls.contains(&url) && !plain.contains(&url) {
+                    plain.push(url);
+                }
+            }
+        }
+        tls.extend(plain);
+        tls
     }
 }
 
@@ -182,23 +193,16 @@ pub(crate) fn parse_package_response(value: &serde_json::Value) -> Result<Packag
     })
 }
 
-/// Full MSIXVC package when present; `.xsp` is only an update delta.
+/// Only the full `.msixvc` package is an installable download; `.xsp` deltas
+/// and licence/blockmap side files are not.
 pub(crate) fn select_package_file(files: &[PackageFile]) -> Option<&PackageFile> {
-    let score = |file: &PackageFile| {
-        let name = file.file_name.to_ascii_lowercase();
-        let kind = if name.ends_with(".msixvc") {
-            2
-        } else if name.ends_with(".xsp") {
-            0
-        } else {
-            1
-        };
-        (kind, file.size)
-    };
     files
         .iter()
-        .filter(|file| !file.relative_url.trim().is_empty())
-        .max_by_key(|file| score(file))
+        .filter(|file| {
+            !file.relative_url.trim().is_empty()
+                && file.file_name.to_ascii_lowercase().ends_with(".msixvc")
+        })
+        .max_by_key(|file| file.size)
 }
 
 fn library_name(id: &str) -> String {
@@ -428,27 +432,38 @@ pub struct DownloadRecord {
     pub downloaded_at: u64,
 }
 
+static RECORDS_LOCK: Mutex<()> = Mutex::new(());
+
 fn records_path() -> PathBuf {
     accounts::data_dir().join("companion_xbox_downloads.json")
 }
 
-pub(crate) fn downloaded_records() -> Vec<DownloadRecord> {
+fn read_records() -> Vec<DownloadRecord> {
     let Ok(text) = std::fs::read_to_string(records_path()) else {
         return Vec::new();
     };
     serde_json::from_str(&text).unwrap_or_default()
 }
 
+pub(crate) fn downloaded_records() -> Vec<DownloadRecord> {
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    read_records()
+}
+
 fn save_record(record: DownloadRecord) {
-    let mut records = downloaded_records();
-    records.retain(|row| row.id != record.id);
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut records = read_records();
+    records.retain(|row| !row.id.eq_ignore_ascii_case(&record.id));
     records.push(record);
     let path = records_path();
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
     if let Ok(text) = serde_json::to_string(&records) {
-        let _ = std::fs::write(path, text);
+        let temp = path.with_extension("json.tmp");
+        if std::fs::write(&temp, text).is_ok() {
+            let _ = std::fs::rename(&temp, path);
+        }
     }
 }
 
@@ -525,6 +540,9 @@ async fn resolve_plan(app: &AppHandle, id: &str, path: Option<String>) -> Result
     let file = select_package_file(&package.files)
         .cloned()
         .ok_or_else(|| "Xbox package service returned no downloadable file".to_string())?;
+    if file.size == 0 {
+        return Err("Xbox package has no size".into());
+    }
     if file.download_urls().is_empty() {
         return Err("Xbox package has no CDN URL".into());
     }
@@ -560,30 +578,37 @@ pub(crate) async fn plan(app: &AppHandle, id: &str, path: Option<String>) -> Res
 
 static JOBS: Mutex<Option<HashMap<String, Arc<AtomicBool>>>> = Mutex::new(None);
 
-fn job_flag(id: &str) -> Result<Arc<AtomicBool>, String> {
+fn job_key(id: &str) -> String {
+    id.trim().to_ascii_lowercase()
+}
+
+fn job_flag(key: &str) -> Result<Arc<AtomicBool>, String> {
     let mut guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let map = guard.get_or_insert_with(HashMap::new);
-    if map.contains_key(id) {
+    if map.contains_key(key) {
         return Err("@t:xbox.downloadBusy".into());
     }
     let flag = Arc::new(AtomicBool::new(false));
-    map.insert(id.to_string(), flag.clone());
+    map.insert(key.to_string(), flag.clone());
     Ok(flag)
 }
 
-fn finish_job(id: &str) {
-    if let Ok(mut guard) = JOBS.lock() {
-        if let Some(map) = guard.as_mut() {
-            map.remove(id);
-        }
+fn finish_job(key: &str) {
+    let mut guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(map) = guard.as_mut() {
+        map.remove(key);
     }
 }
 
+pub(crate) fn active() -> bool {
+    let guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard.as_ref().is_some_and(|map| !map.is_empty())
+}
+
 pub(crate) fn cancel(id: &str) {
-    if let Ok(guard) = JOBS.lock() {
-        if let Some(flag) = guard.as_ref().and_then(|map| map.get(id)) {
-            flag.store(true, Ordering::SeqCst);
-        }
+    let guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(flag) = guard.as_ref().and_then(|map| map.get(&job_key(id))) {
+        flag.store(true, Ordering::SeqCst);
     }
 }
 
@@ -606,12 +631,14 @@ pub(crate) fn start_download(app: AppHandle, id: String, path: Option<String>) -
     if id.is_empty() {
         return Err("Unknown game".into());
     }
-    let flag = job_flag(&id)?;
+    let key = job_key(&id);
+    let flag = job_flag(&key)?;
     let handle = app.clone();
     let job_id = id.clone();
+    let finish_key = key.clone();
     tauri::async_runtime::spawn(async move {
         let result = run_download(&handle, &job_id, path, &flag).await;
-        finish_job(&job_id);
+        finish_job(&finish_key);
         match result {
             Ok(record) => {
                 let _ = handle.emit(
@@ -650,11 +677,17 @@ async fn download_from_urls(
         if cancelled.load(Ordering::SeqCst) {
             return Err("cancelled".into());
         }
-        let existing = std::fs::metadata(part).map(|meta| meta.len()).unwrap_or(0);
+        let mut existing = std::fs::metadata(part).map(|meta| meta.len()).unwrap_or(0);
+        if total > 0 && existing > total {
+            // A leftover from another build cannot be resumed with a Range.
+            let _ = std::fs::remove_file(part);
+            existing = 0;
+        }
         let mut request = client.get(url);
         if existing > 0 && existing < total {
             request = request.header(reqwest::header::RANGE, format!("bytes={existing}-"));
-        } else if existing >= total && total > 0 {
+        } else if existing == total && total > 0 {
+            emit_progress(app, id, name, existing, total);
             return Ok(());
         }
         let response = match request.send().await {
@@ -725,14 +758,15 @@ async fn download_from_urls(
 }
 
 fn verify_package_hash(path: &Path, expected_base64: &str) -> Result<(), String> {
-    if expected_base64.trim().is_empty() {
+    let expected_text = expected_base64.trim();
+    if expected_text.is_empty() {
         return Ok(());
     }
-    let Ok(expected) = base64::engine::general_purpose::STANDARD.decode(expected_base64.trim()) else {
-        return Ok(());
-    };
+    let expected = base64::engine::general_purpose::STANDARD
+        .decode(expected_text)
+        .map_err(|_| "Xbox package service returned a malformed SHA-256 hash".to_string())?;
     if expected.len() != 32 {
-        return Ok(());
+        return Err("Xbox package service returned a malformed SHA-256 hash".into());
     }
     let mut file = std::fs::File::open(path).map_err(|e| format!("open package: {e}"))?;
     let mut hasher = Sha256::new();
@@ -772,6 +806,7 @@ async fn run_download(
     let client = reqwest::Client::builder()
         .user_agent("efxlve-launcher")
         .connect_timeout(Duration::from_secs(10))
+        .read_timeout(Duration::from_secs(60))
         .build()
         .map_err(|e| format!("HTTP client: {e}"))?;
     let urls = resolved.file.download_urls();
@@ -790,7 +825,16 @@ async fn run_download(
     if cancelled.load(Ordering::SeqCst) {
         return Err("cancelled".into());
     }
-    verify_package_hash(&part, &resolved.file.file_hash)?;
+    if let Err(error) = verify_package_hash(&part, &resolved.file.file_hash) {
+        // A mismatched partial can never pass a retry; remove it so the next
+        // attempt downloads a clean copy instead of hitting the early return.
+        let _ = std::fs::remove_file(&part);
+        return Err(error);
+    }
+    if cancelled.load(Ordering::SeqCst) {
+        let _ = std::fs::remove_file(&part);
+        return Err("cancelled".into());
+    }
     if target.exists() {
         let _ = std::fs::remove_file(&target);
     }
@@ -857,6 +901,10 @@ mod tests {
         assert!(urls.contains(&"http://assets1.xboxlive.com/12/root/content/ver/game.msixvc".to_string()));
         assert!(urls.iter().any(|url| url.starts_with("https://assets2.xboxlive.com/")));
         assert!(urls.iter().any(|url| url.starts_with("https://d1.xboxlive.com/")));
+        // Every TLS origin is tried before any plain HTTP fallback.
+        let first_plain = urls.iter().position(|url| url.starts_with("http://")).unwrap();
+        assert!(urls[..first_plain].iter().all(|url| url.starts_with("https://")));
+        assert!(urls[first_plain..].iter().all(|url| url.starts_with("http://")));
     }
 
     #[test]
@@ -888,5 +936,24 @@ mod tests {
         assert!(is_product_id("9NBLGGH2JHXJ"));
         assert!(!is_product_id("Microsoft.MinecraftUWP_8wekyb3d8bbwe"));
         assert!(!is_product_id(""));
+    }
+
+    #[test]
+    fn only_the_full_msixvc_package_is_selected() {
+        let mut info = parse_package_response(&package_json()).unwrap();
+        info.files.retain(|file| !file.file_name.ends_with(".msixvc"));
+        assert!(select_package_file(&info.files).is_none());
+    }
+
+    #[test]
+    fn malformed_non_empty_package_hashes_are_rejected() {
+        let dir = std::env::temp_dir().join(format!("efxlve-xbox-hash-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("package.msixvc");
+        std::fs::write(&file, b"not-a-package").unwrap();
+        assert!(verify_package_hash(&file, "").is_ok());
+        assert!(verify_package_hash(&file, "not base64!").is_err());
+        assert!(verify_package_hash(&file, "AAAA").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

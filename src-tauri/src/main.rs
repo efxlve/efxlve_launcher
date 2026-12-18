@@ -1080,8 +1080,9 @@ fn has_active_download(app: &AppHandle) -> bool {
         Err(_) => true,
     };
     let ubisoft = companion::ubi_direct_downloading();
+    let companion_direct = companion::companion_direct_downloads_active();
     let steam_direct = steam::direct_downloading();
-    epic || gog || nile || itch || ubisoft || steam_direct
+    epic || gog || nile || itch || ubisoft || companion_direct || steam_direct
 }
 
 /// True while any game is running. Closing the window must keep the screenshot

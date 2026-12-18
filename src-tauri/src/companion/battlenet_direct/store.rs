@@ -258,6 +258,7 @@ pub(crate) struct StoreWriter {
     files: usize,
     bytes: u64,
     next_generation: [u32; 16],
+    completed: bool,
 }
 
 impl StoreWriter {
@@ -302,6 +303,7 @@ impl StoreWriter {
             files: 0,
             bytes: 0,
             next_generation,
+            completed: false,
         })
     }
 
@@ -430,6 +432,7 @@ impl StoreWriter {
                 .map_err(|e| format!("flush CASC archive: {e}"))?;
         }
         self.write_indices()?;
+        self.completed = true;
         Ok(StoreSummary {
             files: self.files,
             bytes: self.bytes,
@@ -454,6 +457,17 @@ impl StoreWriter {
             self.next_generation[bucket as usize] = sequence.saturating_add(1);
         }
         Ok(())
+    }
+}
+
+impl Drop for StoreWriter {
+    fn drop(&mut self) {
+        // A failed or cancelled turn must still leave the entries written so
+        // far in the indices; otherwise the next run starts from the previous
+        // checkpoint and rediscovers every downloaded BLTE as an orphan.
+        if !self.completed {
+            let _ = self.finish();
+        }
     }
 }
 

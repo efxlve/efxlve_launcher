@@ -9,6 +9,11 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::Mutex;
+
+/// The fingerprint must stay identical between every ticket mint, even when the
+/// small JSON cache cannot be written; keep the first value in memory too.
+static FINGERPRINT: Mutex<Option<Fingerprint>> = Mutex::new(None);
 
 use super::accounts::data_dir;
 
@@ -67,9 +72,16 @@ fn random_hex(bytes: usize) -> String {
 
 /// Stable machine fingerprint for the ROS ticket and gateway calls.
 pub(crate) fn fingerprint() -> Fingerprint {
+    let mut cached = FINGERPRINT
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(fp) = cached.clone() {
+        return fp;
+    }
     if let Ok(text) = std::fs::read_to_string(fingerprint_path()) {
         if let Ok(fp) = serde_json::from_str::<Fingerprint>(&text) {
             if !fp.volume_serial.is_empty() && !fp.cpu_info.is_empty() {
+                *cached = Some(fp.clone());
                 return fp;
             }
         }
@@ -98,6 +110,7 @@ pub(crate) fn fingerprint() -> Fingerprint {
     if let Ok(text) = serde_json::to_string_pretty(&fp) {
         let _ = std::fs::write(fingerprint_path(), text);
     }
+    *cached = Some(fp.clone());
     fp
 }
 

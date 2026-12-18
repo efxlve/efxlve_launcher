@@ -280,10 +280,15 @@ impl CdnClient {
                 request = request.header(reqwest::header::RANGE, format!("bytes={start}-{end}"));
             }
             match request.send().await {
-                Ok(response) if response.status().is_success() => match response.bytes().await {
-                    Ok(bytes) => return Ok(bytes.to_vec()),
-                    Err(error) => last = format!("{url}: {error}"),
-                },
+                Ok(response)
+                    if response.status().is_success()
+                        && (range.is_none() || response.status() == reqwest::StatusCode::PARTIAL_CONTENT) =>
+                {
+                    match response.bytes().await {
+                        Ok(bytes) => return Ok(bytes.to_vec()),
+                        Err(error) => last = format!("{url}: {error}"),
+                    }
+                }
                 Ok(response) => last = format!("{url}: HTTP {}", response.status()),
                 Err(error) => last = format!("{url}: {error}"),
             }
@@ -423,8 +428,11 @@ impl BuildConfig {
                 continue;
             }
             if key == "size" || key == "vfs-root" || key.starts_with("vfs-") {
-                let words: Vec<String> = values.clone();
-                let ekey = if words.len() >= 2 { hash16(&words[1]) } else { hash16(&words[0]) };
+                // A key with no value in the table is skipped, not indexed blind.
+                let ekey = values
+                    .get(1)
+                    .or_else(|| values.first())
+                    .and_then(|word| hash16(word));
                 if let Some(ekey) = ekey {
                     out.push(ekey);
                 }

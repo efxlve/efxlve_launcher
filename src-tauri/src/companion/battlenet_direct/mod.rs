@@ -34,6 +34,7 @@ const LOCALE: &str = "enUS";
 const CHECKPOINT_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_RANGE_BYTES: u64 = 8 * 1024 * 1024;
 const RANGE_GAP: u64 = 64 * 1024;
+const MARKER: &str = ".efxlve-bnet.json";
 
 struct ProductDef {
     product: &'static str,
@@ -294,11 +295,18 @@ fn records_path() -> PathBuf {
     accounts::data_dir().join("companion_battlenet_installs.json")
 }
 
-pub(crate) fn installed_records() -> Vec<InstallRecord> {
+static RECORDS_LOCK: Mutex<()> = Mutex::new(());
+
+fn read_records() -> Vec<InstallRecord> {
     let Ok(text) = std::fs::read_to_string(records_path()) else {
         return Vec::new();
     };
     serde_json::from_str(&text).unwrap_or_default()
+}
+
+pub(crate) fn installed_records() -> Vec<InstallRecord> {
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    read_records()
 }
 
 fn save_records(records: &[InstallRecord]) {
@@ -306,21 +314,27 @@ fn save_records(records: &[InstallRecord]) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if let Ok(text) = serde_json::to_string(records) {
-        let _ = std::fs::write(path, text);
+    let Ok(text) = serde_json::to_string(records) else {
+        return;
+    };
+    let temp = path.with_extension("json.tmp");
+    if std::fs::write(&temp, text).is_ok() {
+        let _ = std::fs::rename(&temp, path);
     }
 }
 
 fn upsert_record(record: InstallRecord) {
-    let mut records = installed_records();
-    records.retain(|row| row.id != record.id);
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut records = read_records();
+    records.retain(|row| !row.id.eq_ignore_ascii_case(&record.id));
     records.push(record);
     save_records(&records);
 }
 
 fn remove_record(id: &str) {
-    let mut records = installed_records();
-    records.retain(|row| row.id != id);
+    let _guard = RECORDS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut records = read_records();
+    records.retain(|row| !row.id.eq_ignore_ascii_case(id));
     save_records(&records);
 }
 
@@ -369,7 +383,7 @@ async fn resolve(id: &str, name_hint: &str) -> Result<Resolved, String> {
         ProductConfig::default()
     } else {
         let text = client.fetch_product_config(&version.product_config).await?;
-        ProductConfig::parse(&text).unwrap_or_default()
+        ProductConfig::parse(&text)?
     };
     Ok(Resolved {
         def,
@@ -429,6 +443,9 @@ pub(crate) async fn plan(app: &AppHandle, id: &str, path: Option<String>) -> Res
         .as_ref()
         .map(|manifest| selected_install_entries(&resolved.build, manifest, &tags))
         .unwrap_or_default();
+    if selected.is_empty() {
+        return Err("Battle.net install manifest selectors matched no files on this machine".into());
+    }
     let install_bytes: u64 = selected.iter().map(|entry| u64::from(entry.size)).sum();
     let bytes = if resolved.product.required_space > 0 {
         resolved.product.required_space
@@ -460,30 +477,40 @@ pub(crate) async fn plan(app: &AppHandle, id: &str, path: Option<String>) -> Res
 
 static JOBS: Mutex<Option<HashMap<String, Arc<AtomicBool>>>> = Mutex::new(None);
 
-fn job_flag(id: &str) -> Result<Arc<AtomicBool>, String> {
+fn job_key_for(id: &str) -> String {
+    find_product(id, &library_name(id))
+        .map(|def| def.product.to_ascii_lowercase())
+        .unwrap_or_else(|| id.trim().to_ascii_lowercase())
+}
+
+fn job_flag(key: &str) -> Result<Arc<AtomicBool>, String> {
     let mut guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let map = guard.get_or_insert_with(HashMap::new);
-    if map.contains_key(id) {
+    if map.contains_key(key) {
         return Err("@t:battlenet.downloadBusy".into());
     }
     let flag = Arc::new(AtomicBool::new(false));
-    map.insert(id.to_string(), flag.clone());
+    map.insert(key.to_string(), flag.clone());
     Ok(flag)
 }
 
-fn finish_job(id: &str) {
-    if let Ok(mut guard) = JOBS.lock() {
-        if let Some(map) = guard.as_mut() {
-            map.remove(id);
-        }
+fn finish_job(key: &str) {
+    let mut guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(map) = guard.as_mut() {
+        map.remove(key);
     }
 }
 
+pub(crate) fn active() -> bool {
+    let guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard.as_ref().is_some_and(|map| !map.is_empty())
+}
+
 pub(crate) fn cancel(id: &str) {
-    if let Ok(guard) = JOBS.lock() {
-        if let Some(flag) = guard.as_ref().and_then(|map| map.get(id)) {
-            flag.store(true, Ordering::SeqCst);
-        }
+    let key = job_key_for(id);
+    let guard = JOBS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(flag) = guard.as_ref().and_then(|map| map.get(&key)) {
+        flag.store(true, Ordering::SeqCst);
     }
 }
 
@@ -519,12 +546,14 @@ pub(crate) fn start_install(app: AppHandle, id: String, path: Option<String>) ->
     if find_product(&id, &library_name(&id)).is_none() {
         return Err("This Battle.net title is not available for direct CDN install".into());
     }
-    let flag = job_flag(&id)?;
+    let key = job_key_for(&id);
+    let flag = job_flag(&key)?;
     let handle = app.clone();
     let job_id = id.clone();
+    let finish_key = key.clone();
     tauri::async_runtime::spawn(async move {
         let result = run_install(&handle, &job_id, path, &flag).await;
-        finish_job(&job_id);
+        finish_job(&finish_key);
         match result {
             Ok(record) => {
                 let _ = handle.emit(
@@ -560,8 +589,8 @@ async fn fetch_keyring(client: &CdnClient, version: &VersionRow) -> HashMap<u64,
 }
 
 fn write_config(root: &Path, hash: &str, text: &str) -> Result<(), String> {
-    if hash.len() != 32 {
-        return Ok(());
+    if hash.len() != 32 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!("invalid Battle.net config hash {hash:?}"));
     }
     let path = root
         .join("Data")
@@ -576,6 +605,9 @@ fn write_config(root: &Path, hash: &str, text: &str) -> Result<(), String> {
 }
 
 fn write_index_file(root: &Path, hash: &str, bytes: &[u8]) -> Result<(), String> {
+    if hash.len() != 32 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!("invalid Battle.net index hash {hash:?}"));
+    }
     let dir = root.join("Data").join("indices");
     std::fs::create_dir_all(&dir).map_err(|e| format!("create indices folder: {e}"))?;
     let path = dir.join(format!("{hash}.index"));
@@ -602,7 +634,28 @@ async fn run_install(
         resolved.product.dirname.clone()
     };
     let root = target_dir(app, path, &folder);
+    if root.exists() {
+        let marker_path = root.join(MARKER);
+        if let Ok(text) = std::fs::read_to_string(&marker_path) {
+            let marker_id = serde_json::from_str::<serde_json::Value>(&text)
+                .ok()
+                .and_then(|value| value.get("id").and_then(|v| v.as_str()).map(str::to_string));
+            if !marker_id.as_deref().is_some_and(|value| value.eq_ignore_ascii_case(id)) {
+                return Err("Battle.net install folder belongs to another title".into());
+            }
+        } else {
+            let empty = std::fs::read_dir(&root)
+                .map(|mut rows| rows.next().is_none())
+                .unwrap_or(true);
+            if !empty {
+                return Err("Battle.net install folder is not empty and is not managed by Efxlve".into());
+            }
+        }
+    }
     std::fs::create_dir_all(&root).map_err(|e| format!("create install folder: {e}"))?;
+    let marker = serde_json::json!({ "id": id, "product": resolved.def.uid });
+    std::fs::write(root.join(MARKER), marker.to_string())
+        .map_err(|e| format!("write install marker: {e}"))?;
     write_config(&root, &resolved.version.build_config, &resolved.build.raw)?;
     let cdn_text = resolved
         .client
@@ -636,6 +689,12 @@ async fn run_install(
     let download_manifest = DownloadManifest::parse(&download_raw)?;
     drop(download_raw);
     let selected_download = download_manifest.select(&tags);
+    if selected_install.is_empty() {
+        return Err("Battle.net install manifest selectors matched no files on this machine".into());
+    }
+    if selected_download.is_empty() {
+        return Err("Battle.net download manifest selectors matched no files on this machine".into());
+    }
 
     let mut wanted: HashMap<EKey, u64> = HashMap::new();
     for entry in &selected_download {
@@ -670,11 +729,19 @@ async fn run_install(
     for ekey in required {
         wanted.entry(ekey).or_insert(0);
     }
-    let mut total_bytes: u64 = wanted.values().sum();
-    let file_count = wanted.len();
-
     let data_dir = root.join("Data").join("data");
     let mut writer = StoreWriter::create(&data_dir)?;
+    // Resumed stores already hold some wanted keys; fill their sizes from the
+    // loaded indices so totals and completion counts stay honest.
+    for (ekey, size) in wanted.iter_mut() {
+        if *size == 0 {
+            if let Some(entry) = writer.lookup(ekey) {
+                *size = u64::from(entry.size.saturating_sub(store::ENTRY_HEADER as u32));
+            }
+        }
+    }
+    let mut total_bytes: u64 = wanted.values().fold(0u64, |sum, size| sum.saturating_add(*size));
+    let file_count = wanted.len();
     writer.write(&encoding_pair.ekey, &encoding_raw)?;
 
     emit_progress(app, id, &resolved.name, "preparing", 0, total_bytes, file_count);
@@ -778,6 +845,12 @@ async fn run_install(
         if !wanted.contains_key(ekey) || writer.contains(ekey) {
             continue;
         }
+        if let Some(wanted_size) = wanted.get_mut(ekey) {
+            if *wanted_size == 0 {
+                *wanted_size = u64::from(*size);
+                total_bytes = total_bytes.saturating_add(u64::from(*size));
+            }
+        }
         if cancelled.load(Ordering::SeqCst) {
             let _ = writer.checkpoint();
             return Err("cancelled".into());
@@ -836,7 +909,7 @@ async fn run_install(
         let Some(relative) = entry.relative_path() else {
             return Err(format!("install manifest has an unsafe path: {}", entry.path));
         };
-        let target = flavor_dir.join(&relative);
+        let target = safe_install_join(&flavor_dir, &relative)?;
         if let Ok(existing) = std::fs::read(&target) {
             if md5_bytes(&existing) == entry.ckey {
                 extracted += 1;
@@ -873,7 +946,7 @@ async fn run_install(
         extracted += 1;
         extracted_bytes = extracted_bytes.saturating_add(decoded.len() as u64);
         if extract_started.elapsed() >= Duration::from_millis(250) {
-            emit_progress(app, id, &resolved.name, "extracting", extracted_bytes, extracted_bytes.max(1), extracted);
+            emit_progress(app, id, &resolved.name, "extracting", extracted as u64, selected_install.len() as u64, extracted);
         }
     }
 
@@ -891,8 +964,8 @@ async fn run_install(
         product: resolved.def.uid.to_string(),
         version: resolved.version.version.clone(),
         build_id: resolved.version.build_id.clone(),
-        bytes: summary.bytes,
-        files: summary.files,
+        bytes: total_bytes.max(summary.bytes),
+        files: summary.files.max(file_count),
         flavor: resolved.product.shared_subfolder.clone(),
         created_at: now_secs(),
     };
@@ -913,7 +986,7 @@ async fn run_install(
             resolved.def.uid.to_string()
         },
     };
-    let _ = productdb::upsert_install_db(&root, &db_record);
+    productdb::upsert_install_db(&root, &db_record)?;
     if !battle_net_running() {
         if let Some(agent_dir) = agent_dir() {
             let _ = productdb::register_agent(&agent_dir, &db_record);
@@ -1033,42 +1106,68 @@ fn agent_dir() -> Option<PathBuf> {
     path.is_dir().then_some(path)
 }
 
+fn safe_install_join(root: &Path, relative: &Path) -> Result<PathBuf, String> {
+    let mut target = root.to_path_buf();
+    for component in relative.components() {
+        let std::path::Component::Normal(part) = component else {
+            return Err("Battle.net install manifest has an unsafe path".into());
+        };
+        target.push(part);
+        if let Ok(meta) = std::fs::symlink_metadata(&target) {
+            if meta.file_type().is_symlink() {
+                return Err("Battle.net install path is a symbolic link".into());
+            }
+        }
+    }
+    Ok(target)
+}
+
+/// The Battle.net client UI (not Blizzard's resident update Agent) is open.
 fn battle_net_running() -> bool {
     use sysinfo::{ProcessesToUpdate, System};
     let mut system = System::new();
     system.refresh_processes(ProcessesToUpdate::All, true);
     system.processes().values().any(|process| {
         let name = process.name().to_string_lossy().to_ascii_lowercase();
-        matches!(
-            name.as_str(),
-            "battle.net.exe" | "battle.net launcher.exe" | "agent.exe"
-        )
+        matches!(name.as_str(), "battle.net.exe" | "battle.net launcher.exe")
     })
 }
 
 /* ---------- Uninstall ---------- */
 
 pub(crate) fn uninstall_game(id: &str) -> Result<(), String> {
-    let record = installed_records()
-        .into_iter()
-        .find(|row| row.id == id)
+    let records = installed_records();
+    let record = records
+        .iter()
+        .find(|row| row.id.eq_ignore_ascii_case(id))
+        .cloned()
         .ok_or_else(|| "@t:battlenet.notManaged".to_string())?;
+    if active() {
+        return Err("@t:battlenet.downloadBusy".into());
+    }
     let folder = PathBuf::from(&record.install_dir);
     if folder.is_dir() {
         let canonical = folder.canonicalize().map_err(|e| e.to_string())?;
-        let home = home_dir();
-        let unsafe_folder = canonical.parent().is_none()
-            || canonical == home
-            || canonical == home.join("Documents")
-            || canonical == home.join("Games")
-            || installed_records().iter().any(|row| {
-                row.id != id
-                    && Path::new(&row.install_dir).canonicalize().ok().as_ref() == Some(&canonical)
-            });
-        if unsafe_folder {
-            return Err("Refusing to remove an unsafe Battle.net install folder".into());
+        let owned_by_record = std::fs::read_to_string(canonical.join(MARKER))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|value| value.get("id").and_then(|v| v.as_str()).map(str::to_string))
+            .is_some_and(|marker_id| marker_id.eq_ignore_ascii_case(&record.id));
+        if !owned_by_record || !super::safe_install_remove_target(&canonical, &home_dir()) {
+            return Err("@t:battlenet.notManaged".into());
         }
-        let _ = productdb::remove_install_db(&canonical, &record.product);
+        if records.iter().any(|row| {
+            !row.id.eq_ignore_ascii_case(&record.id)
+                && Path::new(&row.install_dir).canonicalize().ok().as_ref() == Some(&canonical)
+        }) {
+            return Err("Refusing to remove a Battle.net install folder shared with another title".into());
+        }
+        if battle_net_running() {
+            return Err("@t:battlenet.clientRunning".into());
+        }
+        if crate::legendary::transfers::is_game_process_running(Some(&canonical), &[]) {
+            return Err("@t:move.gameRunning".into());
+        }
         std::fs::remove_dir_all(&canonical).map_err(|e| format!("remove failed: {e}"))?;
     }
     if !battle_net_running() {
@@ -1076,7 +1175,7 @@ pub(crate) fn uninstall_game(id: &str) -> Result<(), String> {
             let _ = productdb::unregister_agent(&agent_dir, &record.product);
         }
     }
-    remove_record(id);
+    remove_record(&record.id);
     Ok(())
 }
 

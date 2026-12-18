@@ -281,35 +281,34 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
     }
     let temp = path.with_extension("db.tmp");
+    let backup = path.with_extension("db.bak");
     std::fs::write(&temp, bytes).map_err(|e| format!("write {}: {e}", temp.display()))?;
-    if path.exists() {
-        let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_file(&backup);
+    let had_target = path.exists();
+    if had_target {
+        std::fs::rename(path, &backup).map_err(|e| format!("backup {}: {e}", path.display()))?;
     }
-    std::fs::rename(&temp, path).map_err(|e| format!("publish {}: {e}", path.display()))
+    if let Err(error) = std::fs::rename(&temp, path) {
+        if had_target {
+            let _ = std::fs::rename(&backup, path);
+        }
+        let _ = std::fs::remove_file(&temp);
+        return Err(format!("publish {}: {error}", path.display()));
+    }
+    let _ = std::fs::remove_file(&backup);
+    Ok(())
 }
 
 pub(crate) fn upsert_install_db(root: &Path, install: &ProductInstall) -> Result<(), String> {
     let path = root.join(".product.db");
     let existing = std::fs::read(&path).unwrap_or_default();
-    let merged = merge(&existing, std::slice::from_ref(install), None)
-        .unwrap_or_else(|| encode_top(&[encode_record(install)]));
-    write_atomic(&path, &merged)
-}
-
-pub(crate) fn remove_install_db(root: &Path, product: &str) -> Result<(), String> {
-    let path = root.join(".product.db");
-    let Ok(existing) = std::fs::read(&path) else {
-        return Ok(());
-    };
-    let Some(trimmed) = merge(&existing, &[], Some(product)) else {
-        return Ok(());
-    };
-    if trimmed.is_empty() {
-        let _ = std::fs::remove_file(&path);
-        Ok(())
+    let merged = if existing.is_empty() {
+        encode_top(&[encode_record(install)])
     } else {
-        write_atomic(&path, &trimmed)
-    }
+        merge(&existing, std::slice::from_ref(install), None)
+            .ok_or_else(|| "existing .product.db could not be parsed".to_string())?
+    };
+    write_atomic(&path, &merged)
 }
 
 /// Adds or replaces one product record in Agent's own registry.

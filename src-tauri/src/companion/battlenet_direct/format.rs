@@ -232,12 +232,13 @@ fn decode_chunk(
             Ok(())
         }
         b'Z' => {
-            let mut decoder = ZlibDecoder::new(body);
+            let remaining = MAX_DECODED.saturating_sub(out.len());
+            let mut decoder = ZlibDecoder::new(body).take((remaining as u64).saturating_add(1));
             let mut decoded = Vec::new();
             decoder
                 .read_to_end(&mut decoded)
                 .map_err(|e| format!("BLTE zlib chunk failed: {e}"))?;
-            if out.len() + decoded.len() > MAX_DECODED {
+            if decoded.len() > remaining {
                 return Err("BLTE output is too large".into());
             }
             out.extend_from_slice(&decoded);
@@ -245,6 +246,9 @@ fn decode_chunk(
         }
         b'F' => {
             let nested = blte_decode(body, keys)?;
+            if out.len().saturating_add(nested.len()) > MAX_DECODED {
+                return Err("BLTE output is too large".into());
+            }
             out.extend_from_slice(&nested);
             Ok(())
         }
@@ -593,6 +597,10 @@ impl<'a> Reader<'a> {
         Self { bytes, at: 0, what }
     }
 
+    fn remaining(&self) -> usize {
+        self.bytes.len().saturating_sub(self.at)
+    }
+
     fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
         let end = self.at.checked_add(n).ok_or_else(|| format!("{} is truncated", self.what))?;
         if end > self.bytes.len() {
@@ -634,6 +642,9 @@ impl<'a> Reader<'a> {
 
     fn tags(&mut self, count: usize, entries: usize) -> Result<Vec<Tag>, String> {
         let mask_len = entries.div_ceil(8);
+        if mask_len > self.remaining() || count > self.remaining() / (3 + mask_len) {
+            return Err(format!("{} has more tags than its bytes can hold", self.what));
+        }
         let mut tags = Vec::with_capacity(count);
         for _ in 0..count {
             let name = self.cstring()?;
@@ -653,13 +664,26 @@ pub(crate) struct InstallEntry {
 }
 
 impl InstallEntry {
+    /// A strictly relative path made of plain file names only. Rejects drive
+    /// prefixes, colons, parent components, reserved Windows device names and
+    /// trailing dots/spaces that Windows would normalise to another path.
     pub(crate) fn relative_path(&self) -> Option<std::path::PathBuf> {
         let parts: Vec<&str> = self
             .path
             .split(['\\', '/'])
             .filter(|part| !part.is_empty() && *part != ".")
             .collect();
-        let safe = !parts.is_empty() && parts.iter().all(|p| *p != ".." && !p.contains('\0'));
+        let safe = !parts.is_empty()
+            && parts.iter().all(|part| {
+                *part != ".."
+                    && !part.contains(':')
+                    && !part.ends_with('.')
+                    && !part.ends_with(' ')
+                    && !part.chars().any(|c| {
+                        c.is_control() || matches!(c, '<' | '>' | '"' | '|' | '?' | '*')
+                    })
+                    && !crate::companion::rockstar::is_reserved_name(part)
+            });
         safe.then(|| parts.into_iter().collect())
     }
 }
@@ -686,6 +710,11 @@ impl InstallManifest {
         }
         let tag_count = usize::from(reader.u16()?);
         let entry_count = reader.u32()? as usize;
+        // Each entry needs at least a one-byte path, a 16-byte key and a 4-byte
+        // size; never pre-allocate from an untrusted count before checking it.
+        if entry_count > reader.remaining() / 21 {
+            return Err("install manifest entry count exceeds its bytes".into());
+        }
         let tags = reader.tags(tag_count, entry_count)?;
         let mut entries = Vec::with_capacity(entry_count);
         for _ in 0..entry_count {
@@ -745,6 +774,12 @@ impl DownloadManifest {
         } else {
             0
         };
+        let per_entry = 22usize
+            .saturating_add(if has_checksum { 4 } else { 0 })
+            .saturating_add(flag_size);
+        if entry_count > reader.remaining() / per_entry.max(1) {
+            return Err("download manifest entry count exceeds its bytes".into());
+        }
         let mut entries = Vec::with_capacity(entry_count);
         for _ in 0..entry_count {
             let ekey: EKey = reader.take(16)?.try_into().unwrap();
@@ -921,5 +956,41 @@ mod tests {
         let selected = parsed.select(&TagSet::parse("Windows"));
         assert_eq!(selected.len(), 1);
         assert_eq!(selected[0].size, 42);
+    }
+
+    #[test]
+    fn install_paths_reject_drive_prefixes_colons_and_reserved_names() {
+        let entry = |path: &str| InstallEntry {
+            path: path.to_string(),
+            ckey: [0u8; 16],
+            size: 0,
+        };
+        assert!(entry("C:/Windows/evil.exe").relative_path().is_none());
+        assert!(entry("C:evil.exe").relative_path().is_none());
+        assert!(entry("folder/file:stream").relative_path().is_none());
+        assert!(entry("folder/CON").relative_path().is_none());
+        assert!(entry("folder/name.").relative_path().is_none());
+        assert!(entry("../escape.exe").relative_path().is_none());
+        assert_eq!(
+            entry("folder\\file.bin").relative_path().unwrap(),
+            std::path::PathBuf::from("folder").join("file.bin")
+        );
+    }
+
+    #[test]
+    fn huge_manifest_counts_are_rejected_without_allocating() {
+        let mut install = Vec::new();
+        install.extend_from_slice(b"IN");
+        install.extend_from_slice(&[1, 16]);
+        install.extend_from_slice(&0u16.to_be_bytes());
+        install.extend_from_slice(&0xffff_ffffu32.to_be_bytes());
+        assert!(InstallManifest::parse(&install).is_err());
+
+        let mut download = Vec::new();
+        download.extend_from_slice(b"DL");
+        download.extend_from_slice(&[1, 16, 0]);
+        download.extend_from_slice(&0xffff_ffffu32.to_be_bytes());
+        download.extend_from_slice(&0u16.to_be_bytes());
+        assert!(DownloadManifest::parse(&download).is_err());
     }
 }

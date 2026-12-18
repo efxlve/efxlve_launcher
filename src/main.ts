@@ -131,16 +131,19 @@ void eaDirectStatus()
 void rockstarDirectStatus()
   .then((status) => {
     S.rockstarDirectEnabled = status.enabled;
+    scheduleRender();
   })
   .catch(() => undefined);
 void battlenetDirectStatus()
   .then((status) => {
     S.battlenetDirectEnabled = status.enabled;
+    scheduleRender();
   })
   .catch(() => undefined);
 void xboxDirectStatus()
   .then((status) => {
     S.xboxDirectEnabled = status.enabled;
+    scheduleRender();
   })
   .catch(() => undefined);
 void hydrateSteamDirectStatus()

@@ -356,6 +356,8 @@ fn xml_attrs(element: &str) -> Vec<(String, String)> {
         Some(pos) => &element[..pos],
         None => element,
     };
+    // Work on bytes so a non-ASCII byte inside an attribute name or value can
+    // never slice the string off a UTF-8 boundary.
     let bytes = head.as_bytes();
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -364,7 +366,6 @@ fn xml_attrs(element: &str) -> Vec<(String, String)> {
             i += 1;
             continue;
         }
-        // Read the attribute name backwards to whitespace / '<'.
         let mut name_start = i;
         while name_start > 0 {
             let prev = bytes[name_start - 1];
@@ -386,12 +387,14 @@ fn xml_attrs(element: &str) -> Vec<(String, String)> {
         while j < bytes.len() && bytes[j] != quote {
             j += 1;
         }
-        if j > bytes.len() {
+        if j >= bytes.len() {
             break;
         }
-        let name = head[name_start..i].trim();
+        let name = String::from_utf8_lossy(&bytes[name_start..i]);
+        let name = name.trim();
         if !name.is_empty() {
-            out.push((name.to_string(), xml_unescape(&head[value_start..j.min(bytes.len())])));
+            let value = String::from_utf8_lossy(&bytes[value_start..j]);
+            out.push((name.to_string(), xml_unescape(&value)));
         }
         i = j + 1;
     }
@@ -826,15 +829,20 @@ pub(crate) fn decode_title_rgl(bytes: &[u8]) -> Option<TitleRgl> {
     })
 }
 
+fn read_title_rgl(path: &Path) -> Option<TitleRgl> {
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() < 112 || meta.len() > 1_048_576 {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    decode_title_rgl(&bytes)
+}
+
 /// Looks for `title.rgl` in a game folder, one level deep.
 pub(crate) fn find_title_rgl(folder: &Path) -> Option<TitleRgl> {
     let direct = folder.join("title.rgl");
-    if direct.is_file() {
-        if let Ok(bytes) = std::fs::read(&direct) {
-            if let Some(parsed) = decode_title_rgl(&bytes) {
-                return Some(parsed);
-            }
-        }
+    if let Some(parsed) = read_title_rgl(&direct) {
+        return Some(parsed);
     }
     let entries = std::fs::read_dir(folder).ok()?;
     let mut checked = 0usize;
@@ -847,13 +855,8 @@ pub(crate) fn find_title_rgl(folder: &Path) -> Option<TitleRgl> {
             continue;
         }
         checked += 1;
-        let candidate = path.join("title.rgl");
-        if candidate.is_file() {
-            if let Ok(bytes) = std::fs::read(&candidate) {
-                if let Some(parsed) = decode_title_rgl(&bytes) {
-                    return Some(parsed);
-                }
-            }
+        if let Some(parsed) = read_title_rgl(&path.join("title.rgl")) {
+            return Some(parsed);
         }
     }
     None
@@ -1020,21 +1023,66 @@ pub(crate) struct InstalledTitle {
     pub exe: String,
 }
 
+/// Joins `raw` under `folder` only when every component is a plain name:
+/// no drive prefix, colon, parent component, reserved device name or trailing
+/// dot/space that Windows would normalise into a different path.
+pub(crate) fn safe_child(folder: &Path, raw: &str) -> Option<PathBuf> {
+    let normalized = raw.replace('\\', "/");
+    let mut target = folder.to_path_buf();
+    let mut any = false;
+    for part in normalized.split('/') {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".."
+            || part.contains(':')
+            || part.ends_with('.') || part.ends_with(' ')
+            || part.chars().any(|c| c.is_control() || matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
+            || is_reserved_name(part)
+        {
+            return None;
+        }
+        target.push(part);
+        any = true;
+    }
+    any.then_some(target)
+}
+
+/// Windows device names cannot be used as ordinary file components.
+pub(crate) fn is_reserved_name(part: &str) -> bool {
+    let stem = part.split('.').next().unwrap_or("").trim().to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.as_bytes()[3].is_ascii_digit()
+            && stem.as_bytes()[3] != b'0')
+}
+
+fn inside_folder(folder: &Path, candidate: &Path) -> bool {
+    match (folder.canonicalize(), candidate.canonicalize()) {
+        (Ok(root), Ok(real)) => real.starts_with(&root),
+        _ => false,
+    }
+}
+
 fn exe_in_folder(folder: &Path, configured: &str) -> Option<PathBuf> {
     let clean = configured.replace('\\', "/");
-    let clean = clean.trim_start_matches('/');
     if !clean.is_empty() {
-        let candidate = folder.join(clean.replace('/', std::path::MAIN_SEPARATOR_STR));
-        if candidate.is_file() {
-            return Some(candidate);
+        if let Some(candidate) = safe_child(folder, &clean) {
+            if candidate.is_file() && inside_folder(folder, &candidate) {
+                return Some(candidate);
+            }
         }
         // Some titles keep the executable in a nested folder named after the
         // title metadata's principal file.
-        if let Some(name) = Path::new(&clean).file_name() {
+        if let Some(name) = safe_child(Path::new(""), &clean).and_then(|path| path.file_name().map(|n| n.to_os_string())) {
             if let Ok(entries) = std::fs::read_dir(folder) {
                 for entry in entries.flatten() {
-                    let nested = entry.path().join(name);
-                    if nested.is_file() {
+                    if !entry.path().is_dir() {
+                        continue;
+                    }
+                    let nested = entry.path().join(&name);
+                    if nested.is_file() && inside_folder(folder, &nested) {
                         return Some(nested);
                     }
                 }
@@ -1057,7 +1105,7 @@ fn play_wrapper(folder: &Path) -> Option<PathBuf> {
     ];
     for name in preferred {
         let candidate = folder.join(name);
-        if candidate.is_file() {
+        if candidate.is_file() && inside_folder(folder, &candidate) {
             return Some(candidate);
         }
     }
@@ -1067,10 +1115,14 @@ fn play_wrapper(folder: &Path) -> Option<PathBuf> {
         .map(|entry| entry.path())
         .filter(|path| {
             path.is_file()
+                && inside_folder(folder, path)
                 && path
                     .file_name()
                     .and_then(|name| name.to_str())
-                    .map(|name| name.to_ascii_lowercase().starts_with("play") && name.to_ascii_lowercase().ends_with(".exe"))
+                    .map(|name| {
+                        let lower = name.to_ascii_lowercase();
+                        lower.starts_with("play") && lower.ends_with(".exe")
+                    })
                     .unwrap_or(false)
         })
         .collect();
@@ -1205,6 +1257,9 @@ pub(crate) fn discover() -> Vec<FoundGame> {
             })
             .unwrap_or_default();
         let _ = seen.insert(row.id.clone());
+        if let Some(hit) = hit {
+            seen.insert(hit.id.clone());
+        }
         games.push(FoundGame {
             store: "rockstar".into(),
             id: row.id,
@@ -1268,6 +1323,20 @@ fn spawn_in(exe: &Path, args: &[String], cwd: Option<&Path>) -> Result<(), Strin
     command.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// The Rockstar Games Launcher app name for a library id, when the account
+/// catalogue recorded it (for example `gtav` for `gta5`).
+fn launcher_app_name(id: &str) -> Option<String> {
+    cached_owned()
+        .into_iter()
+        .find(|row| row.id.eq_ignore_ascii_case(id))
+        .map(|row| row.app_name.trim().to_string())
+        .filter(|name| {
+            !name.is_empty()
+                && name.len() <= 64
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+}
+
 /// Starts an installed title through Rockstar's own redirector or the launcher
 /// in mini mode. Directly starting GTA V/RDR2 bypasses RGL's launch handshake
 /// and fails with ownership errors, so it is only the last resort for legacy
@@ -1289,7 +1358,8 @@ pub(crate) fn launch_game(game: &FoundGame) -> Result<(), String> {
         }
         let launcher = super::launch::client_path("rockstar");
         if let Some(launcher) = launcher {
-            let args = vec![format!("-minmodeapp={}", game.id)];
+            let app = launcher_app_name(&game.id).unwrap_or_else(|| game.id.clone());
+            let args = vec![format!("-minmodeapp={app}")];
             if spawn_in(&launcher, &args, None).is_ok() {
                 return Ok(());
             }
@@ -1314,10 +1384,11 @@ pub(crate) fn launcher_action(game_id: &str, action: &str) -> Result<(), String>
     let Some(launcher) = super::launch::client_path("rockstar") else {
         return Err("@t:accounts.clientMissing".into());
     };
+    let app = launcher_app_name(game_id).unwrap_or_else(|| game_id.to_string());
     let flag = if action == "uninstall" {
-        format!("-uninstall={game_id}")
+        format!("-uninstall={app}")
     } else {
-        format!("-install={game_id}")
+        format!("-install={app}")
     };
     spawn_in(&launcher, &["-enableFullMode".to_string(), flag], None)
 }
@@ -1479,5 +1550,28 @@ HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Rockstar Games\\Red Dead Redemption 2
         assert_eq!(achievement_id_for("rdr2", ""), Some("rdr2"));
         assert_eq!(achievement_id_for("bully", ""), None);
         assert_eq!(achievement_id_for("", "Red Dead Redemption 2"), Some("rdr2"));
+    }
+
+    #[test]
+    fn metadata_executable_paths_stay_inside_the_game_folder() {
+        let root = std::env::temp_dir().join(format!("efxlve-rockstar-exe-{}", std::process::id()));
+        let game = root.join("game");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("RDR2.exe"), b"exe").unwrap();
+        std::fs::write(root.join("outside.exe"), b"exe").unwrap();
+        assert!(exe_in_folder(&game, "RDR2.exe").is_some());
+        assert!(exe_in_folder(&game, "../outside.exe").is_none());
+        assert!(exe_in_folder(&game, "C:/Windows/System32/cmd.exe").is_none());
+        assert!(safe_child(&game, "CON").is_none());
+        assert!(safe_child(&game, "folder./x.exe").is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn malformed_attribute_bytes_do_not_panic() {
+        let attrs = xml_attrs("<App Naïve=\"ok\" Broken=\"unterminated");
+        assert!(attrs.iter().any(|(name, value)| name == "Naïve" && value == "ok"));
+        assert!(xml_attrs("<App Name=\"x\">").iter().any(|(name, value)| name == "Name" && value == "x"));
     }
 }

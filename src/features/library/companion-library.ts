@@ -13,13 +13,50 @@ import { setView, hideStore } from "../store/store-view";
 import { loadEpicAchSummaries } from "../../core/achievement-summaries";
 import { clearAchievementSummaryCache, rememberAchievementSummary } from "../../core/achievement-cache";
 import { S } from "../../core/state";
-import { toast } from "../../core/toast";
+import { progressToast, toast } from "../../core/toast";
 import { currentLanguage, localizeMessage, t } from "../../i18n";
 import { pushNotification } from "../notifications/notifications";
 import type { EpicAchievementSummary } from "../../epic";
 
 const storeIds = new Map<string, string>();
 let loginBound = false;
+
+/** Live download/extract toasts for the experimental companion CDN jobs. */
+const directProgressToasts = new Map<string, ReturnType<typeof progressToast>>();
+
+function directProgressKey(store: string, id: string): string {
+  return `${store}:${id.toLowerCase()}`;
+}
+
+function closeDirectProgress(store: string, id: string): void {
+  const key = directProgressKey(store, id);
+  directProgressToasts.get(key)?.close();
+  directProgressToasts.delete(key);
+}
+
+function updateDirectProgress(
+  store: "rockstar" | "battlenet" | "xbox",
+  payload: { id: string; name?: string; phase?: string; doneBytes: number; totalBytes: number },
+): void {
+  const key = directProgressKey(store, payload.id);
+  if (payload.phase === "done") {
+    closeDirectProgress(store, payload.id);
+    return;
+  }
+  const name = payload.name || payload.id;
+  const pct = payload.totalBytes > 0
+    ? Math.min(100, Math.max(0, Math.round((payload.doneBytes / payload.totalBytes) * 100)))
+    : 0;
+  const detail = payload.phase === "extracting"
+    ? `${t("compat.extracting")} ${pct}%`
+    : payload.phase === "preparing"
+      ? t("move.preparing")
+      : t("common.downloading", { p: pct });
+  const text = `${name} — ${detail}`;
+  const existing = directProgressToasts.get(key);
+  if (existing) existing.update(text);
+  else directProgressToasts.set(key, progressToast(text));
+}
 let xboxCatalogRequested = false;
 let xboxServiceNotified = false;
 
@@ -84,11 +121,16 @@ function bindCompanionLogin(): void {
   void listen("companion-store-changed", () => {
     void loadCompanionLibrary();
   });
+  void listen<{ id: string; name?: string; phase?: string; doneBytes: number; totalBytes: number }>("rockstar-direct-progress", (event) => {
+    updateDirectProgress("rockstar", event.payload);
+  });
   void listen<{ id: string; name?: string; installDir?: string; version?: string }>("rockstar-direct-done", (event) => {
+    closeDirectProgress("rockstar", event.payload.id);
     toast(t("rockstar.installDone", { a1: event.payload.name || event.payload.id }), "ok");
     void loadCompanionLibrary();
   });
   void listen<{ id: string; error?: string }>("rockstar-direct-failed", (event) => {
+    closeDirectProgress("rockstar", event.payload.id);
     const reason = event.payload.error || "";
     toast(
       reason === "cancelled"
@@ -97,6 +139,42 @@ function bindCompanionLogin(): void {
       "err",
     );
     void loadCompanionLibrary();
+  });
+  void listen<{ id: string; name?: string; phase?: string; doneBytes: number; totalBytes: number }>("battlenet-direct-progress", (event) => {
+    updateDirectProgress("battlenet", event.payload);
+  });
+  void listen<{ id: string; name?: string; installDir?: string; version?: string }>("battlenet-direct-done", (event) => {
+    closeDirectProgress("battlenet", event.payload.id);
+    toast(t("battlenet.installDone", { a1: event.payload.name || event.payload.id }), "ok");
+    void loadCompanionLibrary();
+  });
+  void listen<{ id: string; error?: string }>("battlenet-direct-failed", (event) => {
+    closeDirectProgress("battlenet", event.payload.id);
+    const reason = event.payload.error || "";
+    toast(
+      reason === "cancelled"
+        ? t("battlenet.installCancelled")
+        : t("battlenet.installFailed", { a1: event.payload.id, a2: localizeMessage(reason) }),
+      "err",
+    );
+    void loadCompanionLibrary();
+  });
+  void listen<{ id: string; name?: string; doneBytes: number; totalBytes: number }>("xbox-direct-progress", (event) => {
+    updateDirectProgress("xbox", event.payload);
+  });
+  void listen<{ id: string; name?: string; filePath?: string; bytes?: number }>("xbox-direct-done", (event) => {
+    closeDirectProgress("xbox", event.payload.id);
+    toast(t("xbox.packageDone", { a1: event.payload.name || event.payload.id }), "ok");
+  });
+  void listen<{ id: string; error?: string }>("xbox-direct-failed", (event) => {
+    closeDirectProgress("xbox", event.payload.id);
+    const reason = event.payload.error || "";
+    toast(
+      reason === "cancelled"
+        ? t("xbox.packageCancelled")
+        : t("xbox.packageFailed", { a1: event.payload.id, a2: localizeMessage(reason) }),
+      "err",
+    );
   });
   // A boot pass that ran while Windows reported no connection leaves covers
   // unresolved. Misses are per pass, so a retry is all it takes once the

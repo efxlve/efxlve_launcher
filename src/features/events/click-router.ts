@@ -175,7 +175,7 @@ import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "
 import { loadSharedLibrary } from "../library/shared-library";
 import { loadCompanionLibrary, syncRockstarOwned, syncUbisoftOwned, syncXboxOwned } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
-import { battlenetDirectSetEnabled, companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, rockstarDirectSetEnabled, rockstarLoginOpen, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxDirectSetEnabled, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
+import { battlenetDirectSetEnabled, companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, rockstarDirectSetEnabled, rockstarLoginOpen, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxDirectDownload, xboxDirectSetEnabled, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
 import { collectionGames } from "../../core/game-collections";
 import { allStoreSummaries, rebuildAllGamesMap, summaryOf } from "../../core/selectors";
@@ -1196,7 +1196,7 @@ document.addEventListener("click", (e) => {
     openEpicModal(id);
   } else if (act === "companion-open" && id) {
     const store = id as CompanionStore;
-    void companionOpenClient(store).catch((e: unknown) => toast(String(e), "err"));
+    void companionOpenClient(store).catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
   } else if (act === "companion-signin" || (act === "companion-link" && id === "battlenet")) {
     if (id === "ea" || id === "xbox" || id === "rockstar") {
       // These stores sign in through their own page/window; it closes itself
@@ -1243,7 +1243,7 @@ document.addEventListener("click", (e) => {
     void companionUnlink(store)
       .then(() => loadCompanionLibrary())
       .then(() => render())
-      .catch((e: unknown) => toast(String(e), "err"));
+      .catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
   } else if (act === "companion-rescan") {
     // Re-reads the client's own files (installed set) and the imported catalog.
     void loadCompanionLibrary().then(() => {
@@ -1287,7 +1287,9 @@ document.addEventListener("click", (e) => {
     // package lands. EA in direct mode downloads through the content service;
     // the dialog resolves the live package first and falls back to the EA App.
     const call = store === "xbox"
-      ? xboxInstall(gameId)
+      ? S.xboxDirectEnabled
+        ? xboxDirectDownload(gameId)
+        : xboxInstall(gameId)
       : (store === "ea" && S.eaDirectEnabled) || (store === "ubisoft" && useUbiDirectInstall())
         ? openInstallDialog(id)
         : companionGameAction(store, gameId, "install");
@@ -1319,7 +1321,7 @@ document.addEventListener("click", (e) => {
             toast(i18nT("dl.uninstalled", { a1: title }), "ok");
             return loadCompanionLibrary();
           })
-          .catch((e: unknown) => toast(String(e), "err"));
+          .catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
         return;
       }
       if (store === "ea") {
@@ -1341,7 +1343,7 @@ document.addEventListener("click", (e) => {
           );
           return loadCompanionLibrary();
         })
-        .catch((e: unknown) => toast(String(e), "err"));
+        .catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
     });
   } else if (act === "ubi-direct-cancel" && id) {
     noteDownloadInterrupted();
@@ -2311,17 +2313,29 @@ document.addEventListener("click", (e) => {
     // Experimental CDN downloads are opt-in and off by default.
     const enabled = (t as HTMLInputElement).checked;
     S.rockstarDirectEnabled = enabled;
-    void rockstarDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
+    void rockstarDirectSetEnabled(enabled).catch((e: unknown) => {
+      S.rockstarDirectEnabled = !enabled;
+      toast(localizeMessage(String(e)), "err");
+      render();
+    });
     render();
   } else if (act === "toggle-battlenet-direct") {
     const enabled = (t as HTMLInputElement).checked;
     S.battlenetDirectEnabled = enabled;
-    void battlenetDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
+    void battlenetDirectSetEnabled(enabled).catch((e: unknown) => {
+      S.battlenetDirectEnabled = !enabled;
+      toast(localizeMessage(String(e)), "err");
+      render();
+    });
     render();
   } else if (act === "toggle-xbox-direct") {
     const enabled = (t as HTMLInputElement).checked;
     S.xboxDirectEnabled = enabled;
-    void xboxDirectSetEnabled(enabled).catch((e: unknown) => toast(String(e), "err"));
+    void xboxDirectSetEnabled(enabled).catch((e: unknown) => {
+      S.xboxDirectEnabled = !enabled;
+      toast(localizeMessage(String(e)), "err");
+      render();
+    });
     render();
   } else if (act === "toggle-screenshot-compression") {
     S.screenshotCompressionEnabled = !S.screenshotCompressionEnabled;

@@ -5182,5 +5182,14 @@
   "accounts.xboxNotOwned": "This Xbox title is not owned by the linked account.",
   "accounts.xboxNoProduct": "Xbox could not resolve this title's Store product.",
   "xbox.downloadBusy": "An Xbox package download for this game is already running.",
-  "accounts.note.rockstar": "The library comes from the Rockstar Games account's owned titles; the Rockstar Games Launcher installs, updates and launches games unless the experimental CDN path is turned on."
+  "accounts.note.rockstar": "The library comes from the Rockstar Games account's owned titles; the Rockstar Games Launcher installs, updates and launches games unless the experimental CDN path is turned on.",
+  "battlenet.installDone": "{a1} finished installing.",
+  "battlenet.installFailed": "{a1} install failed: {a2}",
+  "battlenet.installCancelled": "Battle.net download cancelled.",
+  "battlenet.downloadBusy": "A Battle.net download for this game is already running.",
+  "battlenet.notManaged": "This folder is not managed by the experimental Battle.net installer.",
+  "battlenet.clientRunning": "Close the Battle.net client before uninstalling this game.",
+  "xbox.packageDone": "{a1} package downloaded.",
+  "xbox.packageFailed": "{a1} download failed: {a2}",
+  "xbox.packageCancelled": "Xbox package download cancelled."
 }

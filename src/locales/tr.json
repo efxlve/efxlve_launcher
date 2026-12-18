@@ -5182,5 +5182,14 @@
   "accounts.xboxNotOwned": "Bu Xbox oyunu bağlı hesaba ait değil.",
   "accounts.xboxNoProduct": "Xbox bu oyunun Store ürününü çözemedi.",
   "xbox.downloadBusy": "Bu oyun için Xbox paket indirmesi zaten çalışıyor.",
-  "accounts.note.rockstar": "Kütüphane, Rockstar Games hesabındaki sahip olunan oyunlardan gelir; deneysel CDN yolu açılmadıkça oyunları Rockstar Games Launcher kurar, günceller ve başlatır."
+  "accounts.note.rockstar": "Kütüphane, Rockstar Games hesabındaki sahip olunan oyunlardan gelir; deneysel CDN yolu açılmadıkça oyunları Rockstar Games Launcher kurar, günceller ve başlatır.",
+  "battlenet.installDone": "{a1} kurulumu tamamlandı.",
+  "battlenet.installFailed": "{a1} kurulumu başarısız: {a2}",
+  "battlenet.installCancelled": "Battle.net indirmesi iptal edildi.",
+  "battlenet.downloadBusy": "Bu oyun için zaten bir Battle.net indirmesi çalışıyor.",
+  "battlenet.notManaged": "Bu klasör deneysel Battle.net kurucusu tarafından yönetilmiyor.",
+  "battlenet.clientRunning": "Bu oyunu kaldırmadan önce Battle.net istemcisini kapat.",
+  "xbox.packageDone": "{a1} paketi indirildi.",
+  "xbox.packageFailed": "{a1} indirmesi başarısız: {a2}",
+  "xbox.packageCancelled": "Xbox paket indirmesi iptal edildi."
 }

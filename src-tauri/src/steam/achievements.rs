@@ -3673,6 +3673,8 @@ fn notification_store_key(app_id: &str) -> &'static str {
         "ubisoft"
     } else if app_id.starts_with("ea::") {
         "ea"
+    } else if app_id.starts_with("rockstar::") {
+        "rockstar"
     } else if app_id.starts_with("xbox::") {
         "xbox"
     } else if app_id.starts_with("amazon::") {

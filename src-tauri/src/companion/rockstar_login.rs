@@ -9,6 +9,7 @@
 //! All of this is an undocumented first-party flow; failures are isolated to
 //! this module and fall back to local install detection.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
@@ -25,6 +26,8 @@ const ROS_BASE: &str = "https://rgl-prod.ros.rockstargames.com/launcher/11/launc
 const TICKET_MARGIN_SECS: u64 = 15 * 60;
 
 static SESSION: Mutex<Option<RockstarTokens>> = Mutex::new(None);
+/// One code exchange at a time; the login page can repeat its redirect call.
+static ACCEPTING: AtomicBool = AtomicBool::new(false);
 
 const BRIDGE_SCRIPT: &str = r#"
 (function () {
@@ -310,8 +313,10 @@ pub(crate) async fn fetch_account(ticket: &str) -> Result<rockstar::AccountApps,
     let xml = fetch_account_xml(ticket).await?;
     // A maintenance page or an error document still arrives as HTTP 200; an
     // empty parse would otherwise wipe the cached catalogue as zero games.
-    let has_results = xml.contains("<Result") || xml.contains("<Apps") || xml.contains("<RglUiPackages");
-    if !has_results || (xml.contains("<Error") && !xml.contains("<Apps") && !xml.contains("<RglUiPackages")) {
+    let lower = xml.to_ascii_lowercase();
+    let has_apps = lower.contains("<apps") || lower.contains("<rgluipackages");
+    let has_result = lower.contains("<result");
+    if (!has_result && !has_apps) || (lower.contains("<error") && !has_apps) {
         return Err("Rockstar account response was not the owned-packages XML".into());
     }
     Ok(rockstar::parse_account(&xml))
@@ -406,6 +411,7 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
     if let Some(webview) = window.get_webview(LABEL) {
         let _ = webview.close();
     }
+    ACCEPTING.store(false, Ordering::SeqCst);
     let (x, y, width, height) = centered(&window);
     let url = url::Url::parse(SIGN_IN_URL).map_err(|e| e.to_string())?;
     let app_nav = app.clone();
@@ -423,6 +429,9 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
                     return false;
                 }
                 if let Some(code) = query.get("code").filter(|code| !code.is_empty()).cloned() {
+                    if ACCEPTING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+                        return false;
+                    }
                     let mut cookies = Vec::new();
                     if let Ok(cookie_url) = url::Url::parse("https://socialclub.rockstargames.com/") {
                         if let Some(webview) = app_nav.get_webview(LABEL) {
@@ -436,7 +445,11 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
                     let handle = app_nav.clone();
                     tauri::async_runtime::spawn(async move {
                         accept_code(&handle, &code, cookies).await;
+                        ACCEPTING.store(false, Ordering::SeqCst);
                     });
+                } else {
+                    let _ = app_nav.emit("companion-signin-failed", "@t:accounts.rockstarLoginFailed");
+                    hide_login(&app_nav);
                 }
                 return false;
             }

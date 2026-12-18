@@ -93,7 +93,12 @@ pub(crate) fn parse_awarded(value: &serde_json::Value) -> Vec<Awarded> {
                 .unwrap_or("")
                 .trim();
             let date = if achieved && !raw_date.is_empty() {
-                Some(raw_date.replace(' ', "T"))
+                // SCAPI timestamps are UTC without a zone suffix; mark them so
+                // the frontend does not read them as local time.
+                let iso = raw_date.replace(' ', "T");
+                let zoned = iso.ends_with('Z')
+                    || iso.rfind(['+', '-']).is_some_and(|at| at > 10);
+                Some(if zoned { iso } else { format!("{iso}Z") })
             } else {
                 None
             };
@@ -182,7 +187,7 @@ async fn fetch_steam_schema(app_id: u32, language: &str) -> Option<Vec<Community
     }
     let url = format!("{STEAM_ACHIEVEMENTS_URL}/{app_id}?l={lang}");
     let fetched = match client() {
-        Ok(client) => match client.get(&url).header("Accept-Language", &lang).send().await {
+        Ok(client) => match client.get(&url).send().await {
             Ok(response) if response.status().is_success() => response
                 .text()
                 .await
@@ -541,10 +546,12 @@ fn steam_response(
         .filter_map(|entry| entry.id.parse::<u32>().ok().map(|number| (number, entry)))
         .collect();
     let mut items = Vec::new();
+    let mut used_numbers = std::collections::HashSet::new();
     for achievement in schema {
         let Some(number) = numbers.get(&achievement.api_name).copied() else {
             continue;
         };
+        used_numbers.insert(number);
         let entry = by_number.get(&number);
         let unlocked = entry.map(|row| row.achieved).unwrap_or(false);
         let unlock_date = if unlocked {
@@ -574,6 +581,25 @@ fn steam_response(
     }
     if items.is_empty() {
         return numbered_response(awarded);
+    }
+    // A partial name match still keeps the mapped rows; surface any remaining
+    // awarded entries honestly by number instead of dropping them from the set.
+    for entry in awarded {
+        let Ok(number) = entry.id.parse::<u32>() else {
+            continue;
+        };
+        if used_numbers.contains(&number) {
+            continue;
+        }
+        items.push(AchievementItem {
+            name: entry.id.clone(),
+            display_name: format!("Achievement {}", entry.id),
+            description: String::new(),
+            unlocked: entry.achieved,
+            unlock_date: entry.date.clone(),
+            is_base: true,
+            ..Default::default()
+        });
     }
     let mut data = GameAchievementsResponse {
         total_achievements: items.len() as u32,
@@ -738,7 +764,7 @@ mod tests {
         let rows = parse_awarded(&value);
         assert_eq!(rows.len(), 3);
         assert!(rows[0].achieved);
-        assert_eq!(rows[0].date.as_deref(), Some("2026-01-02T03:04:05"));
+        assert_eq!(rows[0].date.as_deref(), Some("2026-01-02T03:04:05Z"));
         assert!(!rows[1].achieved);
         assert!(!rows[2].achieved);
         assert!(rows[2].date.is_none());
