@@ -21,8 +21,8 @@ mod queue;
 mod tree;
 mod uninstall;
 
-// guard.rs: delete-safety checks shared with the GOG uninstall.
-pub(crate) use guard::{force_remove_dir_all, is_safe_game_dir};
+// guard.rs: path checks shared with the GOG download and uninstall.
+pub(crate) use guard::{force_remove_dir_all, is_safe_game_dir, is_safe_install_base};
 
 // launch.rs: epic_launch_game, epic_stop_game, stop_game_at_path, discover_game_executables, image_inside_install, refresh_main_window, game_process_pids, is_game_process_running
 #[allow(unused_imports)]

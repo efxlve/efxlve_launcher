@@ -443,6 +443,7 @@ pub async fn gog_install_game(
     if !dlc_ids.is_empty() && !is_update {
         return Err("@t:dl.notInstalled".to_string());
     }
+    let install_base = default_install_base(&app);
     let target_dir = if let Some(existing) = installed.get(&clean_id) {
         let candidate = picked
             .clone()
@@ -453,10 +454,18 @@ pub async fn gog_install_game(
     } else if let Some(picked) = picked {
         picked
     } else {
-        default_install_base(&app)
+        install_base.clone()
     };
-    // A download writes a whole game tree: refuse system roots and user folders.
-    if !crate::legendary::transfers::is_safe_game_dir(&target_dir, &default_install_base(&app)) {
+    // A fresh `download` takes the base folder and creates the game's own
+    // folder inside it, so the base itself is a valid target. An update writes
+    // the game folder directly, which must not be the install root. Both must
+    // stay clear of system roots and user folders.
+    let safe_target = if is_update {
+        crate::legendary::transfers::is_safe_game_dir(&target_dir, &install_base)
+    } else {
+        crate::legendary::transfers::is_safe_install_base(&target_dir)
+    };
+    if !safe_target {
         let mut state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
         if state_guard
             .as_ref()

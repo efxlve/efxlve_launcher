@@ -17,7 +17,13 @@ pub(super) fn plain_folder_name(name: &str) -> bool {
         && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
 }
 
-pub(crate) fn is_safe_game_dir(path: &Path, install_root: &Path) -> bool {
+/// Path rules shared by game folders and the install bases that receive them.
+///
+/// When `install_root` is set, the root itself and the given path are compared:
+/// a game folder must never be the install root, because that is the folder a
+/// delete or move would empty. A fresh GOG download targets the base folder and
+/// lets gogdl create the game's own folder inside it, so it passes `None`.
+fn is_safe_tree(path: &Path, install_root: Option<&Path>) -> bool {
     if !path.is_absolute() {
         return false;
     }
@@ -41,23 +47,25 @@ pub(crate) fn is_safe_game_dir(path: &Path, install_root: &Path) -> bool {
     // Must not be the default or the configured install root itself. A custom
     // Epic folder is often on another drive, so the caller passes the active
     // root rather than only the built-in default.
-    if let Ok(canon_def) = install_root.canonicalize() {
-        let def_s = canon_def
+    if let Some(install_root) = install_root {
+        if let Ok(canon_def) = install_root.canonicalize() {
+            let def_s = canon_def
+                .to_string_lossy()
+                .to_lowercase()
+                .replace('/', "\\");
+            let def_s = def_s.trim_start_matches(r"\\?\");
+            if s_trimmed == def_s.trim_end_matches('\\') {
+                return false;
+            }
+        }
+        let def_raw = install_root
             .to_string_lossy()
             .to_lowercase()
             .replace('/', "\\");
-        let def_s = def_s.trim_start_matches(r"\\?\");
-        if s_trimmed == def_s.trim_end_matches('\\') {
+        let def_raw = def_raw.trim_start_matches(r"\\?\");
+        if s_trimmed == def_raw.trim_end_matches('\\') {
             return false;
         }
-    }
-    let def_raw = install_root
-        .to_string_lossy()
-        .to_lowercase()
-        .replace('/', "\\");
-    let def_raw = def_raw.trim_start_matches(r"\\?\");
-    if s_trimmed == def_raw.trim_end_matches('\\') {
-        return false;
     }
 
     // Critical Windows locations are rejected on every drive, not only on C:.
@@ -144,6 +152,20 @@ pub(crate) fn is_safe_game_dir(path: &Path, install_root: &Path) -> bool {
     true
 }
 
+/// Validates a game folder that may be deleted, moved or updated. The install
+/// root itself is rejected because those operations would empty it.
+pub(crate) fn is_safe_game_dir(path: &Path, install_root: &Path) -> bool {
+    is_safe_tree(path, Some(install_root))
+}
+
+/// Validates a base folder that will receive a new game tree. Unlike
+/// `is_safe_game_dir`, the base itself is allowed (it is where gogdl creates
+/// the game's own folder), while system roots and user folders are still
+/// refused.
+pub(crate) fn is_safe_install_base(path: &Path) -> bool {
+    is_safe_tree(path, None)
+}
+
 /// Recursively removes a directory on Windows, stripping any read-only attributes
 /// that would otherwise cause `ERROR_ACCESS_DENIED` during deletion.
 ///
@@ -220,7 +242,7 @@ pub(crate) fn force_remove_dir_all(path: &Path) -> std::io::Result<()> {
 mod name_tests {
     use std::path::PathBuf;
 
-    use super::{is_safe_game_dir, plain_folder_name};
+    use super::{is_safe_game_dir, is_safe_install_base, plain_folder_name};
 
     #[test]
     fn folder_names_cannot_escape_the_install_root() {
@@ -276,5 +298,34 @@ mod name_tests {
             &PathBuf::from(r"E:\SteamLibrary\Game"),
             &root
         ));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_install_base_may_be_the_default_root_itself() {
+        assert!(is_safe_install_base(&PathBuf::from(
+            r"C:\Users\Efe\Games\GOG"
+        )));
+        assert!(is_safe_install_base(&PathBuf::from(r"D:\Games\GOG")));
+        for path in [
+            r"C:\",
+            r"D:\",
+            r"C:\Windows",
+            r"C:\Windows\System32",
+            r"C:\Program Files",
+            r"C:\ProgramData",
+            r"C:\Users",
+            r"C:\Users\Efe",
+        ] {
+            assert!(
+                !is_safe_install_base(&PathBuf::from(path)),
+                "{path} must not be accepted as an install base"
+            );
+        }
+        if let Ok(profile) = std::env::var("USERPROFILE") {
+            let profile = PathBuf::from(profile);
+            assert!(!is_safe_install_base(&profile));
+            assert!(!is_safe_install_base(&profile.join("Desktop")));
+        }
     }
 }
