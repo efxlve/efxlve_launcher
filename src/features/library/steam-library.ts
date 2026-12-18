@@ -13,7 +13,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../../core/constants";
 import { pushRecent, pushRecentInstall } from "../../core/recent";
-import { setSteamSummaries } from "../../core/selectors";
+import { setSteamSummaries, summaryOf } from "../../core/selectors";
 import { notify, openEpicModal, scheduleRender } from "../../core/render";
 import { updateBadge } from "../../core/nav";
 import { patchLibraryCardDom } from "../../core/game-view";
@@ -262,11 +262,35 @@ export async function refreshSteamStatus(): Promise<void> {
   }
 }
 
+/**
+ * A compact signature of the fields the open game page paints from the library
+ * summary. Comparing it before and after a load avoids rebuilding the page
+ * (and losing tab-local DOM state) when a resync changed nothing for it.
+ */
+function steamModalSnapshot(): { appName: string; state: string } | null {
+  const appName = S.currentModalAppName;
+  if (!appName?.startsWith("steam::")) return null;
+  const s = summaryOf(appName);
+  if (!s) return null;
+  return {
+    appName,
+    state: JSON.stringify([
+      s.installed,
+      s.installed ? s.updateAvailable : false,
+      s.installPath,
+      s.installedVersion,
+      s.version,
+      s.installSize,
+    ]),
+  };
+}
+
 /** Keeps an open Steam game page in step with a fresh library snapshot. */
-function refreshOpenSteamModal(): void {
-  if (S.currentModalAppName?.startsWith("steam::")) {
-    openEpicModal(S.currentModalAppName, false, false);
-  }
+function refreshOpenSteamModal(before: { appName: string; state: string } | null): void {
+  const after = steamModalSnapshot();
+  if (!after) return;
+  if (before && before.appName === after.appName && before.state === after.state) return;
+  openEpicModal(after.appName, false, false);
 }
 
 /**
@@ -279,6 +303,7 @@ function refreshOpenSteamModal(): void {
  */
 async function loadSteamLibraryOnce(force = false): Promise<string | null> {
   S.steamLibrarySyncing = true;
+  const modalBefore = steamModalSnapshot();
   // The boot hydration may not have finished yet; one cheap status check keeps
   // the owned fetch from being skipped (no network while no login is pending).
   if (S.steamAuth === null) {
@@ -318,7 +343,7 @@ async function loadSteamLibraryOnce(force = false): Promise<string | null> {
     S.steamOwnedCount = 0;
     S.steamSharedIds = new Set();
     S.steamLibrarySyncing = false;
-    refreshOpenSteamModal();
+    refreshOpenSteamModal(modalBefore);
     return null;
   }
 
@@ -371,7 +396,7 @@ async function loadSteamLibraryOnce(force = false): Promise<string | null> {
     }
   } finally {
     S.steamLibrarySyncing = false;
-    refreshOpenSteamModal();
+    refreshOpenSteamModal(modalBefore);
   }
   scheduleRender();
   void syncUncachedLibraryIgdb(1200);
