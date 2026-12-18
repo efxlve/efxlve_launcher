@@ -1,10 +1,11 @@
 //! Rockstar Games account sign-in and owned-library import.
 //!
-//! The sign-in page is opened in a child webview with the small `rgscQuery`
-//! bridge the launcher page expects. When the login succeeds the bridge hands
-//! back the auth code, which is exchanged at `rgl.rockstargames.com` for the
-//! launcher token. A ROS ticket then reads the account's package list. The
-//! Social Club bearer cookie (when present) is kept for achievements.
+//! The real sign-in form is opened in a child webview with the small
+//! `rgscQuery` bridge the launcher page expects. When the login succeeds the
+//! bridge hands back the auth code, which is exchanged at
+//! `rgl.rockstargames.com` for the launcher token. A ROS ticket then reads the
+//! account's package list. The Social Club bearer cookie (when present) is
+//! kept for achievements.
 //!
 //! All of this is an undocumented first-party flow; failures are isolated to
 //! this module and fall back to local install detection.
@@ -19,7 +20,7 @@ use super::rockstar;
 use super::rockstar_vault::{self, RockstarTokens};
 
 const LABEL: &str = "rockstar-login";
-const SIGN_IN_URL: &str = "https://signin.rockstargames.com/robots.txt";
+const SIGN_IN_URL: &str = "https://signin.rockstargames.com/signin/user-form?cid=launcher&lang=en-US";
 const LAUNCHER_SITE: &str = "https://rgl.rockstargames.com";
 const GATEWAY: &str = "https://rgl.rockstargames.com/api/connect/gateway";
 const ROS_BASE: &str = "https://rgl-prod.ros.rockstargames.com/launcher/11/launcherservices/";
@@ -76,31 +77,33 @@ const BRIDGE_SCRIPT: &str = r#"
     }
     return ++seq;
   };
-  // Replace the blank robots.txt document with the launcher sign-in form once.
-  if (window.__efxlveRgscFormLoaded) return 'ok';
-  window.__efxlveRgscFormLoaded = true;
-  var form = '/signin/user-form?cid=launcher&lang=en-US';
-  fetch(form, { credentials: 'include' })
-    .then(function (r) { return r.text(); })
-    .then(function (h) {
-      history.replaceState(null, '', form);
-      document.open();
-      document.write(h);
-      document.close();
+  // Keep the launcher settings button hidden and pin the close control on top
+  // of the page without replacing or rewriting the sign-in document.
+  function decorate() {
+    var head = document.head || document.documentElement;
+    if (head && !document.getElementById('efxlve-close-style')) {
       var css = document.createElement('style');
+      css.id = 'efxlve-close-style';
       css.textContent = '[data-ui-name="launcherSettings"]{display:none!important}';
-      (document.head || document.documentElement).appendChild(css);
-      var close = document.createElement('button');
-      close.type = 'button';
-      close.textContent = '\u2715';
-      close.title = 'Close';
-      close.style.cssText = 'position:fixed;top:10px;right:10px;z-index:2147483647;width:32px;height:32px;border:0;border-radius:50%;background:rgba(20,20,20,.72);color:#fff;font-size:15px;line-height:32px;cursor:pointer;padding:0;';
-      close.addEventListener('click', function () {
-        location.replace('https://efxlve.local/rockstar-session?cancel=1');
-      });
-      (document.body || document.documentElement).appendChild(close);
-    })
-    .catch(function () {});
+      head.appendChild(css);
+    }
+    if (!document.body || document.getElementById('efxlve-rockstar-close')) return;
+    var close = document.createElement('button');
+    close.id = 'efxlve-rockstar-close';
+    close.type = 'button';
+    close.textContent = '\u2715';
+    close.title = 'Close';
+    close.style.cssText = 'position:fixed;top:10px;right:10px;z-index:2147483647;width:32px;height:32px;border:0;border-radius:50%;background:rgba(20,20,20,.72);color:#fff;font-size:15px;line-height:32px;cursor:pointer;padding:0;';
+    close.addEventListener('click', function () {
+      location.replace('https://efxlve.local/rockstar-session?cancel=1');
+    });
+    document.body.appendChild(close);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', decorate);
+  } else {
+    decorate();
+  }
   return 'ok';
 })();
 "#;
@@ -339,6 +342,31 @@ pub(crate) async fn sync_owned() -> Result<usize, String> {
     Ok(owned.len())
 }
 
+/// Reads the Social Club cookies (bearer/refresh) from the shared WebView2
+/// profile. The cookie query pumps the window message queue while it waits, so
+/// it deadlocks on the main thread or inside `on_navigation`; ask the main
+/// webview from a blocking worker instead.
+async fn socialclub_cookies(app: &AppHandle) -> Vec<(String, String)> {
+    let handle = app.clone();
+    let read = tauri::async_runtime::spawn_blocking(move || {
+        let Ok(cookie_url) = url::Url::parse("https://socialclub.rockstargames.com/") else {
+            return Vec::new();
+        };
+        let Some(webview) = handle.get_webview("main") else {
+            return Vec::new();
+        };
+        webview
+            .cookies_for_url(cookie_url)
+            .map(|list| {
+                list.into_iter()
+                    .map(|cookie| (cookie.name().to_string(), cookie.value().to_string()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
+    read.await.unwrap_or_default()
+}
+
 async fn accept_code(app: &AppHandle, code: &str, cookies: Vec<(String, String)>) {
     let result = async {
         let fingerprint_state = rockstar_vault::fingerprint_state();
@@ -425,31 +453,28 @@ pub async fn open_login(app: AppHandle) -> Result<(), String> {
             {
                 let query: std::collections::HashMap<_, _> = target.query_pairs().into_owned().collect();
                 if query.get("cancel").map(|value| value.as_str()) == Some("1") {
-                    hide_login(&app_nav);
+                    let handle = app_nav.clone();
+                    let scheduled = handle.clone();
+                    let _ = handle.run_on_main_thread(move || hide_login(&scheduled));
                     return false;
                 }
                 if let Some(code) = query.get("code").filter(|code| !code.is_empty()).cloned() {
                     if ACCEPTING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
                         return false;
                     }
-                    let mut cookies = Vec::new();
-                    if let Ok(cookie_url) = url::Url::parse("https://socialclub.rockstargames.com/") {
-                        if let Some(webview) = app_nav.get_webview(LABEL) {
-                            if let Ok(list) = webview.cookies_for_url(cookie_url) {
-                                for cookie in list {
-                                    cookies.push((cookie.name().to_string(), cookie.value().to_string()));
-                                }
-                            }
-                        }
-                    }
                     let handle = app_nav.clone();
                     tauri::async_runtime::spawn(async move {
+                        let cookies = socialclub_cookies(&handle).await;
                         accept_code(&handle, &code, cookies).await;
                         ACCEPTING.store(false, Ordering::SeqCst);
                     });
                 } else {
-                    let _ = app_nav.emit("companion-signin-failed", "@t:accounts.rockstarLoginFailed");
-                    hide_login(&app_nav);
+                    let handle = app_nav.clone();
+                    let scheduled = handle.clone();
+                    let _ = handle.run_on_main_thread(move || {
+                        let _ = scheduled.emit("companion-signin-failed", "@t:accounts.rockstarLoginFailed");
+                        hide_login(&scheduled);
+                    });
                 }
                 return false;
             }
@@ -486,5 +511,24 @@ mod tests {
         // Keep base64 imported in this module's test build for future cookie
         // payloads; the current sign-in JSON is plain percent-encoded.
         let _ = base64::engine::general_purpose::STANDARD.encode(b"x");
+    }
+
+    #[test]
+    fn sign_in_loads_the_real_form_without_rewriting_the_document() {
+        assert!(SIGN_IN_URL.starts_with("https://signin.rockstargames.com/signin/user-form?"));
+        for forbidden in ["document.write", "document.open", "document.close", "replaceState"] {
+            assert!(!BRIDGE_SCRIPT.contains(forbidden), "{forbidden}");
+        }
+        for required in [
+            "rgscQuery",
+            "rgscAddSubscription",
+            "CallAuthResult",
+            "rockstar-session?code=",
+            "rockstar-session?cancel=1",
+            "efxlve-rockstar-close",
+            "launcherSettings",
+        ] {
+            assert!(BRIDGE_SCRIPT.contains(required), "{required}");
+        }
     }
 }
