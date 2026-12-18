@@ -4,13 +4,14 @@
 //! `rgscQuery` bridge the launcher page expects. When the login succeeds the
 //! bridge hands back the auth code, which is exchanged at
 //! `rgl.rockstargames.com` for the launcher token. A ROS ticket then reads the
-//! account's package list. The Social Club bearer cookie (when present) is
-//! kept for achievements.
+//! account's package list. The short-lived Social Club bearer used by SCAPI
+//! (achievements) is minted from the browser profile's sign-in session and
+//! renewed through `/connect/refreshaccess`.
 //!
 //! All of this is an undocumented first-party flow; failures are isolated to
 //! this module and fall back to local install detection.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewBuilder, WebviewUrl};
@@ -21,6 +22,11 @@ use super::rockstar_vault::{self, RockstarTokens};
 
 const LABEL: &str = "rockstar-login";
 const SIGN_IN_URL: &str = "https://signin.rockstargames.com/signin/user-form?cid=launcher&lang=en-US";
+const SOCIALCLUB_AUTH_URL: &str = "https://signin.rockstargames.com/connect/authorize/socialclub";
+const SOCIALCLUB_REFRESH_URL: &str = "https://socialclub.rockstargames.com/connect/refreshaccess";
+const AUTH_LABEL_PREFIX: &str = "rockstar-socialclub-auth-";
+static AUTH_SEQ: AtomicU64 = AtomicU64::new(0);
+static BEARER_MINT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const LAUNCHER_SITE: &str = "https://rgl.rockstargames.com";
 const GATEWAY: &str = "https://rgl.rockstargames.com/api/connect/gateway";
 const ROS_BASE: &str = "https://rgl-prod.ros.rockstargames.com/launcher/11/launcherservices/";
@@ -367,6 +373,154 @@ async fn socialclub_cookies(app: &AppHandle) -> Vec<(String, String)> {
     read.await.unwrap_or_default()
 }
 
+fn jwt_expires_at(token: &str) -> Option<u64> {
+    use base64::Engine;
+    let payload = token.split('.').nth(1)?;
+    let trimmed = payload.trim_end_matches('=');
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(trimmed)
+        .ok()?;
+    let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    value.get("exp")?.as_u64()
+}
+
+fn bearer_is_fresh(token: &str) -> bool {
+    if token.is_empty() {
+        return false;
+    }
+    match jwt_expires_at(token) {
+        Some(expires) => expires > now_secs().saturating_add(15),
+        None => true,
+    }
+}
+
+fn merge_set_cookies(cookies: &mut Vec<(String, String)>, headers: &reqwest::header::HeaderMap) {
+    for raw in headers.get_all(reqwest::header::SET_COOKIE).iter() {
+        let Ok(text) = raw.to_str() else {
+            continue;
+        };
+        let Some(pair) = text.split(';').next() else {
+            continue;
+        };
+        let Some((name, value)) = pair.split_once('=') else {
+            continue;
+        };
+        let name = name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let value = value.trim();
+        if let Some(existing) = cookies.iter_mut().find(|(key, _)| key == name) {
+            existing.1 = value.to_string();
+        } else {
+            cookies.push((name.to_string(), value.to_string()));
+        }
+    }
+}
+
+/// Renews the short-lived Social Club bearer from the saved browser session.
+/// `/connect/refreshaccess` also rotates the WAF cookies, so both the bearer
+/// and the cookie jar are replaced together.
+async fn refresh_socialclub_bearer(tokens: &RockstarTokens) -> Option<RockstarTokens> {
+    if tokens.sc_bearer.is_empty() || tokens.sc_cookies.is_empty() {
+        return None;
+    }
+    let cookie_header = tokens
+        .sc_cookies
+        .iter()
+        .filter(|(name, _)| !name.is_empty())
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    let response = client()
+        .ok()?
+        .post(SOCIALCLUB_REFRESH_URL)
+        .header("X-Requested-With", "XMLHttpRequest")
+        .header("Referer", "https://socialclub.rockstargames.com/")
+        .header("Origin", "https://socialclub.rockstargames.com")
+        .header("Cookie", cookie_header)
+        .form(&[("accessToken", tokens.sc_bearer.as_str())])
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let mut next = tokens.clone();
+    merge_set_cookies(&mut next.sc_cookies, response.headers());
+    let bearer = extract_bearer(&next.sc_cookies);
+    if !bearer_is_fresh(&bearer) {
+        return None;
+    }
+    next.sc_bearer = bearer;
+    Some(next)
+}
+
+/// Mints a fresh Social Club bearer in a hidden child webview. Opening
+/// `/connect/authorize/socialclub` with the launcher sign-in session in the
+/// profile makes Rockstar's own page run its gateway flow and set the
+/// `BearerToken` cookie; no password or form is shown.
+async fn mint_socialclub_bearer(app: &AppHandle) -> Result<Vec<(String, String)>, String> {
+    let window = app
+        .get_window("main")
+        .ok_or_else(|| "@t:win.mainWindowNotFound".to_string())?;
+    let label = format!(
+        "{AUTH_LABEL_PREFIX}{}",
+        AUTH_SEQ.fetch_add(1, Ordering::SeqCst)
+    );
+    let url = url::Url::parse(SOCIALCLUB_AUTH_URL).map_err(|e| e.to_string())?;
+    let builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
+        .background_color(tauri::webview::Color(0, 0, 0, 255));
+    let webview = crate::child_webview::add_child(&window, builder, -10_000.0, -10_000.0, 480.0, 640.0, false)
+        .await?;
+    let started = std::time::Instant::now();
+    let mut cookies = Vec::new();
+    while started.elapsed() < std::time::Duration::from_secs(15) {
+        let current = socialclub_cookies(app).await;
+        // The profile can still hold an expired cookie from an earlier visit;
+        // wait until this page load mints a token that is actually usable.
+        if bearer_is_fresh(&extract_bearer(&current)) {
+            cookies = current;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    let _ = webview.close();
+    if !bearer_is_fresh(&extract_bearer(&cookies)) {
+        return Err("Rockstar Social Club bearer was not issued".to_string());
+    }
+    Ok(cookies)
+}
+
+/// A usable Social Club bearer for SCAPI, refreshing the saved one first and
+/// falling back to minting one from the browser session in `mint_socialclub_bearer`.
+pub(crate) async fn ensure_socialclub_bearer(app: &AppHandle, force: bool) -> Option<String> {
+    let tokens = current_tokens()?;
+    if !force && bearer_is_fresh(&tokens.sc_bearer) {
+        return Some(tokens.sc_bearer);
+    }
+    let _guard = BEARER_MINT.lock().await;
+    let tokens = current_tokens()?;
+    if !force && bearer_is_fresh(&tokens.sc_bearer) {
+        return Some(tokens.sc_bearer);
+    }
+    if let Some(next) = refresh_socialclub_bearer(&tokens).await {
+        let bearer = next.sc_bearer.clone();
+        store_session(&next);
+        return Some(bearer);
+    }
+    let cookies = mint_socialclub_bearer(app).await.ok()?;
+    let bearer = extract_bearer(&cookies);
+    if bearer.is_empty() {
+        return None;
+    }
+    let mut next = current_tokens()?;
+    next.sc_bearer = bearer.clone();
+    next.sc_cookies = cookies;
+    store_session(&next);
+    Some(bearer)
+}
+
 async fn accept_code(app: &AppHandle, code: &str, cookies: Vec<(String, String)>) {
     let result = async {
         let fingerprint_state = rockstar_vault::fingerprint_state();
@@ -511,6 +665,39 @@ mod tests {
         // Keep base64 imported in this module's test build for future cookie
         // payloads; the current sign-in JSON is plain percent-encoded.
         let _ = base64::engine::general_purpose::STANDARD.encode(b"x");
+    }
+
+    #[test]
+    fn bearer_expiry_and_rotated_cookies_are_parsed() {
+        use base64::Engine;
+        let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(r#"{"exp":2000000000}"#);
+        let token = format!("header.{payload}.signature");
+        assert_eq!(jwt_expires_at(&token), Some(2_000_000_000));
+        assert_eq!(jwt_expires_at("opaque-token"), None);
+        assert!(bearer_is_fresh(&token));
+        assert!(!bearer_is_fresh(""));
+        let expired_payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(r#"{"exp":1}"#);
+        assert!(!bearer_is_fresh(&format!("h.{expired_payload}.s")));
+
+        let mut cookies = vec![
+            ("BearerToken".to_string(), "old".to_string()),
+            ("persist".to_string(), "1".to_string()),
+        ];
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.append(
+            reqwest::header::SET_COOKIE,
+            "BearerToken=new; Path=/; HttpOnly".parse().unwrap(),
+        );
+        headers.append(
+            reqwest::header::SET_COOKIE,
+            "TS01=rotated; Path=/".parse().unwrap(),
+        );
+        merge_set_cookies(&mut cookies, &headers);
+        assert!(cookies.contains(&("BearerToken".to_string(), "new".to_string())));
+        assert!(cookies.contains(&("TS01".to_string(), "rotated".to_string())));
+        assert!(cookies.contains(&("persist".to_string(), "1".to_string())));
     }
 
     #[test]

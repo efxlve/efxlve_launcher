@@ -600,6 +600,7 @@
   "ach.ubiEpicEmptyNotInstalled": "Bu oyunun Epic Games üzerinde başarımları yok ve oyun henüz yüklü değil. Yükleyip Ubisoft Connect'te bir kez açın; başarım verisi indirildiğinde burada görünecektir.",
   "ach.eaEpicTitle": "Başarımlar EA App'ten geliyor",
   "ach.eaEpicDesc": "Bu oyunun Epic Games'te başarımı yok. Aşağıdaki liste, aynı hesabın EA App başarım setinden okunur.",
+  "ach.rockstarEpicDesc": "Bu oyunun Epic Games üzerinde başarımları yok. Aşağıdaki liste bağlı Rockstar Games hesabından okunuyor.",
   "ach.eaEpicEmptyInstalled": "Bu oyunun Epic Games'te başarımı yok. EA App'te bu hesap için henüz bir set oluşmamış; oyunu EA App'te bir kez açıp yenile.",
   "ach.eaEpicEmptyNotInstalled": "Bu oyunun Epic Games'te başarımı yok ve henüz kurulu değil. Başarım setinin oluşması için oyunu kurup EA App'te bir kez aç.",
   "ach.noSupportTitle": "Başarım Desteği Bulunmuyor",

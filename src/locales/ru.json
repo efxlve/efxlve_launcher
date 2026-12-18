@@ -570,6 +570,7 @@
   "ach.ubiEpicEmptyNotInstalled": "У этой игры нет достижений в Epic Games, и она ещё не установлена. Установите её и откройте один раз в Ubisoft Connect, чтобы загрузить данные.",
   "ach.eaEpicTitle": "Достижения берутся из EA App",
   "ach.eaEpicDesc": "У этой игры нет достижений в Epic Games. Список ниже читается из набора достижений EA App для того же аккаунта.",
+  "ach.rockstarEpicDesc": "У этой игры нет достижений в Epic Games. Список ниже читается из привязанного аккаунта Rockstar Games.",
   "ach.eaEpicEmptyInstalled": "У этой игры нет достижений в Epic Games. В EA App для этого аккаунта ещё нет набора; запустите игру один раз в EA App и обновите.",
   "ach.eaEpicEmptyNotInstalled": "У этой игры нет достижений в Epic Games, и она ещё не установлена. Установите её и запустите один раз в EA App, чтобы создать набор достижений.",
   "ach.noSupportTitle": "Достижения не поддерживаются",

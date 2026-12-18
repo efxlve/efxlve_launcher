@@ -570,6 +570,7 @@
   "ach.ubiEpicEmptyNotInstalled": "Questo gioco non ha obiettivi su Epic Games e non è ancora installato. Installalo e aprilo una volta in Ubisoft Connect per scaricare i dati.",
   "ach.eaEpicTitle": "Gli obiettivi arrivano dall'EA App",
   "ach.eaEpicDesc": "Questo gioco non ha obiettivi su Epic Games. L'elenco seguente viene letto dal set di obiettivi EA App dello stesso account.",
+  "ach.rockstarEpicDesc": "Questo gioco non ha obiettivi su Epic Games. L'elenco sotto viene letto dal tuo account Rockstar Games collegato.",
   "ach.eaEpicEmptyInstalled": "Questo gioco non ha obiettivi su Epic Games. L'EA App non ha ancora un set per questo account; apri il gioco una volta nell'EA App, poi aggiorna.",
   "ach.eaEpicEmptyNotInstalled": "Questo gioco non ha obiettivi su Epic Games e non è ancora installato. Installalo e aprilo una volta nell'EA App per creare il set di obiettivi.",
   "ach.noSupportTitle": "Nessun supporto agli obiettivi",

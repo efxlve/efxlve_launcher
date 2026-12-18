@@ -570,6 +570,7 @@
   "ach.ubiEpicEmptyNotInstalled": "此遊戲在 Epic Games 上沒有成就，且尚未安裝。安裝後在 Ubisoft Connect 中開啟一次以下載成就資料。",
   "ach.eaEpicTitle": "成就來自 EA App",
   "ach.eaEpicDesc": "這款遊戲在 Epic Games 上沒有成就。下方清單讀取自同一帳戶的 EA App 成就集。",
+  "ach.rockstarEpicDesc": "此遊戲在 Epic Games 上沒有成就。下面的清單讀取自你已連結的 Rockstar Games 帳戶。",
   "ach.eaEpicEmptyInstalled": "這款遊戲在 Epic Games 上沒有成就。EA App 中此帳戶還沒有成就集；請在 EA App 中開啟遊戲一次，然後重新整理。",
   "ach.eaEpicEmptyNotInstalled": "這款遊戲在 Epic Games 上沒有成就，而且尚未安裝。請安裝並在 EA App 中開啟一次，以建立成就集。",
   "ach.noSupportTitle": "不支援成就",

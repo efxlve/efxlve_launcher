@@ -570,6 +570,7 @@
   "ach.ubiEpicEmptyNotInstalled": "لا توجد إنجازات لهذه اللعبة على Epic Games ولم تُثبَّت بعد. ثبّتها وافتحها مرة واحدة في Ubisoft Connect لتنزيل البيانات.",
   "ach.eaEpicTitle": "الإنجازات تأتي من EA App",
   "ach.eaEpicDesc": "لا توجد إنجازات لهذه اللعبة على Epic Games. تُقرأ القائمة أدناه من مجموعة إنجازات EA App لنفس الحساب.",
+  "ach.rockstarEpicDesc": "لا توجد إنجازات لهذه اللعبة على Epic Games. القائمة أدناه تُقرأ من حساب Rockstar Games المرتبط.",
   "ach.eaEpicEmptyInstalled": "لا توجد إنجازات لهذه اللعبة على Epic Games. لا توجد مجموعة لهذا الحساب في EA App بعد؛ شغّل اللعبة مرة واحدة في EA App ثم حدّث.",
   "ach.eaEpicEmptyNotInstalled": "لا توجد إنجازات لهذه اللعبة على Epic Games ولم تُثبّت بعد. ثبّتها وشغّلها مرة واحدة في EA App لإنشاء مجموعة الإنجازات.",
   "ach.noSupportTitle": "لا دعم للإنجازات",

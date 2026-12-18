@@ -1,11 +1,11 @@
 //! Sealed Rockstar Games account session and machine fingerprint.
 //!
 //! The launcher sign-in yields a long-lived `ScAuthToken`, a remember-me token,
-//! the short-lived ROS ticket and (when the sign-in page exposes it) the Social
-//! Club bearer used by SCAPI. Everything is wrapped with Windows DPAPI next to
-//! the other companion data: nothing here is written in plain text. The machine
-//! fingerprint is not a secret, but it must stay stable between ticket mints,
-//! so it lives in its own small JSON file.
+//! the short-lived ROS ticket and the short-lived Social Club bearer used by
+//! SCAPI. Everything (including the Social Club cookies that renew the bearer)
+//! is wrapped with Windows DPAPI next to the other companion data: nothing here
+//! is written in plain text. The machine fingerprint is not a secret, but it
+//! must stay stable between ticket mints, so it lives in its own small JSON file.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -27,6 +27,10 @@ pub(crate) struct RockstarTokens {
     pub login_guid: String,
     #[serde(default)]
     pub sc_bearer: String,
+    /// Social Club cookies captured with the bearer (session + WAF tokens) so
+    /// an expired bearer can be renewed without opening the sign-in page.
+    #[serde(default)]
+    pub sc_cookies: Vec<(String, String)>,
     #[serde(default)]
     pub name: String,
     #[serde(default)]

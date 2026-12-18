@@ -713,6 +713,18 @@ export async function loadAchievements(force = false): Promise<void> {
         if (!next || next.achievements.length === 0) {
           next = await loadEosAchievements(id, D().context().title);
         }
+        // Rockstar titles bought on Epic (RDR2) have no Epic set; the linked
+        // Social Club account still reports the awards for the same game.
+        if (!next || next.achievements.length === 0) {
+          const rockstar = await invoke<AchievementsData>("companion_achievements", {
+            store: "rockstar",
+            id,
+            title: D().context().title,
+            language: currentLanguage(),
+            forceRefresh: false,
+          }).catch(() => null);
+          if (rockstar && rockstar.achievements.length > 0) next = rockstar;
+        }
       } else {
         next = await invoke<AchievementsData>("companion_achievements", {
           store,

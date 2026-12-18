@@ -612,14 +612,12 @@ fn steam_response(
     data
 }
 
-async fn fetch_awarded(title: &str, id: &str) -> Option<Vec<Awarded>> {
+async fn fetch_awarded(app: &tauri::AppHandle, title: &str, id: &str) -> Option<Vec<Awarded>> {
     let Some(achievement_id) = rockstar::achievement_id_for(id, title) else {
         return None;
     };
-    let Some(tokens) = super::rockstar_login::current_tokens() else {
-        return None;
-    };
-    if tokens.sc_bearer.is_empty() || tokens.rockstar_id.trim().is_empty() {
+    let tokens = super::rockstar_login::current_tokens()?;
+    if tokens.rockstar_id.trim().is_empty() {
         return None;
     }
     let mut url = url::Url::parse(AWARDED_URL).ok()?;
@@ -628,27 +626,40 @@ async fn fetch_awarded(title: &str, id: &str) -> Option<Vec<Awarded>> {
         .append_pair("platform", rockstar::scapi_platform_for(id, title))
         .append_pair("rockstarId", &tokens.rockstar_id);
     let client = client().ok()?;
-    let response = client
-        .get(url)
-        .header("Authorization", format!("Bearer {}", tokens.sc_bearer))
-        .header("Accept", "application/json")
-        .header("X-Requested-With", "XMLHttpRequest")
-        .header("Referer", "https://socialclub.rockstargames.com/")
-        .send()
-        .await
-        .ok()?;
-    if !response.status().is_success() {
-        return None;
+    for attempt in 0..2 {
+        let bearer = super::rockstar_login::ensure_socialclub_bearer(app, attempt > 0).await?;
+        let response = client
+            .get(url.clone())
+            .header("Authorization", format!("Bearer {bearer}"))
+            .header("Accept", "application/json")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Referer", "https://socialclub.rockstargames.com/")
+            .send()
+            .await
+            .ok()?;
+        if response.status().is_success() {
+            let value = response.json::<serde_json::Value>().await.ok()?;
+            return Some(parse_awarded(&value));
+        }
+        if response.status() != reqwest::StatusCode::UNAUTHORIZED
+            && response.status() != reqwest::StatusCode::FORBIDDEN
+        {
+            return None;
+        }
     }
-    let value = response.json::<serde_json::Value>().await.ok()?;
-    Some(parse_awarded(&value))
+    None
 }
 
-pub(crate) async fn achievements_for(id: &str, title: &str, language: &str) -> GameAchievementsResponse {
+pub(crate) async fn achievements_for(
+    app: &tauri::AppHandle,
+    id: &str,
+    title: &str,
+    language: &str,
+) -> GameAchievementsResponse {
     let Some(achievement_id) = rockstar::achievement_id_for(id, title) else {
         return GameAchievementsResponse::default();
     };
-    let Some(awarded) = fetch_awarded(title, id).await else {
+    let Some(awarded) = fetch_awarded(app, title, id).await else {
         return GameAchievementsResponse::default();
     };
     let catalog = load_catalog(achievement_id);

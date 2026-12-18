@@ -570,6 +570,7 @@
   "ach.ubiEpicEmptyNotInstalled": "เกมนี้ไม่มีความสำเร็จบน Epic Games และยังไม่ได้ติดตั้ง ติดตั้งแล้วเปิดใน Ubisoft Connect หนึ่งครั้งเพื่อดาวน์โหลดข้อมูล",
   "ach.eaEpicTitle": "ความสำเร็จมาจาก EA App",
   "ach.eaEpicDesc": "เกมนี้ไม่มีความสำเร็จบน Epic Games รายการด้านล่างอ่านจากชุดความสำเร็จของ EA App ในบัญชีเดียวกัน",
+  "ach.rockstarEpicDesc": "เกมนี้ไม่มีความสำเร็จบน Epic Games รายการด้านล่างอ่านจากบัญชี Rockstar Games ที่เชื่อมต่อไว้",
   "ach.eaEpicEmptyInstalled": "เกมนี้ไม่มีความสำเร็จบน Epic Games และ EA App ยังไม่มีชุดสำหรับบัญชีนี้ เปิดเกมใน EA App หนึ่งครั้งแล้วรีเฟรช",
   "ach.eaEpicEmptyNotInstalled": "เกมนี้ไม่มีความสำเร็จบน Epic Games และยังไม่ได้ติดตั้ง ติดตั้งและเปิดเกมใน EA App หนึ่งครั้งเพื่อสร้างชุดความสำเร็จ",
   "ach.noSupportTitle": "ไม่รองรับความสำเร็จ",

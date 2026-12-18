@@ -690,6 +690,8 @@ export function isCompanionApp(appName: string): boolean {
 const ubiAchSource = new Set<string>();
 /** Epic app names whose achievement list is read from EA App. */
 const eaAchSource = new Set<string>();
+/** Epic app names whose achievement list is read from Rockstar Games. */
+const rockstarAchSource = new Set<string>();
 
 /** The Ubisoft copy of an Epic title, matched by canonical name. */
 function ubisoftCompanionFor(s: EpicSummary): import("../../core/types").LibraryItem | undefined {
@@ -708,6 +710,17 @@ function eaCompanionFor(s: EpicSummary): import("../../core/types").LibraryItem 
   const canon = canonicalGameTitle(s.originalTitle || s.title);
   if (!canon) return undefined;
   return S.companionSummaries.find((g) => g.source === "ea" && canonicalGameTitle(g.title) === canon);
+}
+
+/** Rockstar catalog id/title for a primary-store copy with no achievement set. */
+function rockstarAchTarget(s: EpicSummary): { id: string; title: string } | null {
+  const canon = canonicalGameTitle(s.originalTitle || s.title);
+  const copy = canon
+    ? S.companionSummaries.find((g) => g.source === "rockstar" && canonicalGameTitle(g.title) === canon)
+    : undefined;
+  if (copy) return { id: copy.id, title: copy.title };
+  const linked = S.companionStatus.some((row) => row.store === "rockstar" && row.linked);
+  return linked ? { id: "", title: s.originalTitle || s.title } : null;
 }
 
 /**
@@ -2713,6 +2726,7 @@ function achievementSourceLabel(s: EpicSummary, data: EpicAchievementsData): str
   if (data.data_source === "ra") return t("ach.raTitle");
   if (ubiAchSource.has(s.appName)) return "Ubisoft Connect";
   if (eaAchSource.has(s.appName)) return "EA App";
+  if (rockstarAchSource.has(s.appName)) return "Rockstar Games";
   if (data.data_source === "definitions") {
     return eosLogSource.has(s.appName)
       ? t("ach.sourceLocalFile")
@@ -3454,11 +3468,13 @@ export function renderDrawerAchievements(s: EpicSummary): string {
     ? `<div class="ach-source-note">${icon("info", 13)}<span>${t("ach.ubiEpicDesc")}</span></div>`
     : eaAchSource.has(s.appName)
       ? `<div class="ach-source-note">${icon("info", 13)}<span>${t("ach.eaEpicDesc")}</span></div>`
-      : data.data_source === "definitions"
-        ? eosLogSource.has(s.appName)
-          ? `<div class="ach-source-note">${icon("info", 13)}<span>${esc(t("ach.eosLogNote"))}</span></div>`
-          : `<div class="ach-source-note">${icon("list", 13)}<span>${esc(t("ach.definitionsSourceNote"))}</span></div>`
-        : "";
+      : rockstarAchSource.has(s.appName)
+        ? `<div class="ach-source-note">${icon("info", 13)}<span>${t("ach.rockstarEpicDesc")}</span></div>`
+        : data.data_source === "definitions"
+          ? eosLogSource.has(s.appName)
+            ? `<div class="ach-source-note">${icon("info", 13)}<span>${esc(t("ach.eosLogNote"))}</span></div>`
+            : `<div class="ach-source-note">${icon("list", 13)}<span>${esc(t("ach.definitionsSourceNote"))}</span></div>`
+          : "";
 
   // Platinum celebration: glow, ring, sparkles, particle burst and a one-shot
   // shine sweep (the sweep only runs on the first paint of the page). Xbox's
@@ -3567,7 +3583,7 @@ export function renderDrawerAchievements(s: EpicSummary): string {
           <button class="icon-btn" data-act="ach-refresh" data-id="${esc(s.appName)}" title="${esc(t("ach.refreshData"))}">${icon("refresh", 14)}</button>
           <button class="icon-btn" data-act="ach-manage" data-id="${esc(s.appName)}" data-tab="${manageTab ?? defaultManageTab}" title="${esc(t("ach.manageTitle"))}">${icon("sliders", 14)}</button>
           ${data.data_source === "definitions" ? `<button class="icon-btn ${S.achStoreAppIdEditor === s.appName ? "active" : ""}" data-act="ach-appid-open" data-id="${esc(s.appName)}" title="${esc(t("ach.appIdLabel"))}">${icon("hash", 14)}</button>` : ""}
-          ${isCompanionApp(s.appName) || ubiAchSource.has(s.appName) || eaAchSource.has(s.appName) ? "" : `<button class="icon-btn" data-act="open-store-achievements" data-id="${esc(s.appName)}" title="${esc(t("ach.viewInStore"))}">${icon("external", 14)}</button>`}
+          ${isCompanionApp(s.appName) || ubiAchSource.has(s.appName) || eaAchSource.has(s.appName) || rockstarAchSource.has(s.appName) ? "" : `<button class="icon-btn" data-act="open-store-achievements" data-id="${esc(s.appName)}" title="${esc(t("ach.viewInStore"))}">${icon("external", 14)}</button>`}
         </div>
       </div>
       <div class="ach-overview-progress"><span style="width:${pct}%"></span></div>
@@ -4018,14 +4034,15 @@ export async function fetchAndRenderAchievements(
                   forceRefresh,
                 )
               : await epicGetAchievements(appName, forceRefresh));
-    // Epic copies of Ubisoft or EA games often ship no achievement set (Watch
-    // Dogs, Battlefield 2042), while the publisher client tracks them for the
-    // same account. Read that service as the fallback and flag the page so it
-    // can say where the list came from.
+    // Epic copies of Ubisoft, EA or Rockstar games often ship no achievement
+    // set (Watch Dogs, Battlefield 2042, RDR2), while the publisher client
+    // tracks them for the same account. Read that service as the fallback and
+    // flag the page so it can say where the list came from.
     if (source === "epic" && data.achievements.length === 0) {
       const s = summaryOf(appName);
       const ubi = s ? ubisoftCompanionFor(s) : undefined;
       const ea = s ? eaCompanionFor(s) : undefined;
+      const rockstar = s ? rockstarAchTarget(s) : null;
       const partner = s ? gamePartner(s, rawOf(appName)) : null;
       if (partner?.type === "ubisoft") {
         const ubiData = await companionAchievements(
@@ -4042,6 +4059,7 @@ export async function fetchAndRenderAchievements(
           ubiAchSource.delete(appName);
         }
         eaAchSource.delete(appName);
+        rockstarAchSource.delete(appName);
       } else if (partner?.type === "ea") {
         const eaData = await companionAchievements(
           "ea",
@@ -4057,13 +4075,32 @@ export async function fetchAndRenderAchievements(
           eaAchSource.delete(appName);
         }
         ubiAchSource.delete(appName);
+        rockstarAchSource.delete(appName);
+      } else if (rockstar) {
+        const rockstarData = await companionAchievements(
+          "rockstar",
+          rockstar.id,
+          rockstar.title,
+          currentLanguage(),
+          forceRefresh,
+        );
+        if (rockstarData.achievements.length > 0) {
+          data = rockstarData;
+          rockstarAchSource.add(appName);
+        } else {
+          rockstarAchSource.delete(appName);
+        }
+        ubiAchSource.delete(appName);
+        eaAchSource.delete(appName);
       } else {
         ubiAchSource.delete(appName);
         eaAchSource.delete(appName);
+        rockstarAchSource.delete(appName);
       }
     } else {
       ubiAchSource.delete(appName);
       eaAchSource.delete(appName);
+      rockstarAchSource.delete(appName);
     }
     // A store title with no set of its own can still read achievements from a
     // local Steam API emulator, or show the Steam definition list for manual

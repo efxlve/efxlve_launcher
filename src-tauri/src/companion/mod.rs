@@ -2776,6 +2776,7 @@ pub async fn companion_achievements(
         xbox_login::achievements(&title_id).await
     } else if store == "rockstar" {
         rockstar_achievements::achievements_for(
+            &app,
             &id,
             title.as_deref().unwrap_or(""),
             language.as_deref().unwrap_or("en"),

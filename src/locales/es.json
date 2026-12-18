@@ -570,6 +570,7 @@
   "ach.ubiEpicEmptyNotInstalled": "Este juego no tiene logros en Epic Games y aún no está instalado. Instálalo y ábrelo una vez en Ubisoft Connect para descargar los datos.",
   "ach.eaEpicTitle": "Los logros vienen de EA App",
   "ach.eaEpicDesc": "Este juego no tiene logros en Epic Games. La lista siguiente se lee del conjunto de logros de EA App de la misma cuenta.",
+  "ach.rockstarEpicDesc": "Este juego no tiene logros en Epic Games. La lista de abajo se lee de tu cuenta de Rockstar Games vinculada.",
   "ach.eaEpicEmptyInstalled": "Este juego no tiene logros en Epic Games. EA App aún no tiene un conjunto para esta cuenta; abre el juego una vez en EA App y actualiza.",
   "ach.eaEpicEmptyNotInstalled": "Este juego no tiene logros en Epic Games y aún no está instalado. Instálalo y ábrelo una vez en EA App para que se cree el conjunto de logros.",
   "ach.noSupportTitle": "Sin compatibilidad con logros",
