@@ -213,6 +213,21 @@ async fn gateway(code: &str, fingerprint_state: &str) -> Result<GatewayReply, St
     Ok(reply)
 }
 
+/// Marks the linked Rockstar account as needing a fresh sign-in and returns the
+/// localised session-expired error.
+fn session_expired() -> String {
+    let _ = accounts::mark_needs_login("rockstar", true);
+    "@t:accounts.rockstarSessionExpired".to_string()
+}
+
+fn http_failure(what: &str, status: reqwest::StatusCode) -> String {
+    if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+        session_expired()
+    } else {
+        format!("{what} answered HTTP {}", status.as_u16())
+    }
+}
+
 async fn mint_ticket(tokens: &RockstarTokens, fingerprint_state: &str) -> Result<RockstarTokens, String> {
     let url = format!("{ROS_BASE}auth.asmx/CreateTicketScAuthToken2");
     let response = client()?
@@ -226,15 +241,16 @@ async fn mint_ticket(tokens: &RockstarTokens, fingerprint_state: &str) -> Result
         ])
         .send()
         .await
-        .map_err(|_| "@t:accounts.rockstarSessionExpired".to_string())?;
+        .map_err(|e| format!("Rockstar ticket request failed: {e}"))?;
     if !response.status().is_success() {
-        return Err("@t:accounts.rockstarSessionExpired".into());
+        return Err(http_failure("Rockstar ticket service", response.status()));
     }
     let text = response
         .text()
         .await
-        .map_err(|_| "@t:accounts.rockstarSessionExpired".to_string())?;
-    let reply = rockstar::parse_ticket(&text).ok_or_else(|| "@t:accounts.rockstarSessionExpired".to_string())?;
+        .map_err(|e| format!("Rockstar ticket response failed: {e}"))?;
+    let reply = rockstar::parse_ticket(&text)
+        .ok_or_else(|| "Rockstar ticket response could not be read".to_string())?;
     let mut next = tokens.clone();
     next.ticket = reply.ticket;
     next.ticket_expires_at = now_secs().saturating_add(reply.secs_until_expiration);
@@ -250,8 +266,8 @@ async fn mint_ticket(tokens: &RockstarTokens, fingerprint_state: &str) -> Result
 /// A valid ROS ticket, minted from the sealed launcher token when the cached
 /// one is close to expiry.
 pub(crate) async fn ensure_ticket() -> Result<String, String> {
-    let Some(tokens) = memory_session().or_else(rockstar_vault::load) else {
-        return Err("@t:accounts.rockstarSessionExpired".into());
+    let Some(tokens) = current_tokens() else {
+        return Err(session_expired());
     };
     if !tokens.ticket.is_empty()
         && tokens.ticket_expires_at > now_secs().saturating_add(TICKET_MARGIN_SECS)
@@ -259,12 +275,18 @@ pub(crate) async fn ensure_ticket() -> Result<String, String> {
         return Ok(tokens.ticket);
     }
     if tokens.sc_auth_token.is_empty() {
-        return Err("@t:accounts.rockstarSessionExpired".into());
+        return Err(session_expired());
     }
     let fingerprint_state = rockstar_vault::fingerprint_state();
     let minted = mint_ticket(&tokens, &fingerprint_state).await?;
     store_session(&minted);
     Ok(minted.ticket)
+}
+
+/// The live session first, then the sealed copy; shared with the achievement
+/// reader so it also works when the vault is unavailable (non-Windows preview).
+pub(crate) fn current_tokens() -> Option<RockstarTokens> {
+    memory_session().or_else(rockstar_vault::load)
 }
 
 async fn fetch_account_xml(ticket: &str) -> Result<String, String> {
@@ -274,31 +296,38 @@ async fn fetch_account_xml(ticket: &str) -> Result<String, String> {
         .form(&[("ticket", ticket)])
         .send()
         .await
-        .map_err(|_| "@t:accounts.rockstarSessionExpired".to_string())?;
+        .map_err(|e| format!("Rockstar account request failed: {e}"))?;
     if !response.status().is_success() {
-        return Err("@t:accounts.rockstarSessionExpired".into());
+        return Err(http_failure("Rockstar account service", response.status()));
     }
     response
         .text()
         .await
-        .map_err(|_| "@t:accounts.rockstarSessionExpired".to_string())
+        .map_err(|e| format!("Rockstar account response failed: {e}"))
 }
 
 pub(crate) async fn fetch_account(ticket: &str) -> Result<rockstar::AccountApps, String> {
     let xml = fetch_account_xml(ticket).await?;
+    // A maintenance page or an error document still arrives as HTTP 200; an
+    // empty parse would otherwise wipe the cached catalogue as zero games.
+    let has_results = xml.contains("<Result") || xml.contains("<Apps") || xml.contains("<RglUiPackages");
+    if !has_results || (xml.contains("<Error") && !xml.contains("<Apps") && !xml.contains("<RglUiPackages")) {
+        return Err("Rockstar account response was not the owned-packages XML".into());
+    }
     Ok(rockstar::parse_account(&xml))
 }
 
 /// Refreshes the owned catalogue from the sealed session.
 pub(crate) async fn sync_owned() -> Result<usize, String> {
-    let ticket = match ensure_ticket().await {
-        Ok(ticket) => ticket,
-        Err(_) => {
+    let ticket = ensure_ticket().await?;
+    let account = match fetch_account(&ticket).await {
+        Ok(account) => account,
+        Err(err) if err == "@t:accounts.rockstarSessionExpired" => {
             let _ = accounts::mark_needs_login("rockstar", true);
-            return Err("@t:accounts.rockstarSessionExpired".into());
+            return Err(err);
         }
+        Err(err) => return Err(err),
     };
-    let account = fetch_account(&ticket).await?;
     let owned = rockstar::owned_from_account(&account);
     rockstar::save_owned(&owned);
     let _ = accounts::mark_needs_login("rockstar", false);

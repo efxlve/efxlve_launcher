@@ -1075,8 +1075,12 @@ enum SyncFailure {
 }
 
 fn classify_sync_failure(err: String, client_installed: bool) -> SyncFailure {
-    if err == "@t:accounts.ubiLoginFailed" && !client_installed {
-        SyncFailure::AuthLost
+    if err == "@t:accounts.ubiLoginFailed" {
+        if client_installed {
+            SyncFailure::NeedsLogin
+        } else {
+            SyncFailure::AuthLost
+        }
     } else if err == "@t:accounts.ubiSessionConflict" {
         SyncFailure::NeedsLogin
     } else {
@@ -1820,11 +1824,11 @@ mod tests {
             classify_sync_failure("@t:accounts.ubiLoginFailed".into(), false),
             SyncFailure::AuthLost
         );
-        // With Connect installed even a rejected login keeps the vault so the
-        // cached library stays visible until the player signs in again.
+        // With Connect installed even a rejected login keeps the vault and
+        // flags the account row for a fresh sign-in.
         assert_eq!(
             classify_sync_failure("@t:accounts.ubiLoginFailed".into(), true),
-            SyncFailure::Other("@t:accounts.ubiLoginFailed".into())
+            SyncFailure::NeedsLogin
         );
         assert_eq!(
             classify_sync_failure("Ubisoft 503".into(), false),

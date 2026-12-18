@@ -142,6 +142,22 @@ export async function syncUbisoftOwned(): Promise<boolean> {
 }
 
 /**
+ * One refresh of the Rockstar owned catalogue. Returns true when the list or
+ * the sign-in flag changed so the caller can repaint the rows.
+ */
+export async function syncRockstarOwned(): Promise<boolean> {
+  if (S.offlineMode) return false;
+  try {
+    const report = await companionSync("rockstar");
+    if (report.needsLogin) toast(t("accounts.rockstarSessionExpired"), "err");
+    return report.updated || report.needsLogin;
+  } catch {
+    // Offline or signed out: the cards keep the cached list.
+    return false;
+  }
+}
+
+/**
  * One background refresh of the accounts that support it. Ubisoft and EA keep
  * a sealed session, so buying a game elsewhere shows up without signing in
  * again.
@@ -164,13 +180,7 @@ export async function syncCompanionAccounts(): Promise<void> {
   } catch {
     // Not linked or offline: the cached list stays.
   }
-  try {
-    const report = await companionSync("rockstar");
-    if (report.needsLogin) toast(t("accounts.rockstarSessionExpired"), "err");
-    if (report.updated || report.needsLogin) changed = true;
-  } catch {
-    // Not linked or offline: the cached list stays.
-  }
+  if (await syncRockstarOwned()) changed = true;
   if (changed) await loadCompanionLibrary();
 }
 

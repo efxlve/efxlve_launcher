@@ -23,7 +23,6 @@ use crate::legendary::models::{AchievementItem, GameAchievementsResponse};
 use crate::steam::CommunityAchievement;
 
 use super::rockstar;
-use super::rockstar_vault;
 
 const AWARDED_URL: &str = "https://scapi.rockstargames.com/achievements/awardedAchievements";
 const STEAM_ACHIEVEMENTS_URL: &str = "https://steamcommunity.com/achievements";
@@ -591,10 +590,10 @@ async fn fetch_awarded(title: &str, id: &str) -> Option<Vec<Awarded>> {
     let Some(achievement_id) = rockstar::achievement_id_for(id, title) else {
         return None;
     };
-    let Some(tokens) = rockstar_vault::load() else {
+    let Some(tokens) = super::rockstar_login::current_tokens() else {
         return None;
     };
-    if tokens.sc_bearer.is_empty() {
+    if tokens.sc_bearer.is_empty() || tokens.rockstar_id.trim().is_empty() {
         return None;
     }
     let mut url = url::Url::parse(AWARDED_URL).ok()?;

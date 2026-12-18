@@ -573,11 +573,14 @@ pub async fn companion_sync(
         }
         return Ok(match rockstar_login::sync_owned().await {
             Ok(count) => CompanionSyncReport { updated: true, count: count as u32, needs_login: false },
-            Err(message) if message == "@t:accounts.rockstarSessionExpired" => CompanionSyncReport {
-                updated: false,
-                count: 0,
-                needs_login: true,
-            },
+            Err(message) if message == "@t:accounts.rockstarSessionExpired" => {
+                let _ = accounts::mark_needs_login("rockstar", true);
+                CompanionSyncReport {
+                    updated: false,
+                    count: 0,
+                    needs_login: true,
+                }
+            }
             Err(message) => return Err(message),
         });
     }
@@ -589,8 +592,14 @@ pub async fn companion_sync(
         });
     }
     Ok(match ubisoft_login::sync_owned().await {
-        UbiSync::Updated(count) => CompanionSyncReport { updated: true, count: count as u32, needs_login: false },
-        UbiSync::Unchanged(count) => CompanionSyncReport { updated: false, count: count as u32, needs_login: false },
+        UbiSync::Updated(count) => {
+            let _ = accounts::mark_needs_login("ubisoft", false);
+            CompanionSyncReport { updated: true, count: count as u32, needs_login: false }
+        }
+        UbiSync::Unchanged(count) => {
+            let _ = accounts::mark_needs_login("ubisoft", false);
+            CompanionSyncReport { updated: false, count: count as u32, needs_login: false }
+        }
         UbiSync::NoSession => {
             // A linked account with no sealed session (linked before this
             // existed): ask for one sign-in so auto-sync can take over.
