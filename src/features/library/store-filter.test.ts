@@ -4,7 +4,11 @@ import type { EpicSummary } from "../../epic";
 import type { GameSource, LibraryItem } from "../../core/types";
 import { SOURCE_FILTER_KEY } from "../../core/constants";
 import { S } from "../../core/state";
-import { availableStores, effectiveEnabledStores, repairStoreFilterSelection, storeFilterCounts, storeFilterMenuHtml } from "./store-filter";
+import { availableStores, effectiveEnabledStores, repairStoreFilterSelection, singleStoreFilter, storeFilterCounts, storeFilterMenuHtml } from "./store-filter";
+
+function menuRow(html: string, value: string): string {
+  return html.match(new RegExp(`<button[^>]*data-val="${value}"[^>]*>.*?</button>`))?.[0] ?? "";
+}
 
 const ALL_STORES: GameSource[] = [
   "epic",
@@ -91,7 +95,7 @@ beforeEach(() => {
 });
 
 describe("library store filter rows", () => {
-  it("hides stores without games even when the client is installed or an account is linked", () => {
+  it("keeps Rockstar listed at zero while hiding other stores without games", () => {
     S.companionStatus = [
       status("rockstar", { clientInstalled: true, gameCount: 0 }),
       status("battlenet", { linked: true, accountName: "Player#1234", gameCount: 0 }),
@@ -99,48 +103,60 @@ describe("library store filter rows", () => {
     S.itchAccount = "player";
     S.libraryDataRev++;
 
-    expect(availableStores()).toEqual([]);
+    expect(availableStores()).toEqual(["rockstar"]);
     const html = storeFilterMenuHtml(storeFilterCounts());
     expect(html).toContain('data-val="all"');
-    expect(html).not.toContain('data-val="rockstar"');
+    expect(menuRow(html, "rockstar")).toContain('store-option-count tabular-nums">0<');
     expect(html).not.toContain('data-val="battlenet"');
     expect(html).not.toContain('data-val="itch"');
   });
 
-  it("shows a store only while it has a visible game", () => {
+  it("shows other stores only while they have a visible game", () => {
+    S.gogSummaries = [libraryItem("gog", "1", "The Witcher")];
     S.companionSummaries = [libraryItem("rockstar", "gta5", "Grand Theft Auto V")];
     S.libraryDataRev++;
 
-    expect(availableStores()).toEqual(["rockstar"]);
+    expect(storeFilterCounts().gog).toBe(1);
     expect(storeFilterCounts().rockstar).toBe(1);
+    expect(availableStores()).toEqual(["gog", "rockstar"]);
     const shown = storeFilterMenuHtml(storeFilterCounts());
-    expect(shown).toContain('data-val="rockstar"');
-    expect(shown).toContain(">1<");
+    expect(menuRow(shown, "gog")).toContain('store-option-count tabular-nums">1<');
+    expect(menuRow(shown, "rockstar")).toContain('store-option-count tabular-nums">1<');
 
-    S.hiddenGames = new Set(["rockstar::gta5"]);
+    S.hiddenGames = new Set(["gog::1", "rockstar::gta5"]);
     S.libraryDataRev++;
+    expect(storeFilterCounts().gog).toBe(0);
     expect(storeFilterCounts().rockstar).toBe(0);
-    expect(availableStores()).toEqual([]);
-    expect(storeFilterMenuHtml(storeFilterCounts())).not.toContain('data-val="rockstar"');
+    expect(availableStores()).toEqual(["rockstar"]);
+    const hidden = storeFilterMenuHtml(storeFilterCounts());
+    expect(hidden).not.toContain('data-val="gog"');
+    expect(menuRow(hidden, "rockstar")).toContain('store-option-count tabular-nums">0<');
+  });
+
+  it("ignores the zero-count Rockstar row when naming a sole storefront", () => {
+    S.epicSummaries = [epicGame("game", "Game")];
+    S.libraryDataRev++;
+
+    expect(singleStoreFilter()).toBe("epic");
   });
 
   it("falls back to every store with games when the saved selection has no available store", () => {
     S.epicSummaries = [epicGame("game", "Game")];
     S.steamSummaries = [libraryItem("steam", "10", "Other")];
-    S.enabledStores = new Set(["rockstar"]);
+    S.enabledStores = new Set(["riot"]);
     S.libraryDataRev++;
 
-    expect(availableStores()).toEqual(["epic", "steam"]);
-    expect([...effectiveEnabledStores()].sort()).toEqual(["epic", "steam"]);
+    expect(availableStores()).toEqual(["epic", "steam", "rockstar"]);
+    expect([...effectiveEnabledStores()].sort()).toEqual(["epic", "rockstar", "steam"]);
 
-    S.enabledStores = new Set(["rockstar", "steam"]);
+    S.enabledStores = new Set(["riot", "steam"]);
     expect([...effectiveEnabledStores()]).toEqual(["steam"]);
   });
 
   it("repairs a saved selection whose stores no longer have games", () => {
     S.epicSummaries = [epicGame("game", "Game")];
-    S.enabledStores = new Set(["rockstar"]);
-    localStorage.setItem(SOURCE_FILTER_KEY, JSON.stringify(["rockstar"]));
+    S.enabledStores = new Set(["riot"]);
+    localStorage.setItem(SOURCE_FILTER_KEY, JSON.stringify(["riot"]));
     S.libraryDataRev++;
 
     expect(repairStoreFilterSelection()).toBe(true);
@@ -148,24 +164,50 @@ describe("library store filter rows", () => {
     expect(localStorage.getItem(SOURCE_FILTER_KEY)).toContain("epic");
     expect(repairStoreFilterSelection()).toBe(false);
 
-    S.enabledStores = new Set(["rockstar", "epic"]);
+    S.enabledStores = new Set(["riot", "epic"]);
     expect(repairStoreFilterSelection()).toBe(false);
     expect([...effectiveEnabledStores()]).toEqual(["epic"]);
   });
 
-  it("keeps the menu order and counts delegated EA copies only in separate-copies mode", () => {
+  it("keeps an explicit Rockstar-only selection at zero without resetting it", () => {
+    S.epicSummaries = [epicGame("game", "Game")];
+    S.enabledStores = new Set(["rockstar"]);
+    S.libraryDataRev++;
+
+    expect(repairStoreFilterSelection()).toBe(false);
+    expect([...effectiveEnabledStores()]).toEqual(["rockstar"]);
+  });
+
+  it("delegates EA and Rockstar copies of primary-store titles unless separate copies are on", () => {
     S.epicSummaries = [epicGame("gta", "Grand Theft Auto V")];
-    S.companionSummaries = [libraryItem("ea", "gta", "Grand Theft Auto V")];
+    S.companionSummaries = [
+      libraryItem("ea", "gta", "Grand Theft Auto V"),
+      libraryItem("rockstar", "gta5", "Grand Theft Auto V"),
+    ];
     S.amazonSummaries = [libraryItem("amazon", "amzn1", "Prime Game")];
     S.separateCopies = false;
     S.libraryDataRev++;
 
     expect(storeFilterCounts().ea).toBe(0);
+    expect(storeFilterCounts().rockstar).toBe(0);
     expect(storeFilterCounts().epic).toBe(1);
-    expect(availableStores()).toEqual(["epic", "amazon"]);
+    expect(availableStores()).toEqual(["epic", "amazon", "rockstar"]);
 
     S.separateCopies = true;
     S.libraryDataRev++;
-    expect(availableStores()).toEqual(["epic", "amazon", "ea"]);
+    expect(availableStores()).toEqual(["epic", "amazon", "ea", "rockstar"]);
+  });
+
+  it("keeps Rockstar copies that are not owned on a primary store", () => {
+    S.epicSummaries = [epicGame("gta", "Grand Theft Auto V")];
+    S.companionSummaries = [
+      libraryItem("rockstar", "rdr2", "Red Dead Redemption 2"),
+      libraryItem("rockstar", "gta5", "Grand Theft Auto V"),
+    ];
+    S.separateCopies = false;
+    S.libraryDataRev++;
+
+    expect(storeFilterCounts().rockstar).toBe(1);
+    expect(availableStores()).toEqual(["epic", "rockstar"]);
   });
 });

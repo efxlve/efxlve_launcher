@@ -62,8 +62,9 @@ export function storeFilterCounts(): StoreFilterCounts {
   let primary: Set<string> | null = null;
   const companionCount = (source: GameSource): number => {
     // Separate-copies mode is the explicit "show every store copy" view; the
-    // combined view treats EA App as the backend for a primary purchase.
-    const hideDelegated = source === "ea" && !S.separateCopies;
+    // combined view treats the installed EA App / Rockstar launcher copy as
+    // the backend for a purchase on a primary store.
+    const hideDelegated = (source === "ea" || source === "rockstar") && !S.separateCopies;
     if (hideDelegated && !primary) primary = primaryPurchaseTitles();
     let count = 0;
     for (const g of S.companionSummaries) {
@@ -90,10 +91,16 @@ export function storeFilterCounts(): StoreFilterCounts {
   };
 }
 
-/** Stores with at least one visible library game, in menu order. */
+/**
+ * Stores the filter menu lists, in menu order. Most stores appear only while
+ * they have at least one visible library game; Rockstar Games stays listed at
+ * zero because its catalog can consist entirely of games owned on primary
+ * stores (hidden as backend copies) and the store row still belongs in the
+ * menu with a 0 count.
+ */
 export function availableStores(): GameSource[] {
   const counts = storeFilterCounts();
-  return STORE_ORDER.filter((id) => counts[id] > 0);
+  return STORE_ORDER.filter((id) => id === "rockstar" || counts[id] > 0);
 }
 
 /**
@@ -164,7 +171,8 @@ export function storeShortName(id: GameSource): string {
  * Epic account. A single available store counts as on even in "All Stores".
  */
 export function singleStoreFilter(): GameSource | null {
-  const on = availableStores().filter((id) => S.enabledStores.has(id));
+  const counts = storeFilterCounts();
+  const on = availableStores().filter((id) => counts[id] > 0 && S.enabledStores.has(id));
   return on.length === 1 ? on[0] : null;
 }
 
