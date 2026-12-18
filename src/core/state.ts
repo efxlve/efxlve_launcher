@@ -862,6 +862,9 @@ export const S = {
   mtuIssue: (null) as MtuProbe | null,
   activeManageSettings: (null) as GameLocalSettings | null,
   manageSyncingSaves: false,
+  /** Live metrics per launcher-owned transfer (Epic, GOG, Amazon), keyed by id. */
+  dlMetrics: (new Map()) as Map<string, DlMetrics>,
+  /** Featured transfer shown in the Downloads card; always a live entry of `dlMetrics` or null. */
   activeDlMetrics: (null) as DlMetrics | null,
   peakNetSpeedBytes: 0,
   speedInBits: (localStorage.getItem(SPEED_BITS_KEY) === "true") as boolean,
@@ -873,7 +876,8 @@ export const S = {
   delegateGog: (localStorage.getItem(DELEGATE_GOG_KEY) === "true") as boolean,
   delegateAmazon: (localStorage.getItem(DELEGATE_AMAZON_KEY) === "true") as boolean,
   autoDesktopShortcut: (localStorage.getItem(AUTO_SHORTCUT_KEY) !== "false") as boolean,
-  autoPausedDl: (null) as string | null,
+  /** Transfer ids paused automatically while a game is running. */
+  autoPausedDl: ([]) as string[],
   speedHistory: (new Array(60).fill(0)) as number[],
   diskHistory: (new Array(60).fill(0)) as number[],
   /** Steam's live transfer: sampled once a second while its card is up. */

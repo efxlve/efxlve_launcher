@@ -8,6 +8,7 @@
  */
 
 import { IGNORED_UPDATES_KEY } from "../../core/constants";
+import { dlTransferLive, dlTransferPaused, liveDlTransfers } from "../../core/download-metrics";
 import { coverThumb, epicActionButtons } from "../../core/game-view";
 import { emptyState, icon } from "../../core/icons";
 import { cachedImage, IMAGE_HERO_WIDTH } from "../../core/picture-cache";
@@ -38,7 +39,7 @@ const ubiClientKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/
 const percentFormatters = new Map<string, Intl.NumberFormat>();
 
 /** Locale-correct percent label (tr `%50`, en `50%`). */
-function fmtPercent(value: number): string {
+export function fmtPercent(value: number): string {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   try {
     const language = currentLanguage();
@@ -90,6 +91,27 @@ function itchRowMeta(progress: ItchProgressEvent): string {
 export function patchItchDownloadRow(progress: ItchProgressEvent): void {
   const node = document.querySelector<HTMLElement>(`[data-dl-meta="${progress.id}"]`);
   if (node) node.textContent = itchRowMeta(progress);
+}
+
+/** Live meta line for one launcher-owned transfer row beside the hero card. */
+export function dlActiveRowMeta(m: DlMetrics): string {
+  const paused = dlTransferPaused(m.id);
+  const bytes = m.totalBytes > 0
+    ? `${fmtBytes(m.downloadedBytes)} / ${fmtBytes(m.totalBytes)}`
+    : "";
+  const speed = !paused && m.speedBytes > 0 ? fmtSpeed(m.speedBytes, S.speedInBits) : "";
+  // Skip the placeholder ETA a starting transfer carries ("00:00:00", "--").
+  const eta = !paused && m.phase === "downloading" && m.eta
+    ? `${t("dl.etaShort")} ${localizeMessage(m.eta)}`
+    : "";
+  const status = paused
+    ? t("dl.statusPaused")
+    : m.phase === "starting"
+      ? t("dl.starting")
+      : m.phase === "finishing"
+        ? t("dl.finishing")
+        : "";
+  return [status, fmtPercent(m.progress), bytes, speed, eta].filter(Boolean).join(" · ");
 }
 let ubiClientPoll: number | null = null;
 
@@ -348,7 +370,10 @@ export function startSpeedChartTimer(): void {
     // A minimized launcher does not draw the chart: skipping the sample keeps
     // the renderer out of the per-second paint/canvas loop while hidden.
     if (document.hidden) return;
-    const active = !!S.activeDlMetrics && !S.activeDlMetrics.done && !S.dlQueueStatus.isPaused;
+    const featured = dlTransferLive(S.activeDlMetrics) ? S.activeDlMetrics : null;
+    // The chart follows the featured card only: another store's paused slot
+    // must not freeze a featured transfer that is still moving.
+    const active = Boolean(featured && !dlTransferPaused(featured.id));
     const onDownloads = S.view === "downloads";
     // Steam's card rides the same clock: the pulse keeps S.steamSpeedBytes
     // fresh and this sampler pushes it into the chart.
@@ -404,7 +429,7 @@ export function startSpeedChartTimer(): void {
       }
       return;
     }
-    pushSpeedData(active ? S.activeDlMetrics!.speedBytes || 0 : 0, active ? S.activeDlMetrics!.diskBytes || 0 : 0);
+    pushSpeedData(active && featured ? featured.speedBytes || 0 : 0, active && featured ? featured.diskBytes || 0 : 0);
     if (onDownloads) drawSpeedCanvas();
   }, 1000);
 }
@@ -416,7 +441,7 @@ document.addEventListener("visibilitychange", () => {
     stopSpeedChartTimer();
     return;
   }
-  if (S.view === "downloads" || (S.activeDlMetrics && !S.activeDlMetrics.done)) {
+  if (S.view === "downloads" || dlTransferLive(S.activeDlMetrics)) {
     startSpeedChartTimer();
   }
 });
@@ -457,12 +482,16 @@ function gameRow(s: EpicSummary | undefined, id: string, meta: string, actions: 
 
 /** The currently downloading item: resolves live metrics, falling back to the progress map. */
 function activeDownload(): DlMetrics | null {
-  if (S.activeDlMetrics && !S.activeDlMetrics.done) return S.activeDlMetrics;
+  if (dlTransferLive(S.activeDlMetrics)) return S.activeDlMetrics;
+  // Invariant: every live transfer is registered in `S.dlMetrics`. The lookups
+  // below only cover a backend-named Epic job whose first event is in flight.
+  const registered = liveDlTransfers();
+  if (registered.length > 0) return registered[0];
   // The backend names the Epic job it is running. Using it avoids promoting a
   // queued entry in `S.downloads` to the hero card before its turn.
   const candidates = S.dlQueueStatus.active
     ? [S.dlQueueStatus.active]
-    : [...S.downloads.keys()].filter((id) => !S.dlQueueStatus.queue.includes(id));
+    : [...S.downloads.keys()].filter((id) => !S.downloads.get(id)?.done && !S.dlQueueStatus.queue.includes(id));
   for (const id of candidates) {
     const d = S.downloads.get(id);
     if (d && !d.done) {
@@ -501,7 +530,7 @@ function renderActiveCard(dl: DlMetrics): string {
   const isAmazon = dl.id.startsWith("amazon::");
   // Nile has no pause and the launcher does not cancel an install, so the
   // Amazon card carries no queue controls.
-  const paused = !isAmazon && (dl.id.startsWith("gog::") ? S.gogDlPaused : S.dlQueueStatus.isPaused);
+  const paused = dlTransferPaused(dl.id);
   const phaseLabel = paused
     ? t("dl.statusPaused")
     : dl.phase === "starting"
@@ -513,7 +542,7 @@ function renderActiveCard(dl: DlMetrics): string {
   const metric = (label: string, id: string, value: string): string =>
     `<div class="dl-metric"><span class="dl-metric-label">${label}</span><span class="dl-metric-value" id="${id}">${value}</span></div>`;
   return `
-    <section class="card dl-active">
+    <section class="card dl-active" data-dl-hero-id="${esc(dl.id)}">
       <div class="dl-active-art dl-active-open" ${detail}>${art ? `${heroArtImg(art)}` : ""}</div>
       <div class="dl-active-body">
         <div class="dl-active-head">
@@ -932,6 +961,11 @@ export function toggleIgnoreUpdate(appName: string): boolean {
 
 export function renderDownloads(): string {
   const active = activeDownload();
+  // Transfers from other stores keep running beside the featured card; they
+  // are listed as rows with their own progress and controls.
+  const secondaryActive = liveDlTransfers().filter(
+    (m) => m.id !== active?.id && !S.dlQueueStatus.queue.includes(m.id),
+  );
   const steamDownloading = S.steamGames.filter((g) => g.downloading);
   // The first Steam transfer moves into the active card; extra simultaneous
   // transfers stay as rows under the section.
@@ -940,14 +974,18 @@ export function renderDownloads(): string {
   const genericHero = !active && !steamCardGame ? genericActiveJob() : null;
   const queueApps = S.dlQueueStatus.queue.filter((id) => !active || id !== active.id);
 
-  // GOG games with a newer public build join the same updates list. A title
-  // that is already transferring (or queued) is on the active card, so it must
-  // not be offered again below it.
+  // GOG games with a newer public build join the same updates list. Any title
+  // that is already transferring or queued must not be offered again below it,
+  // including a transfer from another store that is not the featured card.
   const itchActive = [...S.itchProgress.values()].filter((progress) => !progress.done);
   const itchQueued = itchQueuedInstalls();
   const busyIds = new Set<string>([
     ...(active ? [active.id] : []),
+    ...S.dlMetrics.keys(),
+    ...[...S.downloads.entries()].filter(([, d]) => !d.done).map(([id]) => id),
     ...S.dlQueueStatus.queue,
+    ...gogQueuedInstalls().map((entry) => entry.appName),
+    ...amazonQueuedInstalls().map((entry) => `amazon::${entry.id}`),
     ...itchActive.map((progress) => progress.id),
     ...itchQueued.map((entry) => `itch::${entry.id}`),
   ]);
@@ -1029,6 +1067,31 @@ export function renderDownloads(): string {
     ...companionUpdates.filter((s) => !busyIds.has(s.appName)),
   ];
   const manageBtn = (id: string): string => `<button class="icon-btn" data-act="manage-game" data-id="${id}" title="${t("common.manage")}">${icon("settings", 16)}</button>`;
+
+  const secondaryActiveRows = secondaryActive
+    .map((m) => {
+      const summary = summaryOf(m.id);
+      const title = summary?.title || m.title || m.id;
+      const paused = dlTransferPaused(m.id);
+      const pct = Math.max(0, Math.min(100, Math.round(m.progress)));
+      const pauseBtn = m.id.startsWith("amazon::")
+        ? ""
+        : paused
+          ? `<button class="btn primary small" data-act="dl-resume" data-id="${esc(m.id)}">${icon("play", 13)} ${t("downloads.resume")}</button>`
+          : `<button class="btn small" data-act="dl-pause" data-id="${esc(m.id)}">${icon("pause", 13)} ${t("downloads.pause")}</button>`;
+      return `<div class="row" data-dl-active-row="${esc(m.id)}">
+        <div class="dl-row-open" role="button" tabindex="0" data-act="epic-detail" data-id="${esc(m.id)}" title="${esc(title)}">
+          ${thumbOf(summary)}
+          <div class="row-main">
+            <div class="row-title">${esc(title)}</div>
+            <div class="row-meta dl-row-meta">${storePlate(sourceOfKey(m.id))}<span class="dl-row-note tabular-nums" data-dl-row-meta="${esc(m.id)}">${esc(dlActiveRowMeta(m))}</span></div>
+            <div class="progress dl-row-progress"><span data-dlbar="${esc(m.id)}" style="width:${pct}%"></span></div>
+          </div>
+        </div>
+        <div class="row-actions">${pauseBtn}${manageBtn(m.id)}<button class="icon-btn danger" data-act="epic-cancel" data-id="${esc(m.id)}" title="${t("common.cancel")}">${icon("x", 16)}</button></div>
+      </div>`;
+    })
+    .join("");
 
   const queueRows = queueApps.map((id, idx) => {
     const s = S.epicSummariesMap.get(id);
@@ -1396,6 +1459,7 @@ export function renderDownloads(): string {
       </div>
       ${showQueueHint ? contextHintHtml("downloads-queue", t("tips.hint.downloads")) : ""}
       ${active ? renderActiveCard(active) : steamCardGame ? renderSteamActiveCard(steamCardGame) : genericHero ? renderGenericActiveCard(genericHero) : idle}
+      ${secondaryActiveRows ? section(t("dl.activeTitle"), secondaryActive.length, secondaryActiveRows) : ""}
       ${resumableRows ? section(t("downloads.resumableTitle"), resumable.length, resumableRows) : ""}
       ${itchRows || itchQueuedRows ? section(t("itch.downloadsTitle"), itchActiveRows.length + itchQueued.length, itchRows + itchQueuedRows) : ""}
       ${allQueueRows ? section(t("dl.queueTitle"), queueCount, allQueueRows) : ""}

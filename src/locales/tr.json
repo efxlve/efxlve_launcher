@@ -1803,6 +1803,7 @@
   "dl.downloadNow": "Şimdi İndir",
   "dl.removeFromQueue": "Kuyruktan Çıkar",
   "dl.queueTitle": "Kuyruktaki Oyunlar",
+  "dl.activeTitle": "Aktif İndirmeler",
   "drawer.overview": "Genel Bakış",
   "drawer.achievements": "Başarımlar",
   "drawer.dlcs": "Eklentiler",

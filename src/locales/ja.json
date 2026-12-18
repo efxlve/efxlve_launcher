@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "今すぐダウンロード",
   "dl.removeFromQueue": "キューから削除",
   "dl.queueTitle": "キュー内のゲーム",
+  "dl.activeTitle": "アクティブなダウンロード",
   "drawer.overview": "概要",
   "drawer.achievements": "実績",
   "drawer.dlcs": "アドオン",

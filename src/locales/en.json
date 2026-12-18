@@ -1803,6 +1803,7 @@
   "dl.downloadNow": "Download Now",
   "dl.removeFromQueue": "Remove from Queue",
   "dl.queueTitle": "Queued Games",
+  "dl.activeTitle": "Active Downloads",
   "drawer.overview": "Overview",
   "drawer.achievements": "Achievements",
   "drawer.dlcs": "Add-ons",

@@ -1803,6 +1803,7 @@
   "dl.downloadNow": "अभी डाउनलोड करें",
   "dl.removeFromQueue": "कतार से हटाएं",
   "dl.queueTitle": "कतारबद्ध गेम",
+  "dl.activeTitle": "सक्रिय डाउनलोड",
   "drawer.overview": "अवलोकन",
   "drawer.achievements": "उपलब्धियां",
   "drawer.dlcs": "ऐड-ऑन",

@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "Télécharger maintenant",
   "dl.removeFromQueue": "Retirer de la file",
   "dl.queueTitle": "Jeux en file",
+  "dl.activeTitle": "Téléchargements actifs",
   "drawer.overview": "Aperçu",
   "drawer.achievements": "Succès",
   "drawer.dlcs": "Contenus additionnels",

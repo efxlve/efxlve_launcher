@@ -7,6 +7,7 @@
  */
 
 import { epicInstall, refreshEpicInstalled } from "../../core/epic-actions";
+import { beginDlTransfer, endDlTransfer } from "../../core/download-metrics";
 import { selectiveRoot } from "../../core/dom";
 import { epicArt, refreshGameActionUi } from "../../core/game-view";
 import { icon } from "../../core/icons";
@@ -116,22 +117,20 @@ export async function applySelectiveInstall(appName: string, tags: string[], dlc
   const startProgress = resume?.progress ?? 0;
   S.downloads.set(appName, { progress: startProgress, done: false, title });
   S.epicResumable.delete(appName);
-  if (!S.activeDlMetrics || S.activeDlMetrics.done) {
-    S.activeDlMetrics = {
-      id: appName,
-      title,
-      progress: startProgress,
-      done: false,
-      speed: t("dl.starting"),
-      speedBytes: 0,
-      diskSpeed: "—",
-      diskBytes: 0,
-      eta: t("dl.calculating"),
-      downloadedBytes: resume?.downloadedBytes ?? 0,
-      totalBytes: resume?.totalBytes ?? 0,
-      phase: "starting",
-    };
-  }
+  beginDlTransfer({
+    id: appName,
+    title,
+    progress: startProgress,
+    done: false,
+    speed: t("dl.starting"),
+    speedBytes: 0,
+    diskSpeed: "—",
+    diskBytes: 0,
+    eta: t("common.calculating"),
+    downloadedBytes: resume?.downloadedBytes ?? 0,
+    totalBytes: resume?.totalBytes ?? 0,
+    phase: "starting",
+  });
   updateBadge();
   refreshGameActionUi(appName);
   toast(t("selective.starting"), "");
@@ -139,11 +138,16 @@ export async function applySelectiveInstall(appName: string, tags: string[], dlc
     const msg = await epicInstallWithOptions(appName, installTags, dlcs, installDir);
     toast(msg, "ok");
     S.dlQueueStatus = (await epicGetQueue()) ?? S.dlQueueStatus;
+    // A request parked behind another Epic download belongs to the queue row
+    // until legendary starts it; do not keep it as an active transfer.
+    if (S.dlQueueStatus.active !== appName && S.dlQueueStatus.queue.includes(appName)) {
+      endDlTransfer(appName);
+    }
     render();
     void refreshEpicInstalled();
   } catch (e) {
     S.downloads.delete(appName);
-    if (S.activeDlMetrics?.id === appName) S.activeDlMetrics = null;
+    endDlTransfer(appName);
     updateBadge();
     render();
     refreshGameActionUi(appName);

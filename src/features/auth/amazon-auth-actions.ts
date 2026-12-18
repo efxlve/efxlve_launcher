@@ -25,7 +25,7 @@ import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
 import { clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../downloads/amazon-queue";
-import { stopSpeedChartTimer } from "../downloads/downloads-view";
+import { beginDlTransfer, dlMetricsOf, endDlTransfer } from "../../core/download-metrics";
 import { pushNotification } from "../notifications/notifications";
 import {
   amazonDefaultInstallDir,
@@ -440,19 +440,14 @@ export async function amazonLogoutAction(): Promise<void> {
 }
 
 /**
- * Clears the live download state of one Amazon install. The `nile-progress`
- * listener also feeds `S.activeDlMetrics`, so finishing must clear that too or
- * the Downloads hero card stays on a game that is already installed.
+ * Clears the live download state of one Amazon install. Its metrics entry is
+ * dropped as well; when it owned the featured Downloads card another running
+ * store transfer takes over instead of leaving the card on a finished game.
  */
 function clearAmazonDownload(key: string): void {
   S.amazonProgress.delete(key);
   S.downloads.delete(key);
-  if (S.activeDlMetrics?.id === key) {
-    S.activeDlMetrics = null;
-    S.speedHistory.fill(0);
-    S.diskHistory.fill(0);
-    stopSpeedChartTimer();
-  }
+  endDlTransfer(key);
   updateBadge();
 }
 
@@ -491,26 +486,23 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
   // The Downloads page picks the first unfinished entry as the active card.
   S.downloads.set(key, { progress: 0, done: false, title });
   // Show the card while Nile prepares the install instead of waiting for the
-  // first progress line, and give the cancel button a target immediately.
-  if (!S.activeDlMetrics || S.activeDlMetrics.done || S.activeDlMetrics.id !== key) {
-    S.peakNetSpeedBytes = 0;
-    S.speedHistory.fill(0);
-    S.diskHistory.fill(0);
-    S.activeDlMetrics = {
-      id: key,
-      title,
-      progress: 0,
-      done: false,
-      speed: t("dl.starting"),
-      speedBytes: 0,
-      diskSpeed: "—",
-      diskBytes: 0,
-      eta: t("dl.calculating"),
-      downloadedBytes: 0,
-      totalBytes: 0,
-      phase: "starting",
-    };
-  }
+  // first progress line, and give the cancel button a target immediately. A
+  // transfer that is already live from another store stays in the featured
+  // card; this one renders as its own row until it finishes.
+  beginDlTransfer({
+    id: key,
+    title,
+    progress: 0,
+    done: false,
+    speed: t("dl.starting"),
+    speedBytes: 0,
+    diskSpeed: "—",
+    diskBytes: 0,
+    eta: t("dl.calculating"),
+    downloadedBytes: 0,
+    totalBytes: 0,
+    phase: "starting",
+  });
   updateBadge();
   scheduleRender();
   if (S.currentModalAppName === key) refreshGameActionUi(key);
@@ -530,7 +522,7 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
       if (S.currentModalAppName === key) refreshGameActionUi(key);
       return;
     }
-    const finished = S.activeDlMetrics?.id === key ? S.activeDlMetrics : null;
+    const finished = dlMetricsOf(key) ?? null;
     // Nile streams progress on its own event; without this record a finished
     // Amazon install vanished instead of moving into the Completed list.
     pushRecentInstall(

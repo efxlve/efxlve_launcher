@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "ดาวน์โหลดเลย",
   "dl.removeFromQueue": "นำออกจากคิว",
   "dl.queueTitle": "เกมในคิว",
+  "dl.activeTitle": "การดาวน์โหลดที่ใช้งานอยู่",
   "drawer.overview": "ภาพรวม",
   "drawer.achievements": "ความสำเร็จ",
   "drawer.dlcs": "ส่วนเสริม",

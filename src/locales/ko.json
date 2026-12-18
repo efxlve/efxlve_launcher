@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "지금 다운로드",
   "dl.removeFromQueue": "대기열에서 제거",
   "dl.queueTitle": "대기 중인 게임",
+  "dl.activeTitle": "활성 다운로드",
   "drawer.overview": "개요",
   "drawer.achievements": "업적",
   "drawer.dlcs": "애드온",

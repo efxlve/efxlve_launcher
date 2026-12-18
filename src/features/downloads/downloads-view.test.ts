@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { S } from "../../core/state";
-import { genericActiveJob } from "./downloads-view";
+import type { LibraryItem } from "../../core/types";
+import type { EpicSummary } from "../../epic";
+import { beginDlTransfer, endDlTransfer } from "../../core/download-metrics";
+import { t } from "../../i18n";
+import { dlActiveRowMeta, genericActiveJob, renderDownloads } from "./downloads-view";
 
 beforeEach(() => {
   S.steamDirectProgress = {};
@@ -102,5 +106,173 @@ describe("genericActiveJob", () => {
     expect(hero?.pct).toBe(50);
     expect(hero?.title).toBe("EA Game");
     expect(hero?.actions).toContain("ea-content-cancel");
+  });
+});
+
+const WOLF_ID = "9169017b792048adb36edca90bc0f081";
+const DOGS_KEY = "gog::1741843789";
+
+function epicUpdate(): EpicSummary {
+  return {
+    appName: WOLF_ID,
+    title: "The Wolf Among Us Remastered",
+    version: "",
+    cover: null,
+    description: "",
+    dlcCount: 0,
+    installed: true,
+    installPath: "C:\\Users\\Efe\\Games\\Epic\\TheWolfAmongUsRemastered",
+    installSize: 17_994_658_145,
+    installedVersion: "PCE.18.3.7620.5_Ship",
+    updateAvailable: true,
+  };
+}
+
+function gogGame(): LibraryItem {
+  return {
+    key: DOGS_KEY,
+    source: "gog",
+    id: "1741843789",
+    title: "Sleeping Dogs: Definitive Edition",
+    developer: "",
+    version: "",
+    installedVersion: null,
+    installed: false,
+    installPath: null,
+    installSize: 0,
+    coverUrl: null,
+    heroUrl: null,
+    description: "",
+    updateAvailable: false,
+    cloudSavesSupported: true,
+    dlcCount: 0,
+  } as LibraryItem;
+}
+
+/** The featured card slice: from its root marker to the next section. */
+function heroSlice(html: string, id: string): string {
+  const start = html.indexOf(`data-dl-hero-id="${id}"`);
+  if (start < 0) return "";
+  const next = html.indexOf("<section", start + 1);
+  return html.slice(start, next < 0 ? undefined : next);
+}
+
+describe("renderDownloads with concurrent store transfers", () => {
+  beforeEach(() => {
+    S.dlMetrics = new Map();
+    S.activeDlMetrics = null;
+    S.downloads = new Map();
+    S.dlQueueStatus = { isPaused: false, queue: [] };
+    S.gogDlPaused = false;
+    S.epicSummaries = [epicUpdate()];
+    S.epicSummariesMap = new Map([[WOLF_ID, S.epicSummaries[0]]]);
+    S.availableUpdates = new Map([[WOLF_ID, {
+      appName: WOLF_ID,
+      title: "The Wolf Among Us Remastered",
+      installedVersion: "PCE.18.3.7620.5_Ship",
+      latestVersion: "PCE.18.3.7896_Ship",
+    }]]);
+    S.gogSummaries = [gogGame()];
+    S.gogSummariesMap = new Map([["1741843789", S.gogSummaries[0]]]);
+    S.gogUpdates = new Map();
+    S.ignoredUpdates = new Set();
+    S.epicResumable = new Map();
+    S.amazonSummaries = [];
+    S.itchSummaries = [];
+    S.steamSummaries = [];
+    S.steamGames = [];
+    S.companionSummaries = [];
+    S.speedHistory = new Array(60).fill(0);
+    S.diskHistory = new Array(60).fill(0);
+    S.peakNetSpeedBytes = 0;
+  });
+
+  function startWolf(): void {
+    beginDlTransfer({
+      id: WOLF_ID,
+      title: "The Wolf Among Us Remastered",
+      progress: 7,
+      done: false,
+      speed: "3.0 MiB/s",
+      speedBytes: 3_145_728,
+      diskSpeed: "9.0 MiB/s",
+      diskBytes: 9_437_184,
+      eta: "01:42:37",
+      downloadedBytes: 239_000_000,
+      totalBytes: 3_735_069_655,
+      phase: "downloading",
+    });
+    S.downloads.set(WOLF_ID, { progress: 7, done: false, title: "The Wolf Among Us Remastered" });
+  }
+
+  function startDogs(): void {
+    beginDlTransfer({
+      id: DOGS_KEY,
+      title: "Sleeping Dogs: Definitive Edition",
+      progress: 0,
+      done: false,
+      speed: "0 B/s",
+      speedBytes: 0,
+      diskSpeed: "0 B/s",
+      diskBytes: 0,
+      eta: "00:00:00",
+      downloadedBytes: 0,
+      totalBytes: 17_000_000_000,
+      phase: "starting",
+    });
+    S.downloads.set(DOGS_KEY, { progress: 0, done: false, title: "Sleeping Dogs: Definitive Edition" });
+  }
+
+  it("keeps each store's numbers on its own card or row and hides the in-flight update", () => {
+    startWolf();
+    startDogs();
+
+    const html = renderDownloads();
+    const wolf = S.dlMetrics.get(WOLF_ID);
+    expect(S.activeDlMetrics).toBe(wolf);
+    expect(html).toContain(t("dl.activeTitle"));
+
+    // The Epic update stays the featured card with its own 3.5 GB update size.
+    const hero = heroSlice(html, WOLF_ID);
+    expect(hero).toContain("The Wolf Among Us Remastered");
+    expect(hero).toContain("228 MB / 3.5 GB");
+    expect(hero).not.toContain("15.8 GB");
+
+    // The GOG install from the other store gets its own row and 15.8 GB total.
+    const rowStart = html.indexOf(`data-dl-active-row="${DOGS_KEY}"`);
+    expect(rowStart).toBeGreaterThan(-1);
+    const rowHtml = html.slice(rowStart, html.indexOf("</section>", rowStart));
+    expect(rowHtml).toContain("Sleeping Dogs: Definitive Edition");
+    expect(rowHtml).toContain(t("dl.starting"));
+    expect(rowHtml).toContain("15.8 GB");
+    expect(rowHtml).not.toContain("3.5 GB");
+    expect(rowHtml).toContain(`data-dlbar="${DOGS_KEY}"`);
+
+    // The update that is still transferring is not offered again below.
+    expect(html).not.toContain(`data-act="epic-install" data-id="${WOLF_ID}"`);
+  });
+
+  it("promotes the next store transfer and lists the update once it is no longer busy", () => {
+    startWolf();
+    startDogs();
+    endDlTransfer(WOLF_ID);
+    S.downloads.set(WOLF_ID, { progress: 100, done: true, title: "The Wolf Among Us Remastered" });
+
+    const html = renderDownloads();
+    expect(S.activeDlMetrics).toBe(S.dlMetrics.get(DOGS_KEY));
+    expect(html).toContain(`data-dl-hero-id="${DOGS_KEY}"`);
+    expect(html).not.toContain(`data-dl-active-row="${WOLF_ID}"`);
+    expect(html).not.toContain(`data-dl-active-row="${DOGS_KEY}"`);
+    expect(html).toContain(`data-act="epic-install" data-id="${WOLF_ID}"`);
+  });
+
+  it("formats a secondary row from its own metrics only", () => {
+    startWolf();
+    startDogs();
+    const rowMeta = dlActiveRowMeta(S.dlMetrics.get(DOGS_KEY)!);
+    expect(rowMeta).toContain(t("dl.starting"));
+    expect(rowMeta).toContain("15.8 GB");
+    expect(rowMeta).not.toContain("3.5 GB");
+    expect(rowMeta).not.toContain("MiB/s");
   });
 });

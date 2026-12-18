@@ -313,7 +313,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
         return true;
       }
       if (id?.startsWith("gog::")) {
-        if (S.autoPausedDl === id) S.autoPausedDl = null;
+        if (S.autoPausedDl.includes(id)) S.autoPausedDl = S.autoPausedDl.filter((entry) => entry !== id);
         gogResumeDownload(id)
           .then((msg) => {
             S.gogDlPaused = false;
@@ -324,7 +324,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
         return true;
       }
       if (id) {
-        if (S.autoPausedDl === id) S.autoPausedDl = null;
+        if (S.autoPausedDl.includes(id)) S.autoPausedDl = S.autoPausedDl.filter((entry) => entry !== id);
         epicResumeDownload(id)
           .then((msg) => {
             S.dlQueueStatus.isPaused = false;

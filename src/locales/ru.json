@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "Загрузить сейчас",
   "dl.removeFromQueue": "Убрать из очереди",
   "dl.queueTitle": "Игры в очереди",
+  "dl.activeTitle": "Активные загрузки",
   "drawer.overview": "Обзор",
   "drawer.achievements": "Достижения",
   "drawer.dlcs": "Дополнения",

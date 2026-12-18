@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "立即下载",
   "dl.removeFromQueue": "从队列移除",
   "dl.queueTitle": "队列中的游戏",
+  "dl.activeTitle": "正在下载",
   "drawer.overview": "概览",
   "drawer.achievements": "成就",
   "drawer.dlcs": "附加内容",

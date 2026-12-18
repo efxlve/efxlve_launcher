@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "Descargar ahora",
   "dl.removeFromQueue": "Quitar de la cola",
   "dl.queueTitle": "Juegos en cola",
+  "dl.activeTitle": "Descargas activas",
   "drawer.overview": "Resumen",
   "drawer.achievements": "Logros",
   "drawer.dlcs": "Complementos",

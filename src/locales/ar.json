@@ -1665,6 +1665,7 @@
   "dl.downloadNow": "تنزيل الآن",
   "dl.removeFromQueue": "إزالة من قائمة الانتظار",
   "dl.queueTitle": "الألعاب في قائمة الانتظار",
+  "dl.activeTitle": "التنزيلات النشطة",
   "drawer.overview": "نظرة عامة",
   "drawer.achievements": "الإنجازات",
   "drawer.dlcs": "الإضافات",

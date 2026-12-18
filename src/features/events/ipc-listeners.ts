@@ -126,7 +126,8 @@ import { scheduleProfileUploads } from "../cloud-backup/profile-sync-actions";
 import { initContextMenu } from "../context-menu/context-menu";
 import { initCollectionTabs, refreshLibraryResultsInPlace } from "../library/library-view";
 import { syncCaseCustomStoreColors } from "../library/case-colors";
-import { drawSpeedCanvas, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer, ubiDirectRowMeta } from "../downloads/downloads-view";
+import { dlActiveRowMeta, drawSpeedCanvas, fmtPercent, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer, ubiDirectRowMeta } from "../downloads/downloads-view";
+import { beginDlTransfer, dlMetricsOf, endDlTransfer, liveDlTransfers } from "../../core/download-metrics";
 import {
   fetchAndRenderAchievements,
   noteStoreUnlockSeen,
@@ -173,8 +174,9 @@ const GAME_WATCH_BOOT_GRACE_MS = 12_000;
 const GAME_WATCH_BOOT_AT = Date.now();
 
 let dlDomRaf = 0;
-let dlDomId = "";
-let lastDlSample: { id: string; bytes: number; at: number } | null = null;
+const pendingDlDomIds = new Set<string>();
+/** Last byte sample per transfer id, so concurrent stores never share a rate. */
+const lastDlSamples = new Map<string, { bytes: number; at: number }>();
 
 /** Overlay per-game opt-out list (written by the overlay settings tab). */
 function overlayDisabledFor(appName: string, title = ""): boolean {
@@ -205,20 +207,26 @@ function syncOverlayService(): void {
 
 /** "Shift + Tab" for the hint text, matching the configured hotkey. */
 
-/** Batches bursty download DOM updates into a single animation frame. */
+/**
+ * Batches bursty download DOM updates into a single animation frame. Every
+ * pending id is patched, so two stores reporting in the same frame both land.
+ */
 function scheduleDlDomUpdate(id: string): void {
-  dlDomId = id;
+  pendingDlDomIds.add(id);
   if (dlDomRaf) return;
   dlDomRaf = requestAnimationFrame(() => {
     dlDomRaf = 0;
-    applyDlDomUpdate(dlDomId);
+    const ids = [...pendingDlDomIds];
+    pendingDlDomIds.clear();
+    for (const pendingId of ids) applyDlDomUpdate(pendingId);
   });
 }
 
 /** Patches the existing download nodes. Do not assign `innerHTML` on this path. */
 function applyDlDomUpdate(id: string): void {
   const dl = S.downloads.get(id);
-  const progress = dl ? dl.progress : 100;
+  const metrics = dlMetricsOf(id);
+  const progress = dl ? dl.progress : metrics ? metrics.progress : 100;
   updateBadge("progress");
   document.querySelectorAll(`[data-dlbtn="${id}"]`).forEach((b) => {
     b.textContent = t("common.downloading", { p: Math.round(progress) });
@@ -228,18 +236,29 @@ function applyDlDomUpdate(id: string): void {
   });
   const chip = document.querySelector(".tv-status-chip.is-dl .tv-dl-speed");
   if (chip) {
-    const speed = S.activeDlMetrics?.speedBytes ?? 0;
+    // Only the featured transfer feeds the TV chip's speed.
+    const speed = S.activeDlMetrics?.id === id ? S.activeDlMetrics.speedBytes : 0;
     chip.textContent = speed > 0 ? `${fmtBytes(speed)}/s` : `%${Math.round(progress)}`;
   }
+  // A secondary active row: another store currently owns the featured card.
+  document.querySelectorAll<HTMLElement>(`[data-dl-row-meta="${id}"]`).forEach((el) => {
+    el.textContent = metrics ? dlActiveRowMeta(metrics) : "";
+  });
 
   if (S.view !== "downloads" && !document.getElementById("tv-dl-list")) return;
-  const pctEl = document.getElementById("dl-hero-pct");
-  if (pctEl) pctEl.textContent = `%${Math.round(progress)}`;
-  const fillEl = document.getElementById("dl-hero-fill");
-  if (fillEl) fillEl.style.width = `${progress}%`;
-
+  // The hero card belongs to the featured transfer only. An event from another
+  // store must never overwrite its numbers; a promoted transfer repaints via
+  // render instead of borrowing the outgoing card's title.
   const m = S.activeDlMetrics;
-  if (!m) return;
+  if (!m || m.id !== id) return;
+  const card = document.querySelector<HTMLElement>(".dl-active[data-dl-hero-id]");
+  if (!card || card.dataset.dlHeroId !== id) return;
+  const heroProgress = Math.max(0, Math.min(100, m.progress));
+  const pctEl = document.getElementById("dl-hero-pct");
+  if (pctEl) pctEl.textContent = fmtPercent(heroProgress);
+  const fillEl = document.getElementById("dl-hero-fill");
+  if (fillEl) fillEl.style.width = `${heroProgress}%`;
+
   const netText = fmtSpeed(m.speedBytes, S.speedInBits);
   const diskText = fmtSpeed(m.diskBytes, S.speedInBits);
   const netEl = document.getElementById("dl-stat-speed");
@@ -481,26 +500,25 @@ export async function initApp(hooks: {
       S.amazonProgress.set(id, { percent, speed });
       dl.progress = percent;
       const title = dl.title || S.amazonGames.find((g) => amazonKey(g.id) === id)?.title || id;
-      if (!S.activeDlMetrics || S.activeDlMetrics.id !== id) {
-        S.peakNetSpeedBytes = 0;
-        S.speedHistory.fill(0);
-        S.diskHistory.fill(0);
-        S.activeDlMetrics = {
+      const m = dlMetricsOf(id);
+      if (!m || m.done) {
+        // First line without an earlier start record: register it like any
+        // other store transfer so it never steals the featured card.
+        beginDlTransfer({
           id,
           title,
           progress: percent,
           done: false,
           speed: `${speed.toFixed(2)} MiB/s`,
           speedBytes,
-          diskSpeed: `${diskSpeed.toFixed(2)} MiB/s`,
+          diskSpeed: `${(diskSpeed ?? 0).toFixed(2)} MiB/s`,
           diskBytes,
           eta: etaText,
           downloadedBytes: downloaded,
           totalBytes: total,
           phase,
-        };
+        });
       } else {
-        const m = S.activeDlMetrics;
         m.phase = phase;
         m.progress = percent;
         if (speedBytes > 0) {
@@ -508,7 +526,7 @@ export async function initApp(hooks: {
           m.speedBytes = speedBytes;
         }
         if (diskBytes > 0) {
-          m.diskSpeed = `${diskSpeed.toFixed(2)} MiB/s`;
+          m.diskSpeed = `${(diskSpeed ?? 0).toFixed(2)} MiB/s`;
           m.diskBytes = diskBytes;
         }
         m.eta = etaText;
@@ -1010,11 +1028,15 @@ export async function initApp(hooks: {
     listenLater<{ id: string; phase: "starting" | "downloading" | "finishing" }>(
       "download-phase",
       (event) => {
-        const metrics = S.activeDlMetrics;
-        if (!metrics || metrics.id !== event.payload.id) return;
+        const metrics = dlMetricsOf(event.payload.id);
+        if (!metrics) return;
         metrics.phase = event.payload.phase;
-        if (S.view === "downloads") render();
-        else if (S.view === "library") patchLibraryCardDom(metrics.id);
+        if (S.view === "downloads") {
+          if (S.activeDlMetrics?.id === metrics.id) render();
+          else applyDlDomUpdate(metrics.id);
+        } else if (S.view === "library") {
+          patchLibraryCardDom(metrics.id);
+        }
       },
     );
     listenLater<DlProgressEvent>("download-progress", (event) => {
@@ -1032,13 +1054,15 @@ export async function initApp(hooks: {
           : null
       );
       // A missing or zero sample must not wipe the last real rate. Legendary
-      // often repeats the same byte total between speed lines.
+      // often repeats the same byte total between speed lines. Samples are
+      // tracked per id so interleaved store events cannot fake a speed.
       let measuredSpeedBytes = speedBytes && speedBytes > 0 ? speedBytes : 0;
       let freshNet = measuredSpeedBytes > 0;
       if (sampleBytes !== null) {
-        if (lastDlSample?.id === id) {
-          const elapsed = (now - lastDlSample.at) / 1000;
-          const delta = sampleBytes - lastDlSample.bytes;
+        const previous = lastDlSamples.get(id);
+        if (previous) {
+          const elapsed = (now - previous.at) / 1000;
+          const delta = sampleBytes - previous.bytes;
           // Progress output can arrive in a burst; tiny intervals create fake
           // multi-gigabyte speeds when the same byte block is reported twice.
           if (!freshNet && elapsed >= 0.25 && delta > 0) {
@@ -1046,7 +1070,7 @@ export async function initApp(hooks: {
             freshNet = true;
           }
         }
-        lastDlSample = { id, bytes: sampleBytes, at: now };
+        lastDlSamples.set(id, { bytes: sampleBytes, at: now });
       }
       const measuredDiskBytes = Math.min(diskBytes ?? 0, 1024 * 1024 * 1024);
       const freshDisk = measuredDiskBytes > 0;
@@ -1061,11 +1085,13 @@ export async function initApp(hooks: {
         if (cur) cur.progress = progress;
         else S.downloads.set(id, { progress, done: false, title });
 
-        if (!S.activeDlMetrics || S.activeDlMetrics.id !== id) {
-          S.peakNetSpeedBytes = 0;
-          S.speedHistory.fill(0);
-          S.diskHistory.fill(0);
-          S.activeDlMetrics = {
+        // Each store keeps its own metrics entry, so a progress line from a
+        // second store only updates that store's row and never replaces the
+        // featured card's numbers.
+        const existing = dlMetricsOf(id);
+        const created = !existing || existing.done;
+        if (created) {
+          beginDlTransfer({
             id,
             title,
             progress,
@@ -1078,17 +1104,25 @@ export async function initApp(hooks: {
             downloadedBytes: downloadedBytes ?? 0,
             totalBytes: totalBytes ?? 0,
             phase,
-          };
+          });
         } else {
-          S.activeDlMetrics.progress = progress;
-          S.activeDlMetrics.phase = phase;
-          if (speed) S.activeDlMetrics.speed = speed;
-          if (freshNet) S.activeDlMetrics.speedBytes = measuredSpeedBytes;
-          if (diskSpeed) S.activeDlMetrics.diskSpeed = diskSpeed;
-          if (freshDisk) S.activeDlMetrics.diskBytes = measuredDiskBytes;
-          if (eta) S.activeDlMetrics.eta = eta;
-          if (downloadedBytes) S.activeDlMetrics.downloadedBytes = downloadedBytes;
-          if (totalBytes) S.activeDlMetrics.totalBytes = totalBytes;
+          existing.phase = phase;
+          existing.progress = progress;
+          if (title && title !== id) existing.title = title;
+          if (speed) existing.speed = speed;
+          if (freshNet) existing.speedBytes = measuredSpeedBytes;
+          if (diskSpeed) existing.diskSpeed = diskSpeed;
+          if (freshDisk) existing.diskBytes = measuredDiskBytes;
+          if (eta) existing.eta = eta;
+          if (downloadedBytes) existing.downloadedBytes = downloadedBytes;
+          if (totalBytes) existing.totalBytes = totalBytes;
+        }
+        // A newly started transfer (e.g. from another store while this page is
+        // open) has no mounted row yet; one batched render adds it. Later
+        // progress lines only patch the existing nodes.
+        if (created && S.view === "downloads"
+          && !document.querySelector(`[data-dl-hero-id="${id}"], [data-dl-active-row="${id}"]`)) {
+          hooks.scheduleRender();
         }
         // The first progress line is what turns an Install/Update button into
         // Downloading; later lines only patch the percentage. GOG (and any
@@ -1112,12 +1146,12 @@ export async function initApp(hooks: {
       // The Completed row shows what this transfer moved: an update downloads a
       // fraction of the install, so the folder size would be misleading. Prefer
       // the bytes actually downloaded; the total is only a fallback.
-      const finished = S.activeDlMetrics?.id === id ? S.activeDlMetrics : null;
+      const finished = dlMetricsOf(id) ?? null;
       const movedBytes = finished
         ? (finished.downloadedBytes > 0 ? finished.downloadedBytes : finished.totalBytes)
         : 0;
       pushRecentInstall(id, movedBytes);
-      lastDlSample = null;
+      lastDlSamples.delete(id);
       pushNotification({ kind: "download", title: t("notif.downloadDone", { title }), appName: id });
       noteDownloadFinished();
       // Per-install shortcut request from the install dialog (deferred until the
@@ -1128,12 +1162,16 @@ export async function initApp(hooks: {
           .then(() => pushNotification({ kind: "info", title: t("manage.shortcutCreated", { a1: title }), appName: id }))
           .catch(() => pushNotification({ kind: "error", title: t("manage.shortcutFailed", { msg: title }) }));
       }
-      if (S.activeDlMetrics?.id === id) {
-        S.activeDlMetrics = null;
+      // Drops this transfer; a still-running store transfer takes over the
+      // featured card and keeps its chart ticking.
+      endDlTransfer(id);
+      if (liveDlTransfers().length > 0) {
+        startSpeedChartTimer();
+      } else {
+        S.speedHistory.fill(0);
+        S.diskHistory.fill(0);
+        stopSpeedChartTimer();
       }
-      S.speedHistory.fill(0);
-      S.diskHistory.fill(0);
-      stopSpeedChartTimer();
       updateBadge();
       const repaintGamePage = () => {
         if (S.currentModalAppName === id) repaintGameActions(id);
@@ -1199,87 +1237,105 @@ export async function initApp(hooks: {
       }
     });
     listenLater<{ id: string }>("download-paused", (event) => {
+      const pausedId = event.payload.id;
       noteDownloadInterrupted();
-      if (event.payload.id.startsWith("gog::")) S.gogDlPaused = true;
+      if (pausedId.startsWith("gog::")) S.gogDlPaused = true;
       // A replaced transfer pauses so the game the player asked for can start.
       // Its late event must not mark the new active download as paused.
-      else if (!S.dlQueueStatus.active || S.dlQueueStatus.active === event.payload.id) {
+      else if (!S.dlQueueStatus.active || S.dlQueueStatus.active === pausedId) {
         S.dlQueueStatus.isPaused = true;
       }
-      lastDlSample = null;
+      lastDlSamples.delete(pausedId);
       // Only the paused transfer loses its speed; a GOG pause must not blank
       // the numbers of an Epic download that is still running.
-      if (S.activeDlMetrics?.id === event.payload.id) {
-        S.activeDlMetrics.speedBytes = 0;
-        S.activeDlMetrics.diskBytes = 0;
+      const pausedMetrics = dlMetricsOf(pausedId);
+      if (pausedMetrics) {
+        pausedMetrics.speedBytes = 0;
+        pausedMetrics.diskBytes = 0;
       }
       if (S.view === "downloads") render();
     });
     listenLater<{ id: string }>("download-resumed", (event) => {
-      if (event.payload.id.startsWith("gog::")) S.gogDlPaused = false;
+      const resumedId = event.payload.id;
+      if (resumedId.startsWith("gog::")) S.gogDlPaused = false;
       else S.dlQueueStatus.isPaused = false;
-      S.epicResumable.delete(event.payload.id);
+      S.epicResumable.delete(resumedId);
       noteDownloadActivity();
+      startSpeedChartTimer();
       if (S.view === "downloads") render();
-      else if (S.view === "library") patchLibraryCardDom(event.payload.id);
+      else if (S.view === "library") patchLibraryCardDom(resumedId);
     });
     listenLater<DownloadFailedEvent>("download-failed", (event) => {
+      const failedId = event.payload.id;
       noteDownloadInterrupted();
-      if (event.payload.id.startsWith("gog::")) S.gogDlPaused = false;
-      if (event.payload.id.startsWith("amazon::")) S.amazonProgress.delete(event.payload.id);
-      S.downloads.delete(event.payload.id);
-      if (S.activeDlMetrics?.id === event.payload.id) S.activeDlMetrics = null;
-      S.speedHistory.fill(0);
-      S.diskHistory.fill(0);
-      stopSpeedChartTimer();
+      if (failedId.startsWith("gog::")) S.gogDlPaused = false;
+      if (failedId.startsWith("amazon::")) S.amazonProgress.delete(failedId);
+      S.downloads.delete(failedId);
+      endDlTransfer(failedId);
+      lastDlSamples.delete(failedId);
+      // Another store's transfer may still be running: only clear the chart
+      // when nothing live remains to take over the featured card.
+      if (liveDlTransfers().length > 0) {
+        startSpeedChartTimer();
+      } else {
+        S.speedHistory.fill(0);
+        S.diskHistory.fill(0);
+        stopSpeedChartTimer();
+      }
       updateBadge();
-      if (S.currentModalAppName === event.payload.id) repaintGameActions(event.payload.id);
-      const failTitle = libraryItemOf(event.payload.id)?.title ?? summaryOf(event.payload.id)?.title ?? event.payload.id;
+      if (S.currentModalAppName === failedId) repaintGameActions(failedId);
+      const failTitle = libraryItemOf(failedId)?.title ?? summaryOf(failedId)?.title ?? failedId;
       pushNotification({
         kind: "error",
         title: t("notif.downloadFailed", { title: failTitle }),
         body: localizeMessage(event.payload.message),
-        appName: event.payload.id,
+        appName: failedId,
       });
       toast(t("dl.downloadFailed", { msg: localizeMessage(event.payload.message) }), "err");
       void epicGetQueue().then((q) => {
         S.dlQueueStatus = q;
         if (S.view === "downloads") render();
-        else if (S.view === "library") patchLibraryCardDom(event.payload.id);
+        else if (S.view === "library") patchLibraryCardDom(failedId);
       });
       // A failure can land after the install record was written (a post-install
       // error); re-read it so the card reflects what is on disk.
-      if (!event.payload.id.includes("::") && summaryOf(event.payload.id)) {
+      if (!failedId.includes("::") && summaryOf(failedId)) {
         void refreshEpicInstalled().then(() => {
-          if (S.view === "library") patchLibraryCardDom(event.payload.id);
-          if (S.currentModalAppName === event.payload.id) repaintGameActions(event.payload.id);
+          if (S.view === "library") patchLibraryCardDom(failedId);
+          if (S.currentModalAppName === failedId) repaintGameActions(failedId);
         });
       }
       // A failed attempt keeps its partial files and resume record, so the game
       // must stay visible as resumable instead of falling back to "Install".
       void loadEpicResumableDownloads();
-      if (event.payload.id.startsWith("gog::")) void advanceGogQueue();
+      if (failedId.startsWith("gog::")) void advanceGogQueue();
     });
     listenLater<DownloadCancelledEvent>("download-cancelled", (event) => {
+      const cancelledId = event.payload.id;
       noteDownloadInterrupted();
-      if (event.payload.id.startsWith("gog::")) S.gogDlPaused = false;
+      if (cancelledId.startsWith("gog::")) S.gogDlPaused = false;
       // The Amazon map also locks account changes; a cancelled install must
       // release it or the sign-in screen stays blocked.
-      if (event.payload.id.startsWith("amazon::")) S.amazonProgress.delete(event.payload.id);
-      S.downloads.delete(event.payload.id);
-      S.epicResumable.delete(event.payload.id);
-      if (S.activeDlMetrics?.id === event.payload.id) S.activeDlMetrics = null;
-      S.speedHistory.fill(0);
-      S.diskHistory.fill(0);
-      stopSpeedChartTimer();
+      if (cancelledId.startsWith("amazon::")) S.amazonProgress.delete(cancelledId);
+      S.downloads.delete(cancelledId);
+      S.epicResumable.delete(cancelledId);
+      endDlTransfer(cancelledId);
+      lastDlSamples.delete(cancelledId);
+      if (liveDlTransfers().length > 0) {
+        startSpeedChartTimer();
+      } else {
+        S.speedHistory.fill(0);
+        S.diskHistory.fill(0);
+        stopSpeedChartTimer();
+      }
       updateBadge();
-      if (S.currentModalAppName === event.payload.id) repaintGameActions(event.payload.id);
+      if (S.currentModalAppName === cancelledId) repaintGameActions(cancelledId);
       toast(t("dl.cancelled"), "");
-      if (event.payload.id.startsWith("gog::")) void advanceGogQueue();
+      if (cancelledId.startsWith("gog::")) void advanceGogQueue();
       void epicGetQueue().then((q) => {
         S.dlQueueStatus = q;
         if (S.view === "downloads") render();
-        else if (S.view === "library") patchLibraryCardDom(event.payload.id);
+        else if (S.view === "library") patchLibraryCardDom(cancelledId);
       });
     });
     // Speed chart timer runs on-demand only during active downloads
@@ -1448,20 +1504,18 @@ export async function initApp(hooks: {
             void appMinimize().catch(() => {});
           }
         }
-        // Opt-in: pause the active download while a game is running so it does not
-        // steal bandwidth/disk from gameplay. Covers Epic and GOG downloads, and
-        // never touches a pause the user asked for.
-        const pausedNow = S.dlQueueStatus.isPaused || S.gogDlPaused;
-        if (S.pauseOnPlay && !S.autoPausedDl && !pausedNow) {
-          const activeId = S.activeDlMetrics && !S.activeDlMetrics.done
-            ? S.activeDlMetrics.id
-            : S.dlQueueStatus.active
-              ?? [...S.downloads.entries()].find(([, d]) => !d.done)?.[0];
-          if (activeId) {
-            const isGog = activeId.startsWith("gog::");
-            void (isGog ? gogPauseDownload(activeId) : epicPauseDownload(activeId))
+        // Opt-in: pause every running launcher-owned download while a game is
+        // running so it does not steal bandwidth/disk from gameplay. Covers
+        // Epic and GOG slots (Nile has no pause) and never touches a pause the
+        // user asked for.
+        if (S.pauseOnPlay && S.autoPausedDl.length === 0) {
+          for (const live of liveDlTransfers()) {
+            if (live.id.startsWith("amazon::")) continue;
+            const isGog = live.id.startsWith("gog::");
+            if (isGog ? S.gogDlPaused : S.dlQueueStatus.isPaused) continue;
+            void (isGog ? gogPauseDownload(live.id) : epicPauseDownload(live.id))
               .then(() => {
-                S.autoPausedDl = activeId;
+                if (!S.autoPausedDl.includes(live.id)) S.autoPausedDl.push(live.id);
                 if (isGog) S.gogDlPaused = true;
                 else S.dlQueueStatus.isPaused = true;
               })
@@ -1487,12 +1541,16 @@ export async function initApp(hooks: {
         // guard. Clearing the marker first keeps a repeated event from resuming
         // the transfer twice.
         const wasRunning = S.runningGames.delete(id);
-        if (S.autoPausedDl && S.runningGames.size === 0) {
-          const resumeId = S.autoPausedDl;
-          S.autoPausedDl = null;
-          const isGog = resumeId.startsWith("gog::");
-          const stillPaused = isGog ? S.gogDlPaused : S.dlQueueStatus.isPaused;
-          if (stillPaused) {
+        if (S.autoPausedDl.length > 0 && S.runningGames.size === 0) {
+          const resumeIds = S.autoPausedDl;
+          S.autoPausedDl = [];
+          for (const resumeId of resumeIds) {
+            const isGog = resumeId.startsWith("gog::");
+            const stillPaused = isGog ? S.gogDlPaused : S.dlQueueStatus.isPaused;
+            // A transfer that finished or was replaced while the game ran must
+            // not toggle the pause flag of whatever now owns that store slot.
+            const stillLive = liveDlTransfers().some((metrics) => metrics.id === resumeId);
+            if (!stillPaused || !stillLive) continue;
             void (isGog ? gogResumeDownload(resumeId) : epicResumeDownload(resumeId))
               .then(() => {
                 if (isGog) S.gogDlPaused = false;

@@ -41,6 +41,7 @@ import { watchSteamAchievements } from "./steam-watch";
 import { companionLaunch } from "../companion";
 import { nileLaunch, nileResumableDownload, nileStop } from "../nile";
 import { itchLaunch, itchStop } from "../itch";
+import { beginDlTransfer, endDlTransfer } from "./download-metrics";
 import { epicDlProgress, patchLibraryCardDom, refreshGameActionUi } from "./game-view";
 import { updateBadge } from "./nav";
 import { pruneRecent, pushRecent } from "./recent";
@@ -410,24 +411,24 @@ export async function epicInstall(
   const startProgress = resume?.progress ?? 0;
   S.downloads.set(appName, { progress: startProgress, done: false, title: s.title });
   S.epicResumable.delete(appName);
-  if (!S.activeDlMetrics || S.activeDlMetrics.done) {
-    S.activeDlMetrics = {
-      id: appName,
-      title: s.title,
-      progress: startProgress,
-      done: false,
-      speed: t("dl.starting"),
-      speedBytes: 0,
-      diskSpeed: "—",
-      diskBytes: 0,
-      eta: t("common.calculating"),
-      downloadedBytes: resume?.downloadedBytes ?? 0,
-      // The installed size is not the update's download size. Leave the total
-      // unknown until legendary's first progress line reports the real one.
-      totalBytes: resume?.totalBytes ?? 0,
-      phase: "starting",
-    };
-  }
+  // A download from another store can be running at the same time: the helper
+  // keeps this transfer's own metrics and only features it when none is live.
+  beginDlTransfer({
+    id: appName,
+    title: s.title,
+    progress: startProgress,
+    done: false,
+    speed: t("dl.starting"),
+    speedBytes: 0,
+    diskSpeed: "—",
+    diskBytes: 0,
+    eta: t("common.calculating"),
+    downloadedBytes: resume?.downloadedBytes ?? 0,
+    // The installed size is not the update's download size. Leave the total
+    // unknown until legendary's first progress line reports the real one.
+    totalBytes: resume?.totalBytes ?? 0,
+    phase: "starting",
+  });
   updateBadge();
   refreshGameActionUi(appName);
   void epicGetQueue().then((q) => {
@@ -447,11 +448,16 @@ export async function epicInstall(
     }
     toast(msg, "ok");
     S.dlQueueStatus = (await epicGetQueue()) ?? S.dlQueueStatus;
+    // Legendary parks a second Epic request in its queue without starting it;
+    // the queue row owns it until its first progress line registers metrics.
+    if (S.dlQueueStatus.active !== appName && S.dlQueueStatus.queue.includes(appName)) {
+      endDlTransfer(appName);
+    }
     if (S.view === "downloads") render();
     else if (S.view === "library") refreshGameActionUi(appName);
   } catch (e) {
     S.downloads.delete(appName);
-    if (S.activeDlMetrics?.id === appName) S.activeDlMetrics = null;
+    endDlTransfer(appName);
     updateBadge();
     toast(String(e), "err");
     if (S.view === "downloads") render();
