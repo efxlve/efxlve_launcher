@@ -358,10 +358,17 @@ function libraryBaseItems(prefer?: ReadonlySet<string>): EpicSummary[] {
   }
   for (const g of S.companionSummaries) {
     if (!shownStores.has(g.source)) continue;
-    // EA App is the installed backend for a purchase on Epic/GOG/Amazon/Steam;
-    // showing the same title twice makes the linked entitlement look like a
-    // second purchase.
-    if (g.source === "ea" && primaryTitles.has(canonicalGameTitle(g.title))) continue;
+    // EA App and Rockstar Games Launcher are installed backends for a purchase
+    // on a primary store; showing the same title twice makes the linked
+    // entitlement look like a second purchase. Separate-copies mode lists every
+    // store copy explicitly.
+    if (
+      !splitCopies &&
+      (g.source === "ea" || g.source === "rockstar") &&
+      primaryTitles.has(canonicalGameTitle(g.title))
+    ) {
+      continue;
+    }
     push(libraryItemToSummary(g));
   }
   if (splitCopies) return copies;
