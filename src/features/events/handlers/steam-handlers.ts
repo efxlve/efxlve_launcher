@@ -668,8 +668,17 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
             return loadSteamLibrary(true);
           })
           .catch((e: unknown) => {
+            const raw = String(e);
+            if (raw === "@t:steamDirect.closeSteam") {
+              // Steam is open and owns the delete path; hand the uninstall
+              // back to the client instead of leaving the menu item dead.
+              void steamGameAction(id, "uninstall").catch((err: unknown) =>
+                toast(localizeMessage(String(err)), "err"),
+              );
+              return;
+            }
             if (button?.isConnected) button.disabled = false;
-            toast(localizeMessage(String(e)), "err");
+            toast(localizeMessage(raw), "err");
           })
           .finally(() => {
             S.steamDirectMoving.delete(id);
