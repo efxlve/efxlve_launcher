@@ -140,6 +140,13 @@ pub(crate) fn is_linked(store: &str) -> bool {
     load_accounts(&accounts_file()).iter().any(|a| a.store == store)
 }
 
+/// True when the store's saved session is marked as needing a fresh sign-in.
+pub(crate) fn needs_login(store: &str) -> bool {
+    load_accounts(&accounts_file())
+        .iter()
+        .any(|a| a.store == store && a.needs_login)
+}
+
 pub(crate) fn unlink_store(store: &str) -> Result<(), String> {
     let path = accounts_file();
     let mut accounts = load_accounts(&path);

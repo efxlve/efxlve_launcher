@@ -600,7 +600,10 @@ pub async fn companion_sync(
             }
             CompanionSyncReport { updated: false, count: 0, needs_login: linked }
         }
-        UbiSync::AuthLost => {
+        UbiSync::AuthLost | UbiSync::NeedsLogin => {
+            // AuthLost dropped the vault; NeedsLogin kept it because Connect is
+            // installed and the ticket must not be re-minted behind its back.
+            // Both need the Accounts row to offer Sign In again.
             let _ = accounts::mark_needs_login("ubisoft", true);
             CompanionSyncReport { updated: false, count: 0, needs_login: true }
         }
@@ -617,7 +620,9 @@ pub fn start_ubi_sync(app: tauri::AppHandle) {
         // fresh without jumping the user anywhere.
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(15 * 60)).await;
-            if !ubi_direct_on(&app) || !accounts::is_linked("ubisoft") {
+            // Once the row asks for Sign In, polling the dead ticket again
+            // only adds failing requests; the store sign-in resets the flag.
+            if !ubi_direct_on(&app) || !accounts::is_linked("ubisoft") || accounts::needs_login("ubisoft") {
                 continue;
             }
             match ubisoft_login::sync_owned().await {
@@ -627,6 +632,12 @@ pub fn start_ubi_sync(app: tauri::AppHandle) {
                 UbiSync::AuthLost => {
                     let _ = accounts::mark_needs_login("ubisoft", true);
                     let _ = app.emit("companion-signin-failed", "@t:accounts.ubiSessionExpired");
+                    let _ = app.emit("companion-store-changed", "ubisoft");
+                }
+                UbiSync::NeedsLogin => {
+                    // Connect is installed and the ticket is dead: keep the
+                    // cached library and flag the row so Accounts offers Sign In.
+                    let _ = accounts::mark_needs_login("ubisoft", true);
                     let _ = app.emit("companion-store-changed", "ubisoft");
                 }
                 _ => {}

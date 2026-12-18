@@ -173,7 +173,7 @@ import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../librar
 import { clearReleaseCalendarSearch, closeReleaseCalendar, closeReleaseStores, isReleaseStoresOpen, openReleaseCalendar, openReleaseCalendarSearch, openReleaseCalendarWatchlist, openReleaseStores, refreshReleaseCalendar, setReleaseCalendarDay, setReleaseCalendarMonth, stepReleaseCalendarMonth, toggleReleaseFollow, toggleReleaseWatchlist } from "../library/release-calendar";
 import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "../library/library-options";
 import { loadSharedLibrary } from "../library/shared-library";
-import { loadCompanionLibrary, syncXboxOwned } from "../library/companion-library";
+import { loadCompanionLibrary, syncUbisoftOwned, syncXboxOwned } from "../library/companion-library";
 import { syncHltbLengths } from "../library/hltb-lengths";
 import { battlenetDirectSetEnabled, companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionSync, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, rockstarDirectSetEnabled, rockstarLoginOpen, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxDirectSetEnabled, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
@@ -1257,6 +1257,15 @@ document.addEventListener("click", (e) => {
     if (t.dataset.id === "xbox") {
       // The Store's owned list is read with a catalog call, not the disk scan.
       void syncXboxOwned();
+    }
+    if (t.dataset.id === "ubisoft") {
+      // Rescan also asks Ubisoft for the owned catalog; a dead sealed ticket
+      // flips the card to Sign In instead of keeping the stale list.
+      void syncUbisoftOwned().then((changed) => {
+        if (changed) void loadCompanionLibrary().then(() => {
+          if (S.view === "settings" || S.view === "accounts") render();
+        });
+      });
     }
     if (t.dataset.id === "rockstar") {
       void companionSync("rockstar").catch(() => undefined).then(() => loadCompanionLibrary());

@@ -915,6 +915,10 @@ pub(crate) enum UbiSync {
     Unchanged(usize),
     NoSession,
     AuthLost,
+    /// The sealed ticket is dead and Ubisoft Connect is installed, so the
+    /// launcher must not mint a new session behind the client's back. The
+    /// player signs in once from Accounts to get a fresh one.
+    NeedsLogin,
     Failed(String),
 }
 
@@ -1038,16 +1042,14 @@ pub(crate) async fn sync_owned() -> UbiSync {
                 UbiSync::Unchanged(count)
             }
         }
-        Err(err) => {
-            if err == "@t:accounts.ubiLoginFailed"
-                && !crate::companion::client_installed("ubisoft")
-            {
+        Err(err) => match classify_sync_failure(err, crate::companion::client_installed("ubisoft")) {
+            SyncFailure::AuthLost => {
                 ubi_vault::clear();
                 UbiSync::AuthLost
-            } else {
-                UbiSync::Failed(err)
             }
-        }
+            SyncFailure::NeedsLogin => UbiSync::NeedsLogin,
+            SyncFailure::Other(err) => UbiSync::Failed(err),
+        },
     }
 }
 
@@ -1057,6 +1059,29 @@ fn is_auth_error(error: &str) -> bool {
     error == "@t:accounts.ubiLoginFailed"
         || error == "Ubisoft 401"
         || error == "Ubisoft 403"
+}
+
+/// What a failed owned-catalog import means for the sealed session.
+#[derive(Debug, PartialEq, Eq)]
+enum SyncFailure {
+    /// Ubisoft rejected the ticket and no installed client needs preserving:
+    /// drop the vault and ask for a fresh sign-in.
+    AuthLost,
+    /// Connect is installed and the stored ticket is dead: keep the vault and
+    /// flag the account as needing sign-in instead of failing silently.
+    NeedsLogin,
+    /// A transient failure: keep the vault and retry on a later sync.
+    Other(String),
+}
+
+fn classify_sync_failure(err: String, client_installed: bool) -> SyncFailure {
+    if err == "@t:accounts.ubiLoginFailed" && !client_installed {
+        SyncFailure::AuthLost
+    } else if err == "@t:accounts.ubiSessionConflict" {
+        SyncFailure::NeedsLogin
+    } else {
+        SyncFailure::Other(err)
+    }
 }
 
 async fn import_inner(
@@ -1783,5 +1808,27 @@ mod tests {
         assert!(!is_auth_error("Ubisoft 503"));
         assert!(!is_auth_error("Ubisoft 500"));
         assert!(!is_auth_error("error sending request for url (https://public-ubiservices.ubi.com): dns error"));
+    }
+
+    #[test]
+    fn a_dead_ticket_with_connect_installed_needs_signin_without_clearing_the_vault() {
+        assert_eq!(
+            classify_sync_failure("@t:accounts.ubiSessionConflict".into(), true),
+            SyncFailure::NeedsLogin
+        );
+        assert_eq!(
+            classify_sync_failure("@t:accounts.ubiLoginFailed".into(), false),
+            SyncFailure::AuthLost
+        );
+        // With Connect installed even a rejected login keeps the vault so the
+        // cached library stays visible until the player signs in again.
+        assert_eq!(
+            classify_sync_failure("@t:accounts.ubiLoginFailed".into(), true),
+            SyncFailure::Other("@t:accounts.ubiLoginFailed".into())
+        );
+        assert_eq!(
+            classify_sync_failure("Ubisoft 503".into(), false),
+            SyncFailure::Other("Ubisoft 503".into())
+        );
     }
 }

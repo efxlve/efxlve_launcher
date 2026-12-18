@@ -121,6 +121,27 @@ export async function syncXboxOwned(): Promise<void> {
 }
 
 /**
+ * One refresh of the Ubisoft owned catalog. Returns true when the list changed
+ * or the session expired and the account row now needs Sign In. A dead ticket
+ * with Ubisoft Connect installed is reported as `needsLogin` by the backend so
+ * the Accounts card offers the store sign-in instead of failing silently.
+ */
+export async function syncUbisoftOwned(): Promise<boolean> {
+  if (S.offlineMode || !S.ubiDirectEnabled) return false;
+  try {
+    const report = await companionSync("ubisoft");
+    if (report.needsLogin) {
+      // The sealed session is missing or expired: tell the user where to fix it.
+      toast("@t:accounts.ubiSessionExpired", "err");
+    }
+    return report.updated || report.needsLogin;
+  } catch {
+    // Offline or signed out: the cards keep the cached list.
+    return false;
+  }
+}
+
+/**
  * One background refresh of the accounts that support it. Ubisoft and EA keep
  * a sealed session, so buying a game elsewhere shows up without signing in
  * again.
@@ -128,19 +149,7 @@ export async function syncXboxOwned(): Promise<void> {
 export async function syncCompanionAccounts(): Promise<void> {
   // Offline mode: the cards keep the cached list, the sessions stay untouched.
   if (S.offlineMode) return;
-  let changed = false;
-  if (S.ubiDirectEnabled) {
-    try {
-      const report = await companionSync("ubisoft");
-      if (report.needsLogin) {
-        // The sealed session is missing or expired: tell the user where to fix it.
-        toast("@t:accounts.ubiSessionExpired", "err");
-      }
-      if (report.updated || report.needsLogin) changed = true;
-    } catch {
-      // Offline or signed out: the cards keep the cached list.
-    }
-  }
+  let changed = await syncUbisoftOwned();
   try {
     const report = await companionSync("ea");
     if (report.needsLogin) toast("@t:accounts.eaSessionExpired", "err");
