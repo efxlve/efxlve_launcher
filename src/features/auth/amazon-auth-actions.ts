@@ -13,6 +13,7 @@ import { isTauri } from "../../core/constants";
 import { updateBadge } from "../../core/nav";
 import { blockedOffline, hasConnection } from "../../core/offline";
 import { pushRecentInstall } from "../../core/recent";
+import { refreshGameActionUi } from "../../core/game-view";
 import { scheduleRender } from "../../core/render";
 import { setAmazonSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
@@ -512,6 +513,7 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
   }
   updateBadge();
   scheduleRender();
+  if (S.currentModalAppName === key) refreshGameActionUi(key);
   // Nile takes the worker count directly; keep the shared Download speed
   // profile meaningful for Amazon too.
   const workers = S.networkProfile === "max" ? 32 : S.networkProfile === "low" ? 2 : 8;
@@ -525,6 +527,7 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
       clearAmazonDownload(key);
       toast(t("dl.queuedActive"), "");
       scheduleRender();
+      if (S.currentModalAppName === key) refreshGameActionUi(key);
       return;
     }
     const finished = S.activeDlMetrics?.id === key ? S.activeDlMetrics : null;
@@ -538,6 +541,7 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
     toast(t("amazon.installed"), "ok");
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);
+    if (S.currentModalAppName === key) refreshGameActionUi(key);
   } catch (err) {
     // The cancel command already reported the stop and cleared the row; an
     // error toast on top of that would call a requested cancel a failure.
@@ -561,6 +565,7 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
       });
     }
     scheduleRender();
+    if (S.currentModalAppName === key) refreshGameActionUi(key);
   } finally {
     // A finished (or failed) Amazon transfer frees Nile's slot for the next
     // queued game. A run that only queued itself must not re-enter the queue.

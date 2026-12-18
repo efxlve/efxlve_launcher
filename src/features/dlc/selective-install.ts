@@ -146,6 +146,7 @@ export async function applySelectiveInstall(appName: string, tags: string[], dlc
     if (S.activeDlMetrics?.id === appName) S.activeDlMetrics = null;
     updateBadge();
     render();
+    refreshGameActionUi(appName);
     toast(t("selective.startFailed", { msg: String(e) }), "err");
   }
 }

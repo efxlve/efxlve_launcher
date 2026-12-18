@@ -713,7 +713,7 @@ export function epicActionButtons(
     const amazonId = s.appName.slice(8);
     const progress = S.amazonProgress.get(s.appName);
     if (progress && progress.percent < 100) {
-      return `<button class="btn primary${btn}" data-view="accounts" data-amazon-btn="${s.appName}">${icon("download", 12)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
+      return `<button class="btn primary${btn}" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 12)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
     }
     if (!s.installed) {
       return `<button class="btn install${btn}" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 14)} ${t("common.install")}</button>`;

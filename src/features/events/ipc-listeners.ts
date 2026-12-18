@@ -92,7 +92,7 @@ import { recordAchievementUnlocks, attachAchievementScreenshot } from "../../cor
 import { raStatus } from "../../retroachievements";
 import { exophaseStatus } from "../../exophase";
 import { libraryItemOf, rebuildAllGamesMap, sourceOfKey, summaryOf } from "../../core/selectors";
-import { BRAND_ICONS } from "../../core/icons";
+import { BRAND_ICONS, icon } from "../../core/icons";
 import { updateBadge, updateOfflineModeUi } from "../../core/nav";
 import { pushRecentInstall, pushRecent } from "../../core/recent";
 import {
@@ -108,7 +108,7 @@ import {
 import { S } from "../../core/state";
 import { invalidateBackupsPage } from "../../core/backup-utils";
 import { toast } from "../../core/toast";
-import { fmtBytes, fmtPlaytime, fmtSpeed } from "../../core/utils";
+import { esc, fmtBytes, fmtPlaytime, fmtSpeed } from "../../core/utils";
 import { updateMaxIcon } from "../../core/window";
 import { refreshSidebarToggle } from "../../core/sidebar-layout";
 import { bootEpic, epicDoLogin } from "../auth/auth-actions";
@@ -522,21 +522,26 @@ export async function initApp(hooks: {
 
     listenLater<XboxInstallEvent>("xbox-install", (event) => {
       const { id, state } = event.payload;
+      const key = `xbox::${id}`;
       if (state === "waiting") {
         S.xboxWaiting.add(id);
         hooks.scheduleRender();
+        if (S.currentModalAppName === key) repaintGameActions(key);
         return;
       }
       S.xboxWaiting.delete(id);
       if (state === "done") {
         // The package is registered, so the row can flip to Play immediately.
-        const title = summaryOf(`xbox::${id}`)?.title || t("common.installed");
+        const title = summaryOf(key)?.title || t("common.installed");
         toast(`${title} · ${t("common.installed")}`, "ok");
-        void loadCompanionLibrary();
+        void loadCompanionLibrary().finally(() => {
+          if (S.currentModalAppName === key) repaintGameActions(key);
+        });
         return;
       }
       if (state === "timeout") toast(t("xbox.installStopped"), "err");
       hooks.scheduleRender();
+      if (S.currentModalAppName === key) repaintGameActions(key);
     });
 
     const findUbiCompanionRow = (productId: number) => {
@@ -578,10 +583,15 @@ export async function initApp(hooks: {
         }
         patchLibraryCardDom(row.key);
       }
-      if (!wasActive) updateBadge("progress");
       const pct = progress.totalBytes > 0
         ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100))
         : 0;
+      const pageButton = document.querySelector<HTMLElement>(
+        `[data-ubi-direct-btn="${progress.productId}"]`,
+      );
+      if (pageButton) {
+        pageButton.innerHTML = `${icon("download", 16)} ${esc(t("common.downloading", { p: pct }))}`;
+      }
       const bar = document.querySelector<HTMLElement>(
         `[data-ubi-direct-bar="${progress.productId}"]`,
       );
@@ -600,6 +610,10 @@ export async function initApp(hooks: {
       if (metaEl) {
         metaEl.textContent = ubiDirectRowMeta(progress);
       }
+      if (!wasActive) {
+        updateBadge("progress");
+        if (row && S.currentModalAppName === row.key) repaintGameActions(row.key);
+      }
       if (!wasActive || (S.view === "downloads" && !bar)) {
         hooks.scheduleRender();
       }
@@ -609,6 +623,7 @@ export async function initApp(hooks: {
       const summary = event.payload;
       noteDownloadFinished();
       const row = findUbiCompanionRow(summary.productId);
+      const gameKey = row?.key ?? S.ubiDirectApps[summary.productId]?.appName ?? "";
       S.ubiDirectInstalling.delete(summary.productId);
       delete S.ubiDirectProgress[summary.productId];
       delete S.ubiDirectApps[summary.productId];
@@ -621,7 +636,9 @@ export async function initApp(hooks: {
       }
       updateBadge("full");
       toast(`${summary.name} · ${t("common.installed")}`, "ok");
-      void loadCompanionLibrary();
+      void loadCompanionLibrary().finally(() => {
+        if (gameKey && S.currentModalAppName === gameKey) repaintGameActions(gameKey);
+      });
       hooks.scheduleRender();
     });
 
@@ -636,6 +653,7 @@ export async function initApp(hooks: {
         row.downloading = false;
         const mapped = S.allGamesMap.get(row.key);
         if (mapped && mapped !== row) mapped.downloading = false;
+        if (S.currentModalAppName === row.key) repaintGameActions(row.key);
       }
       updateBadge("full");
       toast(localizeMessage(failure.error), "err");
@@ -651,6 +669,7 @@ export async function initApp(hooks: {
         if (mapped && mapped !== row) mapped.updateAvailable = true;
         S.libraryDataRev++;
         hooks.scheduleRender();
+        if (S.currentModalAppName === row.key) repaintGameActions(row.key);
       }
       toast(`${name || "Ubisoft"} · ${t("manage.ubiUpdateAvailable")}`, "");
     });
@@ -662,12 +681,15 @@ export async function initApp(hooks: {
       noteDownloadActivity();
       S.eaContentInstalling.add(progress.id);
       S.eaContentProgress[progress.id] = progress;
-      const row = S.companionSummaries.find((game) => game.key === `ea::${progress.id}`);
+      const gameKey = `ea::${progress.id}`;
+      const row = S.companionSummaries.find((game) => game.key === gameKey);
+      const wasDownloading = Boolean(row?.downloading);
       if (row) {
         row.downloading = true;
         row.bytesDownloaded = progress.doneBytes;
         row.bytesToDownload = progress.totalBytes;
       }
+      if (!wasDownloading && S.currentModalAppName === gameKey) repaintGameActions(gameKey);
       const pct = progress.phase === "touchup" || progress.phase === "done"
         ? 100
         : progress.totalBytes > 0
@@ -707,7 +729,8 @@ export async function initApp(hooks: {
       delete S.eaContentProgress[done.id];
       // The files now match the live build; drop the row's Update state.
       delete S.eaContentUpdates[done.id];
-      const row = S.companionSummaries.find((game) => game.key === `ea::${done.id}`);
+      const gameKey = `ea::${done.id}`;
+      const row = S.companionSummaries.find((game) => game.key === gameKey);
       if (row) {
         row.downloading = false;
         row.updateAvailable = false;
@@ -717,7 +740,9 @@ export async function initApp(hooks: {
       } else {
         toast(`${done.name || t("common.installed")} · ${t("common.installed")}`, "ok");
       }
-      void loadCompanionLibrary();
+      void loadCompanionLibrary().finally(() => {
+        if (S.currentModalAppName === gameKey) repaintGameActions(gameKey);
+      });
       syncEaDlcAfterInstall(done.id, true);
       hooks.scheduleRender();
     });
@@ -727,8 +752,10 @@ export async function initApp(hooks: {
       noteDownloadInterrupted();
       S.eaContentInstalling.delete(failure.id);
       delete S.eaContentProgress[failure.id];
-      const row = S.companionSummaries.find((game) => game.key === `ea::${failure.id}`);
+      const gameKey = `ea::${failure.id}`;
+      const row = S.companionSummaries.find((game) => game.key === gameKey);
       if (row) row.downloading = false;
+      if (S.currentModalAppName === gameKey) repaintGameActions(gameKey);
       syncEaDlcAfterInstall(failure.id, false);
       const cancelled = failure.error.includes("cancelled");
       toast(

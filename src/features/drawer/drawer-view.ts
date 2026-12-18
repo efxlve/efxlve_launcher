@@ -598,7 +598,7 @@ function primaryAction(s: EpicSummary, p: number | null, partner: ThirdPartyLaun
     const amazonId = s.appName.slice(8);
     const progress = S.amazonProgress.get(s.appName);
     if (progress && progress.percent < 100) {
-      return `<button class="btn primary lg" data-view="accounts" data-amazon-btn="${s.appName}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
+      return `<button class="btn primary lg" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
     }
     if (!s.installed) {
       return `<button class="btn install lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.install")}</button>`;
@@ -846,11 +846,14 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
   // Amazon Games: the launcher owns install, update and launch.
   if (s.appName.startsWith("amazon::")) {
     const amazonId = s.appName.slice(8);
-    const primary = !s.installed
-      ? `<button class="btn install lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.install")}</button>`
-      : s.updateAvailable
-        ? `<button class="btn update lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.update")}</button>`
-        : `<button class="btn play lg" data-act="amazon-play" data-id="${esc(amazonId)}">${icon("play", 16)} ${t("common.play")}</button>`;
+    const progress = S.amazonProgress.get(s.appName);
+    const primary = progress && progress.percent < 100
+      ? `<button class="btn primary lg" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`
+      : !s.installed
+        ? `<button class="btn install lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.install")}</button>`
+        : s.updateAvailable
+          ? `<button class="btn update lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.update")}</button>`
+          : `<button class="btn play lg" data-act="amazon-play" data-id="${esc(amazonId)}">${icon("play", 16)} ${t("common.play")}</button>`;
     return `${primary}
       <button class="btn ghost lg" data-act="manage-game" data-id="${s.appName}">${icon("settings", 16)} ${t("drawer.manage")}</button>
       <button class="btn ghost lg icon-only ${faved ? "faved" : ""}" data-act="epic-fav" data-id="${s.appName}" title="${t("drawer.favTitle")}">${icon("heart", 16)}</button>
@@ -918,8 +921,11 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
     // Xbox titles the Store library does not own offer a purchase or a new
     // Game Pass subscription instead of a download the licence would refuse.
     const storePrimary = store === "xbox" ? xboxStoreActions(s, "lg") : null;
+    const xboxWaiting = store === "xbox" && S.xboxWaiting.has(s.appName.slice(6))
+      ? `<button class="btn primary lg" data-act="xbox-install-cancel" data-id="${esc(s.appName.slice(6))}" title="${esc(t("xbox.installWaitingHint"))}">${icon("download", 16)} ${t("xbox.installWaiting")}</button>`
+      : null;
     const normalPrimary = directProgress
-      ? `<button class="btn primary lg" data-act="ubi-direct-open">${icon("download", 16)} ${t("common.downloading", { p: Math.min(100, Math.round((directProgress.doneBytes / Math.max(1, directProgress.totalBytes)) * 100)) })}</button>`
+      ? `<button class="btn primary lg" data-act="ubi-direct-open" data-ubi-direct-btn="${directProductId}">${icon("download", 16)} ${t("common.downloading", { p: Math.min(100, Math.round((directProgress.doneBytes / Math.max(1, directProgress.totalBytes)) * 100)) })}</button>`
       : store === "ea" && s.updateAvailable
         // A launcher-managed EA install has a newer live build; the install
         // dialog resolves it and starts the update in place.
@@ -935,7 +941,7 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
         ? `<button class="btn primary lg" disabled>${icon("download", 16)} ${t("common.downloadingNow")}</button>`
         : installPathIssue(s)
           ? unavailableAction()
-          : storePrimary ?? normalPrimary;
+          : xboxWaiting ?? storePrimary ?? normalPrimary;
     const xboxAccess = store === "xbox" ? xboxAccessOf(s.appName) : null;
     const xboxCloudBtn =
       store === "xbox" &&

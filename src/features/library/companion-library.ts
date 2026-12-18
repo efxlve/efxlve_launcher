@@ -8,6 +8,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { companionAchievementsSummary, companionLibrary, companionPlaytimes, companionResolveCovers, companionStoreStatus, companionSync, companionToItem, eaContentCheckUpdates, eaDirectStatus, rockstarDirectStatus, ubiDirectCheckUpdates, ubiDirectStatus, xboxGamePassCatalog, xboxServiceStatus, type CompanionGame, type CompanionStore, type UbiDirectUpdate } from "../../companion";
 import { clearWideArtCache, rebuildAllGamesMap } from "../../core/selectors";
+import { patchLibraryCardDom } from "../../core/game-view";
 import { scheduleRender, render, openEpicModal } from "../../core/render";
 import { setView, hideStore } from "../store/store-view";
 import { loadEpicAchSummaries } from "../../core/achievement-summaries";
@@ -34,6 +35,29 @@ function closeDirectProgress(store: string, id: string): void {
   directProgressToasts.delete(key);
 }
 
+/**
+ * Marks a companion direct job on its library row. Returns the game-page key
+ * and whether the flag actually changed, so callers repaint only on transitions.
+ */
+function setDirectDownloading(
+  store: "rockstar" | "battlenet" | "xbox",
+  id: string,
+  downloading: boolean,
+): { key: string; changed: boolean } {
+  const key = `${store}::${id}`;
+  const row = S.companionSummaries.find((item) => item.key === key);
+  let changed = false;
+  if (row && row.downloading !== downloading) {
+    row.downloading = downloading;
+    const mapped = S.allGamesMap.get(key);
+    if (mapped && mapped !== row) mapped.downloading = downloading;
+    patchLibraryCardDom(key);
+    scheduleRender();
+    changed = true;
+  }
+  return { key, changed };
+}
+
 function updateDirectProgress(
   store: "rockstar" | "battlenet" | "xbox",
   payload: { id: string; name?: string; phase?: string; doneBytes: number; totalBytes: number },
@@ -43,6 +67,8 @@ function updateDirectProgress(
     closeDirectProgress(store, payload.id);
     return;
   }
+  const { key: appKey, changed } = setDirectDownloading(store, payload.id, true);
+  if (changed && S.currentModalAppName === appKey) openEpicModal(appKey, false, false);
   const name = payload.name || payload.id;
   const pct = payload.totalBytes > 0
     ? Math.min(100, Math.max(0, Math.round((payload.doneBytes / payload.totalBytes) * 100)))
@@ -125,11 +151,15 @@ function bindCompanionLogin(): void {
     updateDirectProgress("rockstar", event.payload);
   });
   void listen<{ id: string; name?: string; installDir?: string; version?: string }>("rockstar-direct-done", (event) => {
+    const appKey = setDirectDownloading("rockstar", event.payload.id, false).key;
     closeDirectProgress("rockstar", event.payload.id);
     toast(t("rockstar.installDone", { a1: event.payload.name || event.payload.id }), "ok");
-    void loadCompanionLibrary();
+    void loadCompanionLibrary().finally(() => {
+      if (S.currentModalAppName === appKey) openEpicModal(appKey, false, false);
+    });
   });
   void listen<{ id: string; error?: string }>("rockstar-direct-failed", (event) => {
+    const appKey = setDirectDownloading("rockstar", event.payload.id, false).key;
     closeDirectProgress("rockstar", event.payload.id);
     const reason = event.payload.error || "";
     toast(
@@ -138,17 +168,23 @@ function bindCompanionLogin(): void {
         : t("rockstar.installFailed", { a1: event.payload.id, a2: localizeMessage(reason) }),
       "err",
     );
-    void loadCompanionLibrary();
+    void loadCompanionLibrary().finally(() => {
+      if (S.currentModalAppName === appKey) openEpicModal(appKey, false, false);
+    });
   });
   void listen<{ id: string; name?: string; phase?: string; doneBytes: number; totalBytes: number }>("battlenet-direct-progress", (event) => {
     updateDirectProgress("battlenet", event.payload);
   });
   void listen<{ id: string; name?: string; installDir?: string; version?: string }>("battlenet-direct-done", (event) => {
+    const appKey = setDirectDownloading("battlenet", event.payload.id, false).key;
     closeDirectProgress("battlenet", event.payload.id);
     toast(t("battlenet.installDone", { a1: event.payload.name || event.payload.id }), "ok");
-    void loadCompanionLibrary();
+    void loadCompanionLibrary().finally(() => {
+      if (S.currentModalAppName === appKey) openEpicModal(appKey, false, false);
+    });
   });
   void listen<{ id: string; error?: string }>("battlenet-direct-failed", (event) => {
+    const appKey = setDirectDownloading("battlenet", event.payload.id, false).key;
     closeDirectProgress("battlenet", event.payload.id);
     const reason = event.payload.error || "";
     toast(
@@ -157,16 +193,21 @@ function bindCompanionLogin(): void {
         : t("battlenet.installFailed", { a1: event.payload.id, a2: localizeMessage(reason) }),
       "err",
     );
-    void loadCompanionLibrary();
+    void loadCompanionLibrary().finally(() => {
+      if (S.currentModalAppName === appKey) openEpicModal(appKey, false, false);
+    });
   });
   void listen<{ id: string; name?: string; doneBytes: number; totalBytes: number }>("xbox-direct-progress", (event) => {
     updateDirectProgress("xbox", event.payload);
   });
   void listen<{ id: string; name?: string; filePath?: string; bytes?: number }>("xbox-direct-done", (event) => {
+    const appKey = setDirectDownloading("xbox", event.payload.id, false).key;
     closeDirectProgress("xbox", event.payload.id);
     toast(t("xbox.packageDone", { a1: event.payload.name || event.payload.id }), "ok");
+    if (S.currentModalAppName === appKey) openEpicModal(appKey, false, false);
   });
   void listen<{ id: string; error?: string }>("xbox-direct-failed", (event) => {
+    const appKey = setDirectDownloading("xbox", event.payload.id, false).key;
     closeDirectProgress("xbox", event.payload.id);
     const reason = event.payload.error || "";
     toast(
@@ -175,6 +216,7 @@ function bindCompanionLogin(): void {
         : t("xbox.packageFailed", { a1: event.payload.id, a2: localizeMessage(reason) }),
       "err",
     );
+    if (S.currentModalAppName === appKey) openEpicModal(appKey, false, false);
   });
   // A boot pass that ran while Windows reported no connection leaves covers
   // unresolved. Misses are per pass, so a retry is all it takes once the

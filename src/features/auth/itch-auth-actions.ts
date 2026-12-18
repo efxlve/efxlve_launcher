@@ -364,6 +364,7 @@ async function runInstall(entry: { id: number; update: boolean; repair?: boolean
   });
   updateBadge("progress");
   scheduleRender();
+  if (S.currentModalAppName === key) refreshGameActionUi(key);
   try {
     if (entry.repair) {
       await itchRepair(entry.id);
@@ -385,6 +386,7 @@ async function runInstall(entry: { id: number; update: boolean; repair?: boolean
     if (progress) S.itchProgress.set(key, { ...progress, done: true });
     updateBadge("progress");
     await reloadItchLibrary();
+    if (S.currentModalAppName === key) refreshGameActionUi(key);
     window.setTimeout(() => {
       if (S.itchProgress.get(key)?.done) {
         S.itchProgress.delete(key);
@@ -555,11 +557,17 @@ export function applyItchProgress(event: ItchProgressEvent): void {
   if (S.currentModalAppName === event.id) {
     // The game page can be open on top of the library or downloads view, so the
     // modal is patched independently of the visible route.
-    document.querySelectorAll<HTMLElement>(`[data-dlbtn="${event.id}"]`).forEach((button) => {
-      button.textContent = t("common.downloading", { p: Math.round(event.percent) });
-    });
-    // One repaint at the end swaps the cancel button for Play/Update.
-    if (event.done) refreshGameActionUi(event.id);
+    if (!wasActive && !event.done) {
+      // The first line can beat the Install button's own repaint; rebuild the
+      // action row so it gains data-dlbtn before later ticks patch its label.
+      refreshGameActionUi(event.id);
+    } else {
+      document.querySelectorAll<HTMLElement>(`[data-dlbtn="${event.id}"]`).forEach((button) => {
+        button.textContent = t("common.downloading", { p: Math.round(event.percent) });
+      });
+      // One repaint at the end swaps the cancel button for Play/Update.
+      if (event.done) refreshGameActionUi(event.id);
+    }
   }
   updateBadge("progress");
   if (event.done) {
