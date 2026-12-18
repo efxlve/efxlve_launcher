@@ -1,10 +1,10 @@
 /**
  * Library storefront filter and the saved copy of a game owned on more than one store.
  *
- * The menu only offers stores that are connected, detected on this PC, or have
- * games in the library; `enabledStores` remembers which of them are checked.
- * The preferred copy is remembered per title so cover playtime and trophies
- * keep coming from the store the player chose.
+ * The menu only offers stores that have at least one visible game in the
+ * library; `enabledStores` remembers which of them are checked. The preferred
+ * copy is remembered per title so cover playtime and trophies keep coming from
+ * the store the player chose.
  */
 
 import { SOURCE_FILTER_KEY, PREFERRED_VERSION_KEY } from "../../core/constants";
@@ -24,41 +24,99 @@ export function enabledStoreKey(): string {
   return STORE_ORDER.filter((id) => S.enabledStores.has(id)).join(",");
 }
 
+/** Row counts for the store menu: one per source plus the deduped total. */
+export type StoreFilterCounts = Record<GameSource, number> & { all: number };
+
 /**
- * Whether the filter menu should offer this store: a signed-in session, a
- * detected client, or games already present in the library. Stores the user
- * has never touched stay out of the menu.
+ * Titles the player owns on a primary store. An EA App copy with the same
+ * canonical title is the installed backend for that purchase, not a second
+ * library entry, even when the EA App filter is the only one enabled.
  */
-function storeIsAvailable(id: GameSource): boolean {
-  switch (id) {
-    case "epic":
-      return Boolean(S.epicAccount) || S.epicSummaries.length > 0;
-    case "gog":
-      return Boolean(S.gogAccount) || S.gogSummaries.length > 0;
-    case "amazon":
-      return Boolean(S.amazonStatus?.logged_in) || S.amazonSummaries.length > 0;
-    case "itch":
-      return Boolean(S.itchAccount) || S.itchSummaries.length > 0;
-    case "steam":
-      return (
-        S.steamSummaries.length > 0 ||
-        S.steamAuthStep === "signed_in" ||
-        S.steamAuth?.state === "signed_in" ||
-        Boolean(S.steamStatus?.installed)
-      );
-    case "custom":
-      return S.customSummaries.length > 0;
-    default:
-      return (
-        S.companionSummaries.some((g) => g.source === id) ||
-        S.companionStatus.some((s) => s.store === id && (s.linked || s.clientInstalled || s.gameCount > 0))
-      );
-  }
+export function primaryPurchaseTitles(): Set<string> {
+  const titles = new Set<string>();
+  const add = (title: string): void => {
+    const canon = canonicalGameTitle(title);
+    if (canon) titles.add(canon);
+  };
+  for (const s of S.epicSummaries) add(s.title);
+  for (const g of S.gogSummaries) add(g.title);
+  for (const g of S.amazonSummaries) add(g.title);
+  for (const g of S.itchSummaries) add(g.title);
+  for (const g of S.steamSummaries) add(g.title);
+  return titles;
 }
 
-/** Stores the library filter offers, in menu order. */
+function visibleKeysCount(keys: Iterable<string>): number {
+  let count = 0;
+  for (const key of keys) if (!S.hiddenGames.has(key)) count++;
+  return count;
+}
+
+/**
+ * Visible library rows per store, matching the cards on screen. A store with
+ * no visible games gets a zero count and no menu row, even when its account is
+ * linked or its client is installed; that filter could only show an empty
+ * library.
+ */
+export function storeFilterCounts(): StoreFilterCounts {
+  let primary: Set<string> | null = null;
+  const companionCount = (source: GameSource): number => {
+    // Separate-copies mode is the explicit "show every store copy" view; the
+    // combined view treats EA App as the backend for a primary purchase.
+    const hideDelegated = source === "ea" && !S.separateCopies;
+    if (hideDelegated && !primary) primary = primaryPurchaseTitles();
+    let count = 0;
+    for (const g of S.companionSummaries) {
+      if (g.source !== source || S.hiddenGames.has(g.key)) continue;
+      if (hideDelegated && primary?.has(canonicalGameTitle(g.title))) continue;
+      count++;
+    }
+    return count;
+  };
+  return {
+    all: totalLibraryGamesCount(),
+    epic: visibleKeysCount(S.epicSummaries.map((s) => s.appName)),
+    gog: visibleKeysCount(S.gogSummaries.map((g) => g.key)),
+    amazon: visibleKeysCount(S.amazonSummaries.map((g) => g.key)),
+    itch: visibleKeysCount(S.itchSummaries.map((g) => g.key)),
+    steam: visibleKeysCount(S.steamSummaries.map((g) => g.key)),
+    custom: visibleKeysCount(S.customSummaries.map((c) => c.key)),
+    ea: companionCount("ea"),
+    ubisoft: companionCount("ubisoft"),
+    xbox: companionCount("xbox"),
+    battlenet: companionCount("battlenet"),
+    riot: companionCount("riot"),
+    rockstar: companionCount("rockstar"),
+  };
+}
+
+/** Stores with at least one visible library game, in menu order. */
 export function availableStores(): GameSource[] {
-  return STORE_ORDER.filter((id) => storeIsAvailable(id));
+  const counts = storeFilterCounts();
+  return STORE_ORDER.filter((id) => counts[id] > 0);
+}
+
+/**
+ * Stores the library should actually filter by: the available stores checked
+ * in the menu, or every available store when none of them is checked (the same
+ * fallback the filter button shows as "All Stores").
+ */
+export function effectiveEnabledStores(available: readonly GameSource[] = availableStores()): Set<GameSource> {
+  const on = available.filter((id) => S.enabledStores.has(id));
+  return new Set(on.length > 0 ? on : available);
+}
+
+/**
+ * Keeps a saved store selection usable when the stores with games change: if
+ * none of the available stores is checked, switch every store back on so the
+ * library never opens on a filter with no selectable store.
+ */
+export function repairStoreFilterSelection(): boolean {
+  const available = availableStores();
+  if (available.length === 0 || available.some((id) => S.enabledStores.has(id))) return false;
+  S.enabledStores = new Set(STORE_ORDER);
+  localStorage.setItem(SOURCE_FILTER_KEY, JSON.stringify(enabledStoreKey().split(",").filter(Boolean)));
+  return true;
 }
 
 /** Brand names are not translated: they read the same in every locale. */
@@ -222,9 +280,6 @@ export function pickShownCopy(list: EpicSummary[]): EpicSummary {
   return chosen;
 }
 
-/** Row counts for the store menu: one per source plus the deduped total. */
-export type StoreFilterCounts = Record<GameSource, number> & { all: number };
-
 /** Store menu. Stays open so several storefronts can be checked. */
 export function storeFilterMenuHtml(counts: StoreFilterCounts): string {
   const row = (value: GameSource | "all", label: string, count: number, on: boolean): string => {
@@ -233,9 +288,10 @@ export function storeFilterMenuHtml(counts: StoreFilterCounts): string {
     return `<button type="button" class="sort-menu-item-btn store-menu-item${on ? " is-on" : ""}" role="menuitemcheckbox" aria-checked="${on}" data-act="source-filter" data-val="${value}">${mark}${logo}<span class="store-option-label">${esc(label)}</span><span class="store-option-count tabular-nums">${count}</span></button>`;
   };
   const available = availableStores();
-  const allOn = available.length === 0 || available.every((id) => S.enabledStores.has(id));
-  // Only connected, detected or already-populated stores get a row; a store the
-  // user has never touched would be a dead filter entry.
+  const on = available.filter((id) => S.enabledStores.has(id));
+  const allOn = available.length === 0 || on.length === 0 || on.length === available.length;
+  // Only stores with visible games get a row; a store the user has no games
+  // from would be a dead filter entry.
   const storeRows = available
     .map((id) => row(id, storeName(id, false), counts[id], S.enabledStores.has(id)))
     .join("");
@@ -255,11 +311,9 @@ export function storeFilterMenuHtml(counts: StoreFilterCounts): string {
 /** Whether that menu row should show a check. `all` is on only when every available store is. */
 export function storeFilterRowOn(value: string): boolean {
   const available = availableStores();
-  if (value === "all") return available.length === 0 || available.every((id) => S.enabledStores.has(id));
+  if (value === "all") {
+    const on = available.filter((id) => S.enabledStores.has(id));
+    return available.length === 0 || on.length === 0 || on.length === available.length;
+  }
   return (STORE_ORDER as readonly string[]).includes(value) && S.enabledStores.has(value as GameSource);
-}
-
-/** Deduped size used by the All Stores row. */
-export function allStoresMenuCount(): number {
-  return totalLibraryGamesCount();
 }

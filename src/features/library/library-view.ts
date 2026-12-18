@@ -34,7 +34,7 @@ import type { GameSource } from "../../core/types";
 import { t } from "../../i18n";
 import { sharedSummaries } from "./shared-library";
 import { steamAppOsList } from "./steam-library";
-import { allStoresMenuCount, enabledStoreKey, pickShownCopy, singleStoreFilter, storeFilterLabel, storeFilterMenuHtml, storeFilterRowOn, storeFilterButtonContent, storeFilterTooltip, storeShortName } from "./store-filter";
+import { effectiveEnabledStores, enabledStoreKey, pickShownCopy, primaryPurchaseTitles, repairStoreFilterSelection, singleStoreFilter, storeFilterCounts, storeFilterLabel, storeFilterMenuHtml, storeFilterRowOn, storeFilterButtonContent, storeFilterTooltip, storeShortName } from "./store-filter";
 import { coverSizeMenuHtml, listDensityMenuHtml, syncDensityMenu } from "./library-options";
 import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, renderActiveFilterChips, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
@@ -294,25 +294,6 @@ export function epicVisibleSummaries(): EpicSummary[] {
 }
 
 /**
- * Titles the player owns on a primary store. An EA App copy with the same
- * canonical title is the installed backend for that purchase, not a second
- * library entry, even when the EA App filter is the only one enabled.
- */
-function primaryPurchaseTitles(): Set<string> {
-  const titles = new Set<string>();
-  const add = (title: string): void => {
-    const canon = canonicalGameTitle(title);
-    if (canon) titles.add(canon);
-  };
-  for (const s of S.epicSummaries) add(s.title);
-  for (const g of S.gogSummaries) add(g.title);
-  for (const g of S.amazonSummaries) add(g.title);
-  for (const g of S.itchSummaries) add(g.title);
-  for (const g of S.steamSummaries) add(g.title);
-  return titles;
-}
-
-/**
  * One row per title, limited to the storefronts that are checked.
  * A saved store choice supplies the playtime and trophies on that card.
  *
@@ -350,32 +331,33 @@ function libraryBaseItems(prefer?: ReadonlySet<string>): EpicSummary[] {
     if (list) list.push(s);
     else groups.set(canon, [s]);
   };
-  if (S.enabledStores.has("epic")) {
+  const shownStores = effectiveEnabledStores();
+  if (shownStores.has("epic")) {
     for (const s of S.epicSummaries) push(withOverride(s));
     for (const s of sharedSummaries()) {
       if (!s.appName.startsWith("gog::")) push(s);
     }
   }
-  if (S.enabledStores.has("gog")) {
+  if (shownStores.has("gog")) {
     for (const g of S.gogSummaries) push(withOverride(libraryItemToSummary(g)));
     for (const s of sharedSummaries()) {
       if (s.appName.startsWith("gog::")) push(s);
     }
   }
-  if (S.enabledStores.has("amazon")) {
+  if (shownStores.has("amazon")) {
     for (const g of S.amazonSummaries) push(withOverride(libraryItemToSummary(g)));
   }
-  if (S.enabledStores.has("itch")) {
+  if (shownStores.has("itch")) {
     for (const g of S.itchSummaries) push(withOverride(libraryItemToSummary(g)));
   }
-  if (S.enabledStores.has("steam")) {
+  if (shownStores.has("steam")) {
     for (const g of S.steamSummaries) push(withOverride(libraryItemToSummary(g)));
   }
-  if (S.enabledStores.has("custom")) {
+  if (shownStores.has("custom")) {
     for (const g of S.customSummaries) push(libraryItemToSummary(g));
   }
   for (const g of S.companionSummaries) {
-    if (!S.enabledStores.has(g.source)) continue;
+    if (!shownStores.has(g.source)) continue;
     // EA App is the installed backend for a purchase on Epic/GOG/Amazon/Steam;
     // showing the same title twice makes the linked entitlement look like a
     // second purchase.
@@ -1874,6 +1856,7 @@ export function syncPinnedCollectionTabs(revealId?: string): void {
 }
 
 export function renderEpic(): string {
+  repairStoreFilterSelection();
   // A library entered after boot (from another tab) still gets its cached
   // covers back before the network copies are needed.
   void primeVisibleCovers();
@@ -1946,36 +1929,8 @@ export function renderEpic(): string {
     ? `${currentSort.label} · ${currentGroup.label}`
     : currentSort.label;
 
-  const visibleCount = (keys: string[]): number => keys.filter((key) => !S.hiddenGames.has(key)).length;
-  const primaryTitles = primaryPurchaseTitles();
-  const companionCount = (source: GameSource): number => {
-    // Separate-copies mode is the explicit "show every store copy" view; the
-    // combined view treats EA App as the backend for a primary purchase.
-    const hideDelegated = source === "ea" && !S.separateCopies;
-    return visibleCount(
-      S.companionSummaries
-        .filter((g) => g.source === source && !(hideDelegated && primaryTitles.has(canonicalGameTitle(g.title))))
-        .map((g) => g.key),
-    );
-  };
-  // Only connected or detected stores get a row in the menu.
-  const sourceDropdown = storeFilterMenuHtml(
-    {
-      all: allStoresMenuCount(),
-      epic: visibleCount(S.epicSummaries.map((s) => s.appName)),
-      gog: visibleCount(S.gogSummaries.map((g) => g.key)),
-      amazon: visibleCount(S.amazonSummaries.map((g) => g.key)),
-      itch: visibleCount(S.itchSummaries.map((g) => g.key)),
-      steam: visibleCount(S.steamSummaries.map((g) => g.key)),
-      custom: visibleCount(S.customSummaries.map((c) => c.key)),
-      ea: companionCount("ea"),
-      ubisoft: companionCount("ubisoft"),
-      xbox: companionCount("xbox"),
-      battlenet: companionCount("battlenet"),
-      riot: companionCount("riot"),
-      rockstar: companionCount("rockstar"),
-    },
-  );
+  // Only stores with visible games get a row in the menu.
+  const sourceDropdown = storeFilterMenuHtml(storeFilterCounts());
 
   const densityLabel = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
   const tools = `
