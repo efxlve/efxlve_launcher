@@ -153,36 +153,19 @@ describe("library store filter rows", () => {
     expect([...effectiveEnabledStores()]).toEqual(["epic"]);
   });
 
-  it("delegates EA and Rockstar copies of primary-store titles unless separate copies are on", () => {
+  it("keeps the menu order and counts delegated EA copies only in separate-copies mode", () => {
     S.epicSummaries = [epicGame("gta", "Grand Theft Auto V")];
-    S.companionSummaries = [
-      libraryItem("ea", "gta", "Grand Theft Auto V"),
-      libraryItem("rockstar", "gta5", "Grand Theft Auto V"),
-    ];
+    S.companionSummaries = [libraryItem("ea", "gta", "Grand Theft Auto V")];
     S.amazonSummaries = [libraryItem("amazon", "amzn1", "Prime Game")];
     S.separateCopies = false;
     S.libraryDataRev++;
 
     expect(storeFilterCounts().ea).toBe(0);
-    expect(storeFilterCounts().rockstar).toBe(0);
     expect(storeFilterCounts().epic).toBe(1);
     expect(availableStores()).toEqual(["epic", "amazon"]);
 
     S.separateCopies = true;
     S.libraryDataRev++;
-    expect(availableStores()).toEqual(["epic", "amazon", "ea", "rockstar"]);
-  });
-
-  it("keeps Rockstar copies that are not owned on a primary store", () => {
-    S.epicSummaries = [epicGame("gta", "Grand Theft Auto V")];
-    S.companionSummaries = [
-      libraryItem("rockstar", "rdr2", "Red Dead Redemption 2"),
-      libraryItem("rockstar", "gta5", "Grand Theft Auto V"),
-    ];
-    S.separateCopies = false;
-    S.libraryDataRev++;
-
-    expect(storeFilterCounts().rockstar).toBe(1);
-    expect(availableStores()).toEqual(["epic", "rockstar"]);
+    expect(availableStores()).toEqual(["epic", "amazon", "ea"]);
   });
 });

@@ -840,16 +840,15 @@ export function gameVersionsOf(appNameOrTitle: string): GameVersion[] {
   }
 
   // Games the linked clients own (EA, Ubisoft, Xbox, Battle.net) are copies of
-  // the same title too; the selector can switch to them. EA App and Rockstar
-  // Games Launcher are delegated backends: when a primary store owns the title,
-  // their copy is the installed backend for that purchase, not a second
-  // purchase. Ubisoft, Xbox, Battle.net and Riot copies stay selectable because
-  // the player can own and install the same title there independently.
+  // the same title too; the selector can switch to them. EA App is the one
+  // delegated backend: when a primary store owns the title, its EA copy is the
+  // installed backend for that purchase, not a second purchase. Ubisoft, Xbox,
+  // Battle.net and Riot copies stay selectable because the player can own and
+  // install the same title there independently.
   const primaryOwned = versions.length > 0;
   for (const copy of companionCopiesOf(S.companionSummaries, title, appNameOrTitle)) {
-    const delegated =
-      (copy.source === "ea" || copy.source === "rockstar") && primaryOwned && !isCompanionKey(appNameOrTitle);
-    if (delegated) continue;
+    const delegatedEa = copy.source === "ea" && primaryOwned && !isCompanionKey(appNameOrTitle);
+    if (delegatedEa) continue;
     versions.push({
       source: copy.source,
       appName: copy.key,
