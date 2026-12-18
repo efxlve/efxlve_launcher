@@ -101,6 +101,19 @@ describe("settings snapshot", () => {
     expect(localStorage.getItem(SETTINGS_SNAPSHOT_KEY)).toBeNull();
   });
 
+  it("ignores a snapshot from the previous schema", () => {
+    localStorage.setItem(
+      "efxlve-settings-snapshot-v1",
+      JSON.stringify({
+        savedAt: Date.now(),
+        epicDefaultDir: "D:\\Old",
+        gogInstallDir: "D:\\OldGog",
+      }),
+    );
+
+    expect(loadSettingsSnapshot()).toBe(0);
+  });
+
   it("ignores malformed storage without throwing", () => {
     localStorage.setItem(SETTINGS_SNAPSHOT_KEY, "{not json");
     expect(loadSettingsSnapshot()).toBe(0);
