@@ -554,6 +554,10 @@ export const S = {
   igdbProxyUrl: "" as string,
   /** null until probed; false means the shared proxy is not deployed. */
   igdbProxyReachable: null as boolean | null,
+  /** Manual "update series data" IGDB job, mirrored in the collections rail footer. */
+  seriesSyncRunning: false,
+  seriesSyncDone: 0,
+  seriesSyncTotal: 0,
   /** Game clip recording, mirrored from the Rust recorder. */
   clipRecording: false,
   clipTitle: "" as string,
@@ -600,6 +604,10 @@ export const S = {
   cachedDevelopers: (new Map()) as Map<string, string>,
   /** Cached primary franchise/collection name keyed by library key or `meta:<normalizedTitle>`. */
   gameFranchises: (new Map()) as Map<string, string>,
+  /** Every IGDB series name per candidate key (collections first, then franchises). */
+  gameSeries: (new Map()) as Map<string, string[]>,
+  /** Candidate keys whose IGDB entry has been applied, even when it names no series. */
+  igdbEnrichedKeys: (new Set()) as Set<string>,
   loadingCriticFor: new Set<string>(),
   loadingAboutFor: new Set<string>(),
   appLanguage: initialLanguage(),

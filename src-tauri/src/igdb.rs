@@ -395,7 +395,7 @@ const MATCH_FIELDS: &str = "fields name, first_release_date, cover.image_id, rat
 const FULL_GAME_FIELDS: &str = "fields name, summary, url, first_release_date, rating, rating_count, aggregated_rating, \
      genres.name, themes.name, game_modes.name, player_perspectives.name, \
      involved_companies.company.name, involved_companies.developer, involved_companies.publisher, \
-     franchises.name, collection.name, cover.image_id, screenshots.image_id, artworks.image_id, \
+     franchise.name, franchises.name, collections.name, cover.image_id, screenshots.image_id, artworks.image_id, \
      similar_games.name, similar_games.first_release_date, similar_games.cover.image_id, \
      similar_games.slug, \
      dlcs.name, dlcs.first_release_date, dlcs.cover.image_id, dlcs.slug, \
@@ -522,6 +522,21 @@ fn string_field(value: &serde_json::Value, key: &str) -> String {
         .to_string()
 }
 
+fn unique_names(names: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for raw in names {
+        let name = raw.trim();
+        if name.is_empty() {
+            continue;
+        }
+        if seen.insert(name.to_lowercase()) {
+            out.push(name.to_string());
+        }
+    }
+    out
+}
+
 fn name_list(value: &serde_json::Value, key: &str) -> Vec<String> {
     let Some(field) = value.get(key) else {
         return Vec::new();
@@ -532,7 +547,8 @@ fn name_list(value: &serde_json::Value, key: &str) -> Vec<String> {
             .filter_map(|item| item.get("name").and_then(serde_json::Value::as_str))
             .map(str::to_string)
             .collect(),
-        // `collection` is a single object, not a list like `franchises`.
+        // `collection` is a single object from the legacy payloads; the plural
+        // `collections` list is the current series field.
         serde_json::Value::Object(_) => field
             .get("name")
             .and_then(serde_json::Value::as_str)
@@ -645,6 +661,11 @@ pub struct IgdbGame {
     pub modes: Vec<String>,
     pub developer: String,
     pub publisher: String,
+    /// IGDB collections ("series") the game belongs to, the direct series first.
+    #[serde(default)]
+    pub collections: Vec<String>,
+    /// IGDB franchise names: the main franchise first, then the wider umbrella.
+    #[serde(default)]
     pub franchises: Vec<String>,
     pub cover_id: String,
     /// `images.igdb.com` image ids for the size templates.
@@ -901,11 +922,19 @@ fn map_game(value: &serde_json::Value, age_tables: &AgeTables) -> IgdbGame {
         modes: name_list(value, "game_modes"),
         developer,
         publisher,
-        franchises: {
-            let mut names = name_list(value, "franchises");
-            names.extend(name_list(value, "collection"));
+        collections: unique_names({
+            let mut names = name_list(value, "collections");
+            // Tolerate a legacy payload that still carries the singular field.
+            if names.is_empty() {
+                names = name_list(value, "collection");
+            }
             names
-        },
+        }),
+        franchises: unique_names({
+            let mut names = name_list(value, "franchise");
+            names.extend(name_list(value, "franchises"));
+            names
+        }),
         cover_id: value
             .get("cover")
             .map(|cover| string_field(cover, "image_id"))
@@ -1100,12 +1129,12 @@ fn write_map(path: Option<PathBuf>, map: &serde_json::Map<String, serde_json::Va
 
 /// Bumped whenever `IgdbGame` gains a field: entries written by an older build
 /// are fetched again instead of showing up half empty.
-const CACHE_SCHEMA: u32 = 6;
+const CACHE_SCHEMA: u32 = 7;
 
-/// The library summary reads name, rating, year, genres and companies, which
-/// every cache from this schema on carries. Accepting it means a schema bump
-/// only refetches the page that is opened, not the whole library's ratings.
-const SUMMARY_MIN_SCHEMA: u32 = 5;
+/// The library summary reads name, rating, year, genres, companies and series,
+/// which every cache from this schema on carries. Accepting it means a schema
+/// bump only refetches the page that is opened, not the whole library's ratings.
+const SUMMARY_MIN_SCHEMA: u32 = 7;
 
 /// Bumped when `IgdbSearchHit` / `IgdbCoverHit` change shape.
 /// Bumped when the cached hit shape changes. Version 2 added full release
@@ -2043,6 +2072,8 @@ pub struct IgdbCachedSummary {
     pub genres: Vec<String>,
     #[serde(default)]
     pub themes: Vec<String>,
+    #[serde(default)]
+    pub collections: Vec<String>,
     pub franchises: Vec<String>,
     /// Library keys the player matched by hand. The frontend stores what the
     /// summary carries under these keys directly, so a chosen entry wins over a
@@ -2073,6 +2104,7 @@ fn summary_from_game(
         developer: game.developer,
         genres: game.genres,
         themes: game.themes,
+        collections: game.collections,
         franchises: game.franchises,
         app_keys: Vec::new(),
     }
@@ -2494,7 +2526,9 @@ mod tests {
                 { "company": { "name": "CD Projekt RED" }, "developer": true, "publisher": false },
                 { "company": { "name": "CD Projekt" }, "developer": false, "publisher": true }
             ],
-            "collection": { "name": "The Witcher" },
+            "franchise": { "name": "The Witcher" },
+            "franchises": [{ "name": "The Witcher" }],
+            "collections": [{ "name": "The Witcher" }],
             "cover": { "image_id": "coa1" },
             "artworks": [{ "image_id": "ar1" }, { "image_id": "ar2" }],
             "screenshots": [
@@ -2531,6 +2565,7 @@ mod tests {
         assert_eq!(game.expansions.len(), 1);
         assert_eq!(game.expansions[0].slug, "blood-and-wine");
         assert_eq!(game.franchises, vec!["The Witcher".to_string()]);
+        assert_eq!(game.collections, vec!["The Witcher".to_string()]);
         assert_eq!(game.website, "https://thewitcher.com");
         assert_eq!(game.genres, vec!["Role-playing (RPG)".to_string()]);
         // Without the reference tables the ratings stay out.
@@ -2922,6 +2957,7 @@ mod tests {
             "rating": 86.4,
             "genres": [{ "name": "Role-playing (RPG)" }],
             "themes": [{ "name": "Action" }, { "name": "Science fiction" }],
+            "collections": [{ "name": "Cyberpunk" }],
             "franchises": [{ "name": "Cyberpunk" }],
             "involved_companies": [{ "developer": true, "company": { "name": "CD Projekt RED" } }]
         });
@@ -2942,11 +2978,68 @@ mod tests {
         assert_eq!(items[0].external_keys, vec!["1:1091500"]);
         assert_eq!(items[0].lookup_keys, vec!["cyberpunk2077"]);
         assert_eq!(items[0].themes, vec!["Action", "Science fiction"]);
+        assert_eq!(items[0].collections, vec!["Cyberpunk"]);
         assert_eq!(items[0].franchises, vec!["Cyberpunk"]);
         assert_eq!(items[0].developer, "CD Projekt RED");
         let batch_q = external_batch_query(1, &["730".to_string(), "1091500".to_string()]);
         assert!(batch_q.contains("external_game_source = 1"));
         assert!(batch_q.contains("uid = (\"730\",\"1091500\")"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn collections_and_franchises_stay_separate_and_deduplicated() {
+        let sample = serde_json::json!({
+            "id": 1,
+            "name": "Yakuza 0",
+            "collections": [{ "name": "Yakuza: Like a Dragon" }],
+            "franchise": { "name": "Yakuza: Like a Dragon" },
+            "franchises": [
+                { "name": "Yakuza: Like a Dragon" },
+                { "name": "SEGA" }
+            ]
+        });
+        let game = map_game(&sample, &AgeTables::default());
+        assert_eq!(game.collections, vec!["Yakuza: Like a Dragon".to_string()]);
+        assert_eq!(
+            game.franchises,
+            vec!["Yakuza: Like a Dragon".to_string(), "SEGA".to_string()]
+        );
+    }
+
+    #[test]
+    fn legacy_singular_collection_still_maps_to_series() {
+        let sample = serde_json::json!({
+            "id": 2,
+            "name": "Yakuza Kiwami",
+            "collection": { "name": "Yakuza: Like a Dragon" }
+        });
+        let game = map_game(&sample, &AgeTables::default());
+        assert_eq!(game.collections, vec!["Yakuza: Like a Dragon".to_string()]);
+        assert!(game.franchises.is_empty());
+    }
+
+    #[test]
+    fn cached_game_from_older_schema_is_ignored() {
+        let dir = std::env::temp_dir().join(format!(
+            "efxlve_igdb_schema_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let sample = serde_json::json!({ "id": 5, "name": "Old Cache" });
+        let cached = CachedGame {
+            schema: CACHE_SCHEMA - 1,
+            game: map_game(&sample, &AgeTables::default()),
+        };
+        std::fs::write(
+            dir.join("game-5.json"),
+            serde_json::to_string(&cached).unwrap(),
+        )
+        .unwrap();
+
+        assert!(read_cached_library_dir(&dir).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -25,6 +25,22 @@ import { S } from "./state";
 import type { LibRatingBucket } from "./types";
 
 const EMPTY_GENRES: readonly string[] = [];
+const EMPTY_SERIES: readonly string[] = [];
+
+/** Trimmed, non-empty names in their original order, case-insensitively unique. */
+function dedupeNames(names: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of names ?? []) {
+    const name = typeof raw === "string" ? raw.trim() : "";
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out;
+}
 
 /** Matches Rust `igdb::normalize_title`: lowercase alphanumeric characters only. */
 export function normalizeMetaKey(title: string): string {
@@ -148,6 +164,32 @@ export function cachedFranchiseOf(appName: string, title?: string): string {
   return "";
 }
 
+/**
+ * IGDB series names cached for one game: its collections first, then its
+ * franchises. Empty when IGDB has not answered for the game yet (or it belongs
+ * to no series).
+ */
+export function cachedSeriesOf(appName: string, title?: string): readonly string[] {
+  for (const key of candidateKeys(appName, title)) {
+    const series = S.gameSeries.get(key);
+    if (series && series.length > 0) return series;
+  }
+  return EMPTY_SERIES;
+}
+
+/** True when an IGDB entry has already been applied to this game or a sibling copy. */
+export function hasIgdbData(appName: string, title?: string): boolean {
+  for (const key of candidateKeys(appName, title)) {
+    if (S.igdbEnrichedKeys.has(key)) return true;
+  }
+  return false;
+}
+
+/** Series names for an IGDB entry: collections first, then franchises, deduplicated. */
+function seriesNamesOf(raw: { collections?: readonly string[] | null; franchises?: readonly string[] | null }): string[] {
+  return dedupeNames([...(raw.collections ?? []), ...(raw.franchises ?? [])]);
+}
+
 /** Records a live critic lookup into the shared library index. */
 export function recordLiveCritic(appName: string, title: string, data: CriticData): void {
   const score = bestCriticScore(data);
@@ -185,7 +227,14 @@ export function recordLiveIgdbGame(appName: string, title: string, game: IgdbGam
     const dev = game.developer.trim();
     for (const k of keys) S.cachedDevelopers.set(k, dev);
   }
-  const primaryFranchise = game.franchises?.find((f) => f && f.trim())?.trim();
+  const seriesNames = seriesNamesOf(game);
+  for (const k of keys) {
+    S.igdbEnrichedKeys.add(k);
+    if (seriesNames.length > 0) S.gameSeries.set(k, seriesNames);
+  }
+  // The main franchise is the series-sort key; fall back to the collection
+  // when IGDB only lists the game under a collection.
+  const primaryFranchise = dedupeNames(game.franchises)[0] || dedupeNames(game.collections)[0] || "";
   if (primaryFranchise) {
     for (const k of keys) S.gameFranchises.set(k, primaryFranchise);
   }
@@ -276,7 +325,13 @@ function applyIgdbSummaries(rows: IgdbCachedSummary[]): boolean {
       for (const k of keys) S.cachedDevelopers.set(k, dev);
       changed = true;
     }
-    const primaryFranchise = row.franchises?.find((f) => f && f.trim())?.trim();
+    const seriesNames = seriesNamesOf(row);
+    for (const k of keys) if (k) S.igdbEnrichedKeys.add(k);
+    if (seriesNames.length > 0) {
+      for (const k of keys) if (k) S.gameSeries.set(k, seriesNames);
+      changed = true;
+    }
+    const primaryFranchise = dedupeNames(row.franchises)[0] || dedupeNames(row.collections)[0] || "";
     if (primaryFranchise) {
       for (const k of keys) S.gameFranchises.set(k, primaryFranchise);
       changed = true;
@@ -286,7 +341,9 @@ function applyIgdbSummaries(rows: IgdbCachedSummary[]): boolean {
 }
 
 let ratingsLoaded = false;
-let batchSyncRunning = false;
+/** Serialises every IGDB library pass: the background sweep and the manual series job. */
+let igdbSyncChain: Promise<void> = Promise.resolve();
+let backgroundSyncActive = false;
 const attemptedExternalUids = new Set<string>();
 const attemptedTitleApps = new Set<string>();
 
@@ -308,105 +365,170 @@ function genreUiVisible(): boolean {
   );
 }
 
+function withIgdbSyncLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = igdbSyncChain.then(task, task);
+  igdbSyncChain = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+export interface IgdbSyncProgress {
+  phase: "external" | "titles";
+  done: number;
+  total: number;
+}
+
+export interface IgdbSyncOutcome {
+  /** Library rows that received an IGDB answer. */
+  enriched: number;
+  done: number;
+  total: number;
+  stopped: boolean;
+  failed: boolean;
+  /** IGDB is off or the launcher is offline, so nothing ran. */
+  unavailable: boolean;
+}
+
+interface IgdbSyncOptions {
+  initialDelayMs: number;
+  maxExternalBatches: number;
+  titleBudget: number;
+  onProgress?: (progress: IgdbSyncProgress) => void;
+  isCancelled?: () => boolean;
+}
+
 /**
- * Quiet background pass that enriches uncached library entries from IGDB in
- * rate-limited batches so genre, rating, year and franchise facets cover the
- * whole library rather than only previously opened game pages.
+ * Shared IGDB library pass. Background mode is capped per run so it stays
+ * polite; the manual "update series data" job lifts both caps and reports
+ * progress. Every answer is cached in Rust, so an interrupted pass resumes
+ * with only the missing games next time.
  */
-export async function syncUncachedLibraryIgdb(initialDelayMs = 3500): Promise<void> {
-  if (batchSyncRunning || !isTauri) return;
-  batchSyncRunning = true;
+async function runIgdbSync(options: IgdbSyncOptions): Promise<IgdbSyncOutcome> {
+  const outcome: IgdbSyncOutcome = {
+    enriched: 0,
+    done: 0,
+    total: 0,
+    stopped: false,
+    failed: false,
+    unavailable: false,
+  };
+  if (options.initialDelayMs > 0) await sleep(options.initialDelayMs);
+  for (let i = 0; i < 30; i++) {
+    if (!S.epicSyncing && !S.gogSyncing && !S.steamLibrarySyncing) break;
+    await sleep(1000);
+  }
+  if (!S.igdbConfigured || S.offlineMode) {
+    outcome.unavailable = true;
+    return outcome;
+  }
 
-  try {
-    if (initialDelayMs > 0) await sleep(initialDelayMs);
-    for (let i = 0; i < 30; i++) {
-      if (!S.epicSyncing && !S.gogSyncing && !S.steamLibrarySyncing) break;
-      await sleep(1000);
+  const byCat = new Map<number, string[]>([
+    [1, []],
+    [5, []],
+    [20, []],
+  ]);
+
+  const pushExternal = (cat: number, key: string, uid: string, title: string, installed: boolean): void => {
+    if (!uid || S.hiddenGames.has(key)) return;
+    const attemptKey = `${cat}:${uid.toLowerCase()}`;
+    if (attemptedExternalUids.has(attemptKey)) return;
+    if (hasIgdbData(key, title)) return;
+    const bucket = byCat.get(cat);
+    if (!bucket) return;
+    if (installed) bucket.unshift(uid);
+    else bucket.push(uid);
+  };
+
+  for (const g of S.steamSummaries) pushExternal(1, g.key, g.id, g.title, g.installed);
+  for (const g of S.gogSummaries) pushExternal(5, g.key, g.id, g.title, g.installed);
+  for (const g of S.amazonSummaries) pushExternal(20, g.key, g.id, g.title, g.installed);
+
+  const titleCandidates: { appName: string; title: string; year: number | null }[] = [];
+  for (const s of S.epicSummaries) {
+    if (titleCandidates.length >= options.titleBudget) break;
+    if (S.hiddenGames.has(s.appName) || attemptedTitleApps.has(s.appName)) continue;
+    if (hasIgdbData(s.appName, s.title)) continue;
+    titleCandidates.push({ appName: s.appName, title: s.title, year: s.releaseYear ?? null });
+  }
+  for (const g of S.customSummaries) {
+    if (titleCandidates.length >= options.titleBudget) break;
+    if (S.hiddenGames.has(g.key) || attemptedTitleApps.has(g.key)) continue;
+    if (hasIgdbData(g.key, g.title)) continue;
+    titleCandidates.push({ appName: g.key, title: g.title, year: g.releaseYear ?? null });
+  }
+
+  // Progress counts only what this run will ask for, so it ends at 100% even
+  // when background mode leaves work for the next run.
+  let plannedExternal = 0;
+  for (const uids of byCat.values()) plannedExternal += uids.length;
+  const externalCap = Number.isFinite(options.maxExternalBatches)
+    ? Math.min(plannedExternal, options.maxExternalBatches * 25)
+    : plannedExternal;
+  outcome.total = externalCap + titleCandidates.length;
+  options.onProgress?.({ phase: "external", done: 0, total: outcome.total });
+
+  const CHUNK = 25;
+  let batchesRun = 0;
+  let unrenderedChanges = false;
+  let failed = false;
+
+  const tick = (phase: "external" | "titles", delta: number): void => {
+    outcome.done = Math.min(outcome.total, outcome.done + delta);
+    options.onProgress?.({ phase, done: outcome.done, total: outcome.total });
+  };
+
+  const waitForModalClose = async (): Promise<void> => {
+    while (S.currentModalAppName) {
+      if (options.isCancelled?.()) return;
+      await sleep(1500);
+      if (S.offlineMode) return;
     }
-    if (!S.igdbConfigured || S.offlineMode) return;
+  };
 
-    const byCat = new Map<number, string[]>([
-      [1, []],
-      [5, []],
-      [20, []],
-    ]);
-
-    const pushExternal = (cat: number, key: string, uid: string, title: string, installed: boolean): void => {
-      if (!uid || S.hiddenGames.has(key)) return;
-      const attemptKey = `${cat}:${uid.toLowerCase()}`;
-      if (attemptedExternalUids.has(attemptKey)) return;
-      if (S.cachedGenres.has(key)) return;
-      const meta = normalizeMetaKey(title);
-      if (meta && S.cachedGenres.has(`meta:${meta}`)) return;
-      const bucket = byCat.get(cat);
-      if (!bucket) return;
-      if (installed) bucket.unshift(uid);
-      else bucket.push(uid);
-    };
-
-    for (const g of S.steamSummaries) pushExternal(1, g.key, g.id, g.title, g.installed);
-    for (const g of S.gogSummaries) pushExternal(5, g.key, g.id, g.title, g.installed);
-    for (const g of S.amazonSummaries) pushExternal(20, g.key, g.id, g.title, g.installed);
-
-    let batchesRun = 0;
-    let unrenderedChanges = false;
-    const MAX_BATCHES = 30;
-    const CHUNK = 25;
-
-    for (const [cat, uids] of byCat) {
-      for (let offset = 0; offset < uids.length && batchesRun < MAX_BATCHES; offset += CHUNK) {
-        if (!S.igdbConfigured || S.offlineMode) return;
-        while (S.currentModalAppName) {
-          await sleep(1500);
-          if (S.offlineMode) return;
-        }
-        const slice = uids.slice(offset, offset + CHUNK);
-        for (const u of slice) attemptedExternalUids.add(`${cat}:${u.toLowerCase()}`);
-        try {
-          const rows = await igdbEnrichExternalBatch(cat, slice);
-          if (rows.length > 0 && applyIgdbSummaries(rows)) {
-            S.libraryDataRev++;
-            unrenderedChanges = true;
-            if (S.view === "library" && (genreUiVisible() || batchesRun % 4 === 3)) {
-              unrenderedChanges = false;
-              scheduleRender();
-            }
+  for (const [cat, uids] of byCat) {
+    for (let offset = 0; offset < uids.length && batchesRun < options.maxExternalBatches; offset += CHUNK) {
+      if (options.isCancelled?.()) { outcome.stopped = true; break; }
+      if (!S.igdbConfigured || S.offlineMode) { outcome.unavailable = true; break; }
+      await waitForModalClose();
+      if (options.isCancelled?.()) { outcome.stopped = true; break; }
+      if (!S.igdbConfigured || S.offlineMode) { outcome.unavailable = true; break; }
+      const slice = uids.slice(offset, offset + CHUNK);
+      for (const u of slice) attemptedExternalUids.add(`${cat}:${u.toLowerCase()}`);
+      try {
+        const rows = await igdbEnrichExternalBatch(cat, slice);
+        if (rows.length > 0 && applyIgdbSummaries(rows)) {
+          outcome.enriched += rows.length;
+          S.libraryDataRev++;
+          unrenderedChanges = true;
+          if (S.view === "library" && (genreUiVisible() || batchesRun % 4 === 3)) {
+            unrenderedChanges = false;
+            scheduleRender();
           }
-        } catch {
-          if (unrenderedChanges && S.view === "library") scheduleRender();
-          return;
         }
-        batchesRun++;
-        await sleep(850);
+      } catch {
+        failed = true;
+        break;
       }
+      batchesRun++;
+      tick("external", slice.length);
+      if (options.isCancelled?.()) { outcome.stopped = true; break; }
+      await sleep(850);
     }
+    if (outcome.stopped || failed || outcome.unavailable) break;
+  }
 
-    // Enrich a small budget of uncached Epic / Custom titles that lack genres.
-    const titleCandidates: { appName: string; title: string; year: number | null }[] = [];
-    for (const s of S.epicSummaries) {
-      if (S.hiddenGames.has(s.appName) || attemptedTitleApps.has(s.appName)) continue;
-      if (s.genres?.length || cachedGenresOf(s.appName, s.title).length > 0) continue;
-      titleCandidates.push({ appName: s.appName, title: s.title, year: s.releaseYear ?? null });
-      if (titleCandidates.length >= 16) break;
-    }
-    for (const g of S.customSummaries) {
-      if (titleCandidates.length >= 20) break;
-      if (S.hiddenGames.has(g.key) || attemptedTitleApps.has(g.key)) continue;
-      if (g.genres?.length || cachedGenresOf(g.key, g.title).length > 0) continue;
-      titleCandidates.push({ appName: g.key, title: g.title, year: g.releaseYear ?? null });
-    }
-
+  if (!outcome.stopped && !failed && !outcome.unavailable) {
     for (const cand of titleCandidates) {
-      if (!S.igdbConfigured || S.offlineMode) break;
-      while (S.currentModalAppName) {
-        await sleep(1500);
-        if (S.offlineMode) break;
-      }
+      if (options.isCancelled?.()) { outcome.stopped = true; break; }
+      if (!S.igdbConfigured || S.offlineMode) { outcome.unavailable = true; break; }
+      await waitForModalClose();
+      if (options.isCancelled?.()) { outcome.stopped = true; break; }
+      if (!S.igdbConfigured || S.offlineMode) { outcome.unavailable = true; break; }
       attemptedTitleApps.add(cand.appName);
       try {
         const game = await igdbEnrich(cand.title, cand.year, null, cand.appName);
         if (game) {
           recordLiveIgdbGame(cand.appName, cand.title, game);
+          outcome.enriched++;
           unrenderedChanges = true;
           if (S.view === "library" && genreUiVisible()) {
             unrenderedChanges = false;
@@ -414,17 +536,57 @@ export async function syncUncachedLibraryIgdb(initialDelayMs = 3500): Promise<vo
           }
         }
       } catch {
+        failed = true;
         break;
       }
+      tick("titles", 1);
+      if (options.isCancelled?.()) { outcome.stopped = true; break; }
       await sleep(1100);
     }
-
-    if (unrenderedChanges && S.view === "library") {
-      scheduleRender();
-    }
-  } finally {
-    batchSyncRunning = false;
   }
+
+  if (unrenderedChanges && S.view === "library") scheduleRender();
+  outcome.failed = failed;
+  return outcome;
+}
+
+/**
+ * Quiet background pass that enriches uncached library entries from IGDB in
+ * rate-limited batches so genre, rating, year, franchise and series views
+ * cover the whole library rather than only previously opened game pages.
+ */
+export async function syncUncachedLibraryIgdb(initialDelayMs = 3500): Promise<void> {
+  if (backgroundSyncActive || !isTauri) return;
+  backgroundSyncActive = true;
+  try {
+    await withIgdbSyncLock(() => runIgdbSync({
+      initialDelayMs,
+      maxExternalBatches: 30,
+      titleBudget: 20,
+    }));
+  } finally {
+    backgroundSyncActive = false;
+  }
+}
+
+/**
+ * Manual "update series data" job: enriches every library game IGDB has not
+ * answered for yet, uncapped, and reports progress to the collections rail.
+ */
+export async function syncLibrarySeriesData(
+  onProgress?: (progress: IgdbSyncProgress) => void,
+  isCancelled?: () => boolean,
+): Promise<IgdbSyncOutcome> {
+  if (!isTauri) {
+    return { enriched: 0, done: 0, total: 0, stopped: false, failed: false, unavailable: true };
+  }
+  return withIgdbSyncLock(() => runIgdbSync({
+    initialDelayMs: 0,
+    maxExternalBatches: Number.POSITIVE_INFINITY,
+    titleBudget: Number.POSITIVE_INFINITY,
+    onProgress,
+    isCancelled,
+  }));
 }
 
 /**

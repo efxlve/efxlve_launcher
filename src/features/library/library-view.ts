@@ -14,7 +14,7 @@ import { achSummaryOf, epicActionButtons, epicArt, epicArtUrl, epicDlProgress, i
 import { emptyState, icon } from "../../core/icons";
 import { collectionGames, collectionMatch, matchCollectionGame, type CollectionMatch } from "../../core/game-collections";
 import { isCollectionPinned, pinnedCollectionsForTabs, reorderPinnedCollections } from "../../core/collection-pins";
-import { allStoreSummaries, applyCustomTitle, canonicalGameTitle, compareLibraryRecent, displayTitleOf, libraryItemToSummary, libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle, summaryOf, totalLibraryGamesCount } from "../../core/selectors";
+import { allStoreSummaries, applyCustomTitle, canonicalGameTitle, compareLibraryRecent, displayTitleOf, libraryItemToSummary, libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle, summaryOf, totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { ensureGameRatingsLoaded, gameRatingOf } from "../../core/game-ratings";
 import { hltbStoryHoursOf } from "../../core/hltb-times";
@@ -43,6 +43,8 @@ import { buildLibraryGroups, effectiveLibGroupBy, getGroupByOptions, planGrouped
 import { effectiveReleaseYear, getSortOptions, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
 import { collectionRailSignature, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
+import { seriesKeyFromCollectionId } from "../../core/series";
+import { activeSeriesGroup, seriesHasSummary, seriesMembership } from "./library-series";
 
 /**
  * Parses the search box into plain terms plus `key:value` operators:
@@ -132,6 +134,8 @@ export function libraryFilteredList(): EpicSummary[] {
       ? S.epicCollections.find((c) => c.id === S.activeCollectionId)
       : null;
   const colMatch: CollectionMatch | null = activeCol ? collectionMatch(activeCol) : null;
+  const seriesKey = seriesKeyFromCollectionId(S.activeCollectionId);
+  const seriesMatch = seriesKey ? seriesMembership(seriesKey) : null;
   // Resolve the smart predicate once; a per-card .find() would walk the list
   // 1,000 times on a large library.
   const smartTest = smartCollection(S.activeCollectionId)?.test;
@@ -153,7 +157,9 @@ export function libraryFilteredList(): EpicSummary[] {
 
     if (S.hiddenGames.has(s.appName)) return false;
     if (smartTest && !smartTest(s)) return false;
-    if (S.activeCollectionId === "fav") {
+    if (seriesMatch) {
+      if (!seriesHasSummary(seriesMatch, s)) return false;
+    } else if (S.activeCollectionId === "fav") {
       if (!S.epicFav.has(s.appName)) return false;
     } else if (uncatMatch) {
       if (matchCollectionGame(uncatMatch, s)) return false;
@@ -755,12 +761,26 @@ function libSmartIcon(id: string): string {
 function renderCollectionBanner(inCollection: boolean): string {
   if (!inCollection || !S.activeCollectionId) return "";
   const isSmart = isSmartCollection(S.activeCollectionId);
-  const activeCol = !isSmart ? S.epicCollections.find((c) => c.id === S.activeCollectionId) : null;
+  const seriesKey = seriesKeyFromCollectionId(S.activeCollectionId);
+  const activeSeries = seriesKey ? seriesMembership(seriesKey) : null;
+  const activeCol = !isSmart && !activeSeries ? S.epicCollections.find((c) => c.id === S.activeCollectionId) : null;
   const activeSmart = isSmart ? smartCollection(S.activeCollectionId) : undefined;
-  if (!activeCol && !activeSmart) return "";
+  if (!activeCol && !activeSmart && !activeSeries) return "";
 
-  const title = activeCol ? activeCol.name : activeSmart ? activeSmart.label() : "";
-  const iconHtml = activeCol ? collectionMarker(activeCol.emoji, 20) : activeSmart ? libSmartIcon(activeSmart.id) : icon("layers", 20);
+  const title = activeCol
+    ? activeCol.name
+    : activeSeries
+      ? activeSeries.group.name
+      : activeSmart
+        ? activeSmart.label()
+        : "";
+  const iconHtml = activeCol
+    ? collectionMarker(activeCol.emoji, 20)
+    : activeSeries
+      ? icon("clapperboard", 20)
+      : activeSmart
+        ? libSmartIcon(activeSmart.id)
+        : icon("layers", 20);
 
   let totalGames = 0;
   let installedCount = 0;
@@ -776,8 +796,17 @@ function renderCollectionBanner(inCollection: boolean): string {
         totalSecs += libraryPlaytime(s).seconds;
       }
     }
+  } else if (activeSeries) {
+    totalGames = activeSeries.group.games.length;
+    for (let i = 0; i < activeSeries.group.games.length; i++) {
+      const s = summaryOf(activeSeries.group.games[i]);
+      if (s) {
+        if (s.installed) installedCount++;
+        totalSecs += libraryPlaytime(s).seconds;
+      }
+    }
   } else if (activeSmart) {
-    const list = allStoreSummaries().filter((s) => activeSmart.test(s));
+    const list = uniqueStoreSummaries().filter((s) => activeSmart.test(s));
     totalGames = list.length;
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
@@ -795,6 +824,7 @@ function renderCollectionBanner(inCollection: boolean): string {
         <div class="lib-col-banner-text">
           <div class="lib-col-banner-title">${esc(title)}</div>
           <div class="lib-col-banner-meta">
+            ${activeSeries ? `<span>${esc(t("col.seriesTag"))}</span><span class="dot">·</span>` : ""}
             <span>${t("col.gameCount", { count: totalGames })}</span>
             <span class="dot">·</span>
             <span>${installedCount} ${t("common.installed")}</span>
@@ -809,6 +839,13 @@ function renderCollectionBanner(inCollection: boolean): string {
           </button>
           <button type="button" class="btn ghost small" data-act="edit-collection" data-col-id="${esc(activeCol.id)}" title="${esc(t("col.edit"))}">
             ${icon("settings", 13)} <span>${esc(t("col.edit"))}</span>
+          </button>` : ""}
+        ${activeSeries ? `
+          <button type="button" class="btn ghost small" data-act="series-save" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.seriesSaveHint"))}">
+            ${icon("plus", 13)} <span>${esc(t("col.seriesSave"))}</span>
+          </button>
+          <button type="button" class="btn ghost small" data-act="series-pin" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.seriesPinHint"))}">
+            ${icon("pin", 13)} <span>${esc(t("col.seriesPin"))}</span>
           </button>` : ""}
         <button type="button" class="btn ghost small lib-col-banner-close" data-act="select-col-filter" data-col-id="all" title="${esc(t("col.noCollectionFilter"))}">
           ${icon("x", 14)} <span>${esc(t("col.clear"))}</span>
@@ -1822,6 +1859,8 @@ function wireFilterStripMediaQuery(): void {
  *  on narrow screens, the dropdown represents the active collection. */
 function collectionsTabLabel(): string {
   const isColActive = S.activeCollectionId !== null && S.activeCollectionId !== "all" && S.activeCollectionId !== "fav";
+  const activeSeries = isColActive ? activeSeriesGroup() : undefined;
+  if (activeSeries) return activeSeries.name;
   const activeCol = isColActive && !isSmartCollection(S.activeCollectionId)
     ? S.epicCollections.find((c) => c.id === S.activeCollectionId)
     : null;

@@ -42,6 +42,11 @@ import {
   closeCollectionRail,
   openCollectionRail,
 } from "../../collections/collections-rail";
+import {
+  cancelSeriesSync,
+  createCollectionFromSeries,
+  startSeriesSync,
+} from "../../collections/series-actions";
 
 export function handleCollectionAction(act: string | undefined, t: HTMLElement, id?: string, targetEl?: HTMLElement): boolean {
   if (!act) return false;
@@ -81,6 +86,21 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
 
     case "col-rail-search-clear":
       clearCollectionRailSearch();
+      return true;
+
+    case "series-save":
+    case "series-pin": {
+      const seriesKey = t.dataset.series;
+      if (seriesKey) void createCollectionFromSeries(seriesKey, act === "series-pin");
+      return true;
+    }
+
+    case "series-sync":
+      void startSeriesSync();
+      return true;
+
+    case "series-sync-cancel":
+      cancelSeriesSync();
       return true;
 
     case "open-collections":

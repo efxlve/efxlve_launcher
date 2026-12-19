@@ -37,6 +37,8 @@ export interface IgdbGame {
   modes: string[];
   developer: string;
   publisher: string;
+  /** IGDB collections ("series") the game belongs to. */
+  collections: string[];
   franchises: string[];
   coverId: string;
   screenshots: string[];
@@ -95,6 +97,8 @@ export interface IgdbCachedSummary {
   developer: string;
   genres: string[];
   themes?: string[];
+  /** IGDB collections ("series"), the direct series first. */
+  collections: string[];
   franchises: string[];
 }
 

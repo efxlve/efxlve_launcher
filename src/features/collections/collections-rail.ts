@@ -14,10 +14,12 @@ import { isCollectionPinned } from "../../core/collection-pins";
 import { COL_RAIL_COLLAPSED_KEY } from "../../core/constants";
 import { collectionGameCount, collectionGames } from "../../core/game-collections";
 import { icon, type IconName } from "../../core/icons";
+import { seriesCollectionId } from "../../core/series";
 import { summaryOf, uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
+import { librarySeriesCoverage, librarySeriesGroups } from "../library/library-series";
 import { SMART_COLLECTIONS } from "../library/smart-collections";
 
 const NARROW_RAIL_QUERY = "(max-width: 1100px)";
@@ -39,10 +41,21 @@ export interface RailManualEntry {
   pinned: boolean;
 }
 
+export interface RailSeriesEntry {
+  /** Slug key from the series resolver. */
+  key: string;
+  /** Virtual collection id (`series:<slug>`). */
+  id: string;
+  name: string;
+  count: number;
+}
+
 export interface CollectionRailData {
   smart: RailSmartEntry[];
+  series: RailSeriesEntry[];
   manual: RailManualEntry[];
   totalGames: number;
+  coverage: { known: number; total: number };
 }
 
 function smartIcon(id: string): IconName {
@@ -99,6 +112,13 @@ export function collectionRailData(): CollectionRailData {
     });
   }
 
+  const series: RailSeriesEntry[] = librarySeriesGroups().map((group) => ({
+    key: group.key,
+    id: seriesCollectionId(group.key),
+    name: group.name,
+    count: group.games.length,
+  }));
+
   const manual: RailManualEntry[] = S.epicCollections.map((col) => {
     const apps = collectionGames(col);
     let installed = 0;
@@ -116,7 +136,7 @@ export function collectionRailData(): CollectionRailData {
   });
 
   railDataKey = key;
-  railDataCache = { smart, manual, totalGames };
+  railDataCache = { smart, series, manual, totalGames, coverage: librarySeriesCoverage() };
   return railDataCache;
 }
 
@@ -156,11 +176,65 @@ function railManualRow(entry: RailManualEntry): string {
     </div>`;
 }
 
-function railSection(key: string, title: string, rowsHtml: string): string {
+function railSeriesRow(entry: RailSeriesEntry): string {
+  const active = S.activeCollectionId === entry.id;
+  const meta = t("col.gameCount", { count: entry.count });
+  const saveTitle = t("col.seriesSave");
+  const pinTitle = t("col.seriesPin");
+  return `
+    <div class="col-rail-row-wrap col-rail-series-row${active ? " active" : ""}" data-rail-row data-col-id="${esc(entry.id)}" data-search-name="${esc(entry.name.toLowerCase())}">
+      <button type="button" class="col-rail-row${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(entry.id)}"${active ? ` aria-current="true"` : ""} title="${esc(`${entry.name} · ${meta}`)}">
+        <span class="col-rail-row-icon">${icon("clapperboard", 15)}</span>
+        <span class="col-rail-row-name">${esc(entry.name)}</span>
+        <span class="col-rail-row-count">${entry.count}</span>
+      </button>
+      <span class="col-rail-row-actions">
+        <button type="button" class="col-rail-icon-btn" data-act="series-save" data-series="${esc(entry.key)}" title="${esc(saveTitle)}" aria-label="${esc(saveTitle)}">${icon("plus", 13)}</button>
+        <button type="button" class="col-rail-icon-btn" data-act="series-pin" data-series="${esc(entry.key)}" title="${esc(pinTitle)}" aria-label="${esc(pinTitle)}">${icon("pin", 13)}</button>
+      </span>
+    </div>`;
+}
+
+/** Coverage line, IGDB hint or live progress shown under the Series rows. */
+function seriesCoverageInnerHtml(): string {
+  if (!S.igdbConfigured) {
+    return `<p class="col-rail-note">${esc(t("col.seriesIgdbHint"))}</p>`;
+  }
+  if (S.offlineMode) {
+    return `<p class="col-rail-note">${esc(t("col.seriesOffline"))}</p>`;
+  }
+  if (S.seriesSyncRunning) {
+    const progress = S.seriesSyncTotal > 0
+      ? t("col.seriesUpdating", { done: S.seriesSyncDone, total: S.seriesSyncTotal })
+      : t("col.seriesPreparing");
+    return `
+      <div class="col-rail-sync" role="status">
+        <span class="spinner col-rail-sync-spinner"></span>
+        <span class="col-rail-sync-text">${esc(progress)}</span>
+        <button type="button" class="col-rail-link-btn" data-act="series-sync-cancel">${esc(t("col.seriesCancel"))}</button>
+      </div>`;
+  }
+  const coverage = librarySeriesCoverage();
+  const complete = coverage.known >= coverage.total;
+  return `
+    <div class="col-rail-series-meta">
+      <span class="col-rail-coverage">${esc(t("col.seriesCoverage", { done: coverage.known, total: coverage.total }))}</span>
+      ${complete ? "" : `<button type="button" class="col-rail-link-btn" data-act="series-sync" title="${esc(t("col.seriesUpdateHint"))}">${icon("refresh", 12)}<span>${esc(t("col.seriesUpdate"))}</span></button>`}
+    </div>`;
+}
+
+/** Repaints the series coverage / progress footer without touching the page. */
+export function updateSeriesSyncUi(): void {
+  const foot = document.getElementById("col-rail-series-foot");
+  if (foot) foot.innerHTML = seriesCoverageInnerHtml();
+}
+
+function railSection(key: string, title: string, rowsHtml: string, extraHtml = ""): string {
   return `
     <section class="col-rail-section" data-rail-section="${esc(key)}">
       <h3 class="col-rail-heading">${esc(title)}</h3>
       ${rowsHtml}
+      ${extraHtml}
     </section>`;
 }
 
@@ -170,14 +244,23 @@ export function renderCollectionRail(): string {
   const query = S.colRailQuery.trim().toLowerCase();
   const matches = (name: string): boolean => !query || name.toLowerCase().includes(query);
   const smart = data.smart.filter((entry) => matches(entry.label));
+  const series = data.series.filter((entry) => matches(entry.name));
   const manual = data.manual.filter((entry) => matches(entry.name));
-  const rowCount = data.smart.length + data.manual.length;
+  const rowCount = data.smart.length + data.series.length + data.manual.length;
   const showSearch = rowCount > 6 || S.colRailQuery.length > 0;
-  const hasRows = data.smart.length + data.manual.length > 0;
-  const anyVisible = smart.length + manual.length > 0;
+  const hasRows = rowCount > 0;
+  const anyVisible = smart.length + series.length + manual.length > 0;
 
   const sections = [
     smart.length > 0 ? railSection("smart", t("smart.title"), smart.map(railSmartRow).join("")) : "",
+    series.length > 0
+      ? railSection(
+          "series",
+          t("col.sectionSeries"),
+          series.map(railSeriesRow).join(""),
+          `<div class="col-rail-series-foot" id="col-rail-series-foot">${seriesCoverageInnerHtml()}</div>`,
+        )
+      : "",
     manual.length > 0 ? railSection("manual", t("lib.collections"), manual.map(railManualRow).join("")) : "",
   ].join("");
 
