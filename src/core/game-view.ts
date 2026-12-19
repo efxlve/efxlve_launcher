@@ -722,7 +722,7 @@ export function epicActionButtons(
   if (s.appName.startsWith("amazon::")) {
     const amazonId = s.appName.slice(8);
     const progress = S.amazonProgress.get(s.appName);
-    if (progress && progress.percent < 100) {
+    if (progress) {
       return `<button class="btn primary${btn}" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 12)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
     }
     if (hasAmazonQueued(amazonId)) {

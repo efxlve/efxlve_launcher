@@ -600,7 +600,7 @@ function primaryAction(s: EpicSummary, p: number | null, partner: ThirdPartyLaun
   if (s.appName.startsWith("amazon::")) {
     const amazonId = s.appName.slice(8);
     const progress = S.amazonProgress.get(s.appName);
-    if (progress && progress.percent < 100) {
+    if (progress) {
       return `<button class="btn primary lg" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
     }
     if (!s.installed) {
@@ -852,7 +852,7 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
     const progress = S.amazonProgress.get(s.appName);
     const primary = isAppQueued(s.appName)
       ? `<button class="btn primary lg" data-view="downloads" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("dl.queued")}</button>`
-      : progress && progress.percent < 100
+      : progress
       ? `<button class="btn primary lg" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`
       : !s.installed
         ? `<button class="btn install lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.install")}</button>`

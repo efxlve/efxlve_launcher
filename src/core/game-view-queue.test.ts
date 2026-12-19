@@ -92,4 +92,13 @@ describe("queued store actions", () => {
     expect(actions).toContain(t("dl.queued"));
     expect(actions).not.toContain("amazon-install");
   });
+
+  it("keeps an Amazon install shown as active while it finalizes at 100%", () => {
+    const amazon = libraryItemToSummary(item("amazon::amzn-product", "amazon"));
+    S.amazonProgress.set(amazon.appName, { percent: 100, speed: 0 });
+    const actions = epicActionButtons(amazon, "full", { primaryOnly: true });
+    expect(actions).toContain(`data-amazon-btn="${amazon.appName}"`);
+    expect(actions).toContain(t("common.downloading", { p: 100 }));
+    expect(actions).not.toContain("amazon-install");
+  });
 });
