@@ -402,6 +402,23 @@ fn a_download_log_records_the_result_and_tail() {
 }
 
 #[test]
+fn starting_a_resume_keeps_the_saved_position_in_the_record() {
+    let pending: PendingDownload = serde_json::from_str(
+        r#"{"app_name":"Fortnite","install_tags":["en"],"install_dir":"D:\\Games","repair":false}"#,
+    )
+    .expect("pending request");
+    let record = record_from_pending_with_progress(&pending, 62, 1_200, 4_800);
+    assert_eq!(record.app_name, "Fortnite");
+    assert_eq!(record.install_tags, vec!["en".to_string()]);
+    assert_eq!(record.install_dir.as_deref(), Some(r"D:\Games"));
+    assert_eq!(record.progress, 62);
+    assert_eq!(record.downloaded_bytes, 1_200);
+    assert_eq!(record.total_bytes, 4_800);
+    assert_eq!(record_from_pending_with_progress(&pending, 140, 4_800, 4_800).progress, 100);
+    assert_eq!(record_from_pending(&pending).progress, 0);
+}
+
+#[test]
 fn cancelling_one_game_keeps_another_games_resume_marker() {
     let root = std::env::temp_dir().join(format!(
         "efxlve_temp_markers_{}",

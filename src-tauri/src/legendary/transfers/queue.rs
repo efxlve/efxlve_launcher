@@ -203,18 +203,27 @@ pub(super) fn game_was_installed(app_name: &str) -> bool {
         .any(|game| game.app_name == app_name)
 }
 
-pub(super) fn record_from_pending(
+pub(super) fn record_from_pending_with_progress(
     pending: &PendingDownload,
+    progress: u8,
+    downloaded_bytes: u64,
+    total_bytes: u64,
 ) -> crate::legendary::download_resume::ResumeRecord {
     crate::legendary::download_resume::ResumeRecord {
         app_name: pending.app_name.clone(),
         install_tags: pending.install_tags.clone(),
         install_dir: pending.install_dir.clone(),
         repair: pending.repair,
-        progress: 0,
-        downloaded_bytes: 0,
-        total_bytes: 0,
+        progress: progress.min(100),
+        downloaded_bytes,
+        total_bytes,
     }
+}
+
+pub(super) fn record_from_pending(
+    pending: &PendingDownload,
+) -> crate::legendary::download_resume::ResumeRecord {
+    record_from_pending_with_progress(pending, 0, 0, 0)
 }
 
 pub(super) fn pending_from_record(
@@ -266,16 +275,29 @@ pub(super) fn saved_install_dir(app_name: &str) -> Option<String> {
     remembered_request(app_name, None).install_dir
 }
 
-pub(super) fn persist_resume(pending: &PendingDownload) {
+pub(super) fn persist_resume(
+    pending: &PendingDownload,
+    progress: u8,
+    downloaded_bytes: u64,
+    total_bytes: u64,
+) {
     write_pending_download(
         &pending.app_name,
         &pending.install_tags,
         pending.install_dir.as_deref(),
         pending.repair,
     );
+    // Keep the saved percentage while the resumed child prepares its manifest;
+    // writing zeros here made a pause or crash before the first progress line
+    // lose the partial install's last known position.
     crate::legendary::download_resume::save_one(
         &crate::legendary::download_resume::resumes_path(),
-        &record_from_pending(pending),
+        &record_from_pending_with_progress(
+            pending,
+            progress,
+            downloaded_bytes,
+            total_bytes,
+        ),
     );
 }
 
@@ -674,7 +696,7 @@ pub(super) fn start_download_request(
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    persist_resume(&request);
+    persist_resume(&request, start_progress, start_downloaded, start_total);
     // Publish the row before legendary reaches its first progress line: the
     // analysis phase can stay silent for minutes on a large install, and the UI
     // must not drop the game while it waits. A resume keeps its last percentage.
