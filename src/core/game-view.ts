@@ -14,6 +14,8 @@ import { FAV_KEY } from "./constants";
 import { icon, epicPlatinumIcon } from "./icons";
 import { openEpicModal, render } from "./render";
 import { isCompanionKey, libraryItemOf, libraryPlaytime, rawOf, sharedOwnerOf, storeKeysForTitle, summaryOf } from "./selectors";
+import { hasAmazonQueued } from "./amazon-queue";
+import { hasGogQueued } from "./gog-queue";
 import { hasItchQueued } from "./itch-queue";
 import { S } from "./state";
 import type { LibraryItem } from "./types";
@@ -203,11 +205,19 @@ function libraryUpdateTarget(appName: string): string | null {
   return null;
 }
 
+/** True when the game is already waiting in any store's download queue. */
+export function isAppQueued(appName: string): boolean {
+  if (S.dlQueueStatus.queue.includes(appName)) return true;
+  if (appName.startsWith("gog::") && hasGogQueued(appName)) return true;
+  if (appName.startsWith("amazon::") && hasAmazonQueued(appName.slice(8))) return true;
+  if (appName.startsWith("itch::") && hasItchQueued(Number(appName.slice(6)))) return true;
+  return false;
+}
+
 /** True when the game has an active download, queue entry, or Steam downloading state. */
 export function isAppDownloading(appName: string): boolean {
   if (epicDlProgress(appName) !== null) return true;
-  if (S.dlQueueStatus.active === appName || S.dlQueueStatus.queue.includes(appName)) return true;
-  if (appName.startsWith("itch::") && hasItchQueued(Number(appName.slice(6)))) return true;
+  if (isAppQueued(appName)) return true;
   const dl = S.downloads.get(appName);
   if (dl && !dl.done) return true;
   const s = summaryOf(appName);
@@ -231,10 +241,10 @@ export function libraryInstalledIcon(appName: string, installed: boolean): strin
 
   if (isAppDownloading(appName)) {
     const p = epicDlProgress(appName);
-    const label = p !== null
-      ? t("common.downloading", { p })
-      : appName.startsWith("itch::")
-        ? t("dl.queued")
+    const label = isAppQueued(appName)
+      ? t("dl.queued")
+      : p !== null
+        ? t("common.downloading", { p })
         : t("steam.downloading");
     const glyph = icon("download", 9);
     return `<button type="button" class="pcard-play-btn is-downloading" data-view="downloads" data-id="${esc(appName)}" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</button>`;
@@ -428,7 +438,7 @@ export function epicDlProgress(appName: string): number | null {
   }
   const dl = S.downloads.get(appName);
   if (dl && !dl.done) return dl.progress;
-  if (S.dlQueueStatus.active === appName || S.dlQueueStatus.queue.includes(appName)) return 0;
+  if (S.dlQueueStatus.active === appName || isAppQueued(appName)) return 0;
   if (appName.startsWith("steam::")) {
     const id = appName.slice(7);
     // A launcher-owned direct install knows its progress before the first
@@ -715,6 +725,9 @@ export function epicActionButtons(
     if (progress && progress.percent < 100) {
       return `<button class="btn primary${btn}" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 12)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`;
     }
+    if (hasAmazonQueued(amazonId)) {
+      return `<button class="btn ghost${btn} is-unavailable" disabled title="${t("dl.queued")}">${icon("download", 12)} ${t("dl.queued")}</button>`;
+    }
     if (!s.installed) {
       return `<button class="btn install${btn}" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 14)} ${t("common.install")}</button>`;
     }
@@ -766,6 +779,9 @@ export function epicActionButtons(
     }
     return `<button class="btn play${btn}" data-act="epic-play" data-id="${s.appName}">${icon("play", 14)} ${t("common.play")}</button>`;
   }
+  if (s.appName.startsWith("gog::") && hasGogQueued(s.appName)) {
+    return `<button class="btn ghost${btn} is-unavailable" disabled title="${t("dl.queued")}">${icon("download", 12)} ${t("dl.queued")}</button>`;
+  }
   const resumable = S.epicResumable.get(s.appName);
   if (resumable) {
     const pct = resumable.progress > 0 ? ` %${resumable.progress}` : "";
@@ -776,7 +792,11 @@ export function epicActionButtons(
   }
   if (isAppDownloading(s.appName)) {
     const p = epicDlProgress(s.appName);
-    const label = p !== null ? t("common.downloading", { p }) : t("steam.downloading");
+    const label = isAppQueued(s.appName)
+      ? t("dl.queued")
+      : p !== null
+        ? t("common.downloading", { p })
+        : t("steam.downloading");
     const main = `<button class="btn primary${btn}" data-view="downloads" data-dlbtn="${s.appName}">${icon("download", 12)} ${label}</button>`;
     if (opts.primaryOnly) return main;
     return `${main}

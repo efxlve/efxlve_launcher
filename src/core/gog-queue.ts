@@ -57,6 +57,11 @@ export function gogQueuedInstalls(): readonly GogQueuedInstall[] {
   return queue;
 }
 
+/** True when this game is already waiting behind the active GOG transfer. */
+export function hasGogQueued(appName: string): boolean {
+  return queue.some((entry) => entry.appName === appName);
+}
+
 export function removeGogQueuedInstall(index: number): void {
   if (index >= 0 && index < queue.length) {
     queue.splice(index, 1);

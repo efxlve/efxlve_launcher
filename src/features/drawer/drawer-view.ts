@@ -17,7 +17,7 @@ import { modalRoot } from "../../core/dom";
 import { wireHorizontalWheelStrips } from "../../core/horizontal-wheel";
 import { isGamePinned, syncSidebarGameActive } from "../../core/sidebar-games";
 
-import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, patchLibraryCardDom, xboxAccessOf, xboxStoreActions } from "../../core/game-view";
+import { achSummaryOf, epicDlProgress, installPathIssue, isAppDownloading, isAppPlatinum, isAppQueued, patchLibraryCardDom, xboxAccessOf, xboxStoreActions } from "../../core/game-view";
 import { achGameNotificationsEnabled } from "../../core/ach-game-prefs";
 import { hasItchQueued } from "../../core/itch-queue";
 import {
@@ -581,6 +581,9 @@ function unavailableAction(): string {
 }
 
 function primaryAction(s: EpicSummary, p: number | null, partner: ThirdPartyLauncherInfo | null): string {
+  if (isAppQueued(s.appName)) {
+    return `<button class="btn primary lg" data-view="downloads" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("dl.queued")}</button>`;
+  }
   if (p !== null) {
     return `<button class="btn primary lg" data-view="downloads" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("common.downloading", { p })}</button>`;
   }
@@ -847,7 +850,9 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
   if (s.appName.startsWith("amazon::")) {
     const amazonId = s.appName.slice(8);
     const progress = S.amazonProgress.get(s.appName);
-    const primary = progress && progress.percent < 100
+    const primary = isAppQueued(s.appName)
+      ? `<button class="btn primary lg" data-view="downloads" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("dl.queued")}</button>`
+      : progress && progress.percent < 100
       ? `<button class="btn primary lg" data-view="accounts" data-amazon-btn="${s.appName}" data-dlbtn="${s.appName}">${icon("download", 16)} ${t("common.downloading", { p: Math.round(progress.percent) })}</button>`
       : !s.installed
         ? `<button class="btn install lg" data-act="amazon-install" data-id="${esc(amazonId)}">${icon("download", 16)} ${t("common.install")}</button>`
@@ -985,9 +990,10 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
 
   const p = epicDlProgress(s.appName);
   const isDl = isAppDownloading(s.appName);
+  const queued = isAppQueued(s.appName);
   return `
     ${primaryAction(s, p, partner)}
-    ${(p !== null || isDl) ? `<button class="btn ghost lg danger" data-act="epic-cancel" data-id="${s.appName}">${t("common.cancel")}</button>` : ""}
+    ${(p !== null || isDl) && !queued ? `<button class="btn ghost lg danger" data-act="epic-cancel" data-id="${s.appName}">${t("common.cancel")}</button>` : ""}
     <button class="btn ghost lg" data-act="manage-game" data-id="${s.appName}">${icon("settings", 16)} ${t("drawer.manage")}</button>
     <button class="btn ghost lg icon-only ${faved ? "faved" : ""}" data-act="epic-fav" data-id="${s.appName}" title="${t("drawer.favTitle")}">${icon("heart", 16)}</button>
     ${moreMenuHtml(s, partner)}
