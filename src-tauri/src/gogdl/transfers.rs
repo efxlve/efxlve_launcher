@@ -151,6 +151,18 @@ fn download_paused(composite_id: &str) -> bool {
         })
 }
 
+/// True once the cancel command marked this transfer stopped; buffered stderr
+/// lines must not emit progress after the cancelled event.
+fn download_cancelled(composite_id: &str) -> bool {
+    GOG_DL_STATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|state| {
+            state.active_game_id.as_deref() == Some(composite_id) && state.cancelled
+        })
+}
+
 /// Ends a gogdl process; the tree flag matters if it ever starts a helper.
 async fn kill_gogdl(pid: u32) {
     #[cfg(windows)]
@@ -745,11 +757,17 @@ pub async fn gog_install_game(
             let mut last_pct: Option<f64> = None;
             let mut last_bytes: Option<u64> = None;
             loop {
+                if download_cancelled(&comp_id_clone) {
+                    break;
+                }
                 let line = match tokio::time::timeout(STALL_POLL, lines.next_line()).await {
                     Ok(Some(line)) => line,
                     Ok(None) => break,
                     Err(_) => {
                         let now = Instant::now();
+                        if download_cancelled(&comp_id_clone) {
+                            break;
+                        }
                         // A paused transfer is not stalled; restart both
                         // clocks so resuming gets a fresh window, and let the
                         // machine sleep while nothing is moving.
@@ -779,6 +797,14 @@ pub async fn gog_install_game(
                         continue;
                     }
                 };
+                if download_cancelled(&comp_id_clone) {
+                    break;
+                }
+                // Lines buffered before the suspend must not unfreeze the
+                // paused numbers or restart the speed after the pause event.
+                if download_paused(&comp_id_clone) {
+                    continue;
+                }
                 last_line = Instant::now();
                 // The progress thread repeats the same counters while workers
                 // are stuck, so movement means either the fraction or the
