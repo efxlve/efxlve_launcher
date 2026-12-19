@@ -126,8 +126,8 @@ import { scheduleProfileUploads } from "../cloud-backup/profile-sync-actions";
 import { initContextMenu } from "../context-menu/context-menu";
 import { initCollectionTabs, refreshLibraryResultsInPlace } from "../library/library-view";
 import { syncCaseCustomStoreColors } from "../library/case-colors";
-import { dlActiveRowMeta, drawSpeedCanvas, fmtPercent, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer, ubiDirectRowMeta } from "../downloads/downloads-view";
-import { beginDlTransfer, dlMetricsOf, endDlTransfer, liveDlTransfers } from "../../core/download-metrics";
+import { dlActiveRowMeta, drawSpeedCanvas, fmtEta, fmtPercent, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer, ubiDirectRowMeta } from "../downloads/downloads-view";
+import { beginDlTransfer, dlMetricsOf, endDlTransfer, liveDlTransfers, sampleDlSpeed } from "../../core/download-metrics";
 import {
   fetchAndRenderAchievements,
   noteStoreUnlockSeen,
@@ -1077,22 +1077,26 @@ export async function initApp(hooks: {
       );
       // A missing or zero sample must not wipe the last real rate. Legendary
       // often repeats the same byte total between speed lines. Samples are
-      // tracked per id so interleaved store events cannot fake a speed.
-      let measuredSpeedBytes = speedBytes && speedBytes > 0 ? speedBytes : 0;
-      let freshNet = measuredSpeedBytes > 0;
-      if (sampleBytes !== null) {
-        const previous = lastDlSamples.get(id);
-        if (previous) {
-          const elapsed = (now - previous.at) / 1000;
-          const delta = sampleBytes - previous.bytes;
-          // Progress output can arrive in a burst; tiny intervals create fake
-          // multi-gigabyte speeds when the same byte block is reported twice.
-          if (!freshNet && elapsed >= 0.25 && delta > 0) {
-            measuredSpeedBytes = Math.round(delta / elapsed);
-            freshNet = true;
-          }
-        }
-        lastDlSamples.set(id, { bytes: sampleBytes, at: now });
+      // tracked per id so interleaved store events cannot fake a speed. GOG's
+      // written-byte progress is the rate that matches its total and ETA.
+      const fromGog = id.startsWith("gog::");
+      const measuredSpeedBytes = sampleDlSpeed(
+        lastDlSamples,
+        id,
+        sampleBytes,
+        now,
+        speedBytes ?? 0,
+        fromGog,
+      );
+      const freshNet = measuredSpeedBytes > 0;
+      let nextEta = eta;
+      if (fromGog && measuredSpeedBytes > 0 && (totalBytes ?? 0) > (downloadedBytes ?? 0)) {
+        nextEta = fmtEta(((totalBytes ?? 0) - (downloadedBytes ?? 0)) / measuredSpeedBytes);
+      } else if (fromGog) {
+        // Speed and disk lines repeat the same byte count; keep the ETA
+        // computed from the last real progress step instead of gogdl's
+        // start-to-now average.
+        nextEta = dlMetricsOf(id)?.eta ?? eta;
       }
       const measuredDiskBytes = Math.min(diskBytes ?? 0, 1024 * 1024 * 1024);
       const freshDisk = measuredDiskBytes > 0;
@@ -1122,7 +1126,7 @@ export async function initApp(hooks: {
             speedBytes: measuredSpeedBytes,
             diskSpeed: diskSpeed ?? "—",
             diskBytes: freshDisk ? measuredDiskBytes : 0,
-            eta: eta ?? t("common.calculating"),
+            eta: nextEta ?? t("common.calculating"),
             downloadedBytes: downloadedBytes ?? 0,
             totalBytes: totalBytes ?? 0,
             phase,
@@ -1135,7 +1139,7 @@ export async function initApp(hooks: {
           if (freshNet) existing.speedBytes = measuredSpeedBytes;
           if (diskSpeed) existing.diskSpeed = diskSpeed;
           if (freshDisk) existing.diskBytes = measuredDiskBytes;
-          if (eta) existing.eta = eta;
+          if (nextEta) existing.eta = nextEta;
           if (downloadedBytes) existing.downloadedBytes = downloadedBytes;
           if (totalBytes) existing.totalBytes = totalBytes;
         }

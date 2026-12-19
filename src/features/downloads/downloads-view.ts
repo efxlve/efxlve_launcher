@@ -68,7 +68,7 @@ function heroArtImg(art: string | null | undefined): string {
 }
 
 /** Compact remaining time for a launcher-owned transfer. */
-function fmtEta(seconds: number): string {
+export function fmtEta(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);

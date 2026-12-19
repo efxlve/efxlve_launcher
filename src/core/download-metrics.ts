@@ -87,6 +87,45 @@ export function reconcileEpicActiveDl(
   return released;
 }
 
+export interface DlSpeedSample {
+  bytes: number;
+  at: number;
+}
+
+/**
+ * Updates one transfer's byte sample and returns the network speed to show, or
+ * 0 when no fresh speed is available. GOG's CLI reports compressed network
+ * speed on a separate line from its written-byte progress, while its ETA is an
+ * average since process start; preferring the progress delta keeps the card's
+ * speed, peak, chart and ETA consistent with its byte total. Samples only move
+ * when the byte count changes so duplicate counter lines in one burst cannot
+ * shrink the interval and fake a multi-GB/s rate.
+ */
+export function sampleDlSpeed(
+  samples: Map<string, DlSpeedSample>,
+  id: string,
+  bytes: number | null,
+  now: number,
+  reportedBytes: number,
+  preferProgress: boolean,
+): number {
+  let measured = !preferProgress && reportedBytes > 0 ? reportedBytes : 0;
+  if (bytes === null) return measured;
+  const previous = samples.get(id);
+  if (!previous) {
+    samples.set(id, { bytes, at: now });
+    return measured;
+  }
+  if (bytes === previous.bytes) return measured;
+  const elapsed = (now - previous.at) / 1000;
+  const delta = bytes - previous.bytes;
+  if (delta > 0 && elapsed >= 0.25 && (preferProgress || measured === 0)) {
+    measured = Math.round(delta / elapsed);
+  }
+  samples.set(id, { bytes, at: now });
+  return measured;
+}
+
 /**
  * Drops a finished, failed or cancelled transfer. When it owned the featured
  * card, the next live transfer takes over and the chart restarts for it; the

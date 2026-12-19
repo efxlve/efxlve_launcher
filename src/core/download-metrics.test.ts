@@ -7,6 +7,7 @@ import {
   endDlTransfer,
   liveDlTransfers,
   reconcileEpicActiveDl,
+  sampleDlSpeed,
 } from "./download-metrics";
 import { S } from "./state";
 import type { DlMetrics } from "./types";
@@ -149,6 +150,23 @@ describe("launcher download metrics across stores", () => {
     expect(released).toEqual([]);
     expect(dlMetricsOf("9169")).toBeUndefined();
     expect(S.downloads.has("9169")).toBe(false);
+  });
+
+  it("derives GOG speed from written progress instead of its raw counter", () => {
+    const samples = new Map();
+    expect(sampleDlSpeed(samples, "gog::1", 1_000, 1_000, 500_000, true)).toBe(0);
+    // A repeated counter line from the same burst must not reset the sample.
+    expect(sampleDlSpeed(samples, "gog::1", 1_000, 1_200, 500_000, true)).toBe(0);
+    expect(sampleDlSpeed(samples, "gog::1", 11_000_000, 2_000, 500_000, true)).toBe(
+      10_999_000,
+    );
+
+    // Other stores keep the CLI-reported rate when there is one.
+    const epic = new Map();
+    sampleDlSpeed(epic, "epic", 1_000, 0, 777, false);
+    expect(sampleDlSpeed(epic, "epic", 2_000, 1_000, 777, false)).toBe(777);
+    // Without a reported rate it falls back to the byte delta.
+    expect(sampleDlSpeed(epic, "epic", 2_000_000, 2_000, 0, false)).toBe(1_998_000);
   });
 
   it("keeps a paused Epic hero but drops store transfers owned by other slots", () => {
