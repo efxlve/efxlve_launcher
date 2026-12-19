@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "डाउनलोड बैंडविड्थ सीमाएँ अब Steam Direct, itch.io, Xbox, Battle.net और Rockstar ट्रांसफ़र पर भी लागू होती हैं, और डाउनलोड बैज हर स्टोर, कतार और लॉन्चर-प्रबंधित इंस्टॉल को गिनता है।",
   "changelog.release111.fixed3": "Steam Direct, Epic, GOG, Amazon और साथी स्टोर पर डाउनलोड रोकना, रद्द करना और फिर शुरू करना अब ज़्यादा भरोसेमंद है; कतार वाले गेम अपनी जगह बनाए रखते हैं, विफल या रद्द किए गए कार्य अब समाप्ति क्रिया नहीं चलाते, और Amazon पूरा होने तक डाउनलोड हो रहा स्थिति में रहता है।",
   "changelog.release111.fixed4": "संगत डाउनलोड या फ़ाइल जाँच चलते समय खाता बदलाव, साइन आउट और अनइंस्टॉल या आयात क्रियाएँ अवरुद्ध रहती हैं ताकि कोई ट्रांसफ़र बीच में न टूटे।",
+  "changelog.release112.fixed1": "GOG डाउनलोड अब डिस्क पर लिखी प्रगति के अनुरूप स्थिर गति और शेष समय दिखाते हैं, अलग-अलग रीडिंग के बीच उछलने के बजाय।",
+  "changelog.release112.fixed2": "लाइब्रेरी रीफ़्रेश करने पर अब नई Steam ख़रीदारी तुरंत दिखती है, रोज़ाना कैश के ख़त्म होने का इंतज़ार नहीं करना पड़ता।",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

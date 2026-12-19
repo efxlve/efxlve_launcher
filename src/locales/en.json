@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "Download bandwidth limits now apply to Steam Direct, itch.io, Xbox, Battle.net and Rockstar transfers too, and the Downloads badge counts every store, queue and launcher-managed install.",
   "changelog.release111.fixed3": "Pausing, cancelling and resuming downloads is more reliable across Steam Direct, Epic, GOG, Amazon and companion stores; queued games keep their place, failed or cancelled jobs no longer trigger the finish action, and Amazon stays in the downloading state through completion.",
   "changelog.release111.fixed4": "Account changes, sign-out and uninstall or import actions are blocked while a compatible download or file check is running so a transfer is never interrupted.",
+  "changelog.release112.fixed1": "GOG downloads now show a steady speed and remaining time that match the progress written to disk instead of jumping between readings.",
+  "changelog.release112.fixed2": "Refreshing your library now picks up new Steam purchases right away instead of waiting for the daily cache to expire.",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

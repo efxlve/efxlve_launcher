@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "Los límites de ancho de banda de descarga ahora se aplican también a Steam Direct, itch.io, Xbox, Battle.net y Rockstar, y la insignia de Descargas cuenta todas las tiendas, colas e instalaciones gestionadas por el launcher.",
   "changelog.release111.fixed3": "Pausar, cancelar y reanudar descargas es más fiable en Steam Direct, Epic, GOG, Amazon y tiendas asociadas; los juegos en cola conservan su lugar, los trabajos fallidos o cancelados ya no activan la acción de finalización y Amazon permanece en estado de descarga hasta completarse.",
   "changelog.release111.fixed4": "Los cambios de cuenta, el cierre de sesión y las acciones de desinstalar o importar se bloquean mientras se ejecuta una descarga o comprobación compatible, para que una transferencia nunca se interrumpa.",
+  "changelog.release112.fixed1": "Las descargas de GOG ahora muestran una velocidad y un tiempo restante estables que coinciden con el progreso escrito en disco, en lugar de saltar entre lecturas distintas.",
+  "changelog.release112.fixed2": "Actualizar la biblioteca ahora muestra al instante las nuevas compras de Steam en lugar de esperar a que caduque la caché diaria.",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

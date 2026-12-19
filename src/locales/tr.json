@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "İndirme bant genişliği sınırları artık Steam Direct, itch.io, Xbox, Battle.net ve Rockstar aktarımlarına da uygulanıyor; İndirmeler rozeti tüm mağazaları, kuyrukları ve launcher tarafından yönetilen kurulumları sayıyor.",
   "changelog.release111.fixed3": "Steam Direct, Epic, GOG, Amazon ve yardımcı mağazalarda indirmeleri duraklatmak, iptal etmek ve devam ettirmek daha güvenilir; kuyruktaki oyunlar sırasını koruyor, başarısız veya iptal edilen işler artık bitiş aksiyonunu tetiklemiyor ve Amazon tamamlanana kadar indiriliyor durumunda kalıyor.",
   "changelog.release111.fixed4": "Hesap değişiklikleri, oturum kapatma ve kaldırma ya da içe aktarma işlemleri, uyumlu bir indirme veya dosya doğrulaması çalışırken engelleniyor; böylece bir aktarım asla yarıda kesilmiyor.",
+  "changelog.release112.fixed1": "GOG indirmeleri artık diskteki ilerlemeyle uyumlu, tutarlı bir hız ve kalan süre gösteriyor; değerler farklı hız okumaları arasında zıplamıyor.",
+  "changelog.release112.fixed2": "Kitaplığı yenilemek artık günlük önbelleğin süresinin dolmasını beklemeden yeni Steam satın alımlarını hemen gösteriyor.",
   "accounts.rockstarLogin": "Rockstar Games giriş sayfasını açar. Giriş yaptıktan sonra Rockstar Games Launcher'da sahip olduğun oyunlar içe aktarılır.",
   "accounts.rockstarSessionExpired": "Rockstar oturumu sona erdi. Kütüphaneyi yenilemek için tekrar giriş yap.",
   "accounts.rockstarLoginFailed": "Rockstar girişi tamamlanamadı. Tekrar dene.",

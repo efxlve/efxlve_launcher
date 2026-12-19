@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "Bandbreitenbegrenzungen gelten jetzt auch für Steam Direct, itch.io, Xbox, Battle.net und Rockstar; das Downloads-Abzeichen zählt jeden Store, jede Warteschlange und jede launcherverwaltete Installation.",
   "changelog.release111.fixed3": "Pausieren, Abbrechen und Fortsetzen von Downloads ist bei Steam Direct, Epic, GOG, Amazon und Companion-Stores zuverlässiger; wartende Spiele behalten ihren Platz, fehlgeschlagene oder abgebrochene Vorgänge lösen nicht mehr die Abschlussaktion aus, und Amazon bleibt bis zum Ende im Status „Wird heruntergeladen“.",
   "changelog.release111.fixed4": "Kontowechsel, Abmelden sowie Deinstallations- oder Importaktionen werden blockiert, solange ein kompatibler Download oder eine Dateiprüfung läuft, damit ein Transfer nie unterbrochen wird.",
+  "changelog.release112.fixed1": "GOG-Downloads zeigen jetzt eine gleichmäßige Geschwindigkeit und Restzeit, die zum auf die Festplatte geschriebenen Fortschritt passen, statt zwischen verschiedenen Messwerten zu springen.",
+  "changelog.release112.fixed2": "Beim Aktualisieren der Bibliothek erscheinen neue Steam-Käufe jetzt sofort, statt auf den Ablauf des täglichen Caches zu warten.",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

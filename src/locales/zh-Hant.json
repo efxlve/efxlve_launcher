@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "下載頻寬限制現在也適用於 Steam Direct、itch.io、Xbox、Battle.net 與 Rockstar 傳輸，下載徽章會統計所有商店、佇列與啟動器管理的安裝。",
   "changelog.release111.fixed3": "Steam Direct、Epic、GOG、Amazon 與配套商店的下載暫停、取消與繼續更可靠；排隊中的遊戲會保留位置，失敗或取消的工作不再觸發完成動作，Amazon 在完成前會保持下載中狀態。",
   "changelog.release111.fixed4": "執行相容的下載或檔案檢查時，帳號切換、登出以及解除安裝或匯入操作會被封鎖，確保傳輸不會中斷。",
+  "changelog.release112.fixed1": "GOG 下載現在會顯示與寫入磁碟的進度一致的穩定速度和剩餘時間，不再在不同讀數之間跳動。",
+  "changelog.release112.fixed2": "重新整理遊戲庫現在會立即顯示新購買的 Steam 遊戲，無需等待每日快取過期。",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

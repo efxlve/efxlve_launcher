@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "Les limites de bande passante de téléchargement s'appliquent désormais aussi à Steam Direct, itch.io, Xbox, Battle.net et Rockstar, et le badge Téléchargements compte chaque boutique, file d'attente et installation gérée par le lanceur.",
   "changelog.release111.fixed3": "Mettre en pause, annuler et reprendre les téléchargements est plus fiable sur Steam Direct, Epic, GOG, Amazon et les boutiques associées ; les jeux en file gardent leur place, les tâches échouées ou annulées ne déclenchent plus l'action de fin, et Amazon reste en téléchargement jusqu'à la fin.",
   "changelog.release111.fixed4": "Les changements de compte, la déconnexion et les actions de désinstallation ou d'importation sont bloqués pendant un téléchargement ou une vérification compatible, afin qu'un transfert ne soit jamais interrompu.",
+  "changelog.release112.fixed1": "Les téléchargements GOG affichent désormais une vitesse et un temps restant réguliers, fidèles à la progression écrite sur le disque, au lieu de sauter d'une mesure à l'autre.",
+  "changelog.release112.fixed2": "Actualiser la bibliothèque fait maintenant apparaître immédiatement les nouveaux achats Steam au lieu d'attendre l'expiration du cache quotidien.",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

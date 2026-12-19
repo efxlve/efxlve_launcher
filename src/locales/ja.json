@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "ダウンロードの帯域制限が Steam Direct、itch.io、Xbox、Battle.net、Rockstar の転送にも適用され、ダウンロードバッジがすべてのストア、キュー、ランチャー管理のインストールを数えるようになりました。",
   "changelog.release111.fixed3": "Steam Direct、Epic、GOG、Amazon および関連ストアでのダウンロードの一時停止・キャンセル・再開がより確実になりました。待機中のゲームは順番を維持し、失敗またはキャンセルされたジョブが完了アクションを起動しなくなり、Amazon は完了までダウンロード中状態を保ちます。",
   "changelog.release111.fixed4": "対応するダウンロードやファイル確認の実行中は、アカウント変更、サインアウト、アンインストールやインポートの操作がブロックされ、転送が途中で中断されなくなりました。",
+  "changelog.release112.fixed1": "GOG のダウンロードで、表示される速度と残り時間がディスクに書き込まれた進捗に基づく安定した値になり、別々の計測値の間で上下しなくなりました。",
+  "changelog.release112.fixed2": "ライブラリを更新すると、1 日キャッシュの期限切れを待たずに新しい Steam の購入がすぐ反映されるようになりました。",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

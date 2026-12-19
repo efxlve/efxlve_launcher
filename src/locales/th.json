@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "ขีดจำกัดแบนด์วิดท์การดาวน์โหลดมีผลกับการถ่ายโอนของ Steam Direct, itch.io, Xbox, Battle.net และ Rockstar ด้วยแล้ว และป้ายการดาวน์โหลดนับทุกสโตร์ คิว และการติดตั้งที่ตัวเรียกใช้จัดการ",
   "changelog.release111.fixed3": "การหยุดชั่วคราว ยกเลิก และทำต่อการดาวน์โหลดเชื่อถือได้มากขึ้นใน Steam Direct, Epic, GOG, Amazon และสโตร์ที่เกี่ยวข้อง เกมในคิวคงลำดับไว้ งานที่ล้มเหลวหรือถูกยกเลิกไม่เรียกใช้การทำงานเมื่อเสร็จสิ้นอีกต่อไป และ Amazon ยังคงอยู่ในสถานะกำลังดาวน์โหลดจนเสร็จสมบูรณ์",
   "changelog.release111.fixed4": "การเปลี่ยนบัญชี ออกจากระบบ และการถอนการติดตั้งหรือนำเข้าจะถูกบล็อกระหว่างการดาวน์โหลดหรือตรวจไฟล์ที่เข้ากันได้ เพื่อไม่ให้การถ่ายโอนถูกขัดจังหวะ",
+  "changelog.release112.fixed1": "การดาวน์โหลด GOG แสดงความเร็วและเวลาที่เหลือคงที่สอดคล้องกับความคืบหน้าที่เขียนลงดิสก์ แทนที่จะกระโดดไปมาระหว่างค่าที่อ่านได้ต่างๆ",
+  "changelog.release112.fixed2": "การรีเฟรชคลังเกมตอนนี้แสดงเกม Steam ที่ซื้อใหม่ทันที แทนที่จะรอให้แคชรายวันหมดอายุ",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

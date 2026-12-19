@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "تنطبق حدود سرعة التنزيل الآن على Steam Direct وitch.io وXbox وBattle.net وRockstar أيضاً، وتحصي شارة التنزيلات كل متجر وقائمة انتظار وتثبيت يديره المشغّل.",
   "changelog.release111.fixed3": "أصبح إيقاف التنزيلات مؤقتاً وإلغاؤها واستئنافها أكثر موثوقية في Steam Direct وEpic وGOG وAmazon والمتاجر المرتبطة؛ تحتفظ الألعاب المنتظرة بترتيبها، ولم تعد المهام الفاشلة أو الملغاة تشغّل إجراء الإنهاء، وتبقى Amazon في حالة التنزيل حتى الاكتمال.",
   "changelog.release111.fixed4": "تُحظر تغييرات الحساب وتسجيل الخروج وإجراءات الإزالة أو الاستيراد أثناء تشغيل تنزيل أو فحص ملفات متوافق حتى لا تنقطع عملية النقل.",
+  "changelog.release112.fixed1": "تعرض تنزيلات GOG الآن سرعة ووقتاً متبقيين ثابتين يتوافقان مع التقدم المكتوب على القرص بدلاً من التقلب بين قراءات مختلفة.",
+  "changelog.release112.fixed2": "يُظهر تحديث المكتبة الآن مشتريات Steam الجديدة فوراً بدلاً من انتظار انتهاء صلاحية الذاكرة المؤقتة اليومية.",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "Limity przepustowości pobierania obejmują teraz także Steam Direct, itch.io, Xbox, Battle.net i Rockstar, a plakietka Pobieranie liczy każdy sklep, kolejkę i instalację zarządzaną przez launcher.",
   "changelog.release111.fixed3": "Wstrzymywanie, anulowanie i wznawianie pobierania jest teraz niezawodniejsze w Steam Direct, Epic, GOG, Amazon i sklepach powiązanych; gry w kolejce zachowują miejsce, nieudane lub anulowane zadania nie wyzwalają już akcji zakończenia, a Amazon pozostaje w stanie pobierania aż do ukończenia.",
   "changelog.release111.fixed4": "Zmiany konta, wylogowanie oraz akcje odinstalowania lub importu są blokowane podczas zgodnego pobierania lub sprawdzania plików, aby transfer nigdy nie został przerwany.",
+  "changelog.release112.fixed1": "Pobieranie z GOG pokazuje teraz stabilną prędkość i pozostały czas zgodne z postępem zapisanym na dysku, zamiast skakać między różnymi odczytami.",
+  "changelog.release112.fixed2": "Odświeżenie biblioteki od razu pokazuje nowe zakupy w Steam, bez czekania na wygaśnięcie dziennego cache'u.",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",

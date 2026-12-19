@@ -5177,6 +5177,8 @@
   "changelog.release111.fixed2": "Ограничения скорости загрузки теперь действуют также для Steam Direct, itch.io, Xbox, Battle.net и Rockstar, а значок «Загрузки» учитывает каждый магазин, очередь и установку, управляемую лаунчером.",
   "changelog.release111.fixed3": "Приостановка, отмена и возобновление загрузок стали надёжнее в Steam Direct, Epic, GOG, Amazon и связанных магазинах; игры в очереди сохраняют своё место, завершившиеся ошибкой или отменённые задачи больше не запускают действие завершения, а Amazon остаётся в состоянии загрузки до полного окончания.",
   "changelog.release111.fixed4": "Смена аккаунта, выход из системы, а также удаление и импорт блокируются, пока выполняется совместимая загрузка или проверка файлов, чтобы передача никогда не прерывалась.",
+  "changelog.release112.fixed1": "Загрузки GOG теперь показывают стабильные скорость и оставшееся время, соответствующие записанному на диск прогрессу, а не скачут между разными показателями.",
+  "changelog.release112.fixed2": "Обновление библиотеки теперь сразу показывает новые покупки в Steam, не дожидаясь истечения суточного кэша.",
   "accounts.rockstarLogin": "Opens the Rockstar Games sign-in page. After you sign in, owned Rockstar Games Launcher titles are imported.",
   "accounts.rockstarSessionExpired": "Rockstar session expired. Sign in again to refresh the library.",
   "accounts.rockstarLoginFailed": "Rockstar sign-in could not be completed. Try again.",
