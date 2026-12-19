@@ -412,6 +412,7 @@ async function loadCompanionLibraryOnce(): Promise<void> {
   }
   rebuildAllGamesMap();
   S.libraryDataRev++;
+  updateBadge();
   scheduleRender();
   scheduleCompanionFills();
 }
@@ -448,6 +449,7 @@ export function clearUbiDirectUpdate(productId: number): void {
   }
   if (changed) {
     S.libraryDataRev++;
+    updateBadge();
     scheduleRender();
   }
 }
@@ -479,6 +481,7 @@ async function fillEaUpdates(): Promise<void> {
     if (changed) {
       rebuildAllGamesMap();
       S.libraryDataRev++;
+      updateBadge();
       scheduleRender();
     }
   } catch {
@@ -526,6 +529,7 @@ async function fillUbiUpdates(): Promise<void> {
     if (changed) {
       rebuildAllGamesMap();
       S.libraryDataRev++;
+      updateBadge();
       scheduleRender();
     }
   } catch {

@@ -40,7 +40,7 @@ export async function switchGogAccount(userId: string): Promise<void> {
     setGogSummaries([]);
     // Waiting installs belonged to the account that just left.
     clearGogQueue();
-    updateBadge("progress");
+    updateBadge("full");
     await resetGogAccountCaches();
 
     await loadSavedGogAccounts();
@@ -66,7 +66,7 @@ export async function removeSavedGogAccount(userId: string): Promise<void> {
       S.gogPhase = "login";
       setGogSummaries([]);
       clearGogQueue();
-      updateBadge("progress");
+      updateBadge("full");
       await resetGogAccountCaches();
       void loadSharedLibrary();
     }

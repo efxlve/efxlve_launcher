@@ -165,7 +165,7 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
           void (async () => {
             try {
               await gogInstallOrQueue(id, undefined, undefined, { dlcIds: [dlcId] });
-              updateBadge("progress");
+              updateBadge("full");
               toast(i18n("dl.dlcQueued"), "ok");
             } catch (err) {
               toast(i18n("dl.dlcInstallFailed", { msg: String(err) }), "err");

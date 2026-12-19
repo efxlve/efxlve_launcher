@@ -297,7 +297,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         totalFiles: 0,
         file: "",
       };
-      updateBadge("progress");
+      updateBadge("full");
       setView("downloads");
       scheduleRender();
       // Keep the paused entry while the job runs; the Downloads view hides it
@@ -583,7 +583,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         totalFiles: 0,
         file: "",
       };
-      updateBadge("progress");
+      updateBadge("full");
       if (S.view !== "downloads") scheduleRender();
       void steamDirectVerify(id, true)
         .then((report) => {

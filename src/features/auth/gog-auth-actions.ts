@@ -258,7 +258,7 @@ export async function gogLogoutAction(): Promise<void> {
   S.gogPhase = "login";
   setGogSummaries([]);
   clearGogQueue();
-  updateBadge("progress");
+  updateBadge("full");
   await resetGogAccountCaches();
   void loadSharedLibrary();
   scheduleRender();

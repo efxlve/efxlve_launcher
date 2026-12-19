@@ -93,7 +93,7 @@ async function runAutoUpdate(): Promise<void> {
       // Reuse the recorded folder: without it gogdl falls back to the default
       // root and overwrites the install record with a second copy.
       await gogInstallOrQueue(`gog::${g.id}`, g.installPath ?? undefined);
-      updateBadge("progress");
+      updateBadge("full");
     } catch {
       /* same: another active download is expected */
     }

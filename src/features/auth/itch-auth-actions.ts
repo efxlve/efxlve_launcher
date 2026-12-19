@@ -80,6 +80,7 @@ function itchToLibraryItem(game: ItchGame): LibraryItem {
 function applyItchGames(games: ItchGame[]): void {
   S.itchGames = games;
   setItchSummaries(games.map(itchToLibraryItem));
+  updateBadge();
 }
 
 /** True while an itch.io install or update is still streaming progress. */
@@ -281,7 +282,7 @@ export async function switchItchAccount(profileId: number): Promise<void> {
     await itchSwitchAccount(profileId);
     S.itchProgress.clear();
     clearItchQueue();
-    updateBadge("progress");
+    updateBadge("full");
     S.itchAccountsAddMode = false;
     S.itchGames = [];
     setItchSummaries([]);
@@ -314,7 +315,7 @@ export async function removeSavedItchAccount(profileId: number): Promise<void> {
     await itchRemoveAccount(profileId);
     S.itchProgress.clear();
     clearItchQueue();
-    updateBadge("progress");
+    updateBadge("full");
     S.itchAccountsAddMode = false;
     await loadItchSession(false);
     toast(t("settings.accountRemoved"), "ok");
@@ -335,7 +336,7 @@ export async function logoutItch(): Promise<void> {
     S.itchAccountsAddMode = false;
     S.itchProgress.clear();
     clearItchQueue();
-    updateBadge("progress");
+    updateBadge("full");
     // Logging out one account can activate another saved profile.
     await loadItchSession(false);
     toast(t("itch.loggedOut"), "ok");
@@ -366,7 +367,7 @@ async function runInstall(entry: { id: number; update: boolean; repair?: boolean
     eta: null,
     done: false,
   });
-  updateBadge("progress");
+  updateBadge("full");
   scheduleRender();
   if (S.currentModalAppName === key) refreshGameActionUi(key);
   try {
@@ -390,7 +391,7 @@ async function runInstall(entry: { id: number; update: boolean; repair?: boolean
   } finally {
     const progress = S.itchProgress.get(key);
     if (progress) S.itchProgress.set(key, { ...progress, done: true });
-    updateBadge("progress");
+    updateBadge("full");
     await reloadItchLibrary();
     if (S.currentModalAppName === key) refreshGameActionUi(key);
     window.setTimeout(() => {
@@ -441,7 +442,7 @@ export async function installItchGame(id: number, update = false): Promise<void>
   }
   if (activeInstall !== null) {
     queueItchInstall(id, update);
-    updateBadge("progress");
+    updateBadge("full");
     toast(t("itch.queued"), "");
     renderQueue();
     return;
@@ -493,7 +494,7 @@ export async function repairItchGame(id: number): Promise<void> {
   // starting a second butlerd job the progress rows cannot tell apart.
   if (activeInstall !== null) {
     queueItchInstall(id, false, true);
-    updateBadge("progress");
+    updateBadge("full");
     toast(t("itch.queued"), "");
     renderQueue();
     return;
@@ -579,7 +580,8 @@ export function applyItchProgress(event: ItchProgressEvent): void {
       if (event.done) refreshGameActionUi(event.id);
     }
   }
-  updateBadge("progress");
+  if (!wasActive || event.done) updateBadge("full");
+  else updateBadge("progress");
   if (event.done) {
     const key = event.id;
     window.setTimeout(() => {

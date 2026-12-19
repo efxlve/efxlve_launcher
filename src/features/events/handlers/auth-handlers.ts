@@ -317,7 +317,7 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
     case "itch-queue-remove":
       if (id) {
         removeItchQueuedId(Number(id));
-        updateBadge("progress");
+        updateBadge("full");
         render();
       }
       return true;

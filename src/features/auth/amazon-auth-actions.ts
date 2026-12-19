@@ -220,6 +220,7 @@ export async function loadAmazonSession(sync = false): Promise<void> {
       S.amazonAccountId = null;
     }
     setAmazonSummaries(S.amazonGames.map(amazonToLibraryItem));
+    updateBadge();
     // A queue persisted across a restart belongs to this signed-in account;
     // start it once the session is known only when no resumable transfer is
     // waiting, so the next game cannot overwrite its saved resume record.
@@ -290,7 +291,7 @@ export async function switchAmazonAccount(userId: string): Promise<void> {
     S.amazonProgress.clear();
     // Queued installs belong to the account that queued them.
     clearAmazonQueue();
-    updateBadge("progress");
+    updateBadge("full");
     // The shared achievement answer may belong to the previous account.
     clearAchievementAnswer();
     clearStoreAchievementMemory("amazon::");
@@ -324,7 +325,7 @@ export async function removeSavedAmazonAccount(userId: string): Promise<void> {
     if (userId === activeId) {
       // The queue belonged to the account that just left.
       clearAmazonQueue();
-      updateBadge("progress");
+      updateBadge("full");
       lastAmazonLibrarySync = 0;
     }
     await loadAmazonSession(false);
@@ -385,6 +386,7 @@ function syncAmazonLibraryInBackground(): Promise<void> {
       if (!games) return;
       S.amazonGames = games;
       setAmazonSummaries(games.map(amazonToLibraryItem));
+      updateBadge();
       scheduleRender();
       void refreshAmazonUpdates();
     } catch {
@@ -416,6 +418,7 @@ async function refreshAmazonUpdates(): Promise<void> {
       }
       if (changed) {
         S.libraryDataRev++;
+        updateBadge();
         scheduleRender();
       }
     } catch {
@@ -450,7 +453,7 @@ export async function amazonLogoutAction(): Promise<void> {
   S.amazonAccountsAddMode = false;
   S.amazonProgress.clear();
   clearAmazonQueue();
-  updateBadge("progress");
+  updateBadge("full");
   clearAchievementAnswer();
   clearStoreAchievementMemory("amazon::");
   clearAchievementSummaryCacheFor("amazon::");
@@ -600,7 +603,7 @@ export async function drainAmazonQueue(): Promise<void> {
       const next = shiftAmazonQueued();
       if (!next) return;
       // The queue count just dropped before the next install claims the row.
-      updateBadge("progress");
+      updateBadge("full");
       // installAmazonGame owns the UI and the completion refs. If the slot is
       // still busy, it parks the row again and the next finish event retries.
       await installAmazonGame(next.id, next.basePath ?? undefined);
@@ -626,7 +629,7 @@ export async function importAmazonGame(id: string, installPath: string): Promise
     await nileImport(id, installPath);
     // The folder is already there; a waiting install would download it again.
     removeAmazonQueuedId(id);
-    updateBadge("progress");
+    updateBadge("full");
     toast(t("amazon.imported"), "ok");
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);
@@ -675,7 +678,7 @@ export async function uninstallAmazonGame(id: string): Promise<void> {
     await nileUninstall(id);
     // A waiting install for the game the user just removed must not resurrect it.
     removeAmazonQueuedId(id);
-    updateBadge("progress");
+    updateBadge("full");
     toast(t("amazon.uninstalled"), "ok");
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);

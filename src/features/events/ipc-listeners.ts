@@ -629,7 +629,7 @@ export async function initApp(hooks: {
         metaEl.textContent = ubiDirectRowMeta(progress);
       }
       if (!wasActive) {
-        updateBadge("progress");
+        updateBadge("full");
         if (row && S.currentModalAppName === row.key) repaintGameActions(row.key);
       }
       if (!wasActive || (S.view === "downloads" && !bar)) {
@@ -702,7 +702,7 @@ export async function initApp(hooks: {
       S.eaContentProgress[progress.id] = progress;
       // The first event of a job started outside the install dialog still has
       // to put the EA install on the sidebar badge.
-      if (!wasTracked) updateBadge("progress");
+      if (!wasTracked) updateBadge("full");
       const gameKey = `ea::${progress.id}`;
       const row = S.companionSummaries.find((game) => game.key === gameKey);
       const wasDownloading = Boolean(row?.downloading);
@@ -864,7 +864,7 @@ export async function initApp(hooks: {
         // row once so Install becomes Downloading, then patch the label.
         repaintGameActions(directKey);
       }
-      if (!wasActive) updateBadge("progress");
+      if (!wasActive) updateBadge("full");
       for (const selector of [
         `[data-steam-direct-bar="${progress.appId}"]`,
         `[data-steam-direct-page-bar="${progress.appId}"]`,
@@ -1135,6 +1135,9 @@ export async function initApp(hooks: {
         // store that relies on this event alone) never pre-sets S.downloads
         // before the backend answers.
         if (!wasDownloading) {
+          // Starting excludes a pending update from the badge's update count;
+          // refresh the full badge once at the transition, not per tick.
+          updateBadge("full");
           if (S.view === "library") patchLibraryCardDom(id);
           if (S.currentModalAppName === id) repaintGameActions(id);
         }
@@ -1394,7 +1397,7 @@ export async function initApp(hooks: {
       // A verify owns the store's slot until it ends; wake anything queued
       // behind it now that the store can start its next install.
       if (id.startsWith("gog::")) {
-        void advanceGogQueue().finally(() => updateBadge("progress"));
+        void advanceGogQueue().finally(() => updateBadge("full"));
       } else if (id.startsWith("amazon::")) {
         void drainAmazonQueue();
       }

@@ -331,7 +331,7 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
       // before the download starts; the progress events carry the add-on id.
       if (S.eaContentInstalling.has(dlc)) return true;
       S.eaContentInstalling.add(dlc);
-      updateBadge("progress");
+      updateBadge("full");
       updateEaDlcBoxInPlace(id);
       void eaContentInstall(dlc, null, eaLocale(currentLanguage()))
         .catch((error: unknown) => {

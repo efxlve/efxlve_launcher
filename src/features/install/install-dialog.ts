@@ -166,7 +166,7 @@ export async function openInstallDialog(appName: string): Promise<void> {
       }
       // A request parked behind the active GOG transfer changes the badge's
       // queued count even before its first progress line arrives.
-      updateBadge("progress");
+      updateBadge("full");
       return;
     }
     S.installDialogAppName = appName;
@@ -611,7 +611,7 @@ async function openUbiInstallDialog(appName: string): Promise<void> {
       totalFiles: 0,
       file: "",
     };
-    updateBadge("progress");
+    updateBadge("full");
     setView("downloads");
     void ubiDirectInstall(productId, s.installPath).catch((e: unknown) => {
       S.ubiDirectInstalling.delete(productId);
@@ -990,7 +990,7 @@ export async function confirmInstall(): Promise<void> {
       totalFiles: 0,
       file: "",
     };
-    updateBadge("progress");
+    updateBadge("full");
     setView("downloads");
     try {
       // Keep any paused entry until the job actually succeeds: a failed run
@@ -1036,7 +1036,7 @@ export async function confirmInstall(): Promise<void> {
       totalFiles: 0,
       file: "",
     };
-    updateBadge("progress");
+    updateBadge("full");
     setView("downloads");
     try {
       await ubiDirectInstall(productId, finalDir || undefined);
@@ -1074,7 +1074,7 @@ export async function confirmInstall(): Promise<void> {
       totalFiles: 0,
       totalBytes: 0,
     };
-    updateBadge("progress");
+    updateBadge("full");
     setView("downloads");
     try {
       await eaContentInstall(gameId, finalDir, eaLocale(currentLanguage()));
@@ -1099,7 +1099,7 @@ export async function confirmInstall(): Promise<void> {
     } catch (e) {
       toast(localizeMessage(String(e)), "err");
     }
-    updateBadge("progress");
+    updateBadge("full");
     return;
   }
 
