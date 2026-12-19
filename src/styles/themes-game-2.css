@@ -227,7 +227,7 @@
 /* Synthetic Soul: Inputs, Search & Fields */
 :root[data-surface="sentience"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .page-search,
+  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -242,6 +242,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="sentience"] .search:focus-within,
+:root[data-surface="sentience"] .col-search-wrap:focus-within,
 :root[data-surface="sentience"] .install-path-input-wrap:focus-within {
   border-color: #38bdf8;
   box-shadow: 0 0 0 2px rgba(0, 162, 255, 0.35);
@@ -533,7 +534,7 @@
 /* Ashen Sanctum: Inputs, Search & Fields */
 :root[data-surface="sanctum"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .page-search,
+  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -548,6 +549,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="sanctum"] .search:focus-within,
+:root[data-surface="sanctum"] .col-search-wrap:focus-within,
 :root[data-surface="sanctum"] .install-path-input-wrap:focus-within {
   border-color: #f5be57;
   box-shadow: 0 0 0 2px rgba(229, 169, 60, 0.35);
@@ -839,7 +841,7 @@
 /* Resonance Core: Inputs, Search & Fields */
 :root[data-surface="resonance"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .page-search,
+  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -854,6 +856,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="resonance"] .search:focus-within,
+:root[data-surface="resonance"] .col-search-wrap:focus-within,
 :root[data-surface="resonance"] .install-path-input-wrap:focus-within {
   border-color: #fb923c;
   box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35);

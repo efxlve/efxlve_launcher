@@ -1118,12 +1118,13 @@
 :root[data-surface="oled-hyperglass"] :is(.btn.primary, .btn.play, .btn.install):hover {
   background: linear-gradient(180deg, #ffffff 0%, #f6f6f8 55%, #e6e6ea 100%);
 }
-:root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, select) {
+:root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, .col-search-wrap, select) {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
-:root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, select):focus {
+:root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, select):focus,
+:root[data-surface="oled-hyperglass"] .col-search-wrap:focus-within {
   border-color: rgba(255, 255, 255, 0.5);
 }
 :root[data-surface="oled-hyperglass"] .switch .track {

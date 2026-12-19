@@ -142,7 +142,7 @@
 }
 
 /* Inputs and focus rings */
-:root[data-surface="blades"] :is(input:not([type="range"], [type="checkbox"], [type="radio"]), select, textarea, .input, .text-input, .search, .page-search, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input) {
+:root[data-surface="blades"] :is(input:not([type="range"], [type="checkbox"], [type="radio"]), select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input) {
   background: rgba(8, 24, 12, 0.85);
   border-color: var(--line);
   color: var(--text);
@@ -150,6 +150,7 @@
 }
 :root[data-surface="blades"] :is(input, select, textarea, .input, .text-input, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input):focus,
 :root[data-surface="blades"] .search:focus-within,
+:root[data-surface="blades"] .col-search-wrap:focus-within,
 :root[data-surface="blades"] .install-path-input-wrap:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(155, 212, 74, 0.3), inset 0 1px 2px rgba(0, 12, 4, 0.5);

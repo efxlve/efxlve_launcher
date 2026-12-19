@@ -285,7 +285,7 @@
 }
 
 /* White Mode: Inputs & focus rings */
-:root[data-scheme="light"] :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"], [type="file"]), select, textarea, .input, .text-input, .search, .page-search, .theme-search-box, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input) {
+:root[data-scheme="light"] :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"], [type="file"]), select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search, .theme-search-box, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input) {
   background: #ffffff;
   border-color: var(--line-strong);
 }
@@ -294,6 +294,7 @@
 }
 :root[data-scheme="light"] :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"], [type="file"]), select, textarea, .input, .text-input, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input):focus,
 :root[data-scheme="light"] .search:focus-within,
+:root[data-scheme="light"] .col-search-wrap:focus-within,
 :root[data-scheme="light"] .theme-search-box:focus-within,
 :root[data-scheme="light"] .calendar-search:focus-within,
 :root[data-scheme="light"] .install-path-input-wrap:focus-within {

@@ -1344,8 +1344,14 @@
   display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; color: var(--text);
   background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 10px;
 }
-.ced .col-search-wrap:focus-within { border-color: var(--accent); background: var(--surface-3); }
-.ced .col-search-wrap .text-input { flex: 1; height: 100%; padding: 0; border: none; background: none; font-size: 14px; color: var(--text); }
+.ced.col-modal-card .col-search-wrap:focus-within { border-color: var(--accent); background: var(--surface-3); }
+.ced .col-search-wrap .text-input,
+.ced .col-search-wrap .text-input:focus {
+  flex: 1; min-width: 0; height: 100%; padding: 0 !important;
+  border: none !important; background: transparent !important;
+  box-shadow: none !important; outline: none !important;
+  font-size: 14px; color: var(--text);
+}
 .ced .col-search-wrap .text-input::placeholder,
 .ced .col-name-input::placeholder { color: var(--text-3); }
 .ced .col-search-clear { border: none; background: none; color: var(--text-2); cursor: pointer; display: grid; place-items: center; }

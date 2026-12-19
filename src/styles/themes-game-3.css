@@ -228,7 +228,7 @@
 /* Autumn Homestead: Inputs, Search & Fields */
 :root[data-surface="homestead"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .page-search,
+  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -243,6 +243,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="homestead"] .search:focus-within,
+:root[data-surface="homestead"] .col-search-wrap:focus-within,
 :root[data-surface="homestead"] .install-path-input-wrap:focus-within {
   border-color: #facc15;
   box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.35);

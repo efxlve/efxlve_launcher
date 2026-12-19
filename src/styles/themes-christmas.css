@@ -471,7 +471,7 @@
 /* ---------- Inputs, Segmented Controls, Switches & Tabs ---------- */
 :root[data-surface="christmas"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"], .install-path-input, .theme-search-input),
-  select, textarea, .input, .text-input, .search, .settings-search, .music-input, .music-select,
+  select, textarea, .input, .text-input, .search, .col-search-wrap, .settings-search, .music-input, .music-select,
   .storage-search-input, .move-path-input, .install-path-input-wrap
 ) {
   background: rgba(5, 16, 11, 0.9);
@@ -483,6 +483,7 @@
   .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input
 ):focus,
 :root[data-surface="christmas"] .search:focus-within,
+:root[data-surface="christmas"] .col-search-wrap:focus-within,
 :root[data-surface="christmas"] .install-path-input-wrap:focus-within {
   border-color: #f5be49;
   box-shadow: 0 0 0 2px rgba(245, 190, 73, 0.26);

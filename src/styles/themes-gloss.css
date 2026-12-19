@@ -303,7 +303,7 @@
 /* Fields: sunken white with the Windows 7 blue focus glow. */
 :root[data-surface="gloss"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"], [type="file"]),
-  select, textarea, .input, .text-input, .search, .page-search, .theme-search-box,
+  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search, .theme-search-box,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -321,6 +321,7 @@
   .move-path-input, .install-path-input
 ):focus,
 :root[data-surface="gloss"] .search:focus-within,
+:root[data-surface="gloss"] .col-search-wrap:focus-within,
 :root[data-surface="gloss"] .theme-search-box:focus-within,
 :root[data-surface="gloss"] .calendar-search:focus-within,
 :root[data-surface="gloss"] .install-path-input-wrap:focus-within {
