@@ -13,6 +13,7 @@ import { askChoice, askConfirm } from "../../../core/confirm-dialog";
 import { summaryOf } from "../../../core/selectors";
 import { patchLibraryCardDom, refreshGameActionUi } from "../../../core/game-view";
 import { localizeMessage, t as i18nT } from "../../../i18n";
+import { noteDownloadInterrupted } from "../../downloads/finish-action";
 import { esc } from "../../../core/utils";
 import { icon } from "../../../core/icons";
 import { IS_MACOS, IS_WINDOWS } from "../../../core/platform";
@@ -302,6 +303,7 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       // Keep the paused entry while the job runs; the Downloads view hides it
       // until the job succeeds or fails. A failure can then offer Resume again.
       void steamDirectInstall(id, paused.library, paused.language).catch((e: unknown) => {
+        noteDownloadInterrupted();
         S.steamDirectInstalling.delete(id);
         delete S.steamDirectProgress[id];
         delete S.steamDirectApps[id];
@@ -599,7 +601,10 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
           }
           void refreshSteamInstalled().then(() => loadSteamLibrary(false));
         })
-        .catch((e: unknown) => toast(localizeMessage(String(e)), "err"))
+        .catch((e: unknown) => {
+          noteDownloadInterrupted();
+          toast(localizeMessage(String(e)), "err");
+        })
         .finally(() => {
           S.steamDirectVerifying.delete(id);
           S.steamDirectInstalling.delete(id);
