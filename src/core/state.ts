@@ -929,6 +929,11 @@ export const S = {
    * The Store runs the deploy; the launcher only reports when it lands.
    */
   xboxWaiting: (new Set()) as Set<string>,
+  /**
+   * Library keys of direct companion CDN jobs (Rockstar, Battle.net, Xbox)
+   * that are currently downloading or extracting in the launcher.
+   */
+  companionDirectActive: (new Set()) as Set<string>,
   preferredCdn: "",
   eosOverlay: (null) as EosOverlayStatus | null,
   eosSupportMap: new Map<string, boolean>(),

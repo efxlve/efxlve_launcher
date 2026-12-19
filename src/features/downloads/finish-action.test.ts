@@ -35,6 +35,7 @@ beforeEach(() => {
   S.steamDirectVerifying = new Set();
   S.steamDirectMoving = new Set();
   S.xboxWaiting = new Set();
+  S.companionDirectActive = new Set();
   clearGogQueue();
   clearAmazonQueue();
   clearItchQueue();
@@ -94,6 +95,11 @@ describe("launcherTransfersBusy", () => {
 
     S.xboxWaiting.add("Halo");
     expect(launcherTransfersBusy()).toBe(true);
+    S.xboxWaiting.clear();
+
+    S.companionDirectActive.add("rockstar::gta5");
+    expect(launcherTransfersBusy()).toBe(true);
+    S.companionDirectActive.clear();
   });
 
   it("counts GOG, Amazon and itch.io queue entries waiting for their slot", async () => {

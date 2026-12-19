@@ -29,6 +29,7 @@ beforeEach(() => {
   S.ubiDirectInstalling = new Set();
   S.steamDirectInstalling = new Set();
   S.eaContentInstalling = new Set();
+  S.companionDirectActive = new Set();
   S.epicSummaries = [];
   S.gogSummaries = [];
   S.amazonSummaries = [];
@@ -83,6 +84,13 @@ describe("downloadBadgeCounts", () => {
     removeAmazonQueuedInstall(0);
     expect(downloadBadgeCounts("full").queued).toBe(0);
     expect(downloadBadgeCounts("full").downloads).toBe(2);
+  });
+
+  it("counts companion direct CDN jobs in the badge", () => {
+    S.companionDirectActive.add("rockstar::gta5");
+    const counts = downloadBadgeCounts("full");
+    expect(counts.downloads).toBe(1);
+    expect(counts.total).toBe(1);
   });
 
   it("counts EA content installs and direct store jobs in the badge", () => {

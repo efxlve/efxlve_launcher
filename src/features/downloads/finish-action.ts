@@ -58,6 +58,7 @@ export function launcherTransfersBusy(): boolean {
   if (S.isMovingGame) return true;
   if (S.ubiDirectInstalling.size > 0) return true;
   if (S.eaContentInstalling.size > 0) return true;
+  if (S.companionDirectActive.size > 0) return true;
   if (S.steamDirectInstalling.size > 0) return true;
   if (S.steamDirectVerifying.size > 0) return true;
   if (S.steamDirectMoving.size > 0) return true;

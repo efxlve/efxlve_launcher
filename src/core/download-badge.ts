@@ -45,10 +45,12 @@ export function downloadBadgeCounts(scope: "full" | "progress" = "full"): Downlo
   const steamDirect = S.steamDirectInstalling.size;
   // EA content installs run in the launcher but never enter `S.downloads`.
   const eaContent = S.eaContentInstalling.size;
+  // Rockstar, Battle.net and Xbox direct CDN jobs also stream in the launcher.
+  const companionDirect = S.companionDirectActive.size;
   if (scope === "full" || lastPendingUpdates < 0) lastPendingUpdates = pendingGameUpdates().length;
   // Every store's waiting queue counts beside the active transfers.
   const queued = S.dlQueueStatus.queue.length + gogQueuedInstalls().length + amazonQueuedInstalls().length;
-  const downloads = active + queued + steam + itch + itchQueuedCount() + ubisoft + steamDirect + eaContent;
+  const downloads = active + queued + steam + itch + itchQueuedCount() + ubisoft + steamDirect + eaContent + companionDirect;
   return {
     active,
     queued,
