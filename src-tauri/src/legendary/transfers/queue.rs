@@ -2026,6 +2026,15 @@ pub async fn epic_cancel_download(app: AppHandle, app_name: String) -> Result<St
             s.queue.retain(|q| q.app_name != app_name);
             write_queue_snapshot(&s.queue);
             drop(s);
+            // Cancelling a queued partial install is a real cancel, not just a
+            // queue removal: drop its resume record and never-installed files.
+            finish_stop(
+                &app,
+                &app_name,
+                crate::legendary::download_resume::DownloadStop::UserCancel {
+                    was_installed: game_was_installed(&app_name),
+                },
+            );
             emit_cancelled(&app, &app_name);
             // With no active transfer the next waiting game can start now.
             pump_queue(&app);
