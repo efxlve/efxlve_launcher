@@ -11,7 +11,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { clientName, delegateClientAction, delegateEnabled, installHandoffAction } from "../../core/client-delegation";
 import { isTauri } from "../../core/constants";
 import { updateBadge } from "../../core/nav";
-import { blockedOffline, hasConnection } from "../../core/offline";
+import { blockedOffline, hasConnection, offlineReady } from "../../core/offline";
 import { pushRecentInstall } from "../../core/recent";
 import { refreshGameActionUi } from "../../core/game-view";
 import { scheduleRender } from "../../core/render";
@@ -24,7 +24,7 @@ import { noteDownloadFinished, noteDownloadInterrupted } from "../downloads/fini
 import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
-import { clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../../core/amazon-queue";
+import { amazonQueuedInstalls, clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../../core/amazon-queue";
 import { beginDlTransfer, dlMetricsOf, endDlTransfer } from "../../core/download-metrics";
 import { pushNotification } from "../notifications/notifications";
 import {
@@ -218,6 +218,13 @@ export async function loadAmazonSession(sync = false): Promise<void> {
       S.amazonAccountId = null;
     }
     setAmazonSummaries(S.amazonGames.map(amazonToLibraryItem));
+    // A queue persisted across a restart belongs to this signed-in account;
+    // start it once the session is known (offline mode keeps it parked).
+    if (status.logged_in && amazonQueuedInstalls().length > 0) {
+      void offlineReady().then(() => {
+        if (!S.offlineMode) void drainAmazonQueue();
+      });
+    }
     if (status.logged_in) {
       if (sync) {
         lastAmazonLibrarySync = Date.now();
@@ -576,7 +583,7 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
 let amazonQueueDraining = false;
 
 /** Starts the next waiting install once Nile's slot is free. */
-async function drainAmazonQueue(): Promise<void> {
+export async function drainAmazonQueue(): Promise<void> {
   if (amazonQueueDraining || S.offlineMode) return;
   amazonQueueDraining = true;
   try {

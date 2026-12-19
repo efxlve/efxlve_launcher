@@ -37,6 +37,9 @@ pub struct GogDlState {
     /// Set by the cancel command so the monitor does not also report the
     /// process exit as a failure.
     pub cancelled: bool,
+    /// A verify, import, move or uninstall owns the slot without being a
+    /// resumable download; pause/cancel must not target it.
+    pub maintenance: bool,
 }
 
 pub static GOG_DL_STATE: Mutex<Option<GogDlState>> = Mutex::new(None);
@@ -72,6 +75,68 @@ fn clear_resumable(app: &AppHandle) {
 fn load_resumable(app: &AppHandle) -> Option<GogResumableTransfer> {
     let text = std::fs::read_to_string(resumable_path(app)).ok()?;
     serde_json::from_str(&text).ok()
+}
+
+/// Releases a maintenance slot when its operation returns or its task ends.
+#[derive(Debug)]
+struct GogMaintenance {
+    id: String,
+}
+
+impl Drop for GogMaintenance {
+    fn drop(&mut self) {
+        let mut guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        if guard
+            .as_ref()
+            .is_some_and(|st| st.maintenance && st.active_game_id.as_deref() == Some(self.id.as_str()))
+        {
+            *guard = None;
+        }
+    }
+}
+
+/// Releases a claimed download slot if the command fails before the monitor
+/// task takes ownership of it.
+struct GogInstallClaim {
+    id: String,
+    armed: bool,
+}
+
+impl Drop for GogInstallClaim {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        let mut guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        if guard
+            .as_ref()
+            .is_some_and(|st| !st.maintenance && st.active_game_id.as_deref() == Some(self.id.as_str()))
+        {
+            *guard = None;
+        }
+    }
+}
+
+/// Claims the single GOG slot for a non-download operation so a verify, move,
+/// import or uninstall cannot race a download or another maintenance job.
+fn claim_gog_maintenance(composite_id: &str, busy_error: &str) -> Result<GogMaintenance, String> {
+    let mut guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+    if guard
+        .as_ref()
+        .is_some_and(|st| st.active_game_id.is_some())
+    {
+        return Err(busy_error.to_string());
+    }
+    *guard = Some(GogDlState {
+        active_game_id: Some(composite_id.to_string()),
+        child_pid: None,
+        paused: false,
+        cancelled: false,
+        maintenance: true,
+    });
+    Ok(GogMaintenance {
+        id: composite_id.to_string(),
+    })
 }
 
 /// True while the user has this transfer paused; a suspended process emits no
@@ -389,8 +454,13 @@ pub async fn gog_install_game(
             child_pid: None,
             paused: false,
             cancelled: false,
+            maintenance: false,
         });
     }
+    let mut claim = GogInstallClaim {
+        id: composite_id.clone(),
+        armed: true,
+    };
     let bin_path = match ensure_binary(&app).await {
         Ok(path) => path,
         Err(e) => {
@@ -937,6 +1007,8 @@ pub async fn gog_install_game(
         }
     });
 
+    // The monitor task now owns the slot until the transfer stops.
+    claim.armed = false;
     Ok(())
 }
 
@@ -949,18 +1021,18 @@ pub async fn gog_cancel_download(app: AppHandle, game_id: String) -> Result<(), 
     // Set the flag before the kill: the monitor can see the process exit the
     // moment taskkill lands, and it must already know this was a cancel.
     // The state stays until the monitor reaps the exit.
+    // Claim the slot in the same lock so a maintenance job cannot slip in
+    // between this check and the kill.
     let pid_to_kill = {
         let mut state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(st) = state_guard.as_mut() {
-            if st.active_game_id.as_deref() == Some(composite_id.as_str()) {
-                st.cancelled = true;
-                st.child_pid.take()
-            } else {
-                None
-            }
-        } else {
-            None
+        let Some(st) = state_guard.as_mut() else {
+            return Err("@t:dl.noActive".to_string());
+        };
+        if st.active_game_id.as_deref() != Some(composite_id.as_str()) || st.maintenance {
+            return Err("@t:dl.noActive".to_string());
         }
+        st.cancelled = true;
+        st.child_pid.take()
     };
 
     if let Some(pid) = pid_to_kill {
@@ -990,7 +1062,7 @@ pub async fn gog_cancel_download(app: AppHandle, game_id: String) -> Result<(), 
 fn gog_pid_for(composite_id: &str) -> Option<(u32, bool)> {
     let state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
     let st = state_guard.as_ref()?;
-    if st.active_game_id.as_deref() != Some(composite_id) {
+    if st.active_game_id.as_deref() != Some(composite_id) || st.maintenance {
         return None;
     }
     Some((st.child_pid?, st.paused))
@@ -1192,16 +1264,7 @@ pub async fn gog_resume_install(app: AppHandle) -> Result<(), String> {
 pub async fn gog_uninstall_game(app: AppHandle, game_id: String) -> Result<String, String> {
     let clean_id = game_id.trim().trim_start_matches("gog::").to_string();
     let composite_id = format!("gog::{clean_id}");
-
-    {
-        let state = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
-        if state
-            .as_ref()
-            .is_some_and(|st| st.active_game_id.is_some())
-        {
-            return Err("@t:dl.anotherActive".to_string());
-        }
-    }
+    let _slot = claim_gog_maintenance(&composite_id, "@t:dl.anotherActive")?;
 
     // Terminate running instance if any
     let _ = super::launcher::gog_stop_game(app.clone(), composite_id).await;
@@ -1262,16 +1325,9 @@ pub async fn gog_import_game(
     game_id: String,
     install_path: String,
 ) -> Result<GogInstalledInfo, String> {
-    {
-        let state = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
-        if state
-            .as_ref()
-            .is_some_and(|st| st.active_game_id.is_some())
-        {
-            return Err("@t:dl.anotherActive".to_string());
-        }
-    }
     let clean_id = game_id.trim().trim_start_matches("gog::").to_string();
+    let composite_id = format!("gog::{clean_id}");
+    let _slot = claim_gog_maintenance(&composite_id, "@t:dl.anotherActive")?;
     let picked = PathBuf::from(install_path.trim());
     if !picked.is_dir() {
         return Err("@t:settings.importInstalledMissing".to_string());
@@ -1322,16 +1378,8 @@ pub async fn gog_move_game(
     target_base_path: String,
 ) -> Result<crate::legendary::move_game::MoveGameResult, String> {
     let clean_id = app_name.trim_start_matches("gog::").to_string();
-    {
-        let state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
-        if state_guard
-            .as_ref()
-            .and_then(|state| state.active_game_id.as_deref())
-            .is_some()
-        {
-            return Err("@t:move.gameDownloading".to_string());
-        }
-    }
+    let composite_id = format!("gog::{clean_id}");
+    let _slot = claim_gog_maintenance(&composite_id, "@t:move.gameDownloading")?;
     if !load_installed_games(&app).contains_key(&clean_id) {
         return Err(format!("@t:move.noInstallRecord\u{1f}{app_name}"));
     }
@@ -1390,12 +1438,16 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
     let gogdl_config = gogdl_config_root(&app);
     // A repair may download missing files through the same worker pool.
     let workers = crate::profile_workers(crate::load_settings(&app).network_profile.as_deref());
+    // Claim the slot for the whole task: another download or maintenance job
+    // must not rewrite files or installed.json while verify repairs them.
+    let slot = claim_gog_maintenance(&composite_id, "@t:gog.verifyBusy")?;
     let app_clone = app.clone();
     let id_clone = composite_id.clone();
     let clean_clone = clean_id.clone();
     let target_clone = target_dir.clone();
 
     tokio::spawn(async move {
+        let _slot = slot;
         // Keep the plaintext token file alive until gogdl exits.
         let _keep_auth = runtime_auth;
         // A repair that downloads missing files is still a transfer.
@@ -1663,6 +1715,38 @@ mod tests {
             parse_written_bytes("[Progress] = Progress: 42.13% (123/456)"),
             None
         );
+    }
+
+    #[test]
+    fn slot_claims_exclude_other_jobs_and_releases_on_drop() {
+        let slot = claim_gog_maintenance("gog::111", "busy").expect("first claim");
+        assert_eq!(
+            claim_gog_maintenance("gog::222", "busy").unwrap_err(),
+            "busy"
+        );
+        assert!(transfer_active());
+        drop(slot);
+        assert!(!transfer_active());
+        let next = claim_gog_maintenance("gog::222", "busy").expect("reclaimed");
+        assert_eq!(next.id, "gog::222");
+        drop(next);
+        assert!(GOG_DL_STATE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_none());
+
+        // A download claim released before the monitor starts frees the slot.
+        *GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(GogDlState {
+            active_game_id: Some("gog::111".into()),
+            maintenance: false,
+            ..Default::default()
+        });
+        let claim = GogInstallClaim {
+            id: "gog::111".into(),
+            armed: true,
+        };
+        drop(claim);
+        assert!(!transfer_active());
     }
 
     #[test]

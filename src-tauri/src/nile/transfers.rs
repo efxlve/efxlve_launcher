@@ -81,12 +81,19 @@ pub fn download_active() -> bool {
     DL_ACTIVE.load(Ordering::SeqCst)
 }
 
-struct ActiveGuard;
+pub(super) struct ActiveGuard;
 
 impl Drop for ActiveGuard {
     fn drop(&mut self) {
         DL_ACTIVE.store(false, Ordering::SeqCst);
     }
+}
+
+/// Marks a non-install Nile job (verify/repair) as an active transfer so the
+/// window close guard keeps the app alive while it writes.
+pub(super) fn active_download_guard() -> ActiveGuard {
+    DL_ACTIVE.store(true, Ordering::SeqCst);
+    ActiveGuard
 }
 
 fn with_pids<R>(f: impl FnOnce(&mut HashMap<String, u32>) -> R) -> R {
@@ -177,9 +184,26 @@ fn finish_nile_download(id: &str, generation: u64) {
 }
 
 /// Clears the slot on every exit path of `nile_install`, including `?`.
-struct DownloadSlot {
+#[derive(Debug)]
+pub(super) struct DownloadSlot {
     id: String,
     generation: u64,
+}
+
+impl DownloadSlot {
+    /// Records the child pid so a cancel command can end a verify's tree too.
+    pub(super) fn record_child(&self, pid: u32) {
+        record_nile_child(&self.id, self.generation, pid);
+    }
+}
+
+/// Reserves Nile's single transfer slot for a verify/repair job.
+pub(super) fn begin_nile_job(id: &str) -> Result<DownloadSlot, String> {
+    let generation = begin_nile_download(id)?;
+    Ok(DownloadSlot {
+        id: id.to_string(),
+        generation,
+    })
 }
 
 impl Drop for DownloadSlot {
@@ -264,7 +288,17 @@ fn load_resumable(app: &AppHandle) -> Option<NileResumableInstall> {
 /// The last unfinished Amazon install, if the app closed mid-download.
 #[tauri::command]
 pub fn nile_resumable_download(app: AppHandle) -> Option<NileResumableInstall> {
-    load_resumable(&app)
+    let transfer = load_resumable(&app)?;
+    let clean = transfer
+        .id
+        .strip_prefix("amazon::")
+        .unwrap_or(&transfer.id);
+    if super::library::installed_game(&app, clean).is_some() {
+        // A completion that raced the app exit left the record behind.
+        clear_resumable(&app);
+        return None;
+    }
+    Some(transfer)
 }
 
 /// Forgets the saved Amazon transfer without touching the files on disk.
@@ -712,6 +746,21 @@ mod tests {
         finish_nile_download("first-product", first);
         assert!(!nile_download_cancelled("second-product", second));
         finish_nile_download("second-product", second);
+
+        // A verify job reserves the same slot and records its child so a
+        // cancel can reach it; dropping the guard releases the slot.
+        let job = begin_nile_job("third-product").expect("verify job");
+        assert_eq!(
+            begin_nile_job("fourth-product").unwrap_err(),
+            "@t:dl.anotherActive"
+        );
+        job.record_child(9);
+        assert_eq!(
+            with_nile_download("third-product", job.generation, |state| state.child_pid).unwrap(),
+            Some(9)
+        );
+        drop(job);
+        assert!(!install_in_flight());
     }
 
     #[test]

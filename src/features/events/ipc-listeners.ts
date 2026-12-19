@@ -113,7 +113,7 @@ import { updateMaxIcon } from "../../core/window";
 import { refreshSidebarToggle } from "../../core/sidebar-layout";
 import { bootEpic, epicDoLogin } from "../auth/auth-actions";
 import { initGogSession, refreshGogUpdates, syncGogPlaytime } from "../auth/gog-auth-actions";
-import { loadAmazonSession, loadAmazonInstallDir } from "../auth/amazon-auth-actions";
+import { loadAmazonSession, loadAmazonInstallDir, drainAmazonQueue } from "../auth/amazon-auth-actions";
 import { applyItchProgress, loadItchInstallDir, loadItchSession } from "../auth/itch-auth-actions";
 import { amazonKey, type NileProgressEvent } from "../../nile";
 import type { ItchProgressEvent } from "../../itch";
@@ -1390,6 +1390,13 @@ export async function initApp(hooks: {
         toast(t("verify.success"), "ok");
       } else {
         toast(t("verify.failed", { msg: localizeMessage(message) }), "err");
+      }
+      // A verify owns the store's slot until it ends; wake anything queued
+      // behind it now that the store can start its next install.
+      if (id.startsWith("gog::")) {
+        void advanceGogQueue().finally(() => updateBadge("progress"));
+      } else if (id.startsWith("amazon::")) {
+        void drainAmazonQueue();
       }
     });
 

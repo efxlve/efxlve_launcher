@@ -1058,7 +1058,8 @@ fn has_active_download(app: &AppHandle) -> bool {
         .epic_dl
         .lock()
         .map(|state| state.active.is_some())
-        .unwrap_or(false);
+        .unwrap_or(false)
+        || legendary::transfers::verify_active();
     let gog = gogdl::transfers::GOG_DL_STATE
         .lock()
         .map(|state| {

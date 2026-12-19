@@ -5,6 +5,7 @@
 //! Amazon manage screen supports what the Epic one does.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -53,23 +54,31 @@ fn verify_emitter(app: AppHandle, event_id: String) -> impl FnMut(&str) + Send +
 /// Verifies (and repairs) one installed Amazon game through Nile.
 #[tauri::command]
 pub async fn nile_verify(app: AppHandle, id: String) -> Result<(), String> {
-    if super::transfers::install_in_flight() {
-        return Err("@t:dl.anotherActive".to_string());
-    }
+    // Claim the same single slot as installs so a verify cannot hash/repair a
+    // folder while Nile installs, uninstalls or moves another game.
+    let slot = Arc::new(super::transfers::begin_nile_job(&id)?);
     if library::installed_game(&app, &id).is_none() {
         return Err("@t:dl.notInstalled".to_string());
     }
     let event_id = format!("amazon::{id}");
     let emitter = verify_emitter(app.clone(), event_id.clone());
+    let active = super::transfers::active_download_guard();
     // The verify runs for as long as hashing the game takes; stream it in the
     // background so the manage dialog stays responsive and the completion
     // arrives as the shared `verify-complete` event.
     tokio::spawn(async move {
+        let _slot = slot;
+        let _active = active;
         // A verify that repairs files is still a transfer.
         let _awake = crate::keep_awake::keep_awake();
         let args = vec!["verify".to_string(), id];
+        let child_slot = Arc::clone(&_slot);
+        let on_spawn = move |pid| {
+            child_slot.record_child(pid);
+            false
+        };
         // Hashing can be silent for a long time; only the overall cap applies.
-        let outcome = cli::run_streaming(&app, &args, 6 * 3600, false, emitter, |_pid| false).await;
+        let outcome = cli::run_streaming(&app, &args, 6 * 3600, false, emitter, on_spawn).await;
         let (success, message) = match outcome {
             Ok(out) if out.status.success() => (true, "@t:verify.success".to_string()),
             Ok(out) => (false, cli::failure_message(&out)),

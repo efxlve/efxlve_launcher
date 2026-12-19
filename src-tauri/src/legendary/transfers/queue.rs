@@ -56,6 +56,47 @@ fn set_transfer_active(active: bool) {
     TRANSFER_ACTIVE.store(active, Ordering::Relaxed);
 }
 
+/// True while an Epic verify/repair owns the slot. Verify can rewrite
+/// installed.json and repair files, so installs, uninstalls and moves must
+/// wait instead of racing it.
+static VERIFY_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn verify_active() -> bool {
+    VERIFY_ACTIVE.load(Ordering::Relaxed)
+}
+
+/// Keeps the verify slot claimed for the command's lifetime; dropping it
+/// releases the slot and starts whatever was queued behind the verify.
+pub(crate) struct VerifyGuard {
+    app: AppHandle,
+}
+
+impl Drop for VerifyGuard {
+    fn drop(&mut self) {
+        VERIFY_ACTIVE.store(false, Ordering::Relaxed);
+        pump_queue(&self.app);
+    }
+}
+
+pub(crate) fn begin_verify(app: &AppHandle) -> Result<VerifyGuard, String> {
+    if VERIFY_ACTIVE.swap(true, Ordering::Relaxed) {
+        return Err("@t:dl.anotherActive".to_string());
+    }
+    let busy = {
+        let state = app.state::<AppState>();
+        let result = match state.epic_dl.lock() {
+            Ok(s) => s.active.is_some() || !s.queue.is_empty(),
+            Err(_) => true,
+        };
+        result
+    };
+    if busy {
+        VERIFY_ACTIVE.store(false, Ordering::Relaxed);
+        return Err("@t:dl.anotherActive".to_string());
+    }
+    Ok(VerifyGuard { app: app.clone() })
+}
+
 /// The same tree kill for a sync caller (the start path cannot await).
 pub(super) fn kill_download_tree_blocking(pid: u32) {
     #[cfg(windows)]
@@ -517,19 +558,11 @@ pub(super) fn forget_pending(app_name: &str) {
     }
 }
 
-/// True when this game is the active download or waiting in the queue; an
-/// uninstall must not delete files a transfer is about to write.
-pub(crate) fn download_in_flight(app: &AppHandle, app_name: &str) -> bool {
-    let state = app.state::<AppState>();
-    let Ok(s) = state.epic_dl.lock() else {
-        return false;
-    };
-    s.active.as_deref() == Some(app_name)
-        || s.queue.iter().any(|q| q.app_name == app_name)
-}
-
 /// True while any Epic transfer is running or queued.
 pub(crate) fn any_download_in_flight(app: &AppHandle) -> bool {
+    if verify_active() {
+        return true;
+    }
     let state = app.state::<AppState>();
     let Ok(s) = state.epic_dl.lock() else {
         return false;
@@ -599,6 +632,9 @@ pub(super) fn start_download_request(
     let generation = {
         let state = app.state::<AppState>();
         let mut s = state.epic_dl.lock().map_err(|e| e.to_string())?;
+        if verify_active() {
+            return Err("@t:dl.anotherActive".into());
+        }
         if s.active.is_some() {
             return Err("@t:dl.anotherStarted".into());
         }
@@ -1694,7 +1730,7 @@ pub(super) fn pump_queue(app: &AppHandle) {
             Ok(g) => g,
             Err(_) => return,
         };
-        if s.active.is_some() {
+        if s.active.is_some() || verify_active() {
             return;
         }
         let next = s.queue.pop_front();
@@ -1738,7 +1774,7 @@ pub async fn epic_install_game(
         {
             return Err("@t:dl.alreadyQueued".into());
         }
-        if s.active.is_some() {
+        if s.active.is_some() || verify_active() {
             drop(s);
             let mut s = state.epic_dl.lock().map_err(|e| e.to_string())?;
             s.queue.push_back(PendingDownload {
@@ -1820,7 +1856,7 @@ pub async fn epic_install_with_options(
         {
             return Err("@t:dl.alreadyQueued".into());
         }
-        if s.active.is_some() {
+        if s.active.is_some() || verify_active() {
             s.queue.push_back(PendingDownload {
                 app_name: app_name.clone(),
                 install_tags,
@@ -1952,7 +1988,7 @@ pub async fn epic_resume_pending_download(app: AppHandle) -> Result<String, Stri
         if s.queue.is_empty() {
             s.queue = read_queue_snapshot();
         }
-        if s.active.is_some() {
+        if s.active.is_some() || verify_active() {
             return Ok("@t:dl.alreadyQueued".into());
         }
         if pending.is_none() {
@@ -2071,6 +2107,9 @@ pub async fn epic_resume_download(
             }
             return Err("@t:dl.anotherActive".into());
         }
+        if verify_active() {
+            return Err("@t:dl.anotherActive".into());
+        }
         s.paused = false;
     }
     start_download_request(&app, request)
@@ -2084,6 +2123,9 @@ pub async fn epic_reorder_queue(
     action: String,
 ) -> Result<DlQueueStatus, String> {
     if action == "now" {
+        if verify_active() {
+            return Err("@t:dl.anotherActive".into());
+        }
         let (item, prev_pid) = {
             let mut s = state.epic_dl.lock().map_err(|e| e.to_string())?;
             let idx_opt = s.queue.iter().position(|q| q.app_name == app_name);
