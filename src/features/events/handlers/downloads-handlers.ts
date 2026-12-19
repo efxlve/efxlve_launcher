@@ -244,7 +244,9 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       if (id) {
         noteDownloadInterrupted();
         if (id.startsWith("gog::")) {
-          void gogCancelDownload(id);
+          void gogCancelDownload(id).catch((err: unknown) =>
+            toast(localizeMessage(String(err)), "err"),
+          );
         } else if (id.startsWith("amazon::")) {
           void cancelAmazonDownload(id.slice(8));
         } else {
