@@ -291,7 +291,8 @@ export function epicTransferActive(): boolean {
   return (
     Boolean(S.dlQueueStatus.active) ||
     S.dlQueueStatus.queue.length > 0 ||
-    [...S.downloads.entries()].some(([id, dl]) => !dl.done && !id.includes("::"))
+    [...S.downloads.entries()].some(([id, dl]) => !dl.done && !id.includes("::")) ||
+    [...S.verifyingMap.keys()].some((id) => !id.includes("::"))
   );
 }
 

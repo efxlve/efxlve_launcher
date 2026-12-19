@@ -289,13 +289,24 @@ pub fn amazon_saved_accounts(app: AppHandle) -> Vec<SavedAmazonAccount> {
     list_saved_accounts(&cli::config_root(&app))
 }
 
+/// Account changes rewrite Nile's session/token files under a running install
+/// or verify, so the backend refuses them until the slot is free.
+pub(super) fn ensure_no_transfer() -> Result<(), String> {
+    if super::transfers::install_in_flight() {
+        return Err("@t:amazon.lockedWhileDownloading".to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn amazon_switch_account(app: AppHandle, id: String) -> Result<SavedAmazonAccount, String> {
+    ensure_no_transfer()?;
     switch_account(&cli::config_root(&app), &id)
 }
 
 #[tauri::command]
 pub fn amazon_remove_saved_account(app: AppHandle, id: String) -> Result<(), String> {
+    ensure_no_transfer()?;
     remove_account(&cli::config_root(&app), &id)
 }
 

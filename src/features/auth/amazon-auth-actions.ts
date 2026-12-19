@@ -89,9 +89,10 @@ export function amazonDownloadActive(): boolean {
 }
 
 /** Account changes rewrite Nile's session files under a running install, so
- *  they wait until the download finishes. */
+ *  they wait until the download or verify finishes. */
 function accountChangeBlocked(): boolean {
-  if (!amazonDownloadActive()) return false;
+  const verifying = [...S.verifyingMap.keys()].some((key) => key.startsWith("amazon::"));
+  if (!amazonDownloadActive() && !verifying) return false;
   toast(t("amazon.lockedWhileDownloading"), "err");
   return true;
 }

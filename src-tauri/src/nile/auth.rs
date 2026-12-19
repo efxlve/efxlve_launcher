@@ -77,6 +77,7 @@ pub async fn nile_auth_status(app: AppHandle) -> NileAuthStatus {
 /// first and the live session is cleared to make room for the new one.
 #[tauri::command]
 pub async fn nile_login_begin(app: AppHandle) -> Result<NileLoginData, String> {
+    super::accounts::ensure_no_transfer()?;
     let root = cli::config_root(&app);
     if super::accounts::read_current_user(&root).is_some() {
         super::accounts::ensure_current_saved(&root);
@@ -124,6 +125,7 @@ pub async fn nile_login_finish(
     code_verifier: String,
     serial: String,
 ) -> Result<String, String> {
+    super::accounts::ensure_no_transfer()?;
     let code = authorization_code(&redirect)
         .ok_or_else(|| "The redirect URL did not contain an authorization code".to_string())?;
     let out = cli::run(
@@ -153,6 +155,7 @@ pub async fn nile_login_finish(
 /// Deregisters the device and removes the local session.
 #[tauri::command]
 pub async fn nile_logout(app: AppHandle) -> Result<(), String> {
+    super::accounts::ensure_no_transfer()?;
     let out = cli::run(&app, &["auth", "--logout"], 60).await?;
     if !out.status.success() {
         return Err(cli::failure_message(&out));
