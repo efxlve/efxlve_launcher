@@ -7,6 +7,8 @@
 
 import { pendingGameUpdates } from "./selectors";
 import { S } from "./state";
+import { amazonQueuedInstalls } from "./amazon-queue";
+import { gogQueuedInstalls } from "./gog-queue";
 import { itchQueuedCount } from "./itch-queue";
 
 export interface DownloadBadgeCounts {
@@ -41,9 +43,12 @@ export function downloadBadgeCounts(scope: "full" | "progress" = "full"): Downlo
   for (const progress of S.itchProgress.values()) if (!progress.done) itch++;
   const ubisoft = S.ubiDirectInstalling.size;
   const steamDirect = S.steamDirectInstalling.size;
+  // EA content installs run in the launcher but never enter `S.downloads`.
+  const eaContent = S.eaContentInstalling.size;
   if (scope === "full" || lastPendingUpdates < 0) lastPendingUpdates = pendingGameUpdates().length;
-  const queued = S.dlQueueStatus.queue.length;
-  const downloads = active + queued + steam + itch + itchQueuedCount() + ubisoft + steamDirect;
+  // Every store's waiting queue counts beside the active transfers.
+  const queued = S.dlQueueStatus.queue.length + gogQueuedInstalls().length + amazonQueuedInstalls().length;
+  const downloads = active + queued + steam + itch + itchQueuedCount() + ubisoft + steamDirect + eaContent;
   return {
     active,
     queued,

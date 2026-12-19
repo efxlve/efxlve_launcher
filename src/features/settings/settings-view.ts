@@ -376,9 +376,9 @@ function renderDownloads(): string {
       <button class="${S.networkProfile === "low" ? "active" : ""}" data-act="set-net-profile" data-profile="low">${t("settings.netLow")}</button>
     </div>`);
 
-  // A hard cap, unlike the worker-count profile above. The CLI stores honour
-  // the loopback proxy; EA and Ubisoft direct installs pay into the same
-  // bucket from their own download loops.
+  // A hard cap, unlike the worker-count profile above. The CLI stores and
+  // butlerd honour the loopback proxy; every in-process direct installer pays
+  // into the same bucket from its own download loop.
   const limit = row(
     t("settings.bandwidthLimit"),
     t("settings.bandwidthLimitDesc"),

@@ -177,7 +177,7 @@
   "settings.netAdvTitle": "Options",
   "settings.netCacheDesc": "Epic: Safely purges temporary download segments and cached chunks.",
   "settings.bandwidthLimit": "Bandwidth limit",
-  "settings.bandwidthLimitDesc": "Caps Epic, GOG, Amazon, EA and Ubisoft downloads to this many Mbit/s. 0 means unlimited.",
+  "settings.bandwidthLimitDesc": "Caps every launcher-managed game download to this many Mbit/s. 0 means unlimited.",
   "settings.autoDesktopShortcut": "Automatic Desktop Shortcut",
   "settings.autoDesktopShortcutDesc": "Epic: Automatically create a desktop shortcut when a game is downloaded and installed.",
   "settings.secSocial": "Social",

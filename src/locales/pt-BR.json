@@ -162,7 +162,7 @@
   "settings.netAdvTitle": "Opções",
   "settings.netCacheDesc": "Epic: Remove com segurança segmentos temporários e blocos em cache.",
   "settings.bandwidthLimit": "Limite de largura de banda",
-  "settings.bandwidthLimitDesc": "Limita os downloads da Epic, GOG, Amazon, EA e Ubisoft a esta velocidade em Mbit/s. 0 significa ilimitado.",
+  "settings.bandwidthLimitDesc": "Limita todos os downloads de jogos gerenciados pelo launcher a esta velocidade em Mbit/s. 0 significa ilimitado.",
   "settings.autoDesktopShortcut": "Atalho automático na área de trabalho",
   "settings.autoDesktopShortcutDesc": "Epic: Cria um atalho na área de trabalho quando o jogo termina de baixar e instalar.",
   "settings.secSocial": "Social",

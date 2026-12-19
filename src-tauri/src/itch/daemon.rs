@@ -79,6 +79,10 @@ impl Butlerd {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // Game payloads are fetched by butlerd (Go's net/http honours
+        // HTTP(S)_PROXY), so pointing it at the loopback proxy puts itch.io
+        // installs and updates under the same bandwidth cap as every other store.
+        crate::download_limit::configure_child(&mut command);
         #[cfg(windows)]
         {
             // GUI launcher: never flash a console window for the daemon.

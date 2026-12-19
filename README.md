@@ -124,7 +124,7 @@ The profile shows what you actually played: a 14-day activity graph, a weekly re
 
 ## Downloads, without the guesswork
 
-Real-time speed and disk-write numbers, one bandwidth cap shared by every direct download, and a reorderable queue with pause and resume. When the queue ends, the launcher can notify you, put the PC to sleep or shut it down — with a cancellable 60-second countdown that a new download, pause or failure cancels.
+Real-time speed and disk-write numbers, one bandwidth cap shared by every launcher-managed game download, and a reorderable queue with pause and resume. When the queue ends, the launcher can notify you, put the PC to sleep or shut it down — with a cancellable 60-second countdown that a new download, pause or failure cancels.
 
 The Games Archive turns an installed game into zstd volumes sized for CD-R, DVD-5/9, Blu-ray or a FAT32 USB drive, with Reed-Solomon parity and a restore tool that works on a PC without the launcher. An optional `xtool` mode opens the game's own compressed streams first for a repack-style gain.
 

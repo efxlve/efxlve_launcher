@@ -74,7 +74,7 @@ import {
   type SteamDirectSummary,
 } from "../../steam";
 import { clearLaunchStatus, loadEpicResumableDownloads, refreshEpicInstalled, epicPlay, updateLaunchStatus } from "../../core/epic-actions";
-import { advanceGogQueue } from "../downloads/gog-queue";
+import { advanceGogQueue } from "../../core/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { checkAndPollSteamDownloads, loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
 import { steamDirectRowMeta } from "../downloads/downloads-view";
@@ -697,8 +697,12 @@ export async function initApp(hooks: {
     listenLater<EaContentProgress>("ea-content-progress", (event) => {
       const progress = event.payload;
       noteDownloadActivity();
+      const wasTracked = S.eaContentInstalling.has(progress.id);
       S.eaContentInstalling.add(progress.id);
       S.eaContentProgress[progress.id] = progress;
+      // The first event of a job started outside the install dialog still has
+      // to put the EA install on the sidebar badge.
+      if (!wasTracked) updateBadge("progress");
       const gameKey = `ea::${progress.id}`;
       const row = S.companionSummaries.find((game) => game.key === gameKey);
       const wasDownloading = Boolean(row?.downloading);
@@ -745,6 +749,7 @@ export async function initApp(hooks: {
       noteDownloadFinished();
       S.eaContentInstalling.delete(done.id);
       delete S.eaContentProgress[done.id];
+      updateBadge("full");
       // The files now match the live build; drop the row's Update state.
       delete S.eaContentUpdates[done.id];
       const gameKey = `ea::${done.id}`;
@@ -770,6 +775,7 @@ export async function initApp(hooks: {
       noteDownloadInterrupted();
       S.eaContentInstalling.delete(failure.id);
       delete S.eaContentProgress[failure.id];
+      updateBadge("full");
       const gameKey = `ea::${failure.id}`;
       const row = S.companionSummaries.find((game) => game.key === gameKey);
       if (row) row.downloading = false;

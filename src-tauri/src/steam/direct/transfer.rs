@@ -14,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
 use serde::Serialize;
-use steamroom::cdn::{CdnClient, CdnServer, CdnServerPool};
+use steamroom::cdn::{CdnServer, CdnServerPool};
 use steamroom::client::{LoggedIn, SteamClient};
 use steamroom::depot::manifest::{DepotManifest, ManifestFile};
 use steamroom::depot::{AppId, ChunkId, DepotId, DepotKey};
@@ -322,7 +322,7 @@ struct CdnTokenEntry {
 /// server to every other host in the pool causes 401/403 responses on long
 /// downloads and after server rotation.
 struct HostTokenCdnFetcher {
-    cdn: CdnClient,
+    http: reqwest::Client,
     pool: CdnServerPool,
     client: tokio::sync::Mutex<SteamClient<LoggedIn>>,
     app_id: u32,
@@ -335,17 +335,61 @@ impl HostTokenCdnFetcher {
         client: &SteamClient<LoggedIn>,
         app_id: u32,
         depot_id: u32,
-        cdn: CdnClient,
+        http: reqwest::Client,
         servers: &[CdnServer],
     ) -> Self {
         Self {
-            cdn,
+            http,
             pool: CdnServerPool::new(servers.to_vec()),
             client: tokio::sync::Mutex::new(client.clone()),
             app_id,
             depot_id,
             tokens: tokio::sync::Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Streams one raw encrypted chunk instead of buffering the whole response
+    /// like steamroom's `CdnClient::download_chunk`: each network chunk pays the
+    /// shared download bucket before the next read, so the cap applies to the
+    /// network itself. Status errors keep the same shape the pool retry logic
+    /// inspects for 401/403 invalidation and 429/503 backoff.
+    async fn download_chunk(
+        &self,
+        server: &CdnServer,
+        depot_id: DepotId,
+        chunk_id: &ChunkId,
+        cdn_auth_token: Option<&str>,
+    ) -> Result<Bytes, BoxError> {
+        let path = format!("/depot/{}/chunk/{}", depot_id.0, chunk_id);
+        let url = server.build_url(&path, cdn_auth_token);
+        let mut response = self
+            .http
+            .get(&url)
+            .send()
+            .await
+            .map_err(|error| -> BoxError { Box::new(error) })?;
+        let status = response.status();
+        if status != reqwest::StatusCode::OK {
+            let retry_after = response
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.parse::<u64>().ok());
+            return Err(Box::new(steamroom::error::Error::CdnStatus {
+                status,
+                retry_after,
+            }));
+        }
+        let mut data = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|error| -> BoxError { Box::new(error) })?
+        {
+            crate::download_limit::throttle(chunk.len()).await;
+            data.extend_from_slice(&chunk);
+        }
+        Ok(Bytes::from(data))
     }
 
     async fn token_for(&self, host: &str) -> Option<String> {
@@ -412,7 +456,6 @@ impl ChunkFetcher for HostTokenCdnFetcher {
         let host = server.host.clone();
         let token = self.token_for(&host).await;
         match self
-            .cdn
             .download_chunk(server, depot_id, chunk_id, token.as_deref())
             .await
         {
@@ -420,23 +463,30 @@ impl ChunkFetcher for HostTokenCdnFetcher {
                 self.pool.report_success(server);
                 Ok(data)
             }
-            Err(steamroom::error::Error::CdnStatus {
-                status,
-                retry_after,
-            }) => {
-                if status.as_u16() == 401 || status.as_u16() == 403 {
-                    self.invalidate(&host).await;
-                }
-                self.pool
-                    .report_failure(server, retry_after.map(Duration::from_secs));
-                Err(Box::new(steamroom::error::Error::CdnStatus {
-                    status,
-                    retry_after,
-                }))
-            }
             Err(error) => {
-                self.pool.report_failure(server, None);
-                Err(Box::new(error))
+                let status_error = error.downcast_ref::<steamroom::error::Error>().and_then(|inner| {
+                    match inner {
+                        steamroom::error::Error::CdnStatus {
+                            status,
+                            retry_after,
+                        } => Some((*status, *retry_after)),
+                        _ => None,
+                    }
+                });
+                if let Some((status, retry_after)) = status_error {
+                    if status.as_u16() == 401 || status.as_u16() == 403 {
+                        self.invalidate(&host).await;
+                    }
+                    self.pool
+                        .report_failure(server, retry_after.map(Duration::from_secs));
+                    Err(Box::new(steamroom::error::Error::CdnStatus {
+                        status,
+                        retry_after,
+                    }))
+                } else {
+                    self.pool.report_failure(server, None);
+                    Err(error)
+                }
             }
         }
     }
@@ -751,11 +801,13 @@ pub(crate) async fn download_one_depot(
     let app_number = app_id
         .parse::<u32>()
         .map_err(|_| "@t:steamDirect.badAppId".to_string())?;
-    let cdn = CdnClient::new().map_err(steam_error)?;
+    let http = reqwest::Client::builder()
+        .build()
+        .map_err(steam_error)?;
     let network_bytes = Arc::new(AtomicU64::new(0));
     let fetcher = Arc::new(CancellableChunkFetcher::with_network_meter(
         Arc::new(HostTokenCdnFetcher::new(
-            client, app_number, depot_id, cdn, servers,
+            client, app_number, depot_id, http, servers,
         )),
         cancel.clone(),
         network_bytes.clone(),

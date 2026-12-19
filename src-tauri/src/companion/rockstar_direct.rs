@@ -650,7 +650,7 @@ async fn download_chunk(
     target: &Path,
     chunk: &Chunk,
 ) -> Result<(), String> {
-    let response = client
+    let mut response = client
         .get(url)
         .send()
         .await
@@ -658,21 +658,27 @@ async fn download_chunk(
     if !response.status().is_success() {
         return Err(format!("chunk {} failed: HTTP {}", chunk.chunk_id, response.status()));
     }
-    let bytes = response
-        .bytes()
+    // Stream the chunk through the shared bandwidth bucket; reading the whole
+    // body at once let Rockstar CDN traffic ignore the configured cap.
+    let mut bytes: Vec<u8> = Vec::new();
+    while let Some(part) = response
+        .chunk()
         .await
-        .map_err(|e| format!("chunk {} read failed: {e}", chunk.chunk_id))?;
+        .map_err(|e| format!("chunk {} read failed: {e}", chunk.chunk_id))?
+    {
+        crate::download_limit::throttle(part.len()).await;
+        bytes.extend_from_slice(&part);
+    }
     if bytes.len() as u64 != chunk.size {
         return Err(format!("chunk {} length mismatch", chunk.chunk_id));
     }
-    let digest = hex_digest(Sha256::digest(&bytes).as_slice());
+    let digest = hex_digest(Sha256::digest(bytes.as_slice()).as_slice());
     if !digest.eq_ignore_ascii_case(&chunk.sha256) {
         return Err(format!("chunk {} failed its SHA-256 check", chunk.chunk_id));
     }
     let target = target.to_path_buf();
     let chunk = chunk.clone();
-    let data = bytes.to_vec();
-    tokio::task::spawn_blocking(move || write_chunk(&target, &chunk, &data))
+    tokio::task::spawn_blocking(move || write_chunk(&target, &chunk, &bytes))
         .await
         .map_err(|e| format!("chunk write task failed: {e}"))?
 }

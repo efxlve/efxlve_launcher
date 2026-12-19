@@ -30,7 +30,7 @@ import { loadSharedLibrary } from "../library/shared-library";
 import { loadSavedGogAccounts } from "./gog-account-switcher";
 import { epicGetPlaytimes } from "../../epic";
 import { loadEpicResumableDownloads } from "../../core/epic-actions";
-import { advanceGogQueue, clearGogQueue } from "../downloads/gog-queue";
+import { advanceGogQueue, clearGogQueue } from "../../core/gog-queue";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
 import { clearAchievementAnswer } from "../../core/achievement-answer";
 
@@ -257,6 +257,7 @@ export async function gogLogoutAction(): Promise<void> {
   S.gogPhase = "login";
   setGogSummaries([]);
   clearGogQueue();
+  updateBadge("progress");
   await resetGogAccountCaches();
   void loadSharedLibrary();
   scheduleRender();

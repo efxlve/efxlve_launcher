@@ -7,10 +7,10 @@
  * own record survives a restart.
  */
 
-import { gogInstallGame } from "../../gog";
-import { scheduleRender } from "../../core/render";
-import { toast } from "../../core/toast";
-import { t } from "../../i18n";
+import { gogInstallGame } from "../gog";
+import { scheduleRender } from "./render";
+import { toast } from "./toast";
+import { t } from "../i18n";
 
 export interface GogQueuedInstall {
   appName: string;

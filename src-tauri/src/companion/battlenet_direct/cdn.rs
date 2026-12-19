@@ -280,13 +280,26 @@ impl CdnClient {
                 request = request.header(reqwest::header::RANGE, format!("bytes={start}-{end}"));
             }
             match request.send().await {
-                Ok(response)
+                Ok(mut response)
                     if response.status().is_success()
                         && (range.is_none() || response.status() == reqwest::StatusCode::PARTIAL_CONTENT) =>
                 {
-                    match response.bytes().await {
-                        Ok(bytes) => return Ok(bytes.to_vec()),
-                        Err(error) => last = format!("{url}: {error}"),
+                    // Stream the body and pay each network chunk into the shared
+                    // download bucket before pulling the next one; buffering the
+                    // whole response would let CDN ranges bypass the cap.
+                    let mut bytes = Vec::new();
+                    loop {
+                        match response.chunk().await {
+                            Ok(Some(chunk)) => {
+                                crate::download_limit::throttle(chunk.len()).await;
+                                bytes.extend_from_slice(&chunk);
+                            }
+                            Ok(None) => return Ok(bytes),
+                            Err(error) => {
+                                last = format!("{url}: {error}");
+                                break;
+                            }
+                        }
                     }
                 }
                 Ok(response) => last = format!("{url}: HTTP {}", response.status()),

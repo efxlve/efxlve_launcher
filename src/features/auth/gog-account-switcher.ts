@@ -4,9 +4,10 @@
 
 import { gogGetSavedAccounts, gogSwitchAccount as gogSwitchAccountIpc, gogRemoveSavedAccount as gogRemoveAccountIpc, type SavedGogAccount } from "../../gog";
 import { S } from "../../core/state";
+import { updateBadge } from "../../core/nav";
 import { render, scheduleRender } from "../../core/render";
 import { initGogSession, resetGogAccountCaches } from "./gog-auth-actions";
-import { clearGogQueue } from "../downloads/gog-queue";
+import { clearGogQueue } from "../../core/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { toast } from "../../core/toast";
 import { t } from "../../i18n";
@@ -39,6 +40,7 @@ export async function switchGogAccount(userId: string): Promise<void> {
     setGogSummaries([]);
     // Waiting installs belonged to the account that just left.
     clearGogQueue();
+    updateBadge("progress");
     await resetGogAccountCaches();
 
     await loadSavedGogAccounts();
@@ -64,6 +66,7 @@ export async function removeSavedGogAccount(userId: string): Promise<void> {
       S.gogPhase = "login";
       setGogSummaries([]);
       clearGogQueue();
+      updateBadge("progress");
       await resetGogAccountCaches();
       void loadSharedLibrary();
     }

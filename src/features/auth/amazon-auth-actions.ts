@@ -24,7 +24,7 @@ import { noteDownloadInterrupted } from "../downloads/finish-action";
 import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
-import { clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../downloads/amazon-queue";
+import { clearAmazonQueue, hasAmazonQueued, removeAmazonQueuedId, shiftAmazonQueued, startAmazonOrQueue } from "../../core/amazon-queue";
 import { beginDlTransfer, dlMetricsOf, endDlTransfer } from "../../core/download-metrics";
 import { pushNotification } from "../notifications/notifications";
 import {
@@ -274,6 +274,7 @@ export async function switchAmazonAccount(userId: string): Promise<void> {
     S.amazonProgress.clear();
     // Queued installs belong to the account that queued them.
     clearAmazonQueue();
+    updateBadge("progress");
     // The shared achievement answer may belong to the previous account.
     clearAchievementAnswer();
     clearStoreAchievementMemory("amazon::");
@@ -307,6 +308,7 @@ export async function removeSavedAmazonAccount(userId: string): Promise<void> {
     if (userId === activeId) {
       // The queue belonged to the account that just left.
       clearAmazonQueue();
+      updateBadge("progress");
       lastAmazonLibrarySync = 0;
     }
     await loadAmazonSession(false);
@@ -432,6 +434,7 @@ export async function amazonLogoutAction(): Promise<void> {
   S.amazonAccountsAddMode = false;
   S.amazonProgress.clear();
   clearAmazonQueue();
+  updateBadge("progress");
   clearAchievementAnswer();
   clearStoreAchievementMemory("amazon::");
   clearAchievementSummaryCacheFor("amazon::");

@@ -10,9 +10,10 @@
 import { epicInstall } from "../../core/epic-actions";
 import { delegateClientAction, delegateEnabled } from "../../core/client-delegation";
 import { epicAutoUpdateDisabled } from "../../epic";
-import { gogInstallOrQueue } from "./gog-queue";
+import { gogInstallOrQueue } from "../../core/gog-queue";
 import { installAmazonGame } from "../auth/amazon-auth-actions";
 import { installItchGame } from "../auth/itch-auth-actions";
+import { updateBadge } from "../../core/nav";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
 import { pushNotification } from "../notifications/notifications";
@@ -89,6 +90,7 @@ async function runAutoUpdate(): Promise<void> {
       // Reuse the recorded folder: without it gogdl falls back to the default
       // root and overwrites the install record with a second copy.
       await gogInstallOrQueue(`gog::${g.id}`, g.installPath ?? undefined);
+      updateBadge("progress");
     } catch {
       /* same: another active download is expected */
     }

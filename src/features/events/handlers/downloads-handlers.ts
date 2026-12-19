@@ -15,7 +15,7 @@ import { clearImageCache } from "../../../core/picture-cache";
 import { clearRecentDownloads, removeRecentDownload } from "../../../core/recent";
 import { epicOpenFolderPath } from "../../../epic-commands";
 import { patchLibraryCardDom } from "../../../core/game-view";
-import { pushNavHistory } from "../../../core/nav";
+import { pushNavHistory, updateBadge } from "../../../core/nav";
 import { setView } from "../../store/store-view";
 import { loadSettingsView } from "../../settings/settings-view";
 import { epicDownload, refreshEpic } from "../../auth/auth-actions";
@@ -32,8 +32,8 @@ import {
   gogResumeInstall,
   gogSetInstallDir,
 } from "../../../gog";
-import { removeGogQueuedInstall } from "../../downloads/gog-queue";
-import { removeAmazonQueuedInstall, amazonQueuedInstalls } from "../../downloads/amazon-queue";
+import { removeGogQueuedInstall } from "../../../core/gog-queue";
+import { removeAmazonQueuedInstall, amazonQueuedInstalls } from "../../../core/amazon-queue";
 import { amazonSetInstallDir, nileClearResumable } from "../../../nile";
 import { itchSetInstallDir } from "../../../itch";
 import {
@@ -186,6 +186,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       const index = Number(t.dataset.idx);
       if (Number.isInteger(index)) {
         removeGogQueuedInstall(index);
+        updateBadge("progress");
         if (S.view === "downloads") render();
       }
       return true;
@@ -195,6 +196,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       const index = Number(t.dataset.idx);
       if (Number.isInteger(index)) {
         removeAmazonQueuedInstall(index);
+        updateBadge("progress");
         if (S.view === "downloads") render();
       }
       return true;
@@ -207,6 +209,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
         // Remove it first: the start path re-queues the row when the slot is
         // still busy, so it must not appear twice.
         removeAmazonQueuedInstall(index);
+        updateBadge("progress");
         void installAmazonGame(row.id, row.basePath ?? undefined);
       }
       return true;

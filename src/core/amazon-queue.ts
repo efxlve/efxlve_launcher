@@ -7,7 +7,7 @@
  * just because the window closed.
  */
 
-import { nileInstall } from "../../nile";
+import { nileInstall } from "../nile";
 
 /** One Amazon install waiting for Nile's single transfer slot. */
 export interface QueuedAmazonInstall {

@@ -9,6 +9,7 @@ function targetSteamAppIdOf(key: string): string | null {
 
 import { FAV_KEY, REVEALED_ACH_KEY, saveStrSet } from "../../../core/constants";
 import { isSafeExternalUrl } from "../../../core/achievements";
+import { updateBadge } from "../../../core/nav";
 import {
   applyAchievementEdits,
   clearAchievementEdits,
@@ -41,7 +42,7 @@ import { openStoreUrl, storeUrlFor } from "../../store/store-view";
 import { applySelectiveInstall, closeSelectiveModal, renderSelectiveModal } from "../../dlc/selective-install";
 import { renderInstallDialog } from "../../install/install-dialog";
 import { gogGetGameDetails } from "../../../gog";
-import { gogInstallOrQueue } from "../../downloads/gog-queue";
+import { gogInstallOrQueue } from "../../../core/gog-queue";
 import { ensureCopyHealth, epicOpenFolder, fetchAndRenderAchievements, fetchAndRenderRequirements, forgetRaProgress, isCompanionApp, refreshAchievementSummary, renderRequirementsBody, repaintAchievementsTab, repaintDlcsTab, renderDrawerAchievements, steamAchSourceCache, createEmulatorAchievements, useLocalAchievementSource, applyStoreSteamAppId, clearStoreSteamAppIdForGame, useStoreDefinitionSource, achievementSteamAppIdFor } from "../../drawer/drawer-view";
 import { refreshSystemFacts } from "../../drawer/system-tab";
 import { steamSetAchievementSource, steamGetAchievementSource } from "../../../steam";
@@ -164,6 +165,7 @@ export function handleDrawerAction(act: string | undefined, t: HTMLElement, id?:
           void (async () => {
             try {
               await gogInstallOrQueue(id, undefined, undefined, { dlcIds: [dlcId] });
+              updateBadge("progress");
               toast(i18n("dl.dlcQueued"), "ok");
             } catch (err) {
               toast(i18n("dl.dlcInstallFailed", { msg: String(err) }), "err");

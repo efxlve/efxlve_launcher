@@ -177,7 +177,7 @@
   "settings.netAdvTitle": "Seçenekler",
   "settings.netCacheDesc": "Epic: Geçici indirme ve önbellek dosyalarını temizler.",
   "settings.bandwidthLimit": "Bant genişliği sınırı",
-  "settings.bandwidthLimitDesc": "Epic, GOG, Amazon, EA ve Ubisoft indirmelerini bu Mbit/s değerine sınırlar. 0 sınırsız demektir.",
+  "settings.bandwidthLimitDesc": "Başlatıcının yönettiği tüm oyun indirmelerini bu Mbit/s değerine sınırlar. 0 sınırsız demektir.",
   "settings.autoDesktopShortcut": "Otomatik Masaüstü Kısayolu",
   "settings.autoDesktopShortcutDesc": "Epic: Oyun indirildiğinde masaüstüne otomatik olarak başlatma kısayolu oluştur.",
   "settings.secSocial": "Sosyal",

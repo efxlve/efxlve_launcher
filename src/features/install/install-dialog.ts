@@ -25,7 +25,7 @@ import { amazonDefaultInstallDir, nileInstallInfo } from "../../nile";
 import { steamDirectInstall, steamDirectLibraries, steamDirectPlan, steamGameAction } from "../../steam";
 import { steamDepotLanguage } from "../steam-direct/steam-direct-actions";
 import { installAmazonGame } from "../auth/amazon-auth-actions";
-import { gogInstallOrQueue } from "../downloads/gog-queue";
+import { gogInstallOrQueue } from "../../core/gog-queue";
 import { companionGameAction, companionRunningClients, eaContentInstall, eaContentPlan, eaDefaultInstallDir, eaInstallDir, isTransientUbisoftError, ubiCloseClient, ubiDefaultInstallDir, ubiDirectInstall, ubiDirectLaunchMode, ubiDirectPlan, ubiDirectProbe, ubiInstallDir } from "../../companion";
 import { setView } from "../store/store-view";
 import {
@@ -164,6 +164,9 @@ export async function openInstallDialog(appName: string): Promise<void> {
       } catch (e) {
         toast(localizeMessage(String(e)), "err");
       }
+      // A request parked behind the active GOG transfer changes the badge's
+      // queued count even before its first progress line arrives.
+      updateBadge("progress");
       return;
     }
     S.installDialogAppName = appName;
@@ -1071,12 +1074,14 @@ export async function confirmInstall(): Promise<void> {
       totalFiles: 0,
       totalBytes: 0,
     };
+    updateBadge("progress");
     setView("downloads");
     try {
       await eaContentInstall(gameId, finalDir, eaLocale(currentLanguage()));
     } catch (e) {
       S.eaContentInstalling.delete(gameId);
       delete S.eaContentProgress[gameId];
+      updateBadge("full");
       toast(localizeMessage(String(e)), "err");
       scheduleRender();
     }
@@ -1094,6 +1099,7 @@ export async function confirmInstall(): Promise<void> {
     } catch (e) {
       toast(localizeMessage(String(e)), "err");
     }
+    updateBadge("progress");
     return;
   }
 

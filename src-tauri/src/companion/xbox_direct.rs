@@ -730,6 +730,9 @@ async fn download_from_urls(
                     break;
                 }
             };
+            // Pace each network chunk through the shared bucket before reading
+            // the next one, so the configured cap applies to Xbox packages too.
+            crate::download_limit::throttle(chunk.len()).await;
             if let Err(error) = file.write_all(&chunk) {
                 return Err(format!("write {}: {error}", part.display()));
             }

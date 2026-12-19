@@ -1,11 +1,12 @@
-//! A real bandwidth cap for every download the launcher runs.
+//! A real bandwidth cap for every launcher-managed game download.
 //!
-//! legendary, gogdl and nile have no rate-limit flag, but they use `requests`,
-//! which honours `HTTPS_PROXY`. Those children are pointed at this loopback
+//! legendary, gogdl, nile and butlerd have no rate-limit flag, but their HTTP
+//! stacks honour `HTTPS_PROXY`. Those children are pointed at this loopback
 //! proxy, and one shared token bucket paces every tunnel and plain HTTP
-//! request they open. EA and Ubisoft direct installs run in this process and
-//! call [`throttle`] from their own download loops, so they feed the same
-//! bucket. Only the download direction is capped; request bytes are tiny.
+//! request they open. Direct installs that run inside this process (EA,
+//! Ubisoft, Xbox, Battle.net, Rockstar and Steam direct) call [`throttle`]
+//! from their own download loops, so they feed the same bucket. Only the
+//! download direction is capped; request bytes are tiny.
 //!
 //! The listener is created once at startup and stays idle until a limit is set.
 
@@ -99,12 +100,19 @@ pub fn rate_mbps() -> f64 {
 /// forwards those as well as CONNECT tunnels. A stale NO_PROXY entry would
 /// send store traffic around the cap, so both spellings are cleared.
 pub fn configure_child(cmd: &mut tokio::process::Command) {
-    if let Some(proxy) = proxy_url() {
-        for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
-            cmd.env(key, &proxy);
-        }
-        cmd.env("NO_PROXY", "").env("no_proxy", "");
+    apply_child_proxy(cmd, proxy_url().as_deref());
+}
+
+/// Points one child at `proxy`, clearing inherited bypass rules so store
+/// traffic cannot slip around the cap through NO_PROXY.
+fn apply_child_proxy(cmd: &mut tokio::process::Command, proxy: Option<&str>) {
+    let Some(proxy) = proxy else {
+        return;
+    };
+    for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+        cmd.env(key, proxy);
     }
+    cmd.env("NO_PROXY", "").env("no_proxy", "");
 }
 
 /// Waits as long as the shared bucket needs for `bytes`.
@@ -405,6 +413,55 @@ impl Bucket {
 mod tests {
     use super::*;
 
+    /// Tests that change the global rate run one at a time; the bucket and
+    /// RATE_BPS are process-wide and cargo runs test functions in parallel.
+    static RATE_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn children_are_pointed_at_the_proxy_and_lose_no_proxy() {
+        let mut cmd = tokio::process::Command::new("echo");
+        cmd.env("NO_PROXY", "internal.example");
+        cmd.env("no_proxy", "internal.example");
+        apply_child_proxy(&mut cmd, Some("http://127.0.0.1:4321"));
+        let envs: std::collections::HashMap<&std::ffi::OsStr, Option<&std::ffi::OsStr>> =
+            cmd.as_std().get_envs().collect();
+        let value = |key: &str| {
+            envs.get(std::ffi::OsStr::new(key))
+                .copied()
+                .flatten()
+                .and_then(|raw| raw.to_str())
+        };
+        // Windows environment names are case-insensitive, so the two spellings
+        // collapse into one entry; at least one of each pair must be present.
+        assert_eq!(
+            value("HTTP_PROXY").or_else(|| value("http_proxy")),
+            Some("http://127.0.0.1:4321")
+        );
+        assert_eq!(
+            value("HTTPS_PROXY").or_else(|| value("https_proxy")),
+            Some("http://127.0.0.1:4321")
+        );
+        // An inherited bypass list must be cleared or store CDNs skip the cap.
+        assert_eq!(value("NO_PROXY").or_else(|| value("no_proxy")), Some(""));
+    }
+
+    #[test]
+    fn a_missing_proxy_leaves_the_child_environment_alone() {
+        let mut cmd = tokio::process::Command::new("echo");
+        cmd.env("NO_PROXY", "internal.example");
+        apply_child_proxy(&mut cmd, None);
+        let envs: std::collections::HashMap<&std::ffi::OsStr, Option<&std::ffi::OsStr>> =
+            cmd.as_std().get_envs().collect();
+        assert_eq!(
+            envs.get(std::ffi::OsStr::new("NO_PROXY"))
+                .copied()
+                .flatten()
+                .and_then(|raw| raw.to_str()),
+            Some("internal.example")
+        );
+        assert!(!envs.contains_key(std::ffi::OsStr::new("HTTPS_PROXY")));
+    }
+
     #[test]
     fn parses_a_connect_authority() {
         assert_eq!(
@@ -495,6 +552,7 @@ mod tests {
     #[tokio::test]
     async fn tunnels_a_connect_request_and_caps_the_download() {
         use tokio::net::TcpListener as TokioListener;
+        let _rate_guard = RATE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
 
         // A sink that answers every tunnel with 128 KiB.
         let sink = TokioListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -531,6 +589,72 @@ mod tests {
         // on slow CI without letting an unthrottled tunnel pass.
         assert!(elapsed >= Duration::from_millis(600), "elapsed {elapsed:?}");
 
+        set_rate(0.0);
+        proxy_task.abort();
+        sink_task.abort();
+    }
+
+    /// A cap saved while a transfer is already running must apply to the open
+    /// tunnel without restarting the download.
+    #[tokio::test]
+    async fn an_open_tunnel_follows_a_rate_change() {
+        use tokio::net::TcpListener as TokioListener;
+        let _rate_guard = RATE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+        let sink = TokioListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let sink_addr = sink.local_addr().unwrap();
+        let (go_tx, go_rx) = tokio::sync::oneshot::channel::<()>();
+        let sink_task = tokio::spawn(async move {
+            let (mut stream, _) = sink.accept().await.unwrap();
+            // First half: unlimited at the time it is sent.
+            stream.write_all(&vec![1u8; 32 * 1024]).await.unwrap();
+            let _ = go_rx.await;
+            // Second half: must obey the cap set after the tunnel opened.
+            stream.write_all(&vec![2u8; 128 * 1024]).await.unwrap();
+            let _ = stream.shutdown().await;
+        });
+
+        let proxy = TokioListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let proxy_addr = proxy.local_addr().unwrap();
+        let proxy_task = tokio::spawn(serve(proxy));
+
+        set_rate(0.0);
+        let mut client = TcpStream::connect(proxy_addr).await.unwrap();
+        let request = format!("CONNECT {sink_addr} HTTP/1.1\r\nHost: {sink_addr}\r\n\r\n");
+        client.write_all(request.as_bytes()).await.unwrap();
+        let mut buf = vec![0u8; 16 * 1024];
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            assert_eq!(client.read(&mut byte).await.unwrap(), 1);
+            head.push(byte[0]);
+        }
+        assert!(head.starts_with(b"HTTP/1.1 200"), "{head:?}");
+
+        let mut first = Vec::new();
+        while first.len() < 32 * 1024 {
+            let n = client.read(&mut buf).await.unwrap();
+            assert!(n > 0);
+            first.extend_from_slice(&buf[..n]);
+        }
+
+        // Tighten the cap on the live tunnel, then let the second half flow.
+        set_rate(1.0); // 125 KiB/s
+        let started = Instant::now();
+        let _ = go_tx.send(());
+        let mut rest = Vec::new();
+        loop {
+            let n = client.read(&mut buf).await.unwrap();
+            if n == 0 {
+                break;
+            }
+            rest.extend_from_slice(&buf[..n]);
+        }
+        let elapsed = started.elapsed();
+        assert_eq!(rest.len(), 128 * 1024);
+        assert!(elapsed >= Duration::from_millis(600), "elapsed {elapsed:?}");
+
+        // Leave the process-wide rate unlimited for the remaining tests.
         set_rate(0.0);
         proxy_task.abort();
         sink_task.abort();
