@@ -413,20 +413,26 @@ async function loadSteamLibraryOnce(force = false): Promise<string | null> {
   return error;
 }
 
-let steamLibraryInFlight: Promise<string | null> | null = null;
+let steamLibraryInFlight: { promise: Promise<string | null>; force: boolean } | null = null;
 
 /**
- * Boot, the account card and a post-action resync can all ask for the Steam
- * library at once. They share the pass that is already reading the manifests
- * instead of running four identical reads (installed list, playtime, client
- * metadata, owned games and family sharing) in parallel.
+ * Boot, the account card, a post-action resync and the manual refresh can all
+ * ask for the Steam library at once. They share the pass that is already
+ * reading the manifests instead of running four identical reads (installed
+ * list, playtime, client metadata, owned games and family sharing) in
+ * parallel. A forced refresh never joins a non-forced pass, though: that pass
+ * may answer the owned list from cache, so the forced one runs right after it.
  */
 export function loadSteamLibrary(force = false): Promise<string | null> {
-  if (steamLibraryInFlight) return steamLibraryInFlight;
-  steamLibraryInFlight = loadSteamLibraryOnce(force).finally(() => {
-    steamLibraryInFlight = null;
-  });
-  return steamLibraryInFlight;
+  const running = steamLibraryInFlight;
+  if (running && (running.force || !force)) return running.promise;
+  const promise = (running ? running.promise.catch(() => null) : Promise.resolve(null))
+    .then(() => loadSteamLibraryOnce(force))
+    .finally(() => {
+      if (steamLibraryInFlight?.promise === promise) steamLibraryInFlight = null;
+    });
+  steamLibraryInFlight = { promise, force };
+  return promise;
 }
 
 /**

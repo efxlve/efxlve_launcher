@@ -145,7 +145,9 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
       void syncEpicLibrary(true);
       if (S.gogAccount) void syncGogLibrary(true);
       // Steam reads its own manifests and the owned list, so it refreshes too.
-      void loadSteamLibrary();
+      // The force flag bypasses the day-long owned-list cache: a purchase made
+      // since the last fetch must appear without restarting the launcher.
+      void loadSteamLibrary(true);
       // Linked clients keep their own installed set; re-read it so an external
       // uninstall or install shows up without restarting the launcher.
       void loadCompanionLibrary();

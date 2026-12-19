@@ -296,7 +296,8 @@ function startSteamPoll(): void {
 /** Refreshes the owned list; `notify` is used by the manual refresh button. */
 export async function syncSteamOwnedGames(notify = false): Promise<void> {
   if (!isTauri || S.steamAuth?.state !== "signed_in") return;
-  const error = await loadSteamLibrary();
+  // Manual refresh: bypass the cached owned list so new purchases show up.
+  const error = await loadSteamLibrary(true);
   if (error === "@t:steam.err.sessionExpired") {
     // The sealed refresh token stopped working: clear the card instead of
     // pretending the account is still connected.

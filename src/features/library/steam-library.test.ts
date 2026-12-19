@@ -1,10 +1,35 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const steamMock = vi.hoisted(() => ({
+  listInstalled: vi.fn(),
+  syncPlaytime: vi.fn(),
+  status: vi.fn(),
+  appMetadata: vi.fn(),
+  ownedGames: vi.fn(),
+  familyShared: vi.fn(),
+}));
+
 vi.mock("../../core/nav", () => ({ updateBadge: vi.fn() }));
+vi.mock("../../steam", () => ({
+  steamAppMetadata: () => steamMock.appMetadata(),
+  steamDownloadLive: async () => [],
+  steamFamilySharedApps: (force = false) => steamMock.familyShared(force),
+  steamListInstalled: () => steamMock.listInstalled(),
+  steamLoginStatus: async () => null,
+  steamOwnedGames: (force = false) => steamMock.ownedGames(force),
+  steamSetAchievementNotifications: async () => {},
+  steamStartAchievementWatcher: async () => {},
+  steamStatus: () => steamMock.status(),
+  steamStopAchievementWatcher: async () => {},
+  steamSyncPlaytime: () => steamMock.syncPlaytime(),
+  steamWatchRunning: async () => [],
+}));
 import { S } from "../../core/state";
-import type { SteamGame } from "../../steam";
+import type { SteamGame, SteamLoginStatus } from "../../steam";
 import {
   applySteamInstalledSnapshot,
   isSteamPlaceholderName,
+  loadSteamLibrary,
   steamGameToItem,
 } from "./steam-library";
 
@@ -116,5 +141,91 @@ describe("steamGameToItem", () => {
       S.steamGames = saved.games;
       S.steamSummaries = saved.summaries;
     }
+  });
+});
+
+describe("loadSteamLibrary", () => {
+  const signedIn: SteamLoginStatus = {
+    state: "signed_in",
+    accountName: "tester",
+    steamId: "76561199140017878",
+    emailHint: "",
+    interval: 0,
+    confirm: false,
+  };
+  const owned = (appId: string, name: string) => ({
+    appId,
+    name,
+    playtimeForever: 0,
+    playtimeTwoWeeks: 0,
+    iconUrl: "",
+  });
+
+  beforeEach(() => {
+    S.steamAuth = { ...signedIn };
+    S.offlineMode = false;
+    S.steamGames = [];
+    S.steamSummaries = [];
+    S.steamSummariesMap = new Map();
+    S.steamDirectInstalling = new Set();
+    S.steamDirectUpdates = {};
+    S.playtimeMap = new Map();
+    steamMock.listInstalled.mockReset().mockResolvedValue([]);
+    steamMock.syncPlaytime.mockReset().mockResolvedValue({});
+    steamMock.status.mockReset().mockResolvedValue(null);
+    steamMock.appMetadata.mockReset().mockResolvedValue({});
+    steamMock.familyShared.mockReset().mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    S.steamAuth = null;
+    S.steamGames = [];
+    S.steamSummaries = [];
+    S.steamSummariesMap = new Map();
+  });
+
+  it("passes the caller's force flag to the owned list and family sharing", async () => {
+    steamMock.ownedGames
+      .mockReset()
+      .mockResolvedValue({ gameCount: 1, games: [owned("620", "Portal 2")] });
+
+    expect(await loadSteamLibrary()).toBeNull();
+    expect(steamMock.ownedGames).toHaveBeenCalledWith(false);
+    expect(steamMock.familyShared).toHaveBeenCalledWith(false);
+
+    steamMock.ownedGames.mockClear();
+    steamMock.familyShared.mockClear();
+    expect(await loadSteamLibrary(true)).toBeNull();
+    expect(steamMock.ownedGames).toHaveBeenCalledWith(true);
+    expect(steamMock.familyShared).toHaveBeenCalledWith(true);
+  });
+
+  it("runs a manual refresh after an in-flight cached pass instead of joining it", async () => {
+    type Owned = { gameCount: number; games: ReturnType<typeof owned>[] };
+    let releaseCached: (value: Owned) => void = () => {};
+    const cachedAnswer = new Promise<Owned>((resolve) => {
+      releaseCached = resolve;
+    });
+    steamMock.ownedGames
+      .mockReset()
+      .mockImplementationOnce(() => cachedAnswer)
+      .mockResolvedValueOnce({
+        gameCount: 2,
+        games: [owned("620", "Portal 2"), owned("927380", "Yakuza Kiwami 2")],
+      });
+
+    const cachedPass = loadSteamLibrary();
+    const manualRefresh = loadSteamLibrary(true);
+    await vi.waitFor(() => expect(steamMock.ownedGames).toHaveBeenCalledTimes(1));
+    expect(steamMock.ownedGames).toHaveBeenLastCalledWith(false);
+
+    releaseCached({ gameCount: 1, games: [owned("620", "Portal 2")] });
+    await Promise.all([cachedPass, manualRefresh]);
+
+    expect(steamMock.ownedGames).toHaveBeenCalledTimes(2);
+    expect(steamMock.ownedGames).toHaveBeenLastCalledWith(true);
+    expect(
+      S.steamSummaries.some((item) => item.id === "927380" && item.title === "Yakuza Kiwami 2"),
+    ).toBe(true);
   });
 });
