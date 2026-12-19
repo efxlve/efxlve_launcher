@@ -293,7 +293,7 @@ fn update_download_estimate_counts_only_new_chunks() {
 fn chunk_progress_advances_before_a_file_completes() {
     let mut work = HashMap::new();
     work.insert("big.pak".to_string(), 200);
-    let mut progress = DepotProgressTracker::new(2, work);
+    let mut progress = DepotProgressTracker::new(2, work, None);
     progress.apply(&DownloadEvent::FileStarted {
         filename: "big.pak".into(),
     });
@@ -317,7 +317,7 @@ fn chunk_progress_advances_before_a_file_completes() {
 fn update_progress_ignores_unchanged_files_and_full_depot_totals() {
     let mut work = HashMap::new();
     work.insert("TheDivision2.exe".to_string(), 150);
-    let mut progress = DepotProgressTracker::new(0, work);
+    let mut progress = DepotProgressTracker::new(0, work, None);
     progress.apply(&DownloadEvent::FileSkipped {
         filename: "big\\base.pak".into(),
     });
@@ -347,12 +347,46 @@ fn update_progress_ignores_unchanged_files_and_full_depot_totals() {
 fn update_progress_counts_a_planned_file_already_current_on_disk() {
     let mut work = HashMap::new();
     work.insert("patch.bin".to_string(), 80);
-    let mut progress = DepotProgressTracker::new(0, work);
+    let mut progress = DepotProgressTracker::new(0, work, None);
     progress.apply(&DownloadEvent::FileSkipped {
         filename: "patch.bin".into(),
     });
     assert_eq!(progress.done_bytes(), 80);
     assert_eq!(progress.local_files, 1);
+}
+
+#[test]
+fn update_progress_charges_only_new_chunks_in_a_huge_changed_file() {
+    use steamroom::depot::manifest::ManifestChunk;
+
+    let chunk = |id: u8, size: u32| ManifestChunk::new(ChunkId([id; 20]), 0, size);
+    let mut old_file = ManifestFile::new("data\\world.pak".into(), 300);
+    old_file.chunks = vec![chunk(1, 100), chunk(2, 200)];
+    let mut new_file = ManifestFile::new("data\\world.pak".into(), 350);
+    new_file.chunks = vec![chunk(1, 100), chunk(2, 200), chunk(3, 50)];
+    let old = DepotManifest::new(vec![old_file]);
+    let new = DepotManifest::new(vec![new_file]);
+
+    let plan = depot_update_plan(&new, &old);
+    assert_eq!(plan.total_bytes, 50);
+    assert_eq!(plan.work.get("data\\world.pak"), Some(&50));
+    assert_eq!(plan.work.len(), 1);
+    assert!(!plan.chunk_sizes.contains_key(&[1u8; 20]));
+    assert_eq!(plan.chunk_sizes.get(&[3u8; 20]), Some(&50));
+
+    let meter = ChunkProgressMeter::new(plan.chunk_sizes);
+    let mut progress = DepotProgressTracker::new(0, plan.work, Some(meter.clone()));
+    progress.apply(&DownloadEvent::FileStarted {
+        filename: "data\\world.pak".into(),
+    });
+    meter.add(&ChunkId([3; 20]), 9_999);
+    assert_eq!(progress.done_bytes(), 50);
+    progress.apply(&DownloadEvent::FileCompleted {
+        filename: "data\\world.pak".into(),
+    });
+    assert_eq!(progress.done_bytes(), 50);
+    assert_eq!(progress.local_files, 1);
+    assert_eq!(progress.total_files, 1);
 }
 
 #[test]

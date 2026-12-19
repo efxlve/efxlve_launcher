@@ -209,6 +209,37 @@ impl std::fmt::Display for ChunkCancelled {
 
 impl std::error::Error for ChunkCancelled {}
 
+/// Tracks the uncompressed bytes of update-only chunks as the fetcher fetches
+/// them. Used to report a content delta even when one changed file (a huge
+/// archive) is far larger than the chunks an update actually replaces.
+#[derive(Clone)]
+struct ChunkProgressMeter {
+    sizes: Arc<HashMap<[u8; 20], u64>>,
+    done: Arc<AtomicU64>,
+}
+
+impl ChunkProgressMeter {
+    fn new(sizes: HashMap<[u8; 20], u64>) -> Self {
+        Self {
+            sizes: Arc::new(sizes),
+            done: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    fn add(&self, chunk_id: &ChunkId, fallback_bytes: u64) {
+        let bytes = self
+            .sizes
+            .get(&chunk_id.0)
+            .copied()
+            .unwrap_or(fallback_bytes);
+        self.done.fetch_add(bytes, Ordering::Relaxed);
+    }
+
+    fn done(&self) -> u64 {
+        self.done.load(Ordering::Relaxed)
+    }
+}
+
 /// Wraps a chunk fetcher so cancellation also reaches fetches owned by the
 /// per-chunk tasks that `steamroom-client` detaches from the job future. Those
 /// tasks otherwise keep downloading and writing the current file after pause,
@@ -217,6 +248,7 @@ struct CancellableChunkFetcher<F> {
     inner: Arc<F>,
     cancel: Arc<CancelToken>,
     network_bytes: Option<Arc<AtomicU64>>,
+    chunk_progress: Option<ChunkProgressMeter>,
 }
 
 impl<F> CancellableChunkFetcher<F> {
@@ -226,18 +258,21 @@ impl<F> CancellableChunkFetcher<F> {
             inner,
             cancel,
             network_bytes: None,
+            chunk_progress: None,
         }
     }
 
-    fn with_network_meter(
+    fn with_meters(
         inner: Arc<F>,
         cancel: Arc<CancelToken>,
         network_bytes: Arc<AtomicU64>,
+        chunk_progress: Option<ChunkProgressMeter>,
     ) -> Self {
         Self {
             inner,
             cancel,
             network_bytes: Some(network_bytes),
+            chunk_progress,
         }
     }
 }
@@ -280,6 +315,9 @@ impl<F: ChunkFetcher> ChunkFetcher for CancellableChunkFetcher<F> {
                 Ok(data) => {
                     if let Some(meter) = &self.network_bytes {
                         meter.fetch_add(data.len() as u64, Ordering::Relaxed);
+                    }
+                    if let Some(progress) = &self.chunk_progress {
+                        progress.add(chunk_id, data.len() as u64);
                     }
                     return Ok(data);
                 }
@@ -705,10 +743,6 @@ fn depot_work_files(
     (work, total)
 }
 
-fn planned_depot_bytes(manifest: &DepotManifest, old: Option<&DepotManifest>) -> u64 {
-    depot_work_files(manifest, old).1
-}
-
 /// Compressed bytes an update is expected to fetch from the CDN: chunks in the
 /// new manifest whose content id is absent from the old manifest. Chunks can
 /// be copied from any old file by the content-addressed reuse, so only truly
@@ -750,28 +784,94 @@ fn depot_update_download_bytes(manifest: &DepotManifest, old: &DepotManifest) ->
     total
 }
 
+/// Content delta plan for a changed depot: every changed/new file with the
+/// uncompressed bytes of the chunks the old manifest does not already contain.
+/// Reused chunks (including ones shifted inside a huge archive) cost nothing,
+/// so an update to a large file is charged only for its new chunks.
+struct DepotUpdatePlan {
+    /// Raw manifest filename -> new chunk bytes, used as the file work map.
+    work: HashMap<String, u64>,
+    /// New chunk id -> uncompressed size, for the fetcher's progress meter.
+    chunk_sizes: HashMap<[u8; 20], u64>,
+    total_bytes: u64,
+}
+
+fn depot_update_plan(manifest: &DepotManifest, old: &DepotManifest) -> DepotUpdatePlan {
+    let mut old_files: HashMap<String, (u64, Option<[u8; 20]>, Option<String>)> = HashMap::new();
+    let mut old_chunks: HashSet<[u8; 20]> = HashSet::new();
+    for file in &old.files {
+        old_files.insert(
+            path_compare_key(&file.normalized_path()),
+            (file.size, file.sha_content, file.link_target.clone()),
+        );
+        for chunk in &file.chunks {
+            if chunk.id.0 != [0u8; 20] {
+                old_chunks.insert(chunk.id.0);
+            }
+        }
+    }
+    let mut work = HashMap::new();
+    let mut chunk_sizes = HashMap::new();
+    let mut total_bytes = 0u64;
+    for file in &manifest.files {
+        let flags = DepotFileFlags::from_bits_retain(file.flags);
+        if flags.is_directory() {
+            continue;
+        }
+        let key = path_compare_key(&file.normalized_path());
+        if let Some((size, sha, link)) = old_files.get(&key) {
+            if *size == file.size && *sha == file.sha_content && *link == file.link_target {
+                continue;
+            }
+        }
+        let mut file_bytes = 0u64;
+        for chunk in &file.chunks {
+            if chunk.id.0 != [0u8; 20] && old_chunks.contains(&chunk.id.0) {
+                continue;
+            }
+            let bytes = u64::from(chunk.uncompressed_size);
+            file_bytes = file_bytes.saturating_add(bytes);
+            if chunk.id.0 != [0u8; 20] {
+                chunk_sizes.entry(chunk.id.0).or_insert(bytes);
+            }
+        }
+        work.insert(file.filename.clone(), file_bytes);
+        total_bytes = total_bytes.saturating_add(file_bytes);
+    }
+    DepotUpdatePlan {
+        work,
+        chunk_sizes,
+        total_bytes,
+    }
+}
+
 /// Turns steamroom's per-file progress events into monotonic byte progress
-/// for the files the plan actually has to write. Reused or skipped unchanged
-/// files are not charged, and `DepotProgress` (which counts the full manifest)
-/// is ignored so a small update never jumps to the full install size.
+/// for the work the plan actually has to do. File-based installs charge each
+/// planned file's bytes as its chunks complete; updates meter only new chunk
+/// downloads, and `DepotProgress` (which counts the full manifest) is ignored
+/// so a small update never jumps to the full install size.
 struct DepotProgressTracker {
     completed_bytes: u64,
     current_file_bytes: u64,
+    current_meter_start: u64,
     current_file: Option<String>,
     work: HashMap<String, u64>,
+    chunk_meter: Option<ChunkProgressMeter>,
     local_files: u64,
     total_files: u64,
     file: String,
 }
 
 impl DepotProgressTracker {
-    fn new(base_files: u64, work: HashMap<String, u64>) -> Self {
+    fn new(base_files: u64, work: HashMap<String, u64>, chunk_meter: Option<ChunkProgressMeter>) -> Self {
         let total_files = base_files.saturating_add(work.len() as u64);
         Self {
             completed_bytes: 0,
             current_file_bytes: 0,
+            current_meter_start: 0,
             current_file: None,
             work,
+            chunk_meter,
             local_files: 0,
             total_files,
             file: String::new(),
@@ -784,16 +884,28 @@ impl DepotProgressTracker {
                 self.file = filename.clone();
                 self.current_file = Some(filename.clone());
                 self.current_file_bytes = 0;
+                self.current_meter_start = self
+                    .chunk_meter
+                    .as_ref()
+                    .map(ChunkProgressMeter::done)
+                    .unwrap_or(0);
             }
             DownloadEvent::FileCompleted { filename } => {
                 if self.current_file.as_deref() == Some(filename.as_str()) {
-                    let counted = self.current_file_bytes;
-                    self.completed_bytes = self.completed_bytes.saturating_add(counted);
-                    if let Some(&planned) = self.work.get(filename) {
-                        self.completed_bytes = self
-                            .completed_bytes
-                            .saturating_add(planned.saturating_sub(counted));
-                        self.local_files = self.local_files.saturating_add(1);
+                    if self.chunk_meter.is_some() {
+                        if let Some(&planned) = self.work.get(filename) {
+                            self.completed_bytes = self.completed_bytes.saturating_add(planned);
+                            self.local_files = self.local_files.saturating_add(1);
+                        }
+                    } else {
+                        let counted = self.current_file_bytes;
+                        self.completed_bytes = self.completed_bytes.saturating_add(counted);
+                        if let Some(&planned) = self.work.get(filename) {
+                            self.completed_bytes = self
+                                .completed_bytes
+                                .saturating_add(planned.saturating_sub(counted));
+                            self.local_files = self.local_files.saturating_add(1);
+                        }
                     }
                     self.current_file = None;
                     self.current_file_bytes = 0;
@@ -810,14 +922,29 @@ impl DepotProgressTracker {
                 }
             }
             DownloadEvent::ChunkCompleted { bytes } => {
-                self.current_file_bytes = self.current_file_bytes.saturating_add(*bytes);
+                if self.chunk_meter.is_none() {
+                    self.current_file_bytes = self.current_file_bytes.saturating_add(*bytes);
+                }
             }
             _ => {}
         }
     }
 
     fn done_bytes(&self) -> u64 {
-        self.completed_bytes.saturating_add(self.current_file_bytes)
+        if let Some(meter) = &self.chunk_meter {
+            let active = self
+                .current_file
+                .as_ref()
+                .and_then(|file| {
+                    let planned = *self.work.get(file)?;
+                    let fetched = meter.done().saturating_sub(self.current_meter_start);
+                    Some(fetched.min(planned))
+                })
+                .unwrap_or(0);
+            self.completed_bytes.saturating_add(active)
+        } else {
+            self.completed_bytes.saturating_add(self.current_file_bytes)
+        }
     }
 }
 
@@ -866,14 +993,25 @@ pub(crate) async fn download_one_depot(
             )?;
         }
     }
-    // A repair passes the exact bad files it needs; installs and updates derive
-    // the work from the new manifest against the old one.
-    let (work_files, depot_bytes) = match planned_files {
+    // A repair passes the exact bad files it needs; installs use every file;
+    // an update with its old manifest meters only new chunk content so a huge
+    // changed archive is charged for its replacement chunks, not its size.
+    let (work_files, depot_bytes, chunk_progress) = match planned_files {
         Some(work) => {
             let total = work.values().copied().sum::<u64>();
-            (work, total)
+            (work, total, None)
         }
-        None => depot_work_files(manifest, old_manifest),
+        None => match old_manifest {
+            Some(old) => {
+                let plan = depot_update_plan(manifest, old);
+                let meter = ChunkProgressMeter::new(plan.chunk_sizes);
+                (plan.work, plan.total_bytes, Some(meter))
+            }
+            None => {
+                let (work, total) = depot_work_files(manifest, None);
+                (work, total, None)
+            }
+        },
     };
     let depot_files = work_files.len() as u64;
     let total_bytes = global_total_bytes.max(base_bytes.saturating_add(depot_bytes));
@@ -909,12 +1047,13 @@ pub(crate) async fn download_one_depot(
         .build()
         .map_err(steam_error)?;
     let network_bytes = Arc::new(AtomicU64::new(0));
-    let fetcher = Arc::new(CancellableChunkFetcher::with_network_meter(
+    let fetcher = Arc::new(CancellableChunkFetcher::with_meters(
         Arc::new(HostTokenCdnFetcher::new(
             client, app_number, depot_id, http, servers,
         )),
         cancel.clone(),
         network_bytes.clone(),
+        chunk_progress.clone(),
     ));
 
     let app_for_task = app.cloned();
@@ -922,7 +1061,7 @@ pub(crate) async fn download_one_depot(
     let name_owned = name.to_string();
     let phase_owned = phase.to_string();
     let pump = tokio::spawn(async move {
-        let mut progress = DepotProgressTracker::new(base_files, work_files);
+        let mut progress = DepotProgressTracker::new(base_files, work_files, chunk_progress);
         let mut last_emit = Instant::now();
         let mut last_time = Instant::now();
         let mut last_network_bytes = 0u64;
@@ -1442,7 +1581,10 @@ pub(crate) async fn install_app(
         .collect();
     let global_total = active_depots
         .iter()
-        .map(|depot| planned_depot_bytes(&depot.manifest, depot.old_manifest.as_ref()))
+        .map(|depot| match depot.old_manifest.as_ref() {
+            Some(old) => depot_update_plan(&depot.manifest, old).total_bytes,
+            None => depot_work_files(&depot.manifest, None).1,
+        })
         .sum::<u64>()
         .max(1);
     let required = match &existing {
