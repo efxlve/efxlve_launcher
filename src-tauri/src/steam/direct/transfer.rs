@@ -7,6 +7,7 @@
 //! succeeded, so an interrupted job never registers half an install.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
 use serde::Serialize;
+use sha1::{Digest, Sha1};
 use steamroom::cdn::{CdnServer, CdnServerPool};
 use steamroom::client::{LoggedIn, SteamClient};
 use steamroom::depot::manifest::{DepotManifest, ManifestFile};
@@ -88,6 +90,76 @@ impl StagingGuard {
     pub(crate) fn finish(self) {
         library::cleanup_staging(&self.game_dir);
     }
+}
+
+/// True when a manifest entry is a Steam `userconfig` / `versionedconfig`
+/// file that the user or game may edit and Steam does not treat as corrupt.
+pub(crate) fn is_user_config_file(file: &ManifestFile) -> bool {
+    let flags = DepotFileFlags::from_bits_retain(file.flags);
+    flags.contains(DepotFileFlags::USER_CONFIG)
+        || flags.contains(DepotFileFlags::VERSIONED_USER_CONFIG)
+}
+
+/// An existing userconfig file is never overwritten. A versionedconfig file is
+/// preserved while its manifest entry is unchanged, but is replaced when the
+/// depot actually revises it (Steam's documented update behavior).
+fn preserves_user_config_file(
+    file: &ManifestFile,
+    old: Option<&DepotManifest>,
+    game_dir: &Path,
+) -> bool {
+    let flags = DepotFileFlags::from_bits_retain(file.flags);
+    let user_config = flags.contains(DepotFileFlags::USER_CONFIG);
+    let versioned = flags.contains(DepotFileFlags::VERSIONED_USER_CONFIG);
+    if !user_config && !versioned {
+        return false;
+    }
+    let exists = library::validate_manifest_file(
+        game_dir,
+        &file.normalized_path(),
+        file.link_target.as_deref(),
+    )
+    .ok()
+    .and_then(|path| std::fs::symlink_metadata(path).ok())
+    .is_some();
+    if !exists {
+        return false;
+    }
+    if user_config {
+        return true;
+    }
+    let Some(old) = old else {
+        return true;
+    };
+    let key = path_compare_key(&file.normalized_path());
+    match old
+        .files
+        .iter()
+        .find(|old_file| path_compare_key(&old_file.normalized_path()) == key)
+    {
+        Some(old_file) => {
+            old_file.size == file.size
+                && old_file.sha_content == file.sha_content
+                && old_file.link_target == file.link_target
+        }
+        None => false,
+    }
+}
+
+pub(crate) fn job_manifest<'a>(
+    manifest: &'a DepotManifest,
+    old: Option<&DepotManifest>,
+    game_dir: &Path,
+    preserve_user_config: bool,
+) -> std::borrow::Cow<'a, DepotManifest> {
+    if !preserve_user_config || !manifest.files.iter().any(is_user_config_file) {
+        return std::borrow::Cow::Borrowed(manifest);
+    }
+    let mut filtered = manifest.clone();
+    filtered
+        .files
+        .retain(|file| !preserves_user_config_file(file, old, game_dir));
+    std::borrow::Cow::Owned(filtered)
 }
 
 fn old_layouts(old: &DepotManifest) -> (Vec<String>, HashMap<String, Vec<OldChunkLoc>>) {
@@ -764,7 +836,7 @@ fn depot_update_download_bytes(manifest: &DepotManifest, old: &DepotManifest) ->
     let mut total = 0u64;
     for file in &manifest.files {
         let flags = DepotFileFlags::from_bits_retain(file.flags);
-        if flags.is_directory() {
+        if flags.is_directory() || flags.contains(DepotFileFlags::USER_CONFIG) {
             continue;
         }
         let key = path_compare_key(&file.normalized_path());
@@ -788,7 +860,7 @@ fn depot_update_download_bytes(manifest: &DepotManifest, old: &DepotManifest) ->
 /// uncompressed bytes of the chunks the old manifest does not already contain.
 /// Reused chunks (including ones shifted inside a huge archive) cost nothing,
 /// so an update to a large file is charged only for its new chunks.
-struct DepotUpdatePlan {
+pub(crate) struct DepotUpdatePlan {
     /// Raw manifest filename -> new chunk bytes, used as the file work map.
     work: HashMap<String, u64>,
     /// New chunk id -> uncompressed size, for the fetcher's progress meter.
@@ -843,6 +915,218 @@ fn depot_update_plan(manifest: &DepotManifest, old: &DepotManifest) -> DepotUpda
         chunk_sizes,
         total_bytes,
     }
+}
+
+/// What progress accounting a depot job uses: file bytes for installs/repairs
+/// or new-chunk bytes for updates.
+pub(crate) enum DepotProgressPlan {
+    Files(HashMap<String, u64>),
+    Chunks(DepotUpdatePlan),
+}
+
+impl DepotProgressPlan {
+    fn total_bytes(&self) -> u64 {
+        match self {
+            Self::Files(work) => work.values().copied().sum(),
+            Self::Chunks(plan) => plan.total_bytes,
+        }
+    }
+}
+
+fn whole_file_sha1(path: &Path) -> Option<[u8; 20]> {
+    let mut handle = std::fs::File::open(path).ok()?;
+    let mut hasher = Sha1::new();
+    let mut buffer = vec![0u8; 1024 * 1024];
+    loop {
+        match handle.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => hasher.update(&buffer[..read]),
+            Err(_) => return None,
+        }
+    }
+    Some(hasher.finalize().into())
+}
+
+/// Builds the update plan without an old manifest by checking the installed
+/// files on disk, exactly matching the same-file/chunk reuse the download job
+/// can perform. Avoids charging a huge changed archive for chunks that already
+/// exist at their new offsets.
+fn depot_disk_update_plan_sync(
+    manifest: &DepotManifest,
+    game_dir: &Path,
+    cancel: &CancelToken,
+) -> Result<DepotUpdatePlan, String> {
+    let mut work = HashMap::new();
+    let mut chunk_sizes = HashMap::new();
+    let mut total_bytes = 0u64;
+    let mut buffer = vec![0u8; 1024 * 1024];
+
+    for file in &manifest.files {
+        if cancel.is_cancelled() {
+            return Err("@t:dl.cancelled".to_string());
+        }
+        let flags = DepotFileFlags::from_bits_retain(file.flags);
+        if flags.is_directory() || flags.is_symlink() || file.link_target.is_some() {
+            continue;
+        }
+        if file.chunks.is_empty() && file.size == 0 {
+            continue;
+        }
+        let mut offsets = Vec::with_capacity(file.chunks.len());
+        let mut contiguous = true;
+        let mut running = 0u64;
+        for chunk in &file.chunks {
+            let offset = chunk.offset.unwrap_or(running);
+            if offset != running {
+                contiguous = false;
+            }
+            offsets.push(offset);
+            running = offset.saturating_add(u64::from(chunk.uncompressed_size));
+        }
+        let covers_file = contiguous && running == file.size;
+        let mut reused = vec![false; file.chunks.len()];
+        let mut unchanged = false;
+        if let Ok(path) = library::validate_manifest_file(
+            game_dir,
+            &file.normalized_path(),
+            file.link_target.as_deref(),
+        ) {
+            if let Ok(meta) = std::fs::symlink_metadata(&path) {
+                if meta.is_file() && !meta.file_type().is_symlink() {
+                    let existing_len = meta.len();
+                    let mut whole_matches = false;
+                    if covers_file {
+                        if let Ok(mut handle) = std::fs::File::open(&path) {
+                            let check_whole =
+                                existing_len == file.size && file.sha_content.is_some();
+                            let mut whole_hasher = check_whole.then(Sha1::new);
+                            let mut complete = true;
+                            for (index, chunk) in file.chunks.iter().enumerate() {
+                                if cancel.is_cancelled() {
+                                    return Err("@t:dl.cancelled".to_string());
+                                }
+                                let mut remaining = u64::from(chunk.uncompressed_size);
+                                let mut chunk_hasher = Sha1::new();
+                                while remaining > 0 {
+                                    let want = remaining.min(buffer.len() as u64) as usize;
+                                    if handle.read_exact(&mut buffer[..want]).is_err() {
+                                        complete = false;
+                                        break;
+                                    }
+                                    if let Some(hasher) = whole_hasher.as_mut() {
+                                        hasher.update(&buffer[..want]);
+                                    }
+                                    chunk_hasher.update(&buffer[..want]);
+                                    remaining -= want as u64;
+                                }
+                                if !complete {
+                                    break;
+                                }
+                                let digest: [u8; 20] = chunk_hasher.finalize().into();
+                                if chunk.id.0 != [0u8; 20] && digest == chunk.id.0 {
+                                    reused[index] = true;
+                                }
+                            }
+                            if complete {
+                                if let (Some(hasher), Some(expected)) =
+                                    (whole_hasher, file.sha_content)
+                                {
+                                    let digest: [u8; 20] = hasher.finalize().into();
+                                    if digest == expected {
+                                        whole_matches = true;
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if existing_len == file.size {
+                            if let Some(expected) = file.sha_content {
+                                if whole_file_sha1(&path) == Some(expected) {
+                                    whole_matches = true;
+                                }
+                            }
+                        }
+                        if !whole_matches {
+                            if let Ok(mut handle) = std::fs::File::open(&path) {
+                                for (index, chunk) in file.chunks.iter().enumerate() {
+                                    if cancel.is_cancelled() {
+                                        return Err("@t:dl.cancelled".to_string());
+                                    }
+                                    if chunk.id.0 == [0u8; 20] {
+                                        continue;
+                                    }
+                                    let size = u64::from(chunk.uncompressed_size);
+                                    let end = offsets[index].saturating_add(size);
+                                    if end > existing_len {
+                                        continue;
+                                    }
+                                    if handle.seek(SeekFrom::Start(offsets[index])).is_err() {
+                                        continue;
+                                    }
+                                    let mut hasher = Sha1::new();
+                                    let mut remaining = size;
+                                    let mut ok = true;
+                                    while remaining > 0 {
+                                        let want = remaining.min(buffer.len() as u64) as usize;
+                                        if handle.read_exact(&mut buffer[..want]).is_err() {
+                                            ok = false;
+                                            break;
+                                        }
+                                        hasher.update(&buffer[..want]);
+                                        remaining -= want as u64;
+                                    }
+                                    if ok {
+                                        let digest: [u8; 20] = hasher.finalize().into();
+                                        if digest == chunk.id.0 {
+                                            reused[index] = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    unchanged = whole_matches;
+                }
+            }
+        }
+        if unchanged {
+            continue;
+        }
+        let mut file_bytes = 0u64;
+        for (index, chunk) in file.chunks.iter().enumerate() {
+            if reused[index] {
+                continue;
+            }
+            let bytes = u64::from(chunk.uncompressed_size);
+            file_bytes = file_bytes.saturating_add(bytes);
+            if chunk.id.0 != [0u8; 20] {
+                chunk_sizes.entry(chunk.id.0).or_insert(bytes);
+            }
+        }
+        if file.chunks.is_empty() {
+            file_bytes = file.size;
+        }
+        work.insert(file.filename.clone(), file_bytes);
+        total_bytes = total_bytes.saturating_add(file_bytes);
+    }
+    Ok(DepotUpdatePlan {
+        work,
+        chunk_sizes,
+        total_bytes,
+    })
+}
+
+async fn depot_disk_update_plan(
+    manifest: &DepotManifest,
+    game_dir: &Path,
+    cancel: &Arc<CancelToken>,
+) -> Result<DepotUpdatePlan, String> {
+    let manifest = manifest.clone();
+    let game_dir = game_dir.to_path_buf();
+    let cancel = cancel.clone();
+    tokio::task::spawn_blocking(move || depot_disk_update_plan_sync(&manifest, &game_dir, &cancel))
+        .await
+        .map_err(|error| format!("@t:steamDirect.failed\u{1f}{error}"))?
 }
 
 /// Turns steamroom's per-file progress events into monotonic byte progress
@@ -960,7 +1244,7 @@ pub(crate) async fn download_one_depot(
     key: &DepotKey,
     game_dir: &Path,
     old_manifest: Option<&DepotManifest>,
-    planned_files: Option<HashMap<String, u64>>,
+    progress_plan: DepotProgressPlan,
     servers: &[CdnServer],
     client: &SteamClient<LoggedIn>,
     cancel: &Arc<CancelToken>,
@@ -993,25 +1277,15 @@ pub(crate) async fn download_one_depot(
             )?;
         }
     }
-    // A repair passes the exact bad files it needs; installs use every file;
-    // an update with its old manifest meters only new chunk content so a huge
-    // changed archive is charged for its replacement chunks, not its size.
-    let (work_files, depot_bytes, chunk_progress) = match planned_files {
-        Some(work) => {
+    let (work_files, depot_bytes, chunk_progress) = match progress_plan {
+        DepotProgressPlan::Files(work) => {
             let total = work.values().copied().sum::<u64>();
             (work, total, None)
         }
-        None => match old_manifest {
-            Some(old) => {
-                let plan = depot_update_plan(manifest, old);
-                let meter = ChunkProgressMeter::new(plan.chunk_sizes);
-                (plan.work, plan.total_bytes, Some(meter))
-            }
-            None => {
-                let (work, total) = depot_work_files(manifest, None);
-                (work, total, None)
-            }
-        },
+        DepotProgressPlan::Chunks(plan) => {
+            let meter = ChunkProgressMeter::new(plan.chunk_sizes);
+            (plan.work, plan.total_bytes, Some(meter))
+        }
     };
     let depot_files = work_files.len() as u64;
     let total_bytes = global_total_bytes.max(base_bytes.saturating_add(depot_bytes));
@@ -1342,15 +1616,34 @@ pub(crate) async fn inspect_plan_content(
             delta_complete = false;
             continue;
         }
-        let old_manifest = content::cached_manifest(depot_id, old_id, &key)
+        let mut old_manifest = content::cached_manifest(depot_id, old_id, &key)
             .or_else(|| content::steam_cached_manifest(steam, depot_id, old_id, &key));
+        if old_manifest.is_none() {
+            // The dialog probe can still compare against the served old
+            // manifest when neither local cache has it.
+            if let Ok((manifest, _, _)) = content::get_manifest(
+                client,
+                &manifest_cdn,
+                &manifest_pool,
+                &servers,
+                app_id,
+                depot_id,
+                old_id,
+                &branch,
+                Some(key.clone()),
+            )
+            .await
+            {
+                old_manifest = Some(manifest);
+            }
+        }
         match old_manifest {
             Some(old) => {
                 delta_total =
                     delta_total.saturating_add(depot_update_download_bytes(&manifest, &old));
             }
             None => {
-                // No local old manifest; fall back to the depot's published
+                // No old manifest anywhere; fall back to the depot's published
                 // full download size instead of guessing a delta.
                 delta_total = delta_total.saturating_add(depot.download_bytes);
             }
@@ -1579,14 +1872,6 @@ pub(crate) async fn install_app(
         .iter()
         .filter(|depot| !(mode == "update" && !depot.changed))
         .collect();
-    let global_total = active_depots
-        .iter()
-        .map(|depot| match depot.old_manifest.as_ref() {
-            Some(old) => depot_update_plan(&depot.manifest, old).total_bytes,
-            None => depot_work_files(&depot.manifest, None).1,
-        })
-        .sum::<u64>()
-        .max(1);
     let required = match &existing {
         Some(info) if game_dir.exists() && mode != "repair" => {
             required_update_space(&prepared, info)
@@ -1615,6 +1900,37 @@ pub(crate) async fn install_app(
             game_dir.display()
         )
     })?;
+    // An update with no recoverable old manifest is planned against the files
+    // on disk so its progress and ETA still describe only the needed chunks.
+    let mut plans = Vec::with_capacity(active_depots.len());
+    let mut job_manifests = Vec::with_capacity(active_depots.len());
+    for depot in &active_depots {
+        if cancel.is_cancelled() {
+            return Err("@t:dl.cancelled".to_string());
+        }
+        let job = job_manifest(
+            &depot.manifest,
+            depot.old_manifest.as_ref(),
+            &game_dir,
+            mode != "install",
+        );
+        let plan = if let Some(old) = depot.old_manifest.as_ref() {
+            DepotProgressPlan::Chunks(depot_update_plan(job.as_ref(), old))
+        } else if mode == "update" {
+            DepotProgressPlan::Chunks(
+                depot_disk_update_plan(job.as_ref(), &game_dir, &cancel).await?,
+            )
+        } else {
+            DepotProgressPlan::Files(depot_work_files(job.as_ref(), None).0)
+        };
+        job_manifests.push(job);
+        plans.push(plan);
+    }
+    let global_total = plans
+        .iter()
+        .map(DepotProgressPlan::total_bytes)
+        .sum::<u64>()
+        .max(1);
     super::emit_progress(
         app,
         &app_id_text,
@@ -1628,7 +1944,11 @@ pub(crate) async fn install_app(
         "",
     );
 
-    for depot in active_depots {
+    for ((depot, job), plan) in active_depots
+        .into_iter()
+        .zip(job_manifests.into_iter())
+        .zip(plans.into_iter())
+    {
         if cancel.is_cancelled() {
             return Err("@t:dl.cancelled".to_string());
         }
@@ -1637,11 +1957,11 @@ pub(crate) async fn install_app(
             &app_id_text,
             &name,
             depot.depot_id,
-            &depot.manifest,
+            job.as_ref(),
             &depot.key,
             &game_dir,
             depot.old_manifest.as_ref(),
-            None,
+            plan,
             &servers,
             &client,
             &cancel,

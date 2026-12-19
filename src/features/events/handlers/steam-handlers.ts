@@ -509,13 +509,20 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
       void steamDirectVerify(id, false)
         .then((report) => {
           const failed = report.missing + report.corrupt > 0;
+          const badFiles = report.badFiles ?? [];
+          const badPreview = badFiles.length
+            ? ` · ${badFiles.slice(0, 3).join(", ")}${badFiles.length > 3 ? "…" : ""}`
+            : "";
           const text = failed
             ? i18nT("steamDirect.verifyProblems", {
                 missing: report.missing,
                 corrupt: report.corrupt,
-              })
+              }) + badPreview
             : i18nT("verify.successDetail");
-          if (verifyStatus) verifyStatus.textContent = text;
+          if (verifyStatus) {
+            verifyStatus.textContent = text;
+            verifyStatus.title = badFiles.join("\n");
+          }
           toast(text, failed ? "err" : "ok");
           if (failed) {
             S.steamDirectNeedsRepair.add(id);

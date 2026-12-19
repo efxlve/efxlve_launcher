@@ -356,6 +356,105 @@ fn update_progress_counts_a_planned_file_already_current_on_disk() {
 }
 
 #[test]
+fn user_config_files_are_preserved_only_until_a_versioned_change_arrives() {
+    let root = std::env::temp_dir().join(format!(
+        "efxlve-steam-direct-userconfig-job-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    let game = root.join("Game");
+    std::fs::create_dir_all(&game).unwrap();
+    std::fs::write(game.join("user.ini"), b"user edit").unwrap();
+    std::fs::write(game.join("versioned.ini"), b"local edit").unwrap();
+    std::fs::write(game.join("stable.ini"), b"local edit").unwrap();
+
+    let mut user = ManifestFile::new("user.ini".into(), 30);
+    user.flags = DepotFileFlags::USER_CONFIG.bits();
+    user.sha_content = Some([9u8; 20]);
+    let mut versioned = ManifestFile::new("versioned.ini".into(), 40);
+    versioned.flags = DepotFileFlags::VERSIONED_USER_CONFIG.bits();
+    versioned.sha_content = Some([2u8; 20]);
+    let mut stable = ManifestFile::new("stable.ini".into(), 20);
+    stable.flags = DepotFileFlags::VERSIONED_USER_CONFIG.bits();
+    stable.sha_content = Some([1u8; 20]);
+    let mut old_versioned = versioned.clone();
+    old_versioned.size = 20;
+    old_versioned.sha_content = Some([1u8; 20]);
+    let new = DepotManifest::new(vec![user.clone(), versioned, stable.clone()]);
+    let old = DepotManifest::new(vec![user.clone(), old_versioned, stable]);
+
+    let job = job_manifest(&new, Some(&old), &game, true);
+    let names: Vec<&str> = job
+        .files
+        .iter()
+        .map(|file| file.filename.as_str())
+        .collect();
+    assert_eq!(names, ["versioned.ini"]);
+    assert_eq!(job_manifest(&new, Some(&old), &game, false).files.len(), 3);
+    assert_eq!(depot_update_download_bytes(&new, &old), 0);
+
+    // A default that is not on disk yet is still installed.
+    std::fs::remove_file(game.join("user.ini")).unwrap();
+    let fresh = job_manifest(&new, Some(&old), &game, true);
+    let names: Vec<&str> = fresh
+        .files
+        .iter()
+        .map(|file| file.filename.as_str())
+        .collect();
+    assert_eq!(names, ["user.ini", "versioned.ini"]);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn disk_update_plan_reuses_matching_chunks_and_skips_unchanged_files() {
+    use sha1::{Digest, Sha1};
+    use steamroom::depot::manifest::ManifestChunk;
+
+    fn sha1_bytes(data: &[u8]) -> [u8; 20] {
+        let mut hasher = Sha1::new();
+        hasher.update(data);
+        hasher.finalize().into()
+    }
+    let chunk = |data: &[u8]| {
+        ManifestChunk::new(ChunkId(sha1_bytes(data)), 0, data.len() as u32)
+    };
+
+    let root = std::env::temp_dir().join(format!(
+        "efxlve-steam-direct-disk-plan-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    let game = root.join("Game");
+    std::fs::create_dir_all(&game).unwrap();
+    std::fs::write(game.join("same.bin"), b"helloworld").unwrap();
+    std::fs::write(game.join("changed.bin"), b"AAAAAAAAAA").unwrap();
+
+    let mut same = ManifestFile::new("same.bin".into(), 10);
+    same.sha_content = Some(sha1_bytes(b"helloworld"));
+    same.chunks = vec![chunk(b"hello"), chunk(b"world")];
+
+    let mut changed = ManifestFile::new("changed.bin".into(), 10);
+    changed.sha_content = Some(sha1_bytes(b"AAAAABBBBB"));
+    changed.chunks = vec![chunk(b"AAAAA"), chunk(b"BBBBB")];
+
+    let mut added = ManifestFile::new("new.bin".into(), 3);
+    added.sha_content = Some(sha1_bytes(b"XYZ"));
+    added.chunks = vec![chunk(b"XYZ")];
+
+    let manifest = DepotManifest::new(vec![same, changed, added]);
+    let plan =
+        depot_disk_update_plan_sync(&manifest, &game, &CancelToken::new()).unwrap();
+    assert_eq!(plan.total_bytes, 8);
+    assert_eq!(plan.work.get("changed.bin"), Some(&5));
+    assert_eq!(plan.work.get("new.bin"), Some(&3));
+    assert!(!plan.work.contains_key("same.bin"));
+    assert_eq!(plan.chunk_sizes.get(&sha1_bytes(b"BBBBB")), Some(&5));
+    assert_eq!(plan.chunk_sizes.get(&sha1_bytes(b"XYZ")), Some(&3));
+    assert!(!plan.chunk_sizes.contains_key(&sha1_bytes(b"AAAAA")));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn update_progress_charges_only_new_chunks_in_a_huge_changed_file() {
     use steamroom::depot::manifest::ManifestChunk;
 

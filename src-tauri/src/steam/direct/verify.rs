@@ -47,6 +47,7 @@ enum FileState {
     Ok,
     Missing,
     Corrupt,
+    Unreadable,
 }
 
 async fn cancel_or<T>(
@@ -95,7 +96,7 @@ impl VerifySink {
         for manifest in manifests {
             for file in &manifest.files {
                 let flags = DepotFileFlags::from_bits_retain(file.flags);
-                if flags.is_directory() {
+                if flags.is_directory() || transfer::is_user_config_file(file) {
                     continue;
                 }
                 total_files += 1;
@@ -170,7 +171,7 @@ where
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(FileState::Missing)
         }
-        Err(_) => return Ok(FileState::Corrupt),
+        Err(_) => return Ok(FileState::Unreadable),
     };
     if meta.is_dir() || meta.file_type().is_symlink() {
         return Ok(FileState::Corrupt);
@@ -178,12 +179,13 @@ where
     if meta.len() != expected_size {
         return Ok(FileState::Corrupt);
     }
-    let Some(expected) = expected_sha else {
+    let Some(expected) = expected_sha.filter(|sha| *sha != [0u8; 20]) else {
         return Ok(FileState::Ok);
     };
     let Ok(mut file) = std::fs::File::open(path) else {
-        // Read-only files are fine; a permission error is a real failure.
-        return Ok(FileState::Corrupt);
+        // Read-only files are fine; a permission/sharing error is not proof of
+        // corruption and must not offer a destructive repair.
+        return Ok(FileState::Unreadable);
     };
     let mut hasher = Sha1::new();
     let mut buf = [0u8; 64 * 1024];
@@ -194,7 +196,7 @@ where
                 hasher.update(&buf[..read]);
                 on_read(read as u64)?;
             }
-            Err(_) => return Ok(FileState::Corrupt),
+            Err(_) => return Ok(FileState::Unreadable),
         }
     }
     let digest: [u8; 20] = hasher.finalize().into();
@@ -239,8 +241,10 @@ fn verify_manifests_inner(
             let flags = DepotFileFlags::from_bits_retain(file.flags);
             // Directory entries are placeholders for empty folders, not files
             // to hash; treating them as files marked every existing folder
-            // corrupt. Regular files create their parent folders themselves.
-            if flags.is_directory() {
+            // corrupt. User-config files are edited by the game/user and Steam
+            // neither updates nor flags them. Regular files create their parent
+            // folders themselves.
+            if flags.is_directory() || transfer::is_user_config_file(file) {
                 continue;
             }
             if let Some(sink) = sink.as_deref() {
@@ -337,6 +341,12 @@ fn verify_manifests_inner(
                     if report.bad_files.len() < 200 {
                         report.bad_files.push(rel.clone());
                     }
+                }
+                FileState::Unreadable => {
+                    // A locked or unreadable file is not proven corrupt; count
+                    // it with the unsupported entries instead of triggering a
+                    // repair that would overwrite it.
+                    report.unsupported += 1;
                 }
             }
             let remaining = file.size.saturating_sub(consumed);
@@ -476,7 +486,7 @@ pub(crate) async fn verify_app(
         app,
         &app_id_text,
         &name,
-        if repair { "repair" } else { "verify" },
+        "verify",
         cancel.clone(),
         &manifests_for_sink,
     );
@@ -537,16 +547,17 @@ pub(crate) async fn verify_app(
         if cancel.is_cancelled() {
             return Err("@t:dl.cancelled".to_string());
         }
+        let job = transfer::job_manifest(&depot.manifest, None, &game_dir, true);
         let run = transfer::download_one_depot(
             app,
             &app_id_text,
             &name,
             depot.depot_id,
-            &depot.manifest,
+            job.as_ref(),
             &depot.key,
             &game_dir,
             None,
-            Some(bad_work[index].clone()),
+            transfer::DepotProgressPlan::Files(bad_work[index].clone()),
             &servers,
             &client,
             &cancel,
@@ -654,6 +665,28 @@ mod tests {
         assert_eq!(bad_bytes, vec![5]);
         assert_eq!(bad_work[0].get("bad.bin"), Some(&5));
         assert!(!bad_work[0].contains_key("good.bin"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn user_config_files_do_not_trigger_a_repair() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-verify-userconfig-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("settings.ini"), b"changed by the game").unwrap();
+        let mut config = ManifestFile::new("settings.ini".into(), 7);
+        config.flags = DepotFileFlags::USER_CONFIG.bits();
+        config.sha_content = Some(sha1_of(b"default"));
+        let manifest = DepotManifest::new(vec![config]);
+        let report = verify_manifests(&game, &[manifest]);
+        assert_eq!(report.files, 0);
+        assert_eq!(report.checked, 0);
+        assert_eq!(report.corrupt, 0);
+        assert_eq!(report.missing, 0);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
