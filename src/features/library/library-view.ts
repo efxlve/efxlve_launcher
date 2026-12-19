@@ -42,6 +42,7 @@ import { initLibraryHeadAutoHide } from "./library-head";
 import { buildLibraryGroups, effectiveLibGroupBy, getGroupByOptions, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
 import { effectiveReleaseYear, getSortOptions, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
+import { collectionRailSignature, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
 
 /**
  * Parses the search box into plain terms plus `key:value` operators:
@@ -732,6 +733,9 @@ function libraryResultKey(): string {
  */
 let lastCollectionsSig = "";
 
+/** Displayed rail content fingerprint; counts moving needs a full rebuild. */
+let lastCollectionRailSig = "";
+
 function collectionsSignature(): string {
   return S.epicCollections.map((c) => `${c.id}\x1f${c.name}\x1f${c.app_names.join(",")}`).join("\x1e");
 }
@@ -1126,9 +1130,10 @@ export function patchLibraryGridInPlace(): boolean {
   if (S.view !== "library") return false;
   const resultsEl = document.getElementById("lib-results");
   if (!resultsEl) return false;
-  // Collection counts and labels live in the header; a change needs the full
-  // page rebuild, not the card-only patch.
+  // Collection counts and labels live in the header and the rail; a change
+  // needs the full page rebuild, not the card-only patch.
   if (collectionsSignature() !== lastCollectionsSig) return false;
+  if (collectionRailSignature() !== lastCollectionRailSig) return false;
   // The sync note sits outside the grid; a changed note needs a full rebuild.
   const noteEl = document.getElementById("lib-sync-note");
   if ((noteEl?.textContent ?? "") !== (S.epicSyncNote || "")) return false;
@@ -1835,7 +1840,7 @@ function libraryFilterTabsHtml(): string {
   const pins = pinnedCollectionsForTabs();
   const pinnedActive = !isCompactFilterStrip() && pins.some((col) => col.id === S.activeCollectionId);
   const colDropdown = `
-      <button class="tab lib-filter lib-col-dropdown-btn lib-col-tab ${isColActive && !pinnedActive ? "active" : ""}" data-act="open-col-gallery" title="${esc(t("col.allCollections"))}">
+      <button class="tab lib-filter lib-col-dropdown-btn lib-col-tab ${isColActive && !pinnedActive ? "active" : ""}" data-act="open-col-rail" title="${esc(t("col.allCollections"))}">
         <span>${esc(collectionsTabLabel())}</span>
         ${icon("layers", 14)}
       </button>`;
@@ -1868,6 +1873,7 @@ export function renderEpic(): string {
   // covers back before the network copies are needed.
   void primeVisibleCovers();
   lastCollectionsSig = collectionsSignature();
+  lastCollectionRailSig = collectionRailSignature();
   if (!isTauri) {
     return emptyState("zap", t("lib.epicIntegration"), t("lib.desktopOnly"));
   }
@@ -1982,12 +1988,19 @@ export function renderEpic(): string {
     if (activeTab) activeTab.scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 
+  const showRail = hasGames || S.epicCollections.length > 0;
+  const pageClass = `page lib-page${S.colRailCollapsed ? " col-rail-collapsed" : ""}${S.isColRailOpen ? " col-rail-open" : ""}`;
   return `
-    <div class="page lib-page">
+    <div class="${pageClass}">
       ${libraryHeader(tools, filters)}
       ${S.epicSyncNote ? `<p class="page-sub" id="lib-sync-note">${esc(S.epicSyncNote)}</p>` : ""}
       ${hasGames && !tipHintSeen("library-card-menu") ? contextHintHtml("library-card-menu", t("tips.hint.libraryMenu")) : ""}
-      <div id="lib-results">${renderEpicItems()}</div>
+      <div class="lib-body${showRail ? "" : " no-rail"}">
+        ${showRail ? renderCollectionRail() : ""}
+        <div class="lib-content">
+          <div id="lib-results">${renderEpicItems()}</div>
+        </div>
+      </div>
     </div>`;
 }
 
@@ -2040,6 +2053,7 @@ export function updateLibraryFilterInPlace(): boolean {
   });
   syncLibraryHeadingCount();
   syncLibFilterUi();
+  syncCollectionRailActive();
   return true;
 }
 

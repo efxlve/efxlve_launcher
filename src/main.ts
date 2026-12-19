@@ -55,6 +55,7 @@ import { closeRenameGameModal } from "./features/library/game-title";
 import { closeLibFilterPanel } from "./features/library/library-filters";
 import { closeHideAchievementsModal } from "./features/profile/hide-achievements";
 import { patchLibraryGridInPlace, positionColDropdownMenu, renderEpic, setupLibScrollObserver } from "./features/library/library-view";
+import { closeCollectionRailDrawer } from "./features/collections/collections-rail";
 import { renderAccounts } from "./features/accounts/accounts-view";
 import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/music-view";
 import { initMiniPlayer } from "./features/music/mini-player";
@@ -270,6 +271,7 @@ function render(): void {
   if (S.view !== "library") {
     hideLibraryAlphaRail();
     if (S.isFilterPanelOpen) closeLibFilterPanel();
+    if (S.isColRailOpen) closeCollectionRailDrawer();
   }
 
   // Page-enter animation only on a real view change. The class is dropped

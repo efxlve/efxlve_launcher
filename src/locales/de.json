@@ -5214,5 +5214,9 @@
   "battlenet.clientRunning": "Close the Battle.net client before uninstalling this game.",
   "xbox.packageDone": "{a1} package downloaded.",
   "xbox.packageFailed": "{a1} download failed: {a2}",
-  "xbox.packageCancelled": "Xbox package download cancelled."
+  "xbox.packageCancelled": "Xbox package download cancelled.",
+  "col.manageCollections": "Sammlungen verwalten",
+  "col.collapseRail": "Sammlungen einklappen",
+  "col.searchRail": "Sammlungen durchsuchen",
+  "col.railNoMatch": "Keine passenden Sammlungen"
 }

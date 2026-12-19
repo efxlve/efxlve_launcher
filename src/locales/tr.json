@@ -5214,5 +5214,9 @@
   "battlenet.clientRunning": "Bu oyunu kaldırmadan önce Battle.net istemcisini kapat.",
   "xbox.packageDone": "{a1} paketi indirildi.",
   "xbox.packageFailed": "{a1} indirmesi başarısız: {a2}",
-  "xbox.packageCancelled": "Xbox paket indirmesi iptal edildi."
+  "xbox.packageCancelled": "Xbox paket indirmesi iptal edildi.",
+  "col.manageCollections": "Koleksiyonları yönet",
+  "col.collapseRail": "Koleksiyonları daralt",
+  "col.searchRail": "Koleksiyonlarda ara",
+  "col.railNoMatch": "Eşleşen koleksiyon yok"
 }

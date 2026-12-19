@@ -554,6 +554,28 @@ export function allStoreSummaries(): EpicSummary[] {
   return [...items, ...gog, ...amazon, ...itch, ...steam, ...companion, ...custom].map(applyCustomTitle);
 }
 
+let uniqueStoreSummariesRev = -1;
+let uniqueStoreSummariesCache: EpicSummary[] = [];
+
+/**
+ * One representative summary per title across every store copy (the installed
+ * copy wins), with hidden games left out. Collections and series count games,
+ * not store copies, so their member lists come from this view.
+ */
+export function uniqueStoreSummaries(): readonly EpicSummary[] {
+  if (uniqueStoreSummariesRev === S.libraryDataRev) return uniqueStoreSummariesCache;
+  const byId = new Map<string, EpicSummary>();
+  for (const s of allStoreSummaries()) {
+    if (S.hiddenGames.has(s.appName)) continue;
+    const id = canonicalGameTitle(s.title) || `key:${s.appName.toLowerCase()}`;
+    const current = byId.get(id);
+    if (!current || (!current.installed && s.installed)) byId.set(id, s);
+  }
+  uniqueStoreSummariesRev = S.libraryDataRev;
+  uniqueStoreSummariesCache = [...byId.values()];
+  return uniqueStoreSummariesCache;
+}
+
 /** Apply the EA-backed installed facts to a primary-store copy. */
 function withCopyOverride(appName: string, summary: EpicSummary | undefined): EpicSummary | undefined {
   if (!summary) return undefined;

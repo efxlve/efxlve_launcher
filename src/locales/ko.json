@@ -5214,5 +5214,9 @@
   "battlenet.clientRunning": "Close the Battle.net client before uninstalling this game.",
   "xbox.packageDone": "{a1} package downloaded.",
   "xbox.packageFailed": "{a1} download failed: {a2}",
-  "xbox.packageCancelled": "Xbox package download cancelled."
+  "xbox.packageCancelled": "Xbox package download cancelled.",
+  "col.manageCollections": "컬렉션 관리",
+  "col.collapseRail": "컬렉션 접기",
+  "col.searchRail": "컬렉션 검색",
+  "col.railNoMatch": "일치하는 컬렉션이 없습니다"
 }

@@ -125,6 +125,7 @@ import {
   LIB_PAGE_SIZE_KEY,
   STARTUP_TAB_KEY,
   PINNED_COLLECTIONS_KEY,
+  COL_RAIL_COLLAPSED_KEY,
   PREFERRED_VERSION_KEY,
   SOURCE_FILTER_KEY,
   SOURCE_FILTER_INTRODUCED_KEY,
@@ -531,6 +532,12 @@ export const S = {
   renameModalAppName: (null) as string | null,
   /** Active library grouping dimension ("none" = flat). */
   libGroupBy: normalizeLibGroupBy(localStorage.getItem(LIB_GROUP_BY_KEY)),
+  /** Collections rail collapsed on wide screens (persisted). */
+  colRailCollapsed: localStorage.getItem(COL_RAIL_COLLAPSED_KEY) === "true",
+  /** Collections rail off-canvas drawer open on narrow screens (session only). */
+  isColRailOpen: false,
+  /** Filter text of the collections rail search; survives full library repaints. */
+  colRailQuery: "",
   /** Collapsed group keys formatted as `${groupBy}:${groupId}`. */
   collapsedLibGroups: loadStrSet(LIB_COLLAPSED_GROUPS_KEY),
   /** Blurred game art behind the shell instead of the flat theme background. */

@@ -37,6 +37,11 @@ import {
   updateCollectionPinUi,
   updateMarkerUi,
 } from "../../collections/collections-view";
+import {
+  clearCollectionRailSearch,
+  closeCollectionRail,
+  openCollectionRail,
+} from "../../collections/collections-rail";
 
 export function handleCollectionAction(act: string | undefined, t: HTMLElement, id?: string, targetEl?: HTMLElement): boolean {
   if (!act) return false;
@@ -66,13 +71,25 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       openCollectionGallery();
       return true;
 
+    case "open-col-rail":
+      openCollectionRail();
+      return true;
+
+    case "close-col-rail":
+      closeCollectionRail();
+      return true;
+
+    case "col-rail-search-clear":
+      clearCollectionRailSearch();
+      return true;
+
     case "open-collections":
-      // The gallery filters the library, so open the page that owns it first.
+      // The rail filters the library, so open the page that owns it first.
       if (S.view !== "library") {
         setView("library");
         render();
       }
-      openCollectionGallery();
+      openCollectionRail();
       return true;
 
     case "close-col-gallery":

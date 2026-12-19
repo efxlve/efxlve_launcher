@@ -47,6 +47,7 @@ import { pushClipSettings } from "../screenshots/ss-settings";
 import {
   closeCollectionModal,
 } from "../collections/collections-view";
+import { clearCollectionRailSearch, closeCollectionRailDrawer, filterCollectionRailRows } from "../collections/collections-rail";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeHideGamesModal } from "../library/hide-games";
 import { closeHideAchievementsModal } from "../profile/hide-achievements";
@@ -420,6 +421,20 @@ document.addEventListener("keydown", (e) => {
     }
     if (S.selectiveInstallOptions) {
       closeSelectiveModal();
+      return;
+    }
+    if (S.isColRailOpen) {
+      // The narrow collections drawer: Escape clears a typed search first,
+      // then closes the drawer.
+      const railSearch = document.activeElement instanceof HTMLInputElement && document.activeElement.id === "col-rail-search"
+        ? document.activeElement
+        : null;
+      if (railSearch && railSearch.value.length > 0) clearCollectionRailSearch();
+      else closeCollectionRailDrawer();
+      return;
+    }
+    if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === "col-rail-search" && document.activeElement.value.length > 0) {
+      clearCollectionRailSearch();
       return;
     }
     if (S.isFilterPanelOpen) {
@@ -856,6 +871,11 @@ document.addEventListener("keydown", (event) => {
 
 document.addEventListener("input", (e) => {
   const t = e.target as HTMLElement;
+  if (t.id === "col-rail-search") {
+    S.colRailQuery = (t as HTMLInputElement).value;
+    filterCollectionRailRows(S.colRailQuery);
+    return;
+  }
   if (t.id === "backups-search") {
     S.backupsQuery = (t as HTMLInputElement).value;
     applyBackupsDomFilter();

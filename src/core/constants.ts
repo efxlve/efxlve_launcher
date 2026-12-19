@@ -394,6 +394,8 @@ export const PROFILE_ACTIVITY_RANGE_KEY = "efxlve-profile-activity-range";
 export const FAV_KEY = "efxlve-favorites";
 /** Collection ids pinned as their own tabs in the library filter strip. */
 export const PINNED_COLLECTIONS_KEY = "efxlve-pinned-collections";
+/** Whether the library collections rail is collapsed on wide screens. */
+export const COL_RAIL_COLLAPSED_KEY = "efxlve-col-rail-collapsed";
 /** App names hidden from the library, sidebar and search. */
 export const HIDDEN_KEY = "efxlve-hidden-games";
 /** Games whose pending update indicators/badges have been cleared/dismissed by the user. */

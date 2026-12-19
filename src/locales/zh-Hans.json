@@ -5214,5 +5214,9 @@
   "battlenet.clientRunning": "Close the Battle.net client before uninstalling this game.",
   "xbox.packageDone": "{a1} package downloaded.",
   "xbox.packageFailed": "{a1} download failed: {a2}",
-  "xbox.packageCancelled": "Xbox package download cancelled."
+  "xbox.packageCancelled": "Xbox package download cancelled.",
+  "col.manageCollections": "管理合集",
+  "col.collapseRail": "折叠合集",
+  "col.searchRail": "搜索合集",
+  "col.railNoMatch": "没有匹配的合集"
 }
