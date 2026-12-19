@@ -20,7 +20,8 @@ import { setView } from "../../store/store-view";
 import { loadSettingsView } from "../../settings/settings-view";
 import { epicDownload, refreshEpic } from "../../auth/auth-actions";
 import { openFileDialog } from "../../../core/file-picker";
-import { applyEpicQueueSnapshot, epicCancel, epicUninstall, refreshEpicInstalled } from "../../../core/epic-actions";
+import { applyEpicQueueSnapshot, epicCancel, epicUninstall, loadEpicResumableDownloads, refreshEpicInstalled } from "../../../core/epic-actions";
+import { endDlTransfer } from "../../../core/download-metrics";
 import { noteDownloadInterrupted } from "../../downloads/finish-action";
 import { closeManagePopup } from "../../manage/manage-view";
 import {
@@ -406,12 +407,25 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
 
     case "dl-reorder-remove":
       if (id) {
-        noteDownloadInterrupted();
         epicReorderQueue(id, "remove")
           .then((q) => {
-            S.dlQueueStatus = q;
+            applyEpicQueueSnapshot(q);
+            // The game may have started between the click and this snapshot;
+            // only a waiting entry is removed, not the live transfer.
+            if (q.active === id) {
+              if (S.view === "downloads") render();
+              return;
+            }
+            // Removing a waiting entry is not a cancel event: clean its row
+            // here and bring back a saved resume row for that game if any.
+            S.downloads.delete(id);
+            S.epicResumable.delete(id);
+            endDlTransfer(id);
+            updateBadge();
             toast(i18nT("dl.removedFromQueue"), "");
             if (S.view === "downloads") render();
+            else if (S.view === "library") patchLibraryCardDom(id);
+            void loadEpicResumableDownloads();
           })
           .catch((err) => toast(String(err), "err"));
       }

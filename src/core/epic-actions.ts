@@ -469,11 +469,10 @@ export async function epicInstall(
   }
 }
 
-/** Cancel an active download. */
+/** Cancel an active download. The backend's cancelled event reports the result. */
 export async function epicCancel(appName: string): Promise<void> {
   try {
-    const msg = await epicCancelDownload(appName);
-    toast(msg, "ok");
+    await epicCancelDownload(appName);
   } catch (e) {
     toast(String(e), "err");
   }

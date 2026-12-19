@@ -2146,14 +2146,6 @@ pub async fn epic_reorder_queue(
         "remove" => {
             if let Some(idx) = idx_opt {
                 s.queue.remove(idx);
-                drop(s);
-                emit_cancelled(&app, &app_name);
-                let s2 = state.epic_dl.lock().map_err(|e| e.to_string())?;
-                return Ok(DlQueueStatus {
-                    active: s2.active.clone(),
-                    is_paused: s2.paused,
-                    queue: queue_names(&s2.queue),
-                });
             }
         }
         _ => return Err("@t:dl.invalidAction".into()),

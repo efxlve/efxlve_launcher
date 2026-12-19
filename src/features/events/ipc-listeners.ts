@@ -1313,7 +1313,13 @@ export async function initApp(hooks: {
           if (released.includes(failedId)) return;
           return loadEpicResumableDownloads();
         })
-        .catch(() => loadEpicResumableDownloads())
+        .catch(() => {
+          // The failed transfer released the backend slot; do not let a stale
+          // active id keep its saved partial row hidden when the refresh fails.
+          if (S.dlQueueStatus.active === failedId) S.dlQueueStatus.active = null;
+          S.dlQueueStatus.queue = S.dlQueueStatus.queue.filter((id) => id !== failedId);
+          return loadEpicResumableDownloads();
+        })
         .finally(refreshResumables);
       // A failure can land after the install record was written (a post-install
       // error); re-read it so the card reflects what is on disk.
@@ -1347,11 +1353,20 @@ export async function initApp(hooks: {
       if (S.currentModalAppName === cancelledId) repaintGameActions(cancelledId);
       toast(t("dl.cancelled"), "");
       if (cancelledId.startsWith("gog::")) void advanceGogQueue();
-      void epicGetQueue().then((q) => {
-        applyEpicQueueSnapshot(q);
-        if (S.view === "downloads") render();
-        else if (S.view === "library") patchLibraryCardDom(cancelledId);
-      });
+      void epicGetQueue()
+        .then((q) => {
+          applyEpicQueueSnapshot(q);
+          if (!cancelledId.includes("::")) void loadEpicResumableDownloads();
+          if (S.view === "downloads") render();
+          else if (S.view === "library") patchLibraryCardDom(cancelledId);
+        })
+        .catch(() => {
+          if (S.dlQueueStatus.active === cancelledId) S.dlQueueStatus.active = null;
+          S.dlQueueStatus.queue = S.dlQueueStatus.queue.filter((id) => id !== cancelledId);
+          if (!cancelledId.includes("::")) void loadEpicResumableDownloads();
+          if (S.view === "downloads") render();
+          else if (S.view === "library") patchLibraryCardDom(cancelledId);
+        });
     });
     // Speed chart timer runs on-demand only during active downloads
     window.addEventListener("resize", () => {
