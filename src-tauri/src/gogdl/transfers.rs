@@ -1388,6 +1388,8 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
     // Verify reads the stored manifest; copy a pre-launcher one on first use.
     migrate_legacy_manifest(&app, &clean_id);
     let gogdl_config = gogdl_config_root(&app);
+    // A repair may download missing files through the same worker pool.
+    let workers = crate::profile_workers(crate::load_settings(&app).network_profile.as_deref());
     let app_clone = app.clone();
     let id_clone = composite_id.clone();
     let clean_clone = clean_id.clone();
@@ -1409,6 +1411,9 @@ pub async fn gog_verify_game(app: AppHandle, game_id: String) -> Result<(), Stri
             .arg("windows");
         if !language.is_empty() {
             cmd.arg("--lang").arg(&language);
+        }
+        if let Some(workers) = workers {
+            cmd.arg("--max-workers").arg(workers);
         }
         cmd.env("GOGDL_CONFIG_PATH", &gogdl_config)
             .stdout(Stdio::piped())

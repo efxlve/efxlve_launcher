@@ -85,7 +85,7 @@ fn process_tree(root: u32) -> Vec<u32> {
     out
 }
 
-fn apply(pids: &[u32], suspend: bool) -> Result<(), String> {
+fn apply(pids: &[u32], root: u32, suspend: bool) -> Result<(), String> {
     let mut opened = 0u32;
     for pid in pids {
         unsafe {
@@ -100,7 +100,9 @@ fn apply(pids: &[u32], suspend: bool) -> Result<(), String> {
                 NtResumeProcess(handle)
             };
             CloseHandle(handle);
-            if status != 0 && *pid == pids[0] {
+            // The tree vector comes from a HashSet, so compare against the root
+            // explicitly instead of assuming it is the first element.
+            if status != 0 && *pid == root {
                 return Err(format!("process control failed (0x{status:x})"));
             }
         }
@@ -112,9 +114,9 @@ fn apply(pids: &[u32], suspend: bool) -> Result<(), String> {
 }
 
 pub fn suspend_tree(root: u32) -> Result<(), String> {
-    apply(&process_tree(root), true)
+    apply(&process_tree(root), root, true)
 }
 
 pub fn resume_tree(root: u32) -> Result<(), String> {
-    apply(&process_tree(root), false)
+    apply(&process_tree(root), root, false)
 }
