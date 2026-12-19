@@ -6,7 +6,7 @@
  * shared Epic actions.
  */
 
-import { epicInstall, refreshEpicInstalled } from "../../core/epic-actions";
+import { applyEpicQueueSnapshot, epicInstall, refreshEpicInstalled } from "../../core/epic-actions";
 import { beginDlTransfer, endDlTransfer } from "../../core/download-metrics";
 import { selectiveRoot } from "../../core/dom";
 import { epicArt, refreshGameActionUi } from "../../core/game-view";
@@ -137,11 +137,12 @@ export async function applySelectiveInstall(appName: string, tags: string[], dlc
   try {
     const msg = await epicInstallWithOptions(appName, installTags, dlcs, installDir);
     toast(msg, "ok");
-    S.dlQueueStatus = (await epicGetQueue()) ?? S.dlQueueStatus;
     // A request parked behind another Epic download belongs to the queue row
-    // until legendary starts it; do not keep it as an active transfer.
-    if (S.dlQueueStatus.active !== appName && S.dlQueueStatus.queue.includes(appName)) {
-      endDlTransfer(appName);
+    // until legendary starts it; the snapshot also clears any replaced hero.
+    try {
+      applyEpicQueueSnapshot(await epicGetQueue());
+    } catch {
+      // The install already finished; its events refresh the queue.
     }
     render();
     void refreshEpicInstalled();

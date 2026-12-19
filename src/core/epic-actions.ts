@@ -20,6 +20,7 @@ import {
   epicListInstalled,
   epicListSkipped,
   epicResumableDownloads,
+  epicResumePendingDownload,
   epicUninstallGame,
   getThirdPartyLauncher,
   requiresThirdPartyLauncher,
@@ -41,7 +42,7 @@ import { watchSteamAchievements } from "./steam-watch";
 import { companionLaunch } from "../companion";
 import { nileLaunch, nileResumableDownload, nileStop } from "../nile";
 import { itchLaunch, itchStop } from "../itch";
-import { beginDlTransfer, endDlTransfer } from "./download-metrics";
+import { beginDlTransfer, endDlTransfer, reconcileEpicActiveDl } from "./download-metrics";
 import { epicDlProgress, patchLibraryCardDom, refreshGameActionUi } from "./game-view";
 import { updateBadge } from "./nav";
 import { pruneRecent, pushRecent } from "./recent";
@@ -56,6 +57,7 @@ import {
 } from "../features/epic-launcher/epic-launcher-notice";
 import { syncLibraryHeadingCount } from "../features/library/library-view";
 import { blockedOffline, hasConnection } from "./offline";
+import type { DlQueueStatus } from "../epic";
 
 /** A launch can spend a while creating a compatibility prefix; its toast stays
  *  open and receives progress text until the launch call returns. */
@@ -447,11 +449,13 @@ export async function epicInstall(
       updateBadge();
     }
     toast(msg, "ok");
-    S.dlQueueStatus = (await epicGetQueue()) ?? S.dlQueueStatus;
     // Legendary parks a second Epic request in its queue without starting it;
-    // the queue row owns it until its first progress line registers metrics.
-    if (S.dlQueueStatus.active !== appName && S.dlQueueStatus.queue.includes(appName)) {
-      endDlTransfer(appName);
+    // reconciling the queue snapshot drops this optimistic live row when the
+    // game is only waiting, and also clears a replaced or paused former hero.
+    try {
+      applyEpicQueueSnapshot(await epicGetQueue());
+    } catch {
+      // The transfer already started; its own events refresh the queue.
     }
     if (S.view === "downloads") render();
     else if (S.view === "library") refreshGameActionUi(appName);
@@ -473,6 +477,52 @@ export async function epicCancel(appName: string): Promise<void> {
   } catch (e) {
     toast(String(e), "err");
   }
+}
+
+/**
+ * Adopts a backend queue snapshot and drops Epic live rows the snapshot says
+ * are no longer running. A game that left the slot without a queue entry keeps
+ * its partial files, so its resumable row is reloaded from disk.
+ */
+export function applyEpicQueueSnapshot(status: DlQueueStatus): string[] {
+  S.dlQueueStatus = status;
+  const released = reconcileEpicActiveDl(
+    status.active ?? null,
+    status.queue,
+    status.isPaused === true,
+  );
+  if (released.length > 0) void loadEpicResumableDownloads();
+  return released;
+}
+
+/**
+ * Boot recovery: restarts the transfer that was active before the launcher
+ * closed, then adopts the refreshed queue snapshot so its card and the restored
+ * queue appear without waiting for another action.
+ */
+export async function resumePendingEpicDownload(): Promise<void> {
+  if (!isTauri) return;
+  try {
+    await epicResumePendingDownload();
+  } catch {
+    // A failed resume leaves the queue snapshot as the source of truth.
+  }
+  try {
+    applyEpicQueueSnapshot(await epicGetQueue());
+  } catch {
+    // Queue read is best-effort; the cached resumable rows still load below.
+  }
+  await loadEpicResumableDownloads();
+  const ids = new Set<string>(S.dlQueueStatus.queue);
+  if (S.dlQueueStatus.active) ids.add(S.dlQueueStatus.active);
+  if (S.view === "downloads") render();
+  else if (S.view === "library") {
+    for (const id of ids) patchLibraryCardDom(id);
+  }
+  for (const id of ids) {
+    if (S.currentModalAppName === id) refreshGameActionUi(id);
+  }
+  updateBadge();
 }
 
 /** Uninstall a game, close the drawer and refresh installed state. */

@@ -73,7 +73,7 @@ import {
   type SteamDirectProgress,
   type SteamDirectSummary,
 } from "../../steam";
-import { clearLaunchStatus, loadEpicResumableDownloads, refreshEpicInstalled, epicPlay, updateLaunchStatus } from "../../core/epic-actions";
+import { applyEpicQueueSnapshot, clearLaunchStatus, loadEpicResumableDownloads, refreshEpicInstalled, epicPlay, updateLaunchStatus } from "../../core/epic-actions";
 import { advanceGogQueue } from "../../core/gog-queue";
 import { loadSharedLibrary } from "../library/shared-library";
 import { checkAndPollSteamDownloads, loadSteamLibrary, refreshSteamInstalled, startSteamLibraryWatch } from "../library/steam-library";
@@ -1183,7 +1183,7 @@ export async function initApp(hooks: {
         if (S.currentModalAppName === id) repaintGameActions(id);
       };
       void epicGetQueue().then((q) => {
-        S.dlQueueStatus = q;
+        applyEpicQueueSnapshot(q);
         if (S.view === "downloads") render();
         else if (S.view === "library") patchLibraryCardDom(id);
       }).catch(() => {
@@ -1250,6 +1250,9 @@ export async function initApp(hooks: {
       // Its late event must not mark the new active download as paused.
       else if (!S.dlQueueStatus.active || S.dlQueueStatus.active === pausedId) {
         S.dlQueueStatus.isPaused = true;
+        // Legendary releases the slot as it pauses; keeping the old id as
+        // active would make later queue snapshots hide the real running game.
+        if (S.dlQueueStatus.active === pausedId) S.dlQueueStatus.active = null;
       }
       lastDlSamples.delete(pausedId);
       // Only the paused transfer loses its speed; a GOG pause must not blank
@@ -1298,11 +1301,20 @@ export async function initApp(hooks: {
         appName: failedId,
       });
       toast(t("dl.downloadFailed", { msg: localizeMessage(event.payload.message) }), "err");
-      void epicGetQueue().then((q) => {
-        S.dlQueueStatus = q;
+      // The queue snapshot must land before the resumable list is reloaded:
+      // the list skips whatever the snapshot still names as active or queued.
+      const refreshResumables = () => {
         if (S.view === "downloads") render();
         else if (S.view === "library") patchLibraryCardDom(failedId);
-      });
+      };
+      void epicGetQueue()
+        .then((q) => {
+          const released = applyEpicQueueSnapshot(q);
+          if (released.includes(failedId)) return;
+          return loadEpicResumableDownloads();
+        })
+        .catch(() => loadEpicResumableDownloads())
+        .finally(refreshResumables);
       // A failure can land after the install record was written (a post-install
       // error); re-read it so the card reflects what is on disk.
       if (!failedId.includes("::") && summaryOf(failedId)) {
@@ -1311,9 +1323,6 @@ export async function initApp(hooks: {
           if (S.currentModalAppName === failedId) repaintGameActions(failedId);
         });
       }
-      // A failed attempt keeps its partial files and resume record, so the game
-      // must stay visible as resumable instead of falling back to "Install".
-      void loadEpicResumableDownloads();
       if (failedId.startsWith("gog::")) void advanceGogQueue();
     });
     listenLater<DownloadCancelledEvent>("download-cancelled", (event) => {
@@ -1339,7 +1348,7 @@ export async function initApp(hooks: {
       toast(t("dl.cancelled"), "");
       if (cancelledId.startsWith("gog::")) void advanceGogQueue();
       void epicGetQueue().then((q) => {
-        S.dlQueueStatus = q;
+        applyEpicQueueSnapshot(q);
         if (S.view === "downloads") render();
         else if (S.view === "library") patchLibraryCardDom(cancelledId);
       });

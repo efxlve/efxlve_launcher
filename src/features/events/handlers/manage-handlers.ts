@@ -9,6 +9,7 @@ import { S } from "../../../core/state";
 import { esc, fmtBytes, parseEnvText } from "../../../core/utils";
 import { rawOf, summaryOf } from "../../../core/selectors";
 import { updateBadge } from "../../../core/nav";
+import { applyEpicQueueSnapshot } from "../../../core/epic-actions";
 import { patchLibraryCardDom } from "../../../core/game-view";
 import { openEpicModal, scheduleRender } from "../../../core/render";
 import { netMtuFix } from "../../../net-diag";
@@ -206,7 +207,7 @@ export function handleManageAction(act: string | undefined, t: HTMLElement, id?:
             // immediately instead of after the transfer ends.
             void epicGetQueue()
               .then((q) => {
-                S.dlQueueStatus = q;
+                applyEpicQueueSnapshot(q);
                 updateBadge();
                 if (S.view === "library") patchLibraryCardDom(id);
                 else if (S.view === "downloads") scheduleRender();

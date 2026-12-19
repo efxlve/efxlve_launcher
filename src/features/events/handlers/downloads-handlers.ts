@@ -20,7 +20,7 @@ import { setView } from "../../store/store-view";
 import { loadSettingsView } from "../../settings/settings-view";
 import { epicDownload, refreshEpic } from "../../auth/auth-actions";
 import { openFileDialog } from "../../../core/file-picker";
-import { epicCancel, epicUninstall, refreshEpicInstalled } from "../../../core/epic-actions";
+import { applyEpicQueueSnapshot, epicCancel, epicUninstall, refreshEpicInstalled } from "../../../core/epic-actions";
 import { noteDownloadInterrupted } from "../../downloads/finish-action";
 import { closeManagePopup } from "../../manage/manage-view";
 import {
@@ -336,7 +336,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
             toast(msg, "");
             void epicGetQueue()
               .then((q) => {
-                S.dlQueueStatus = q;
+                applyEpicQueueSnapshot(q);
                 if (S.view === "downloads") render();
                 else if (S.view === "library") patchLibraryCardDom(id);
               })
@@ -351,7 +351,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
             // backend. Refresh the queue so its card replaces the stale page.
             void epicGetQueue()
               .then((q) => {
-                S.dlQueueStatus = q;
+                applyEpicQueueSnapshot(q);
                 if (S.view === "downloads") render();
                 else if (S.view === "library") patchLibraryCardDom(id);
               })
@@ -364,7 +364,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       if (id) {
         epicReorderQueue(id, "up")
           .then((q) => {
-            S.dlQueueStatus = q;
+            applyEpicQueueSnapshot(q);
             if (S.view === "downloads") render();
           })
           .catch((err) => toast(String(err), "err"));
@@ -375,7 +375,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       if (id) {
         epicReorderQueue(id, "down")
           .then((q) => {
-            S.dlQueueStatus = q;
+            applyEpicQueueSnapshot(q);
             if (S.view === "downloads") render();
           })
           .catch((err) => toast(String(err), "err"));
@@ -386,10 +386,21 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
       if (id) {
         epicReorderQueue(id, "now")
           .then((q) => {
-            S.dlQueueStatus = q;
+            // The replaced active transfer moved into the queue; reconciling
+            // clears its live card so the promoted game can feature itself.
+            applyEpicQueueSnapshot(q);
             if (S.view === "downloads") render();
+            else if (S.view === "library") patchLibraryCardDom(id);
           })
-          .catch((err) => toast(String(err), "err"));
+          .catch((err) => {
+            toast(String(err), "err");
+            void epicGetQueue()
+              .then((q) => {
+                applyEpicQueueSnapshot(q);
+                if (S.view === "downloads") render();
+              })
+              .catch(() => {});
+          });
       }
       return true;
 

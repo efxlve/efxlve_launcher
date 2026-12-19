@@ -6,7 +6,7 @@
  */
 
 import { isTauri } from "../../core/constants";
-import { loadEpicResumableDownloads, refreshUpdates } from "../../core/epic-actions";
+import { loadEpicResumableDownloads, refreshUpdates, resumePendingEpicDownload } from "../../core/epic-actions";
 import { loadEpicAchSummaries, clearEpicAchievementMemory } from "../../core/achievement-summaries";
 import { clearEpicAchievementSummaryCache } from "../../core/achievement-cache";
 import { clearAchievementAnswer } from "../../core/achievement-answer";
@@ -35,7 +35,6 @@ import {
   epicListSkipped,
   epicLoginWithCode,
   epicLogout,
-  epicResumePendingDownload,
   epicSetScreenshotHotkey,
   epicSetupStatus,
   isNotAuth,
@@ -118,10 +117,10 @@ export async function refreshEpic(forceSync = false): Promise<void> {
     void refreshUpdates();
     void reloadEpicPlaytimes();
     void syncEpicLibrary(false, forceSync);
-    // The partial-file records are local, so they load even offline.
-    void loadEpicResumableDownloads();
-    // Resuming a download needs the network; offline mode leaves it paused.
-    if (!S.offlineMode) void epicResumePendingDownload().catch(() => {});
+    // The partial-file records are local, so they load even offline. Online
+    // boot also restarts the pending transfer and adopts the restored queue.
+    if (!S.offlineMode) void resumePendingEpicDownload();
+    else void loadEpicResumableDownloads();
   } catch (e) {
     S.epicPhase = "error";
     S.epicError = localizeMessage(String(e));
@@ -399,8 +398,7 @@ export async function runProgressiveAuth(
     void syncEpicLibrary(false, true);
     void loadPlayerProfile(true);
     void loadSharedLibrary();
-    void loadEpicResumableDownloads();
-    void epicResumePendingDownload().catch(() => {});
+    void resumePendingEpicDownload();
   } catch (e) {
     if (timer) clearInterval(timer);
     S.authLoading = false;

@@ -6,6 +6,7 @@ import {
   dlTransferPaused,
   endDlTransfer,
   liveDlTransfers,
+  reconcileEpicActiveDl,
 } from "./download-metrics";
 import { S } from "./state";
 import type { DlMetrics } from "./types";
@@ -29,9 +30,11 @@ function metrics(id: string, over: Partial<DlMetrics> = {}): DlMetrics {
 }
 
 beforeEach(() => {
+  S.downloads = new Map();
+  S.epicResumable = new Map();
   S.dlMetrics = new Map();
   S.activeDlMetrics = null;
-  S.dlQueueStatus = { isPaused: false, queue: [] };
+  S.dlQueueStatus = { active: null, isPaused: false, queue: [] };
   S.gogDlPaused = false;
   S.speedHistory = new Array(60).fill(0);
   S.diskHistory = new Array(60).fill(0);
@@ -116,5 +119,52 @@ describe("launcher download metrics across stores", () => {
     expect(dlTransferLive(null)).toBe(false);
     expect(dlTransferLive(metrics("9169", { done: true }))).toBe(false);
     expect(dlTransferLive(metrics("9169"))).toBe(true);
+  });
+
+  it("drops a replaced Epic transfer and promotes the new backend owner", () => {
+    const old = beginDlTransfer(metrics("9169", { progress: 40 }));
+    S.downloads.set("9169", { progress: 40, done: false, title: "Old" });
+    S.downloads.set("8bd90a", { progress: 0, done: true, title: "Done" });
+    const next = beginDlTransfer(metrics("8bd90a2", { progress: 0 }));
+
+    const released = reconcileEpicActiveDl("8bd90a2", []);
+
+    expect(released).toEqual(["9169"]);
+    expect(dlMetricsOf("9169")).toBeUndefined();
+    expect(S.downloads.has("9169")).toBe(false);
+    expect(S.activeDlMetrics).toBe(next);
+    expect(S.activeDlMetrics).not.toBe(old);
+    // Completed rows and the active game itself stay untouched.
+    expect(S.downloads.get("8bd90a")?.done).toBe(true);
+    expect(dlMetricsOf("8bd90a2")).toBeDefined();
+  });
+
+  it("moves the replaced Epic game into the queue without a resumable reload", () => {
+    beginDlTransfer(metrics("9169", { progress: 40 }));
+    S.downloads.set("9169", { progress: 40, done: false, title: "Old" });
+    beginDlTransfer(metrics("8bd90a2"));
+
+    const released = reconcileEpicActiveDl("8bd90a2", ["9169"]);
+
+    expect(released).toEqual([]);
+    expect(dlMetricsOf("9169")).toBeUndefined();
+    expect(S.downloads.has("9169")).toBe(false);
+  });
+
+  it("keeps a paused Epic hero but drops store transfers owned by other slots", () => {
+    const paused = beginDlTransfer(metrics("9169", { progress: 30 }));
+    S.downloads.set("9169", { progress: 30, done: false, title: "Paused" });
+    const dog = beginDlTransfer(metrics("gog::1741843789", { progress: 10 }));
+
+    // Plain pause: no active Epic slot, backend still reports isPaused.
+    expect(reconcileEpicActiveDl(null, [], true)).toEqual([]);
+    expect(dlMetricsOf("9169")).toBe(paused);
+    expect(dlMetricsOf("gog::1741843789")).toBe(dog);
+    expect(S.downloads.has("9169")).toBe(true);
+
+    // Another store keeps running untouched while the Epic slot is idle.
+    expect(reconcileEpicActiveDl(null, [], false)).toEqual(["9169"]);
+    expect(dlMetricsOf("9169")).toBeUndefined();
+    expect(dlMetricsOf("gog::1741843789")).toBe(dog);
   });
 });

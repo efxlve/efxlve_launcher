@@ -53,6 +53,41 @@ export function beginDlTransfer(metrics: DlMetrics): DlMetrics {
 }
 
 /**
+ * Drops live Epic rows whose transfer the backend no longer runs. Legendary
+ * owns one slot, so after a reorder-now or a new install the game that used to
+ * own the featured card keeps no live metrics even though its last progress
+ * line is still stored. Store-prefixed transfers (`gog::`, `amazon::`) belong
+ * to other slots and are never touched. Returns released raw Epic ids missing
+ * from the queue snapshot: their resume records may still exist on disk.
+ *
+ * With no active slot, a paused frontend hero is kept so a plain pause still
+ * shows its Resume card; only a waiting queue entry or an unpaused stale row
+ * is dropped.
+ */
+export function reconcileEpicActiveDl(
+  active: string | null,
+  queue: readonly string[],
+  paused = false,
+): string[] {
+  const stale = new Set<string>();
+  for (const [id, metrics] of S.dlMetrics) {
+    if (!metrics.done && !id.includes("::") && id !== active) stale.add(id);
+  }
+  for (const [id, dl] of S.downloads) {
+    if (!dl.done && !id.includes("::") && id !== active) stale.add(id);
+  }
+  const released: string[] = [];
+  for (const id of stale) {
+    const queued = queue.includes(id);
+    if (active === null && paused && !queued) continue;
+    S.downloads.delete(id);
+    endDlTransfer(id);
+    if (!queued) released.push(id);
+  }
+  return released;
+}
+
+/**
  * Drops a finished, failed or cancelled transfer. When it owned the featured
  * card, the next live transfer takes over and the chart restarts for it; the
  * histories of a still-running featured transfer stay untouched.
