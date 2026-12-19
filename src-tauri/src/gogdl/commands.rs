@@ -73,6 +73,9 @@ pub async fn gog_auth_status(app: AppHandle) -> Result<GogAuthStatus, String> {
 /// Exchanges an authorization code obtained from the GOG OAuth2 login page.
 #[command]
 pub async fn gog_auth_code(app: AppHandle, code: String) -> Result<GogAuthStatus, String> {
+    if super::transfers::transfer_active() {
+        return Err("@t:gog.accountBusy".to_string());
+    }
     let code = code.trim();
     if code.is_empty() {
         return Err("Authorization code cannot be empty".to_string());
@@ -113,6 +116,9 @@ pub async fn gog_auth_code(app: AppHandle, code: String) -> Result<GogAuthStatus
 /// Logs out the user from GOG and clears stored credentials.
 #[command]
 pub async fn gog_logout(app: AppHandle) -> Result<(), String> {
+    if super::transfers::transfer_active() {
+        return Err("@t:gog.accountBusy".to_string());
+    }
     let gog_dir = super::paths::gog_config_dir(&app);
     // Keep the signed-out account's snapshots in its own folder; the shared
     // copies must not reach the next account that signs in.

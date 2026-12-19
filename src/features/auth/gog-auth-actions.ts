@@ -249,8 +249,9 @@ export async function resetGogAccountCaches(): Promise<void> {
 export async function gogLogoutAction(): Promise<void> {
   try {
     await gogLogout();
-  } catch {
-    // Ignore error
+  } catch (err) {
+    toast(String(err), "err");
+    return;
   }
   S.gogAccount = "";
   S.gogAccountId = null;
