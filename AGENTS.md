@@ -163,6 +163,7 @@ Rules for these files:
 | `docs/IPC_INDEX.md` | Generated Tauri command index |
 | `docs/MOD_SUPPORT.md` | Mod manager model, supported games and open work |
 | `docs/COLLECTIONS_ROADMAP.md` | Collections rail, series detection, smart rules and open work |
+| `docs/LIBRARY_UI_ROADMAP.md` | Library layout, simplification decisions and open work |
 | `docs/OVERLAY_ROADMAP.md` | Overlay architecture and open work |
 | `docs/CLOUD_SAVES.md` | Cloud saves overview, architecture and open work |
 | `docs/CLOUD_FOLDER_GUIDE.md` | Beginner guide for the folder provider |
