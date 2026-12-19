@@ -2027,6 +2027,8 @@ pub async fn epic_cancel_download(app: AppHandle, app_name: String) -> Result<St
             write_queue_snapshot(&s.queue);
             drop(s);
             emit_cancelled(&app, &app_name);
+            // With no active transfer the next waiting game can start now.
+            pump_queue(&app);
             return Ok("@t:dl.removedFromQueue".into());
         } else if has_resume_record(&app_name) {
             // Real user cancel before the in-memory id was rebound (launcher
@@ -2041,6 +2043,9 @@ pub async fn epic_cancel_download(app: AppHandle, app_name: String) -> Result<St
                 },
             );
             emit_cancelled(&app, &app_name);
+            // A paused transfer releases its slot when cancelled, so a game
+            // queued behind it must not stay parked.
+            pump_queue(&app);
             return Ok("@t:dl.cancelled".into());
         } else {
             return Err("@t:dl.noActive".into());
@@ -2185,6 +2190,7 @@ pub async fn epic_reorder_queue(
 
     let mut s = state.epic_dl.lock().map_err(|e| e.to_string())?;
     let idx_opt = s.queue.iter().position(|q| q.app_name == app_name);
+    let mut removed = false;
 
     match action.as_str() {
         "up" => {
@@ -2210,18 +2216,32 @@ pub async fn epic_reorder_queue(
         "remove" => {
             if let Some(idx) = idx_opt {
                 s.queue.remove(idx);
+                removed = true;
             }
         }
         _ => return Err("@t:dl.invalidAction".into()),
     }
 
     write_queue_snapshot(&s.queue);
-
-    Ok(DlQueueStatus {
+    let status = DlQueueStatus {
         active: s.active.clone(),
         is_paused: s.paused,
         queue: queue_names(&s.queue),
-    })
+    };
+    let idle = s.active.is_none();
+    drop(s);
+    if removed && idle {
+        // Removing the only waiting row while a paused transfer owns no slot
+        // leaves the queue free to start its next game.
+        pump_queue(&app);
+        let s2 = state.epic_dl.lock().map_err(|e| e.to_string())?;
+        return Ok(DlQueueStatus {
+            active: s2.active.clone(),
+            is_paused: s2.paused,
+            queue: queue_names(&s2.queue),
+        });
+    }
+    Ok(status)
 }
 
 #[tauri::command]
