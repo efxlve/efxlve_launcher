@@ -292,9 +292,12 @@ export async function initGogSession(): Promise<void> {
       
       await loadSavedGogAccounts();
       // A GOG transfer interrupted by the last exit is offered on Downloads;
-      // a persisted queue starts only once the backend slot is free.
-      void loadEpicResumableDownloads();
-      void advanceGogQueue();
+      // wake the persisted queue only when no resumable transfer is waiting,
+      // or starting the next game would overwrite its saved resume record.
+      void loadEpicResumableDownloads().then(() => {
+        const hasResumable = [...S.epicResumable.keys()].some((key) => key.startsWith("gog::"));
+        if (!hasResumable) void advanceGogQueue();
+      });
 
       // 2. Background silent sync
       void syncGogLibrary();

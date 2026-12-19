@@ -42,6 +42,7 @@ import {
   nileLoginBegin,
   nileLoginFinish,
   nileLogout,
+  nileResumableDownload,
   nileStop,
   nileUninstall,
   nileImport,
@@ -81,8 +82,8 @@ function openExternal(url: string): void {
 
 /** True while an Amazon install or update is still streaming progress. */
 export function amazonDownloadActive(): boolean {
-  for (const key of S.downloads.keys()) {
-    if (key.startsWith("amazon::")) return true;
+  for (const [key, entry] of S.downloads) {
+    if (key.startsWith("amazon::") && !entry.done) return true;
   }
   return false;
 }
@@ -219,10 +220,17 @@ export async function loadAmazonSession(sync = false): Promise<void> {
     }
     setAmazonSummaries(S.amazonGames.map(amazonToLibraryItem));
     // A queue persisted across a restart belongs to this signed-in account;
-    // start it once the session is known (offline mode keeps it parked).
-    if (status.logged_in && amazonQueuedInstalls().length > 0) {
-      void offlineReady().then(() => {
-        if (!S.offlineMode) void drainAmazonQueue();
+    // start it once the session is known only when no resumable transfer is
+    // waiting, so the next game cannot overwrite its saved resume record.
+    const amazonBusy =
+      amazonDownloadActive() ||
+      S.amazonProgress.size > 0 ||
+      [...S.verifyingMap.keys()].some((key) => key.startsWith("amazon::"));
+    if (status.logged_in && !amazonBusy && amazonQueuedInstalls().length > 0) {
+      void offlineReady().then(async () => {
+        if (S.offlineMode) return;
+        const resumable = await nileResumableDownload().catch(() => null);
+        if (!resumable) void drainAmazonQueue();
       });
     }
     if (status.logged_in) {

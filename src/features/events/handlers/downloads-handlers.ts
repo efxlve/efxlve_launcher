@@ -33,7 +33,7 @@ import {
   gogResumeInstall,
   gogSetInstallDir,
 } from "../../../gog";
-import { removeGogQueuedInstall } from "../../../core/gog-queue";
+import { advanceGogQueue, removeGogQueuedInstall } from "../../../core/gog-queue";
 import { removeAmazonQueuedInstall, amazonQueuedInstalls } from "../../../core/amazon-queue";
 import { amazonSetInstallDir, nileClearResumable } from "../../../nile";
 import { itchSetInstallDir } from "../../../itch";
@@ -77,7 +77,7 @@ import {
   requiresThirdPartyLauncher,
   type EpicSettings,
 } from "../../../epic";
-import { cancelAmazonDownload, installAmazonGame, uninstallAmazonGame } from "../../auth/amazon-auth-actions";
+import { cancelAmazonDownload, drainAmazonQueue, installAmazonGame, uninstallAmazonGame } from "../../auth/amazon-auth-actions";
 import { uninstallItchGame } from "../../auth/itch-auth-actions";
 import {
   battlenetDirectSetInstallDir,
@@ -223,6 +223,9 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
             S.epicResumable.delete(id);
             if (S.view === "downloads") render();
             else if (S.view === "library") patchLibraryCardDom(id);
+            // The slot is free now: a queued GOG game parked behind the
+            // discarded partial transfer can start.
+            void advanceGogQueue();
           })
           .catch((err) => toast(String(err), "err"));
       }
@@ -235,6 +238,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
             S.epicResumable.delete(id);
             if (S.view === "downloads") render();
             else if (S.view === "library") patchLibraryCardDom(id);
+            void drainAmazonQueue();
           })
           .catch((err) => toast(String(err), "err"));
       }
