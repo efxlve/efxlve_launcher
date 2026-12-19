@@ -20,7 +20,7 @@ import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import type { LibraryItem } from "../../core/types";
 import { localizeMessage, t } from "../../i18n";
-import { noteDownloadInterrupted } from "../downloads/finish-action";
+import { noteDownloadFinished, noteDownloadInterrupted } from "../downloads/finish-action";
 import { clearAchievementAnswer } from "../../core/achievement-answer";
 import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { clearAchievementSummaryCacheFor } from "../../core/achievement-cache";
@@ -526,6 +526,9 @@ export async function installAmazonGame(id: string, basePathOverride?: string): 
       return;
     }
     const finished = dlMetricsOf(key) ?? null;
+    // The await above is the transfer's natural end: arm the finish watcher
+    // before the row drops and a queued game takes over in `finally`.
+    noteDownloadFinished();
     // Nile streams progress on its own event; without this record a finished
     // Amazon install vanished instead of moving into the Completed list.
     pushRecentInstall(
@@ -580,6 +583,8 @@ async function drainAmazonQueue(): Promise<void> {
     for (;;) {
       const next = shiftAmazonQueued();
       if (!next) return;
+      // The queue count just dropped before the next install claims the row.
+      updateBadge("progress");
       // installAmazonGame owns the UI and the completion refs. If the slot is
       // still busy, it parks the row again and the next finish event retries.
       await installAmazonGame(next.id, next.basePath ?? undefined);
@@ -605,6 +610,7 @@ export async function importAmazonGame(id: string, installPath: string): Promise
     await nileImport(id, installPath);
     // The folder is already there; a waiting install would download it again.
     removeAmazonQueuedId(id);
+    updateBadge("progress");
     toast(t("amazon.imported"), "ok");
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);
@@ -653,6 +659,7 @@ export async function uninstallAmazonGame(id: string): Promise<void> {
     await nileUninstall(id);
     // A waiting install for the game the user just removed must not resurrect it.
     removeAmazonQueuedId(id);
+    updateBadge("progress");
     toast(t("amazon.uninstalled"), "ok");
     invalidateAmazonUpdateCheck();
     await loadAmazonSession(false);

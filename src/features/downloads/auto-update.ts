@@ -16,6 +16,7 @@ import { installItchGame } from "../auth/itch-auth-actions";
 import { updateBadge } from "../../core/nav";
 import { S } from "../../core/state";
 import { t } from "../../i18n";
+import { launcherTransfersBusy } from "./finish-action";
 import { pushNotification } from "../notifications/notifications";
 
 let timer: number | null = null;
@@ -52,7 +53,9 @@ export function scheduleAutoUpdate(): void {
 async function runAutoUpdate(): Promise<void> {
   // An offline pass would only fail every store CLI and toast once per game.
   if (S.offlineMode) return;
-  if (S.activeDlMetrics || S.dlQueueStatus.queue.length > 0) return;
+  // Every store, queue and launcher-owned copy counts: starting a second pass
+  // while another store still downloads would share the line and race slots.
+  if (launcherTransfersBusy()) return;
   // Manage > Automatic Updates is per game. The backend keeps the switch for
   // every store, so one read covers Epic, GOG, Amazon and itch.io.
   const disabled = new Set(await epicAutoUpdateDisabled().catch(() => [] as string[]));

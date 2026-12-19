@@ -12,6 +12,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { DOWNLOAD_FINISH_ACTION_KEY, isTauri } from "../../core/constants";
+import { amazonQueuedInstalls } from "../../core/amazon-queue";
+import { gogQueuedInstalls } from "../../core/gog-queue";
+import { itchQueuedInstalls } from "../../core/itch-queue";
 import { confirmRoot } from "../../core/dom";
 import { icon } from "../../core/icons";
 import { S } from "../../core/state";
@@ -44,11 +47,21 @@ export function launcherTransfersBusy(): boolean {
     if (!entry.done) return true;
   }
   if (S.amazonProgress.size > 0) return true;
+  for (const progress of S.itchProgress.values()) {
+    if (!progress.done) return true;
+  }
+  if (gogQueuedInstalls().length > 0) return true;
+  if (amazonQueuedInstalls().length > 0) return true;
+  if (itchQueuedInstalls().length > 0) return true;
   // Moving an install is a launcher-owned file copy; sleeping mid-copy is
   // just as disruptive as sleeping mid-download.
   if (S.isMovingGame) return true;
   if (S.ubiDirectInstalling.size > 0) return true;
   if (S.eaContentInstalling.size > 0) return true;
+  if (S.steamDirectInstalling.size > 0) return true;
+  if (S.steamDirectVerifying.size > 0) return true;
+  if (S.steamDirectMoving.size > 0) return true;
+  if (S.xboxWaiting.size > 0) return true;
   // A finished download can hand over to a verify pass before the game is
   // playable; powering off in that window would leave a half-checked install.
   if (S.verifyingMap.size > 0) return true;

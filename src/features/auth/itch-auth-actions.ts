@@ -14,6 +14,7 @@ import { patchLibraryCardDom, refreshGameActionUi } from "../../core/game-view";
 import { updateBadge } from "../../core/nav";
 import { scheduleRender } from "../../core/render";
 import { patchItchDownloadRow } from "../downloads/downloads-view";
+import { noteDownloadActivity, noteDownloadFinished, noteDownloadInterrupted } from "../downloads/finish-action";
 import { openStoreUrl } from "../store/store-view";
 import {
   clearItchQueue,
@@ -280,6 +281,7 @@ export async function switchItchAccount(profileId: number): Promise<void> {
     await itchSwitchAccount(profileId);
     S.itchProgress.clear();
     clearItchQueue();
+    updateBadge("progress");
     S.itchAccountsAddMode = false;
     S.itchGames = [];
     setItchSummaries([]);
@@ -312,6 +314,7 @@ export async function removeSavedItchAccount(profileId: number): Promise<void> {
     await itchRemoveAccount(profileId);
     S.itchProgress.clear();
     clearItchQueue();
+    updateBadge("progress");
     S.itchAccountsAddMode = false;
     await loadItchSession(false);
     toast(t("settings.accountRemoved"), "ok");
@@ -332,6 +335,7 @@ export async function logoutItch(): Promise<void> {
     S.itchAccountsAddMode = false;
     S.itchProgress.clear();
     clearItchQueue();
+    updateBadge("progress");
     // Logging out one account can activate another saved profile.
     await loadItchSession(false);
     toast(t("itch.loggedOut"), "ok");
@@ -373,8 +377,10 @@ async function runInstall(entry: { id: number; update: boolean; repair?: boolean
     } else {
       await itchInstall(entry.id);
     }
+    noteDownloadFinished();
     toast(t(entry.repair ? "itch.repairDone" : entry.update ? "itch.updateDone" : "itch.installDone"), "ok");
   } catch (error) {
+    noteDownloadInterrupted();
     const text = String(error);
     if (text.toLowerCase().includes("cancel")) {
       toast(t("itch.cancelled"), "");
@@ -435,6 +441,7 @@ export async function installItchGame(id: number, update = false): Promise<void>
   }
   if (activeInstall !== null) {
     queueItchInstall(id, update);
+    updateBadge("progress");
     toast(t("itch.queued"), "");
     renderQueue();
     return;
@@ -486,6 +493,7 @@ export async function repairItchGame(id: number): Promise<void> {
   // starting a second butlerd job the progress rows cannot tell apart.
   if (activeInstall !== null) {
     queueItchInstall(id, false, true);
+    updateBadge("progress");
     toast(t("itch.queued"), "");
     renderQueue();
     return;
@@ -547,6 +555,8 @@ export async function stopItchGame(id: number): Promise<void> {
 export function applyItchProgress(event: ItchProgressEvent): void {
   const wasActive = S.itchProgress.has(event.id);
   S.itchProgress.set(event.id, event);
+  if (event.done) noteDownloadFinished();
+  else noteDownloadActivity();
   // Progress arrives several times a second. Patch the existing card or game
   // page instead of rebuilding the view for every tick (trap 4).
   if (S.view === "library") patchLibraryCardDom(event.id);
