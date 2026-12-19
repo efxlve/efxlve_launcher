@@ -7,6 +7,9 @@
  */
 
 import { LIBRARY_DATA_EVENT } from "./constants";
+import { amazonQueuedInstalls } from "./amazon-queue";
+import { gogQueuedInstalls } from "./gog-queue";
+import { itchQueuedInstalls } from "./itch-queue";
 import { clearCoverCaches, type EpicGame, type EpicSummary } from "../epic";
 import { t } from "../i18n";
 import { cachedSteamCover, cachedSteamHero, isFlatSteamArt } from "./steam-art-cache";
@@ -474,6 +477,9 @@ export function pendingGameUpdates(): EpicSummary[] {
     // A queued game has no S.downloads entry until its turn starts, but it
     // must not be offered again by the bell or the sidebar badge.
     if (S.dlQueueStatus.active === id || S.dlQueueStatus.queue.includes(id)) return true;
+    if (gogQueuedInstalls().some((entry) => entry.appName === id)) return true;
+    if (id.startsWith("amazon::") && amazonQueuedInstalls().some((entry) => `amazon::${entry.id}` === id)) return true;
+    if (id.startsWith("itch::") && itchQueuedInstalls().some((entry) => `itch::${entry.id}` === id)) return true;
     const entry = S.downloads.get(id);
     if (entry && !entry.done) return true;
     const itch = S.itchProgress.get(id);
