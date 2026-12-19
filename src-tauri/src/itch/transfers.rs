@@ -375,6 +375,10 @@ pub async fn import_scan(
     state: State<'_, ItchState>,
     path: String,
 ) -> Result<usize, String> {
+    let _slot = state
+        .install
+        .try_lock()
+        .map_err(|_| "Wait for the active itch.io download to finish.".to_string())?;
     let chosen = PathBuf::from(path.trim());
     if !chosen.is_dir() {
         return Err("the selected itch.io folder does not exist".to_string());
@@ -498,6 +502,10 @@ pub async fn uninstall(
     game_id: i64,
     delete_files: bool,
 ) -> Result<(), String> {
+    let _slot = state
+        .install
+        .try_lock()
+        .map_err(|_| "Wait for the active itch.io download to finish.".to_string())?;
     let cave_id = library::cave_id(&app, game_id);
     if let Some(cave_id) = cave_id {
         let client = state.client(&app).await?;
