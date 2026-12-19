@@ -219,17 +219,21 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
               <span data-i18n="calendar.title">Release calendar</span>
             </button>
-            <button type="button" id="lib-header-add-btn" class="page-icon-btn" data-act="open-add-custom-game-modal" data-i18n-title="customGames.addTitle" data-i18n-aria-label="customGames.addTitle" title="Add Custom Game" aria-label="Add Custom Game" hidden>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-            </button>
-            <button type="button" id="lib-header-import-btn" class="page-icon-btn" data-act="import-custom-games-folder" data-i18n-title="customGames.importFolderTitle" data-i18n-aria-label="customGames.importFolderTitle" title="Select a folder of games" aria-label="Select a folder of games" hidden>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-            </button>
-            <button type="button" id="lib-header-filter-btn" class="page-filter-btn" data-act="toggle-lib-filters" data-i18n-title="lib.filters" data-i18n-aria-label="lib.filters" title="Filters" aria-label="Filters" aria-expanded="false" hidden>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
-              <span class="page-filter-label" data-i18n="lib.filters">Filters</span>
-              <span id="lib-header-filter-badge" class="lib-filter-badge tabular-nums" hidden></span>
-            </button>
+            <div class="header-add-wrap" data-lib-menu-root="add">
+              <button type="button" id="lib-header-add-btn" class="page-icon-btn" data-act="toggle-lib-menu" data-menu="add" aria-haspopup="menu" aria-expanded="false" data-i18n-title="customGames.addTitle" data-i18n-aria-label="customGames.addTitle" title="Add Custom Game" aria-label="Add Custom Game" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              </button>
+              <div id="lib-add-menu" class="sort-dropdown-menu header-add-menu" role="menu" aria-label="Add Custom Game" data-i18n-aria-label="customGames.addTitle">
+                <button type="button" class="sort-menu-item-btn lib-more-item" data-act="open-add-custom-game-modal" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                  <span data-i18n="customGames.addBtn">Add custom game</span>
+                </button>
+                <button type="button" class="sort-menu-item-btn lib-more-item" data-act="import-custom-games-folder" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                  <span data-i18n="customGames.importFolderBtn">Import a folder of games</span>
+                </button>
+              </div>
+            </div>
             <button type="button" id="profile-screenshot-btn" class="page-icon-btn profile-screenshot-btn" data-act="take-profile-screenshot" data-i18n-title="profile.screenshotTip" title="Take profile screenshot" aria-label="Take profile screenshot" hidden>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             </button>

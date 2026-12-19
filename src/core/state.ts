@@ -127,6 +127,7 @@ import {
   STARTUP_TAB_KEY,
   PINNED_COLLECTIONS_KEY,
   COL_RAIL_COLLAPSED_KEY,
+  COL_RAIL_SECTIONS_KEY,
   PREFERRED_VERSION_KEY,
   SOURCE_FILTER_KEY,
   SOURCE_FILTER_INTRODUCED_KEY,
@@ -535,10 +536,16 @@ export const S = {
   libGroupBy: normalizeLibGroupBy(localStorage.getItem(LIB_GROUP_BY_KEY)),
   /** Collections rail collapsed on wide screens (persisted). */
   colRailCollapsed: localStorage.getItem(COL_RAIL_COLLAPSED_KEY) === "true",
+  /** Collapsed sections of the collections rail: library, collections, progress, series. */
+  colRailCollapsedSections: loadStrSet(COL_RAIL_SECTIONS_KEY),
+  /** Whether the Series section lists every series instead of the top-five preview. */
+  colRailSeriesExpanded: false,
   /** Collections rail off-canvas drawer open on narrow screens (session only). */
   isColRailOpen: false,
   /** Filter text of the collections rail search; survives full library repaints. */
   colRailQuery: "",
+  /** The one open library toolbar/header menu (replaces the old per-control flags). */
+  libOpenMenu: (null) as "store" | "sort" | "group" | "view" | "more" | "add" | null,
   /** Collapsed group keys formatted as `${groupBy}:${groupId}`. */
   collapsedLibGroups: loadStrSet(LIB_COLLAPSED_GROUPS_KEY),
   /** Blurred game art behind the shell instead of the flat theme background. */
@@ -811,7 +818,7 @@ export const S = {
   /** Local backup folder override and the folder in use; null until loaded. */
   localBackupRoot: (null) as { configured: string; effective: string } | null,
   epicFav: (loadStrSet(FAV_KEY)) as Set<string>,
-  /** Collection ids with their own tab in the library filter strip. */
+  /** Collection ids pinned to the top of the library rail. */
   pinnedCollections: (loadStrSet(PINNED_COLLECTIONS_KEY)) as Set<string>,
   hiddenGames: (loadStrSet(HIDDEN_KEY)) as Set<string>,
   ignoredUpdates: (loadStrSet(IGNORED_UPDATES_KEY)) as Set<string>,
@@ -871,12 +878,8 @@ export const S = {
   libraryDataRev: 0,
   prevRenderedUpdatesCount: (-1) as number,
   prevRenderedColId: (undefined) as string | null | undefined,
-  isSortDropdownOpen: false,
-  isStoreDropdownOpen: false,
-  isCoverSizeOpen: false,
   storeExtensionsState: (null) as Record<string, { id: string; name: string; version: string; installed: boolean; enabled: boolean; sizeBytes: number }> | null,
   storeExtensionDownloading: (null) as string | null,
-  isColDropdownOpen: false,
   verifyingMap: new Map<string, { current: number; total: number; percent: number; speed: string; detail?: string }>(),
   /** Live cloud-sync progress per app while Legendary packs and transfers saves. */
   cloudSyncProgress: new Map<string, { phase: string; uploaded: number; total: number }>(),

@@ -218,7 +218,7 @@ export function updateGamepadHud(active = true): void {
   const swap = S.fullscreenSwapAB && S.isFullscreen;
   const focusedKind = focusedAppKind();
   const hasTabs = Boolean(
-    document.querySelector("#profile-tabs:not([hidden]) .tab, #view .tabs .tab, #view .lib-filters .lib-filter"),
+    document.querySelector("#profile-tabs:not([hidden]) .tab, #view .tabs .tab, #view .lib-quick-tabs .lib-tab, #view .col-rail .col-rail-row"),
   );
   const ids = couchHintIds({
     view: S.view,
@@ -407,11 +407,10 @@ function switchFilterTab(forward: boolean): void {
   if (overlay) {
     tabs = visibleIn(overlay, "[role='tab'], .tab, .drawer-tab");
   } else if (S.view === "library") {
-    // The library's tabs are `.lib-filter` buttons. The Collections dropdown
-    // and pinned collection tabs belong to the same strip; skipping them left
-    // the gallery unreachable from the bumper cycle the HUD advertises.
+    // The bumper cycle walks the visible quick views and collection rail rows
+    // (quick views live in the toolbar only while the rail is hidden).
     tabs = Array.from(
-      document.querySelectorAll<HTMLElement>(".lib-filters .lib-filter"),
+      document.querySelectorAll<HTMLElement>(".lib-quick-tabs .lib-tab, .col-rail .col-rail-row"),
     ).filter(isVisibleEl);
   } else {
     // Profile, changelog and the other pages keep their strip for the pad.

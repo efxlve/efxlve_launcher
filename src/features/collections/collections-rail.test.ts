@@ -7,8 +7,11 @@ import {
   clearCollectionRailSearch,
   collectionRailData,
   filterCollectionRailRows,
+  refreshCollectionRailInPlace,
   renderCollectionRail,
+  setRailSeriesExpanded,
   syncCollectionRailActive,
+  toggleRailSection,
 } from "./collections-rail";
 
 function epic(appName: string, title: string, installed: boolean, genres?: string[]): EpicSummary {
@@ -51,12 +54,15 @@ function steamItem(key: string, id: string, title: string, installed: boolean): 
 
 beforeEach(() => {
   document.body.innerHTML = "";
+  localStorage.clear();
   S.epicCollections = [];
   S.pinnedCollections = new Set();
   S.gameSeries = new Map();
   S.gameFranchises = new Map();
   S.igdbEnrichedKeys = new Set();
   S.colRailQuery = "";
+  S.colRailCollapsedSections = new Set();
+  S.colRailSeriesExpanded = false;
   S.activeCollectionId = null;
   S.isColRailOpen = false;
   S.colRailCollapsed = false;
@@ -84,10 +90,26 @@ function seedYakuzaLibrary(): void {
   S.libraryDataRev++;
 }
 
+function seedManySeries(count: number): void {
+  const names = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"];
+  const summaries: EpicSummary[] = [];
+  for (let i = 0; i < count; i++) {
+    const name = names[i] ?? `Series ${i}`;
+    for (let g = 0; g < 2; g++) {
+      const app = `epic:series-${i}-${g}`;
+      summaries.push(epic(app, `${name} ${g + 1}`, false));
+      S.gameSeries.set(app, [`${name} Collection`]);
+    }
+  }
+  setEpicSummaries(summaries);
+  S.libraryDataRev++;
+}
+
 describe("collections rail", () => {
-  it("builds smart, series and manual rows from live state", () => {
+  it("builds library counts, progress, series and collection rows from live state", () => {
     seedYakuzaLibrary();
     const data = collectionRailData();
+    expect(data.library).toEqual({ all: 3, installed: 1, favorites: 0 });
     expect(data.series).toEqual([
       {
         key: "yakuza-like-a-dragon",
@@ -96,21 +118,37 @@ describe("collections rail", () => {
         count: 3,
       },
     ]);
-    expect(data.manual).toHaveLength(1);
-    expect(data.manual[0]).toMatchObject({ id: "story", name: "Story", count: 1, pinned: true });
-    expect(data.smart.some((entry) => entry.id === "smart:not-played" && entry.count > 0)).toBe(true);
+    expect(data.collections).toHaveLength(1);
+    expect(data.collections[0]).toMatchObject({ id: "story", name: "Story", count: 1, pinned: true, kind: "manual" });
+    expect(data.progress.some((entry) => entry.id === "smart:not-played" && entry.count > 0)).toBe(true);
   });
 
-  it("renders the series section with save/pin actions and coverage", () => {
+  it("counts favorites in the Library section", () => {
+    seedYakuzaLibrary();
+    S.epicFav = new Set(["epic:yakuza0"]);
+    expect(collectionRailData().library.favorites).toBe(1);
+  });
+
+  it("renders the sections in order and moves creation into the Collections + menu", () => {
     seedYakuzaLibrary();
     const html = renderCollectionRail();
-    expect(html).toContain('data-col-id="series:yakuza-like-a-dragon"');
+    const order = ["library", "collections", "progress", "series"].map((key) =>
+      html.indexOf(`data-rail-section="${key}"`),
+    );
+    expect(order.every((idx) => idx >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toContain('data-act="series-pin"');
     expect(html).toContain('data-act="series-save"');
     expect(html).toContain("Yakuza: Like a Dragon");
     expect(html).toContain("Story");
     expect(html).toContain('data-act="toggle-pinned-collection"');
+    expect(html).toContain('data-act="open-new-collection-modal"');
+    expect(html).toContain('data-act="open-new-smart-collection"');
     expect(html).toContain('id="col-rail-series-foot"');
+    expect(html).not.toContain("col-rail-foot");
+    expect(html).toContain('data-quick-view="all"');
+    expect(html).toContain('data-quick-view="installed"');
+    expect(html).toContain('data-quick-view="fav"');
   });
 
   it("filters rows in place without dropping the series footer from the DOM", () => {
@@ -128,13 +166,14 @@ describe("collections rail", () => {
     expect(S.colRailQuery).toBe("");
   });
 
-  it("lists saved smart collections beside built-in smart rows with rule text", () => {
+  it("places saved smart and manual collections together under COLLECTIONS with rule text", () => {
     setEpicSummaries([
       epic("epic:elden", "Elden Ring", true, ["Action", "RPG"]),
       epic("epic:hades", "Hades", false, ["Action"]),
       epic("epic:puzzle", "Tetris", false, ["Puzzle"]),
     ]);
     S.epicCollections = [
+      { id: "manual_favs", name: "Favourites", app_names: ["epic:hades"] },
       {
         id: "smart_action",
         name: "Action games",
@@ -146,16 +185,52 @@ describe("collections rail", () => {
     S.pinnedCollections = new Set(["smart_action"]);
     S.libraryDataRev++;
     const data = collectionRailData();
-    expect(data.smartStored).toHaveLength(1);
-    expect(data.smartStored[0]).toMatchObject({ id: "smart_action", name: "Action games", count: 2, kind: "smart", pinned: true });
-    expect(data.smartStored[0].ruleText.length).toBe(1);
+    expect(data.progress.every((entry) => entry.id.startsWith("smart:"))).toBe(true);
+    expect(data.collections.map((entry) => entry.id)).toEqual(["smart_action", "manual_favs"]);
+    const smartEntry = data.collections.find((entry) => entry.id === "smart_action");
+    expect(smartEntry).toMatchObject({ name: "Action games", count: 2, kind: "smart", pinned: true });
+    expect(smartEntry?.ruleText.length).toBe(1);
     const html = renderCollectionRail();
-    expect(html).toContain('data-act="open-new-smart-collection"');
     expect(html).toContain('data-col-id="smart_action"');
+    expect(html).toContain('data-col-id="manual_favs"');
     expect(html).toContain('data-act="edit-collection"');
   });
 
-  it("syncs the active series row and drawer state in place", () => {
+  it("persists section collapse state and patches the section in place", () => {
+    seedYakuzaLibrary();
+    document.body.innerHTML = `<div id="col-rail-host">${renderCollectionRail()}</div>`;
+    toggleRailSection("progress");
+    expect(S.colRailCollapsedSections.has("progress")).toBe(true);
+    const section = document.querySelector<HTMLElement>('[data-rail-section="progress"]');
+    expect(section?.classList.contains("is-collapsed")).toBe(true);
+    expect(section?.querySelector(".col-rail-section-head")?.getAttribute("aria-expanded")).toBe("false");
+    toggleRailSection("progress");
+    expect(S.colRailCollapsedSections.has("progress")).toBe(false);
+    expect(section?.classList.contains("is-collapsed")).toBe(false);
+  });
+
+  it("previews five series, keeps an out-of-preview active series visible and expands inline", () => {
+    seedManySeries(7);
+    document.body.innerHTML = `<div id="col-rail-host">${renderCollectionRail()}</div>`;
+    const rowsBefore = [...document.querySelectorAll<HTMLElement>(".col-rail-series-row")];
+    expect(rowsBefore.length).toBe(7);
+    expect(rowsBefore.filter((row) => !row.classList.contains("col-rail-extra")).length).toBe(5);
+    expect(document.querySelector('[data-act="col-rail-series-more"]')).toBeTruthy();
+
+    S.activeCollectionId = "series:golf-collection";
+    refreshCollectionRailInPlace();
+    const active = document.querySelector<HTMLElement>('.col-rail-series-row[data-col-id="series:golf-collection"]');
+    expect(active).toBeTruthy();
+    expect(active?.classList.contains("col-rail-extra")).toBe(false);
+    expect(active?.classList.contains("active")).toBe(true);
+
+    setRailSeriesExpanded(true);
+    expect(S.colRailSeriesExpanded).toBe(true);
+    expect(document.querySelector(".col-rail-series-list")?.classList.contains("is-expanded")).toBe(true);
+    expect(document.querySelector('[data-act="col-rail-series-less"]')).toBeTruthy();
+  });
+
+  it("syncs the active rows and drawer state in place", () => {
     seedYakuzaLibrary();
     document.body.innerHTML = `<div class="lib-page col-rail-open">${renderCollectionRail()}</div>`;
     S.activeCollectionId = "series:yakuza-like-a-dragon";
@@ -166,5 +241,12 @@ describe("collections rail", () => {
     expect(row?.getAttribute("aria-current")).toBe("true");
     expect(S.isColRailOpen).toBe(false);
     expect(document.querySelector(".lib-page")?.classList.contains("col-rail-open")).toBe(false);
+
+    S.activeCollectionId = null;
+    S.epicFilter = "installed";
+    syncCollectionRailActive();
+    const installedRow = document.querySelector<HTMLElement>('[data-quick-view="installed"]');
+    expect(installedRow?.classList.contains("active")).toBe(true);
+    expect(document.querySelector<HTMLElement>('[data-quick-view="all"]')?.classList.contains("active")).toBe(false);
   });
 });

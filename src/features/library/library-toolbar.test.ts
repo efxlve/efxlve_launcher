@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { libraryHeadingLabel, setEpicSummaries, totalLibraryGamesCount } from "../../core/selectors";
+import { S } from "../../core/state";
+import type { EpicSummary } from "../../epic-model";
+import { t } from "../../i18n";
+import {
+  closeLibraryMenus,
+  quickViewActive,
+  renderLibraryToolbar,
+  setLibraryMenu,
+  syncLibraryToolbar,
+  toggleLibraryMenu,
+} from "./library-toolbar";
+
+function epic(appName: string, title: string): EpicSummary {
+  return {
+    appName,
+    title,
+    version: "1.0",
+    cover: null,
+    description: "",
+    dlcCount: 0,
+    installed: false,
+    installPath: null,
+    installSize: 0,
+    installedVersion: null,
+    updateAvailable: false,
+  };
+}
+
+function resetFilters(): void {
+  S.libFilters.status.clear();
+  S.libFilters.playtime.clear();
+  S.libFilters.size.clear();
+  S.libFilters.genres.clear();
+  S.libFilters.years.clear();
+  S.libFilters.ratings.clear();
+  S.libFilters.developers.clear();
+  S.libFilters.achievements.clear();
+}
+
+beforeEach(() => {
+  document.body.innerHTML = "";
+  S.view = "library";
+  S.currentModalAppName = null;
+  S.query = "";
+  S.activeCollectionId = null;
+  S.epicFilter = "all";
+  S.epicSort = "alpha";
+  S.libGroupBy = "none";
+  S.libOpenMenu = null;
+  S.libPageSize = 50;
+  S.libPagination = false;
+  S.epicViewMode = "grid";
+  S.coverSize = "auto";
+  S.listDensity = "standard";
+  S.epicFav = new Set();
+  S.hiddenGames = new Set();
+  S.enabledStores = new Set(["epic", "gog", "amazon", "itch", "steam", "xbox", "battlenet", "ubisoft", "ea", "riot", "rockstar", "custom"]);
+  S.epicSummaries = [epic("epic:one", "One"), epic("epic:two", "Two")];
+  S.gogSummaries = [];
+  S.amazonSummaries = [];
+  S.itchSummaries = [];
+  S.steamSummaries = [];
+  S.companionSummaries = [];
+  S.customSummaries = [];
+  S.libraryVisibleCount = -1;
+  resetFilters();
+  setEpicSummaries(S.epicSummaries);
+  S.libraryDataRev++;
+});
+
+describe("library toolbar", () => {
+  it("renders one toolbar with search, store, sort, group, filters, view and overflow controls", () => {
+    S.libGroupBy = "status";
+    S.libFilters.status.add("installed");
+    const html = renderLibraryToolbar();
+    expect(html).toContain('class="lib-head lib-toolbar"');
+    expect(html).toContain('id="lib-search-input"');
+    expect(html).toContain(`placeholder="${t("lib.searchLibraryCount", { count: 2 })}"`);
+    expect(html).toContain('data-act="toggle-lib-menu" data-menu="store"');
+    expect(html).toContain('data-act="toggle-lib-menu" data-menu="sort"');
+    expect(html).toContain('data-act="toggle-lib-menu" data-menu="group"');
+    expect(html).toContain('data-act="toggle-lib-menu" data-menu="view"');
+    expect(html).toContain('data-act="toggle-lib-menu" data-menu="more"');
+    expect(html).toContain('id="lib-toolbar-filters-btn"');
+    expect(html).toContain('id="group-dropdown-menu"');
+    expect(html).toContain('data-act="select-group-by" data-group-by="status"');
+    expect(html).toContain('id="view-dropdown-menu"');
+    expect(html).toContain('data-act="lib-random-game"');
+    expect(html).toContain('data-act="open-hide-games"');
+    expect(html).toContain('data-act="epic-refresh"');
+    expect(html).toContain('data-lib-menu-root="store"');
+    expect(html).toContain('data-lib-menu-root="view"');
+    // Filters badge counts the active advanced filter.
+    expect(html).toMatch(/id="lib-toolbar-filter-badge"[^>]*>1</);
+    // The old concatenated sort label is gone.
+    expect(html).not.toContain(" · ");
+  });
+
+  it("opens exactly one menu at a time and closes the rest", () => {
+    document.body.innerHTML = renderLibraryToolbar();
+    setLibraryMenu("sort");
+    expect(S.libOpenMenu).toBe("sort");
+    expect(document.getElementById("sort-dropdown-menu")?.classList.contains("show")).toBe(true);
+    expect(document.querySelector<HTMLElement>('[data-menu="sort"]')?.getAttribute("aria-expanded")).toBe("true");
+
+    toggleLibraryMenu("view");
+    expect(S.libOpenMenu).toBe("view");
+    expect(document.getElementById("sort-dropdown-menu")?.classList.contains("show")).toBe(false);
+    expect(document.getElementById("view-dropdown-menu")?.classList.contains("show")).toBe(true);
+    expect(document.querySelector<HTMLElement>('[data-menu="view"]')?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector<HTMLElement>('[data-menu="sort"]')?.getAttribute("aria-expanded")).toBe("false");
+
+    toggleLibraryMenu("view");
+    expect(S.libOpenMenu).toBeNull();
+    expect(document.getElementById("view-dropdown-menu")?.classList.contains("show")).toBe(false);
+
+    setLibraryMenu("store");
+    closeLibraryMenus();
+    expect(S.libOpenMenu).toBeNull();
+    expect(document.querySelector<HTMLElement>('[data-menu="store"]')?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("uses radio semantics for quick views", () => {
+    expect(quickViewActive("all")).toBe(true);
+    expect(quickViewActive("installed")).toBe(false);
+    S.epicFilter = "installed";
+    expect(quickViewActive("all")).toBe(false);
+    expect(quickViewActive("installed")).toBe(true);
+    S.activeCollectionId = "fav";
+    S.epicFilter = "all";
+    expect(quickViewActive("fav")).toBe(true);
+    expect(quickViewActive("installed")).toBe(false);
+  });
+
+  it("patches quick views, labels, filter badge and search in place", () => {
+    document.body.innerHTML = renderLibraryToolbar();
+    S.activeCollectionId = "story";
+    S.libFilters.status.add("installed");
+    S.query = "hades";
+    S.libGroupBy = "status";
+    syncLibraryToolbar();
+
+    const installed = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-view="installed"]');
+    expect(installed?.classList.contains("active")).toBe(false);
+    const fav = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-view="fav"]');
+    expect(fav?.getAttribute("aria-pressed")).toBe("false");
+
+    S.activeCollectionId = "fav";
+    syncLibraryToolbar();
+    expect(document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-view="fav"]')?.classList.contains("active")).toBe(true);
+
+    expect(document.getElementById("lib-toolbar-filter-badge")?.textContent).toBe("1");
+    expect(document.getElementById("lib-toolbar-filters-btn")?.classList.contains("active")).toBe(true);
+    const search = document.getElementById("lib-search-input") as HTMLInputElement;
+    expect(search.value).toBe("hades");
+    expect(document.querySelector<HTMLElement>(".lib-search-clear")?.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn .sort-btn-label")?.textContent).toBe(t("lib.groupTip", { label: t("lib.groupStatus") }));
+    expect(document.querySelector<HTMLElement>('#group-dropdown-menu [data-group-by="status"]')?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("formats the header count as a narrowed X of Y only while a lens is active", () => {
+    const total = totalLibraryGamesCount();
+    expect(total).toBe(2);
+    expect(libraryHeadingLabel()).toBe(t("lib.gameCount", { count: total }));
+    S.activeCollectionId = "fav";
+    S.libraryVisibleCount = 1;
+    expect(libraryHeadingLabel()).toBe(t("lib.gameCountOf", { visible: 1, total }));
+    S.activeCollectionId = null;
+    S.query = "one";
+    expect(libraryHeadingLabel()).toBe(t("lib.gameCountOf", { visible: 1, total }));
+  });
+});

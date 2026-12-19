@@ -1,0 +1,200 @@
+/**
+ * The slim library context strip.
+ *
+ * Replaces the old active-collection banner and separate filter-chip row with
+ * one flat line: the active lens (collection, smart list, series, progress
+ * filter) on the left with its rule chips and counts, the active advanced
+ * filter chips next to it, and the contextual actions on the right.
+ */
+
+import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
+import { icon, type IconName } from "../../core/icons";
+import { seriesKeyFromCollectionId } from "../../core/series";
+import { libraryPlaytime, summaryOf, uniqueStoreSummaries } from "../../core/selectors";
+import { S } from "../../core/state";
+import { esc, fmtPlaytime } from "../../core/utils";
+import type { EpicSummary } from "../../epic";
+import { t } from "../../i18n";
+import {
+  collectionMemberGames,
+  collectionRulesOf,
+  isSmartStoredCollection,
+  seriesUpgradeTarget,
+} from "../collections/collection-rule-facts";
+import { describeCollectionRules } from "../collections/collection-rule-text";
+import { seriesMembership } from "./library-series";
+import { libFiltersActiveCount, renderActiveFilterChips } from "./library-filters";
+import { isSmartCollection, smartCollection } from "./smart-collections";
+
+function smartIcon(id: string): IconName {
+  switch (id) {
+    case "smart:not-played": return "clock";
+    case "smart:playing": return "play";
+    case "smart:almost": return "star";
+    case "smart:completed": return "trophy";
+    case "smart:on-hold": return "pause";
+    case "smart:forgotten": return "ghost";
+    default: return "sparkles";
+  }
+}
+
+interface ContextLens {
+  html: string;
+  actions: string;
+}
+
+function countMembers(apps: readonly string[]): { total: number; installed: number; seconds: number } {
+  let installed = 0;
+  let seconds = 0;
+  for (let i = 0; i < apps.length; i++) {
+    const summary = summaryOf(apps[i]);
+    if (!summary) continue;
+    if (summary.installed) installed++;
+    seconds += libraryPlaytime(summary).seconds;
+  }
+  return { total: apps.length, installed, seconds };
+}
+
+function renderLens(): ContextLens | null {
+  if (!S.activeCollectionId) return null;
+  const builtinSmart = isSmartCollection(S.activeCollectionId);
+  const seriesKey = seriesKeyFromCollectionId(S.activeCollectionId);
+  const activeSeries = seriesKey ? seriesMembership(seriesKey) : null;
+  const storedCol = !builtinSmart && !activeSeries
+    ? S.epicCollections.find((collection) => collection.id === S.activeCollectionId)
+    : null;
+  const smartStored = storedCol && isSmartStoredCollection(storedCol) ? storedCol : null;
+  const manualCol = storedCol && !smartStored ? storedCol : null;
+  const activeSmart = builtinSmart ? smartCollection(S.activeCollectionId) : undefined;
+  if (!storedCol && !activeSmart && !activeSeries) return null;
+
+  const title = storedCol
+    ? storedCol.name
+    : activeSeries
+      ? activeSeries.group.name
+      : activeSmart
+        ? activeSmart.label()
+        : "";
+  const iconHtml = manualCol
+    ? collectionMarker(manualCol.emoji, 16)
+    : smartStored
+      ? (isCollectionIcon(smartStored.emoji) ? collectionMarker(smartStored.emoji, 16) : icon("sparkles", 16))
+      : activeSeries
+        ? icon("clapperboard", 16)
+        : activeSmart
+          ? icon(smartIcon(activeSmart.id), 16)
+          : icon("layers", 16);
+
+  let counts: { total: number; installed: number; seconds: number };
+  if (storedCol) {
+    counts = countMembers(collectionMemberGames(storedCol));
+  } else if (activeSeries) {
+    counts = countMembers(activeSeries.group.games);
+  } else {
+    const list = uniqueStoreSummaries().filter((summary) => activeSmart?.test(summary));
+    counts = countMembers(list.map((summary: EpicSummary) => summary.appName));
+  }
+
+  const kindTag = smartStored
+    ? t("col.smartTag")
+    : activeSeries
+      ? t("col.seriesTag")
+      : activeSmart
+        ? t("col.progressTag")
+        : t("col.collectionTag");
+  const ruleTexts = smartStored ? describeCollectionRules(collectionRulesOf(smartStored)) : [];
+  const upgradeGroup = manualCol ? seriesUpgradeTarget(manualCol) : null;
+  const playtime = counts.seconds > 0 ? fmtPlaytime(counts.seconds) : "";
+
+  const metaParts = [
+    t("col.gameCount", { count: counts.total }),
+    `${counts.installed} ${t("common.installed")}`,
+    ...(playtime ? [playtime] : []),
+  ];
+
+  const info = `
+    <div class="lib-context-lens">
+      <span class="lib-context-icon">${iconHtml}</span>
+      <span class="lib-context-title" title="${esc(title)}">${esc(title)}</span>
+      <span class="lib-context-kind">${esc(kindTag)}</span>
+      <span class="lib-context-meta tabular-nums">${esc(metaParts.join(" · "))}</span>
+      ${ruleTexts.length > 0 ? `<span class="lib-context-rules">${ruleTexts.map((text) => `<span class="lib-context-rule">${esc(text)}</span>`).join("")}</span>` : ""}
+    </div>`;
+
+  const actions: string[] = [];
+  const overflow: string[] = [];
+  if (storedCol) {
+    const pinned = S.pinnedCollections.has(storedCol.id);
+    const pinTitle = pinned ? t("col.unpinFromTabs") : t("col.pinToTabs");
+    actions.push(`<button type="button" class="btn ghost small lib-context-btn lib-col-banner-pin${pinned ? " is-pinned" : ""}" data-act="toggle-pinned-collection" data-col-id="${esc(storedCol.id)}" title="${esc(pinTitle)}" aria-pressed="${pinned}">
+      <span class="lib-col-banner-pin-icon">${icon("pin", 13)}</span><span class="lib-context-btn-label lib-col-banner-pin-text">${esc(pinTitle)}</span>
+    </button>`);
+    actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="edit-collection" data-col-id="${esc(storedCol.id)}" title="${esc(t("col.edit"))}">
+      ${icon(smartStored ? "sparkles" : "settings", 13)}<span class="lib-context-btn-label">${esc(t("col.edit"))}</span>
+    </button>`);
+    if (smartStored) {
+      overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="snapshot-smart-collection" data-col-id="${esc(smartStored.id)}" role="menuitem" title="${esc(t("col.snapshotHint"))}">
+        ${icon("copy", 14)}<span>${esc(t("col.snapshot"))}</span>
+      </button>`);
+    }
+    if (manualCol && upgradeGroup) {
+      overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="series-upgrade" data-col-id="${esc(manualCol.id)}" role="menuitem" title="${esc(t("col.seriesUpgradeHint", { name: upgradeGroup.name }))}">
+        ${icon("sparkles", 14)}<span>${esc(t("col.seriesAutoUpdate"))}</span>
+      </button>`);
+    }
+  } else if (activeSmart) {
+    overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="snapshot-smart-collection" data-col-id="${esc(activeSmart.id)}" role="menuitem" title="${esc(t("col.snapshotHint"))}">
+      ${icon("copy", 14)}<span>${esc(t("col.snapshot"))}</span>
+    </button>`);
+  } else if (activeSeries) {
+    const key = activeSeries.group.key;
+    actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="series-save" data-series="${esc(key)}" title="${esc(t("col.seriesSaveHint"))}">
+      ${icon("plus", 13)}<span class="lib-context-btn-label">${esc(t("col.seriesSave"))}</span>
+    </button>`);
+    actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="series-pin" data-series="${esc(key)}" title="${esc(t("col.seriesPinHint"))}">
+      ${icon("pin", 13)}<span class="lib-context-btn-label">${esc(t("col.seriesPin"))}</span>
+    </button>`);
+    overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="series-snapshot" data-series="${esc(key)}" role="menuitem" title="${esc(t("col.snapshotHint"))}">
+      ${icon("copy", 14)}<span>${esc(t("col.snapshot"))}</span>
+    </button>`);
+  }
+  if (overflow.length > 0) {
+    actions.push(`<details class="lib-context-more">
+      <summary class="btn ghost small icon-only lib-more-btn" title="${esc(t("lib.more"))}" aria-label="${esc(t("lib.more"))}">${icon("dots", 15)}</summary>
+      <div class="sort-dropdown-menu lib-more-menu show" role="menu" aria-label="${esc(t("lib.more"))}">${overflow.join("")}</div>
+    </details>`);
+  }
+  actions.push(`<button type="button" class="btn ghost small icon-only lib-context-close" data-act="select-col-filter" data-col-id="all" title="${esc(t("col.clearView"))}" aria-label="${esc(t("col.clearView"))}">
+    ${icon("x", 14)}
+  </button>`);
+
+  return { html: info, actions: actions.join("") };
+}
+
+function renderFiltersBlock(hasLens: boolean): string {
+  const count = libFiltersActiveCount();
+  if (count === 0) return "";
+  const chips = renderActiveFilterChips();
+  return `
+    <div class="lib-context-filters">
+      ${hasLens ? `<span class="lib-context-sep" aria-hidden="true"></span>` : `<span class="lib-context-filters-label">${icon("sliders", 13)}<span>${esc(t("lib.filters"))}</span></span>`}
+      <div class="lib-context-chips">${chips}</div>
+      <button type="button" class="lib-context-link" data-act="lib-filter-clear">${icon("refresh", 12)}<span>${esc(t("lib.filterClear"))}</span></button>
+      <button type="button" class="lib-context-link" data-act="save-filters-as-collection" title="${esc(t("col.saveFiltersHint"))}">${icon("sparkles", 12)}<span>${esc(t("col.saveFilters"))}</span></button>
+    </div>`;
+}
+
+/** Active lens + active advanced filters, or "" when the library is unfiltered. */
+export function renderLibraryContext(): string {
+  const lens = renderLens();
+  const filters = renderFiltersBlock(Boolean(lens));
+  if (!lens && !filters) return "";
+  return `
+    <div class="lib-context${lens ? "" : " is-filters-only"}" id="lib-context">
+      <div class="lib-context-main">
+        ${lens ? lens.html : ""}
+        ${filters}
+      </div>
+      ${lens ? `<div class="lib-context-actions">${lens.actions}</div>` : ""}
+    </div>`;
+}

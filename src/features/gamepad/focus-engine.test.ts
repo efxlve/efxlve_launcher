@@ -80,13 +80,14 @@ function buildLibraryDom(opts: {
 
   const pageHeader = document.createElement("header");
   pageHeader.id = "page-header";
-  const headerFilters = setBox(document.createElement("button"), {
+  const headerAdd = setBox(document.createElement("button"), {
     left: 1060,
     top: 48,
-    width: 80,
+    width: 32,
     height: 32,
   });
-  headerFilters.dataset.act = "toggle-lib-filters";
+  headerAdd.dataset.act = "toggle-lib-menu";
+  headerAdd.dataset.menu = "add";
   const headerSearch = setBox(document.createElement("button"), {
     left: 1150,
     top: 48,
@@ -94,7 +95,7 @@ function buildLibraryDom(opts: {
     height: 32,
   });
   headerSearch.dataset.act = "open-palette";
-  pageHeader.append(headerFilters, headerSearch);
+  pageHeader.append(headerAdd, headerSearch);
   document.body.appendChild(pageHeader);
 
   const content = document.createElement("main");
@@ -104,41 +105,50 @@ function buildLibraryDom(opts: {
   const libPage = document.createElement("div");
   libPage.className = "page lib-page";
 
-  // Library filter & tool bar (.lib-head)
+  // Library toolbar (.lib-head.lib-toolbar): quick views + search on the left,
+  // store / sort / more on the right.
   const libHead = document.createElement("div");
-  libHead.className = "lib-head";
+  libHead.className = "lib-head lib-toolbar";
+  const libToolbarLeft = document.createElement("div");
+  libToolbarLeft.className = "lib-toolbar-left";
   const libFilters = document.createElement("div");
-  libFilters.className = "tabs lib-filters";
+  libFilters.className = "seg lib-quick-tabs";
 
-  const tabAll = setBox(document.createElement("button"), { left: 90, top: 100, width: 42, height: 48 });
-  tabAll.className = "tab lib-filter";
-  tabAll.dataset.act = "quick-tab";
-  tabAll.dataset.tab = "all";
+  const tabAll = setBox(document.createElement("button"), { left: 90, top: 100, width: 42, height: 28 });
+  tabAll.className = "lib-tab";
+  tabAll.dataset.act = "lib-quick-view";
+  tabAll.dataset.view = "all";
 
-  const tabInstalled = setBox(document.createElement("button"), { left: 145, top: 100, width: 72, height: 48 });
-  tabInstalled.className = "tab lib-filter active";
-  tabInstalled.dataset.act = "quick-tab";
-  tabInstalled.dataset.tab = "installed";
+  const tabInstalled = setBox(document.createElement("button"), { left: 136, top: 100, width: 72, height: 28 });
+  tabInstalled.className = "lib-tab active";
+  tabInstalled.dataset.act = "lib-quick-view";
+  tabInstalled.dataset.view = "installed";
 
-  const tabFav = setBox(document.createElement("button"), { left: 230, top: 100, width: 76, height: 48 });
-  tabFav.className = "tab lib-filter";
-  tabFav.dataset.act = "quick-tab";
-  tabFav.dataset.tab = "favorites";
+  const tabFav = setBox(document.createElement("button"), { left: 212, top: 100, width: 76, height: 28 });
+  tabFav.className = "lib-tab";
+  tabFav.dataset.act = "lib-quick-view";
+  tabFav.dataset.view = "fav";
 
-  const tabCols = setBox(document.createElement("button"), { left: 320, top: 100, width: 96, height: 48 });
-  tabCols.className = "tab lib-filter lib-col-dropdown-btn";
-  tabCols.dataset.act = "open-col-gallery";
+  const searchWrap = setBox(document.createElement("div"), { left: 300, top: 96, width: 260, height: 34 });
+  searchWrap.className = "lib-search-wrap";
+  const searchInput = document.createElement("input");
+  searchInput.id = "lib-search-input";
+  searchInput.className = "lib-search-input";
+  searchWrap.appendChild(searchInput);
 
-  libFilters.append(tabAll, tabInstalled, tabFav, tabCols);
+  libFilters.append(tabAll, tabInstalled, tabFav);
+  libToolbarLeft.append(libFilters, searchWrap);
 
   const libTools = document.createElement("div");
-  libTools.className = "lib-tools";
+  libTools.className = "lib-tools lib-toolbar-right";
 
   const storeContainer = document.createElement("div");
   storeContainer.className = "store-dropdown-container";
-  const storeBtn = setBox(document.createElement("button"), { left: 940, top: 104, width: 120, height: 40 });
+  storeContainer.dataset.libMenuRoot = "store";
+  const storeBtn = setBox(document.createElement("button"), { left: 940, top: 104, width: 120, height: 34 });
   storeBtn.className = "btn lib-sort-btn lib-store-btn";
-  storeBtn.dataset.act = "toggle-store-dropdown";
+  storeBtn.dataset.act = "toggle-lib-menu";
+  storeBtn.dataset.menu = "store";
   storeContainer.appendChild(storeBtn);
 
   let storeOptAll: HTMLButtonElement | null = null;
@@ -167,16 +177,18 @@ function buildLibraryDom(opts: {
     storeContainer.appendChild(menu);
   }
 
-  const sortBtn = setBox(document.createElement("button"), { left: 1070, top: 104, width: 130, height: 40 });
+  const sortBtn = setBox(document.createElement("button"), { left: 1070, top: 104, width: 110, height: 34 });
   sortBtn.className = "btn lib-sort-btn lib-sort-trigger";
-  sortBtn.dataset.act = "toggle-sort-dropdown";
+  sortBtn.dataset.act = "toggle-lib-menu";
+  sortBtn.dataset.menu = "sort";
 
-  const refreshBtn = setBox(document.createElement("button"), { left: 1210, top: 104, width: 40, height: 40 });
-  refreshBtn.className = "icon-btn lib-refresh-btn";
-  refreshBtn.dataset.act = "epic-refresh";
+  const moreBtn = setBox(document.createElement("button"), { left: 1190, top: 104, width: 34, height: 34 });
+  moreBtn.className = "btn ghost icon-only lib-more-btn";
+  moreBtn.dataset.act = "toggle-lib-menu";
+  moreBtn.dataset.menu = "more";
 
-  libTools.append(storeContainer, sortBtn, refreshBtn);
-  libHead.append(libFilters, libTools);
+  libTools.append(storeContainer, sortBtn, moreBtn);
+  libHead.append(libToolbarLeft, libTools);
   libPage.appendChild(libHead);
 
   const results = document.createElement("div");
@@ -185,14 +197,17 @@ function buildLibraryDom(opts: {
   let bannerClear: HTMLButtonElement | null = null;
   if (withCollectionBanner) {
     const banner = document.createElement("div");
-    banner.className = "lib-collection-banner";
+    banner.className = "lib-context";
+    banner.id = "lib-context";
     bannerClear = setBox(document.createElement("button"), {
       left: 1170,
       top: 162,
-      width: 80,
-      height: 32,
+      width: 28,
+      height: 28,
     }) as HTMLButtonElement;
+    bannerClear.className = "lib-context-close";
     bannerClear.dataset.act = "select-col-filter";
+    bannerClear.dataset.colId = "all";
     banner.appendChild(bannerClear);
     results.appendChild(banner);
   }
@@ -242,17 +257,17 @@ function buildLibraryDom(opts: {
   return {
     sbLibrary,
     couchLibrary,
-    headerFilters,
+    headerAdd,
     headerSearch,
     tabAll,
     tabInstalled,
     tabFav,
-    tabCols,
+    searchInput,
     storeBtn,
     storeOptAll,
     storeOptEpic,
     sortBtn,
-    refreshBtn,
+    moreBtn,
     bannerClear,
     row1,
     row2,
@@ -327,20 +342,18 @@ describe("gamepad focus engine library navigation", () => {
     moveGamepadFocus("up");
     expect([ui.tabAll, ui.tabInstalled]).toContain(currentFocusedEl);
 
-    // Horizontal navigation inside the library toolbar walks tabs -> store/sort -> refresh.
+    // Horizontal navigation inside the library toolbar walks quick views -> store/sort/more.
     setFocus(ui.tabAll);
     moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.tabInstalled);
     moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.tabFav);
     moveGamepadFocus("right");
-    expect(currentFocusedEl).toBe(ui.tabCols);
-    moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.storeBtn);
     moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.sortBtn);
     moveGamepadFocus("right");
-    expect(currentFocusedEl).toBe(ui.refreshBtn);
+    expect(currentFocusedEl).toBe(ui.moreBtn);
 
     // Down from the toolbar returns to the card grid.
     moveGamepadFocus("down");

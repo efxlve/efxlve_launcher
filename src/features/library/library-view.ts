@@ -13,9 +13,8 @@ import { formatGenreLabel, genreSearchTokens } from "../../core/genres";
 import { achSummaryOf, epicActionButtons, epicArt, epicArtUrl, epicDlProgress, isAppPlatinum, libraryCardBadge, libraryCoverStats, libraryDlBar, libraryInstalledIcon, libraryListDimmed, listAchievementCell, patchLibraryCardElement } from "../../core/game-view";
 import { emptyState, icon } from "../../core/icons";
 import { collectionGames, collectionMatch, matchCollectionGame, type CollectionMatch } from "../../core/game-collections";
-import { isCollectionPinned, pinnedCollectionsForTabs, reorderPinnedCollections } from "../../core/collection-pins";
-import { allStoreSummaries, applyCustomTitle, canonicalGameTitle, compareLibraryRecent, displayTitleOf, libraryItemToSummary, libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle, summaryOf, totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
-import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
+import { reorderPinnedCollections } from "../../core/collection-pins";
+import { allStoreSummaries, applyCustomTitle, canonicalGameTitle, compareLibraryRecent, displayTitleOf, libraryHeadingLabel, libraryItemToSummary, libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle, summaryOf, totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
 import { ensureGameRatingsLoaded, gameRatingOf } from "../../core/game-ratings";
 import { hltbStoryHoursOf } from "../../core/hltb-times";
 import { primeGameScene } from "../../core/game-scene";
@@ -25,6 +24,7 @@ import { storeLogo } from "../store/store-logos";
 import { startPanelHtml, startPanelSkipped } from "../onboarding/start-panel";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
 import { STORE_LABELS } from "../store/store-view";
+import { render } from "../../core/render";
 import { S, applyTabSort } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc, fmtBytes, fmtPlaytime } from "../../core/utils";
@@ -34,26 +34,25 @@ import type { GameSource } from "../../core/types";
 import { t } from "../../i18n";
 import { sharedSummaries } from "./shared-library";
 import { steamAppOsList } from "./steam-library";
-import { effectiveEnabledStores, enabledStoreKey, pickShownCopy, primaryPurchaseTitles, repairStoreFilterSelection, singleStoreFilter, storeFilterCounts, storeFilterLabel, storeFilterMenuHtml, storeFilterRowOn, storeFilterButtonContent, storeFilterTooltip, storeShortName } from "./store-filter";
-import { coverSizeMenuHtml, listDensityMenuHtml, syncDensityMenu } from "./library-options";
-import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, renderActiveFilterChips, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
+import { effectiveEnabledStores, enabledStoreKey, pickShownCopy, primaryPurchaseTitles, repairStoreFilterSelection, singleStoreFilter, storeShortName } from "./store-filter";
+import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
 import { initLibraryHeadAutoHide } from "./library-head";
-import { buildLibraryGroups, effectiveLibGroupBy, getGroupByOptions, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
-import { effectiveReleaseYear, getSortOptions, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
+import { libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
+import { syncDensityMenu } from "./library-options";
+import { effectiveReleaseYear, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
-import { collectionRailSignature, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
+import { collectionRailSignature, refreshCollectionRailInPlace, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
 import { seriesKeyFromCollectionId } from "../../core/series";
-import { activeSeriesGroup, seriesHasSummary, seriesMembership } from "./library-series";
+import { seriesHasSummary, seriesMembership } from "./library-series";
 import {
-  collectionMemberGames,
   collectionRulesOf,
   isSmartStoredCollection,
-  seriesUpgradeTarget,
   smartCollectionMembership,
   summaryMatchesSmartMembership,
 } from "../collections/collection-rule-facts";
-import { describeCollectionRules } from "../collections/collection-rule-text";
+import { renderLibraryContext } from "./library-context";
+import { closeLibraryMenus, renderLibraryToolbar, syncLibraryToolbar, syncStoreMenuInToolbar } from "./library-toolbar";
 
 /**
  * Parses the search box into plain terms plus `key:value` operators:
@@ -747,9 +746,9 @@ function libraryResultKey(): string {
 }
 
 /**
- * Collections fingerprint (names and row counts). The dropdown counts live in
- * the header, which the in-place patch skips, so a change forces a full repaint
- * instead of leaving stale numbers behind.
+ * Collections fingerprint (names and membership). Collection counts live in the
+ * rail and context strip, which the card patch does not rebuild, so a change
+ * forces a full repaint instead of leaving stale numbers behind.
  */
 let lastCollectionsSig = "";
 
@@ -760,133 +759,6 @@ function collectionsSignature(): string {
   return S.epicCollections
     .map((c) => `${c.id}\x1f${c.name}\x1f${c.kind ?? "manual"}\x1f${c.source ?? ""}\x1f${c.rules ? JSON.stringify(c.rules) : ""}\x1f${c.app_names.join(",")}`)
     .join("\x1e");
-}
-
-function libSmartIcon(id: string): string {
-  switch (id) {
-    case "smart:not-played": return icon("clock", 18);
-    case "smart:playing": return icon("play", 18);
-    case "smart:almost": return icon("star", 18);
-    case "smart:completed": return icon("trophy", 18);
-    case "smart:on-hold": return icon("pause", 18);
-    case "smart:forgotten": return icon("ghost", 18);
-    default: return icon("sparkles", 18);
-  }
-}
-
-function renderCollectionBanner(inCollection: boolean): string {
-  if (!inCollection || !S.activeCollectionId) return "";
-  const builtinSmart = isSmartCollection(S.activeCollectionId);
-  const seriesKey = seriesKeyFromCollectionId(S.activeCollectionId);
-  const activeSeries = seriesKey ? seriesMembership(seriesKey) : null;
-  const storedCol = !builtinSmart && !activeSeries ? S.epicCollections.find((c) => c.id === S.activeCollectionId) : null;
-  const smartStored = storedCol && isSmartStoredCollection(storedCol) ? storedCol : null;
-  const manualCol = storedCol && !smartStored ? storedCol : null;
-  const activeSmart = builtinSmart ? smartCollection(S.activeCollectionId) : undefined;
-  if (!storedCol && !activeSmart && !activeSeries) return "";
-
-  const title = storedCol
-    ? storedCol.name
-    : activeSeries
-      ? activeSeries.group.name
-      : activeSmart
-        ? activeSmart.label()
-        : "";
-  const iconHtml = manualCol
-    ? collectionMarker(manualCol.emoji, 20)
-    : smartStored
-      ? (isCollectionIcon(smartStored.emoji) ? collectionMarker(smartStored.emoji, 20) : icon("sparkles", 20))
-      : activeSeries
-        ? icon("clapperboard", 20)
-        : activeSmart
-          ? libSmartIcon(activeSmart.id)
-          : icon("layers", 20);
-
-  let totalGames = 0;
-  let installedCount = 0;
-  let totalSecs = 0;
-  const countApps = (apps: readonly string[]): void => {
-    totalGames = apps.length;
-    for (let i = 0; i < apps.length; i++) {
-      const s = summaryOf(apps[i]);
-      if (s) {
-        if (s.installed) installedCount++;
-        totalSecs += libraryPlaytime(s).seconds;
-      }
-    }
-  };
-
-  if (storedCol) {
-    countApps(collectionMemberGames(storedCol));
-  } else if (activeSeries) {
-    countApps(activeSeries.group.games);
-  } else if (activeSmart) {
-    const list = uniqueStoreSummaries().filter((s) => activeSmart.test(s));
-    totalGames = list.length;
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      if (s.installed) installedCount++;
-      totalSecs += libraryPlaytime(s).seconds;
-    }
-  }
-
-  const pt = totalSecs > 0 ? fmtPlaytime(totalSecs) : "";
-  const kindTag = smartStored ? t("col.smartTag") : activeSeries ? t("col.seriesTag") : "";
-  const ruleTexts = smartStored ? describeCollectionRules(collectionRulesOf(smartStored)) : [];
-  const upgradeGroup = manualCol ? seriesUpgradeTarget(manualCol) : null;
-  const pinned = storedCol ? isCollectionPinned(storedCol.id) : false;
-
-  return `
-    <div class="lib-collection-banner">
-      <div class="lib-col-banner-left">
-        <span class="lib-col-banner-icon">${iconHtml}</span>
-        <div class="lib-col-banner-text">
-          <div class="lib-col-banner-title">${esc(title)}</div>
-          <div class="lib-col-banner-meta">
-            ${kindTag ? `<span class="lib-col-banner-kind">${esc(kindTag)}</span><span class="dot">·</span>` : ""}
-            <span>${t("col.gameCount", { count: totalGames })}</span>
-            <span class="dot">·</span>
-            <span>${installedCount} ${t("common.installed")}</span>
-            ${pt ? `<span class="dot">·</span><span>${esc(pt)}</span>` : ""}
-          </div>
-          ${ruleTexts.length > 0 ? `<div class="lib-col-banner-rules">${ruleTexts.map((text) => `<span class="lib-col-rule-chip">${esc(text)}</span>`).join("")}</div>` : ""}
-        </div>
-      </div>
-      <div class="lib-col-banner-actions">
-        ${storedCol ? `
-          <button type="button" class="btn ghost small lib-col-banner-pin${pinned ? " is-pinned" : ""}" data-act="toggle-pinned-collection" data-col-id="${esc(storedCol.id)}" title="${esc(pinned ? t("col.unpinFromTabs") : t("col.pinToTabs"))}" aria-pressed="${pinned}">
-            <span class="lib-col-banner-pin-icon">${icon("pin", 13)}</span> <span class="lib-col-banner-pin-text">${esc(pinned ? t("col.unpinFromTabs") : t("col.pinToTabs"))}</span>
-          </button>
-          <button type="button" class="btn ghost small" data-act="edit-collection" data-col-id="${esc(storedCol.id)}" title="${esc(t("col.edit"))}">
-            ${icon(smartStored ? "sparkles" : "settings", 13)} <span>${esc(t("col.edit"))}</span>
-          </button>` : ""}
-        ${smartStored ? `
-          <button type="button" class="btn ghost small" data-act="snapshot-smart-collection" data-col-id="${esc(smartStored.id)}" title="${esc(t("col.snapshotHint"))}">
-            ${icon("copy", 13)} <span>${esc(t("col.snapshot"))}</span>
-          </button>` : ""}
-        ${activeSmart ? `
-          <button type="button" class="btn ghost small" data-act="snapshot-smart-collection" data-col-id="${esc(activeSmart.id)}" title="${esc(t("col.snapshotHint"))}">
-            ${icon("copy", 13)} <span>${esc(t("col.snapshot"))}</span>
-          </button>` : ""}
-        ${activeSeries ? `
-          <button type="button" class="btn ghost small" data-act="series-save" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.seriesSaveHint"))}">
-            ${icon("plus", 13)} <span>${esc(t("col.seriesSave"))}</span>
-          </button>
-          <button type="button" class="btn ghost small" data-act="series-pin" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.seriesPinHint"))}">
-            ${icon("pin", 13)} <span>${esc(t("col.seriesPin"))}</span>
-          </button>
-          <button type="button" class="btn ghost small" data-act="series-snapshot" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.snapshotHint"))}">
-            ${icon("copy", 13)} <span>${esc(t("col.snapshot"))}</span>
-          </button>` : ""}
-        ${manualCol && upgradeGroup ? `
-          <button type="button" class="btn ghost small" data-act="series-upgrade" data-col-id="${esc(manualCol.id)}" title="${esc(t("col.seriesUpgradeHint", { name: upgradeGroup.name }))}">
-            ${icon("sparkles", 13)} <span>${esc(t("col.seriesAutoUpdate"))}</span>
-          </button>` : ""}
-        <button type="button" class="btn ghost small lib-col-banner-close" data-act="select-col-filter" data-col-id="all" title="${esc(t("col.noCollectionFilter"))}">
-          ${icon("x", 14)} <span>${esc(t("col.clear"))}</span>
-        </button>
-      </div>
-    </div>`;
 }
 
 /**
@@ -909,7 +781,7 @@ export function jumpToLibraryLetter(index: number, instant = false): void {
   } else if (S.renderedCardCount <= target) {
     const nextCount = Math.min(visible.length, target + INITIAL_CARD_CHUNK);
     const oldCount = S.renderedCardCount;
-    if (effectiveLibGroupBy() !== "none") {
+    if (document.querySelector("#lib-results .lib-groups")) {
       S.renderedCardCount = nextCount;
       const appended = appendGroupedLibraryCards(visible, oldCount, nextCount);
       if (!appended.ok) {
@@ -979,23 +851,22 @@ export function renderEpicItems(): string {
   const visible = epicVisibleSummaries();
   syncLibraryAlphaRail(visible, S.epicSort);
   if (visible.length > 0) primeGameScene();
-  const bannerHtml = inCollection ? renderCollectionBanner(inCollection) : "";
-  const activeChipsHtml = renderActiveFilterChips();
+  const contextHtml = renderLibraryContext();
 
   if (visible.length === 0) {
     if (inCollection) {
       const activeCol = S.epicCollections.find((c) => c.id === S.activeCollectionId);
       const action = activeCol ? `<button class="btn primary" data-act="edit-collection" data-col-id="${esc(activeCol.id)}">${t("col.edit")}</button>` : "";
-      return `${bannerHtml}${activeChipsHtml}${emptyState("folder", t("col.noMatch"), "", action)}`;
+      return `${contextHtml}${emptyState("folder", t("col.noMatch"), "", action)}`;
     }
     if (S.query.trim()) {
       const clearFiltersBtn = libFiltersActiveCount() > 0
         ? ` <button class="btn primary" data-act="lib-filter-clear">${icon("refresh", 14)} ${esc(t("lib.filterClear"))}</button>`
         : "";
-      return `${activeChipsHtml}${emptyState("search", t("lib.noResults"), t("lib.noResultsHint"), `<button class="btn" data-act="lib-clear-search">${t("lib.clearSearch")}</button>${clearFiltersBtn}`)}`;
+      return `${contextHtml}${emptyState("search", t("lib.noResults"), t("lib.noResultsHint"), `<button class="btn" data-act="lib-clear-search">${t("lib.clearSearch")}</button>${clearFiltersBtn}`)}`;
     }
     if (libFiltersActiveCount() > 0) {
-      return `${activeChipsHtml}${emptyState(
+      return `${contextHtml}${emptyState(
         "sliders",
         t("lib.noResults"),
         "",
@@ -1004,22 +875,22 @@ export function renderEpicItems(): string {
     }
     // Favorites empty: send the user back to the whole library, not the store.
     if (S.activeCollectionId === "fav") {
-      return emptyState(
+      return `${contextHtml}${emptyState(
         "heart",
         t("lib.favEmptyTitle"),
         t("lib.favEmptyHint"),
-        `<button class="btn primary" data-act="quick-tab" data-tab="all">${t("lib.favEmptyCta")}</button>`,
-      );
+        `<button class="btn primary" data-act="lib-quick-view" data-view="all">${t("lib.favEmptyCta")}</button>`,
+      )}`;
     }
-    // The Installed tab is a filter on the library, not an empty store: name
+    // The Installed view is a filter on the library, not an empty store: name
     // the view and offer the way back to the whole library. It also wins over
     // the Epic read message, which says nothing about installed games.
     if (S.epicFilter === "installed") {
-      return `${activeChipsHtml}${emptyState(
+      return `${contextHtml}${emptyState(
         "hard-drive",
         t("lib.noInstalledTitle"),
         t("lib.noInstalledHint"),
-        `<button class="btn primary" data-act="quick-tab" data-tab="all">${esc(t("lib.favEmptyCta"))}</button>`,
+        `<button class="btn primary" data-act="lib-quick-view" data-view="all">${esc(t("lib.favEmptyCta"))}</button>`,
       )}`;
     }
     // The first read after connecting Epic fetches the owned list and a metadata
@@ -1031,7 +902,7 @@ export function renderEpicItems(): string {
       // The Epic read is a long first pass. Name Epic only when it is the one
       // store on screen; a mixed view gets the neutral library message.
       const epicOnly = onlyStore === "epic";
-      return `${activeChipsHtml}<div class="empty-state">
+      return `${contextHtml}<div class="empty-state">
         <span class="spinner"></span>
         <h3>${esc(epicOnly ? t("lib.epicReading") : t("lib.syncing"))}</h3>
         ${epicOnly ? `<p>${esc(S.epicBusyMsg || t("lib.epicReadingHint"))}</p>` : ""}
@@ -1041,7 +912,7 @@ export function renderEpicItems(): string {
     // Naming the account makes a wrong or second Epic account easy to spot.
     // Only an Epic-only filter is described by the Epic account.
     if (onlyStore === "epic" && S.epicAccount && S.epicLibraryRead && !S.epicSyncNote) {
-      return `${activeChipsHtml}${emptyState(
+      return `${contextHtml}${emptyState(
         "user",
         esc(t("lib.epicEmptyTitle")),
         t("lib.epicEmptyHint", { name: esc(S.epicAccount) }),
@@ -1054,7 +925,7 @@ export function renderEpicItems(): string {
     // their own add/import actions below.
     if (onlyStore && onlyStore !== "custom") {
       const store = esc(storeShortName(onlyStore));
-      return `${activeChipsHtml}${emptyState(
+      return `${contextHtml}${emptyState(
         "store",
         t("lib.storeEmptyTitle", { store }),
         t("lib.storeEmptyHint", { store }),
@@ -1062,21 +933,20 @@ export function renderEpicItems(): string {
          <button class="btn ghost" data-view="accounts">${esc(t("accounts.title"))}</button>`,
       )}`;
     }
-    return emptyState(
+    return `${contextHtml}${emptyState(
       "gamepad-2",
       t("lib.noGames"),
       "",
       `<button class="btn primary" data-act="open-store">${t("nav.store")}</button>
        <button class="btn ghost" data-act="open-add-custom-game-modal">${icon("plus", 14)} ${esc(t("customGames.addBtn"))}</button>
        <button class="btn ghost" data-act="import-custom-games-folder">${icon("folder", 14)} ${esc(t("customGames.importFolderBtn"))}</button>`,
-    );
+    )}`;
   }
 
   const prefetchCount = S.reduceEffects ? Math.min(8, PREFETCH_COVERS) : PREFETCH_COVERS;
-
-  if (effectiveLibGroupBy() !== "none") {
-    const sourceList = S.libPagination ? renderedSlice(visible) : visible;
-    const groups = buildLibraryGroups(sourceList);
+  const sourceList = S.libPagination ? renderedSlice(visible) : visible;
+  const groups = libraryGroupsFor(sourceList);
+  if (groups.length > 0) {
     const maxCards = S.libPagination ? sourceList.length : S.renderedCardCount;
     const grouped = renderGroupedLibraryItems(
       groups,
@@ -1095,7 +965,7 @@ export function renderEpicItems(): string {
       ? []
       : ordered.filter((item) => !mounted.has(item.appName)).slice(0, prefetchCount);
     warmCoverItems([...grouped.mountedItems, ...ahead]);
-    return `${bannerHtml}${activeChipsHtml}${grouped.html}${sentinelHtml}${renderLibraryPager(visible.length)}`;
+    return `${contextHtml}${grouped.html}${sentinelHtml}${renderLibraryPager(visible.length)}`;
   }
 
   const chunk = renderedSlice(visible);
@@ -1106,7 +976,7 @@ export function renderEpicItems(): string {
   const ahead = S.libPagination ? [] : visible.slice(chunk.length, chunk.length + prefetchCount);
   warmCoverItems([...chunk, ...ahead]);
 
-  return `${bannerHtml}${activeChipsHtml}${renderResults(itemsHtml, sentinelHtml)}${renderLibraryPager(visible.length)}`;
+  return `${contextHtml}${renderResults(itemsHtml, sentinelHtml)}${renderLibraryPager(visible.length)}`;
 }
 
 /** Unique http cover URLs for a list of summaries. */
@@ -1202,18 +1072,18 @@ export function patchLibraryGridInPlace(): boolean {
   if (S.view !== "library") return false;
   const resultsEl = document.getElementById("lib-results");
   if (!resultsEl) return false;
-  // Collection counts and labels live in the header and the rail; a change
-  // needs the full page rebuild, not the card-only patch.
+  // Collection counts and labels live in the rail; a change needs the full
+  // page rebuild, not the card-only patch.
   if (collectionsSignature() !== lastCollectionsSig) return false;
   if (collectionRailSignature() !== lastCollectionRailSig) return false;
   // The sync note sits outside the grid; a changed note needs a full rebuild.
   const noteEl = document.getElementById("lib-sync-note");
   if ((noteEl?.textContent ?? "") !== (S.epicSyncNote || "")) return false;
+  const visible = epicVisibleSummaries();
+  const sourceList = S.libPagination ? renderedSlice(visible) : visible;
+  const groups = libraryGroupsFor(sourceList);
   let expectedIds: string[];
-  if (effectiveLibGroupBy() !== "none") {
-    const visible = epicVisibleSummaries();
-    const sourceList = S.libPagination ? renderedSlice(visible) : visible;
-    const groups = buildLibraryGroups(sourceList);
+  if (groups.length > 0) {
     const maxCards = S.libPagination ? sourceList.length : S.renderedCardCount;
     const plan = planGroupedLibraryMounts(groups, maxCards);
     expectedIds = plan.mountedItems.map((item) => item.appName);
@@ -1230,10 +1100,10 @@ export function patchLibraryGridInPlace(): boolean {
       if (!countEl || countEl.textContent !== String(group.items.length)) return false;
     }
   } else {
-    // Switching Group by back to None must replace the shelf markup even when
-    // the first chunk's card order happens to match.
+    // Switching Group by back to None (or to a single group) must replace the
+    // shelf markup even when the first chunk's card order happens to match.
     if (resultsEl.querySelector(".lib-groups")) return false;
-    expectedIds = renderedSlice(epicVisibleSummaries()).map((item) => item.appName);
+    expectedIds = renderedSlice(visible).map((item) => item.appName);
   }
   const rendered = [...resultsEl.querySelectorAll<HTMLElement>("[data-lib-item]")];
   if (rendered.length === 0 || rendered.length !== expectedIds.length) return false;
@@ -1244,9 +1114,30 @@ export function patchLibraryGridInPlace(): boolean {
     const id = item.dataset.libItem;
     if (id) patchLibraryCardElement(item, id);
   }
+  syncLibraryContextInPlace();
   syncLibraryHeadingCount();
   if (S.isFilterPanelOpen) repaintLibFilterPanel();
   return true;
+}
+
+/**
+ * Replaces or removes the context strip above the grid so its counts, rule
+ * chips and actions follow a data arrival without rebuilding the cards.
+ */
+export function syncLibraryContextInPlace(): void {
+  const resultsEl = document.getElementById("lib-results");
+  if (!resultsEl) return;
+  const existing = document.getElementById("lib-context");
+  const html = renderLibraryContext();
+  if (!html) {
+    existing?.remove();
+    return;
+  }
+  if (!existing) {
+    resultsEl.insertAdjacentHTML("afterbegin", html);
+    return;
+  }
+  if (existing.outerHTML !== html) existing.outerHTML = html;
 }
 
 /**
@@ -1261,7 +1152,7 @@ function appendGroupedLibraryCards(
 ): { ok: boolean; added: EpicSummary[]; hasMore: boolean } {
   const resultsEl = document.getElementById("lib-results");
   if (!resultsEl) return { ok: false, added: [], hasMore: false };
-  const groups = buildLibraryGroups(visible);
+  const groups = libraryGroupsFor(visible);
   const oldPlan = planGroupedLibraryMounts(groups, oldMax);
   const newPlan = planGroupedLibraryMounts(groups, newMax);
   const additions: Array<{ groupKey: string; before: number; total: number; items: EpicSummary[] }> = [];
@@ -1476,7 +1367,7 @@ function wireCardSettle(): void {
   }
   window.addEventListener("resize", () => {
     cachedCardRect = null;
-    if (S.isCoverSizeOpen) syncDensityMenu();
+    if (S.libOpenMenu === "view") syncDensityMenu();
   }, { passive: true });
   document.documentElement?.addEventListener("pointerleave", clearPointerPresence, { passive: true });
   window.addEventListener("blur", clearPointerPresence, { passive: true });
@@ -1581,7 +1472,7 @@ export function setupLibScrollObserver(): void {
       return;
     }
     const nextCount = Math.min(visible.length, oldCount + MORE_CARD_CHUNK);
-    if (effectiveLibGroupBy() !== "none") {
+    if (document.querySelector("#lib-results .lib-groups")) {
       busy = true;
       S.libScrollObserver?.disconnect();
       S.renderedCardCount = nextCount;
@@ -1634,25 +1525,24 @@ export function setupLibScrollObserver(): void {
   S.libScrollObserver.observe(sentinel);
 }
 
-function libraryHeader(tools: string, filters: string): string {
-  return `
-    <div class="lib-head">
-      <div class="tabs lib-filters">${filters}</div>
-      <div class="lib-tools">${tools}</div>
-    </div>`;
-}
-
 export function renderSkeletonLibrary(): string {
   const cards = Array.from({ length: 12 }, () => `<div class="pcard"><div class="pcard-art skeleton"></div></div>`).join("");
-  return `${libraryHeader("", "")}<div class="pgrid" data-cover-size="${S.coverSize}">${cards}</div>`;
+  return `<div class="page lib-page no-rail">
+    <div class="lib-body no-rail">
+      <div class="lib-content">
+        ${renderLibraryToolbar()}
+        <div id="lib-results"><div class="pgrid" data-cover-size="${S.coverSize}">${cards}</div></div>
+      </div>
+    </div>
+  </div>`;
 }
 
 export function syncLibraryHeadingCount(): void {
   const el = document.getElementById("lib-heading-count");
   if (!el) return;
-  const total = S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : totalLibraryGamesCount();
-  const show = S.view === "library" && !S.currentModalAppName && total > 0;
-  el.textContent = t("lib.gameCount", { count: total });
+  const visible = S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : totalLibraryGamesCount();
+  const show = S.view === "library" && !S.currentModalAppName && visible > 0;
+  el.textContent = libraryHeadingLabel();
   el.hidden = !show;
 }
 
@@ -1675,35 +1565,6 @@ export function refreshLibraryResultsInPlace(): boolean {
   return true;
 }
 
-/** Store-menu checks and the button label. The menu itself stays open. */
-function syncStoreFilterMenu(): void {
-  const btn = document.querySelector<HTMLElement>(".lib-store-btn");
-  if (btn) {
-    btn.innerHTML = storeFilterButtonContent();
-    btn.title = storeFilterTooltip();
-  }
-  document.querySelectorAll<HTMLElement>('#store-dropdown-menu [data-act="source-filter"]').forEach((b) => {
-    const on = storeFilterRowOn(b.dataset.val || "");
-    b.classList.toggle("is-on", on);
-    b.setAttribute("aria-checked", on ? "true" : "false");
-    const mark = b.querySelector(".store-option-mark");
-    if (mark) mark.innerHTML = on ? icon("check", 14) : "";
-  });
-}
-
-/** Pins the open collections menu under its button. The strip scrolls, so the
- *  menu is fixed and gets its viewport coordinates here. */
-export function positionColDropdownMenu(): void {
-  const menu = document.getElementById("col-dropdown-menu");
-  const btn = document.querySelector<HTMLElement>(".lib-col-dropdown-btn");
-  if (!menu || !btn) return;
-  const rect = btn.getBoundingClientRect();
-  const width = menu.offsetWidth || 248;
-  const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
-  menu.style.left = `${Math.round(left)}px`;
-  menu.style.top = `${Math.round(rect.bottom + 6)}px`;
-}
-
 /** Repaint the `#lib-filter-root` slide-over panel in place while open. */
 export function repaintLibFilterPanel(): void {
   if (!S.isFilterPanelOpen) {
@@ -1719,15 +1580,7 @@ export function repaintLibFilterPanel(): void {
 export function openLibFilterPanel(): void {
   if (S.view !== "library" || S.currentModalAppName) return;
   S.isFilterPanelOpen = true;
-  S.isStoreDropdownOpen = false;
-  S.isSortDropdownOpen = false;
-  S.isColDropdownOpen = false;
-  S.isCoverSizeOpen = false;
-  document.getElementById("store-dropdown-menu")?.classList.remove("show");
-  document.getElementById("sort-dropdown-menu")?.classList.remove("show");
-  document.getElementById("col-dropdown-menu")?.classList.remove("show");
-  document.getElementById("cover-size-menu")?.classList.remove("show");
-  document.querySelector<HTMLElement>('[data-act="toggle-cover-size"]')?.setAttribute("aria-expanded", "false");
+  closeLibraryMenus();
   ensureGameRatingsLoaded();
   repaintLibFilterPanel();
   const unmeasured = libraryBaseItems()
@@ -1746,7 +1599,7 @@ export function openLibFilterPanel(): void {
   }
 }
 
-/** Toggle the `#lib-filter-root` slide-over panel from the `#page-header` button. */
+/** Toggle the `#lib-filter-root` slide-over panel from the toolbar Filters button. */
 export function toggleLibFilterPanel(): void {
   if (S.isFilterPanelOpen) closeLibFilterPanel();
   else openLibFilterPanel();
@@ -1768,38 +1621,32 @@ export function syncLibFilterUi(): void {
  */
 export function refreshLibraryForStoreFilter(): boolean {
   if (S.view !== "library") return false;
-  if (effectiveLibGroupBy() !== "none") {
-    if (!refreshLibraryResultsInPlace()) return false;
-    viewEl.scrollTop = 0;
-    syncStoreFilterMenu();
-    syncLibFilterUi();
-    return true;
-  }
   const results = document.getElementById("lib-results");
   if (!results) return false;
-  const grid = results.querySelector<HTMLElement>(".pgrid, .lib-list");
 
   invalidateLibraryVisibleCache();
   resetCardChunk();
   const visible = epicVisibleSummaries();
-  if (!grid || visible.length === 0) {
+  const sourceList = S.libPagination ? renderedSlice(visible) : visible;
+  const groupedNow = Boolean(results.querySelector(".lib-groups"));
+  // Shelf layouts (or a change to/from shelves) rebuild the result markup; a
+  // flat grid keeps its cover elements and only patches the card set.
+  if (libraryGroupsFor(sourceList).length > 0 || groupedNow) {
     if (!refreshLibraryResultsInPlace()) return false;
     viewEl.scrollTop = 0;
-    syncStoreFilterMenu();
+    syncStoreMenuInToolbar();
     syncLibFilterUi();
     return true;
   }
-  results.querySelector(".lib-active-filters")?.remove();
-  const chipsHtml = renderActiveFilterChips();
-  if (chipsHtml) {
-    grid.insertAdjacentHTML("beforebegin", chipsHtml);
+  const grid = results.querySelector<HTMLElement>(".pgrid, .lib-list");
+  if (!grid || visible.length === 0) {
+    if (!refreshLibraryResultsInPlace()) return false;
+    viewEl.scrollTop = 0;
+    syncStoreMenuInToolbar();
+    syncLibFilterUi();
+    return true;
   }
-  const heading = document.getElementById("lib-heading-count");
-  if (heading) {
-    heading.textContent = t("lib.gameCount", { count: visible.length });
-    heading.hidden = visible.length === 0;
-  }
-
+  syncLibraryContextInPlace();
   lastResultKey = libraryResultKey();
   S.libPage = 1;
   const slice = renderedSlice(visible);
@@ -1842,103 +1689,42 @@ export function refreshLibraryForStoreFilter(): boolean {
   viewEl.scrollTop = 0;
   setupLibScrollObserver();
   syncLibraryHeadingCount();
-  syncStoreFilterMenu();
+  syncStoreMenuInToolbar();
   syncLibFilterUi();
   syncLibraryAlphaRail(visible, S.epicSort);
   return true;
 }
 
-function isFilterActive(tab: string | undefined, colId?: string): boolean {
-  if (tab === "collection") return !!colId && S.activeCollectionId === colId;
-  switch (tab) {
-    case "all": return S.activeCollectionId === null && S.epicFilter === "all";
-    case "fav": return S.activeCollectionId === "fav";
-    case "installed": return S.activeCollectionId === null && S.epicFilter === "installed";
-    case "updates": return S.epicFilter === "updates";
-    default: return false;
+let librarySearchTimer = 0;
+
+function syncLibrarySearchClearButton(value: string): void {
+  const clear = document.querySelector<HTMLElement>(".lib-search-clear");
+  if (clear) clear.hidden = value.length === 0;
+}
+
+/** Debounces toolbar search typing: 120 ms batches keystrokes into one repaint. */
+export function queueLibrarySearch(value: string): void {
+  syncLibrarySearchClearButton(value);
+  if (librarySearchTimer) window.clearTimeout(librarySearchTimer);
+  librarySearchTimer = window.setTimeout(() => {
+    librarySearchTimer = 0;
+    applyLibrarySearch(value);
+  }, 120);
+}
+
+/** Applies the toolbar library search text and repaints results in place. */
+export function applyLibrarySearch(value: string): void {
+  if (librarySearchTimer) {
+    window.clearTimeout(librarySearchTimer);
+    librarySearchTimer = 0;
   }
-}
-
-function filterTab(tab: string, label: string): string {
-  return `<button class="tab lib-filter ${isFilterActive(tab) ? "active" : ""}" data-act="quick-tab" data-tab="${tab}">${label}</button>`;
-}
-
-function pinnedCollectionTab(col: { id: string; name: string; emoji?: string | null }): string {
-  const active = isFilterActive("collection", col.id);
-  const marker = isCollectionIcon(col.emoji) ? `<span class="col-tab-marker">${collectionMarker(col.emoji, 13)}</span> ` : "";
-  return `<button class="tab lib-filter lib-pinned-col lib-col-tab${active ? " active" : ""}" data-act="quick-tab" data-tab="collection" data-col-id="${esc(col.id)}" title="${esc(col.name)}">${marker}<span class="lib-pinned-col-name">${esc(col.name)}</span></button>`;
-}
-
-function isCompactFilterStrip(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(max-width: 1100px)").matches
-    : false;
-}
-
-let filterStripMediaQueryWired = false;
-function wireFilterStripMediaQuery(): void {
-  if (filterStripMediaQueryWired || typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-  filterStripMediaQueryWired = true;
-  const mql = window.matchMedia("(max-width: 1100px)");
-  const onChange = (): void => {
-    if (S.view === "library") syncPinnedCollectionTabs();
-  };
-  if (typeof mql.addEventListener === "function") mql.addEventListener("change", onChange);
-  else if (typeof (mql as unknown as { addListener?: (fn: () => void) => void }).addListener === "function") {
-    (mql as unknown as { addListener: (fn: () => void) => void }).addListener(onChange);
-  }
-}
-
-/** Label of the Collections tab. A pinned collection owns its own tab on wide
- *  screens, so the dropdown keeps the generic label; when pinned tabs fold away
- *  on narrow screens, the dropdown represents the active collection. */
-function collectionsTabLabel(): string {
-  const isColActive = S.activeCollectionId !== null && S.activeCollectionId !== "all" && S.activeCollectionId !== "fav";
-  const activeSeries = isColActive ? activeSeriesGroup() : undefined;
-  if (activeSeries) return activeSeries.name;
-  const activeCol = isColActive && !isSmartCollection(S.activeCollectionId)
-    ? S.epicCollections.find((c) => c.id === S.activeCollectionId)
-    : null;
-  const activeSmart = isSmartCollection(S.activeCollectionId) ? smartCollection(S.activeCollectionId) : undefined;
-  if (activeCol) {
-    if (isCompactFilterStrip() || !isCollectionPinned(activeCol.id)) return activeCol.name;
-    return t("col.allCollections");
-  }
-  return activeSmart ? activeSmart.label() : t("col.allCollections");
-}
-
-/** The library filter strip: fixed tabs, then Collections gallery, then pinned collections. */
-function libraryFilterTabsHtml(): string {
-  wireFilterStripMediaQuery();
-  const isColActive = S.activeCollectionId !== null && S.activeCollectionId !== "all" && S.activeCollectionId !== "fav";
-  const pins = pinnedCollectionsForTabs();
-  const pinnedActive = !isCompactFilterStrip() && pins.some((col) => col.id === S.activeCollectionId);
-  const colDropdown = `
-      <button class="tab lib-filter lib-col-dropdown-btn lib-col-tab ${isColActive && !pinnedActive ? "active" : ""}" data-act="open-col-rail" title="${esc(t("col.allCollections"))}">
-        <span>${esc(collectionsTabLabel())}</span>
-        ${icon("layers", 14)}
-      </button>`;
-  return [
-    filterTab("all", t("library.all")),
-    filterTab("installed", t("library.installed")),
-    filterTab("fav", t("library.favorites")),
-    colDropdown,
-    ...pins.map(pinnedCollectionTab),
-  ].join("");
-}
-
-/** Repaint only the filter strip after a pin toggle; the results did not move. */
-export function syncPinnedCollectionTabs(revealId?: string): void {
+  S.query = value;
+  const input = document.getElementById("lib-search-input") as HTMLInputElement | null;
+  if (input && input.value !== value) input.value = value;
+  syncLibrarySearchClearButton(value);
   if (S.view !== "library") return;
-  const strip = document.querySelector<HTMLElement>(".lib-filters");
-  if (!strip) return;
-  const scroll = strip.scrollLeft;
-  strip.innerHTML = libraryFilterTabsHtml();
-  strip.scrollLeft = scroll;
-  const revealed = revealId
-    ? strip.querySelector<HTMLElement>(`.lib-pinned-col[data-col-id="${revealId}"]`)
-    : strip.querySelector<HTMLElement>(".lib-filter.active");
-  if (revealed) revealed.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  if (!refreshLibraryResultsInPlace()) render();
+  syncLibFilterUi();
 }
 
 export function renderEpic(): string {
@@ -2000,78 +1786,23 @@ export function renderEpic(): string {
   // A full page rebuild keeps the current card chunk: collapsing a scrolled
   // grid back to the first chunk would jump the user to the top. The chunk is
   // reset when the result set itself changes (see renderEpicItems).
-
-  // Installed is a live tab and must survive a rebuild. Updates and the retired
-  // collections mode have no tab, so a redraw must not leave the grid stuck there.
   if (S.epicFilter === "updates" || S.epicFilter === "collections") {
     S.epicFilter = "all";
-    // The render moved the library to the All tab; follow it with its own sort.
     applyTabSort();
   }
-  const sortOpts = getSortOptions();
-  const currentSort = sortOpts.find((o) => o.id === S.epicSort) || sortOpts[0];
-  const groupOpts = getGroupByOptions();
-  const currentGroup = groupOpts.find((g) => g.id === S.libGroupBy) || groupOpts[0];
-  const sortTriggerLabel = S.libGroupBy !== "none"
-    ? `${currentSort.label} · ${currentGroup.label}`
-    : currentSort.label;
-
-  // Only stores with visible games get a row in the menu.
-  const sourceDropdown = storeFilterMenuHtml(storeFilterCounts());
-
-  const densityLabel = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
-  const tools = `
-    ${sourceDropdown}
-    <div class="sort-dropdown-container">
-      <button class="btn lib-sort-btn lib-sort-trigger${S.libGroupBy !== "none" ? " has-group" : ""}" data-act="toggle-sort-dropdown" title="${t("lib.sortTip", { label: esc(sortTriggerLabel) })}">
-        <span class="lib-sort-icon">${icon("arrow-down-a-z", 13)}</span>
-        <span class="sort-btn-label">${esc(sortTriggerLabel)}</span>
-        ${icon(S.isSortDropdownOpen ? "chevron-up" : "chevron-down", 14)}
-      </button>
-      <div id="sort-dropdown-menu" class="sort-dropdown-menu ${S.isSortDropdownOpen ? "show" : ""}">
-        <div class="sort-menu-section-label">${esc(t("lib.sortByHeader"))}</div>
-        ${sortOpts.map((opt) => `
-          <button class="sort-menu-item-btn ${S.epicSort === opt.id ? "selected" : ""}" data-act="select-sort" data-sort="${opt.id}">${esc(opt.label)}</button>`).join("")}
-        <div class="sort-menu-divider" role="separator"></div>
-        <div class="sort-menu-section-label">${esc(t("lib.groupByHeader"))}</div>
-        ${groupOpts.map((opt) => `
-          <button class="sort-menu-item-btn ${S.libGroupBy === opt.id ? "selected" : ""}" data-act="select-group-by" data-group-by="${opt.id}">${esc(opt.label)}</button>`).join("")}
-      </div>
-    </div>
-    <div class="lib-view-group cover-size-container">
-      <div class="seg" role="group" aria-label="${t("lib.viewMode")}">
-        <button class="${S.epicViewMode === "grid" ? "active" : ""}" data-act="lib-view-mode" data-val="grid" title="${t("lib.viewGrid")}">${icon("layout-grid", 14)}</button>
-        <button class="${S.epicViewMode === "list" ? "active" : ""}" data-act="lib-view-mode" data-val="list" title="${t("lib.viewList")}">${icon("list", 14)}</button>
-        <button class="seg-menu-btn lib-cover-size-btn" data-act="toggle-cover-size" title="${esc(densityLabel)}" aria-label="${esc(densityLabel)}" aria-expanded="${S.isCoverSizeOpen}">
-          ${icon("chevron-down", 11)}
-        </button>
-      </div>
-      ${S.epicViewMode === "list" ? listDensityMenuHtml() : coverSizeMenuHtml()}
-    </div>
-    <button class="icon-btn lib-random-btn" data-act="lib-random-game" title="${esc(t("library.random"))}" aria-label="${esc(t("library.random"))}">${icon("shuffle", 16)}</button>
-    <button class="icon-btn lib-hide-btn" data-act="open-hide-games" title="${esc(t("lib.hideGamesTip"))}" aria-label="${esc(t("lib.hideGamesTip"))}">${icon("eye-off", 16)}</button>
-    <button class="icon-btn lib-refresh-btn ${S.epicSyncing || S.gogSyncing ? "spinning" : ""}" data-act="epic-refresh" title="${t("lib.refreshTip")}">${icon("refresh", 16)}</button>`;
-
-  const filters = libraryFilterTabsHtml();
-
   if (S.isFilterPanelOpen) {
     requestAnimationFrame(() => repaintLibFilterPanel());
   }
-  requestAnimationFrame(() => {
-    const activeTab = document.querySelector<HTMLElement>(".lib-filters .lib-filter.active");
-    if (activeTab) activeTab.scrollIntoView({ block: "nearest", inline: "nearest" });
-  });
-
   const showRail = hasGames || S.epicCollections.length > 0;
-  const pageClass = `page lib-page${S.colRailCollapsed ? " col-rail-collapsed" : ""}${S.isColRailOpen ? " col-rail-open" : ""}`;
+  const pageClass = `page lib-page${S.colRailCollapsed ? " col-rail-collapsed" : ""}${S.isColRailOpen ? " col-rail-open" : ""}${showRail ? "" : " no-rail"}`;
   return `
     <div class="${pageClass}">
-      ${libraryHeader(tools, filters)}
       ${S.epicSyncNote ? `<p class="page-sub" id="lib-sync-note">${esc(S.epicSyncNote)}</p>` : ""}
       ${hasGames && !tipHintSeen("library-card-menu") ? contextHintHtml("library-card-menu", t("tips.hint.libraryMenu")) : ""}
       <div class="lib-body${showRail ? "" : " no-rail"}">
-        ${showRail ? renderCollectionRail() : ""}
+        ${showRail ? `<div class="col-rail-host" id="col-rail-host">${renderCollectionRail()}</div>` : ""}
         <div class="lib-content">
+          ${renderLibraryToolbar()}
           <div id="lib-results">${renderEpicItems()}</div>
         </div>
       </div>
@@ -2080,58 +1811,21 @@ export function renderEpic(): string {
 
 export function updateLibraryFilterInPlace(): boolean {
   if (S.view !== "library") return false;
-  const filters = document.querySelector(".lib-filters");
   const resultsEl = document.getElementById("lib-results");
-  if (!filters || !resultsEl) return false;
-
-  filters.querySelectorAll<HTMLElement>(".lib-filter[data-act='quick-tab']").forEach((tabEl) => {
-    tabEl.classList.toggle("active", isFilterActive(tabEl.dataset.tab, tabEl.dataset.colId));
-  });
-
-  const colDropdownBtn = filters.querySelector<HTMLElement>(".lib-col-dropdown-btn");
-  if (colDropdownBtn) {
-    const isColActive = S.activeCollectionId !== null && S.activeCollectionId !== "all" && S.activeCollectionId !== "fav";
-    const pinnedActive = !isCompactFilterStrip() && (S.activeCollectionId ? isCollectionPinned(S.activeCollectionId) : false);
-    colDropdownBtn.classList.toggle("active", isColActive && !pinnedActive);
-    const labelSpan = colDropdownBtn.querySelector("span");
-    if (labelSpan) labelSpan.textContent = collectionsTabLabel();
-  }
-  const activeTab = filters.querySelector<HTMLElement>(".lib-filter.active");
-  if (activeTab) activeTab.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  if (!resultsEl) return false;
 
   invalidateLibraryVisibleCache();
   resultsEl.innerHTML = renderEpicItems();
   setupLibScrollObserver();
   notifyLibraryResultsRendered();
-
-  // The sort order is per tab, so arriving on a tab can change it without a
-  // full render: keep the toolbar label and the menu's check in step. The sort
-  // dropdown lives in `.lib-tools`, not in the tab strip.
-  const sortOpts = getSortOptions();
-  const current = sortOpts.find((o) => o.id === S.epicSort) ?? sortOpts[0];
-  const groupOpts = getGroupByOptions();
-  const currentGroup = groupOpts.find((g) => g.id === S.libGroupBy) ?? groupOpts[0];
-  const triggerLabel = S.libGroupBy !== "none" ? `${current.label} · ${currentGroup.label}` : current.label;
-  const labelEl = document.querySelector<HTMLElement>(".lib-tools .sort-dropdown-container .sort-btn-label");
-  if (labelEl) labelEl.textContent = triggerLabel;
-  const sortBtn = document.querySelector<HTMLElement>(".lib-tools .sort-dropdown-container .lib-sort-btn");
-  if (sortBtn) {
-    sortBtn.title = t("lib.sortTip", { label: triggerLabel });
-    sortBtn.classList.toggle("has-group", S.libGroupBy !== "none");
-  }
-  document.querySelectorAll<HTMLElement>('#sort-dropdown-menu [data-act="select-sort"]').forEach((optEl) => {
-    optEl.classList.toggle("selected", optEl.dataset.sort === S.epicSort);
-  });
-  document.querySelectorAll<HTMLElement>('#sort-dropdown-menu [data-act="select-group-by"]').forEach((optEl) => {
-    optEl.classList.toggle("selected", optEl.dataset.groupBy === S.libGroupBy);
-  });
+  syncLibraryToolbar();
   syncLibraryHeadingCount();
   syncLibFilterUi();
   syncCollectionRailActive();
   return true;
 }
 
-/** Set while a collection tab is dragged so the following click does not also select it. */
+/** Set while a collection gallery card is dragged so the following click does not select it. */
 let collectionDragged = false;
 
 export function consumeCollectionDragClick(): boolean {
@@ -2140,11 +1834,14 @@ export function consumeCollectionDragClick(): boolean {
   return true;
 }
 
-/** Hold-and-drag reorder for pinned collection tabs, gallery cards, and dropdown items.
- *  A moved pointer must not also select the collection, so the follow-up click is consumed. */
+/**
+ * Hold-and-drag reorder for gallery cards in the collections overview. A moved
+ * pointer must not also select the collection, so the follow-up click is
+ * consumed.
+ */
 export function initCollectionTabs(): void {
   let draggedEl: HTMLElement | null = null;
-  let dragMode: "pinned-tab" | "dropdown-item" | "gallery-card" | null = null;
+  let dragging = false;
   let startX = 0;
   let startY = 0;
   let moved = false;
@@ -2152,170 +1849,56 @@ export function initCollectionTabs(): void {
   document.addEventListener("mousedown", (e) => {
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
-
-    // Check if pinned tab in filter strip
-    const pinnedTab = target.closest<HTMLElement>(".lib-pinned-col");
-    if (pinnedTab?.dataset.colId && pinnedTab.closest(".lib-filters")) {
-      collectionDragged = false;
-      draggedEl = pinnedTab;
-      dragMode = "pinned-tab";
-      startX = e.clientX;
-      startY = e.clientY;
-      moved = false;
-      return;
-    }
-
-    // Check if gallery card in collections modal
     const galleryCard = target.closest<HTMLElement>(".col-gallery-card");
-    if (galleryCard?.dataset.colId && galleryCard.closest(".col-gallery-grid")) {
-      if (target.closest("button") || target.closest(".col-card-actions")) return;
-      collectionDragged = false;
-      draggedEl = galleryCard;
-      dragMode = "gallery-card";
-      startX = e.clientX;
-      startY = e.clientY;
-      moved = false;
-      return;
-    }
-
-    // Check legacy dropdown item
-    const dropdownTab = target.closest<HTMLElement>(".lib-col-tab");
-    if (dropdownTab?.dataset.colId && dropdownTab.closest(".col-dropdown-list")) {
-      collectionDragged = false;
-      draggedEl = dropdownTab;
-      dragMode = "dropdown-item";
-      startX = e.clientX;
-      startY = e.clientY;
-      moved = false;
-      return;
-    }
+    if (!galleryCard?.dataset.colId || !galleryCard.closest(".col-gallery-grid")) return;
+    if (target.closest("button") || target.closest(".col-card-actions")) return;
+    collectionDragged = false;
+    draggedEl = galleryCard;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    moved = false;
   });
 
   document.addEventListener("mousemove", (e) => {
-    if (!draggedEl || !dragMode) return;
-
+    if (!draggedEl || !dragging) return;
     if (!moved) {
-      const dist = dragMode === "pinned-tab"
-        ? Math.abs(e.clientX - startX)
-        : Math.hypot(e.clientX - startX, e.clientY - startY);
-      if (dist < 5) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) < 5) return;
       moved = true;
       collectionDragged = true;
-      draggedEl.classList.add(dragMode === "gallery-card" ? "col-card-dragging" : "dragging");
+      draggedEl.classList.add("col-card-dragging");
     }
-
     const container = draggedEl.parentElement;
     if (!container) return;
-
-    if (dragMode === "pinned-tab") {
-      let before: Element | null = null;
-      const pinnedTabs = [...container.querySelectorAll<HTMLElement>(".lib-pinned-col")];
-      for (const other of pinnedTabs) {
-        if (other === draggedEl) continue;
-        const rect = other.getBoundingClientRect();
-        if (e.clientX < rect.left + rect.width / 2) {
-          before = other;
-          break;
+    const cards = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")];
+    for (const other of cards) {
+      if (other === draggedEl) continue;
+      const rect = other.getBoundingClientRect();
+      if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+        const isAfter = e.clientX > rect.left + rect.width / 2;
+        const target = isAfter ? other.nextElementSibling : other;
+        if (draggedEl.nextElementSibling !== target && target !== draggedEl) {
+          slideGalleryCards(container, draggedEl, target);
         }
+        break;
       }
-      if (!before && pinnedTabs.length > 0) {
-        const last = pinnedTabs[pinnedTabs.length - 1];
-        if (last !== draggedEl) before = last.nextElementSibling;
-      }
-      if (draggedEl.nextElementSibling !== before) slidePinnedTabs(container, draggedEl, before);
-      return;
-    }
-
-    if (dragMode === "gallery-card") {
-      const cards = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")];
-      for (const other of cards) {
-        if (other === draggedEl) continue;
-        const rect = other.getBoundingClientRect();
-        if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
-          const isAfter = e.clientX > rect.left + rect.width / 2;
-          const target = isAfter ? other.nextElementSibling : other;
-          if (draggedEl.nextElementSibling !== target && target !== draggedEl) {
-            slideGalleryCards(container, draggedEl, target);
-          }
-          break;
-        }
-      }
-      return;
-    }
-
-    if (dragMode === "dropdown-item") {
-      let before: Element | null = null;
-      for (const other of container.querySelectorAll<HTMLElement>(".lib-col-tab")) {
-        if (other === draggedEl) continue;
-        const rect = other.getBoundingClientRect();
-        if (e.clientY < rect.top + rect.height / 2) {
-          before = other;
-          break;
-        }
-      }
-      if (draggedEl.nextElementSibling !== before) slideCollectionTabs(container, draggedEl, before);
-      return;
     }
   });
 
   document.addEventListener("mouseup", () => {
-    if (!draggedEl || !dragMode) return;
-    draggedEl.classList.remove("dragging", "col-card-dragging");
-    const mode = dragMode;
+    if (!draggedEl || !dragging) return;
+    draggedEl.classList.remove("col-card-dragging");
     const didMove = moved;
     const container = draggedEl.parentElement;
     draggedEl = null;
-    dragMode = null;
+    dragging = false;
     moved = false;
-
     if (!didMove || !container) return;
-
-    if (mode === "pinned-tab") {
-      const ids = [...container.querySelectorAll<HTMLElement>(".lib-pinned-col")]
-        .map((el) => el.dataset.colId)
-        .filter((id): id is string => Boolean(id));
-      reorderPinnedCollections(ids);
-      return;
-    }
-
-    if (mode === "gallery-card") {
-      const ids = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")]
-        .map((el) => el.dataset.colId)
-        .filter((id): id is string => Boolean(id));
-      void persistCollectionOrder(ids);
-      return;
-    }
-
-    if (mode === "dropdown-item") {
-      const ids = [...container.querySelectorAll<HTMLElement>(".lib-col-tab")]
-        .map((el) => el.dataset.colId)
-        .filter((id): id is string => Boolean(id));
-      void persistCollectionOrder(ids);
-      return;
-    }
+    const ids = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")]
+      .map((el) => el.dataset.colId)
+      .filter((id): id is string => Boolean(id));
+    void persistCollectionOrder(ids);
   });
-}
-
-/** Slide pinned tabs horizontally into their new position. */
-function slidePinnedTabs(bar: HTMLElement, dragged: HTMLElement, before: Element | null): void {
-  const tabs = [...bar.querySelectorAll<HTMLElement>(".lib-pinned-col")];
-  const from = new Map(tabs.map((el) => [el, el.getBoundingClientRect().left]));
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  bar.insertBefore(dragged, before);
-  if (reduce) return;
-  for (const el of tabs) {
-    const dx = (from.get(el) ?? 0) - el.getBoundingClientRect().left;
-    if (dx === 0) continue;
-    el.style.transition = "none";
-    el.style.transform = `translateX(${dx}px)`;
-    requestAnimationFrame(() => {
-      el.style.transition = "transform 140ms ease-out";
-      el.style.transform = "";
-      el.addEventListener("transitionend", () => {
-        el.style.transition = "";
-      }, { once: true });
-    });
-  }
 }
 
 /** Slide gallery grid cards into their new order with a 2D FLIP animation. */
@@ -2347,28 +1930,6 @@ function slideGalleryCards(grid: HTMLElement, dragged: HTMLElement, before: Elem
   }
 }
 
-/** Slide list items from their previous y into the new order. One shot, no idle loop. */
-function slideCollectionTabs(bar: HTMLElement, dragged: HTMLElement, before: Element | null): void {
-  const tabs = [...bar.querySelectorAll<HTMLElement>(".lib-col-tab")];
-  const from = new Map(tabs.map((el) => [el, el.getBoundingClientRect().top]));
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  bar.insertBefore(dragged, before);
-  if (reduce) return;
-  for (const el of tabs) {
-    const dy = (from.get(el) ?? 0) - el.getBoundingClientRect().top;
-    if (dy === 0) continue;
-    el.style.transition = "none";
-    el.style.transform = `translateY(${dy}px)`;
-    requestAnimationFrame(() => {
-      el.style.transition = "transform 140ms ease-out";
-      el.style.transform = "";
-      el.addEventListener("transitionend", () => {
-        el.style.transition = "";
-      }, { once: true });
-    });
-  }
-}
-
 export async function persistCollectionOrder(ids: string[]): Promise<void> {
   const byId = new Map(S.epicCollections.map((c) => [c.id, c]));
   S.epicCollections = ids.flatMap((id) => {
@@ -2377,7 +1938,7 @@ export async function persistCollectionOrder(ids: string[]): Promise<void> {
   });
   reorderPinnedCollections(ids);
   S.libraryDataRev++;
-  syncPinnedCollectionTabs();
+  refreshCollectionRailInPlace();
   try {
     await epicReorderCollections(ids);
   } catch (err) {

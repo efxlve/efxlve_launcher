@@ -12,7 +12,7 @@ import { toast } from "../../core/toast";
 import { epicSaveCollection } from "../../epic";
 import { t } from "../../i18n";
 import { smartCollection } from "../library/smart-collections";
-import { resetCardChunk, syncPinnedCollectionTabs } from "../library/library-view";
+import { resetCardChunk } from "../library/library-view";
 import { loadEpicCollections } from "./collections-view";
 import { collectionRulesOf, isSmartStoredCollection, smartCollectionGames, uniqueCollectionName } from "./collection-rule-facts";
 
@@ -44,7 +44,6 @@ export async function snapshotSmartCollection(id: string): Promise<void> {
     applyTabSort();
     await loadEpicCollections();
     resetCardChunk();
-    syncPinnedCollectionTabs();
     render();
   } catch (e) {
     toast(t("col.saveFailed", { msg: String(e) }), "err");

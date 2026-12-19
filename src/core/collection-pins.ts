@@ -1,10 +1,10 @@
 /**
- * Collections pinned as their own tabs in the library filter strip.
+ * Collection pins shown at the top of the library rail's Collections section.
  *
- * The gallery keeps one pin per collection; the strip renders them in pin
- * order and folds the ones that no longer fit under its chevron. A pinned id
- * whose collection was deleted or merged away is skipped, so the strip never
- * points at a collection that no longer exists.
+ * The gallery and the rail keep one pin per collection (up to three); pinned
+ * rows render first in pin order. A pinned id whose collection was deleted or
+ * merged away is skipped, and `pinnedCollectionsForTabs()` resolves the live
+ * stored collections in pin order.
  */
 
 import { PINNED_COLLECTIONS_KEY, saveStrSet } from "./constants";

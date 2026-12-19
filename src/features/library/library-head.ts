@@ -1,10 +1,10 @@
 /**
  * Sticky library toolbar (`.lib-head`).
  *
- * The strip carries All, Installed, Favorites and Collections — the tabs the
- * slide-over filter panel does not have. It pins under the page header while
- * the grid scrolls, leaves on a downward scroll so the covers get the height,
- * and slides back on the first upward scroll instead of waiting for the top.
+ * The single toolbar carries search, store, sort, group, filters, view and the
+ * overflow menu. It pins under the page header while the grid scrolls, leaves
+ * on a downward scroll so the covers get the height, and slides back on the
+ * first upward scroll instead of waiting for the top.
  */
 
 import { S } from "../../core/state";

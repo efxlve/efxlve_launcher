@@ -456,9 +456,7 @@ export function moveGamepadFocus(dir: "up" | "down" | "left" | "right"): void {
   // contest; crossing to another is a deliberate step. Without this, the
   // nearest neighbour of a card's right side is often a filter or top-bar button.
   const fromRegion = focusRegionOf(origin);
-  const inDropdownMenu = Boolean(
-    origin.closest(".sort-dropdown-menu, .cover-size-menu, .col-dropdown-menu"),
-  );
+  const inDropdownMenu = Boolean(origin.closest(".sort-dropdown-menu"));
   const enforceSameRow = (dir === "left" || dir === "right") && requiresSameRowHorizontal(origin);
 
   const scan = (elements: HTMLElement[], sameRowOnly: boolean): HTMLElement | null => {

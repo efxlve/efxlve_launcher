@@ -392,10 +392,12 @@ export const PROFILE_SORT_KEY = "efxlve-profile-sort";
 export const PROFILE_ACTIVITY_RANGE_KEY = "efxlve-profile-activity-range";
 /** Favorited game ids. */
 export const FAV_KEY = "efxlve-favorites";
-/** Collection ids pinned as their own tabs in the library filter strip. */
+/** Collection ids pinned to the top of the library rail's Collections section. */
 export const PINNED_COLLECTIONS_KEY = "efxlve-pinned-collections";
 /** Whether the library collections rail is collapsed on wide screens. */
 export const COL_RAIL_COLLAPSED_KEY = "efxlve-col-rail-collapsed";
+/** Collapsed sections of the library collections rail (JSON array of ids). */
+export const COL_RAIL_SECTIONS_KEY = "efxlve-col-rail-sections";
 /** App names hidden from the library, sidebar and search. */
 export const HIDDEN_KEY = "efxlve-hidden-games";
 /** Games whose pending update indicators/badges have been cleared/dismissed by the user. */
@@ -433,7 +435,7 @@ export const FOLDER_SIZES_KEY = "efxlve-folder-sizes";
 /** Per-tab library sort order; each tab remembers its own. */
 export const SORT_TABS_KEY = "efxlve-sort-tabs";
 
-/** Library tabs that keep a sort order of their own. */
+/** Library views that keep a sort order of their own. */
 export type SortTab = "all" | "installed" | "fav" | "platinum" | "updates" | "collections";
 
 export const SORT_TAB_KEYS: readonly SortTab[] = ["all", "installed", "fav", "platinum", "updates", "collections"];

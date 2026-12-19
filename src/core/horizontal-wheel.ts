@@ -11,8 +11,6 @@ export function wireHorizontalWheelStrip(bar: HTMLElement): void {
   if (horizontalWheelWired.has(bar)) return;
   horizontalWheelWired.add(bar);
   bar.addEventListener("wheel", (e) => {
-    const target = e.target as HTMLElement | null;
-    if (target?.closest(".col-dropdown-menu")) return;
     if (e.deltaY !== 0 && bar.scrollWidth > bar.clientWidth) {
       e.preventDefault();
       bar.scrollLeft += e.deltaY;
@@ -21,5 +19,5 @@ export function wireHorizontalWheelStrip(bar: HTMLElement): void {
 }
 
 export function wireHorizontalWheelStrips(root: ParentNode = document): void {
-  root.querySelectorAll<HTMLElement>(".gp-tabs, .lib-filters").forEach(wireHorizontalWheelStrip);
+  root.querySelectorAll<HTMLElement>(".gp-tabs").forEach(wireHorizontalWheelStrip);
 }

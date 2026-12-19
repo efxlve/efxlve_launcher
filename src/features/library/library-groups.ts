@@ -137,6 +137,16 @@ function buildOrderedGroups<K extends string>(
 }
 
 /**
+ * Groups a library listing by the active grouping mode. A single resulting
+ * group is suppressed: one shelf header over every card adds noise without
+ * partitioning anything, so callers render the plain grid instead.
+ */
+export function libraryGroupsFor(visible: EpicSummary[]): LibGroupSection[] {
+  const groups = buildLibraryGroups(visible);
+  return groups.length > 1 ? groups : [];
+}
+
+/**
  * Effective library grouping mode. Picking `Sort by: Genre` while `Group by`
  * is `none` automatically renders alphabetical Genre shelves so players see
  * clear section boundaries (`Action`, `Racing`, `Simulation`, `Strategy`, …).

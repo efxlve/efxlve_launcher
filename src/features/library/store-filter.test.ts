@@ -210,4 +210,20 @@ describe("library store filter rows", () => {
     expect(storeFilterCounts().rockstar).toBe(1);
     expect(availableStores()).toEqual(["epic", "rockstar"]);
   });
+
+  it("wires the store trigger and open menu state through S.libOpenMenu", () => {
+    S.gogSummaries = [libraryItem("gog", "1", "The Witcher")];
+    S.libraryDataRev++;
+    S.libOpenMenu = null;
+    const closed = storeFilterMenuHtml(storeFilterCounts());
+    expect(closed).toContain('data-act="toggle-lib-menu" data-menu="store"');
+    expect(closed).toContain('data-lib-menu-root="store"');
+    expect(closed).toContain('aria-expanded="false"');
+    expect(closed).not.toContain('id="store-dropdown-menu" class="sort-dropdown-menu store-dropdown-menu show"');
+
+    S.libOpenMenu = "store";
+    const open = storeFilterMenuHtml(storeFilterCounts());
+    expect(open).toContain('aria-expanded="true"');
+    expect(open).toContain('class="sort-dropdown-menu store-dropdown-menu show"');
+  });
 });

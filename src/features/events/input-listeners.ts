@@ -12,6 +12,8 @@ import { clearOverlayBlock, overlayBlockedGames, setOverlayAntiCheatOverride } f
 import { applyWinbarAppIcon } from "../../core/app-icon";
 import { APP_ICON_KEY, CUSTOM_APP_ICON_KEY, AUTO_UPDATE_TIME_KEY, CASE_STORE_COLORS_KEY, CLIP_HOTKEY_KEY, CLIP_HOTKEY_NAME_KEY, CLIP_MAX_MIN_KEY, LIB_PAGE_SIZE_KEY, STARTUP_TAB_KEY, SS_HOTKEY_KEY, SS_HOTKEY_NAME_KEY, SS_QUALITY_KEY, isTauri, normalizeDownloadFinishAction, normalizeLibraryPageSize, ACH_COLLAPSED_SETS_KEY, PROFILE_SORT_KEY, saveStrSet } from "../../core/constants";
 import { setCoverSize, setListDensity } from "../library/library-options";
+import { applyLibrarySearch, queueLibrarySearch } from "../library/library-view";
+import { closeLibraryMenus } from "../library/library-toolbar";
 import { syncCaseCustomStoreColors } from "../library/case-colors";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { cancelFinishCountdown, setDownloadFinishAction } from "../downloads/finish-action";
@@ -132,23 +134,9 @@ document.addEventListener("click", (e) => {
 // it, so a freshly rendered strip still scrolls horizontally.
 document.addEventListener("pointerover", (e) => {
   const target = e.target as HTMLElement | null;
-  const bar = target?.closest<HTMLElement>(".gp-tabs, .lib-filters");
+  const bar = target?.closest<HTMLElement>(".gp-tabs");
   if (bar) wireHorizontalWheelStrip(bar);
 }, { passive: true, capture: true });
-
-/** The collections menu is pinned to the viewport while the strip can scroll;
- *  any scroll or resize would detach it from its button, so close it instead. */
-function closeCollectionsMenu(): void {
-  if (!S.isColDropdownOpen) return;
-  S.isColDropdownOpen = false;
-  document.getElementById("col-dropdown-menu")?.classList.remove("show");
-}
-document.addEventListener("scroll", (e) => {
-  const target = e.target;
-  if (target instanceof Element && target.closest(".col-dropdown-menu")) return;
-  closeCollectionsMenu();
-}, { capture: true, passive: true });
-window.addEventListener("resize", closeCollectionsMenu, { passive: true });
 
 // A Steam achievement set is a native <details>; remember which ones the
 // player closed so opening an achievement does not unfold the whole list.
@@ -437,6 +425,24 @@ document.addEventListener("keydown", (e) => {
       clearCollectionRailSearch();
       return;
     }
+    if (S.libOpenMenu) {
+      closeLibraryMenus();
+      return;
+    }
+    const openRailDetail = document.querySelector<HTMLDetailsElement>(".col-rail-create[open], .lib-context-more[open]");
+    if (openRailDetail) {
+      openRailDetail.open = false;
+      return;
+    }
+    if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === "lib-search-input") {
+      const searchEl = document.activeElement;
+      if (searchEl.value.length > 0) {
+        applyLibrarySearch("");
+      } else {
+        searchEl.blur();
+      }
+      return;
+    }
     if (S.isFilterPanelOpen) {
       const activeFacet = document.activeElement instanceof HTMLInputElement && document.activeElement.dataset.facetSearch
         ? document.activeElement
@@ -449,13 +455,6 @@ document.addEventListener("keydown", (e) => {
         return;
       }
       closeLibFilterPanel();
-      return;
-    }
-    // The library density menu is a light popover; it closes before the page.
-    if (S.isCoverSizeOpen) {
-      S.isCoverSizeOpen = false;
-      document.getElementById("cover-size-menu")?.classList.remove("show");
-      document.querySelector<HTMLElement>('[data-act="toggle-cover-size"]')?.setAttribute("aria-expanded", "false");
       return;
     }
     // An open dropdown in the game page closes first: Escape on the `...` menu
@@ -505,6 +504,33 @@ document.addEventListener("keydown", (e) => {
     // Escape at the root of the classic couch shell is a second exit route for
     // keyboard users; an open page must consume the press first.
     if (!hadModal && S.isFullscreen) void setFullscreenMode(false);
+  }
+  if (
+    S.view === "library" &&
+    !S.currentModalAppName &&
+    e.key === "/" &&
+    !e.shiftKey &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey
+  ) {
+    const active = document.activeElement as HTMLElement | null;
+    const isTyping = Boolean(
+      active &&
+        (active instanceof HTMLInputElement ||
+          active instanceof HTMLTextAreaElement ||
+          active instanceof HTMLSelectElement ||
+          active.isContentEditable),
+    );
+    if (!isTyping) {
+      const input = document.getElementById("lib-search-input") as HTMLInputElement | null;
+      if (input) {
+        e.preventDefault();
+        closeLibraryMenus();
+        input.focus();
+        input.select();
+      }
+    }
   }
   if (
     S.view === "profile" &&
@@ -871,6 +897,10 @@ document.addEventListener("keydown", (event) => {
 
 document.addEventListener("input", (e) => {
   const t = e.target as HTMLElement;
+  if (t.id === "lib-search-input") {
+    queueLibrarySearch((t as HTMLInputElement).value);
+    return;
+  }
   if (t.id === "col-rail-search") {
     S.colRailQuery = (t as HTMLInputElement).value;
     filterCollectionRailRows(S.colRailQuery);

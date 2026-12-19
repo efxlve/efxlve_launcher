@@ -40,10 +40,22 @@ body.fullscreen-mode .lib-head {
   gap: 14px;
 }
 
+body.fullscreen-mode .lib-head.lib-toolbar {
+  min-height: 54px;
+}
+
+body.fullscreen-mode .lib-toolbar .seg,
+body.fullscreen-mode .lib-view-seg-row .seg {
+  height: 46px;
+}
+
+body.fullscreen-mode .lib-toolbar .seg > button {
+  height: 40px;
+}
+
 body.fullscreen-mode .lib-tools .btn,
 body.fullscreen-mode .lib-head .btn,
-body.fullscreen-mode .lib-filters .tab,
-body.fullscreen-mode .lib-tab {
+body.fullscreen-mode .lib-quick-tabs .lib-tab {
   min-height: 42px;
   font-size: 14px;
 }

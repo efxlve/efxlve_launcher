@@ -20,7 +20,7 @@ import { epicSaveCollection } from "../../epic";
 import type { GameCollection } from "../../epic-model";
 import { t } from "../../i18n";
 import { seriesMembership } from "../library/library-series";
-import { resetCardChunk, syncPinnedCollectionTabs } from "../library/library-view";
+import { resetCardChunk } from "../library/library-view";
 import { loadEpicCollections } from "./collections-view";
 import { updateSeriesSyncUi } from "./collections-rail";
 import {
@@ -117,19 +117,19 @@ function pinCollection(id: string): boolean {
   return result === "pinned";
 }
 
-async function activateCollection(id: string, pinId?: string): Promise<void> {
+async function activateCollection(id: string): Promise<void> {
   S.activeCollectionId = id;
   S.epicFilter = "all";
   applyTabSort();
   await loadEpicCollections();
   resetCardChunk();
-  syncPinnedCollectionTabs(pinId);
   render();
 }
 
 /**
  * Saves the series as a smart series collection (rule field "series"), so new
- * games in the series join automatically. Pin also pins it to the library tabs.
+ * games in the series join automatically. Pin also pins the saved collection to
+ * the top of the rail.
  * An existing matching collection is offered as an auto-update target (manual
  * lists are converted in place), a merge target, or left alone for a separate
  * collection.
@@ -147,7 +147,7 @@ export async function createCollectionFromSeries(seriesKey: string, pin: boolean
     const existing = findExistingSeriesCollection(group.name, group.games);
     if (existing && existing.missing.length === 0) {
       const pinned = pin ? pinCollection(existing.col.id) : false;
-      await activateCollection(existing.col.id, pinned ? existing.col.id : undefined);
+      await activateCollection(existing.col.id);
       toast(
         pinned
           ? t("col.seriesPinned", { name: existing.col.name })
@@ -226,7 +226,7 @@ export async function createCollectionFromSeries(seriesKey: string, pin: boolean
     }
 
     const pinned = pin ? pinCollection(targetId) : false;
-    await activateCollection(targetId, pinned ? targetId : undefined);
+    await activateCollection(targetId);
     if (upgraded) {
       toast(t("col.seriesUpgraded", { name: targetName }), "ok");
     } else if (mergedCount > 0) {

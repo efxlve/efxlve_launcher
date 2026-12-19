@@ -309,8 +309,6 @@ export function syncCouchSubbar(): void {
     "#store-tabs-bar",
     "#profile-tabs",
     "#lib-header-add-btn",
-    "#lib-header-import-btn",
-    "#lib-header-filter-btn",
     "#store-calendar-btn",
     "#store-launcher-btn",
     "#profile-screenshot-btn",

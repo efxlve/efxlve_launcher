@@ -39,9 +39,13 @@ html.is-handheld .lib-tools .lib-hide-btn {
   height: 44px;
 }
 
-html.is-handheld .lib-filters .tab,
 html.is-handheld .lib-tab {
   min-height: 44px;
+}
+
+html.is-handheld .lib-toolbar .seg {
+  height: auto;
+  min-height: 48px;
 }
 
 html.is-handheld .settings-nav-item {

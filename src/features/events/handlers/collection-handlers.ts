@@ -11,7 +11,7 @@ import { render } from "../../../core/render";
 import { collectionGameCount } from "../../../core/game-collections";
 import { toggleCollectionPin, forgetCollectionPin, movePinnedCollection, MAX_PINNED_COLLECTIONS } from "../../../core/collection-pins";
 import { allStoreSummaries } from "../../../core/selectors";
-import { resetCardChunk, syncPinnedCollectionTabs } from "../../library/library-view";
+import { resetCardChunk } from "../../library/library-view";
 import { loadSettingsView } from "../../settings/settings-view";
 import { setView } from "../../store/store-view";
 import { epicDeleteCollection, epicImportEglCollections, epicSaveCollection } from "../../../epic";
@@ -41,6 +41,9 @@ import {
   clearCollectionRailSearch,
   closeCollectionRail,
   openCollectionRail,
+  refreshCollectionRailInPlace,
+  setRailSeriesExpanded,
+  toggleRailSection,
 } from "../../collections/collections-rail";
 import {
   cancelSeriesSync,
@@ -98,6 +101,18 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       clearCollectionRailSearch();
       return true;
 
+    case "toggle-rail-section":
+      if (t.dataset.section) toggleRailSection(t.dataset.section);
+      return true;
+
+    case "col-rail-series-more":
+      setRailSeriesExpanded(true);
+      return true;
+
+    case "col-rail-series-less":
+      setRailSeriesExpanded(false);
+      return true;
+
     case "series-save":
     case "series-pin": {
       const seriesKey = t.dataset.series;
@@ -136,7 +151,7 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       }
       const pinned = res === "pinned";
       updateCollectionPinUi(colId);
-      syncPinnedCollectionTabs(colId);
+      refreshCollectionRailInPlace();
       toast(i18nT(pinned ? "col.pinnedToTabs" : "col.unpinnedFromTabs"), "ok");
       return true;
     }
@@ -146,7 +161,7 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       const dir = Number(t.dataset.dir || 0);
       if (colId && dir !== 0) {
         if (movePinnedCollection(colId, dir)) {
-          syncPinnedCollectionTabs(colId);
+          refreshCollectionRailInPlace();
         }
       }
       return true;
@@ -156,9 +171,6 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       return true;
 
     case "open-new-collection-modal": {
-      S.isColDropdownOpen = false;
-      const menu = document.getElementById("col-dropdown-menu");
-      if (menu) menu.classList.remove("show");
       openCollectionModal();
       return true;
     }
@@ -174,7 +186,6 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
     }
 
     case "open-new-smart-collection":
-      S.isColDropdownOpen = false;
       openRuleEditorForNew();
       return true;
 

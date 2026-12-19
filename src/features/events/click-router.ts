@@ -156,8 +156,8 @@ import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
 import { moveAchievementShowcasePin, removeAchievementShowcasePin } from "../../core/achievement-showcase";
 import {
+  applyLibrarySearch,
   consumeCollectionDragClick,
-  positionColDropdownMenu,
   libraryFilteredList,
   libraryFiltersFavorites,
   jumpToLibraryLetter,
@@ -169,6 +169,8 @@ import {
   toggleLibFilterPanel,
   updateLibraryFilterInPlace,
 } from "../library/library-view";
+import { closeLibraryMenus, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
+import { syncCollectionRailActive } from "../collections/collections-rail";
 import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../library/library-filters";
 import { clearReleaseCalendarSearch, closeReleaseCalendar, closeReleaseStores, isReleaseStoresOpen, openReleaseCalendar, openReleaseCalendarSearch, openReleaseCalendarWatchlist, openReleaseStores, refreshReleaseCalendar, setReleaseCalendarDay, setReleaseCalendarMonth, stepReleaseCalendarMonth, toggleReleaseFollow, toggleReleaseWatchlist } from "../library/release-calendar";
 import { handleLibraryOptionAction, syncDensityControl, syncDensityMenu } from "../library/library-options";
@@ -315,34 +317,15 @@ function destroyWebApp(service: WebAppId): void {
 document.addEventListener("click", (e) => {
   const targetEl = e.target as HTMLElement;
 
-  // Close the sort dropdown when clicking outside it.
-  if (S.isSortDropdownOpen && !targetEl.closest(".sort-dropdown-container")) {
-    S.isSortDropdownOpen = false;
-    const menu = document.getElementById("sort-dropdown-menu");
-    if (menu) menu.classList.remove("show");
-  }
-
-  // Close the store dropdown when clicking outside it.
-  if (S.isStoreDropdownOpen && !targetEl.closest(".store-dropdown-container")) {
-    S.isStoreDropdownOpen = false;
-    const menu = document.getElementById("store-dropdown-menu");
-    if (menu) menu.classList.remove("show");
-  }
-
-  // Close the density menu when clicking outside it.
-  if (S.isCoverSizeOpen && !targetEl.closest(".cover-size-container")) {
-    S.isCoverSizeOpen = false;
-    const menu = document.getElementById("cover-size-menu");
-    if (menu) menu.classList.remove("show");
-    document.querySelector<HTMLElement>('[data-act="toggle-cover-size"]')?.setAttribute("aria-expanded", "false");
-  }
-
-  // Close the collection dropdown when clicking outside it.
-  if (S.isColDropdownOpen && !targetEl.closest(".col-dropdown-container")) {
-    S.isColDropdownOpen = false;
-    const menu = document.getElementById("col-dropdown-menu");
-    if (menu) menu.classList.remove("show");
-  }
+  // Close the one open library toolbar/header menu when clicking outside its owner.
+  if (S.libOpenMenu && !targetEl.closest("[data-lib-menu-root]")) closeLibraryMenus();
+  // Native details popovers (rail creation menu, context overflow) close on outside clicks.
+  document.querySelectorAll<HTMLDetailsElement>(".col-rail-create[open]").forEach((el) => {
+    if (!targetEl.closest(".col-rail-create")) el.open = false;
+  });
+  document.querySelectorAll<HTMLDetailsElement>(".lib-context-more[open]").forEach((el) => {
+    if (!targetEl.closest(".lib-context-more")) el.open = false;
+  });
 
   // Close the game page store dropdown when clicking outside it.
   if (S.isGameMoreMenuOpen && !targetEl.closest(".gp-more-wrap")) {
@@ -421,6 +404,7 @@ document.addEventListener("click", (e) => {
   if (!t) return;
 
   if (t.dataset.view) {
+    closeLibraryMenus();
     // A game page belongs to the page it was opened from: close it through the
     // back stack so the history cursor lands there, not on a page that is gone.
     if (S.currentModalAppName) closeGamePage();
@@ -495,6 +479,19 @@ document.addEventListener("click", (e) => {
 
   const act = t.dataset.act;
   const id = t.dataset.id;
+
+  // Any action click dismisses the one open library menu, except the controls
+  // inside a popover that stays open while adjusting its values.
+  const keepMenuActs = new Set(["toggle-lib-menu", "source-filter", "lib-view-mode", "cover-size-set", "list-density-set"]);
+  if (S.libOpenMenu && act && !keepMenuActs.has(act)) closeLibraryMenus();
+  if (act) {
+    document.querySelectorAll<HTMLDetailsElement>(".col-rail-create[open]").forEach((el) => {
+      el.open = false;
+    });
+    document.querySelectorAll<HTMLDetailsElement>(".lib-context-more[open]").forEach((el) => {
+      el.open = false;
+    });
+  }
 
   // Dialog containers carry this marker so a click on their body never closes
   // the modal they live in. Handle it before any domain handler.
@@ -898,37 +895,13 @@ document.addEventListener("click", (e) => {
   } else if (act === "profile-banner-reset") {
     const scope = t.dataset.scope || (t.closest("[data-scope]") as HTMLElement)?.dataset.scope || "all";
     resetProfileBanner(scope);
-  } else if (act === "toggle-store-dropdown") {
-    S.isStoreDropdownOpen = !S.isStoreDropdownOpen;
-    S.isSortDropdownOpen = false;
-    S.isColDropdownOpen = false;
-    const sortMenu = document.getElementById("sort-dropdown-menu");
-    if (sortMenu) sortMenu.classList.remove("show");
-    const colMenu = document.getElementById("col-dropdown-menu");
-    if (colMenu) colMenu.classList.remove("show");
-    const menu = document.getElementById("store-dropdown-menu");
-    if (menu) menu.classList.toggle("show", S.isStoreDropdownOpen);
-    else render();
+  } else if (act === "toggle-lib-menu" && t.dataset.menu) {
+    const menu = t.dataset.menu as LibraryMenu;
+    toggleLibraryMenu(menu);
+    if (S.libOpenMenu === "view") syncDensityMenu();
+    if (S.libOpenMenu && !document.querySelector(".sort-dropdown-menu.show, #lib-add-menu.show")) render();
   } else if (act === "source-filter" && t.dataset.val) {
     if (applyStoreFilter(t.dataset.val) && !refreshLibraryForStoreFilter()) render();
-  } else if (act === "toggle-cover-size") {
-    S.isCoverSizeOpen = !S.isCoverSizeOpen;
-    S.isSortDropdownOpen = false;
-    S.isStoreDropdownOpen = false;
-    S.isColDropdownOpen = false;
-    document.getElementById("sort-dropdown-menu")?.classList.remove("show");
-    document.getElementById("store-dropdown-menu")?.classList.remove("show");
-    document.getElementById("col-dropdown-menu")?.classList.remove("show");
-    const menu = document.getElementById("cover-size-menu");
-    if (menu) {
-      menu.classList.toggle("show", S.isCoverSizeOpen);
-      document
-        .querySelector<HTMLElement>('[data-act="toggle-cover-size"]')
-        ?.setAttribute("aria-expanded", String(S.isCoverSizeOpen));
-      if (S.isCoverSizeOpen) syncDensityMenu();
-    } else {
-      render();
-    }
   } else if (act === "open-release-calendar") {
     openReleaseCalendar();
   } else if (act === "open-release-calendar-search" && (t.dataset.query || t.dataset.id)) {
@@ -976,29 +949,17 @@ document.addEventListener("click", (e) => {
       if (!refreshLibraryForStoreFilter() && !refreshLibraryResultsInPlace()) render();
       repaintLibFilterPanel();
     }
-  } else if (act === "toggle-col-dropdown") {
-    S.isColDropdownOpen = !S.isColDropdownOpen;
-    S.isSortDropdownOpen = false;
-    S.isStoreDropdownOpen = false;
-    const sortMenu = document.getElementById("sort-dropdown-menu");
-    if (sortMenu) sortMenu.classList.remove("show");
-    const storeMenu = document.getElementById("store-dropdown-menu");
-    if (storeMenu) storeMenu.classList.remove("show");
-    const menu = document.getElementById("col-dropdown-menu");
-    if (menu) {
-      menu.classList.toggle("show", S.isColDropdownOpen);
-      if (S.isColDropdownOpen) positionColDropdownMenu();
-    } else {
-      render();
-    }
   } else if (act === "select-col-filter") {
     if (consumeCollectionDragClick()) return;
     const colId = t.dataset.colId;
-    S.isColDropdownOpen = false;
-    const menu = document.getElementById("col-dropdown-menu");
-    if (menu) menu.classList.remove("show");
     closeCollectionGallery();
-    S.activeCollectionId = (!colId || colId === "none" || colId === "all") ? null : colId;
+    const nextCol = (!colId || colId === "none" || colId === "all") ? null : colId;
+    if (S.activeCollectionId === nextCol && S.epicFilter === "all") {
+      // Radio semantics: re-picking the active row only dismisses an open drawer.
+      syncCollectionRailActive();
+      return;
+    }
+    S.activeCollectionId = nextCol;
     S.epicFilter = "all";
     applyTabSort();
     syncHltbLengths();
@@ -1008,6 +969,36 @@ document.addEventListener("click", (e) => {
       resetCardChunk();
       render();
     } else if (!updateLibraryFilterInPlace()) {
+      resetCardChunk();
+      render();
+    }
+  } else if (act === "lib-quick-view" && (t.dataset.view === "all" || t.dataset.view === "installed" || t.dataset.view === "fav")) {
+    const view = t.dataset.view;
+    const prevCol = S.activeCollectionId;
+    let nextCol: string | null = prevCol;
+    let nextFilter = S.epicFilter;
+    if (view === "all") {
+      nextCol = null;
+      nextFilter = "all";
+    } else if (view === "installed") {
+      nextCol = null;
+      nextFilter = "installed";
+    } else {
+      nextCol = "fav";
+      nextFilter = "all";
+    }
+    // Radio semantics: clicking the already active quick view is a no-op.
+    if (nextCol === prevCol && nextFilter === S.epicFilter) {
+      syncCollectionRailActive();
+      return;
+    }
+    const hadCustomCol = prevCol !== null && prevCol !== "all" && prevCol !== "fav";
+    S.activeCollectionId = nextCol;
+    S.epicFilter = nextFilter;
+    applyTabSort();
+    syncHltbLengths();
+    const hasCustomCol = S.activeCollectionId !== null && S.activeCollectionId !== "all" && S.activeCollectionId !== "fav";
+    if (hadCustomCol !== hasCustomCol || !updateLibraryFilterInPlace()) {
       resetCardChunk();
       render();
     }
@@ -1033,39 +1024,16 @@ document.addEventListener("click", (e) => {
       S.activeCollectionId = colId;
       S.epicFilter = "all";
     }
-    S.isSortDropdownOpen = false;
-    S.isStoreDropdownOpen = false;
-    S.isColDropdownOpen = false;
     // Each tab keeps its own order: the one it remembers applies on arrival.
     applyTabSort();
     syncHltbLengths();
-    const sortMenu = document.getElementById("sort-dropdown-menu");
-    if (sortMenu) sortMenu.classList.remove("show");
-    const storeMenu = document.getElementById("store-dropdown-menu");
-    if (storeMenu) storeMenu.classList.remove("show");
-    const colMenu = document.getElementById("col-dropdown-menu");
-    if (colMenu) colMenu.classList.remove("show");
     const hasCustomCol = S.activeCollectionId !== null && S.activeCollectionId !== "all" && S.activeCollectionId !== "fav";
     if (hadCustomCol !== hasCustomCol || !updateLibraryFilterInPlace()) {
       resetCardChunk();
       render();
     }
-  } else if (act === "toggle-sort-dropdown") {
-    S.isSortDropdownOpen = !S.isSortDropdownOpen;
-    S.isStoreDropdownOpen = false;
-    S.isColDropdownOpen = false;
-    const storeMenu = document.getElementById("store-dropdown-menu");
-    if (storeMenu) storeMenu.classList.remove("show");
-    const colMenu = document.getElementById("col-dropdown-menu");
-    if (colMenu) colMenu.classList.remove("show");
-    const menu = document.getElementById("sort-dropdown-menu");
-    if (menu) menu.classList.toggle("show", S.isSortDropdownOpen);
-    else render();
   } else if (act === "select-sort") {
     const sortVal = t.dataset.sort as EpicSort;
-    S.isSortDropdownOpen = false;
-    const menu = document.getElementById("sort-dropdown-menu");
-    if (menu) menu.classList.remove("show");
     if (sortVal && sortVal !== S.epicSort) {
       setTabSort(sortVal);
       resetCardChunk();
@@ -1109,10 +1077,8 @@ document.addEventListener("click", (e) => {
   } else if (act === "open-overlay") {
     void invoke("overlay_show");
   } else if (act === "lib-clear-search") {
-    S.query = "";
-    const input = document.getElementById("search") as HTMLInputElement | null;
-    if (input) input.value = "";
-    if (!refreshLibraryResultsInPlace()) render();
+    applyLibrarySearch("");
+    document.getElementById("lib-search-input")?.focus();
   } else if (act === "lib-random-game") {
     const list = libraryFilteredList();
     if (list.length > 0) {
@@ -1145,15 +1111,11 @@ document.addEventListener("click", (e) => {
     if ((mode === "grid" || mode === "list") && mode !== S.epicViewMode) {
       S.epicViewMode = mode;
       localStorage.setItem("efxlve-view-mode", mode);
-      S.isCoverSizeOpen = false;
-      document.getElementById("cover-size-menu")?.classList.remove("show");
-      document.querySelector<HTMLElement>('[data-act="toggle-cover-size"]')?.setAttribute("aria-expanded", "false");
       document.querySelectorAll<HTMLElement>("[data-act='lib-view-mode']").forEach((b) => {
         b.classList.toggle("active", b.dataset.val === mode);
       });
-      // Only the results are rebuilt here; the density trigger and its menu
-      // must switch from covers to rows (or back) in place, after the new
-      // result markup exists so the row counts are measured against it.
+      // Only the results are rebuilt here; the View popover's density list and
+      // trigger icon must switch from covers to rows (or back) in place.
       if (!refreshLibraryResultsInPlace()) render();
       else syncDensityControl();
     }

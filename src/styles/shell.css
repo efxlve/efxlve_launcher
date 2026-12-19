@@ -1298,6 +1298,7 @@ html.win-compact .page-filter-btn .page-filter-label { display: none; }
   transition: border-color var(--ease), color var(--ease);
 }
 .page-search span:not(.kbd) { flex: 1; text-align: left; }
+.page-search[hidden] { display: none !important; }
 .page-search:hover { border-color: var(--line-strong); color: var(--text-2); }
 /* Narrow window: the search collapses to its icon so the header keeps its room. */
 html.win-compact .page-search { width: 36px; padding: 0; justify-content: center; }

@@ -54,7 +54,7 @@ import { closeSortNameModal } from "./features/library/sort-name";
 import { closeRenameGameModal } from "./features/library/game-title";
 import { closeLibFilterPanel } from "./features/library/library-filters";
 import { closeHideAchievementsModal } from "./features/profile/hide-achievements";
-import { patchLibraryGridInPlace, positionColDropdownMenu, renderEpic, setupLibScrollObserver } from "./features/library/library-view";
+import { patchLibraryGridInPlace, renderEpic, setupLibScrollObserver } from "./features/library/library-view";
 import { closeCollectionRailDrawer } from "./features/collections/collections-rail";
 import { renderAccounts } from "./features/accounts/accounts-view";
 import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/music-view";
@@ -324,9 +324,6 @@ function render(): void {
     presenceSync();
     return;
   }
-  // A full rebuild replaces the tab strip; keep its horizontal position.
-  const libStripScroll =
-    S.view === "library" ? document.querySelector<HTMLElement>(".lib-filters")?.scrollLeft ?? 0 : 0;
   const pageHtml =
     S.view === "home" ? renderCouchHome()
     : S.view === "library" ? renderEpic()
@@ -354,11 +351,6 @@ function render(): void {
   if (S.view === "library") {
     setupLibScrollObserver();
     window.dispatchEvent(new CustomEvent(LIBRARY_RESULTS_EVENT));
-    if (S.isColDropdownOpen) positionColDropdownMenu();
-    if (libStripScroll > 0) {
-      const strip = document.querySelector<HTMLElement>(".lib-filters");
-      if (strip) strip.scrollLeft = libStripScroll;
-    }
   }
   if (mediaView && pageReplaced) {
     hydrateMusic();

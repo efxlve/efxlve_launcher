@@ -279,9 +279,9 @@ export function initContextMenu(): void {
     (e) => {
       // Disables default Chromium/Edge context menu across the desktop app.
       e.preventDefault();
-      const colTab = (e.target as HTMLElement).closest<HTMLElement>(".lib-col-tab, .col-gallery-card");
-      if (colTab?.dataset.colId) {
-        showCollectionTabMenu(e.clientX, e.clientY, colTab.dataset.colId);
+      const colRow = (e.target as HTMLElement).closest<HTMLElement>(".col-gallery-card, .col-rail-row-wrap[data-col-id]");
+      if (colRow?.dataset.colId) {
+        showCollectionTabMenu(e.clientX, e.clientY, colRow.dataset.colId);
         return;
       }
       const appTile = (e.target as HTMLElement).closest<HTMLElement>("#sb-pinned .sb-app[data-app], .app-card[data-app]");

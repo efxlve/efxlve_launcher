@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { S } from "../../core/state";
+import type { EpicSummary } from "../../epic-model";
+import { t } from "../../i18n";
+import {
+  buildLibraryGroups,
+  libraryGroupsFor,
+  renderGroupedLibraryItems,
+  toggleLibGroupCollapsed,
+} from "./library-groups";
+
+function epic(appName: string, title: string, installed: boolean, updateAvailable = false): EpicSummary {
+  return {
+    appName,
+    title,
+    version: "1.0",
+    cover: null,
+    description: "",
+    dlcCount: 0,
+    installed,
+    installPath: installed ? `C:\\Games\\${appName}` : null,
+    installSize: installed ? 1024 : 0,
+    installedVersion: installed ? "1.0" : null,
+    updateAvailable,
+  };
+}
+
+beforeEach(() => {
+  document.body.innerHTML = "";
+  S.libGroupBy = "status";
+  S.epicSort = "alpha";
+  S.collapsedLibGroups = new Set();
+  S.availableUpdates = new Map();
+});
+
+describe("library grouping", () => {
+  it("suppresses a single resulting group so the plain grid renders without a shelf header", () => {
+    const games = [epic("a", "A", false), epic("b", "B", false), epic("c", "C", false)];
+    const built = buildLibraryGroups(games);
+    expect(built).toHaveLength(1);
+    expect(built[0].label).toBe(t("lib.filterNotInstalled"));
+    expect(libraryGroupsFor(games)).toEqual([]);
+  });
+
+  it("keeps multiple groups and mounts cards progressively", () => {
+    const games = [
+      epic("a", "A", true),
+      epic("b", "B", false),
+      epic("c", "C", false),
+      epic("d", "D", false, true),
+    ];
+    const groups = libraryGroupsFor(games);
+    expect(groups.map((group) => group.id)).toEqual(["update", "installed", "notInstalled"]);
+    const rendered = renderGroupedLibraryItems(
+      groups,
+      2,
+      (item) => `<div class="pcard" data-lib-item="${item.appName}"></div>`,
+      (inner) => `<div class="pgrid">${inner}</div>`,
+    );
+    expect(rendered.html).toContain('data-lib-group="status:update"');
+    expect(rendered.html).toContain('data-lib-group="status:installed"');
+    expect(rendered.html).toContain('data-lib-group="status:notInstalled"');
+    expect(rendered.html).toContain(`<span class="lib-group-title">${t("lib.filterNotInstalled")}</span>`);
+    expect(rendered.mountedItems.map((item) => item.appName)).toEqual(["d", "a"]);
+    expect(rendered.hasMore).toBe(true);
+  });
+
+  it("remembers collapsed shelves by group key", () => {
+    const games = [epic("a", "A", true), epic("b", "B", false)];
+    toggleLibGroupCollapsed("status:installed");
+    const groups = libraryGroupsFor(games);
+    expect(groups.find((group) => group.collapseKey === "status:installed")?.collapsed).toBe(true);
+    expect(groups.find((group) => group.collapseKey === "status:notInstalled")?.collapsed).toBe(false);
+  });
+
+  it("returns no groups when grouping is off and sort is not genre", () => {
+    S.libGroupBy = "none";
+    S.epicSort = "alpha";
+    expect(libraryGroupsFor([epic("a", "A", true), epic("b", "B", false)])).toEqual([]);
+  });
+});

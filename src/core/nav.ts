@@ -13,7 +13,7 @@ import { appAvailable, appForView, appLabel } from "./apps";
 import { isCustomWebAppId } from "./custom-web-apps";
 import { updateSidebarGames } from "./sidebar-games";
 import { closeAllModals, openEpicModal, registerNavHistoryPush, render } from "./render";
-import { totalLibraryGamesCount } from "./selectors";
+import { libraryHeadingLabel, totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
 import { hasConnection } from "./offline";
 import { HAS_NATIVE_CAPTURE } from "./platform";
@@ -56,7 +56,7 @@ function syncPageGameCount(): void {
   if (!el) return;
   const visible = S.view === "library" && S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : totalLibraryGamesCount();
   const show = S.view === "library" && !S.currentModalAppName && visible > 0;
-  const label = t("lib.gameCount", { count: visible });
+  const label = libraryHeadingLabel();
   if (el.textContent !== label) el.textContent = label;
   el.hidden = !show;
 }
@@ -253,32 +253,18 @@ export function updatePageHeader(): void {
     const filterRoot = document.getElementById("lib-filter-root");
     if (filterRoot) filterRoot.innerHTML = "";
   }
+  // Add and Import folder collapse into one `+` menu on the library header.
   const libAddBtn = document.getElementById("lib-header-add-btn");
-  if (libAddBtn) libAddBtn.hidden = !showLibFilters;
-  const libImportBtn = document.getElementById("lib-header-import-btn");
-  if (libImportBtn) libImportBtn.hidden = !showLibFilters;
-  const libFilterBtn = document.getElementById("lib-header-filter-btn");
-  if (libFilterBtn) {
-    const f = S.libFilters;
-    const filterCount =
-      f.status.size +
-      f.achievements.size +
-      f.playtime.size +
-      f.size.size +
-      f.genres.size +
-      f.years.size +
-      f.ratings.size +
-      f.developers.size;
-    libFilterBtn.hidden = !showLibFilters;
-    libFilterBtn.classList.toggle("active", filterCount > 0);
-    libFilterBtn.classList.toggle("is-open", showLibFilters && S.isFilterPanelOpen);
-    libFilterBtn.setAttribute("aria-expanded", String(showLibFilters && S.isFilterPanelOpen));
-    const badge = document.getElementById("lib-header-filter-badge");
-    if (badge) {
-      badge.hidden = filterCount === 0;
-      if (filterCount > 0) badge.textContent = String(filterCount);
+  if (libAddBtn) {
+    libAddBtn.hidden = !showLibFilters;
+    if (!showLibFilters) {
+      document.getElementById("lib-add-menu")?.classList.remove("show");
+      if (S.libOpenMenu) S.libOpenMenu = null;
     }
   }
+  // The library toolbar search replaces the global palette pill on this page.
+  const headerSearch = document.querySelector<HTMLElement>("#page-header .page-search");
+  if (headerSearch) headerSearch.hidden = S.view === "library";
   const profileShotBtn = document.getElementById("profile-screenshot-btn");
   if (profileShotBtn) {
     // The capture goes through WebView2's CDP interface; the other desktops
@@ -326,10 +312,11 @@ export function updateOfflineModeUi(): void {
  * state on every render, patch or full.
  */
 function syncRefreshSpinners(): void {
-  document.querySelectorAll<HTMLElement>(".lib-refresh-btn").forEach((btn) => {
+  document.querySelectorAll<HTMLElement>(".lib-refresh-btn, .lib-refresh-item").forEach((btn) => {
     const spinning =
       btn.dataset.act === "refresh-profile" ? S.profileLoading : S.epicSyncing || S.gogSyncing;
-    btn.classList.toggle("spinning", spinning);
+    if (btn.classList.contains("lib-refresh-item")) btn.classList.toggle("is-syncing", spinning);
+    else btn.classList.toggle("spinning", spinning);
   });
 }
 

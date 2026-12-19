@@ -1,7 +1,8 @@
 /**
  * Advanced library filters: status, playtime, size, genre, release year,
  * review score and developer facets, rendered as a slide-over panel below
- * `#page-header` plus removable active-filter chips above the library grid.
+ * `#page-header` plus removable active-filter chips rendered inside the
+ * library context strip.
  */
 
 import {
@@ -214,7 +215,7 @@ export function yearBucket(year: number): LibYearBucket {
   return "pre1990";
 }
 
-/** Total number of checked facet values (the header badge). */
+/** Total number of checked facet values (the toolbar Filters badge). */
 export function libFiltersActiveCount(): number {
   const f = S.libFilters;
   return (
@@ -581,7 +582,7 @@ function chipLabelFor(group: keyof LibFilters, value: string): string {
   }
 }
 
-/** Removable active-filter pill strip shown above library results when filters are active. */
+/** Removable active-filter chips (buttons only); the context strip wraps them. */
 export function renderActiveFilterChips(): string {
   if (!LIB_FILTERS_ENABLED || libFiltersActiveCount() === 0) return "";
   const chips: string[] = [];
@@ -597,13 +598,7 @@ export function renderActiveFilterChips(): string {
       );
     }
   }
-  return `<div class="lib-active-filters">
-    <div class="lib-active-chips">${chips.join("")}</div>
-    <div class="lib-active-actions">
-      <button type="button" class="btn ghost small lib-active-save" data-act="save-filters-as-collection" title="${esc(t("col.saveFiltersHint"))}">${icon("sparkles", 12)} <span>${esc(t("col.saveFilters"))}</span></button>
-      <button type="button" class="btn ghost small lib-active-clear" data-act="lib-filter-clear">${icon("refresh", 12)} <span>${esc(t("lib.filterClear"))}</span></button>
-    </div>
-  </div>`;
+  return chips.join("");
 }
 
 /**
@@ -709,22 +704,18 @@ export function renderLibFilterPanel(base: EpicSummary[], resultCount: number): 
     </aside>`;
 }
 
-/** Sync the `#page-header` filter button, active badge, and open drawer counters. */
+/** Sync the toolbar Filters button, active badge, and open drawer counters. */
 export function syncLibFilterHeaderBtn(resultCount = Math.max(0, S.libraryVisibleCount)): void {
   const count = libFiltersActiveCount();
   const showOnHeader = LIB_FILTERS_ENABLED && S.view === "library" && !S.currentModalAppName;
-  const addBtn = document.getElementById("lib-header-add-btn");
-  if (addBtn) addBtn.hidden = !showOnHeader;
-  const importBtn = document.getElementById("lib-header-import-btn");
-  if (importBtn) importBtn.hidden = !showOnHeader;
-  const btn = document.getElementById("lib-header-filter-btn");
+  const btn = document.getElementById("lib-toolbar-filters-btn");
   if (btn) {
     btn.hidden = !showOnHeader;
     btn.classList.toggle("active", count > 0);
     btn.classList.toggle("is-open", showOnHeader && S.isFilterPanelOpen);
     btn.setAttribute("aria-expanded", String(showOnHeader && S.isFilterPanelOpen));
   }
-  const badge = document.getElementById("lib-header-filter-badge");
+  const badge = document.getElementById("lib-toolbar-filter-badge");
   if (badge) {
     badge.hidden = count === 0;
     if (count > 0) badge.textContent = String(count);

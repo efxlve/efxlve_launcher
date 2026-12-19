@@ -947,6 +947,40 @@ export function totalLibraryGamesCount(): number {
 }
 
 /**
+ * True when a library lens narrows the grid: a collection/series/progress
+ * view, the Favorites or Installed filter, a search query, or advanced filter
+ * facets. Store toggles are reflected by the visible count itself.
+ */
+export function libraryLensActive(): boolean {
+  if (S.activeCollectionId !== null && S.activeCollectionId !== "all") return true;
+  if (S.epicFilter !== "all") return true;
+  if (S.query.trim() !== "") return true;
+  const f = S.libFilters;
+  return (
+    f.status.size +
+    f.achievements.size +
+    f.playtime.size +
+    f.size.size +
+    f.genres.size +
+    f.years.size +
+    f.ratings.size +
+    f.developers.size
+  ) > 0;
+}
+
+/**
+ * Header count for the library: the visible count when unfiltered (or narrowed
+ * only by store toggles), "X of Y games" while a lens, query or advanced filter
+ * is active.
+ */
+export function libraryHeadingLabel(): string {
+  const total = totalLibraryGamesCount();
+  const visible = S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : total;
+  if (libraryLensActive()) return t("lib.gameCountOf", { visible, total });
+  return t("lib.gameCount", { count: visible });
+}
+
+/**
  * Resolve the wide landscape artwork used by hero banners and the detail
  * drawer. Priority: custom user hero -> Epic key art -> portrait cover.
  */

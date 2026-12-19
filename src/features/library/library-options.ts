@@ -145,7 +145,7 @@ function coverSizeColumns(
 
 /** Fills the per-preset counts and moves the check without re-rendering. */
 export function syncCoverSizeMenu(): void {
-  const menu = document.getElementById("cover-size-menu");
+  const menu = document.getElementById("view-dropdown-menu");
   if (!menu) return;
   const host = document.getElementById("lib-results");
   const grid = document.querySelector<HTMLElement>("#lib-results .pgrid");
@@ -169,7 +169,7 @@ export function syncCoverSizeMenu(): void {
 
 /** Moves the check in the list-density menu without re-rendering the rows. */
 function syncListDensityMenu(): void {
-  const menu = document.getElementById("cover-size-menu");
+  const menu = document.getElementById("view-dropdown-menu");
   if (!menu) return;
   for (const density of LIST_DENSITY_VALUES) {
     const option = menu.querySelector<HTMLElement>(
@@ -191,24 +191,27 @@ export function syncDensityMenu(): void {
 }
 
 /**
- * Rebuilds the trigger and menu for the active view mode. Switching between
- * grid and list patches only the results, so the density control must follow
- * without a full page render.
+ * Rebuilds the active density list inside the View menu after the layout mode
+ * switches between grid and list, and keeps the View trigger icon in step.
  */
+export function syncViewMenu(): void {
+  const holder = document.getElementById("lib-view-density");
+  if (holder) holder.innerHTML = S.epicViewMode === "list" ? listDensityOptionsHtml() : coverSizeOptionsHtml();
+  const label = document.getElementById("lib-view-density-label");
+  if (label) label.textContent = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
+  document.querySelectorAll<HTMLElement>("#view-dropdown-menu [data-act='lib-view-mode']").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.val === S.epicViewMode);
+  });
+  const iconHost = document.querySelector<HTMLElement>(".lib-view-btn .lib-sort-icon");
+  if (iconHost) iconHost.innerHTML = icon(S.epicViewMode === "list" ? "list" : "layout-grid", 13);
+  const viewBtn = document.querySelector<HTMLElement>(".lib-view-btn");
+  if (viewBtn) viewBtn.title = S.epicViewMode === "list" ? t("lib.viewList") : t("lib.viewGrid");
+  syncDensityMenu();
+}
+
+/** Backwards-compatible alias used by the in-place view-mode switch. */
 export function syncDensityControl(): void {
-  const container = document.querySelector<HTMLElement>(".cover-size-container");
-  if (!container) return;
-  const label = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
-  const btn = container.querySelector<HTMLElement>('[data-act="toggle-cover-size"]');
-  if (btn) {
-    btn.title = label;
-    btn.setAttribute("aria-label", label);
-    btn.setAttribute("aria-expanded", String(S.isCoverSizeOpen));
-  }
-  const oldMenu = container.querySelector("#cover-size-menu");
-  if (oldMenu) {
-    oldMenu.outerHTML = S.epicViewMode === "list" ? listDensityMenuHtml() : coverSizeMenuHtml();
-  }
+  syncViewMenu();
 }
 
 /** Tiny density swatch: more, smaller squares mean smaller covers. */
@@ -224,11 +227,11 @@ function coverSizeSwatch(size: CoverSize): string {
   return `<span class="cover-size-swatch" data-size="${size}" style="--sw:${cols};--sh:${rows}" aria-hidden="true">${"<i></i>".repeat(cols * rows)}</span>`;
 }
 
-/** The density menu. Names stay; the live row count disambiguates at a glance. */
-export function coverSizeMenuHtml(): string {
+/** Grid density options for the View menu; live row counts fill in once mounted. */
+function coverSizeOptionsHtml(): string {
   const host = document.getElementById("lib-results");
   const grid = document.querySelector<HTMLElement>("#lib-results .pgrid");
-  const options = COVER_SIZE_VALUES.map((size) => {
+  return COVER_SIZE_VALUES.map((size) => {
     const selected = size === S.coverSize;
     const count = coverSizeColumns(size, host, grid);
     const countText = count > 0 ? t("lib.coverSizePerRow", { count }) : "";
@@ -239,10 +242,6 @@ export function coverSizeMenuHtml(): string {
       <span class="cover-size-check" aria-hidden="true">${selected ? icon("check", 13) : ""}</span>
     </button>`;
   }).join("");
-  return `<div id="cover-size-menu" class="cover-size-menu${S.isCoverSizeOpen ? " show" : ""}" role="menu" aria-label="${esc(t("lib.coverSize"))}">
-    <div class="cover-size-head">${esc(t("lib.coverSize"))}</div>
-    ${options}
-  </div>`;
 }
 
 /** Row-line swatch: more, thinner lines mean tighter rows. */
@@ -251,9 +250,9 @@ function listDensitySwatch(density: ListDensity): string {
   return `<span class="list-density-swatch" data-density="${density}" aria-hidden="true">${"<i></i>".repeat(lines)}</span>`;
 }
 
-/** The list-view counterpart of the cover-density menu. */
-export function listDensityMenuHtml(): string {
-  const options = LIST_DENSITY_VALUES.map((density) => {
+/** List density options for the View menu. */
+function listDensityOptionsHtml(): string {
+  return LIST_DENSITY_VALUES.map((density) => {
     const selected = density === S.listDensity;
     return `<button type="button" class="cover-size-option${selected ? " selected" : ""}" data-act="list-density-set" data-density="${density}" role="menuitemradio" aria-checked="${selected}">
       ${listDensitySwatch(density)}
@@ -261,9 +260,27 @@ export function listDensityMenuHtml(): string {
       <span class="cover-size-check" aria-hidden="true">${selected ? icon("check", 13) : ""}</span>
     </button>`;
   }).join("");
-  return `<div id="cover-size-menu" class="cover-size-menu${S.isCoverSizeOpen ? " show" : ""}" role="menu" aria-label="${esc(t("lib.listDensity"))}">
-    <div class="cover-size-head">${esc(t("lib.listDensity"))}</div>
-    ${options}
+}
+
+/**
+ * The View toolbar popover: grid/list mode plus the density options for the
+ * active layout. Mounted by `library-toolbar.ts`; open state lives in
+ * `S.libOpenMenu`.
+ */
+export function viewMenuHtml(): string {
+  const densityLabel = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
+  const densityHtml = S.epicViewMode === "list" ? listDensityOptionsHtml() : coverSizeOptionsHtml();
+  return `<div id="view-dropdown-menu" class="sort-dropdown-menu lib-view-menu${S.libOpenMenu === "view" ? " show" : ""}" role="menu" aria-label="${esc(t("lib.view"))}">
+    <div class="sort-menu-section-label">${esc(t("lib.viewMode"))}</div>
+    <div class="lib-view-seg-row">
+      <div class="seg" role="group" aria-label="${esc(t("lib.viewMode"))}">
+        <button type="button" class="lib-tab${S.epicViewMode === "grid" ? " active" : ""}" data-act="lib-view-mode" data-val="grid" title="${esc(t("lib.viewGrid"))}">${icon("layout-grid", 14)}<span>${esc(t("lib.viewGrid"))}</span></button>
+        <button type="button" class="lib-tab${S.epicViewMode === "list" ? " active" : ""}" data-act="lib-view-mode" data-val="list" title="${esc(t("lib.viewList"))}">${icon("list", 14)}<span>${esc(t("lib.viewList"))}</span></button>
+      </div>
+    </div>
+    <div class="sort-menu-divider" role="separator"></div>
+    <div class="sort-menu-section-label" id="lib-view-density-label">${esc(densityLabel)}</div>
+    <div class="lib-view-density" id="lib-view-density">${densityHtml}</div>
   </div>`;
 }
 

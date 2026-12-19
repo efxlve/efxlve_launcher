@@ -200,14 +200,14 @@ export function storeFilterButtonContent(): string {
   if (isAll) {
     body = `
       <span class="lib-sort-icon">${icon("store", 13)}</span>
-      <span class="sort-btn-label">${esc(t("source.all"))}</span>
+      <span class="sort-btn-label btn-label">${esc(t("source.all"))}</span>
     `;
   } else if (on.length === 1) {
     const id = on[0];
     const logo = storeLogo(id, 14, "lib-store-btn-logo-img") || icon("gamepad-2", 14);
     body = `
       <span class="store-option-logo lib-store-btn-logo lib-store-single-logo">${logo}</span>
-      <span class="sort-btn-label">${esc(storeName(id, false))}</span>
+      <span class="sort-btn-label btn-label">${esc(storeName(id, false))}</span>
     `;
   } else {
     const logos = on.map((id) => {
@@ -304,13 +304,13 @@ export function storeFilterMenuHtml(counts: StoreFilterCounts): string {
     .map((id) => row(id, storeName(id, false), counts[id], S.enabledStores.has(id)))
     .join("");
   return `
-    <div class="store-dropdown-container">
-      <button class="btn lib-sort-btn lib-store-btn" data-act="toggle-store-dropdown" title="${esc(storeFilterTooltip())}">
+    <div class="store-dropdown-container" data-lib-menu-root="store">
+      <button type="button" class="btn lib-sort-btn lib-store-btn" data-act="toggle-lib-menu" data-menu="store" aria-haspopup="menu" aria-expanded="${S.libOpenMenu === "store"}" title="${esc(storeFilterTooltip())}" aria-label="${esc(storeFilterLabel())}">
         ${storeFilterButtonContent()}
       </button>
-      <div id="store-dropdown-menu" class="sort-dropdown-menu store-dropdown-menu ${S.isStoreDropdownOpen ? "show" : ""}">
+      <div id="store-dropdown-menu" class="sort-dropdown-menu store-dropdown-menu ${S.libOpenMenu === "store" ? "show" : ""}" role="menu">
         ${row("all", t("source.all"), counts.all, allOn)}
-        <div class="store-menu-sep"></div>
+        <div class="store-menu-sep" role="separator"></div>
         ${storeRows}
       </div>
     </div>`;

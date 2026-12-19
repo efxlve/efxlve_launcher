@@ -7,7 +7,8 @@ import { render } from "../../../core/render";
 import { S } from "../../../core/state";
 import type { LibGroupBy } from "../../../core/types";
 import { setLibGroupBy, toggleLibGroupCollapsed } from "../../library/library-groups";
-import { refreshLibraryResultsInPlace, resetCardChunk } from "../../library/library-view";
+import { closeLibraryMenus } from "../../library/library-toolbar";
+import { refreshLibraryResultsInPlace, resetCardChunk, updateLibraryFilterInPlace } from "../../library/library-view";
 import {
   closeSortNameModal,
   openSortNameModal,
@@ -32,12 +33,14 @@ export function handleLibraryFeatureAction(
   switch (act) {
     case "select-group-by": {
       const mode = (t.dataset.groupBy || t.dataset.group || "none") as LibGroupBy;
-      S.isSortDropdownOpen = false;
-      document.getElementById("sort-dropdown-menu")?.classList.remove("show");
+      closeLibraryMenus();
       if (mode !== S.libGroupBy) {
         setLibGroupBy(mode);
         resetCardChunk();
-        render();
+        if (!updateLibraryFilterInPlace()) {
+          resetCardChunk();
+          render();
+        }
       }
       return true;
     }
