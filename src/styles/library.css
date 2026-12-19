@@ -369,7 +369,11 @@
 .col-rail-sync { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--text-2); }
 .col-rail-sync-spinner { width: 11px; height: 11px; flex: 0 0 auto; border-width: 1.5px; }
 .col-rail-sync-text { flex: 1 1 100px; min-width: 0; font-variant-numeric: tabular-nums; }
-.col-rail-foot { padding-top: 8px; border-top: 1px solid var(--line); }
+.col-rail-foot { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.col-rail-new.col-rail-new-smart { border-style: solid; }
+.col-rail-new.col-rail-new-smart:hover { border-color: var(--text-3); }
+.col-rail-new.col-rail-new-smart svg { color: var(--text-3); }
+.col-rail-new.col-rail-new-smart:hover svg { color: var(--accent); }
 .col-rail-new { display: flex; align-items: center; gap: 7px; width: 100%; height: 32px; padding: 0 8px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: color var(--ease), border-color var(--ease), background-color var(--ease); }
 .col-rail-new:hover, .col-rail-new:focus-visible { color: var(--text); border-color: var(--text-3); background: var(--surface-2); }
 html.reduce-effects .col-rail, html.reduce-effects .col-rail-row, html.reduce-effects .col-rail-action { transition: none; }
@@ -1230,6 +1234,8 @@ html.reduce-effects .lib-filter-panel { animation: none !important; }
 .lib-active-chip:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); }
 .lib-active-chip:hover > svg { opacity: 1; }
 .lib-active-clear { flex-shrink: 0; }
+.lib-active-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.lib-filter-foot .lib-filter-save { margin-right: auto; }
 
 
 /* --- Collection gallery 2.0 --- */
@@ -1427,6 +1433,15 @@ html.reduce-effects .lib-filter-panel { animation: none !important; }
   display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1;
 }
 .col-card-marker { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--accent); }
+.col-card-kind { flex-shrink: 0; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--text-3); font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.col-gallery-series-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.col-gallery-series-item { display: inline-flex; align-items: center; gap: 2px; padding-right: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.col-gallery-series-main { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 4px 0 9px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.col-gallery-series-main:hover { color: var(--text); }
+.col-gallery-series-icon { display: inline-flex; color: var(--text-3); }
+.col-gallery-series-main:hover .col-gallery-series-icon { color: var(--accent); }
+.col-gallery-series-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-gallery-series-count { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .col-card-title {
   font-size: 14.5px; font-weight: 650; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1559,7 +1574,10 @@ html.reduce-effects .lib-filter-panel { animation: none !important; }
   font-variant-numeric: tabular-nums; flex-wrap: wrap;
 }
 .lib-col-banner-meta .dot { color: var(--text-3); }
-.lib-col-banner-actions { display: flex; align-items: center; gap: 8px; }
+.lib-col-banner-kind { color: var(--text-2); }
+.lib-col-banner-rules { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.lib-col-rule-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 1px 7px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font-size: 11px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-col-banner-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .lib-col-banner-actions .btn {
   gap: 6px;
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),

@@ -11,7 +11,7 @@ import {
   syncCollectionRailActive,
 } from "./collections-rail";
 
-function epic(appName: string, title: string, installed: boolean): EpicSummary {
+function epic(appName: string, title: string, installed: boolean, genres?: string[]): EpicSummary {
   return {
     appName,
     title,
@@ -24,6 +24,7 @@ function epic(appName: string, title: string, installed: boolean): EpicSummary {
     installSize: installed ? 1024 : 0,
     installedVersion: installed ? "1.0" : null,
     updateAvailable: false,
+    ...(genres ? { genres } : {}),
   };
 }
 
@@ -125,6 +126,33 @@ describe("collections rail", () => {
     clearCollectionRailSearch();
     expect(seriesWrap?.hidden).toBe(false);
     expect(S.colRailQuery).toBe("");
+  });
+
+  it("lists saved smart collections beside built-in smart rows with rule text", () => {
+    setEpicSummaries([
+      epic("epic:elden", "Elden Ring", true, ["Action", "RPG"]),
+      epic("epic:hades", "Hades", false, ["Action"]),
+      epic("epic:puzzle", "Tetris", false, ["Puzzle"]),
+    ]);
+    S.epicCollections = [
+      {
+        id: "smart_action",
+        name: "Action games",
+        app_names: [],
+        kind: "smart",
+        rules: { v: 1, all: [{ field: "genre", op: "any", values: ["Action"] }] },
+      },
+    ];
+    S.pinnedCollections = new Set(["smart_action"]);
+    S.libraryDataRev++;
+    const data = collectionRailData();
+    expect(data.smartStored).toHaveLength(1);
+    expect(data.smartStored[0]).toMatchObject({ id: "smart_action", name: "Action games", count: 2, kind: "smart", pinned: true });
+    expect(data.smartStored[0].ruleText.length).toBe(1);
+    const html = renderCollectionRail();
+    expect(html).toContain('data-act="open-new-smart-collection"');
+    expect(html).toContain('data-col-id="smart_action"');
+    expect(html).toContain('data-act="edit-collection"');
   });
 
   it("syncs the active series row and drawer state in place", () => {

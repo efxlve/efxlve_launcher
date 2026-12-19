@@ -3,6 +3,15 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 
+/// How a collection decides its games: a stored list or computed rules.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum CollectionKind {
+    #[default]
+    Manual,
+    Smart,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GameCollection {
     pub id: String,
@@ -13,6 +22,14 @@ pub struct GameCollection {
     pub created_at: Option<String>,
     #[serde(default)]
     pub emoji: Option<String>,
+    #[serde(default)]
+    pub kind: CollectionKind,
+    /// Rule document for smart collections; opaque here, evaluated by the frontend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<serde_json::Value>,
+    /// Who created the collection ("series", "smart", "manual", ...); informational.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -81,17 +98,38 @@ pub fn save_collections(collections: &[GameCollection]) -> Result<(), String> {
     Ok(())
 }
 
-/// Creates or updates a single collection
+/// Creates or updates a single collection. A smart collection stores its rule
+/// document and no member list; a manual collection stores its members and
+/// drops any rule document.
 pub fn save_collection(
     id: Option<String>,
     name: String,
     app_names: Vec<String>,
     emoji: Option<String>,
+    kind: CollectionKind,
+    rules: Option<serde_json::Value>,
+    source: Option<String>,
 ) -> Result<GameCollection, String> {
     let clean_name = name.trim().to_string();
     if clean_name.is_empty() {
         return Err("@t:col.nameEmpty".to_string());
     }
+
+    let clean_rules = match kind {
+        CollectionKind::Smart => {
+            let value = rules.ok_or_else(|| "@t:col.needCondition".to_string())?;
+            let has_conditions = value
+                .get("all")
+                .and_then(|all| all.as_array())
+                .map(|items| !items.is_empty())
+                .unwrap_or(false);
+            if !has_conditions {
+                return Err("@t:col.needCondition".to_string());
+            }
+            Some(value)
+        }
+        CollectionKind::Manual => None,
+    };
 
     let clean_emoji = emoji.and_then(|e| {
         let t = e.trim().to_string();
@@ -102,6 +140,21 @@ pub fn save_collection(
         }
     });
 
+    let clean_source = source.and_then(|value| {
+        let trimmed = value.trim().to_string();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed)
+        }
+    });
+
+    let members = if kind == CollectionKind::Manual {
+        deduplicate_strings(app_names)
+    } else {
+        Vec::new()
+    };
+
     let mut list = read_collections().unwrap_or_default();
     let col_id = id
         .filter(|s| !s.trim().is_empty())
@@ -110,16 +163,22 @@ pub fn save_collection(
     let now = chrono_now_iso();
     let updated = if let Some(existing) = list.iter_mut().find(|c| c.id == col_id) {
         existing.name = clean_name;
-        existing.app_names = deduplicate_strings(app_names);
+        existing.app_names = members;
         existing.emoji = clean_emoji;
+        existing.kind = kind;
+        existing.rules = clean_rules;
+        existing.source = clean_source;
         existing.clone()
     } else {
         let new_col = GameCollection {
             id: col_id,
             name: clean_name,
-            app_names: deduplicate_strings(app_names),
+            app_names: members,
             created_at: Some(now),
             emoji: clean_emoji,
+            kind,
+            rules: clean_rules,
+            source: clean_source,
         };
         list.push(new_col.clone());
         new_col
@@ -174,6 +233,10 @@ pub fn set_game_collections(app_name: &str, collection_ids: &[String]) -> Result
     let id_set: HashSet<&str> = collection_ids.iter().map(|s| s.as_str()).collect();
 
     for col in list.iter_mut() {
+        // Smart collections have no stored membership to edit.
+        if col.kind != CollectionKind::Manual {
+            continue;
+        }
         let should_contain = id_set.contains(col.id.as_str());
         if should_contain {
             if !col
@@ -317,6 +380,9 @@ fn import_egl_v2_collections() -> Vec<GameCollection> {
                 app_names: deduplicate_strings(egl_v2_collection_items(&dir, id, &catalog)),
                 created_at: Some(chrono_now_iso()),
                 emoji: None,
+                kind: CollectionKind::Manual,
+                rules: None,
+                source: None,
             });
         }
     }
@@ -482,6 +548,9 @@ fn import_egl_v1_collections() -> Vec<GameCollection> {
                 app_names: deduplicate_strings(app_names),
                 created_at: Some(chrono_now_iso()),
                 emoji: None,
+                kind: CollectionKind::Manual,
+                rules: None,
+                source: None,
             });
         }
     }
@@ -885,6 +954,9 @@ mod tests {
             app_names: Vec::new(),
             created_at: None,
             emoji: None,
+            kind: CollectionKind::Manual,
+            rules: None,
+            source: None,
         }
     }
 
@@ -974,11 +1046,64 @@ mod tests {
             app_names: vec!["app1".to_string()],
             created_at: None,
             emoji: Some("📖".to_string()),
+            kind: CollectionKind::Manual,
+            rules: None,
+            source: None,
         };
         let json = serde_json::to_string(&col).unwrap();
         assert!(json.contains("\"emoji\":\"📖\""));
+        // Manual collections keep their file shape: no rules/source keys.
+        assert!(!json.contains("\"rules\""));
+        assert!(!json.contains("\"source\""));
+        assert!(json.contains("\"kind\":\"manual\""));
         let parsed: GameCollection = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.emoji.as_deref(), Some("📖"));
+    }
+
+    #[test]
+    fn test_legacy_collection_defaults_to_manual() {
+        let parsed: GameCollection = serde_json::from_str(
+            r#"{"id":"story","name":"Story","app_names":["a","b"],"emoji":null}"#,
+        )
+        .unwrap();
+        assert_eq!(parsed.kind, CollectionKind::Manual);
+        assert!(parsed.rules.is_none());
+        assert!(parsed.source.is_none());
+        assert_eq!(parsed.app_names, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn test_smart_collection_rejects_empty_rules_before_touching_disk() {
+        // Validation errors return before the collections file is read or written.
+        assert!(save_collection(None, "Action".into(), vec![], None, CollectionKind::Smart, None, None).is_err());
+        let empty = serde_json::json!({ "v": 1, "all": [] });
+        assert!(save_collection(None, "Action".into(), vec![], None, CollectionKind::Smart, Some(empty), None).is_err());
+    }
+
+    #[test]
+    fn test_smart_collection_serde_keeps_rules_and_drops_members() {
+        let rules = serde_json::json!({
+            "v": 1,
+            "all": [{ "field": "genre", "op": "any", "values": ["Action"] }]
+        });
+        let col = GameCollection {
+            id: "smart_col".to_string(),
+            name: "Action".to_string(),
+            app_names: Vec::new(),
+            created_at: None,
+            emoji: None,
+            kind: CollectionKind::Smart,
+            rules: Some(rules.clone()),
+            source: Some("smart".to_string()),
+        };
+        let json = serde_json::to_string(&col).unwrap();
+        assert!(json.contains("\"kind\":\"smart\""));
+        assert!(json.contains("\"rules\""));
+        assert!(json.contains("\"source\":\"smart\""));
+        let parsed: GameCollection = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.kind, CollectionKind::Smart);
+        assert_eq!(parsed.rules, Some(rules));
+        assert!(parsed.app_names.is_empty());
     }
 
     #[test]

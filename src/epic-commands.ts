@@ -10,10 +10,12 @@ import type {
   EpicGame,
   EpicInstalled,
   GameCollection,
+  CollectionKind,
   SetupStatus,
   CachedLibrary,
   SavedAccount,
 } from "./epic-model";
+import type { CollectionRules } from "./core/collection-rules";
 import type { ControllerKind } from "./core/types";
 
 /* ---------- Command wrappers ---------- */
@@ -901,12 +903,18 @@ export const epicSaveCollection = (
   appNames: string[],
   id?: string | null,
   emoji?: string | null,
+  kind?: CollectionKind | null,
+  rules?: CollectionRules | null,
+  source?: string | null,
 ) =>
   invoke<GameCollection>("epic_save_collection", {
     id: id ?? null,
     name,
     appNames,
     emoji: emoji ?? null,
+    kind: kind ?? null,
+    rules: rules ?? null,
+    source: source ?? null,
   });
 
 export const epicDeleteCollection = (id: string) =>

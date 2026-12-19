@@ -431,6 +431,11 @@
 .col-settings-empty-title {
   max-width: 420px; color: var(--text-2); font-size: 13px; line-height: 1.5;
 }
+.col-settings-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.col-settings-empty-actions { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.col-settings-kind { flex-shrink: 0; height: 18px; padding: 0 6px; font-size: 10px; }
+.col-settings-name { display: flex; align-items: center; gap: 5px; white-space: normal; }
+.col-settings-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) {
   .col-import-grid, .col-settings-grid { grid-template-columns: 1fr; }
 }

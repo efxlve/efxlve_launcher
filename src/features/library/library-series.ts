@@ -102,6 +102,58 @@ export function seriesHasSummary(
   return false;
 }
 
+let nameIndexRev = -1;
+let nameByKey = new Map<string, string[]>();
+let nameByCanon = new Map<string, string[]>();
+
+function pushSeriesName(map: Map<string, string[]>, key: string, name: string): void {
+  if (!key) return;
+  const list = map.get(key);
+  if (!list) {
+    map.set(key, [name]);
+    return;
+  }
+  if (!list.some((entry) => entry.toLowerCase() === name.toLowerCase())) list.push(name);
+}
+
+function ensureSeriesNameIndex(): void {
+  if (nameIndexRev === S.libraryDataRev) return;
+  nameIndexRev = S.libraryDataRev;
+  nameByKey = new Map();
+  nameByCanon = new Map();
+  for (const group of librarySeriesGroups()) {
+    const membership = seriesMembership(group.key);
+    if (!membership) continue;
+    for (const key of membership.keys) pushSeriesName(nameByKey, key, group.name);
+    for (const canon of membership.titles) pushSeriesName(nameByCanon, canon, group.name);
+  }
+}
+
+/**
+ * Series names a library row belongs to: its detected group names plus the
+ * IGDB collection/franchise names cached on the game. Used by smart rules with
+ * the `series` field, so a series rule also catches heuristic-merged entries.
+ */
+export function seriesNamesForSummary(game: { appName: string; title: string; originalTitle?: string }): readonly string[] {
+  ensureSeriesNameIndex();
+  const names: string[] = [];
+  const add = (raw: string | undefined): void => {
+    const name = raw?.trim();
+    if (!name) return;
+    if (names.some((entry) => entry.toLowerCase() === name.toLowerCase())) return;
+    names.push(name);
+  };
+  const title = game.originalTitle || game.title;
+  for (const name of cachedSeriesOf(game.appName, title)) add(name);
+  for (const raw of [game.title, game.originalTitle]) {
+    const canon = raw ? canonicalGameTitle(raw) : "";
+    if (!canon) continue;
+    for (const name of nameByCanon.get(canon) ?? []) add(name);
+  }
+  for (const name of nameByKey.get(game.appName.toLowerCase()) ?? []) add(name);
+  return names;
+}
+
 export interface SeriesCoverage {
   total: number;
   /** Games IGDB has already answered for (even when they belong to no series). */

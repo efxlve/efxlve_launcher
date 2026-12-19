@@ -75,12 +75,22 @@ export interface LibraryEvent {
   message: string;
 }
 
+import type { CollectionRules } from "./core/collection-rules";
+
+export type CollectionKind = "manual" | "smart";
+
 export interface GameCollection {
   id: string;
   name: string;
   app_names: string[];
   created_at?: string | null;
   emoji?: string | null;
+  /** Absent on files written before smart collections; treat as manual. */
+  kind?: CollectionKind;
+  /** Rule document for smart collections; null/absent for manual ones. */
+  rules?: CollectionRules | null;
+  /** Informational origin: "series", "smart", "manual", "snapshot" or import id. */
+  source?: string | null;
 }
 
 /** Result of a client collection import: merged collections plus hidden keys. */

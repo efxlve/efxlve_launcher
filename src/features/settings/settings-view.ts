@@ -20,13 +20,14 @@ import { render } from "../../core/render";
 import { isOffline } from "../../core/offline";
 import { loadSettingsSnapshot, saveSettingsSnapshot } from "../../core/settings-snapshot";
 import { ensureThemeCatalog, isThemeCatalogLoaded } from "../../core/themes";
-import { collectionGameCount, collectionGames } from "../../core/game-collections";
+import { collectionMemberCount, collectionMemberGames, collectionRulesOf, isSmartStoredCollection } from "../collections/collection-rule-facts";
+import { describeCollectionRules } from "../collections/collection-rule-text";
 import { canonicalGameTitle, rawOf, summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
 import { HAS_NATIVE_CAPTURE, IS_WINDOWS } from "../../core/platform";
 import { classicIcon } from "../../core/app-icon";
 import { cachedImage } from "../../core/picture-cache";
-import { collectionMarker } from "../../core/collection-icons";
+import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import type { GameSource, SettingsSection } from "../../core/types";
 import {
   CASE_COVERS_KEY,
@@ -495,7 +496,7 @@ function renderCollections(): string {
   // Unique games, not memberships: a title in two collections still counts once.
   const uniqueGames = new Set<string>();
   for (const collection of S.epicCollections) {
-    for (const key of collectionGames(collection)) {
+    for (const key of collectionMemberGames(collection)) {
       const title = summaryOf(key)?.title;
       uniqueGames.add(title ? canonicalGameTitle(title) || key.toLowerCase() : key.toLowerCase());
     }
@@ -504,23 +505,32 @@ function renderCollections(): string {
     ? `<span class="col-settings-summary">${esc(t("col.settingsSummary", { count: S.epicCollections.length, games: uniqueGames.size }))}</span>`
     : "";
   const newButton = `<button type="button" class="btn primary small" data-act="open-new-collection-modal">${icon("plus", 13)} ${t("col.newCollection")}</button>`;
+  const newSmartButton = `<button type="button" class="btn ghost small" data-act="open-new-smart-collection">${icon("sparkles", 13)} ${t("col.newSmart")}</button>`;
+  const overviewButton = `<button type="button" class="btn ghost small" data-act="open-col-gallery">${icon("layout-grid", 13)} ${t("col.openOverview")}</button>`;
   // Empty lists get one centered call to action, not a second copy in the header.
-  const headButton = S.epicCollections.length > 0 ? newButton : "";
+  const headButtons = S.epicCollections.length > 0
+    ? `<div class="col-settings-head-actions">${overviewButton}${newSmartButton}${newButton}</div>`
+    : "";
 
   const cards = S.epicCollections.length === 0
     ? `<div class="card col-settings-empty">
          <span class="col-settings-empty-icon">${icon("folder", 26)}</span>
          <div class="col-settings-empty-title">${t("col.noCollectionsLong")}</div>
-         ${newButton}
+         <div class="col-settings-empty-actions">${newButton}${newSmartButton}</div>
        </div>`
     : S.epicCollections.map((c) => {
-        const merging = S.colMergeSource === c.id;
+        const smart = isSmartStoredCollection(c);
+        const merging = S.colMergeSource === c.id && !smart;
         const deleting = S.colDeleteConfirm === c.id;
-        const targets = S.epicCollections.filter((other) => other.id !== c.id);
+        // Smart collections have no stored members to merge; only manual targets remain.
+        const targets = S.epicCollections.filter((other) => other.id !== c.id && !isSmartStoredCollection(other));
+        const gameKeys = collectionMemberGames(c);
+        const count = gameKeys.length;
+        const ruleText = smart ? describeCollectionRules(collectionRulesOf(c)).join(" · ") : "";
         const mergePanel = merging
           ? `<div class="col-merge-panel">
                <span class="settings-row-desc">${t("col.mergeInto")}</span>
-               ${targets.map((other) => `<button type="button" class="btn ghost small" data-act="col-merge-into" data-id="${esc(other.id)}" data-source="${esc(c.id)}">${esc(other.name)} <span class="tabular-nums">${collectionGameCount(other)}</span></button>`).join("")}
+               ${targets.map((other) => `<button type="button" class="btn ghost small" data-act="col-merge-into" data-id="${esc(other.id)}" data-source="${esc(c.id)}">${esc(other.name)} <span class="tabular-nums">${collectionMemberCount(other)}</span></button>`).join("")}
                <button type="button" class="btn ghost danger small" data-act="col-merge-cancel">${t("common.cancelShort")}</button>
              </div>`
           : "";
@@ -532,27 +542,28 @@ function renderCollections(): string {
              </div>`
           : "";
         const thumbs: string[] = [];
-        const gameKeys = collectionGames(c);
         for (let i = 0; i < gameKeys.length && thumbs.length < 3; i++) {
           const cover = summaryOf(gameKeys[i])?.cover;
           if (cover) thumbs.push(cover);
         }
+        const cardMarker = smart && !isCollectionIcon(c.emoji) ? icon("sparkles", 16) : collectionMarker(c.emoji, 16);
         const visualHtml = thumbs.length > 0
           ? `<div class="col-settings-mini-strip">${thumbs.map((img) => `<div class="col-settings-mini-thumb"><img src="${esc(cachedImage(img, IMAGE_THUMB_WIDTH))}" alt="" loading="lazy" /></div>`).join("")}</div>`
-          : `<span class="col-settings-marker">${collectionMarker(c.emoji, 16)}</span>`;
+          : `<span class="col-settings-marker">${cardMarker}</span>`;
+        const kindLabel = smart ? t("col.smartTag") : t("col.kindManual");
 
         return `
-          <div class="card col-settings-card" data-search="${esc(`${c.name} ${t("col.gameCount", { count: collectionGameCount(c) })}`)}">
+          <div class="card col-settings-card" data-search="${esc(`${c.name} ${kindLabel} ${ruleText} ${t("col.gameCount", { count })}`)}">
             <div class="col-settings-card-head">
               ${visualHtml}
               <div class="col-settings-copy">
-                <div class="col-settings-name" title="${esc(c.name)}">${collectionMarker(c.emoji, 13)} ${esc(c.name)}</div>
-                <div class="col-settings-count">${t("col.gameCount", { count: collectionGameCount(c) })}</div>
+                <div class="col-settings-name" title="${esc(c.name)}">${cardMarker} <span class="col-settings-name-text">${esc(c.name)}</span> <span class="chip col-settings-kind">${esc(kindLabel)}</span></div>
+                <div class="col-settings-count">${t("col.gameCount", { count })}${ruleText ? ` · ${esc(ruleText)}` : ""}</div>
               </div>
             </div>
             <div class="col-settings-actions">
-              <button type="button" class="btn ghost small" data-act="edit-collection" data-col-id="${esc(c.id)}">${icon("edit", 12)} ${t("col.edit")}</button>
-              <button type="button" class="btn ghost small" data-act="col-merge-ask" data-id="${esc(c.id)}" ${targets.length === 0 ? "disabled" : ""}>${icon("arrow-left-right", 12)} ${t("col.merge")}</button>
+              <button type="button" class="btn ghost small" data-act="edit-collection" data-col-id="${esc(c.id)}">${icon(smart ? "sparkles" : "edit", 12)} ${t("col.edit")}</button>
+              ${smart ? "" : `<button type="button" class="btn ghost small" data-act="col-merge-ask" data-id="${esc(c.id)}" ${targets.length === 0 ? "disabled" : ""}>${icon("arrow-left-right", 12)} ${t("col.merge")}</button>`}
               <button type="button" class="btn ghost danger small col-settings-delete" data-act="col-settings-delete-ask" data-id="${esc(c.id)}">${icon("trash", 12)} ${t("common.delete")}</button>
             </div>
             ${mergePanel}${deletePanel}
@@ -570,7 +581,7 @@ function renderCollections(): string {
          <h3 class="section-title">${t("col.allCollections")}</h3>
          ${summary}
        </div>
-       ${headButton}
+       ${headButtons}
      </div>
      ${S.epicCollections.length === 0 ? cards : `<div class="col-settings-grid">${cards}</div>`}`
   );
@@ -1155,7 +1166,7 @@ function startupTabSelect(): string {
     html += `<optgroup label="${t("col.allCollections")}">`;
     for (const c of cols) {
       const val = `col:${c.id}`;
-      const count = Array.isArray(c.app_names) ? ` (${collectionGameCount(c)})` : "";
+      const count = Array.isArray(c.app_names) ? ` (${collectionMemberCount(c)})` : "";
       html += `<option value="${val}" ${current === val ? "selected" : ""}>${esc(c.name)}${count}</option>`;
     }
     html += `<option value="uncategorized" ${current === "uncategorized" ? "selected" : ""}>${t("settings.startupTabUncategorized")}</option>`;

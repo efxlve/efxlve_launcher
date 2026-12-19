@@ -23,6 +23,7 @@ import type {
   RestoreResult,
   XtoolProgress,
 } from "../archive";
+import type { CollectionRules } from "./collection-rules";
 import type { ExophaseData } from "../exophase";
 import type { GogCloudSaves, GogDlcInfo } from "../gog";
 import { initialLanguage, t } from "../i18n";
@@ -558,6 +559,12 @@ export const S = {
   seriesSyncRunning: false,
   seriesSyncDone: 0,
   seriesSyncTotal: 0,
+  /** Rule builder modal draft: open flag, edited collection id, name, marker and rules. */
+  ruleEditorOpen: false,
+  ruleEditorEditingId: (null) as string | null,
+  ruleEditorName: "",
+  ruleEditorMarker: "",
+  ruleEditorRules: { v: 1, all: [] } as CollectionRules,
   /** Game clip recording, mirrored from the Rust recorder. */
   clipRecording: false,
   clipTitle: "" as string,

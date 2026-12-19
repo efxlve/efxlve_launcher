@@ -1,16 +1,17 @@
 /**
- * Actions behind the Series rows: save/pin a series as a real collection and
- * run the manual IGDB "update series data" job.
+ * Actions behind the Series rows: save/pin a series as a smart collection, run
+ * the manual IGDB "update series data" job and offer the snapshot / upgrade
+ * paths for collections that mirror a series.
  *
  * Series detection itself is computed in `library/library-series.ts`; this
- * module only turns the current series view into stored collections and wires
- * the sync job's progress into the rail.
+ * module turns the current series view into stored collections and wires the
+ * sync job's progress into the rail.
  */
 
 import { isCollectionPinned, toggleCollectionPin, MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
+import type { CollectionRules } from "../../core/collection-rules";
 import { askChoice } from "../../core/confirm-dialog";
 import { syncLibrarySeriesData, type IgdbSyncProgress } from "../../core/game-ratings";
-import { collectionGames } from "../../core/game-collections";
 import { render } from "../../core/render";
 import { canonicalGameTitle, summaryOf } from "../../core/selectors";
 import { S, applyTabSort } from "../../core/state";
@@ -22,23 +23,18 @@ import { seriesMembership } from "../library/library-series";
 import { resetCardChunk, syncPinnedCollectionTabs } from "../library/library-view";
 import { loadEpicCollections } from "./collections-view";
 import { updateSeriesSyncUi } from "./collections-rail";
+import {
+  collectionMemberGames,
+  collectionNameTokens,
+  isSmartStoredCollection,
+  normalizeCollectionName,
+  seriesUpgradeTarget,
+  uniqueCollectionName,
+} from "./collection-rule-facts";
 
-const GENERIC_NAME_WORDS = new Set([
-  "series", "collection", "collections", "games", "game", "the", "of", "and",
-  "trilogy", "saga", "pack", "bundle", "franchise",
-]);
-
-function nameTokens(name: string): string[] {
-  return name
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .split(/\s+/)
-    .filter((word) => word.length >= 3 && !GENERIC_NAME_WORDS.has(word));
-}
-
-function normalizedName(name: string): string {
-  return name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** Rule document that keeps a collection in step with a detected series. */
+export function seriesRulesFor(seriesName: string): CollectionRules {
+  return { v: 1, all: [{ field: "series", op: "any", values: [seriesName] }] };
 }
 
 /** Canonical identity of a library key, matching `collectionGames` dedupe. */
@@ -63,19 +59,23 @@ interface ExistingMatch {
 function findExistingSeriesCollection(seriesName: string, seriesGames: string[]): ExistingMatch | null {
   if (S.epicCollections.length === 0) return null;
   const canonical = seriesGames.map(canonicalIdentity);
-  const seriesNameNorm = normalizedName(seriesName);
-  const seriesWords = new Set(nameTokens(seriesName));
+  const seriesNameNorm = normalizeCollectionName(seriesName);
+  const seriesWords = new Set(collectionNameTokens(seriesName));
   let best: ExistingMatch | null = null;
   let bestScore = 0;
 
   for (const col of S.epicCollections) {
-    const members = collectionGames(col);
+    const smartCol = isSmartStoredCollection(col);
+    const members = collectionMemberGames(col);
     if (members.length === 0) continue;
     const memberIds = new Set(members.map(canonicalIdentity));
     const present = canonical.filter((id) => memberIds.has(id)).length;
     const missing = seriesGames.filter((_, index) => !memberIds.has(canonical[index]));
-    const exact = normalizedName(col.name) === seriesNameNorm;
-    const sharesWord = !exact && nameTokens(col.name).some((word) => seriesWords.has(word));
+    // Smart collections have no stored member list, so a partial overlap is
+    // not a merge or upgrade target.
+    if (smartCol && missing.length > 0) continue;
+    const exact = normalizeCollectionName(col.name) === seriesNameNorm;
+    const sharesWord = !exact && collectionNameTokens(col.name).some((word) => seriesWords.has(word));
     const subset = members.length >= 2 && present === members.length;
     const covered = present / canonical.length >= 0.8;
     const score = exact
@@ -128,9 +128,11 @@ async function activateCollection(id: string, pinId?: string): Promise<void> {
 }
 
 /**
- * Saves the series as a collection from its current members. Pin also pins it
- * to the library tabs. An existing matching collection is offered as the merge
- * target instead of being duplicated.
+ * Saves the series as a smart series collection (rule field "series"), so new
+ * games in the series join automatically. Pin also pins it to the library tabs.
+ * An existing matching collection is offered as an auto-update target (manual
+ * lists are converted in place), a merge target, or left alone for a separate
+ * collection.
  */
 export async function createCollectionFromSeries(seriesKey: string, pin: boolean): Promise<void> {
   const membership = seriesMembership(seriesKey);
@@ -139,6 +141,7 @@ export async function createCollectionFromSeries(seriesKey: string, pin: boolean
   let targetId: string | null = null;
   let targetName = group.name;
   let mergedCount = 0;
+  let upgraded = false;
 
   try {
     const existing = findExistingSeriesCollection(group.name, group.games);
@@ -155,6 +158,26 @@ export async function createCollectionFromSeries(seriesKey: string, pin: boolean
     }
 
     if (existing) {
+      const manualExisting = !isSmartStoredCollection(existing.col);
+      const options: Array<{ value: string; label: string; hint: string; primary?: boolean }> = [];
+      if (manualExisting) {
+        options.push({
+          value: "upgrade",
+          label: t("col.seriesUpgradeOption"),
+          hint: t("col.seriesUpgradeOptionHint", { name: existing.col.name }),
+          primary: true,
+        });
+        options.push({
+          value: "merge",
+          label: t("col.seriesMergeOption", { count: existing.missing.length }),
+          hint: t("col.seriesMergeHint", { name: existing.col.name }),
+        });
+      }
+      options.push({
+        value: "new",
+        label: t("col.seriesNewOption"),
+        hint: t("col.seriesNewHint", { name: group.name }),
+      });
       const choice = await askChoice({
         title: t("col.seriesExistsTitle", { name: existing.col.name }),
         body: t("col.seriesExistsBody", {
@@ -162,23 +185,24 @@ export async function createCollectionFromSeries(seriesKey: string, pin: boolean
           present: existing.present,
           missing: existing.missing.length,
         }),
-        options: [
-          {
-            value: "merge",
-            label: t("col.seriesMergeOption", { count: existing.missing.length }),
-            hint: t("col.seriesMergeHint", { name: existing.col.name }),
-            primary: true,
-          },
-          {
-            value: "new",
-            label: t("col.seriesNewOption"),
-            hint: t("col.seriesNewHint", { name: group.name }),
-          },
-        ],
+        options,
         cancel: t("common.cancel"),
       });
       if (!choice) return;
-      if (choice === "merge") {
+      if (choice === "upgrade") {
+        const saved = await epicSaveCollection(
+          existing.col.name,
+          [],
+          existing.col.id,
+          existing.col.emoji ?? "layers",
+          "smart",
+          seriesRulesFor(group.name),
+          "series",
+        );
+        targetId = saved.id;
+        targetName = saved.name;
+        upgraded = true;
+      } else if (choice === "merge") {
         const union = mergeAppNames(existing.col.app_names, existing.missing);
         const saved = await epicSaveCollection(existing.col.name, union, existing.col.id, existing.col.emoji ?? null);
         targetId = saved.id;
@@ -188,20 +212,75 @@ export async function createCollectionFromSeries(seriesKey: string, pin: boolean
     }
 
     if (!targetId) {
-      const saved = await epicSaveCollection(group.name, group.games, undefined, "layers");
+      const saved = await epicSaveCollection(
+        group.name,
+        [],
+        undefined,
+        "layers",
+        "smart",
+        seriesRulesFor(group.name),
+        "series",
+      );
       targetId = saved.id;
       targetName = saved.name;
     }
 
     const pinned = pin ? pinCollection(targetId) : false;
     await activateCollection(targetId, pinned ? targetId : undefined);
-    if (mergedCount > 0) {
+    if (upgraded) {
+      toast(t("col.seriesUpgraded", { name: targetName }), "ok");
+    } else if (mergedCount > 0) {
       toast(t("col.seriesMerged", { count: mergedCount, name: targetName }), "ok");
     } else if (pin && pinned) {
       toast(t("col.seriesSavedPinned", { name: targetName }), "ok");
     } else {
       toast(t("col.saved", { name: targetName }), "ok");
     }
+  } catch (e) {
+    toast(t("col.saveFailed", { msg: String(e) }), "err");
+  }
+}
+
+/** Creates a manual snapshot of the series' current members for hand editing. */
+export async function snapshotSeriesToManual(seriesKey: string): Promise<void> {
+  const membership = seriesMembership(seriesKey);
+  if (!membership) return;
+  const group = membership.group;
+  if (group.games.length === 0) {
+    toast(t("col.snapshotEmpty"), "");
+    return;
+  }
+  try {
+    const name = uniqueCollectionName(t("col.snapshotName", { name: group.name }));
+    const saved = await epicSaveCollection(name, group.games, undefined, "layers", "manual", null, "snapshot");
+    toast(t("col.snapshotDone", { name: saved.name }), "ok");
+    await activateCollection(saved.id);
+  } catch (e) {
+    toast(t("col.saveFailed", { msg: String(e) }), "err");
+  }
+}
+
+/**
+ * Converts a hand-made collection that mirrors a detected series into a smart
+ * series collection in place (same id, name, marker and pin).
+ */
+export async function upgradeManualCollectionToSeries(colId: string): Promise<void> {
+  const col = S.epicCollections.find((c) => c.id === colId);
+  if (!col) return;
+  const group = seriesUpgradeTarget(col);
+  if (!group) return;
+  try {
+    const saved = await epicSaveCollection(
+      col.name,
+      [],
+      col.id,
+      col.emoji ?? "layers",
+      "smart",
+      seriesRulesFor(group.name),
+      "series",
+    );
+    toast(t("col.seriesUpgraded", { name: saved.name }), "ok");
+    await activateCollection(saved.id);
   } catch (e) {
     toast(t("col.saveFailed", { msg: String(e) }), "err");
   }

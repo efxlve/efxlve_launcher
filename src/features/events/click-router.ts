@@ -177,7 +177,7 @@ import { loadCompanionLibrary, syncRockstarOwned, syncUbisoftOwned, syncXboxOwne
 import { syncHltbLengths } from "../library/hltb-lengths";
 import { battlenetDirectSetEnabled, companionBrand, companionGameAction, companionLink, companionOpenClient, companionSetCloseAfterPlay, companionUnlink, eaContentCancel, eaContentPlan, eaContentUninstall, eaContentVerify, eaDirectSetEnabled, eaLoginOpen, isTransientUbisoftError, rockstarDirectSetEnabled, rockstarLoginOpen, ubiDirectAdopt, ubiDirectCancel, ubiDirectCloudSaves, ubiDirectMove, ubiDirectRelease, ubiDirectSetEnabled, ubiDirectUpdateCheck, ubiDirectVerify, ubiOpenSaves, ubiSavePath, ubiStoreSignin, xboxDirectDownload, xboxDirectSetEnabled, xboxInstall, xboxInstallCancel, xboxLoginOpen, xboxOpenGamePass, xboxOpenServices, xboxOpenStore, xboxUninstall, type CloseAfterPlayStore, type CompanionStore } from "../../companion";
 import { applyStoreFilter } from "../library/store-filter";
-import { collectionGames } from "../../core/game-collections";
+import { collectionMemberGames } from "../collections/collection-rule-facts";
 import { allStoreSummaries, rebuildAllGamesMap, summaryOf } from "../../core/selectors";
 import { isSmartCollection, smartCollection } from "../library/smart-collections";
 import { switchAccount } from "../auth/account-switcher";
@@ -1002,7 +1002,12 @@ document.addEventListener("click", (e) => {
     S.epicFilter = "all";
     applyTabSort();
     syncHltbLengths();
-    if (!updateLibraryFilterInPlace()) {
+    // The overview also opens from Settings; picking a collection lands in the library.
+    if (S.view !== "library") {
+      setView("library");
+      resetCardChunk();
+      render();
+    } else if (!updateLibraryFilterInPlace()) {
       resetCardChunk();
       render();
     }
@@ -1123,7 +1128,7 @@ document.addEventListener("click", (e) => {
     } else if (colId && colId !== "all" && colId !== "fav") {
       const col = S.epicCollections.find((c) => c.id === colId);
       if (col) {
-        list = collectionGames(col)
+        list = collectionMemberGames(col)
           .map((name) => summaryOf(name))
           .filter((s): s is NonNullable<ReturnType<typeof summaryOf>> => Boolean(s));
       }

@@ -45,8 +45,18 @@ import {
 import {
   cancelSeriesSync,
   createCollectionFromSeries,
+  snapshotSeriesToManual,
   startSeriesSync,
+  upgradeManualCollectionToSeries,
 } from "../../collections/series-actions";
+import {
+  openRuleEditorForCollection,
+  openRuleEditorForNew,
+  saveRuleEditor,
+} from "../../collections/collection-rule-editor";
+import { snapshotSmartCollection } from "../../collections/smart-actions";
+import { isSmartStoredCollection, rulesFromLibFilters } from "../../collections/collection-rule-facts";
+import { libFiltersActiveCount } from "../../library/library-filters";
 
 export function handleCollectionAction(act: string | undefined, t: HTMLElement, id?: string, targetEl?: HTMLElement): boolean {
   if (!act) return false;
@@ -155,7 +165,47 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
 
     case "edit-collection": {
       const colId = t.dataset.colId;
-      if (colId) openCollectionModal(colId);
+      if (colId) {
+        const col = S.epicCollections.find((c) => c.id === colId);
+        if (col && isSmartStoredCollection(col)) openRuleEditorForCollection(colId);
+        else openCollectionModal(colId);
+      }
+      return true;
+    }
+
+    case "open-new-smart-collection":
+      S.isColDropdownOpen = false;
+      openRuleEditorForNew();
+      return true;
+
+    case "rule-save-btn":
+      void saveRuleEditor().then((ok) => {
+        if (!ok) return;
+        if (S.view === "settings") void loadSettingsView();
+      });
+      return true;
+
+    case "snapshot-smart-collection": {
+      const colId = t.dataset.colId;
+      if (S.ruleEditorOpen) closeCollectionModal();
+      if (colId) void snapshotSmartCollection(colId);
+      return true;
+    }
+
+    case "series-upgrade":
+      void upgradeManualCollectionToSeries(t.dataset.colId ?? "");
+      return true;
+
+    case "series-snapshot":
+      void snapshotSeriesToManual(t.dataset.series ?? "");
+      return true;
+
+    case "save-filters-as-collection": {
+      if (libFiltersActiveCount() === 0) {
+        toast(i18nT("col.saveFiltersEmpty"), "");
+        return true;
+      }
+      openRuleEditorForNew(rulesFromLibFilters(S.libFilters));
       return true;
     }
 
@@ -392,6 +442,8 @@ async function mergeCollectionsInto(sourceId?: string, targetId?: string): Promi
   const source = S.epicCollections.find((c) => c.id === sourceId);
   const target = S.epicCollections.find((c) => c.id === targetId);
   if (!source || !target) return;
+  // Smart collections have no stored members to union; merging stays manual-only.
+  if (isSmartStoredCollection(source) || isSmartStoredCollection(target)) return;
   const merged = [...new Set([...target.app_names, ...source.app_names])];
   try {
     await epicSaveCollection(target.name, merged, target.id);

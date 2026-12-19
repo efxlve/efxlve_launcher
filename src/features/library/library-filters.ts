@@ -599,7 +599,10 @@ export function renderActiveFilterChips(): string {
   }
   return `<div class="lib-active-filters">
     <div class="lib-active-chips">${chips.join("")}</div>
-    <button type="button" class="btn ghost small lib-active-clear" data-act="lib-filter-clear">${icon("refresh", 12)} <span>${esc(t("lib.filterClear"))}</span></button>
+    <div class="lib-active-actions">
+      <button type="button" class="btn ghost small lib-active-save" data-act="save-filters-as-collection" title="${esc(t("col.saveFiltersHint"))}">${icon("sparkles", 12)} <span>${esc(t("col.saveFilters"))}</span></button>
+      <button type="button" class="btn ghost small lib-active-clear" data-act="lib-filter-clear">${icon("refresh", 12)} <span>${esc(t("lib.filterClear"))}</span></button>
+    </div>
   </div>`;
 }
 
@@ -699,6 +702,7 @@ export function renderLibFilterPanel(base: EpicSummary[], resultCount: number): 
         ${renderLibFilterBody(base)}
       </div>
       <div class="lib-filter-foot">
+        <button class="btn ghost small lib-filter-save" data-act="save-filters-as-collection" title="${esc(t("col.saveFiltersHint"))}" ${active > 0 ? "" : "disabled"}>${icon("sparkles", 13)} ${esc(t("col.saveFilters"))}</button>
         <button class="btn ghost small" data-act="lib-filter-clear" ${active > 0 ? "" : "disabled"}>${icon("refresh", 13)} ${esc(t("lib.filterClear"))}</button>
         <button class="btn primary small" data-act="lib-filter-close">${esc(t("common.close"))}</button>
       </div>

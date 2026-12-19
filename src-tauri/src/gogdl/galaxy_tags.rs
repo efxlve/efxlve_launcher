@@ -119,6 +119,9 @@ fn read_galaxy_collections() -> Vec<GameCollection> {
                 app_names,
                 created_at: Some(chrono_now_iso()),
                 emoji: None,
+                kind: crate::legendary::collections::CollectionKind::Manual,
+                rules: None,
+                source: None,
             }
         })
         .collect()

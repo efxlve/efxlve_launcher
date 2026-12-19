@@ -1,10 +1,11 @@
 # Collections — Library Rail, Series Detection & Smart Rules
 
-Collections show beside the library in a collapsible rail, and game series
-("Yakuza: Like a Dragon", "Tomb Raider", …) are detected from IGDB metadata with
-a title heuristic fallback. Still open: user-defined rule collections (Phase 3)
-and the overview/editor polish (Phase 4). This document records the research,
-the shipped behaviour and the remaining phases.
+Collections are part of the library: a collapsible rail lists built-in smart
+filters, detected game series and the player's own collections beside the grid,
+so picking one filters the library in place. Players can define **smart
+collections** from library metadata, save the active advanced filters as one,
+freeze any smart or series view with **Snapshot**, and save a series (for example
+"Yakuza: Like a Dragon") as a collection that keeps itself up to date.
 
 ---
 
@@ -14,15 +15,15 @@ the shipped behaviour and the remaining phases.
 
 - Collections are visible next to the library at all times; picking one filters the
   grid in place, with no overlay in the daily path.
-- The launcher derives **Series** from owned games and offers one-click
-  save/pin for any series with two or more games.
-- Users can define **smart collections** from library metadata; membership updates
-  itself. Every smart collection can be **snapshotted** into a manual list.
+- Game series are derived from owned games and can be browsed, snapshotted or
+  saved as smart collections in one click.
+- Users define **smart collections** from library metadata; membership updates
+  itself; every smart collection can be snapshotted into a manual list.
 - Nothing existing breaks: manual collections, Epic/GOG/Steam imports, pinned tabs,
   per-game picker, marker icons, cloud-backup/profile sync, gamepad/Full Screen
   routes and the large-library performance contract.
 
-**Non-goals (v1)**
+**Non-goals**
 
 - Nested collections / collections containing collections (Playnite #2592).
 - Shared or server-side collections; storage stays in the local `collections.json`.
@@ -31,27 +32,30 @@ the shipped behaviour and the remaining phases.
 
 ---
 
-## 2. Current state (code map)
+## 2. Code map
 
 | Area | Where | Notes |
 |---|---|---|
-| Storage | `src-tauri/src/legendary/collections.rs` | `%USERPROFILE%\.config\legendary\collections.json`; `GameCollection { id, name, app_names, created_at?, emoji? }`; id `slug_<ts%10000>`; imports from EGL, GOG Galaxy tags and Steam collections merge by name. File is in the profile export, cloud profile sync and portable allowlist. |
-| IPC | `src-tauri/src/legendary/commands/ops.rs`, `main.rs`, `src/epic-commands.ts`, `src/epic-model.ts` | `epic_get_collections`, `epic_save_collection`, `epic_reorder_collections`, `epic_delete_collection`, `epic_set_game_collections`, `epic_import_egl_collections`. Regenerate `docs/IPC_INDEX.md` with `node scripts/ipc-index.mjs` after signature changes. |
-| Identity | `src/core/game-collections.ts` (+ test), `uniqueStoreSummaries()` in `src/core/selectors.ts` | Membership is per game, not per store copy. `uniqueStoreSummaries()` returns one summary per title across stores (installed copy preferred, hidden games out) and is memoised by `libraryDataRev`. |
-| Built-in smart | `src/features/library/smart-collections.ts` | Six predicates over `EpicSummary`; zero-match built-ins stay hidden. |
-| Pins | `src/core/collection-pins.ts` (+ test) | `MAX_PINNED_COLLECTIONS = 3`, order in `localStorage` key `efxlve-pinned-collections`, dropped on delete/merge. |
-| Rail | `src/features/collections/collections-rail.ts` (+ test), `src/styles/library.css` | Lives inside `.lib-body` next to `#lib-results`. Wide windows (≥ 1100 px): sticky, collapsible, persisted in `localStorage` key `efxlve-col-rail-collapsed`. Narrow windows: the same markup is an off-canvas drawer (`.col-rail-open`) opened from the Collections control; backdrop, Escape or picking a row closes it. Rail holds the search box, Smart / Series / Collections sections and the New collection footer. |
-| Rail data | `collections-rail.ts` `collectionRailData()` | Memoised by library revision, collections signature, pins and hidden count: built-in smart counts (over `uniqueStoreSummaries()`), series rows from `librarySeriesGroups()`, manual rows with installed counts and pin state, IGDB coverage. `collectionRailSignature()` lets `patchLibraryGridInPlace()` fall back to a full page rebuild only when a displayed rail value changed. |
-| Gallery (overview) | `src/features/collections/collections-view.ts` `openCollectionGallery()` → `#collection-root` | Kept as the "Manage collections" overview, opened from the rail header button (`data-act="open-col-gallery"`), not from the library tab. Manual cards keep their cover fan, pin/random/edit actions. |
-| Manual editor | `collections-view.ts` `openCollectionModal()` / `openGameCollectionsModal()`; handlers in `src/features/events/handlers/collection-handlers.ts`; `click-router.ts` | 3D poster deck, marker palette, three cover picks, 120-row paged game list, save/delete via Epic IPC; per-game picker from drawer/context menu (`manage-game-collections`). |
-| Settings → Collections | `src/features/settings/settings-view.ts` `renderCollections()` | Import cards (EGL, Galaxy, Steam), summary, edit/merge/delete. |
-| Library filtering | `src/features/library/library-view.ts` | `libraryFilteredList()` handles manual via `collectionMatch`, built-in smart via `smartCollection(id).test`, virtual series via `series:<slug>` and `seriesHasSummary()`. Banner (`renderCollectionBanner`) shows marker, playtime, kind tag and pin/edit (manual), Save/Pin (series), clear. `select-col-filter` / `quick-tab` update in place and `syncCollectionRailActive()` mirrors the active row. |
-| Series (pure) | `src/core/series.ts` (+ test) | Pure helpers: `titleSortKey`, `seriesWordTokens`, `seriesPrefixOfTitle`, `trailingOfSeriesName`, `seriesTitleCase`, `seriesSlug`, virtual id helpers and `groupLibrarySeries(entries, minGames = 2)`. |
-| Series (state) | `src/features/library/library-series.ts` | Memoised per `libraryDataRev`: `librarySeriesGroups()`, `seriesGroupByKey()`, `seriesMembership()` (all store keys + canonical titles), `seriesHasSummary()`, `librarySeriesCoverage()` (games IGDB has answered for). |
-| Series actions | `src/features/collections/series-actions.ts` | `createCollectionFromSeries()` saves a manual collection from the current members (with duplicate-offer), optional pin; `startSeriesSync()` / `cancelSeriesSync()` drive the manual IGDB job and patch the rail footer. |
-| IGDB data | `src-tauri/src/igdb.rs`, `src/igdb.ts`, `src/core/game-ratings.ts`, `src/core/state.ts` | `FULL_GAME_FIELDS` asks for `franchise.name, franchises.name, collections.name`. `IgdbGame`/`IgdbCachedSummary` carry `collections` (direct series) and `franchises` (main + others), deduplicated in Rust. `CACHE_SCHEMA = 7`, `SUMMARY_MIN_SCHEMA = 7`. Frontend stores all names in `S.gameSeries` (collections first, then franchises) and answered keys in `S.igdbEnrichedKeys`; `cachedSeriesOf()`, `hasIgdbData()`, `cachedFranchiseOf()`. |
+| Storage | `src-tauri/src/legendary/collections.rs` | `%USERPROFILE%\.config\legendary\collections.json`. `GameCollection { id, name, app_names, created_at?, emoji?, kind, rules?, source? }`; `kind` is `manual` (default when absent) or `smart`; `rules` is an opaque rule document stored only for smart collections; `source` is informational (`series`, `smart`, `snapshot`, …). `save_collection` validates that a smart collection carries a non-empty `rules.all` and keeps member lists empty for smart. Imports produce manual collections. File is in the profile export, cloud profile sync and portable allowlist. |
+| IPC | `src-tauri/src/legendary/commands/ops.rs`, `src/epic-commands.ts`, `src/epic-model.ts` | `epic_get_collections`, `epic_save_collection` (accepts optional `kind`, `rules`, `source`), `epic_reorder_collections`, `epic_delete_collection`, `epic_set_game_collections` (skips smart collections), `epic_import_egl_collections`. `node scripts/ipc-index.mjs` regenerates `docs/IPC_INDEX.md`. |
+| Identity | `src/core/game-collections.ts`, `uniqueStoreSummaries()` in `src/core/selectors.ts` | Membership is per game, not per store copy. `uniqueStoreSummaries()` returns one summary per title across stores (installed copy preferred, hidden games out), memoised by `libraryDataRev`. |
+| Rule model | `src/core/collection-rules.ts` (+ test) | Pure condition language: `CollectionRules { v: 1, all: RuleCondition[] }`, `RuleCondition { field, op, values }`, AND across conditions, OR inside one condition (`none` excludes). Fields: `installed`, `favorite`, `update`, `source`, `genre`, `status`, `playtime`, `year`, `rating`, `developer`, `achievements`, `size`, `series`, `title`. Ops per field: `is`, `any`, `none`, `between`, `gte`, `lt`, `contains`, `startsWith`, `notContains`. Exports `matchesRuleCondition`, `matchesCollectionRules`, `normalizeCollectionRules` (drops malformed/incomplete conditions, preserves open-ended year ranges), `isRuleConditionComplete`, `defaultOpForField`, `defaultValuesFor`, `collectionRulesKey`. |
+| Rule facts & membership | `src/features/collections/collection-rule-facts.ts` (+ test) | `ruleFactsOf(summary)` builds `RuleFacts` from live library helpers (genres, status, playtime bucket, release year + bucket, rating + bucket, developer, achievements, size bucket, IGDB/detected series names, title) cached per revision. `smartCollectionMembership(rules)` evaluates the rule over `uniqueStoreSummaries()` and memoises keys/titles/members by rule key; `summaryMatchesSmartMembership` filters the grid. `collectionMemberGames` / `collectionMemberCount` return members for manual lists and smart rules alike. `rulesFromLibFilters(filters)` converts active advanced filters into rule conditions. `seriesUpgradeTarget(collection)` finds the detected series a manual list mirrors. `uniqueCollectionName` names snapshots. |
+| Rule text & options | `src/features/collections/collection-rule-text.ts` | Localised field/op/value labels, builder option lists sourced from the library (counts for genres, stores, developers, series; fixed bucket lists for status/playtime/size/achievements/rating/year) and `describeCollectionRules(rules)` one-line condition chips. |
+| Rule builder | `src/features/collections/collection-rule-editor.ts` (+ test), `src/styles/modals.css` | Modal in `#collection-root` (draft state in `S.ruleEditor*`, cleared by `closeCollectionModal()`). Name, marker picker, condition rows (field select, contextual operator select, value chips / boolean select / year range inputs / rating number / title text input), remove/add condition, live preview count and sample titles. Saving validates completeness and calls `epicSaveCollection(name, [], id?, emoji?, "smart", rules, "smart")`. Editing an existing smart collection also offers Snapshot. |
+| Smart actions | `src/features/collections/smart-actions.ts` | `snapshotSmartCollection(id)` works for built-in smart filters and saved smart collections: copies current members into a new manual collection named from `col.snapshotName` (unique name), selects it. |
+| Rail | `src/features/collections/collections-rail.ts` (+ test), `src/styles/library.css` | Inside `.lib-body` next to `#lib-results`. Wide windows (≥ 1100 px): sticky, collapsible, persisted in `localStorage` key `efxlve-col-rail-collapsed`. Narrow windows: off-canvas drawer (`.col-rail-open`) opened from the Collections control, closed by backdrop, Escape or picking a row. Sections: **Smart** (built-in smart rows with zero matches hidden + saved smart collections with pin/edit actions), **Series** (detected series with Save/Pin actions and the IGDB coverage/sync footer), **Collections** (manual rows with pin/edit). Search appears above six rows; rows filter in place (`filterCollectionRailRows`). Footer has **New collection** and **New smart collection**. `collectionRailData()` and `collectionRailSignature()` are memoised by library revision, collections signature (including kind/rules/source), pins and hidden count. |
+| Series (pure) | `src/core/series.ts` (+ test) | `titleSortKey`, series word/prefix/trailing heuristics, `seriesTitleCase`, `seriesSlug`, virtual id helpers (`series:<slug>`) and `groupLibrarySeries(entries, minGames = 2)`. Priority per game: custom sort title → IGDB collection (or franchise fallback) → title heuristic. Heuristic/custom prefixes join an IGDB group when their tokens appear in the IGDB name or match a colon-titled series' brand word ("Yakuza: Like a Dragon" + "Yakuza Kiwami 2"). |
+| Series (state) | `src/features/library/library-series.ts` | Memoised per `libraryDataRev`: `librarySeriesGroups()`, `seriesGroupByKey()`, `seriesMembership()` (all store keys + canonical titles), `seriesHasSummary()`, `librarySeriesCoverage()` (games with IGDB data), `seriesNamesForSummary()` (detected group names + cached IGDB names, used by `series` rules). |
+| Series actions | `src/features/collections/series-actions.ts` | `createCollectionFromSeries(key, pin)` saves a smart collection with rule `{ field: "series", op: "any", values: [name] }` (`source: "series"`), offers auto-update conversion / manual merge / new collection when a matching collection exists, pins on request. `snapshotSeriesToManual(key)` creates a manual copy via `col.snapshotName`. `upgradeManualCollectionToSeries(colId)` converts a hand list in place (same id, name, marker and pin). `startSeriesSync()` / `cancelSeriesSync()` drive the manual IGDB job and the rail footer progress. |
+| IGDB data | `src-tauri/src/igdb.rs`, `src/igdb.ts`, `src/core/game-ratings.ts`, `src/core/state.ts` | `FULL_GAME_FIELDS` asks for `franchise.name, franchises.name, collections.name`. `IgdbGame`/`IgdbCachedSummary` carry `collections` and `franchises` (deduplicated). `CACHE_SCHEMA = 7`, `SUMMARY_MIN_SCHEMA = 7`. Frontend stores all names in `S.gameSeries` (collections first, then franchises) and answered keys in `S.igdbEnrichedKeys`; `cachedSeriesOf()`, `hasIgdbData()`, `cachedFranchiseOf()`. |
 | IGDB sync | `src/core/game-ratings.ts` | `withIgdbSyncLock` serialises passes. Background `syncUncachedLibraryIgdb()` is capped at 30 external batches (25 ids each) and 20 title lookups per run. Manual `syncLibrarySeriesData(onProgress, isCancelled)` lifts both caps and reports `{phase, done, total}`. Both skip games where `hasIgdbData()` is true and pause while a game page is open. |
-| Library sort | `src/features/library/library-sort.ts` | Imports the title/series helpers from `core/series.ts`; `seriesSortKeys()` (Series sort option) is unchanged in behaviour. |
+| Library view | `src/features/library/library-view.ts` | `libraryFilteredList()` handles manual (`collectionMatch`), built-in smart (`smartCollection(id).test`), saved smart (`smartCollectionMembership`), virtual series (`series:<slug>` → `seriesHasSummary`) and favorites/uncategorized. Banner shows marker, kind tag, counts, playtime, rule chips (smart), and actions: pin/edit (stored collections), Snapshot (smart + series), Save as collection / Create & pin (series), Auto-update offer (manual collection mirroring a series), Clear. `collectionsSignature()` includes kind/rules/source; `patchLibraryGridInPlace()` also compares `collectionRailSignature()`. |
+| Filters integration | `src/features/library/library-filters.ts` | Active filter chips row and filter panel footer carry **Save filters** (`save-filters-as-collection`) which opens the rule builder prefilled from `S.libFilters`. |
+| Gallery overview | `src/features/collections/collections-view.ts` | "Manage collections" overlay opened from the rail header and Settings → Collections: built-in smart grid, **Series** section (chips that filter the library, with pin action), saved collections (manual and smart, counts via `collectionMemberGames`, smart tag), add cards for **New collection** and **New smart collection**. Picking a card from Settings switches to the library. |
+| Manual editor & picker | `collections-view.ts` | Unchanged deck editor for manual lists; the per-game picker lists manual collections only. |
+| Settings → Collections | `src/features/settings/settings-view.ts`, `src/styles/settings.css` | Import cards (EGL, Galaxy, Steam), summary, cards with kind chip + rule summary for smart, counts via member helpers, edit (routes smart to the rule builder), merge (manual only), delete, plus Overview / New smart collection / New collection actions. |
+| Events | `src/features/events/handlers/collection-handlers.ts`, `click-router.ts`, `input-listeners.ts` | `open-col-rail`, `close-col-rail`, `col-rail-search-clear`, `edit-collection` (smart → rule builder), `open-new-smart-collection`, `rule-save-btn`, `snapshot-smart-collection`, `series-save`, `series-pin`, `series-snapshot`, `series-sync`, `series-sync-cancel`, `series-upgrade`, `save-filters-as-collection`. `col-play-random` uses `collectionMemberGames`. Escape closes the rule builder through the shared modal close; rail search clears first, then the drawer closes. |
 
 ---
 
@@ -76,12 +80,12 @@ Playnite keeps **Series** as first-class metadata, separate from Genre, and has
 **Filter Presets**: named saved filter configurations that appear in Fullscreen quick
 selection. `FilterPresetSettings` supports genre, series, developer, publisher, tags,
 completion status, playtime, scores, release year, source, features and platform,
-with AND across fields and a switch for AND/OR inside id lists
-(`UseAndFilteringStyle`). Dynamic categories (#3983) and nested collections (#2592)
-are still open requests.
+with AND across fields and a switch for AND/OR inside id lists. Dynamic categories
+(#3983) and nested collections (#2592) remain open upstream requests.
 
-Lessons: copy the saved-filter vocabulary (it matches our `LibFilters` facets almost
-one to one); a series rule needs only a series field.
+Lessons: the saved-filter vocabulary matches our `LibFilters` facets almost one to
+one ("Save filters" turns them into a smart collection); a series rule needs only a
+series field.
 
 ### 3.3 ROMm — autogenerated virtual collections from IGDB (PR #1562)
 
@@ -90,247 +94,197 @@ franchises, genres, companies, modes — and lists it on the home screen and col
 sidebar. These are computed, not stored and not editable, so they cannot go stale.
 
 Lessons: series are derived on the fly, not materialised by a background migration;
-"editable" is offered only after the user chooses to save one.
+"editable" is offered only after the player saves or snapshots one.
 
 ### 3.4 Community tools — SteamLibraryOrganizer, heroic-autotag
 
 SteamLibraryOrganizer scans a Steam library and builds collections from genres and
-tags, **detects franchises from titles** ("one Resident Evil collection instead of
-eighteen games diluting four genres"), folds thin categories, merges into existing
-collections instead of replacing them, previews the plan (dry run) and backs up before
-writing; it never touches dynamic collections. `heroic-autotag` is an external
-prototype that evaluates rule combinations (AND / NOT) and writes Heroic custom
-categories; its notes call out the real costs: per-game metadata requests, wrong
-title matches, and the need for an on-disk cache.
+tags, detects franchises from titles, folds thin categories, merges into existing
+collections instead of replacing them and never touches dynamic collections.
+`heroic-autotag` evaluates rule combinations (AND / NOT) and highlights per-game
+metadata costs, title-matching errors and the need for caching.
 
-Lessons: preview before creating, never overwrite a player's list, cache metadata
-hard, and prefer store/IGDB ids over title matching wherever possible.
+Lessons: offer merging/conversion instead of overwriting, cache metadata hard, prefer
+store/IGDB ids over title matching.
 
 ### 3.5 IGDB fields and the Yakuza case
 
 IGDB separates **Collection** ("Series", the direct series members) from **Franchise**
-(the broader umbrella, including crossovers). The current game schema marks the
-singular `collection` deprecated in favour of `collections` (a list), and has both
-`franchise` (main) and `franchises` (others).
+(the broader umbrella). The current game schema marks singular `collection`
+deprecated in favour of `collections` (a list), and has both `franchise` (main) and
+`franchises` (others).
 
 For Yakuza, IGDB keeps the series as **"Yakuza: Like a Dragon"** (collection 380,
-franchise 1467 in the mirrors checked while writing this) with roughly 30–32
-entries: Yakuza 0, Kiwami, Kiwami 2, 3–6, Yakuza: Like a Dragon, Like a Dragon:
-Infinite Wealth, Gaiden, Ishin!, Pirate Yakuza in Hawaii, Judgment, Lost Judgment,
-remasters and portable spin-offs. Two consequences:
-
-- A title-prefix heuristic splits the family into "yakuza …" and "like a dragon …"
-  and misses Judgment / Lost Judgment completely. IGDB is the only reliable source
-  here; the heuristic stays as fallback only.
-- The IGDB list contains spin-offs and both original and remastered entries. The
-  generated collection only contains owned library games; the user can edit or
-  snapshot the saved collection to curate it.
+franchise 1467 in the mirrors checked while writing this) with roughly 30–32 entries:
+Yakuza 0, Kiwami, Kiwami 2, 3–6, Yakuza: Like a Dragon, Like a Dragon: Infinite
+Wealth, Gaiden, Ishin!, Pirate Yakuza in Hawaii, Judgment, Lost Judgment, remasters
+and portable spin-offs. A title-prefix heuristic splits the family into "yakuza …"
+and "like a dragon …" and misses Judgment; IGDB is the primary source and the
+heuristic is fallback.
 
 ---
 
 ## 4. Shipped behaviour
 
-### 4.1 Library rail (access)
+### 4.1 Library rail
 
-Wide window:
+- The Collections control in the library filter strip (`data-act="open-col-rail"`)
+  expands a collapsed rail on wide windows, opens the drawer on narrow ones and
+  focuses the active or first row. The Full Screen menu's Collections entry
+  (`open-collections`) opens the library and the rail.
+- Picking a row uses `select-col-filter`; the grid, banner, filter strip and rail
+  active state update in place. The drawer closes after a pick on narrow windows.
+- Collapse/close: rail header chevron or backdrop (`close-col-rail`); wide state
+  persists in `efxlve-col-rail-collapsed`. Leaving the library closes an open drawer.
+- Search (more than six rows or an active query) filters rows in place; the query
+  survives full library repaints in `S.colRailQuery`. Escape clears the query, then
+  closes the drawer.
+- Smart section: built-in smart rows (count/percent) followed by saved smart rows
+  (marker or sparkles icon, rule text in the tooltip, pin + edit actions).
+- Manual rows: marker, count, pin + edit actions. Hover/focus/active reveals actions
+  in place of the count.
+- Footer: **New collection** (manual deck editor) and **New smart collection** (rule
+  builder).
+- The header grid button opens the overview gallery; `patchLibraryGridInPlace()`
+  falls back to a full page rebuild whenever a displayed rail value changed.
 
-```
-+------------------+---------------------------------------------------------+
-| COLLECTIONS  ⚙ ⏴ | Tümü  Yüklü  Favoriler  Koleksiyonlar  ★ Yakuza Series  |
-| [search…]        | [banner: series / manual / smart + actions]             |
-| SMART            | [active filter chips]                                   |
-|  Unplayed  1334  |  +------+  +------+  +------+  +------+                 |
-|  Almost       4  |  |cover |  |cover |  |cover |  |cover |                 |
-| SERIES           |  +------+  +------+  +------+  +------+                 |
-|  Yakuza…      7  |  …                                                      |
-|  IGDB data 9/10  |                                                         |
-| COLLECTIONS      |                                                         |
-|  Online       6  |                                                         |
-|  Story       87  |                                                         |
-|  + New collection|                                                         |
-+------------------+---------------------------------------------------------+
-```
+### 4.2 Series detection and actions
 
-- **Opening the rail**: the `Koleksiyonlar` control in the library filter strip
-  (`data-act="open-col-rail"`) expands a collapsed rail on wide windows, opens the
-  drawer on narrow ones and focuses the active or first row. The Full Screen menu's
-  Collections entry (`open-collections`) opens the library and the rail.
-- **Picking a row** uses the existing `select-col-filter` path; the grid, banner,
-  filter strip and rail active state update in place (`updateLibraryFilterInPlace`).
-  On narrow windows the drawer closes after the pick.
-- **Collapse / close**: the rail header chevron or the drawer backdrop
-  (`data-act="close-col-rail"`); wide state persists in `efxlve-col-rail-collapsed`.
-  Leaving the library closes an open drawer.
-- **Search**: shown when the rail has more than six rows or a query is active; rows
-  filter in place (`filterCollectionRailRows`), the query survives re-renders in
-  `S.colRailQuery`. Escape clears the query, then closes the drawer.
-- **Manual rows** carry hover/focus actions: pin (existing `toggle-pinned-collection`
-  handler, limit 3, updates rail/gallery/banner in place) and edit
-  (`edit-collection` → existing modal editor).
-- **Manage collections**: the rail header grid button opens the existing gallery
-  overlay (`open-col-gallery`) as the overview where collections can be dragged,
-  random-picked, edited and created.
-- **Grid patch contract**: `patchLibraryGridInPlace()` compares
-  `collectionRailSignature()`; when a rail count, series row or coverage moved, the
-  page rebuilds instead of patching cards. Filter, store and sort changes do not
-  affect the signature.
+- Grouping priority per game: custom sort title prefix → IGDB collection (franchise
+  fallback) → title heuristic. Heuristic/custom members join IGDB groups via token
+  containment or colon-title brand matching ("Yakuza Kiwami 2" → "Yakuza: Like a
+  Dragon"); unrelated comma-less franchises are not merged by a shared first word.
+- Groups need at least two owned games; games order by release year then title.
+- Rail Series section: rows with `clapperboard` icon, count, **Save** (creates a
+  smart series collection) and **Pin** (creates + pins). The footer shows the IGDB
+  hint when IGDB is not configured, an offline note, coverage ("IGDB data: X / Y
+  games") with **Update series data**, or live progress ("Reading series data...
+  done / total") with **Stop**.
+- Selecting a series sets `activeCollectionId = "series:<slug>"`; the grid filters
+  through `seriesMembership()` (all store copies + canonical titles). The banner
+  shows the Series tag, counts, playtime, **Save as collection**, **Create & pin**,
+  **Snapshot** and Clear.
+- **Save / Pin**: saves a smart collection with rule
+  `{ field: "series", op: "any", values: [name] }` and `source: "series"`, so new
+  series games join automatically. When an existing collection already represents
+  the series:
+  - nothing missing → select (and pin on request) the existing collection;
+  - existing manual list with missing games → choice dialog: **Auto-update from the
+    series** (converts the existing collection in place to a smart series
+    collection, keeping id/name/marker/pin), **Add N games to "name"** (manual
+    merge), or **Create a separate collection** (new smart series collection);
+  - existing smart collection with only partial overlap is ignored as a target.
+- **Snapshot** on the series banner creates a manual collection named from
+  `col.snapshotName` (unique name) with the current members, for hand editing.
+- **Auto-update offer**: a manual collection whose members all belong to a detected
+  series and whose name equals or shares a meaningful word with the series
+  ("Yakuza Series" vs "Yakuza: Like a Dragon") shows an **Auto-update** button in
+  its banner (`series-upgrade`), converting it in place to a smart series
+  collection.
+- **Manual update job**: `startSeriesSync()` runs the uncapped IGDB enrichment,
+  reports progress into `S.seriesSync*` and the rail footer, stops on request
+  between requests, pauses while a game page is open, respects offline/IGDB-off
+  state, and finishes with a toast plus a library re-render. Fetched answers are
+  cached, so an interrupted job resumes with only the missing games.
 
-### 4.2 Series detection (Yakuza and others)
+### 4.3 Smart collections
 
-- **Data**: IGDB `collections` (primary series), then `franchise`/`franchises`
-  (fallback), stored per candidate key in `S.gameSeries`; answered keys recorded in
-  `S.igdbEnrichedKeys` so games IGDB knows without a series are not asked for again.
-  Schema 7 rejects old cache entries, and old summaries are ignored on boot so the
-  background pass refetches them.
-- **Grouping**: `groupLibrarySeries()` walks unique library games and assigns each to
-  a series by priority:
-  1. the player's custom sort title prefix (`sort-name.ts`), which overrides IGDB;
-  2. the first IGDB collection name (or franchise when no collection exists);
-  3. the title heuristic (shared prefix / trailing "… of (the) X").
-  - IGDB series are registered first. Custom/heuristic members join an IGDB group
-    when their prefix tokens appear in the IGDB name ("yakuza" inside "Yakuza: Like a
-    Dragon", "the witcher" → "witcher" inside "The Witcher") or when the IGDB name
-    is colon/dash-titled and its first brand word matches ("Yakuza: Like a Dragon" +
-    "Yakuza Kiwami 2"). An unrelated franchise ("Dragon Quest") does not absorb
-    "Dragon Ball" titles.
-  - Groups need at least two owned games; games are ordered by release year then
-    title; groups are ordered by game count then name.
-- **Rail Series section**: one row per detected series with a `clapperboard` icon,
-  count, and two actions: **Save** (`series-save`, plus icon) and **Pin**
-  (`series-pin`, pin icon). The footer shows progress/coverage:
-  - IGDB off → hint to connect IGDB in Settings;
-  - offline → offline note;
-  - `known < total` → "IGDB data: {done} / {total} games" + "Update series data";
-  - running → spinner, "Reading series data... {done} / {total}" (or "Preparing
-    series data...") and a Stop button (`series-sync-cancel`).
-- **Selecting a series** sets `S.activeCollectionId = "series:<slug>"`. The grid
-  filters through `seriesMembership()` (all store copies + canonical titles, one
-  card per game); the banner shows the series tag, count, installed count, playtime,
-  **Save as collection**, **Create & pin** and Clear. The Collections tab label
-  reflects the active series name.
-- **Save / Pin**: `createCollectionFromSeries()` saves the current members as a
-  normal manual collection named after the series (marker `layers`). Before saving
-  it looks for an existing manual collection that already represents the series:
-  same normalised name, a shared meaningful name word ("Yakuza Series" vs "Yakuza:
-  Like a Dragon"), a list made only of series games (≥ 2), or ≥ 80 % series coverage.
-  - Nothing missing → the existing collection is selected (pinned if requested) and
-    an info toast says it already holds these games.
-  - Missing games → a choice dialog offers "Add N games to <existing>" (primary; the
-    union is saved, keeping the existing name/emoji) or "Create a separate
-    collection".
-  - Pin toggles the collection pin (limit toast if three are already pinned; the
-    collection still exists), activates the saved collection, reloads collections,
-    syncs the tab strip and re-renders. Toasts report saved/pinned/merged counts.
-- **Manual update job**: `startSeriesSync()` runs `syncLibrarySeriesData()` with
-  uncapped external batches (25 ids per IGDB request) and title lookups, progress
-  in `S.seriesSyncDone/Total`, `updateSeriesSyncUi()` patching the rail footer, and
-  a Stop flag checked between requests. It shares the IGDB lock with the background
-  pass, respects offline/IGDB-off state, pauses while a game page is open, and
-  finishes with a toast (done count, up to date, stopped, failed) and a library
-  re-render. Fetched answers are cached in Rust, so a stop or restart resumes with
-  only the missing games.
-- **Known limits**: without IGDB the heuristic cannot join "Yakuza …" with "Like a
-  Dragon …" or find Judgment; the hint explains the gap and the coverage job fills
-  it when IGDB is configured. IGDB includes spin-offs and both original/remastered
-  entries; the saved collection holds owned titles only and can be edited freely.
+- **Rule builder**: create from the rail footer, the overview add card, Settings,
+  or **Save filters**; edit any saved smart collection from rail, banner, gallery or
+  Settings. The builder edits a draft in `S.ruleEditor*`; every condition must be
+  complete to save (preview shows "Fill in..." until then, otherwise match count
+  and up to 12 sample titles plus a translated rule summary).
+- **Condition vocabulary** (all conditions AND-ed, values OR-ed, `none` excludes):
+  - `installed`, `favorite`, `update` — boolean (`is true/false`);
+  - `source` — store id (`epic`, `gog`, `steam`, `amazon`, `itch`, `custom`, `ea`,
+    `ubisoft`, `xbox`, `battlenet`, `riot`, `rockstar`);
+  - `genre` — canonical genre ids; `status` — playing/completed/onhold/dropped;
+  - `playtime` — never/under1/1to10/10to50/over50; `size` — under1/1to10/10to50/over50;
+  - `achievements` — has/inProgress/complete/none;
+  - `year` — release-year buckets (`2026`…`2020`, `2010s`, `2000s`, `1990s`,
+    `pre1990`) or `between [lo, hi]` with optional open bounds, `gte`/`lt`;
+  - `rating` — buckets (`90`, `80`, …, `under50`, `unrated`), `gte`/`lt` numeric, or
+    `none` for unrated games;
+  - `developer` — studio name; `series` — IGDB/detected series names; `title` —
+    `contains` / `startsWith` / `notContains` with comma-separated alternatives.
+- **Save filters**: filter panel footer and active-filter chips row have **Save
+  filters** (`save-filters-as-collection`) which converts `S.libFilters` into
+  conditions (installed/not-installed combine into one boolean condition, both
+  selected = no constraint; update flag; achievements, playtime, size, genres, year
+  buckets, rating buckets, developers) and opens the builder prefilled.
+- **Membership**: evaluated over `uniqueStoreSummaries()`; grid filtering reuses
+  memoised keys/titles. Single-game series and IGDB names are matched through
+  `seriesNamesForSummary()`, so a series rule catches heuristic-merged entries and
+  series without a detected group.
+- **Snapshot**: any saved smart collection (banner or builder footer) or built-in
+  smart filter (banner) can be frozen into a manual collection named from
+  `col.snapshotName`; the new manual collection is selected.
+- **Per-game picker** lists manual collections only; Rust `set_game_collections`
+  skips smart collections; merging is limited to manual collections (UI hides it
+  for smart targets).
+- **Downgrade**: older builds ignore unknown `kind`/`rules`/`source` fields and see
+  a smart collection as an empty manual list (accepted).
 
-### 4.3 Editor and management flows
+### 4.4 Overview, settings, full screen
 
-- **New collection** (rail footer or overview) opens the existing deck editor for
-  manual lists.
-- **Manage collections** overview (rail header) keeps the existing gallery overlay:
-  cover fans, smart grid, random pick, pin, edit, and create card.
-- Manual game-picker modal, context menu "Add to collection" and imports are
-  unchanged.
-
----
-
-## 5. Open work — Phase 3: smart rule collections
-
-**Storage and IPC**
-
-- Extend `GameCollection` with `#[serde(default)] kind: CollectionKind` (manual |
-  smart, default manual), `rules: Option<serde_json::Value>`, `source: Option<String>`.
-  Existing files parse unchanged; older builds ignore unknown fields and show a
-  smart collection as an empty manual one (accepted downgrade).
-- `save_collection` / `epic_save_collection` gain optional parameters; imports stay
-  manual; `epic_set_game_collections` skips smart collections. Regenerate
-  `docs/IPC_INDEX.md`; Rust tests for default deserialisation and round-trip.
-
-**Rule model** (`src/core/collection-rules.ts`, pure + tested)
-
-```jsonc
-{ "v": 1, "all": [ { "field": "genre", "op": "any", "values": ["action", "rpg"] }, { "field": "playtime", "op": "any", "values": ["never"] } ] }
-```
-
-- Conditions ANDed, values inside one condition ORed. Fields map to existing O(1)
-  helpers: `installed`, `favorite`, `update`, `source`, `genre` (`genresOf`),
-  `status` (`gameStatusOf`), `playtime` (`libraryPlaytime` buckets), `year`, `rating`
-  (`gameRatingOf`), `developer` (`studioOf`), `achievements`
-  (`achievementBucketsOf`), `size`, `series` (series resolver), `title`
-  (contains / startsWith / notContains).
-- Membership and count are memoised per `(libraryDataRev, collectionRev, rule hash)`
-  and reused by the rail, banner and `libraryFilteredList()`.
-- `libraryFilteredList()` accepts `kind: "smart"` ids including series rules
-  (`{ field: "series", values: ["Yakuza: Like a Dragon"] }`).
-
-**UI**
-
-- Rail footer gets "New smart collection". The rule builder modal: name, marker,
-  condition rows (field, operator, value multi-select sourced from live facets),
-  live "N games match" preview.
-- Banner for smart collections shows rule chips and an Edit action.
-- Library filter panel and active-filter chips get **Save as collection** which
-  serialises `S.libFilters` (and optionally query terms as title conditions) into
-  the builder draft.
-- **Snapshot** freezes any smart/series collection into a manual list via
-  `epicSaveCollection`.
-- Series Save/Pin: Phase 2 creates manual collections; once smart rules land, new
-  series saves become smart `{ field: "series", values: [name] }` collections with an
-  "Auto-update" offer for series collections created in Phase 2.
-- Per-game picker lists manual collections only.
-
-**Files**: `src-tauri/src/legendary/collections.rs`, `commands/ops.rs`, `main.rs`,
-`src/epic-commands.ts`, `src/epic-model.ts`, new `src/core/collection-rules.ts`,
-new `src/features/collections/collection-rule-editor.ts`, `collections-rail.ts`,
-`series-actions.ts`, `library-view.ts`, `library-filters.ts`, locales, docs.
+- Rail header grid button and Settings → Collections open the overview gallery:
+  built-in smart grid, Series chips (click filters, pin creates), saved manual and
+  smart collections (smart shows a **Smart** tag, counts and covers from computed
+  members), add cards for both new manual and new smart collections. Picking a card
+  while the gallery was opened from Settings switches to the library.
+- Settings → Collections cards show a kind chip (Manual/Smart), member count, rule
+  summary for smart collections, edit (routes to the rule builder), merge (manual
+  only) and delete; header actions: Open overview, New smart collection, New
+  collection. Account cache fallback counts use member counts.
+- Full Screen: the rail and rule builder use the same `data-act` routes and the
+  focus engine's `#collection-root > *` scope; the couch menu's Collections entry
+  opens the rail.
 
 ---
 
-## 6. Open work — Phase 4: polish
+## 5. Open work
 
-- Overview gallery: add a Series section and a "New smart collection" entry so the
-  overview matches the rail.
-- Settings → Collections: show kind/source labels, rule summary and an "Open
-  overview" action; adjust copy.
-- Changelog entry (2–5 player-facing bullets) and tips update when the Phase 3
-  feature ships.
-- Full Screen: verify the rail's focus order and drawer behaviour on a controller
-  pass; keep the gallery overlay reachable from the couch menu if needed.
-- Optional: remember the rail search per session; icon picker entry for
-  `clapperboard` if series-looking markers are wanted in the marker palette.
+- Release choreography only: when cutting the next version, add a player-facing
+  changelog entry (2–5 bullets) to `src/features/changelog/changelog-view.ts`,
+  update the localized changelog keys, and refresh the collections tip copy if
+  desired. No feature work is pending in this area.
+- Ideas not scheduled: nested collections, importing a smart collection as rules
+  from another profile (rules already travel with `collections.json` in profile
+  export / cloud sync), raising the pin limit beyond three (`MAX_PINNED_COLLECTIONS`).
+
+---
+
+## 6. Performance & correctness notes
+
+- Rail data, series groups, series membership/name indexes, rule facts and smart
+  membership are memoised per `libraryDataRev` (plus collection signature / rule
+  key where relevant); hot library lookups stay on `summaryOf` and maps.
+- `patchLibraryGridInPlace()` compares `collectionsSignature()` (now including
+  kind/rules/source) and `collectionRailSignature()`, so a rail count or rule chip
+  change rebuilds the page while unrelated card updates still patch in place.
+- Year `between` rules keep open-ended bounds through normalisation and saving.
+- Tests: `core/collection-rules.test.ts`, `core/series.test.ts`,
+  `core/game-ratings.test.ts`, `collections/collection-rule-facts.test.ts`,
+  `collections/collections-rail.test.ts`, `collections/collection-rule-editor.test.ts`,
+  plus the existing collection pin/membership and focus-engine suites; Rust
+  `legendary::collections` tests cover legacy files, smart validation and serde.
 
 ---
 
 ## 7. Risks & constraints
 
 1. **IGDB coverage cost.** 1,400+ games with many Epic/custom titles need per-title
-   lookups; background pass stays capped (30 batches / 20 title lookups per run) and
-   the manual job is the uncapped, stoppable path with visible progress. Cached
-   answers make reruns cheap.
-2. **Series labels are IGDB English names** ("Yakuza: Like a Dragon"); saved
-   collections can be renamed like any collection.
+   lookups; background pass stays capped and the manual job is the uncapped,
+   stoppable path with visible progress. Cached answers make reruns cheap.
+2. **Series labels are IGDB English names**; saved collections can be renamed like
+   any collection. Renaming a smart collection does not change its rules.
 3. **Spin-offs and editions.** IGDB series include Judgment, Ishin!, remasters and
-   duplicates of owned editions; only owned titles appear and manual editing covers
-   exclusions.
-4. **Heuristic gap without IGDB.** Custom title rules (`{ field: "title" }` in Phase 3)
-   can bridge "yakuza" / "like a dragon" until IGDB data arrives.
-5. **Pin limit.** `MAX_PINNED_COLLECTIONS = 3` stays; the rail removes the need for
-   more pinned tabs. Raising it is a separate decision.
-6. **Smart collections on older builds** appear as empty manual lists (accepted).
-7. **Performance.** Rail data and series groups are memoised per `libraryDataRev`;
-   `collectionRailSignature()` forces a full page rebuild only when a visible rail
-   value changed.
+   duplicates of owned editions; only owned titles appear and Snapshot/manual edit
+   covers exclusions.
+4. **Heuristic gap without IGDB.** Series rules rely on detected groups and cached
+   IGDB names; without IGDB, title rules (`contains` / `startsWith` with
+   comma-separated alternatives) can bridge "yakuza" / "like a dragon".
+5. **Smart collections on older builds** appear as empty manual lists (accepted).
 
 ---
 

@@ -400,8 +400,19 @@ pub fn epic_save_collection(
     name: String,
     app_names: Vec<String>,
     emoji: Option<String>,
+    kind: Option<crate::legendary::collections::CollectionKind>,
+    rules: Option<serde_json::Value>,
+    source: Option<String>,
 ) -> Result<crate::legendary::collections::GameCollection, String> {
-    crate::legendary::collections::save_collection(id, name, app_names, emoji)
+    crate::legendary::collections::save_collection(
+        id,
+        name,
+        app_names,
+        emoji,
+        kind.unwrap_or_default(),
+        rules,
+        source,
+    )
 }
 
 /// Persists the library tab order. All and Favorites are not collections.

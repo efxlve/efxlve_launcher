@@ -45,6 +45,15 @@ import { customSortNameOf } from "./sort-name";
 import { collectionRailSignature, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
 import { seriesKeyFromCollectionId } from "../../core/series";
 import { activeSeriesGroup, seriesHasSummary, seriesMembership } from "./library-series";
+import {
+  collectionMemberGames,
+  collectionRulesOf,
+  isSmartStoredCollection,
+  seriesUpgradeTarget,
+  smartCollectionMembership,
+  summaryMatchesSmartMembership,
+} from "../collections/collection-rule-facts";
+import { describeCollectionRules } from "../collections/collection-rule-text";
 
 /**
  * Parses the search box into plain terms plus `key:value` operators:
@@ -133,7 +142,10 @@ export function libraryFilteredList(): EpicSummary[] {
     S.activeCollectionId && S.activeCollectionId !== "all" && S.activeCollectionId !== "fav" && S.activeCollectionId !== "uncategorized"
       ? S.epicCollections.find((c) => c.id === S.activeCollectionId)
       : null;
-  const colMatch: CollectionMatch | null = activeCol ? collectionMatch(activeCol) : null;
+  const colMatch: CollectionMatch | null = activeCol && !isSmartStoredCollection(activeCol) ? collectionMatch(activeCol) : null;
+  const smartColMatch = activeCol && isSmartStoredCollection(activeCol)
+    ? smartCollectionMembership(collectionRulesOf(activeCol))
+    : null;
   const seriesKey = seriesKeyFromCollectionId(S.activeCollectionId);
   const seriesMatch = seriesKey ? seriesMembership(seriesKey) : null;
   // Resolve the smart predicate once; a per-card .find() would walk the list
@@ -150,7 +162,7 @@ export function libraryFilteredList(): EpicSummary[] {
     }
   }
 
-  const baseItems = libraryBaseItems(activeCol ? new Set(collectionGames(activeCol)) : undefined);
+  const baseItems = libraryBaseItems(activeCol && !isSmartStoredCollection(activeCol) ? new Set(collectionGames(activeCol)) : undefined);
 
   const list = baseItems.filter((s) => {
     if (query.source && sourceOfKey(s.appName) !== query.source) return false;
@@ -159,6 +171,8 @@ export function libraryFilteredList(): EpicSummary[] {
     if (smartTest && !smartTest(s)) return false;
     if (seriesMatch) {
       if (!seriesHasSummary(seriesMatch, s)) return false;
+    } else if (smartColMatch) {
+      if (!summaryMatchesSmartMembership(smartColMatch, s)) return false;
     } else if (S.activeCollectionId === "fav") {
       if (!S.epicFav.has(s.appName)) return false;
     } else if (uncatMatch) {
@@ -743,7 +757,9 @@ let lastCollectionsSig = "";
 let lastCollectionRailSig = "";
 
 function collectionsSignature(): string {
-  return S.epicCollections.map((c) => `${c.id}\x1f${c.name}\x1f${c.app_names.join(",")}`).join("\x1e");
+  return S.epicCollections
+    .map((c) => `${c.id}\x1f${c.name}\x1f${c.kind ?? "manual"}\x1f${c.source ?? ""}\x1f${c.rules ? JSON.stringify(c.rules) : ""}\x1f${c.app_names.join(",")}`)
+    .join("\x1e");
 }
 
 function libSmartIcon(id: string): string {
@@ -760,34 +776,36 @@ function libSmartIcon(id: string): string {
 
 function renderCollectionBanner(inCollection: boolean): string {
   if (!inCollection || !S.activeCollectionId) return "";
-  const isSmart = isSmartCollection(S.activeCollectionId);
+  const builtinSmart = isSmartCollection(S.activeCollectionId);
   const seriesKey = seriesKeyFromCollectionId(S.activeCollectionId);
   const activeSeries = seriesKey ? seriesMembership(seriesKey) : null;
-  const activeCol = !isSmart && !activeSeries ? S.epicCollections.find((c) => c.id === S.activeCollectionId) : null;
-  const activeSmart = isSmart ? smartCollection(S.activeCollectionId) : undefined;
-  if (!activeCol && !activeSmart && !activeSeries) return "";
+  const storedCol = !builtinSmart && !activeSeries ? S.epicCollections.find((c) => c.id === S.activeCollectionId) : null;
+  const smartStored = storedCol && isSmartStoredCollection(storedCol) ? storedCol : null;
+  const manualCol = storedCol && !smartStored ? storedCol : null;
+  const activeSmart = builtinSmart ? smartCollection(S.activeCollectionId) : undefined;
+  if (!storedCol && !activeSmart && !activeSeries) return "";
 
-  const title = activeCol
-    ? activeCol.name
+  const title = storedCol
+    ? storedCol.name
     : activeSeries
       ? activeSeries.group.name
       : activeSmart
         ? activeSmart.label()
         : "";
-  const iconHtml = activeCol
-    ? collectionMarker(activeCol.emoji, 20)
-    : activeSeries
-      ? icon("clapperboard", 20)
-      : activeSmart
-        ? libSmartIcon(activeSmart.id)
-        : icon("layers", 20);
+  const iconHtml = manualCol
+    ? collectionMarker(manualCol.emoji, 20)
+    : smartStored
+      ? (isCollectionIcon(smartStored.emoji) ? collectionMarker(smartStored.emoji, 20) : icon("sparkles", 20))
+      : activeSeries
+        ? icon("clapperboard", 20)
+        : activeSmart
+          ? libSmartIcon(activeSmart.id)
+          : icon("layers", 20);
 
   let totalGames = 0;
   let installedCount = 0;
   let totalSecs = 0;
-
-  if (activeCol) {
-    const apps = collectionGames(activeCol);
+  const countApps = (apps: readonly string[]): void => {
     totalGames = apps.length;
     for (let i = 0; i < apps.length; i++) {
       const s = summaryOf(apps[i]);
@@ -796,15 +814,12 @@ function renderCollectionBanner(inCollection: boolean): string {
         totalSecs += libraryPlaytime(s).seconds;
       }
     }
+  };
+
+  if (storedCol) {
+    countApps(collectionMemberGames(storedCol));
   } else if (activeSeries) {
-    totalGames = activeSeries.group.games.length;
-    for (let i = 0; i < activeSeries.group.games.length; i++) {
-      const s = summaryOf(activeSeries.group.games[i]);
-      if (s) {
-        if (s.installed) installedCount++;
-        totalSecs += libraryPlaytime(s).seconds;
-      }
-    }
+    countApps(activeSeries.group.games);
   } else if (activeSmart) {
     const list = uniqueStoreSummaries().filter((s) => activeSmart.test(s));
     totalGames = list.length;
@@ -816,6 +831,10 @@ function renderCollectionBanner(inCollection: boolean): string {
   }
 
   const pt = totalSecs > 0 ? fmtPlaytime(totalSecs) : "";
+  const kindTag = smartStored ? t("col.smartTag") : activeSeries ? t("col.seriesTag") : "";
+  const ruleTexts = smartStored ? describeCollectionRules(collectionRulesOf(smartStored)) : [];
+  const upgradeGroup = manualCol ? seriesUpgradeTarget(manualCol) : null;
+  const pinned = storedCol ? isCollectionPinned(storedCol.id) : false;
 
   return `
     <div class="lib-collection-banner">
@@ -824,21 +843,30 @@ function renderCollectionBanner(inCollection: boolean): string {
         <div class="lib-col-banner-text">
           <div class="lib-col-banner-title">${esc(title)}</div>
           <div class="lib-col-banner-meta">
-            ${activeSeries ? `<span>${esc(t("col.seriesTag"))}</span><span class="dot">·</span>` : ""}
+            ${kindTag ? `<span class="lib-col-banner-kind">${esc(kindTag)}</span><span class="dot">·</span>` : ""}
             <span>${t("col.gameCount", { count: totalGames })}</span>
             <span class="dot">·</span>
             <span>${installedCount} ${t("common.installed")}</span>
             ${pt ? `<span class="dot">·</span><span>${esc(pt)}</span>` : ""}
           </div>
+          ${ruleTexts.length > 0 ? `<div class="lib-col-banner-rules">${ruleTexts.map((text) => `<span class="lib-col-rule-chip">${esc(text)}</span>`).join("")}</div>` : ""}
         </div>
       </div>
       <div class="lib-col-banner-actions">
-        ${activeCol ? `
-          <button type="button" class="btn ghost small lib-col-banner-pin${isCollectionPinned(activeCol.id) ? " is-pinned" : ""}" data-act="toggle-pinned-collection" data-col-id="${esc(activeCol.id)}" title="${esc(isCollectionPinned(activeCol.id) ? t("col.unpinFromTabs") : t("col.pinToTabs"))}" aria-pressed="${isCollectionPinned(activeCol.id)}">
-            <span class="lib-col-banner-pin-icon">${icon("pin", 13)}</span> <span class="lib-col-banner-pin-text">${esc(isCollectionPinned(activeCol.id) ? t("col.unpinFromTabs") : t("col.pinToTabs"))}</span>
+        ${storedCol ? `
+          <button type="button" class="btn ghost small lib-col-banner-pin${pinned ? " is-pinned" : ""}" data-act="toggle-pinned-collection" data-col-id="${esc(storedCol.id)}" title="${esc(pinned ? t("col.unpinFromTabs") : t("col.pinToTabs"))}" aria-pressed="${pinned}">
+            <span class="lib-col-banner-pin-icon">${icon("pin", 13)}</span> <span class="lib-col-banner-pin-text">${esc(pinned ? t("col.unpinFromTabs") : t("col.pinToTabs"))}</span>
           </button>
-          <button type="button" class="btn ghost small" data-act="edit-collection" data-col-id="${esc(activeCol.id)}" title="${esc(t("col.edit"))}">
-            ${icon("settings", 13)} <span>${esc(t("col.edit"))}</span>
+          <button type="button" class="btn ghost small" data-act="edit-collection" data-col-id="${esc(storedCol.id)}" title="${esc(t("col.edit"))}">
+            ${icon(smartStored ? "sparkles" : "settings", 13)} <span>${esc(t("col.edit"))}</span>
+          </button>` : ""}
+        ${smartStored ? `
+          <button type="button" class="btn ghost small" data-act="snapshot-smart-collection" data-col-id="${esc(smartStored.id)}" title="${esc(t("col.snapshotHint"))}">
+            ${icon("copy", 13)} <span>${esc(t("col.snapshot"))}</span>
+          </button>` : ""}
+        ${activeSmart ? `
+          <button type="button" class="btn ghost small" data-act="snapshot-smart-collection" data-col-id="${esc(activeSmart.id)}" title="${esc(t("col.snapshotHint"))}">
+            ${icon("copy", 13)} <span>${esc(t("col.snapshot"))}</span>
           </button>` : ""}
         ${activeSeries ? `
           <button type="button" class="btn ghost small" data-act="series-save" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.seriesSaveHint"))}">
@@ -846,6 +874,13 @@ function renderCollectionBanner(inCollection: boolean): string {
           </button>
           <button type="button" class="btn ghost small" data-act="series-pin" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.seriesPinHint"))}">
             ${icon("pin", 13)} <span>${esc(t("col.seriesPin"))}</span>
+          </button>
+          <button type="button" class="btn ghost small" data-act="series-snapshot" data-series="${esc(activeSeries.group.key)}" title="${esc(t("col.snapshotHint"))}">
+            ${icon("copy", 13)} <span>${esc(t("col.snapshot"))}</span>
+          </button>` : ""}
+        ${manualCol && upgradeGroup ? `
+          <button type="button" class="btn ghost small" data-act="series-upgrade" data-col-id="${esc(manualCol.id)}" title="${esc(t("col.seriesUpgradeHint", { name: upgradeGroup.name }))}">
+            ${icon("sparkles", 13)} <span>${esc(t("col.seriesAutoUpdate"))}</span>
           </button>` : ""}
         <button type="button" class="btn ghost small lib-col-banner-close" data-act="select-col-filter" data-col-id="all" title="${esc(t("col.noCollectionFilter"))}">
           ${icon("x", 14)} <span>${esc(t("col.clear"))}</span>

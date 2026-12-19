@@ -12,7 +12,6 @@
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { isCollectionPinned } from "../../core/collection-pins";
 import { COL_RAIL_COLLAPSED_KEY } from "../../core/constants";
-import { collectionGameCount, collectionGames } from "../../core/game-collections";
 import { icon, type IconName } from "../../core/icons";
 import { seriesCollectionId } from "../../core/series";
 import { summaryOf, uniqueStoreSummaries } from "../../core/selectors";
@@ -21,6 +20,8 @@ import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 import { librarySeriesCoverage, librarySeriesGroups } from "../library/library-series";
 import { SMART_COLLECTIONS } from "../library/smart-collections";
+import { collectionMemberGames, collectionRulesOf, isSmartStoredCollection } from "./collection-rule-facts";
+import { describeCollectionRules } from "./collection-rule-text";
 
 const NARROW_RAIL_QUERY = "(max-width: 1100px)";
 
@@ -39,6 +40,9 @@ export interface RailManualEntry {
   count: number;
   installed: number;
   pinned: boolean;
+  kind: "manual" | "smart";
+  /** One-line rule summaries; empty for manual collections. */
+  ruleText: string[];
 }
 
 export interface RailSeriesEntry {
@@ -52,6 +56,8 @@ export interface RailSeriesEntry {
 
 export interface CollectionRailData {
   smart: RailSmartEntry[];
+  /** Player-defined smart collections stored in collections.json. */
+  smartStored: RailManualEntry[];
   series: RailSeriesEntry[];
   manual: RailManualEntry[];
   totalGames: number;
@@ -72,7 +78,7 @@ function smartIcon(id: string): IconName {
 
 function railCollectionsSignature(): string {
   return S.epicCollections
-    .map((c) => `${c.id}\x1f${c.name}\x1f${c.emoji ?? ""}\x1f${c.app_names.join(",")}`)
+    .map((c) => `${c.id}\x1f${c.name}\x1f${c.emoji ?? ""}\x1f${c.kind ?? "manual"}\x1f${c.source ?? ""}\x1f${c.rules ? JSON.stringify(c.rules) : ""}\x1f${c.app_names.join(",")}`)
     .join("\x1e");
 }
 
@@ -119,24 +125,32 @@ export function collectionRailData(): CollectionRailData {
     count: group.games.length,
   }));
 
-  const manual: RailManualEntry[] = S.epicCollections.map((col) => {
-    const apps = collectionGames(col);
+  const smartStored: RailManualEntry[] = [];
+  const manual: RailManualEntry[] = [];
+  for (const col of S.epicCollections) {
+    const smart = isSmartStoredCollection(col);
+    const rules = smart ? collectionRulesOf(col) : null;
+    const apps = collectionMemberGames(col);
     let installed = 0;
     for (const appName of apps) {
       if (summaryOf(appName)?.installed) installed++;
     }
-    return {
+    const entry: RailManualEntry = {
       id: col.id,
       name: col.name,
       emoji: isCollectionIcon(col.emoji) ? col.emoji : null,
-      count: collectionGameCount(col),
+      count: apps.length,
       installed,
       pinned: isCollectionPinned(col.id),
+      kind: smart ? "smart" : "manual",
+      ruleText: smart ? describeCollectionRules(rules) : [],
     };
-  });
+    if (smart) smartStored.push(entry);
+    else manual.push(entry);
+  }
 
   railDataKey = key;
-  railDataCache = { smart, series, manual, totalGames, coverage: librarySeriesCoverage() };
+  railDataCache = { smart, smartStored, series, manual, totalGames, coverage: librarySeriesCoverage() };
   return railDataCache;
 }
 
@@ -159,12 +173,15 @@ function railSmartRow(entry: RailSmartEntry): string {
 
 function railManualRow(entry: RailManualEntry): string {
   const active = S.activeCollectionId === entry.id;
-  const marker = entry.emoji ? collectionMarker(entry.emoji, 15) : icon("folder", 15);
+  const smart = entry.kind === "smart";
+  const marker = entry.emoji ? collectionMarker(entry.emoji, 15) : icon(smart ? "sparkles" : "folder", 15);
   const meta = `${t("col.gameCount", { count: entry.count })} · ${entry.installed} ${t("common.installed")}`;
+  const ruleSuffix = smart && entry.ruleText.length > 0 ? ` · ${entry.ruleText.join(" · ")}` : "";
   const pinTitle = entry.pinned ? t("col.unpinFromTabs") : t("col.pinToTabs");
+  const searchName = `${entry.name} ${entry.ruleText.join(" ")}`.toLowerCase();
   return `
-    <div class="col-rail-row-wrap${active ? " active" : ""}" data-rail-row data-col-id="${esc(entry.id)}" data-search-name="${esc(entry.name.toLowerCase())}">
-      <button type="button" class="col-rail-row${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(entry.id)}"${active ? ` aria-current="true"` : ""} title="${esc(`${entry.name} · ${meta}`)}">
+    <div class="col-rail-row-wrap${active ? " active" : ""}${smart ? " col-rail-smart-row" : ""}" data-rail-row data-col-id="${esc(entry.id)}" data-search-name="${esc(searchName)}">
+      <button type="button" class="col-rail-row${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(entry.id)}"${active ? ` aria-current="true"` : ""} title="${esc(`${entry.name} · ${meta}${ruleSuffix}`)}">
         <span class="col-rail-row-icon">${marker}</span>
         <span class="col-rail-row-name">${esc(entry.name)}</span>
         <span class="col-rail-row-count">${entry.count}</span>
@@ -243,16 +260,19 @@ export function renderCollectionRail(): string {
   const data = collectionRailData();
   const query = S.colRailQuery.trim().toLowerCase();
   const matches = (name: string): boolean => !query || name.toLowerCase().includes(query);
+  const matchesRow = (entry: RailManualEntry): boolean => !query || `${entry.name} ${entry.ruleText.join(" ")}`.toLowerCase().includes(query);
   const smart = data.smart.filter((entry) => matches(entry.label));
+  const smartStored = data.smartStored.filter(matchesRow);
   const series = data.series.filter((entry) => matches(entry.name));
   const manual = data.manual.filter((entry) => matches(entry.name));
-  const rowCount = data.smart.length + data.series.length + data.manual.length;
+  const smartRows = [...smart.map(railSmartRow), ...smartStored.map(railManualRow)].join("");
+  const rowCount = data.smart.length + data.smartStored.length + data.series.length + data.manual.length;
   const showSearch = rowCount > 6 || S.colRailQuery.length > 0;
   const hasRows = rowCount > 0;
-  const anyVisible = smart.length + series.length + manual.length > 0;
+  const anyVisible = smart.length + smartStored.length + series.length + manual.length > 0;
 
   const sections = [
-    smart.length > 0 ? railSection("smart", t("smart.title"), smart.map(railSmartRow).join("")) : "",
+    smartRows ? railSection("smart", t("smart.title"), smartRows) : "",
     series.length > 0
       ? railSection(
           "series",
@@ -287,6 +307,7 @@ export function renderCollectionRail(): string {
       </div>
       <footer class="col-rail-foot">
         <button type="button" class="col-rail-new" data-act="open-new-collection-modal">${icon("plus", 14)}<span>${esc(t("col.newCollection"))}</span></button>
+        <button type="button" class="col-rail-new col-rail-new-smart" data-act="open-new-smart-collection">${icon("sparkles", 14)}<span>${esc(t("col.newSmart"))}</span></button>
       </footer>
     </aside>`;
 }

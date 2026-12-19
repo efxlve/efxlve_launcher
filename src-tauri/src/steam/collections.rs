@@ -112,6 +112,9 @@ fn read_steam_collections(steam: &Path) -> (Vec<GameCollection>, Vec<String>) {
             app_names,
             created_at: Some(chrono_now_iso()),
             emoji: None,
+            kind: crate::legendary::collections::CollectionKind::Manual,
+            rules: None,
+            source: None,
         });
     }
     hidden.sort();
