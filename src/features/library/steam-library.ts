@@ -34,6 +34,7 @@ import {
   steamSyncPlaytime,
   steamWatchRunning,
   type SteamAppMetadata,
+  type SteamDirectProgress,
   type SteamGame,
   type SteamOwnedGame,
   type SteamPlaytime,
@@ -167,8 +168,16 @@ function steamGameTitle(g: SteamGame): string {
   return manifestName || g.appId;
 }
 
+/** Live launcher-managed direct transfer for this app, if any. */
+function directProgressOf(appId: string): SteamDirectProgress | undefined {
+  if (!S.steamDirectInstalling.has(appId)) return undefined;
+  return S.steamDirectProgress[appId];
+}
+
 /** Maps one manifest entry to a library item (a manifest means installed). */
 export function steamGameToItem(g: SteamGame): LibraryItem {
+  const direct = directProgressOf(g.appId);
+  const downloading = direct ? true : g.downloading;
   return {
     key: `steam::${g.appId}`,
     source: "steam",
@@ -184,11 +193,11 @@ export function steamGameToItem(g: SteamGame): LibraryItem {
     heroUrl: `${STEAM_CDN}/${g.appId}/library_hero.jpg`,
     description: "",
     updateAvailable:
-      steamUpdatePending(g.stateFlags, g.downloading, g.preloaded) ||
+      steamUpdatePending(g.stateFlags, downloading, g.preloaded) ||
       Boolean(S.steamDirectUpdates[g.appId]?.updateAvailable),
-    downloading: g.downloading,
-    bytesDownloaded: g.bytesDownloaded,
-    bytesToDownload: g.bytesToDownload,
+    downloading,
+    bytesDownloaded: direct ? direct.doneBytes : g.bytesDownloaded,
+    bytesToDownload: direct ? direct.totalBytes : g.bytesToDownload,
     genres: steamGenres(g.appId),
     releaseYear: steamReleaseYear(g.appId),
     cloudSavesSupported: steamCloudFlag(g.appId),
@@ -607,7 +616,8 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
       }
       continue;
     }
-    const downloading = g.downloading;
+    const direct = directProgressOf(g.appId);
+    const downloading = direct ? true : g.downloading;
     const updateAvailable =
       steamUpdatePending(g.stateFlags, downloading, g.preloaded) ||
       Boolean(S.steamDirectUpdates[g.appId]?.updateAvailable);
@@ -619,9 +629,15 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
     // They must not rebuild the 800+ game library or wipe the grid.
     const sizeChanged = g.sizeBytes > 0 && item.installSize !== g.sizeBytes;
     // A transferring row's counter comes from the pulse, not this flush: the
-    // manifest lags behind the log and dips whenever a phase ends.
-    const bytesDownloaded = downloading ? Math.max(item.bytesDownloaded ?? 0, g.bytesDownloaded) : g.bytesDownloaded;
-    const bytesToDownload = downloading ? Math.max(item.bytesToDownload ?? 0, g.bytesToDownload) : g.bytesToDownload;
+    // manifest lags behind the log and dips whenever a phase ends. A direct
+    // update reads its counters from the transfer instead so a library
+    // snapshot cannot reset its row or bring back the update button.
+    const bytesDownloaded = direct
+      ? direct.doneBytes
+      : downloading ? Math.max(item.bytesDownloaded ?? 0, g.bytesDownloaded) : g.bytesDownloaded;
+    const bytesToDownload = direct
+      ? direct.totalBytes
+      : downloading ? Math.max(item.bytesToDownload ?? 0, g.bytesToDownload) : g.bytesToDownload;
     const stateChanged = item.installed !== installed
       || item.downloading !== downloading
       || item.updateAvailable !== updateAvailable

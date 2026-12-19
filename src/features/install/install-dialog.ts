@@ -984,7 +984,9 @@ export async function confirmInstall(): Promise<void> {
       name,
       phase: "downloading",
       doneBytes: 0,
-      totalBytes: plan?.installBytes || 0,
+      // An installed update's delta is only known once the backend compares
+      // manifests; do not flash the full install size before the first event.
+      totalBytes: plan?.installed ? 0 : plan?.installBytes || 0,
       bytesPerSec: 0,
       filesDone: 0,
       totalFiles: 0,

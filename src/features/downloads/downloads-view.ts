@@ -1022,7 +1022,13 @@ export function renderDownloads(): string {
     .filter((g) => g.installed && g.updateAvailable && !g.downloading)
     .map(gogToEpicSummary);
   const steamUpdates = S.steamSummaries
-    .filter((g) => g.installed && g.updateAvailable && !g.downloading)
+    .filter(
+      (g) =>
+        g.installed &&
+        g.updateAvailable &&
+        !g.downloading &&
+        !S.steamDirectInstalling.has(g.id),
+    )
     .map((g) => libraryItemToSummary(g));
   // Launcher-managed EA and Ubisoft installs only; client-owned copies report
   // updates inside their own client.

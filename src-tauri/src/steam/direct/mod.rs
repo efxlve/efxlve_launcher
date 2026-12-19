@@ -476,6 +476,10 @@ pub async fn steam_direct_move(
 struct PlanWarningsEvent {
     app_id: String,
     warnings: Vec<String>,
+    /// Delta download estimate for an installed update, when the probe could
+    /// compare every selected depot with its ACF manifest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    download_bytes: Option<u64>,
 }
 
 #[tauri::command]
@@ -501,7 +505,7 @@ pub async fn steam_direct_plan(
         set_last_error(&error);
         error
     })?;
-    let (plan, _, _, _) = transfer::plan_for(
+    let (plan, existing, _, _) = transfer::plan_for(
         &client,
         &steam,
         id,
@@ -524,22 +528,28 @@ pub async fn steam_direct_plan(
     let app_for_task = app.clone();
     let app_id_for_task = app_id.clone();
     let client_for_task = client;
+    let existing_for_task = existing;
+    let steam_for_task = steam;
     let read_guard = _read;
     tauri::async_runtime::spawn(async move {
         use tauri::Emitter;
         let mut inspected = inspected_plan;
         let known_warnings = inspected.warnings.clone();
-        let finished = if PLAN_EPOCH.load(Ordering::SeqCst) == plan_epoch && !is_downloading() {
-            tokio::select! {
-                _ = transfer::inspect_plan_content(&client_for_task, &mut inspected) => {
-                    PLAN_EPOCH.load(Ordering::SeqCst) == plan_epoch
+        let (finished, download_bytes) =
+            if PLAN_EPOCH.load(Ordering::SeqCst) == plan_epoch && !is_downloading() {
+                tokio::select! {
+                    bytes = transfer::inspect_plan_content(
+                        &client_for_task,
+                        &steam_for_task,
+                        existing_for_task.as_ref(),
+                        &mut inspected,
+                    ) => (PLAN_EPOCH.load(Ordering::SeqCst) == plan_epoch, bytes),
+                    _ = probe_cancel.wait() => (false, None),
+                    _ = tokio::time::sleep(PLAN_PROBE_TIMEOUT) => (false, None),
                 }
-                _ = probe_cancel.wait() => false,
-                _ = tokio::time::sleep(PLAN_PROBE_TIMEOUT) => false,
-            }
-        } else {
-            false
-        };
+            } else {
+                (false, None)
+            };
         if let Ok(mut slot) = PLAN_PROBE.lock() {
             if slot
                 .as_ref()
@@ -557,7 +567,7 @@ pub async fn steam_direct_plan(
             .into_iter()
             .filter(|warning| !known_warnings.contains(warning))
             .collect();
-        if added.is_empty() {
+        if added.is_empty() && download_bytes.is_none() {
             return;
         }
         let _ = app_for_task.emit(
@@ -565,6 +575,7 @@ pub async fn steam_direct_plan(
             PlanWarningsEvent {
                 app_id: app_id_for_task,
                 warnings: added,
+                download_bytes,
             },
         );
     });
@@ -1010,7 +1021,7 @@ mod tests {
         let (mut plan, _, _, _) = transfer::plan_for(&client, &_steam, 480, None, Some("english"))
             .await
             .expect("plan Spacewar");
-        transfer::inspect_plan_content(&client, &mut plan).await;
+        let _ = transfer::inspect_plan_content(&client, &_steam, None, &mut plan).await;
         println!("warnings: {:?}", plan.warnings);
         assert!(plan
             .warnings

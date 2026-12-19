@@ -529,6 +529,8 @@ export function pendingGameUpdates(): EpicSummary[] {
   }
   for (const g of S.steamSummaries) {
     if (S.hiddenGames.has(g.key) || S.ignoredUpdates.has(g.key)) continue;
+    // Direct updates run outside Steam's client; their own transfer owns the row.
+    if (S.steamDirectInstalling.has(g.id)) continue;
     // Steam owns the transfer: a downloading game has a job, not a pending update.
     if (g.installed && g.updateAvailable && !g.downloading) out.push(libraryItemToSummary(g));
   }

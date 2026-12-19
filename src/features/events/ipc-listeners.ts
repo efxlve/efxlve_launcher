@@ -1016,18 +1016,34 @@ export async function initApp(hooks: {
     });
 
     // The install dialog paints from the PICS plan first; the manifest probe
-    // appends its warning when the background scan finds an install script.
-    listenLater<{ appId: string; warnings: string[] }>("steam-direct-plan-warnings", (event) => {
-      const plan = S.steamDirectPlan;
-      if (!plan || plan.appId !== event.payload.appId) return;
-      const merged = [...plan.warnings];
-      for (const warning of event.payload.warnings ?? []) {
-        if (!merged.includes(warning)) merged.push(warning);
-      }
-      if (merged.length === plan.warnings.length) return;
-      S.steamDirectPlan = { ...plan, warnings: merged };
-      if (S.installDialogAppName === `steam::${plan.appId}`) renderInstallDialog();
-    });
+    // appends its warnings and, for an installed update, replaces the full
+    // depot download size with the delta the new manifest actually needs.
+    listenLater<{ appId: string; warnings: string[]; downloadBytes?: number | null }>(
+      "steam-direct-plan-warnings",
+      (event) => {
+        const plan = S.steamDirectPlan;
+        if (!plan || plan.appId !== event.payload.appId) return;
+        const merged = [...plan.warnings];
+        for (const warning of event.payload.warnings ?? []) {
+          if (!merged.includes(warning)) merged.push(warning);
+        }
+        const hasSize = typeof event.payload.downloadBytes === "number";
+        const downloadBytes = event.payload.downloadBytes ?? plan.downloadBytes;
+        const sizeChanged =
+          hasSize &&
+          plan.installed &&
+          plan.updateAvailable &&
+          plan.downloadBytes !== downloadBytes;
+        if (merged.length === plan.warnings.length && !sizeChanged) return;
+        S.steamDirectPlan = {
+          ...plan,
+          warnings: merged,
+          downloadBytes: sizeChanged ? downloadBytes : plan.downloadBytes,
+        };
+        if (sizeChanged) S.installDialogDownloadSize = downloadBytes;
+        if (S.installDialogAppName === `steam::${plan.appId}`) renderInstallDialog();
+      },
+    );
 
     // A transfer can spend minutes in Legendary's analysis or finalization
     // phase with no percentage. The phase event keeps the card honest.

@@ -90,12 +90,6 @@ impl StagingGuard {
     }
 }
 
-pub(crate) fn manifest_install_bytes(manifest: &DepotManifest) -> u64 {
-    manifest
-        .total_uncompressed_size
-        .unwrap_or_else(|| manifest.files.iter().map(|file| file.size).sum())
-}
-
 fn old_layouts(old: &DepotManifest) -> (Vec<String>, HashMap<String, Vec<OldChunkLoc>>) {
     let mut files = Vec::with_capacity(old.files.len());
     let mut layouts: HashMap<String, Vec<OldChunkLoc>> = HashMap::new();
@@ -672,50 +666,151 @@ fn required_update_space(prepared: &[PreparedDepot], existing: &library::AcfInfo
     )
 }
 
+/// Files an update has to write and the bytes that work represents. When an
+/// old manifest is available, files identical to it (same size, content hash
+/// and link target) are left out so progress reports the changed delta instead
+/// of the full install. Without an old manifest every file is planned so
+/// verification skips still advance progress.
+fn depot_work_files(
+    manifest: &DepotManifest,
+    old: Option<&DepotManifest>,
+) -> (HashMap<String, u64>, u64) {
+    let mut old_files: HashMap<String, (u64, Option<[u8; 20]>, Option<String>)> = HashMap::new();
+    if let Some(old) = old {
+        for file in &old.files {
+            old_files.insert(
+                path_compare_key(&file.normalized_path()),
+                (file.size, file.sha_content, file.link_target.clone()),
+            );
+        }
+    }
+    let mut work = HashMap::new();
+    let mut total = 0u64;
+    for file in &manifest.files {
+        let flags = DepotFileFlags::from_bits_retain(file.flags);
+        if flags.is_directory() {
+            continue;
+        }
+        if old.is_some() {
+            let key = path_compare_key(&file.normalized_path());
+            if let Some((size, sha, link)) = old_files.get(&key) {
+                if *size == file.size && *sha == file.sha_content && *link == file.link_target {
+                    continue;
+                }
+            }
+        }
+        work.insert(file.filename.clone(), file.size);
+        total = total.saturating_add(file.size);
+    }
+    (work, total)
+}
+
+fn planned_depot_bytes(manifest: &DepotManifest, old: Option<&DepotManifest>) -> u64 {
+    depot_work_files(manifest, old).1
+}
+
+/// Compressed bytes an update is expected to fetch from the CDN: chunks in the
+/// new manifest whose content id is absent from the old manifest. Chunks can
+/// be copied from any old file by the content-addressed reuse, so only truly
+/// new chunk content counts. Used by the dialog's update size estimate.
+fn depot_update_download_bytes(manifest: &DepotManifest, old: &DepotManifest) -> u64 {
+    let mut old_files: HashMap<String, (u64, Option<[u8; 20]>, Option<String>)> = HashMap::new();
+    let mut old_chunks: HashSet<[u8; 20]> = HashSet::new();
+    for file in &old.files {
+        old_files.insert(
+            path_compare_key(&file.normalized_path()),
+            (file.size, file.sha_content, file.link_target.clone()),
+        );
+        for chunk in &file.chunks {
+            if chunk.id.0 != [0u8; 20] {
+                old_chunks.insert(chunk.id.0);
+            }
+        }
+    }
+    let mut total = 0u64;
+    for file in &manifest.files {
+        let flags = DepotFileFlags::from_bits_retain(file.flags);
+        if flags.is_directory() {
+            continue;
+        }
+        let key = path_compare_key(&file.normalized_path());
+        if let Some((size, sha, link)) = old_files.get(&key) {
+            if *size == file.size && *sha == file.sha_content && *link == file.link_target {
+                continue;
+            }
+        }
+        for chunk in &file.chunks {
+            if chunk.id.0 != [0u8; 20] && old_chunks.contains(&chunk.id.0) {
+                continue;
+            }
+            let size = chunk.compressed_size.unwrap_or(chunk.uncompressed_size);
+            total = total.saturating_add(u64::from(size));
+        }
+    }
+    total
+}
+
 /// Turns steamroom's per-file progress events into monotonic byte progress
-/// that also advances while the current file's chunks complete. `DepotProgress`
-/// arrives only after a whole file is assembled, which leaves large `.pak` or
-/// archive files stuck at 0% for minutes.
-#[derive(Default)]
+/// for the files the plan actually has to write. Reused or skipped unchanged
+/// files are not charged, and `DepotProgress` (which counts the full manifest)
+/// is ignored so a small update never jumps to the full install size.
 struct DepotProgressTracker {
     completed_bytes: u64,
     current_file_bytes: u64,
+    current_file: Option<String>,
+    work: HashMap<String, u64>,
     local_files: u64,
     total_files: u64,
     file: String,
 }
 
 impl DepotProgressTracker {
-    fn new(base_files: u64, depot_files: u64) -> Self {
+    fn new(base_files: u64, work: HashMap<String, u64>) -> Self {
+        let total_files = base_files.saturating_add(work.len() as u64);
         Self {
             completed_bytes: 0,
             current_file_bytes: 0,
+            current_file: None,
+            work,
             local_files: 0,
-            total_files: base_files.saturating_add(depot_files),
+            total_files,
             file: String::new(),
         }
     }
 
-    fn apply(&mut self, event: &DownloadEvent, base_files: u64) {
+    fn apply(&mut self, event: &DownloadEvent) {
         match event {
-            DownloadEvent::DownloadStarted { total_files, .. } => {
-                self.total_files = base_files.saturating_add(*total_files);
-            }
             DownloadEvent::FileStarted { filename } => {
                 self.file = filename.clone();
+                self.current_file = Some(filename.clone());
                 self.current_file_bytes = 0;
             }
-            DownloadEvent::FileCompleted { .. } | DownloadEvent::FileSkipped { .. } => {
-                self.local_files = self.local_files.saturating_add(1);
+            DownloadEvent::FileCompleted { filename } => {
+                if self.current_file.as_deref() == Some(filename.as_str()) {
+                    let counted = self.current_file_bytes;
+                    self.completed_bytes = self.completed_bytes.saturating_add(counted);
+                    if let Some(&planned) = self.work.get(filename) {
+                        self.completed_bytes = self
+                            .completed_bytes
+                            .saturating_add(planned.saturating_sub(counted));
+                        self.local_files = self.local_files.saturating_add(1);
+                    }
+                    self.current_file = None;
+                    self.current_file_bytes = 0;
+                }
+            }
+            DownloadEvent::FileSkipped { filename } => {
+                // A planned file that already matches the manifest on disk
+                // (for example after a paused update) counts as finished work.
+                // Skipped files outside the plan are unchanged content and are
+                // not part of the update progress.
+                if let Some(&planned) = self.work.get(filename) {
+                    self.completed_bytes = self.completed_bytes.saturating_add(planned);
+                    self.local_files = self.local_files.saturating_add(1);
+                }
             }
             DownloadEvent::ChunkCompleted { bytes } => {
                 self.current_file_bytes = self.current_file_bytes.saturating_add(*bytes);
-            }
-            DownloadEvent::DepotProgress {
-                completed_bytes, ..
-            } => {
-                self.completed_bytes = self.completed_bytes.max(*completed_bytes);
-                self.current_file_bytes = 0;
             }
             _ => {}
         }
@@ -738,6 +833,7 @@ pub(crate) async fn download_one_depot(
     key: &DepotKey,
     game_dir: &Path,
     old_manifest: Option<&DepotManifest>,
+    planned_files: Option<HashMap<String, u64>>,
     servers: &[CdnServer],
     client: &SteamClient<LoggedIn>,
     cancel: &Arc<CancelToken>,
@@ -770,8 +866,16 @@ pub(crate) async fn download_one_depot(
             )?;
         }
     }
-    let depot_bytes = manifest_install_bytes(manifest).max(1);
-    let depot_files = manifest.files.len() as u64;
+    // A repair passes the exact bad files it needs; installs and updates derive
+    // the work from the new manifest against the old one.
+    let (work_files, depot_bytes) = match planned_files {
+        Some(work) => {
+            let total = work.values().copied().sum::<u64>();
+            (work, total)
+        }
+        None => depot_work_files(manifest, old_manifest),
+    };
+    let depot_files = work_files.len() as u64;
     let total_bytes = global_total_bytes.max(base_bytes.saturating_add(depot_bytes));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<DownloadEvent>();
 
@@ -818,7 +922,7 @@ pub(crate) async fn download_one_depot(
     let name_owned = name.to_string();
     let phase_owned = phase.to_string();
     let pump = tokio::spawn(async move {
-        let mut progress = DepotProgressTracker::new(base_files, depot_files);
+        let mut progress = DepotProgressTracker::new(base_files, work_files);
         let mut last_emit = Instant::now();
         let mut last_time = Instant::now();
         let mut last_network_bytes = 0u64;
@@ -835,7 +939,7 @@ pub(crate) async fn download_one_depot(
             "",
         );
         while let Some(event) = rx.recv().await {
-            progress.apply(&event, base_files);
+            progress.apply(&event);
             if last_emit.elapsed() >= Duration::from_millis(250) {
                 let local_done = progress.done_bytes();
                 let elapsed = last_time.elapsed().as_secs_f64().max(0.001);
@@ -1012,41 +1116,45 @@ pub(crate) fn is_install_script_file(file: &steamroom::depot::manifest::Manifest
     name.starts_with("installscript") && name.ends_with(".vdf")
 }
 
-/// Adds warnings that only the decoded depot manifests reveal: install scripts.
-/// Best effort; a manifest failure is left for the install call to report.
-/// Runs sequentially because the Steam client shares one ordered socket: two
-/// in-flight CM requests would consume each other's replies.
+/// Adds warnings that only the decoded depot manifests reveal (install
+/// scripts) and returns the compressed delta download size for an installed
+/// update when every selected depot could be compared against its ACF
+/// manifest. Best effort; a manifest failure is left for the install call to
+/// report. Runs sequentially because the Steam client shares one ordered
+/// socket: two in-flight CM requests would consume each other's replies.
 pub(crate) async fn inspect_plan_content(
     client: &steamroom::client::SteamClient<LoggedIn>,
+    steam: &Path,
+    existing: Option<&library::AcfInfo>,
     plan: &mut SteamDirectPlan,
-) {
-    if plan
-        .warnings
-        .iter()
-        .any(|warning| warning == "@t:steamDirect.warnInstallScript")
-    {
-        return;
-    }
+) -> Option<u64> {
     let Ok(app_id) = plan.app_id.parse::<u32>() else {
-        return;
+        return None;
     };
     let Ok((servers, manifest_pool)) = content::cdn_pool(client).await else {
-        return;
+        return None;
     };
     let Ok(manifest_cdn) = steamroom::cdn::CdnClient::new() else {
-        return;
+        return None;
     };
     let branch = plan.branch.clone();
     let depots = plan.depots.clone();
-    let mut has_script = false;
+    let want_delta = plan.installed && plan.update_available && existing.is_some();
+    let mut delta_total = 0u64;
+    let mut delta_complete = want_delta;
+    let mut has_script = plan
+        .warnings
+        .iter()
+        .any(|warning| warning == "@t:steamDirect.warnInstallScript");
     for depot in depots {
         let (Ok(depot_id), Ok(manifest_id)) = (
             depot.depot_id.parse::<u32>(),
             depot.manifest_id.parse::<u64>(),
         ) else {
+            delta_complete = false;
             continue;
         };
-        let Ok((manifest, _, _)) = content::get_manifest(
+        let Ok((manifest, key, _)) = content::get_manifest(
             client,
             &manifest_cdn,
             &manifest_pool,
@@ -1059,16 +1167,68 @@ pub(crate) async fn inspect_plan_content(
         )
         .await
         else {
+            delta_complete = false;
+            if !want_delta {
+                break;
+            }
             continue;
         };
-        if manifest.files.iter().any(is_install_script_file) {
+        if !has_script && manifest.files.iter().any(is_install_script_file) {
             has_script = true;
-            break;
+            if !want_delta {
+                break;
+            }
+        }
+        if !want_delta {
+            continue;
+        }
+        let old_entry = existing
+            .and_then(|info| info.depots.iter().find(|entry| entry.depot_id == depot.depot_id));
+        let Some(old_entry) = old_entry else {
+            // A depot added by this update has no installed copy to reuse.
+            delta_total = delta_total.saturating_add(depot_update_download_bytes(
+                &manifest,
+                &DepotManifest::new(Vec::new()),
+            ));
+            continue;
+        };
+        if old_entry.manifest_id == depot.manifest_id {
+            continue;
+        }
+        let Ok(old_id) = old_entry.manifest_id.parse::<u64>() else {
+            delta_complete = false;
+            continue;
+        };
+        if old_id == 0 {
+            delta_complete = false;
+            continue;
+        }
+        let old_manifest = content::cached_manifest(depot_id, old_id, &key)
+            .or_else(|| content::steam_cached_manifest(steam, depot_id, old_id, &key));
+        match old_manifest {
+            Some(old) => {
+                delta_total =
+                    delta_total.saturating_add(depot_update_download_bytes(&manifest, &old));
+            }
+            None => {
+                // No local old manifest; fall back to the depot's published
+                // full download size instead of guessing a delta.
+                delta_total = delta_total.saturating_add(depot.download_bytes);
+            }
         }
     }
-    if has_script {
+    if has_script && !plan
+        .warnings
+        .iter()
+        .any(|warning| warning == "@t:steamDirect.warnInstallScript")
+    {
         plan.warnings
             .push("@t:steamDirect.warnInstallScript".to_string());
+    }
+    if want_delta && delta_complete {
+        Some(delta_total)
+    } else {
+        None
     }
 }
 
@@ -1282,7 +1442,7 @@ pub(crate) async fn install_app(
         .collect();
     let global_total = active_depots
         .iter()
-        .map(|depot| manifest_install_bytes(&depot.manifest))
+        .map(|depot| planned_depot_bytes(&depot.manifest, depot.old_manifest.as_ref()))
         .sum::<u64>()
         .max(1);
     let required = match &existing {
@@ -1339,6 +1499,7 @@ pub(crate) async fn install_app(
             &depot.key,
             &game_dir,
             depot.old_manifest.as_ref(),
+            None,
             &servers,
             &client,
             &cancel,
@@ -1409,7 +1570,11 @@ pub(crate) async fn install_app(
         app_id: app_id_text,
         name,
         install_dir: game_dir.to_string_lossy().to_string(),
-        bytes: plan.download_bytes,
+        bytes: if mode == "update" {
+            global_total
+        } else {
+            plan.download_bytes
+        },
         files: done_files,
         mode: mode.to_string(),
         build_id: plan.build_id.clone(),

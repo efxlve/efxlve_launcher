@@ -59,6 +59,8 @@ beforeEach(() => {
   S.itchProgress = new Map();
   S.eaContentInstalling = new Set();
   S.ubiDirectInstalling = new Set();
+  S.steamDirectInstalling = new Set();
+  S.steamDirectProgress = {};
   S.customTitles = {};
   clearGogQueue();
   clearAmazonQueue();
@@ -89,5 +91,13 @@ describe("pendingGameUpdates", () => {
     removeAmazonQueuedInstall(0);
     clearItchQueue();
     expect(pendingGameUpdates()).toHaveLength(3);
+  });
+
+  it("hides a Steam update while its direct transfer runs", () => {
+    S.steamSummaries = [updateItem("steam::2221490", "steam")];
+    expect(pendingGameUpdates().map((item) => item.appName)).toContain("steam::2221490");
+
+    S.steamDirectInstalling.add("2221490");
+    expect(pendingGameUpdates().some((item) => item.appName === "steam::2221490")).toBe(false);
   });
 });

@@ -7,6 +7,7 @@
 //! the normal depot job with verify enabled, so only bad or missing files are
 //! fetched and delta reuse still applies.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::io::Read;
 use std::path::Path;
@@ -220,10 +221,19 @@ fn verify_manifests_inner(
     game_dir: &Path,
     manifests: &[&DepotManifest],
     mut sink: Option<&mut VerifySink>,
-) -> Result<(SteamDirectVerifyReport, Vec<bool>, Vec<u64>), String> {
+) -> Result<
+    (
+        SteamDirectVerifyReport,
+        Vec<bool>,
+        Vec<u64>,
+        Vec<HashMap<String, u64>>,
+    ),
+    String,
+> {
     let mut report = SteamDirectVerifyReport::default();
     let mut bad_depots = vec![false; manifests.len()];
     let mut bad_bytes = vec![0u64; manifests.len()];
+    let mut bad_work: Vec<HashMap<String, u64>> = vec![HashMap::new(); manifests.len()];
     for (depot_index, manifest) in manifests.iter().enumerate() {
         for file in &manifest.files {
             let flags = DepotFileFlags::from_bits_retain(file.flags);
@@ -255,6 +265,7 @@ fn verify_manifests_inner(
                     report.corrupt += 1;
                     bad_depots[depot_index] = true;
                     bad_bytes[depot_index] = bad_bytes[depot_index].saturating_add(file.size);
+                    bad_work[depot_index].insert(file.filename.clone(), file.size);
                     if report.bad_files.len() < 200 {
                         report.bad_files.push(rel.clone());
                     }
@@ -283,6 +294,7 @@ fn verify_manifests_inner(
                             bad_depots[depot_index] = true;
                             bad_bytes[depot_index] =
                                 bad_bytes[depot_index].saturating_add(file.size);
+                            bad_work[depot_index].insert(file.filename.clone(), file.size);
                             if report.bad_files.len() < 200 {
                                 report.bad_files.push(rel.clone());
                             }
@@ -292,6 +304,7 @@ fn verify_manifests_inner(
                             bad_depots[depot_index] = true;
                             bad_bytes[depot_index] =
                                 bad_bytes[depot_index].saturating_add(file.size);
+                            bad_work[depot_index].insert(file.filename.clone(), file.size);
                             if report.bad_files.len() < 200 {
                                 report.bad_files.push(rel.clone());
                             }
@@ -311,6 +324,7 @@ fn verify_manifests_inner(
                     report.missing += 1;
                     bad_depots[depot_index] = true;
                     bad_bytes[depot_index] = bad_bytes[depot_index].saturating_add(file.size);
+                    bad_work[depot_index].insert(file.filename.clone(), file.size);
                     if report.bad_files.len() < 200 {
                         report.bad_files.push(rel.clone());
                     }
@@ -319,6 +333,7 @@ fn verify_manifests_inner(
                     report.corrupt += 1;
                     bad_depots[depot_index] = true;
                     bad_bytes[depot_index] = bad_bytes[depot_index].saturating_add(file.size);
+                    bad_work[depot_index].insert(file.filename.clone(), file.size);
                     if report.bad_files.len() < 200 {
                         report.bad_files.push(rel.clone());
                     }
@@ -328,14 +343,14 @@ fn verify_manifests_inner(
             advance(remaining, true)?;
         }
     }
-    Ok((report, bad_depots, bad_bytes))
+    Ok((report, bad_depots, bad_bytes, bad_work))
 }
 
 #[cfg(test)]
 fn verify_manifests(game_dir: &Path, manifests: &[DepotManifest]) -> SteamDirectVerifyReport {
     let refs: Vec<&DepotManifest> = manifests.iter().collect();
     verify_manifests_inner(game_dir, &refs, None)
-        .map(|(report, _, _)| report)
+        .map(|(report, _, _, _)| report)
         .unwrap_or_default()
 }
 
@@ -467,7 +482,7 @@ pub(crate) async fn verify_app(
     );
     let dir_for_hash = game_dir.clone();
     let resolved_for_hash = Arc::clone(&resolved);
-    let (mut report, bad_depots, bad_bytes) = tokio::task::spawn_blocking(move || {
+    let (mut report, bad_depots, bad_bytes, bad_work) = tokio::task::spawn_blocking(move || {
         let manifests: Vec<&DepotManifest> = resolved_for_hash
             .iter()
             .map(|depot| &depot.manifest)
@@ -505,17 +520,12 @@ pub(crate) async fn verify_app(
         cancel_or(Some(&cancel), auth::connect_any(app)).await??
     };
     let (servers, _pool) = cancel_or(Some(&cancel), content::cdn_pool(&client)).await??;
-    let bad_depots_total_bytes: u64 = resolved
+    let bad_depots_total_bytes: u64 = bad_bytes.iter().copied().sum();
+    let total_files: u64 = bad_work
         .iter()
         .enumerate()
         .filter(|(index, _)| bad_depots.get(*index).copied().unwrap_or(false))
-        .map(|(_, depot)| transfer::manifest_install_bytes(&depot.manifest))
-        .sum();
-    let total_files: u64 = resolved
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| bad_depots.get(*index).copied().unwrap_or(false))
-        .map(|(_, depot)| depot.manifest.files.len() as u64)
+        .map(|(_, work)| work.len() as u64)
         .sum();
     let bad_count = report.missing + report.corrupt;
     let mut base_bytes = 0u64;
@@ -536,6 +546,7 @@ pub(crate) async fn verify_app(
             &depot.key,
             &game_dir,
             None,
+            Some(bad_work[index].clone()),
             &servers,
             &client,
             &cancel,
@@ -616,5 +627,33 @@ mod tests {
         assert_eq!(report.missing, 1);
         assert_eq!(report.corrupt, 0);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn repair_work_lists_only_missing_or_corrupt_files() {
+        let root = std::env::temp_dir().join(format!(
+            "efxlve-steam-direct-verify-work-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("Game");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("good.bin"), b"hello").unwrap();
+        std::fs::write(game.join("bad.bin"), b"broken").unwrap();
+        let mut good = ManifestFile::new("good.bin".into(), 5);
+        good.sha_content = Some(sha1_of(b"hello"));
+        let mut bad = ManifestFile::new("bad.bin".into(), 5);
+        bad.sha_content = Some(sha1_of(b"world"));
+        let manifest = DepotManifest::new(vec![good, bad]);
+        let refs = [&manifest];
+        let (report, bad_depots, bad_bytes, bad_work) =
+            verify_manifests_inner(&game, &refs, None).unwrap();
+        assert_eq!(report.checked, 1);
+        assert_eq!(report.corrupt, 1);
+        assert_eq!(bad_depots, vec![true]);
+        assert_eq!(bad_bytes, vec![5]);
+        assert_eq!(bad_work[0].get("bad.bin"), Some(&5));
+        assert!(!bad_work[0].contains_key("good.bin"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -275,4 +275,47 @@ describe("renderDownloads with concurrent store transfers", () => {
     expect(rowMeta).not.toContain("3.5 GB");
     expect(rowMeta).not.toContain("MiB/s");
   });
+
+  it("hides a Steam update row while the direct update card is running", () => {
+    const steamItem: LibraryItem = {
+      key: "steam::2221490",
+      source: "steam",
+      id: "2221490",
+      title: "Tom Clancy's The Division 2",
+      developer: "",
+      version: "—",
+      installedVersion: null,
+      installed: true,
+      installPath: "C:\\SteamLibrary\\steamapps\\common\\TheDivision2",
+      installSize: 100_500_000_000,
+      coverUrl: null,
+      heroUrl: null,
+      description: "",
+      updateAvailable: true,
+      downloading: false,
+      bytesDownloaded: 0,
+      bytesToDownload: 0,
+      cloudSavesSupported: false,
+      dlcCount: 0,
+    };
+    S.steamSummaries = [steamItem];
+    S.steamSummariesMap = new Map([[steamItem.key, steamItem]]);
+    S.steamDirectInstalling.add("2221490");
+    S.steamDirectProgress["2221490"] = {
+      appId: "2221490",
+      name: "Tom Clancy's The Division 2",
+      phase: "downloading",
+      doneBytes: 128 * 1024 * 1024,
+      totalBytes: 400 * 1024 * 1024,
+      bytesPerSec: 1_700_000,
+      filesDone: 1,
+      totalFiles: 2,
+      file: "TheDivision2.exe",
+    };
+
+    const html = renderDownloads();
+    expect(html).toContain("128 MB / 400 MB");
+    expect(html).not.toContain("100.5 GB");
+    expect(html).not.toContain(`data-act="steam-action" data-id="2221490"`);
+  });
 });

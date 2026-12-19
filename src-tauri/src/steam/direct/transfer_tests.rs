@@ -237,41 +237,122 @@ fn staging_guard_preserves_partial_files_until_success() {
 }
 
 #[test]
+fn update_work_plan_counts_only_changed_files() {
+    let mut same_old = ManifestFile::new("data\\base.pak".into(), 1_000);
+    same_old.sha_content = Some([1u8; 20]);
+    let same_new = same_old.clone();
+    let mut changed_old = ManifestFile::new("TheDivision2.exe".into(), 500);
+    changed_old.sha_content = Some([2u8; 20]);
+    let mut changed_new = ManifestFile::new("TheDivision2.exe".into(), 600);
+    changed_new.sha_content = Some([3u8; 20]);
+    let added = ManifestFile::new("patch\\new.bin".into(), 40);
+    let old = DepotManifest::new(vec![same_old, changed_old]);
+    let new = DepotManifest::new(vec![same_new, changed_new, added]);
+
+    let (work, total) = depot_work_files(&new, Some(&old));
+    assert_eq!(total, 640);
+    assert_eq!(work.len(), 2);
+    assert_eq!(work.get("TheDivision2.exe"), Some(&600));
+    assert_eq!(work.get("patch\\new.bin"), Some(&40));
+    assert!(!work.contains_key("data\\base.pak"));
+
+    // Without an old manifest every file is planned so verification skips
+    // still advance progress instead of leaving it stuck at zero.
+    let (all, total_all) = depot_work_files(&new, None);
+    assert_eq!(all.len(), 3);
+    assert_eq!(total_all, 1_640);
+}
+
+#[test]
+fn update_download_estimate_counts_only_new_chunks() {
+    use steamroom::depot::manifest::ManifestChunk;
+
+    let same_old = ManifestFile::new("data\\base.pak".into(), 100);
+    let same_new = same_old.clone();
+
+    let chunk = |id: u8, uncompressed: u32, compressed: Option<u32>| {
+        let mut value = ManifestChunk::new(ChunkId([id; 20]), 0, uncompressed);
+        value.compressed_size = compressed;
+        value
+    };
+    let mut changed_old = ManifestFile::new("TheDivision2.exe".into(), 300);
+    changed_old.chunks = vec![chunk(1, 100, Some(40)), chunk(2, 200, Some(90))];
+    let mut changed_new = ManifestFile::new("TheDivision2.exe".into(), 250);
+    changed_new.chunks = vec![chunk(1, 100, Some(40)), chunk(3, 150, Some(60))];
+    let mut added = ManifestFile::new("patch\\new.bin".into(), 70);
+    added.chunks = vec![chunk(4, 70, None)];
+
+    let old = DepotManifest::new(vec![same_old, changed_old]);
+    let new = DepotManifest::new(vec![same_new, changed_new, added]);
+    // Chunk 1 is copied from the old install; chunk 3 (compressed 60) and the
+    // added file's chunk (fallback to its 70-byte uncompressed size) are new.
+    assert_eq!(depot_update_download_bytes(&new, &old), 130);
+}
+
+#[test]
 fn chunk_progress_advances_before_a_file_completes() {
-    let mut progress = DepotProgressTracker::new(2, 4);
-    progress.apply(
-        &DownloadEvent::DownloadStarted {
-            total_bytes: 500,
-            total_files: 4,
-        },
-        2,
-    );
-    progress.apply(
-        &DownloadEvent::FileStarted {
-            filename: "big.pak".into(),
-        },
-        2,
-    );
-    progress.apply(&DownloadEvent::ChunkCompleted { bytes: 100 }, 2);
-    progress.apply(&DownloadEvent::ChunkCompleted { bytes: 50 }, 2);
+    let mut work = HashMap::new();
+    work.insert("big.pak".to_string(), 200);
+    let mut progress = DepotProgressTracker::new(2, work);
+    progress.apply(&DownloadEvent::FileStarted {
+        filename: "big.pak".into(),
+    });
+    progress.apply(&DownloadEvent::ChunkCompleted { bytes: 100 });
+    progress.apply(&DownloadEvent::ChunkCompleted { bytes: 50 });
     assert_eq!(progress.done_bytes(), 150);
-    progress.apply(
-        &DownloadEvent::FileCompleted {
-            filename: "big.pak".into(),
-        },
-        2,
-    );
-    progress.apply(
-        &DownloadEvent::DepotProgress {
-            completed_bytes: 200,
-            total_bytes: 500,
-        },
-        2,
-    );
+    progress.apply(&DownloadEvent::FileCompleted {
+        filename: "big.pak".into(),
+    });
+    progress.apply(&DownloadEvent::DepotProgress {
+        completed_bytes: 200,
+        total_bytes: 500,
+    });
     assert_eq!(progress.done_bytes(), 200);
     assert_eq!(progress.local_files, 1);
-    assert_eq!(progress.total_files, 6);
+    assert_eq!(progress.total_files, 3);
     assert_eq!(progress.file, "big.pak");
+}
+
+#[test]
+fn update_progress_ignores_unchanged_files_and_full_depot_totals() {
+    let mut work = HashMap::new();
+    work.insert("TheDivision2.exe".to_string(), 150);
+    let mut progress = DepotProgressTracker::new(0, work);
+    progress.apply(&DownloadEvent::FileSkipped {
+        filename: "big\\base.pak".into(),
+    });
+    assert_eq!(progress.done_bytes(), 0);
+
+    progress.apply(&DownloadEvent::FileStarted {
+        filename: "TheDivision2.exe".into(),
+    });
+    progress.apply(&DownloadEvent::ChunkCompleted { bytes: 100 });
+    assert_eq!(progress.done_bytes(), 100);
+    progress.apply(&DownloadEvent::FileCompleted {
+        filename: "TheDivision2.exe".into(),
+    });
+    assert_eq!(progress.done_bytes(), 150);
+
+    // steamroom's DepotProgress still reports the whole manifest's bytes; it
+    // must not jump a small update to the full install size.
+    progress.apply(&DownloadEvent::DepotProgress {
+        completed_bytes: 99_000,
+        total_bytes: 100_000,
+    });
+    assert_eq!(progress.done_bytes(), 150);
+    assert_eq!(progress.local_files, 1);
+}
+
+#[test]
+fn update_progress_counts_a_planned_file_already_current_on_disk() {
+    let mut work = HashMap::new();
+    work.insert("patch.bin".to_string(), 80);
+    let mut progress = DepotProgressTracker::new(0, work);
+    progress.apply(&DownloadEvent::FileSkipped {
+        filename: "patch.bin".into(),
+    });
+    assert_eq!(progress.done_bytes(), 80);
+    assert_eq!(progress.local_files, 1);
 }
 
 #[test]
