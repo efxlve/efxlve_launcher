@@ -1059,7 +1059,7 @@ fn has_active_download(app: &AppHandle) -> bool {
         .lock()
         .map(|state| state.active.is_some())
         .unwrap_or(false)
-        || legendary::transfers::verify_active();
+        || legendary::transfers::exclusive_active();
     let gog = gogdl::transfers::GOG_DL_STATE
         .lock()
         .map(|state| {

@@ -43,7 +43,7 @@ pub use paths::*;
 // queue.rs: EpicDlState, DlProgress, DlPaused, DlQueueStatus, ResumableDownload, emit_progress_full, epic_install_game, epic_install_with_options, epic_resumable_downloads, epic_resume_pending_download, epic_cancel_download, epic_pause_download, epic_resume_download, epic_reorder_queue, epic_get_queue
 #[allow(unused_imports)]
 pub use queue::*;
-pub(crate) use queue::{begin_verify, stop_transfer_on_exit, transfer_active, verify_active};
+pub(crate) use queue::{begin_exclusive, exclusive_active, stop_transfer_on_exit, transfer_active};
 
 // tree.rs: legendary downloads die with the launcher and a boot sweep ends
 // leftovers from an earlier run that still hold installed.json.lock.

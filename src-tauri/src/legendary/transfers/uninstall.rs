@@ -23,9 +23,9 @@ pub async fn epic_uninstall_game(
     app_name: String,
     keep_files: bool,
 ) -> Result<String, String> {
-    if super::queue::any_download_in_flight(&app) {
-        return Err("@t:dl.anotherActive".into());
-    }
+    // Uninstall runs legendary and deletes a folder; hold the exclusive slot so
+    // an install cannot start in the same folder or race installed.json.
+    let _exclusive = super::queue::begin_exclusive(&app)?;
     let bin = resolve_bin(&app)?;
     let config = crate::legendary::skip::default_config_dir();
 

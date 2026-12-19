@@ -56,30 +56,30 @@ fn set_transfer_active(active: bool) {
     TRANSFER_ACTIVE.store(active, Ordering::Relaxed);
 }
 
-/// True while an Epic verify/repair owns the slot. Verify can rewrite
-/// installed.json and repair files, so installs, uninstalls and moves must
-/// wait instead of racing it.
-static VERIFY_ACTIVE: AtomicBool = AtomicBool::new(false);
+/// True while an exclusive Epic job (verify/repair/uninstall) owns the store
+/// slot. Such jobs rewrite installed.json or delete files, so installs, moves
+/// and other maintenance must wait instead of racing them.
+static EXCLUSIVE_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-pub(crate) fn verify_active() -> bool {
-    VERIFY_ACTIVE.load(Ordering::Relaxed)
+pub(crate) fn exclusive_active() -> bool {
+    EXCLUSIVE_ACTIVE.load(Ordering::Relaxed)
 }
 
-/// Keeps the verify slot claimed for the command's lifetime; dropping it
-/// releases the slot and starts whatever was queued behind the verify.
-pub(crate) struct VerifyGuard {
+/// Keeps the exclusive slot claimed for the command's lifetime; dropping it
+/// releases the slot and starts whatever was queued behind the job.
+pub(crate) struct ExclusiveGuard {
     app: AppHandle,
 }
 
-impl Drop for VerifyGuard {
+impl Drop for ExclusiveGuard {
     fn drop(&mut self) {
-        VERIFY_ACTIVE.store(false, Ordering::Relaxed);
+        EXCLUSIVE_ACTIVE.store(false, Ordering::Relaxed);
         pump_queue(&self.app);
     }
 }
 
-pub(crate) fn begin_verify(app: &AppHandle) -> Result<VerifyGuard, String> {
-    if VERIFY_ACTIVE.swap(true, Ordering::Relaxed) {
+pub(crate) fn begin_exclusive(app: &AppHandle) -> Result<ExclusiveGuard, String> {
+    if EXCLUSIVE_ACTIVE.swap(true, Ordering::Relaxed) {
         return Err("@t:dl.anotherActive".to_string());
     }
     let busy = {
@@ -91,10 +91,10 @@ pub(crate) fn begin_verify(app: &AppHandle) -> Result<VerifyGuard, String> {
         result
     };
     if busy {
-        VERIFY_ACTIVE.store(false, Ordering::Relaxed);
+        EXCLUSIVE_ACTIVE.store(false, Ordering::Relaxed);
         return Err("@t:dl.anotherActive".to_string());
     }
-    Ok(VerifyGuard { app: app.clone() })
+    Ok(ExclusiveGuard { app: app.clone() })
 }
 
 /// The same tree kill for a sync caller (the start path cannot await).
@@ -560,7 +560,7 @@ pub(super) fn forget_pending(app_name: &str) {
 
 /// True while any Epic transfer is running or queued.
 pub(crate) fn any_download_in_flight(app: &AppHandle) -> bool {
-    if verify_active() {
+    if exclusive_active() {
         return true;
     }
     let state = app.state::<AppState>();
@@ -632,7 +632,7 @@ pub(super) fn start_download_request(
     let generation = {
         let state = app.state::<AppState>();
         let mut s = state.epic_dl.lock().map_err(|e| e.to_string())?;
-        if verify_active() {
+        if exclusive_active() {
             return Err("@t:dl.anotherActive".into());
         }
         if s.active.is_some() {
@@ -1730,7 +1730,7 @@ pub(super) fn pump_queue(app: &AppHandle) {
             Ok(g) => g,
             Err(_) => return,
         };
-        if s.active.is_some() || verify_active() {
+        if s.active.is_some() || exclusive_active() {
             return;
         }
         let next = s.queue.pop_front();
@@ -1774,7 +1774,7 @@ pub async fn epic_install_game(
         {
             return Err("@t:dl.alreadyQueued".into());
         }
-        if s.active.is_some() || verify_active() {
+        if s.active.is_some() || exclusive_active() {
             drop(s);
             let mut s = state.epic_dl.lock().map_err(|e| e.to_string())?;
             s.queue.push_back(PendingDownload {
@@ -1856,7 +1856,7 @@ pub async fn epic_install_with_options(
         {
             return Err("@t:dl.alreadyQueued".into());
         }
-        if s.active.is_some() || verify_active() {
+        if s.active.is_some() || exclusive_active() {
             s.queue.push_back(PendingDownload {
                 app_name: app_name.clone(),
                 install_tags,
@@ -1988,7 +1988,7 @@ pub async fn epic_resume_pending_download(app: AppHandle) -> Result<String, Stri
         if s.queue.is_empty() {
             s.queue = read_queue_snapshot();
         }
-        if s.active.is_some() || verify_active() {
+        if s.active.is_some() || exclusive_active() {
             return Ok("@t:dl.alreadyQueued".into());
         }
         if pending.is_none() {
@@ -2112,7 +2112,7 @@ pub async fn epic_resume_download(
             }
             return Err("@t:dl.anotherActive".into());
         }
-        if verify_active() {
+        if exclusive_active() {
             return Err("@t:dl.anotherActive".into());
         }
         s.paused = false;
@@ -2128,7 +2128,7 @@ pub async fn epic_reorder_queue(
     action: String,
 ) -> Result<DlQueueStatus, String> {
     if action == "now" {
-        if verify_active() {
+        if exclusive_active() {
             return Err("@t:dl.anotherActive".into());
         }
         let (item, prev_pid) = {
