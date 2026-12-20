@@ -54,8 +54,10 @@ export function updateSidebarActive(): void {
 function syncPageGameCount(): void {
   const el = document.getElementById("lib-heading-count");
   if (!el) return;
-  const visible = S.view === "library" && S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : totalLibraryGamesCount();
-  const show = S.view === "library" && !isGameOverlayOpen() && visible > 0;
+  const total = totalLibraryGamesCount();
+  // Keep the count visible for a narrowed-down zero result ("0 of 200 games");
+  // only a genuinely empty library hides it.
+  const show = S.view === "library" && !isGameOverlayOpen() && total > 0;
   const label = libraryHeadingLabel();
   if (el.textContent !== label) el.textContent = label;
   el.hidden = !show;

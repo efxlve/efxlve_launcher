@@ -1532,8 +1532,10 @@ export function renderSkeletonLibrary(): string {
 export function syncLibraryHeadingCount(): void {
   const el = document.getElementById("lib-heading-count");
   if (!el) return;
-  const visible = S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : totalLibraryGamesCount();
-  const show = S.view === "library" && !isGameOverlayOpen() && visible > 0;
+  const total = totalLibraryGamesCount();
+  // Keep "0 of 200 games" on screen while a lens or search matches nothing;
+  // only hide the count for an empty library.
+  const show = S.view === "library" && !isGameOverlayOpen() && total > 0;
   el.textContent = libraryHeadingLabel();
   el.hidden = !show;
 }
