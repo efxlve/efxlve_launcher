@@ -715,27 +715,78 @@ mod backend {
         Ok(())
     }
 
-    /// Reads an HTTP request head one byte at a time so no early tunnel bytes
-    /// are consumed with it.
+    /// Returns how many peeked bytes complete the header when `peeked` is
+    /// appended to `head` (no delimiter is assumed to be in `head` yet).
+    pub(super) fn header_end_in_peek(head: &[u8], peeked: &[u8]) -> Option<usize> {
+        const END: &[u8; 4] = b"\r\n\r\n";
+        if let Some(pos) = peeked.windows(4).position(|window| window == END) {
+            return Some(pos + 4);
+        }
+        // The delimiter can straddle the already-drained head and the peek
+        // window; keep the last three head bytes next to the first three
+        // peeked bytes so a split `\r\n\r\n` is still found.
+        let tail_len = head.len().min(3);
+        let tail = &head[head.len() - tail_len..];
+        let prefix_len = peeked.len().min(3);
+        let mut bridge = Vec::with_capacity(tail_len + prefix_len);
+        bridge.extend_from_slice(tail);
+        bridge.extend_from_slice(&peeked[..prefix_len]);
+        for pos in 0..bridge.len().saturating_sub(3) {
+            if &bridge[pos..pos + 4] == END && pos < tail_len && pos + 4 > tail_len {
+                return Some(pos + 4 - tail_len);
+            }
+        }
+        None
+    }
+
+    /// Reads an HTTP request head with `peek` so no early tunnel bytes are
+    /// consumed. Complete chunks are drained at once while any trailing bytes
+    /// stay in the socket for the tunnel or forwarded request.
     async fn read_http_head(stream: &mut TcpStream) -> Option<String> {
-        let mut buf = Vec::with_capacity(256);
-        let mut byte = [0u8; 1];
+        let mut head: Vec<u8> = Vec::with_capacity(512);
+        let mut peek = vec![0u8; HEAD_LIMIT];
         let deadline = tokio::time::Instant::now() + CONNECT_TIMEOUT;
-        while buf.len() < HEAD_LIMIT {
+        loop {
             let left = deadline.saturating_duration_since(tokio::time::Instant::now());
             if left.is_zero() {
                 return None;
             }
-            match timeout(left, stream.read_exact(&mut byte)).await {
-                Ok(Ok(_)) => {}
+            let n = match timeout(left, stream.peek(&mut peek)).await {
+                Ok(Ok(n)) if n > 0 => n,
+                _ => return None,
+            };
+            let window = &peek[..n];
+            if let Some(need) = header_end_in_peek(&head, window) {
+                if head.len() + need > HEAD_LIMIT {
+                    return None;
+                }
+                let mut ending = vec![0u8; need];
+                let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+                if left.is_zero() {
+                    return None;
+                }
+                match timeout(left, stream.read_exact(&mut ending)).await {
+                    Ok(Ok(_)) => {
+                        head.extend_from_slice(&ending);
+                        return String::from_utf8(head).ok();
+                    }
+                    _ => return None,
+                }
+            }
+            if head.len() + n > HEAD_LIMIT {
+                return None;
+            }
+            // No delimiter yet: every peeked byte is still part of the head.
+            let mut chunk = vec![0u8; n];
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            match timeout(left, stream.read_exact(&mut chunk)).await {
+                Ok(Ok(_)) => head.extend_from_slice(&chunk),
                 _ => return None,
             }
-            buf.push(byte[0]);
-            if buf.ends_with(b"\r\n\r\n") {
-                return String::from_utf8(buf).ok();
-            }
         }
-        None
     }
 
     /// Runs the SOCKS5 handshake against ByeDPI for an already resolved IPv4
@@ -1003,6 +1054,17 @@ mod tests {
         );
         assert!(parse_doh_answers("not json").is_empty());
         assert!(parse_doh_answers(r#"{"Status": 3}"#).is_empty());
+    }
+
+    #[test]
+    fn header_end_detects_delimiters_inside_and_across_peek_boundaries() {
+        let head = b"GET / HTTP/1.1\r\nHost: discord.gg\r";
+        let peeked = b"\n\r\nbody";
+        assert_eq!(backend::header_end_in_peek(head, peeked), Some(3));
+        let entire = b"GET / HTTP/1.1\r\nHost: discord.gg\r\n\r\nbody";
+        assert_eq!(backend::header_end_in_peek(&[], entire), Some(36));
+        assert_eq!(backend::header_end_in_peek(b"GET / HTTP/1.1\r\nHost: dis", b"cord.gg\r\n\r\n"), Some(11));
+        assert_eq!(backend::header_end_in_peek(b"GET / HTTP/1.1\r\n", b"Host: disco"), None);
     }
 
     #[test]
