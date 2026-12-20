@@ -355,6 +355,9 @@ function sleep(ms: number): Promise<void> {
 function genreUiVisible(): boolean {
   return (
     S.isFilterPanelOpen ||
+    S.isColRailOpen ||
+    !S.colRailCollapsed ||
+    S.activeCollectionId !== null ||
     S.libGroupBy === "genre" ||
     S.libGroupBy === "rating" ||
     S.libGroupBy === "year" ||
@@ -497,9 +500,11 @@ async function runIgdbSync(options: IgdbSyncOptions): Promise<IgdbSyncOutcome> {
       if (options.isCancelled?.()) { outcome.stopped = true; break; }
       if (!S.igdbConfigured || S.offlineMode) { outcome.unavailable = true; break; }
       const slice = uids.slice(offset, offset + CHUNK);
-      for (const u of slice) attemptedExternalUids.add(`${cat}:${u.toLowerCase()}`);
       try {
         const rows = await igdbEnrichExternalBatch(cat, slice);
+        // Mark only after the request resolves, so a failed batch is retried on
+        // the next background attempt instead of being skipped for the session.
+        for (const u of slice) attemptedExternalUids.add(`${cat}:${u.toLowerCase()}`);
         if (rows.length > 0 && applyIgdbSummaries(rows)) {
           outcome.enriched += rows.length;
           S.libraryDataRev++;
@@ -528,9 +533,10 @@ async function runIgdbSync(options: IgdbSyncOptions): Promise<IgdbSyncOutcome> {
       await waitForModalClose();
       if (options.isCancelled?.()) { outcome.stopped = true; break; }
       if (!S.igdbConfigured || S.offlineMode) { outcome.unavailable = true; break; }
-      attemptedTitleApps.add(cand.appName);
       try {
         const game = await igdbEnrich(cand.title, cand.year, null, cand.appName);
+        // A transient failure must stay retryable by the next background pass.
+        attemptedTitleApps.add(cand.appName);
         if (game) {
           recordLiveIgdbGame(cand.appName, cand.title, game);
           outcome.enriched++;
