@@ -133,8 +133,7 @@ function coverSizeColumns(
   const width = host?.clientWidth ?? 0;
   if (width <= 0) return 0;
   if (size === "auto") {
-    if (width > 1680) return 8;
-    if (width > 1380) return 7;
+    if (width > 1760) return 7;
     if (width > 1120) return 6;
     if (width > 920) return 5;
     if (width > 720) return 4;

@@ -173,7 +173,7 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .notif-panel, .lib-filter-panel, .custom-game-modal,
+  .changelog-dialog, .notif-panel, .lib-filter-panel, .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal,
   .screenshots-empty-panel, .notes-empty-panel, .drawer-notes, .ach-empty-panel, .dlc-empty-panel, .ach-search-empty-wrap
 ) {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0, rgba(255, 255, 255, 0.89) 44px, rgba(244, 251, 255, 0.86) 100%);

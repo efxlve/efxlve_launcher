@@ -568,7 +568,10 @@ export function uniqueStoreSummaries(): readonly EpicSummary[] {
   const byId = new Map<string, EpicSummary>();
   const add = (s: EpicSummary): void => {
     if (S.hiddenGames.has(s.appName)) return;
-    const id = canonicalGameTitle(s.title) || `key:${s.appName.toLowerCase()}`;
+    // Match libraryBaseItems(): dedupe by the original store title before any
+    // user rename so renaming a custom copy never collapses two distinct rows.
+    const rawTitle = s.originalTitle || s.title;
+    const id = canonicalGameTitle(rawTitle) || `\0${s.appName}`;
     const current = byId.get(id);
     if (!current || (!current.installed && s.installed)) byId.set(id, s);
   };
@@ -924,15 +927,14 @@ let totalCountKey = "";
 let totalCountValue = 0;
 
 export function totalLibraryGamesCount(): number {
-  // The header and search placeholder share this count with the rail's All row.
-  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.hiddenGames.size}`;
+  // The header, search placeholder and rail All row share this exact total.
+  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.separateCopies ? 1 : 0}:${S.hiddenGames.size}`;
   if (totalCountKey === cacheKey) return totalCountValue;
   const seen = new Set<string>();
   let count = 0;
   const add = (key: string, title: string): void => {
     if (S.hiddenGames.has(key)) return;
-    const canon = canonicalGameTitle(title);
-    const id = canon || key;
+    const id = S.separateCopies ? key : (canonicalGameTitle(title) || `\0${key}`);
     if (seen.has(id)) return;
     seen.add(id);
     count++;

@@ -156,7 +156,8 @@ describe("library toolbar", () => {
     const search = document.getElementById("lib-search-input") as HTMLInputElement;
     expect(search.value).toBe("hades");
     expect(document.querySelector<HTMLElement>(".lib-search-clear")?.hidden).toBe(false);
-    expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn .sort-btn-label")?.textContent).toBe(t("lib.groupTip", { label: t("lib.groupStatus") }));
+    expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn .sort-btn-label")?.textContent).toBe(t("lib.groupStatus"));
+    expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn")?.getAttribute("aria-label")).toBe(t("lib.groupTip", { label: t("lib.groupStatus") }));
     expect(document.querySelector<HTMLElement>('#group-dropdown-menu [data-group-by="status"]')?.getAttribute("aria-checked")).toBe("true");
   });
 
@@ -180,9 +181,11 @@ describe("library toolbar", () => {
     S.pinnedCollections = new Set(["c1", "c2"]);
     S.activeCollectionId = "c1";
     const html = renderLibraryToolbar();
+    expect(html).toContain('class="lib-nav-strip"');
     expect(html).toContain('id="lib-pinned-chips"');
     expect(html).toContain('data-act="select-col-filter" data-col-id="c1"');
     expect(html).toContain('data-act="select-col-filter" data-col-id="c2"');
+    expect(html).toContain('data-act="open-col-rail"');
     expect(html).toContain('data-act="select-group-by" data-group-by="letter"');
     expect(html).toContain('data-act="lib-view-mode" data-val="split"');
     expect(html).toContain('data-act="cover-size-set" data-size="micro"');

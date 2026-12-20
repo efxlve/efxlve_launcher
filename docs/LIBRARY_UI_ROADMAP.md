@@ -123,27 +123,30 @@ toolbar shows the `Collections` toggle and the segmented quick views
   Pin toggles and reorders refresh only the rail host via
   `refreshCollectionRailInPlace()`.
 
-### 2.3 Toolbar (`src/features/library/library-toolbar.ts`)
+### 2.3 Navigation strip & Toolbar (`src/features/library/library-toolbar.ts`)
 
-A single sticky row (`.lib-head.lib-toolbar`) inside `.lib-content`, 44 px tall,
-auto-hiding on downward scroll through `library-head.ts` (state classes live on
-`#view`).
-
-- **Left:** `Collections` toggle, the `All | Installed | Favorites` segmented
-  control, and up to three pinned collection chips (shown while the rail is
-  unpinned or in Split view), then the library search (`#lib-search-input`) with
-  search icon, clear button and `/` hint, bound to `S.query` with a 120 ms
-  debounce (`queueLibrarySearch`). `/` and `Ctrl+F` focus the field; `Esc` clears
-  it, then blurs; `Ctrl+K` opens the global palette (including collections and
-  series). Placeholder follows `lib.searchLibraryCount` ("Search N games").
-- **Right:** `All Stores` trigger (existing multi-select store menu, stays open
-  across toggles), `Sort` trigger, separate `Group` trigger (`None`, `Install
-  status`, `Letter (A–Z)`, `Store`, `Genre`, `Playtime`, `Release decade`,
-  `Collection`; highlighted while active), `Filters` button with active-count
-  badge, `View` popover and `⋯` overflow.
+- **Tier 1 — Navigation strip (`.lib-nav-strip`, 36 px, scrolls with page):**
+  Shown while the Collections rail is unpinned (default) or in Split view;
+  hides automatically when the rail is pinned. Left side carries borderless text
+  tabs (`All`, `Installed` and `Favorites` with inline counts when non-zero, a
+  thin hairline divider, and up to three user-pinned collections) with a 2 px
+  bottom accent underline on the active tab. Right side holds the quiet
+  `Collections` drawer trigger (`open-col-rail`, `Ctrl+B`).
+- **Tier 2 — Sticky utility bar (`.lib-head.lib-toolbar`, 40 px):**
+  Auto-hides on downward scroll through `library-head.ts` (state classes live
+  on `#view`).
+  - **Left:** Scoped library search (`#lib-search-input`) with search icon,
+    clear button and `/` hint, bound to `S.query` with a 120 ms debounce
+    (`queueLibrarySearch`). `/` and `Ctrl+F` focus the field; `Esc` clears it,
+    then blurs; `Ctrl+K` opens the global palette (including collections and
+    series). Placeholder follows `lib.searchLibraryCount` ("Search N games").
+  - **Right:** Quiet resting controls (surfaces appear on hover, open menu, or
+    active state): `All Stores`, `Sort`, concise `Group` (`Group by` when off,
+    otherwise the active dimension such as `Install status` or `Letter (A–Z)`),
+    `Filters` with active-count badge, `View` popover and `⋯` overflow.
   - The **View** popover holds the **`Grid` / `List` / `Split`** segmented
-    control and the density list for Grid (`Auto` scaling up to 7–8 columns on
-    wide monitors, `Micro` at 108 px minimum tiles, `Compact`, `Standard`,
+    control and the density list for Grid (`Auto` at 6 columns on 1080p/1440p
+    and 7 above 1760 px, `Micro` at 108 px minimum tiles, `Compact`, `Standard`,
     `Large`, `XL`) or List (`Compact`, `Standard`, `Large`). Switching view mode
     or density updates the mounted view in place and keeps the popover open.
   - **`Split` view** (`src/features/library/library-split.ts`) pairs a sticky

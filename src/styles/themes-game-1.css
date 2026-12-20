@@ -116,8 +116,19 @@
   color: var(--text);
   border-radius: 2px;
 }
+/* Keep Library utility toolbar triggers quiet at rest so they recede behind game covers. */
+:root[data-surface="neongrid"] .lib-toolbar :is(.lib-sort-btn, .lib-filter-btn, .lib-more-btn) {
+  background: transparent;
+  border-color: transparent;
+  color: #a6acb8;
+}
+:root[data-surface="neongrid"] .lib-toolbar :is(.lib-group-btn.is-active, .lib-filter-btn.active) {
+  background: rgba(252, 238, 10, 0.1);
+  border-color: rgba(252, 238, 10, 0.34);
+  color: #fcee0a;
+}
 :root[data-surface="neongrid"] .btn:not(.primary, .install, .play, .update, .danger, .win-btn, .winbar-btn):hover,
-:root[data-surface="neongrid"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
+:root[data-surface="neongrid"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-more-btn) {
   border-color: #fcee0a;
   color: #fcee0a;
   background: rgba(252, 238, 10, 0.1);
@@ -250,26 +261,45 @@
 }
 
 /* Neon Grid: Inputs & Search */
-:root[data-surface="neongrid"] :is(input:not([type="range"], [type="checkbox"], [type="radio"], .install-path-input), select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input) {
+:root[data-surface="neongrid"] :is(input:not([type="range"], [type="checkbox"], [type="radio"], .install-path-input, .lib-search-input), select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .page-search, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input) {
   background: #08090d;
   border: 1px solid rgba(252, 238, 10, 0.22);
   color: #fefefe;
   border-radius: 2px;
 }
-/* The install path input is borderless inside its own wrapper. Styling the
-   input as well drew a second border and focus ring inside the frame. */
+/* Borderless inner inputs inside framed wrappers must not paint a second box. */
+:root[data-surface="neongrid"] .lib-search-input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #fefefe;
+}
 :root[data-surface="neongrid"] .install-path-input-wrap {
   background: #08090d;
   border: 1px solid rgba(252, 238, 10, 0.22);
   border-radius: 2px;
 }
-:root[data-surface="neongrid"] :is(input:not(.install-path-input), select, textarea, .input, .text-input, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input):focus,
+:root[data-surface="neongrid"] :is(input:not(.install-path-input, .lib-search-input), select, textarea, .input, .text-input, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input):focus,
 :root[data-surface="neongrid"] .search:focus-within,
+:root[data-surface="neongrid"] .lib-search-wrap:focus-within,
 :root[data-surface="neongrid"] .col-search-wrap:focus-within,
 :root[data-surface="neongrid"] .page-search:hover,
 :root[data-surface="neongrid"] .install-path-input-wrap:focus-within {
   border-color: #fcee0a;
   box-shadow: 0 0 0 2px rgba(252, 238, 10, 0.3);
+}
+:root[data-surface="neongrid"] .lib-nav-strip .lib-tab.active {
+  color: #fcee0a;
+}
+:root[data-surface="neongrid"] .lib-page.col-rail-collapsed .col-rail,
+:root[data-surface="neongrid"] .lib-page.is-split .col-rail {
+  background: rgba(10, 12, 16, 0.97);
+  border-right-color: rgba(252, 238, 10, 0.22);
+}
+:root[data-surface="neongrid"] :is(.lib-split-nav, .lib-split-detail) {
+  background: rgba(10, 12, 16, 0.94);
+  border-color: rgba(252, 238, 10, 0.18);
+  border-radius: 3px;
 }
 /* The header search is a button, not an input. Keep its label readable instead
    of inheriting the muted placeholder colour from the shell rule. */
@@ -301,7 +331,7 @@
 :root[data-surface="neongrid"] .search:focus-within > svg {
   color: #fcee0a;
 }
-:root[data-surface="neongrid"] :is(.page-search, .search) .kbd {
+:root[data-surface="neongrid"] :is(.page-search, .search, .lib-search-wrap) .kbd {
   color: #a6acb8;
   border-color: rgba(252, 238, 10, 0.22);
   background: #0d0f15;

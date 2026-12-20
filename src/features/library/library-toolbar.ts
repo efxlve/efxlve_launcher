@@ -1,15 +1,20 @@
 /**
- * The library's single sticky toolbar.
+ * Library navigation strip and sticky utility toolbar.
  *
- * Left: the Collections toggle and quick views (shown only while the rail is
- * hidden), then the scoped library search. Right: Store, Sort, Group, Filters,
- * View and the overflow menu. Only one menu is open at a time through
+ * Tier 1 (`.lib-nav-strip`): borderless text tabs (`All`, `Installed`,
+ * `Favorites`, plus up to three user-pinned collections) on the left and the
+ * `Collections` drawer trigger on the right. Shown whenever the Collections
+ * rail is not pinned beside the grid; scrolls away naturally with the page.
+ *
+ * Tier 2 (`.lib-head.lib-toolbar`): single sticky 40 px utility bar holding
+ * the scoped search on the left and quiet Store, Sort, Group, Filters, View
+ * and overflow controls on the right. Only one menu is open at a time through
  * `S.libOpenMenu`; toggling a menu patches the DOM in place, no re-render.
  */
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
-import { totalLibraryGamesCount } from "../../core/selectors";
+import { totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
@@ -68,32 +73,55 @@ export function quickViewActive(view: QuickView): boolean {
   return S.activeCollectionId === "fav";
 }
 
-function quickViewButton(view: QuickView, label: string): string {
-  const active = quickViewActive(view);
-  return `<button type="button" class="lib-tab${active ? " active" : ""}" data-act="lib-quick-view" data-view="${view}" aria-pressed="${active}">${esc(label)}</button>`;
+function quickViewCounts(): { installed: number; fav: number } {
+  const games = uniqueStoreSummaries();
+  let installed = 0;
+  let fav = 0;
+  for (let i = 0; i < games.length; i++) {
+    const g = games[i];
+    if (g.installed) installed++;
+    if (S.epicFav.has(g.appName)) fav++;
+  }
+  return { installed, fav };
 }
 
-/** Compact one-click chips for user-pinned collections shown while the rail is collapsed. */
+function quickViewButton(view: QuickView, label: string, count = 0): string {
+  const active = quickViewActive(view);
+  const countHtml = count > 0 ? `<span class="lib-tab-count tabular-nums" data-tab-count="${view}">${count}</span>` : "";
+  return `<button type="button" class="lib-tab${active ? " active" : ""}" data-act="lib-quick-view" data-view="${view}" aria-pressed="${active}"><span>${esc(label)}</span>${countHtml}</button>`;
+}
+
+/** True when the active lens lives in the Collections drawer (not a top-level quick view or pinned tab). */
+function hasDrawerLensActive(): boolean {
+  if (!S.activeCollectionId || S.activeCollectionId === "all" || S.activeCollectionId === "fav") return false;
+  return !S.pinnedCollections.has(S.activeCollectionId);
+}
+
+/** Borderless navigation tabs for user-pinned collections (max 3) shown in the nav strip. */
 export function renderPinnedToolbarChips(): string {
   if (S.pinnedCollections.size === 0 || S.epicCollections.length === 0) return "";
   const byId = new Map(S.epicCollections.map((c) => [c.id, c]));
-  const chips: string[] = [];
+  const tabs: string[] = [];
   for (const id of S.pinnedCollections) {
     const col = byId.get(id);
     if (!col) continue;
     const active = S.activeCollectionId === col.id;
     const smart = isSmartStoredCollection(col);
     const marker = isCollectionIcon(col.emoji) ? collectionMarker(col.emoji, 13) : icon(smart ? "sparkles" : "folder", 13);
-    chips.push(
-      `<button type="button" class="lib-pinned-chip${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(col.id)}" aria-pressed="${active}" title="${esc(col.name)}"><span class="lib-pinned-chip-icon">${marker}</span><span class="lib-pinned-chip-name">${esc(col.name)}</span></button>`,
+    tabs.push(
+      `<button type="button" class="lib-tab lib-pinned-chip${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(col.id)}" aria-pressed="${active}" title="${esc(col.name)}"><span class="lib-pinned-chip-icon">${marker}</span><span class="lib-pinned-chip-name">${esc(col.name)}</span></button>`,
     );
-    if (chips.length >= MAX_PINNED_COLLECTIONS) break;
+    if (tabs.length >= MAX_PINNED_COLLECTIONS) break;
   }
-  if (chips.length === 0) return "";
-  return `<div class="lib-pinned-chips" id="lib-pinned-chips" role="group" aria-label="${esc(t("lib.collections"))}">${chips.join("")}</div>`;
+  if (tabs.length === 0) return "";
+  return `<div class="lib-pinned-chips" id="lib-pinned-chips" role="group" aria-label="${esc(t("lib.collections"))}"><span class="lib-nav-sep" aria-hidden="true"></span>${tabs.join("")}</div>`;
 }
 
-/** Toolbar markup; lives inside `.lib-content` above `#lib-results`. */
+function groupButtonLabel(currentLabel: string): string {
+  return S.libGroupBy === "none" ? t("lib.groupByHeader") : currentLabel;
+}
+
+/** Navigation strip + sticky utility bar; lives inside `.lib-content` above `#lib-results`. */
 export function renderLibraryToolbar(): string {
   const sortOpts = getSortOptions();
   const currentSort = sortOpts.find((option) => option.id === S.epicSort) ?? sortOpts[0];
@@ -101,21 +129,32 @@ export function renderLibraryToolbar(): string {
   const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
   const filterCount = libFiltersActiveCount();
   const total = totalLibraryGamesCount();
+  const counts = quickViewCounts();
+  const colCount = S.epicCollections.length;
+  const drawerLens = hasDrawerLensActive();
   const viewIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
   const viewTitle = S.epicViewMode === "list" ? t("lib.viewList") : S.epicViewMode === "split" ? t("lib.viewSplit") : t("lib.viewGrid");
   const menu = S.libOpenMenu;
   return `
-    <div class="lib-head lib-toolbar" role="toolbar" aria-label="${esc(t("nav.library"))}">
-      <div class="lib-toolbar-left">
-        <button type="button" class="btn ghost small lib-col-toggle" data-act="open-col-rail" title="${esc(`${t("col.allCollections")} (Ctrl+B)`)}" aria-label="${esc(t("col.allCollections"))}">
-          ${icon("layers", 14)}<span class="btn-label">${esc(t("col.allCollections"))}</span>
-        </button>
-        <div class="seg lib-quick-tabs" role="group" aria-label="${esc(t("lib.quickViews"))}">
+    <nav class="lib-nav-strip" aria-label="${esc(t("lib.quickViews"))}">
+      <div class="lib-nav-left">
+        <div class="lib-quick-tabs" role="group" aria-label="${esc(t("lib.quickViews"))}">
           ${quickViewButton("all", t("library.all"))}
-          ${quickViewButton("installed", t("library.installed"))}
-          ${quickViewButton("fav", t("library.favorites"))}
+          ${quickViewButton("installed", t("library.installed"), counts.installed)}
+          ${quickViewButton("fav", t("library.favorites"), counts.fav)}
         </div>
         ${renderPinnedToolbarChips()}
+      </div>
+      <div class="lib-nav-right">
+        <button type="button" class="lib-col-toggle${drawerLens ? " is-active" : ""}" data-act="open-col-rail" title="${esc(`${t("col.allCollections")} (Ctrl+B)`)}" aria-label="${esc(t("col.allCollections"))}">
+          ${icon("layers", 14)}
+          <span class="lib-col-toggle-label">${esc(t("col.allCollections"))}</span>
+          ${colCount > 0 ? `<span class="lib-tab-count tabular-nums">${colCount}</span>` : ""}
+        </button>
+      </div>
+    </nav>
+    <div class="lib-head lib-toolbar" role="toolbar" aria-label="${esc(t("nav.library"))}">
+      <div class="lib-toolbar-left">
         <div class="lib-search-wrap">
           <span class="lib-search-icon">${icon("search", 14)}</span>
           <input id="lib-search-input" class="lib-search-input" type="text" value="${esc(S.query)}" placeholder="${esc(t("lib.searchLibraryCount", { count: total }))}" autocomplete="off" spellcheck="false" aria-label="${esc(t("lib.searchLibrary"))}" />
@@ -129,7 +168,7 @@ export function renderLibraryToolbar(): string {
           <button type="button" class="btn lib-sort-btn lib-sort-trigger" data-act="toggle-lib-menu" data-menu="sort" aria-haspopup="menu" aria-expanded="${menu === "sort"}" title="${esc(t("lib.sortTip", { label: currentSort.label }))}" aria-label="${esc(t("lib.sortTip", { label: currentSort.label }))}">
             <span class="lib-sort-icon">${icon("arrow-down-a-z", 13)}</span>
             <span class="sort-btn-label btn-label">${esc(currentSort.label)}</span>
-            ${icon("chevron-down", 14)}
+            ${icon("chevron-down", 13)}
           </button>
           <div id="sort-dropdown-menu" class="sort-dropdown-menu${menu === "sort" ? " show" : ""}" role="menu" aria-label="${esc(t("lib.sortByHeader"))}">
             <div class="sort-menu-section-label">${esc(t("lib.sortByHeader"))}</div>
@@ -140,8 +179,8 @@ export function renderLibraryToolbar(): string {
         <div class="sort-dropdown-container" data-lib-menu-root="group">
           <button type="button" class="btn lib-sort-btn lib-group-btn${S.libGroupBy !== "none" ? " is-active" : ""}" data-act="toggle-lib-menu" data-menu="group" aria-haspopup="menu" aria-expanded="${menu === "group"}" title="${esc(t("lib.groupTip", { label: currentGroup.label }))}" aria-label="${esc(t("lib.groupTip", { label: currentGroup.label }))}">
             <span class="lib-sort-icon">${icon("rows", 13)}</span>
-            <span class="sort-btn-label btn-label">${esc(t("lib.groupTip", { label: currentGroup.label }))}</span>
-            ${icon("chevron-down", 14)}
+            <span class="sort-btn-label btn-label">${esc(groupButtonLabel(currentGroup.label))}</span>
+            ${icon("chevron-down", 13)}
           </button>
           <div id="group-dropdown-menu" class="sort-dropdown-menu group-dropdown-menu${menu === "group" ? " show" : ""}" role="menu" aria-label="${esc(t("lib.groupByHeader"))}">
             <div class="sort-menu-section-label">${esc(t("lib.groupByHeader"))}</div>
@@ -157,7 +196,7 @@ export function renderLibraryToolbar(): string {
           <button type="button" class="btn lib-sort-btn lib-view-btn" data-act="toggle-lib-menu" data-menu="view" aria-haspopup="menu" aria-expanded="${menu === "view"}" title="${esc(viewTitle)}" aria-label="${esc(t("lib.view"))}">
             <span class="lib-sort-icon">${icon(viewIcon, 13)}</span>
             <span class="sort-btn-label btn-label">${esc(t("lib.view"))}</span>
-            ${icon("chevron-down", 14)}
+            ${icon("chevron-down", 13)}
           </button>
           ${viewMenuHtml()}
         </div>
@@ -177,17 +216,31 @@ export function renderLibraryToolbar(): string {
 }
 
 /**
- * Patches the toolbar labels, quick-view states, filter badge and search
- * field after an in-place library filter/sort/group change.
+ * Patches the nav strip, toolbar labels, filter badge and search field after an
+ * in-place library filter/sort/group change.
  */
 export function syncLibraryToolbar(): void {
+  const counts = quickViewCounts();
   document.querySelectorAll<HTMLElement>(".lib-quick-tabs [data-act='lib-quick-view']").forEach((btn) => {
     const view = btn.dataset.view as QuickView | undefined;
     if (!view) return;
     const active = quickViewActive(view);
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", String(active));
+    if (view === "installed" || view === "fav") {
+      const next = view === "installed" ? counts.installed : counts.fav;
+      const existing = btn.querySelector<HTMLElement>(".lib-tab-count");
+      if (next > 0) {
+        if (existing) existing.textContent = String(next);
+        else btn.insertAdjacentHTML("beforeend", `<span class="lib-tab-count tabular-nums" data-tab-count="${view}">${next}</span>`);
+      } else {
+        existing?.remove();
+      }
+    }
   });
+
+  const colToggle = document.querySelector<HTMLElement>(".lib-col-toggle");
+  if (colToggle) colToggle.classList.toggle("is-active", hasDrawerLensActive());
 
   const sortOpts = getSortOptions();
   const currentSort = sortOpts.find((option) => option.id === S.epicSort) ?? sortOpts[0];
@@ -203,7 +256,7 @@ export function syncLibraryToolbar(): void {
   const groupOpts = getGroupByOptions();
   const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
   const groupLabel = document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn .sort-btn-label");
-  if (groupLabel) groupLabel.textContent = t("lib.groupTip", { label: currentGroup.label });
+  if (groupLabel) groupLabel.textContent = groupButtonLabel(currentGroup.label);
   const groupBtn = document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn");
   if (groupBtn) {
     const groupTip = t("lib.groupTip", { label: currentGroup.label });
@@ -252,9 +305,9 @@ export function syncLibraryToolbar(): void {
   syncDensityMenu();
 }
 
-/** Rebuilds or syncs the pinned collection chips in the toolbar in place. */
+/** Rebuilds or syncs the pinned collection tabs in the nav strip in place. */
 export function syncPinnedToolbarChips(): void {
-  const left = document.querySelector<HTMLElement>(".lib-toolbar-left");
+  const left = document.querySelector<HTMLElement>(".lib-nav-left");
   if (!left) return;
   const existing = document.getElementById("lib-pinned-chips");
   const nextHtml = renderPinnedToolbarChips();

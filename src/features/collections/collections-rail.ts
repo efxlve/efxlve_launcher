@@ -14,7 +14,7 @@ import { MAX_PINNED_COLLECTIONS, isCollectionPinned } from "../../core/collectio
 import { COL_RAIL_COLLAPSED_KEY, COL_RAIL_PINNED_KEY, COL_RAIL_SECTIONS_KEY, saveStrSet } from "../../core/constants";
 import { icon, type IconName } from "../../core/icons";
 import { seriesCollectionId } from "../../core/series";
-import { summaryOf, uniqueStoreSummaries } from "../../core/selectors";
+import { summaryOf, totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
@@ -100,11 +100,14 @@ export function collectionRailData(): CollectionRailData {
     railCollectionsSignature(),
     [...S.pinnedCollections].join(","),
     S.hiddenGames.size,
+    S.separateCopies ? 1 : 0,
+    S.showSharedLibrary ? 1 : 0,
   ].join("\x1f");
   if (railDataCache && key === railDataKey) return railDataCache;
 
   const games = uniqueStoreSummaries();
   const totalGames = games.length;
+  const allLibraryCount = totalLibraryGamesCount();
   let installedLibrary = 0;
   let favoritesLibrary = 0;
   for (let i = 0; i < games.length; i++) {
@@ -179,7 +182,7 @@ export function collectionRailData(): CollectionRailData {
 
   railDataKey = key;
   railDataCache = {
-    library: { all: totalGames, installed: installedLibrary, favorites: favoritesLibrary },
+    library: { all: allLibraryCount, installed: installedLibrary, favorites: favoritesLibrary },
     progress,
     series,
     collections,
