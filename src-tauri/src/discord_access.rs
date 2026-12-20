@@ -507,10 +507,33 @@ mod backend {
     }
 
     type DnsCache = HashMap<String, DnsCacheEntry>;
+    type DnsResult = Result<Vec<Ipv4Addr>, String>;
+    type DnsBroadcast = tokio::sync::broadcast::Sender<DnsResult>;
 
     fn dns_cache() -> &'static Mutex<DnsCache> {
         static CACHE: OnceLock<Mutex<DnsCache>> = OnceLock::new();
         CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+    }
+
+    fn dns_inflight() -> &'static Mutex<HashMap<String, DnsBroadcast>> {
+        static INFLIGHT: OnceLock<Mutex<HashMap<String, DnsBroadcast>>> = OnceLock::new();
+        INFLIGHT.get_or_init(|| Mutex::new(HashMap::new()))
+    }
+
+    /// Removes the in-flight entry when the leader request is cancelled.
+    struct InflightGuard<'a> {
+        host: &'a str,
+        armed: bool,
+    }
+
+    impl Drop for InflightGuard<'_> {
+        fn drop(&mut self) {
+            if self.armed {
+                if let Ok(mut map) = dns_inflight().lock() {
+                    map.remove(self.host);
+                }
+            }
+        }
     }
 
     pub(super) fn start(app: &tauri::AppHandle) -> Result<(), String> {
@@ -1100,13 +1123,49 @@ mod backend {
     }
 
     /// Resolves through DNS-over-HTTPS and keeps every IPv4 answer so the relay
-    /// can fall back across edge IPs. Falls back to the system resolver only
-    /// when every DoH endpoint is unreachable, and caches that answer briefly
-    /// so a poisoned plain-DNS reply cannot stick around.
+    /// can fall back across edge IPs. Concurrent connections for one host share
+    /// a single lookup (singleflight), so a cold Discord page does not fan out
+    /// 15–20 parallel DoH requests. Falls back to the system resolver only when
+    /// every DoH endpoint is unreachable, and caches that answer briefly so a
+    /// poisoned plain-DNS reply cannot stick around.
     async fn resolve_ipv4s(http: &reqwest::Client, host: &str) -> Result<Vec<Ipv4Addr>, String> {
         if let Some(ips) = cached_ips(host) {
             return Ok(ips);
         }
+        let follower = {
+            let Ok(mut map) = dns_inflight().lock() else {
+                return resolve_ipv4s_uncached(http, host).await;
+            };
+            if let Some(tx) = map.get(host) {
+                Some(tx.subscribe())
+            } else {
+                let (tx, _) = tokio::sync::broadcast::channel(1);
+                map.insert(host.to_string(), tx);
+                None
+            }
+        };
+        if let Some(mut follower) = follower {
+            return match follower.recv().await {
+                Ok(result) => result,
+                // The leader was cancelled before answering; take over.
+                Err(_) => resolve_ipv4s_uncached(http, host).await,
+            };
+        }
+        let mut guard = InflightGuard { host, armed: true };
+        let result = resolve_ipv4s_uncached(http, host).await;
+        if let Ok(mut map) = dns_inflight().lock() {
+            if let Some(tx) = map.remove(host) {
+                guard.armed = false;
+                let _ = tx.send(result.clone());
+            }
+        }
+        result
+    }
+
+    async fn resolve_ipv4s_uncached(
+        http: &reqwest::Client,
+        host: &str,
+    ) -> Result<Vec<Ipv4Addr>, String> {
         for endpoint in DOH_ENDPOINTS {
             let lookup = async {
                 let response = http
