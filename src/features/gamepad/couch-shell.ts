@@ -308,7 +308,7 @@ export function syncCouchSubbar(): void {
   const toolSelectors = [
     "#store-tabs-bar",
     "#profile-tabs",
-    "#lib-header-add-btn",
+    "#lib-header-toolbar",
     "#store-calendar-btn",
     "#store-launcher-btn",
     "#profile-screenshot-btn",

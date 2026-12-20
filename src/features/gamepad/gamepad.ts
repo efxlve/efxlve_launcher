@@ -219,7 +219,9 @@ export function updateGamepadHud(active = true): void {
   const swap = S.fullscreenSwapAB && S.isFullscreen;
   const focusedKind = focusedAppKind();
   const hasTabs = Boolean(
-    document.querySelector("#profile-tabs:not([hidden]) .tab, #view .tabs .tab, #view .lib-quick-tabs .lib-tab, #view .col-rail .col-rail-row"),
+    document.querySelector(
+      "#profile-tabs:not([hidden]) .tab, #view .tabs .tab, #view .lib-quick-tabs .lib-tab, #view .lib-pinned-chips .lib-pinned-chip, #view .lib-col-toggle, #view .col-rail .col-rail-row",
+    ),
   );
   const ids = couchHintIds({
     view: S.view,
@@ -409,11 +411,14 @@ function switchFilterTab(forward: boolean): void {
   if (overlay) {
     tabs = visibleIn(overlay, "[role='tab'], .tab, .drawer-tab");
   } else if (S.view === "library") {
-    // The bumper cycle walks the visible quick views and collection rail rows
-    // (quick views live in the toolbar only while the rail is hidden).
+    // The bumper cycle walks the visible quick views, pinned collection chips,
+    // the Collections trigger and the open/pinned rail rows. Hidden drawer rows
+    // report a box but are not reachable until the drawer is open.
     tabs = Array.from(
-      document.querySelectorAll<HTMLElement>(".lib-quick-tabs .lib-tab, .col-rail .col-rail-row"),
-    ).filter(isVisibleEl);
+      document.querySelectorAll<HTMLElement>(
+        ".lib-quick-tabs .lib-tab, .lib-pinned-chips .lib-pinned-chip, .lib-col-toggle, .col-rail .col-rail-row",
+      ),
+    ).filter((el) => isVisibleEl(el) && getComputedStyle(el).visibility !== "hidden");
   } else {
     // Profile, changelog and the other pages keep their strip for the pad.
     const strip = currentFocusedEl?.closest<HTMLElement>("[role='tablist'], .tabs");

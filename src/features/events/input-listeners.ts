@@ -516,10 +516,12 @@ document.addEventListener("keydown", (e) => {
     // closes the full-page game overlay. The Split pane's embedded game page is
     // part of the library view and stays mounted.
     const embeddedGame = isSplitGamePageOpen();
-    const hadModal = Boolean(modalRoot.firstElementChild) || embeddedGame;
+    const hadModal = Boolean(modalRoot.firstElementChild);
     if (!embeddedGame) closeGamePage();
     // Escape at the root of the classic couch shell is a second exit route for
-    // keyboard users; an open page must consume the press first.
+    // keyboard users; an open page must consume the press first. The embedded
+    // Split pane is part of the library workspace, not a modal, so it must not
+    // trap Full Screen Mode.
     if (!hadModal && S.isFullscreen) void setFullscreenMode(false);
   }
   if (

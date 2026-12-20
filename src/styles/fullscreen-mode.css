@@ -50,6 +50,27 @@ body.fullscreen-mode .lib-filter-backdrop,
 body.fullscreen-mode .lib-filter-panel {
   top: calc(var(--couch-bar-h) + var(--couch-subbar-h) + 8px);
 }
+/* The sidebar is hidden in Full Screen Mode, so the Collections drawer and
+   its backdrop must also start at the left edge below the couch bar instead of
+   reserving the desktop sidebar width. */
+body.fullscreen-mode .lib-page.col-rail-collapsed .col-rail,
+body.fullscreen-mode .lib-page.is-split .col-rail {
+  top: calc(var(--couch-bar-h) + var(--couch-subbar-h) + 8px);
+  left: 0;
+  right: auto;
+  height: calc(100dvh - var(--couch-bar-h) - var(--couch-subbar-h) - 8px);
+}
+html[dir="rtl"] body.fullscreen-mode .lib-page.col-rail-collapsed .col-rail,
+html[dir="rtl"] body.fullscreen-mode .lib-page.is-split .col-rail {
+  left: auto;
+  right: 0;
+}
+body.fullscreen-mode .lib-page.col-rail-collapsed .col-rail-backdrop,
+body.fullscreen-mode .lib-page.is-split .col-rail-backdrop {
+  top: calc(var(--couch-bar-h) + var(--couch-subbar-h) + 8px);
+  left: 0;
+  right: 0;
+}
 
 /* Account switching fades the shell below the couch bar instead of painting
    over its navigation. */
