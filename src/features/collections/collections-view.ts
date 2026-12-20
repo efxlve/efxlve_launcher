@@ -29,6 +29,8 @@ import { collectionMemberGames, isSmartStoredCollection } from "./collection-rul
 
 /** The picker renders in pages so a 1,000-game library does not build every row before the first paint. */
 const COL_PAGE_SIZE = 120;
+/** Series rows shown in the overview gallery before the "Show all" disclosure. */
+export const GALLERY_SERIES_PREVIEW = 12;
 let colVisible = COL_PAGE_SIZE;
 let colSearchTimer: number | null = null;
 
@@ -735,6 +737,19 @@ export function openCollectionGallery(): void {
   const warmUrls: string[] = [];
   const seriesGroups = librarySeriesGroups();
 
+  const seriesRow = (group: (typeof seriesGroups)[number]): string => `
+    <div class="col-gallery-series-item">
+      <button type="button" class="col-gallery-series-main" data-act="select-col-filter" data-col-id="series:${esc(group.key)}" title="${esc(group.name)}">
+        <span class="col-gallery-series-name">${esc(group.name)}</span>
+        <span class="col-gallery-series-count tabular-nums">${group.games.length}</span>
+      </button>
+      <button type="button" class="col-gallery-series-pin" data-act="series-pin" data-series="${esc(group.key)}" title="${esc(t("col.seriesPin"))}" aria-label="${esc(t("col.seriesPin"))}">
+        ${icon("pin", 13)}
+      </button>
+    </div>`;
+  const seriesPreview = seriesGroups.slice(0, GALLERY_SERIES_PREVIEW);
+  const seriesRest = seriesGroups.slice(GALLERY_SERIES_PREVIEW);
+
   const smartCards = smart.map(({ item, count }, idx) => {
     const iconName = smartIcon(item.id);
     const pct = summaries.length > 0 ? Math.round((count / summaries.length) * 100) : 0;
@@ -772,7 +787,7 @@ export function openCollectionGallery(): void {
     if (foundCovers.length === 0) {
       artHtml = `
         <div class="col-poster-fan empty">
-          ${icon("folder", 34)}
+          ${icon("folder", 26)}
         </div>`;
     } else if (foundCovers.length === 1) {
       artHtml = `
@@ -842,18 +857,37 @@ export function openCollectionGallery(): void {
       </div>`;
   }).join("");
 
+  const addCards = `
+    <button type="button" class="col-gallery-add-card" data-act="open-new-collection-modal" title="${esc(t("col.newTitle"))}">
+      <span class="col-add-card-icon">${icon("plus", 18)}</span>
+      <span class="col-add-card-label">${esc(t("col.newTitle"))}</span>
+    </button>
+    <button type="button" class="col-gallery-add-card col-gallery-add-smart" data-act="open-new-smart-collection" title="${esc(t("col.newSmart"))}">
+      <span class="col-add-card-icon">${icon("sparkles", 18)}</span>
+      <span class="col-add-card-label">${esc(t("col.newSmart"))}</span>
+    </button>`;
+
+  const collectionsBody = total > 0
+    ? `${manualCards}${addCards}`
+    : `
+      <div class="col-gallery-empty">
+        <div class="col-gallery-empty-icon">${icon("layers", 28)}</div>
+        <div class="col-gallery-empty-title">${esc(t("col.noCollectionsLong"))}</div>
+        <div class="col-gallery-empty-actions">
+          <button type="button" class="btn primary small" data-act="open-new-collection-modal"${smart.length === 0 ? " data-gp-default" : ""}>${icon("plus", 14)} ${esc(t("col.newTitle"))}</button>
+          <button type="button" class="btn ghost small" data-act="open-new-smart-collection">${icon("sparkles", 14)} ${esc(t("col.newSmart"))}</button>
+        </div>
+      </div>`;
+
   collectionRoot.innerHTML = `
     <div class="col-gallery-backdrop" data-act="close-col-gallery">
-      <section class="col-gallery" role="dialog" aria-modal="true" aria-label="${esc(t("col.allCollections"))}" data-gallery-panel data-act="col-gallery-panel">
+      <section class="col-gallery" role="dialog" aria-modal="true" aria-label="${esc(t("col.manageCollections"))}" data-gallery-panel data-act="col-gallery-panel">
         <header class="col-gallery-head">
           <div class="col-gallery-title-wrap">
-            <span class="col-gallery-head-icon">${icon("layers", 20)}</span>
-            <div>
-              <div class="col-gallery-title-row">
-                <h2>${esc(t("col.allCollections"))}</h2>
-                <span class="col-gallery-pill">${total}</span>
-              </div>
-              <p class="col-gallery-sub">${t("col.gameCount", { count: totalLibraryGamesCount() })}</p>
+            <span class="col-gallery-head-icon">${icon("layers", 18)}</span>
+            <div class="col-gallery-title-text">
+              <h2>${esc(t("col.manageCollections"))}</h2>
+              <p class="col-gallery-sub tabular-nums">${esc(t("col.settingsSummary", { count: total, games: totalLibraryGamesCount() }))}</p>
             </div>
           </div>
           <div class="col-gallery-actions">
@@ -867,56 +901,40 @@ export function openCollectionGallery(): void {
           </div>
         </header>
 
-        ${smartCards ? `
-          <div class="col-gallery-section">
+        <div class="col-gallery-body">
+          <section class="col-gallery-section">
             <div class="col-gallery-section-head">
-              <h3>${icon("sparkles", 13)} <span>${esc(t("smart.title"))}</span></h3>
+              <h3>${icon("folder", 13)} <span>${esc(t("col.allCollections"))}</span></h3>
+              <span class="col-gallery-section-count tabular-nums">${total}</span>
             </div>
-            <div class="col-smart-grid">${smartCards}</div>
-          </div>` : ""}
+            <div class="col-gallery-grid">${collectionsBody}</div>
+          </section>
 
-        ${seriesGroups.length > 0 ? `
-          <div class="col-gallery-section col-gallery-series-section">
-            <div class="col-gallery-section-head">
-              <h3>${icon("clapperboard", 13)} <span>${esc(t("col.sectionSeries"))}</span></h3>
-            </div>
-            <div class="col-gallery-series-grid">
-              ${seriesGroups.map((group) => `
-                <div class="col-gallery-series-item">
-                  <button type="button" class="col-gallery-series-main" data-act="select-col-filter" data-col-id="series:${esc(group.key)}" title="${esc(group.name)}">
-                    <span class="col-gallery-series-icon">${icon("clapperboard", 15)}</span>
-                    <span class="col-gallery-series-name">${esc(group.name)}</span>
-                    <span class="col-gallery-series-count tabular-nums">${group.games.length}</span>
-                  </button>
-                  <button type="button" class="col-card-action-btn" data-act="series-pin" data-series="${esc(group.key)}" title="${esc(t("col.seriesPin"))}" aria-label="${esc(t("col.seriesPin"))}">
-                    ${icon("pin", 13)}
-                  </button>
-                </div>`).join("")}
-            </div>
-          </div>` : ""}
+          ${smartCards ? `
+            <section class="col-gallery-section">
+              <div class="col-gallery-section-head">
+                <h3>${icon("sparkles", 13)} <span>${esc(t("smart.title"))}</span></h3>
+              </div>
+              <div class="col-smart-grid">${smartCards}</div>
+            </section>` : ""}
 
-        <div class="col-gallery-section">
-          <div class="col-gallery-section-head">
-            <h3>${icon("folder", 13)} <span>${esc(t("col.allCollections"))}</span></h3>
-          </div>
-          <div class="col-gallery-grid">
-            ${manualCards}
-            <button type="button" class="col-gallery-add-card" data-act="open-new-collection-modal" title="${esc(t("col.newTitle"))}"${smart.length === 0 && total === 0 ? " data-gp-default" : ""}>
-              <span class="col-add-card-icon">${icon("plus", 20)}</span>
-              <span class="col-add-card-label">${esc(t("col.newTitle"))}</span>
-            </button>
-            <button type="button" class="col-gallery-add-card col-gallery-add-smart" data-act="open-new-smart-collection" title="${esc(t("col.newSmart"))}">
-              <span class="col-add-card-icon">${icon("sparkles", 20)}</span>
-              <span class="col-add-card-label">${esc(t("col.newSmart"))}</span>
-            </button>
-            ${total === 0 ? `
-              <div class="col-gallery-empty">
-                <div class="col-gallery-empty-icon">${icon("layers", 36)}</div>
-                <div class="col-gallery-empty-title">${esc(t("col.noCollectionsLong"))}</div>
-                <button type="button" class="btn primary small" data-act="open-new-collection-modal">${icon("plus", 14)} ${esc(t("col.newTitle"))}</button>
-                <button type="button" class="btn ghost small" data-act="open-new-smart-collection">${icon("sparkles", 14)} ${esc(t("col.newSmart"))}</button>
-              </div>` : ""}
-          </div>
+          ${seriesGroups.length > 0 ? `
+            <section class="col-gallery-section col-gallery-series-section">
+              <div class="col-gallery-section-head">
+                <h3>${icon("clapperboard", 13)} <span>${esc(t("col.sectionSeries"))}</span></h3>
+                <span class="col-gallery-section-count tabular-nums">${seriesGroups.length}</span>
+              </div>
+              <div class="col-gallery-series-grid">${seriesPreview.map(seriesRow).join("")}</div>
+              ${seriesRest.length > 0 ? `
+                <details class="col-gallery-series-all">
+                  <summary class="col-gallery-series-toggle">
+                    ${icon("chevron-down", 12)}
+                    <span class="col-gallery-series-toggle-closed">${esc(t("col.seriesShowAll", { count: seriesGroups.length }))}</span>
+                    <span class="col-gallery-series-toggle-open">${esc(t("col.seriesShowLess"))}</span>
+                  </summary>
+                  <div class="col-gallery-series-grid col-gallery-series-rest">${seriesRest.map(seriesRow).join("")}</div>
+                </details>` : ""}
+            </section>` : ""}
         </div>
       </section>
     </div>`;

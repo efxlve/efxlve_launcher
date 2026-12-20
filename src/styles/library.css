@@ -1606,317 +1606,257 @@ html[dir="rtl"] .lib-context-more > .lib-more-menu { right: auto; left: 0; }
   .lib-context-btn { width: 28px; padding: 0; justify-content: center; }
 }
 
-/* --- Collection gallery 2.0 --- */
+/* --- Collections overview dialog --- */
 .col-gallery-backdrop {
   position: fixed; inset: 0; z-index: 900; display: grid; place-items: center;
-  padding: 24px; background: rgba(0, 0, 0, 0.7);
+  padding: 24px; background: rgba(0, 0, 0, 0.62);
   animation: fade-in 0.15s ease-out;
 }
 
 .col-gallery {
-  width: min(1180px, 94vw); max-height: 88vh; overflow-y: auto; overscroll-behavior: contain;
-  padding: 26px 30px 32px; border: 1px solid var(--line-strong);
-  border-radius: 16px; background: var(--surface-1);
-  box-shadow: var(--shadow-pop);
+  width: min(1080px, 94vw); max-height: min(86vh, 880px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  background: var(--surface-1); box-shadow: var(--shadow-pop);
   animation: fade-in 0.18s ease-out;
 }
 
-/* Gallery Header */
+/* Header stays fixed above the scrolling body. */
 .col-gallery-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 20px; border-bottom: 1px solid var(--line);
 }
-.col-gallery-title-wrap { display: flex; align-items: center; gap: 14px; min-width: 220px; }
+.col-gallery-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .col-gallery-head-icon {
-  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
-  background: var(--surface-3); border: 1px solid var(--line); color: var(--accent); flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: var(--r-sm); display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--accent); flex-shrink: 0;
 }
-.col-gallery-title-row { display: flex; align-items: center; gap: 10px; }
-.col-gallery-title-row h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
-.col-gallery-pill {
-  padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
-  background: var(--surface-3); border: 1px solid var(--line); color: var(--text);
-}
-.col-gallery-sub { margin: 2px 0 0; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.col-gallery-title-text { min-width: 0; }
+.col-gallery-title-text h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.col-gallery-sub { margin: 1px 0 0; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 
-.col-gallery-actions { display: flex; align-items: center; gap: 10px; }
+.col-gallery-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .col-gallery-clear { display: inline-flex; align-items: center; gap: 6px; }
 .col-gallery-close {
   width: 32px; height: 32px; display: grid; place-items: center; flex-shrink: 0;
-  border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface-3);
-  color: var(--text); cursor: pointer; transition: color 0.14s ease-out, background-color 0.14s ease-out, border-color 0.14s ease-out;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);
+  cursor: pointer; transition: color var(--ease), background-color var(--ease);
 }
-.col-gallery-close:hover { color: var(--text); background: var(--surface-3); border-color: var(--accent); }
+.col-gallery-close:hover, .col-gallery-close:focus-visible { color: var(--text); background: var(--surface-2); }
 
-.col-gallery-section + .col-gallery-section { margin-top: 26px; }
-.col-gallery-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.col-gallery-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 24px;
+  scrollbar-width: thin;
+}
+
+.col-gallery-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .col-gallery-section-head h3 {
-  margin: 0; display: flex; align-items: center; gap: 8px;
-  font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2);
+  margin: 0; display: flex; align-items: center; gap: 7px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-2);
 }
+.col-gallery-section-head h3 svg { color: var(--text-3); }
+.col-gallery-section-count { font-size: 11.5px; font-weight: 500; color: var(--text-3); }
 
-/* Smart collections grid */
-.col-smart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px; }
-.col-smart-card {
-  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
-  color: var(--text); cursor: pointer; text-align: left; position: relative; overflow: hidden;
-  transition: border-color 0.14s ease-out, background-color 0.14s ease-out, color 0.14s ease-out;
-}
-.col-smart-card:hover {
-  color: var(--text); background: var(--surface-3);
-  border-color: var(--line-strong);
-}
-.col-smart-card.active {
-  border-color: var(--accent); color: var(--text); background: var(--surface-3);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.col-smart-card-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  color: var(--accent);
-  transition: background-color 0.14s ease-out, color 0.14s ease-out, border-color 0.14s ease-out;
-}
-.col-smart-card:hover .col-smart-card-icon {
-  background: var(--accent-tint);
-  color: var(--accent);
-}
-.col-smart-card.active .col-smart-card-icon {
-  background: var(--accent-tint);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-.col-smart-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.col-smart-card-name { font-size: 13.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.col-smart-card-pct { font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.col-smart-card-count {
-  font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums;
-  padding: 3px 9px; border-radius: 8px; background: var(--surface-3); border: 1px solid var(--line);
-}
-.col-smart-card:hover .col-smart-card-count { color: var(--text); border-color: var(--line-strong); background: var(--surface-3); }
-
-/* Collections 2.0 cards grid */
-.col-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-
+/* Saved collections grid */
+.col-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .col-gallery-card {
-  position: relative; display: flex; flex-direction: column; height: 216px;
-  overflow: hidden; border-radius: 14px;
+  position: relative; display: flex; flex-direction: column; height: 188px;
+  overflow: hidden; border-radius: var(--r-md);
   border: 1px solid var(--line); background: var(--surface-2); cursor: grab;
-  box-shadow: var(--shadow-pop);
   user-select: none;
-  transition: border-color 0.14s ease-out, background-color 0.14s ease-out, transform 0.18s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s ease-out;
+  transition: border-color var(--ease);
 }
-.col-gallery-card:hover {
-  border-color: var(--line-strong);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-}
+.col-gallery-card:hover { border-color: var(--line-strong); }
 .col-gallery-card.col-card-dragging {
-  cursor: grabbing !important;
-  opacity: 0.55;
-  transform: scale(0.96);
-  z-index: 10;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+  cursor: grabbing !important; opacity: 0.55; transform: scale(0.97); z-index: 10;
+  box-shadow: var(--shadow-pop);
 }
-.col-gallery-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.col-gallery-card.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .col-gallery-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Poster stack. Static on purpose: the old hover fan moved three posters and
-   scaled the card, which repainted the whole gallery on every pointer move. */
+/* Poster fan: static; the ambient tint replaces the old blur. */
 .col-poster-fan {
-  position: relative; height: 146px; overflow: hidden;
+  position: relative; height: 118px; overflow: hidden; flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
   background: var(--surface-3);
 }
-
-/* A flat tint of the middle cover replaces the old 28 px blur. The picture is
-   already decoded for the poster above it, so this is one extra draw; the
-   radial veil turns its edges into the panel colour, which is what the blur
-   used to do for a fraction of the pixels. */
 .col-poster-ambient {
   position: absolute; inset: 0; z-index: 0;
   background-color: var(--surface-3);
   background-image:
     radial-gradient(circle at 50% 46%, transparent 0%, var(--surface-3) 72%),
     var(--ambient, none);
-  background-size: cover;
-  background-position: center;
-  opacity: 0.42;
-  pointer-events: none;
-  transition: opacity 0.14s ease-out;
+  background-size: cover; background-position: center;
+  opacity: 0.42; pointer-events: none;
+  transition: opacity var(--ease);
 }
-.col-gallery-card:hover .col-poster-ambient { opacity: 0.58; }
-
-.col-poster-fan.empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: var(--text-2); gap: 6px;
-}
+.col-gallery-card:hover .col-poster-ambient { opacity: 0.56; }
+.col-poster-fan.empty { color: var(--text-3); }
 
 .col-poster-item {
-  width: 72px; height: 104px; border-radius: 6px; overflow: hidden;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  width: 60px; height: 86px; border-radius: 4px; overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   border: 1px solid var(--line-strong);
   background: var(--surface-3); flex-shrink: 0; position: absolute;
 }
 .col-poster-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.col-poster-single { position: relative; z-index: 2; }
+.col-poster-pair-1 { transform: translateX(-14px) rotate(-6deg) scale(0.96); z-index: 1; opacity: 0.9; }
+.col-poster-pair-2 { transform: translateX(14px) rotate(6deg) scale(0.96); z-index: 2; }
+.col-poster-fan-1 { transform: translateX(-22px) translateY(3px) rotate(-7deg) scale(0.92); z-index: 1; opacity: 0.85; }
+.col-poster-fan-2 { transform: none; z-index: 3; }
+.col-poster-fan-3 { transform: translateX(22px) translateY(3px) rotate(7deg) scale(0.92); z-index: 2; opacity: 0.85; }
 
-/* Single poster */
-.col-poster-single {
-  position: relative; z-index: 2; transform: translateY(0);
-}
-
-/* Pair of posters */
-.col-poster-pair-1 {
-  transform: translateX(-16px) rotate(-6deg) scale(0.96); z-index: 1; opacity: 0.88;
-}
-.col-poster-pair-2 {
-  transform: translateX(16px) rotate(6deg) scale(0.96); z-index: 2;
-}
-
-/* 3-card fan */
-.col-poster-fan-1 {
-  transform: translateX(-26px) translateY(4px) rotate(-8deg) scale(0.92); z-index: 1; opacity: 0.82;
-}
-.col-poster-fan-2 {
-  transform: translateX(0) translateY(0) rotate(0deg) scale(1); z-index: 3;
-}
-.col-poster-fan-3 {
-  transform: translateX(26px) translateY(4px) rotate(8deg) scale(0.92); z-index: 2; opacity: 0.82;
-}
-
-/* Card Body & Info */
+/* Card body */
 .col-card-body {
-  position: relative; z-index: 4; flex: 1;
-  display: flex; flex-direction: column; justify-content: space-between;
-  padding: 12px 14px; background: var(--surface-2);
-  border-top: 1px solid var(--line);
+  position: relative; z-index: 4; flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  padding: 10px 12px; background: var(--surface-2); border-top: 1px solid var(--line);
 }
-.col-card-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;
-}
-.col-card-title-group {
-  display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1;
-}
+.col-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.col-card-title-group { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
 .col-card-marker { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--accent); }
-.col-card-kind { flex-shrink: 0; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--text-3); font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
-.col-gallery-series-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-.col-gallery-series-item { display: inline-flex; align-items: center; gap: 2px; padding-right: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
-.col-gallery-series-main { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 4px 0 9px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
-.col-gallery-series-main:hover { color: var(--text); }
-.col-gallery-series-icon { display: inline-flex; color: var(--text-3); }
-.col-gallery-series-main:hover .col-gallery-series-icon { color: var(--accent); }
-.col-gallery-series-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.col-gallery-series-count { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.col-card-title {
-  font-size: 14.5px; font-weight: 650; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.col-card-kind {
+  flex-shrink: 0; padding: 1px 5px; border-radius: 4px; background: var(--surface-3);
+  color: var(--text-3); font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
 }
-.col-card-pill {
-  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
-  padding: 2px 8px; border-radius: 7px; background: var(--surface-3);
-  border: 1px solid var(--line); color: var(--text); flex-shrink: 0;
-}
-.col-card-sub {
-  font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;
-}
+.col-card-title { font-size: 13.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-card-pill { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); flex-shrink: 0; }
+.col-card-sub { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Quick Action Overlay on Card */
+/* Quick actions reveal on hover or keyboard focus; no idle chrome. */
 .col-card-actions {
   position: absolute; top: 8px; right: 8px; z-index: 6;
-  display: flex; align-items: center; gap: 6px;
-  opacity: 0; pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.18s ease;
-  transform: translateY(-2px);
+  display: flex; align-items: center; gap: 4px;
+  opacity: 0; pointer-events: none; transition: opacity var(--ease);
 }
-.col-gallery-card:hover .col-card-actions {
-  opacity: 1; pointer-events: auto; transform: translateY(0);
-}
+.col-gallery-card:hover .col-card-actions,
+.col-gallery-card:focus-within .col-card-actions { opacity: 1; pointer-events: auto; }
 .col-card-action-btn {
-  width: 28px; height: 28px; display: grid; place-items: center;
-  border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff; cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
-              background-color 0.14s ease,
-              color 0.14s ease,
-              border-color 0.14s ease,
-              box-shadow 0.18s ease;
+  width: 26px; height: 26px; display: grid; place-items: center;
+  border-radius: var(--r-sm); border: 1px solid var(--line-strong);
+  background: var(--surface-1); color: var(--text-2); cursor: pointer;
+  transition: color var(--ease), background-color var(--ease), border-color var(--ease);
 }
-.col-card-action-btn svg {
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.col-card-action-btn:hover {
-  background: rgba(0, 0, 0, 0.92);
-  color: var(--accent);
-  transform: scale(1.14);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  border-color: rgba(255, 255, 255, 0.35);
-}
-.col-card-action-btn:hover svg {
-  transform: scale(1.12);
-}
-.col-card-action-btn[data-act="toggle-pinned-collection"]:hover svg {
-  transform: rotate(-16deg) scale(1.16);
-}
-.col-card-action-btn[data-act="col-play-random"]:hover svg {
-  transform: rotate(35deg) scale(1.12);
-}
-.col-card-action-btn[data-act="edit-collection"]:hover svg {
-  transform: rotate(45deg) scale(1.12);
-}
-.col-card-action-btn:active {
-  transform: scale(0.92);
+.col-card-action-btn:hover, .col-card-action-btn:focus-visible {
+  color: var(--text); background: var(--surface-2); border-color: var(--accent);
 }
 .col-card-action-btn.is-pinned {
-  color: var(--accent);
-  background: rgba(0, 0, 0, 0.86);
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.col-card-action-btn.is-pinned:hover {
-  border-color: var(--accent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent);
-}
+.col-card-action-btn:active { transform: scale(0.96); }
 
-/* Add New Collection Card */
+/* Add collection cards */
 .col-gallery-add-card {
-  height: 216px; border-radius: 14px;
-  border: 2px dashed var(--line-strong); background: var(--surface-2);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; color: var(--text); cursor: pointer;
-  transition: border-color 0.14s ease-out, background-color 0.14s ease-out, color 0.14s ease-out;
+  height: 188px; border-radius: var(--r-md);
+  border: 1px dashed var(--line-strong); background: transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: var(--text-2); cursor: pointer;
+  transition: border-color var(--ease), background-color var(--ease), color var(--ease);
 }
-.col-gallery-add-card:hover {
-  color: var(--text); border-color: var(--accent);
-  background: var(--surface-3);
+.col-gallery-add-card:hover, .col-gallery-add-card:focus-visible {
+  color: var(--text); border-color: var(--accent); background: var(--surface-2);
 }
 .col-add-card-icon {
-  width: 48px; height: 48px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--surface-3);
-  border: 1px solid var(--line); color: var(--accent);
-  transition: background-color 0.14s ease-out, border-color 0.14s ease-out;
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--text-2);
+  transition: color var(--ease), background-color var(--ease);
 }
-.col-gallery-add-card:hover .col-add-card-icon {
-  background: var(--accent-tint); border-color: var(--accent);
+.col-gallery-add-card:hover .col-add-card-icon, .col-gallery-add-card:focus-visible .col-add-card-icon {
+  color: var(--accent); background: var(--surface-3);
 }
-.col-add-card-label { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.col-add-card-label { font-size: 12.5px; font-weight: 500; }
+
+/* Smart (built-in) collections */
+.col-smart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.col-smart-card {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2);
+  color: var(--text); cursor: pointer; text-align: left;
+  transition: border-color var(--ease), background-color var(--ease);
+}
+.col-smart-card:hover { background: var(--surface-3); border-color: var(--line-strong); }
+.col-smart-card.active { border-color: var(--accent); background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--accent); }
+.col-smart-card-icon {
+  width: 28px; height: 28px; border-radius: var(--r-sm); flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-3); color: var(--accent);
+}
+.col-smart-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.col-smart-card-name { font-size: 13px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-smart-card-pct { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.col-smart-card-count { font-size: 12.5px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* Series: quiet list rows with a preview and a native "Show all" disclosure. */
+.col-gallery-series-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 8px; }
+.col-gallery-series-item {
+  position: relative; display: flex; align-items: center; min-width: 0;
+  border-radius: var(--r-sm); transition: background-color var(--ease);
+}
+.col-gallery-series-item:hover, .col-gallery-series-item:focus-within { background: var(--surface-2); }
+.col-gallery-series-main {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
+  min-height: 34px; padding: 0 30px 0 8px; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2); font: inherit; font-size: 13px; text-align: left;
+  cursor: pointer; transition: color var(--ease);
+}
+.col-gallery-series-main:hover, .col-gallery-series-main:focus-visible { color: var(--text); }
+.col-gallery-series-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-gallery-series-count {
+  margin-inline-start: auto; flex: 0 0 auto; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.col-gallery-series-pin {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 24px; height: 24px; display: none; place-items: center;
+  border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text-3); cursor: pointer;
+  transition: color var(--ease), background-color var(--ease);
+}
+.col-gallery-series-item:hover .col-gallery-series-pin,
+.col-gallery-series-item:focus-within .col-gallery-series-pin { display: inline-grid; }
+.col-gallery-series-item:hover .col-gallery-series-count,
+.col-gallery-series-item:focus-within .col-gallery-series-count { display: none; }
+.col-gallery-series-pin:hover, .col-gallery-series-pin:focus-visible { color: var(--accent); background: var(--surface-3); }
+
+.col-gallery-series-all { margin-top: 8px; }
+.col-gallery-series-toggle {
+  display: inline-flex; align-items: center; gap: 6px; margin-inline-start: -6px;
+  padding: 5px 6px; list-style: none; border-radius: var(--r-sm);
+  font-size: 12px; font-weight: 500; color: var(--text-2); cursor: pointer;
+  transition: color var(--ease), background-color var(--ease);
+}
+.col-gallery-series-toggle::-webkit-details-marker { display: none; }
+.col-gallery-series-toggle:hover, .col-gallery-series-toggle:focus-visible { color: var(--text); background: var(--surface-2); }
+.col-gallery-series-toggle svg { color: var(--text-3); transition: transform 140ms ease; }
+.col-gallery-series-all[open] > .col-gallery-series-toggle svg { transform: rotate(180deg); }
+.col-gallery-series-toggle-open { display: none; }
+.col-gallery-series-all[open] .col-gallery-series-toggle-closed { display: none; }
+.col-gallery-series-all[open] .col-gallery-series-toggle-open { display: inline; }
+.col-gallery-series-rest { margin-top: 2px; }
 
 /* Empty state */
 .col-gallery-empty {
-  grid-column: 1 / -1; padding: 48px 24px; text-align: center;
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: 12px;
+  grid-column: 1 / -1; padding: 32px 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: var(--r-md);
 }
 .col-gallery-empty-icon { color: var(--text-3); }
-.col-gallery-empty-title { color: var(--text-2); font-size: 13.5px; }
+.col-gallery-empty-title { color: var(--text-2); font-size: 13px; }
+.col-gallery-empty-actions { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 
-@media (max-width: 768px) {
+html[dir="rtl"] .col-card-actions { right: auto; left: 8px; }
+html[dir="rtl"] .col-gallery-series-main { padding: 0 8px 0 30px; text-align: right; }
+html[dir="rtl"] .col-gallery-series-pin { right: auto; left: 4px; }
+
+@media (max-width: 720px) {
   .col-gallery-backdrop { padding: 12px; }
-  .col-gallery { padding: 18px; max-height: 92vh; }
-  .col-gallery-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .col-gallery { max-height: 92vh; }
+  .col-gallery-head { padding: 14px 16px; }
+  .col-gallery-body { padding: 16px 16px 20px; }
+  .col-gallery-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .col-smart-grid { grid-template-columns: 1fr 1fr; }
+  .col-gallery-series-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
   .col-smart-grid { grid-template-columns: 1fr; }
 }
