@@ -63,7 +63,7 @@ export function gamePageRoot(): HTMLElement {
 
 /** True while the open game page is embedded in the Split library pane. */
 export function isSplitGamePageOpen(): boolean {
-  return Boolean(S.currentModalAppName) && !modalRoot?.firstElementChild && splitGameHost() !== null;
+  return Boolean(S.splitGameAppName) && splitGameHost() !== null;
 }
 
 /** True while the game page covers the content area from #modal-root. */
@@ -80,6 +80,7 @@ export function closeModal(): void {
   const hadSplitGame = Boolean(splitDetail?.querySelector(".game-hub"));
   if (hadSplitGame && splitDetail) splitDetail.innerHTML = "";
   S.currentModalAppName = null;
+  S.splitGameAppName = null;
   S.isAdjustingLogo = false;
   document.body.classList.remove("game-hub-open");
   // Screenshot data URLs are tens of megabytes for a full gallery; they are

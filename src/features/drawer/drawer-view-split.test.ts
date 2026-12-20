@@ -40,6 +40,7 @@ describe("game page hosts", () => {
     S.view = "library";
     S.epicViewMode = "split";
     S.currentModalAppName = null;
+    S.splitGameAppName = null;
     S.activeDrawerTab = "overview";
     S.epicCollections = [];
     S.pinnedCollections = new Set();
@@ -105,6 +106,8 @@ describe("game page hosts", () => {
     expect(host.querySelector(".game-hub")).toBeTruthy();
     closeModal();
     expect(S.currentModalAppName).toBeNull();
+    expect(S.splitGameAppName).toBeNull();
+    expect(isSplitGamePageOpen()).toBe(false);
     expect(host.innerHTML).toBe("");
   });
 
@@ -116,5 +119,7 @@ describe("game page hosts", () => {
     expect(modal.querySelector(".overlay .game-hub")).toBeTruthy();
     expect(document.body.classList.contains("game-hub-open")).toBe(true);
     expect(S.currentModalAppName).toBe("epic:a");
+    expect(S.splitGameAppName).toBeNull();
+    expect(isGameOverlayOpen()).toBe(true);
   });
 });

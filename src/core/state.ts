@@ -696,6 +696,8 @@ export const S = {
   /** Steam DLC AppID → store header art used on achievement set headers. */
   steamDlcArt: (new Map()) as Map<string, string>,
   currentModalAppName: (null) as string | null,
+  /** Game mounted in the Split view's embedded page pane (not a modal overlay). */
+  splitGameAppName: (null) as string | null,
   achSourceModalOpen: (null) as string | null,
   /** Store game whose manual Steam AppID editor is open. */
   achStoreAppIdEditor: (null) as string | null,

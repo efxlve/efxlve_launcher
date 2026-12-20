@@ -314,12 +314,14 @@ export function hydrateSplitGamePage(): void {
   if (S.view !== "library" || S.epicViewMode !== "split") return;
   const host = document.getElementById("lib-split-detail");
   if (!host) {
-    if (S.currentModalAppName) closeModal();
+    if (S.splitGameAppName || S.currentModalAppName) closeModal();
     return;
   }
   const appName = host.dataset.libItem || S.splitSelectedAppName || "";
   if (!appName || !summaryOf(appName)) return;
-  const sameGame = S.currentModalAppName === appName;
+  // Tests and older callers may only assign currentModalAppName; the real
+  // embedded flow records splitGameAppName in openEpicModal.
+  const sameGame = (S.splitGameAppName ?? S.currentModalAppName) === appName;
   if (sameGame && host.querySelector(".game-hub")) return;
   // A remount after a results rebuild keeps the open tab; a newly selected
   // game opens on Overview.

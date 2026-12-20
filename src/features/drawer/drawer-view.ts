@@ -1582,11 +1582,15 @@ export function openEpicModal(
   if (splitHost) {
     // Split view embeds the real game page in its right pane: the library
     // header stays visible and the tree keeps the selected row highlighted.
+    // Record the embedded page separately so it is never mistaken for a
+    // dismissible modal overlay.
+    S.splitGameAppName = appName;
     splitHost.dataset.libItem = appName;
     splitHost.setAttribute("aria-label", s.title);
     markSplitSelection(appName);
     document.body.classList.remove("game-hub-open");
   } else {
+    S.splitGameAppName = null;
     document.body.classList.add("game-hub-open");
   }
   // The acrylic backdrop follows the page the player just opened.
