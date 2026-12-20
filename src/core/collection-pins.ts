@@ -64,6 +64,20 @@ export function reorderPinnedCollections(ids: string[]): void {
   saveStrSet(PINNED_COLLECTIONS_KEY, S.pinnedCollections);
 }
 
+/** Pure order helper: move `draggedId` directly before or after `targetId`. */
+export function reorderPinnedIds(
+  ids: readonly string[],
+  draggedId: string,
+  targetId: string,
+  after: boolean,
+): string[] {
+  if (draggedId === targetId || !ids.includes(draggedId) || !ids.includes(targetId)) return [...ids];
+  const next = ids.filter((id) => id !== draggedId);
+  const targetIndex = next.indexOf(targetId);
+  next.splice(after ? targetIndex + 1 : targetIndex, 0, draggedId);
+  return next;
+}
+
 /** Move a pinned collection left (-1) or right (+1) in tab order. */
 export function movePinnedCollection(id: string, delta: number): boolean {
   const list = [...S.pinnedCollections];

@@ -139,8 +139,10 @@ toolbar shows the `Collections` toggle and the segmented quick views
   count badges; one step larger than the rest, at 16 px text, 44 px row and a
   3 px active rule — a thin hairline divider, and up to six
   user-pinned collections) with a 2 px bottom accent underline on the active
-  tab. Right side holds the quiet `Collections` drawer trigger (`open-col-rail`,
-  `Ctrl+B`).
+  tab. Pinned chips are dragged to reorder them (drop indicator before/after
+  the hovered chip; the new pin order persists and updates the rail too);
+  right-click also offers Move left / Move right. Right side holds the quiet
+  `Collections` drawer trigger (`open-col-rail`, `Ctrl+B`).
   - The **View** popover holds the **`Grid` / `List` / `Split`** segmented
     control and the density list for Grid (`Auto` at 6 columns on 1080p/1440p
     and 7 above 1760 px, `Micro` at 108 px minimum tiles, `Compact`, `Standard`,

@@ -126,6 +126,7 @@ import { initCloudBackupSettings, scheduleLocalBackups, uploadGameCloudAction } 
 import { scheduleProfileUploads } from "../cloud-backup/profile-sync-actions";
 import { initContextMenu } from "../context-menu/context-menu";
 import { initCollectionTabs, refreshLibraryResultsInPlace } from "../library/library-view";
+import { initPinnedChipDrag } from "../library/library-toolbar";
 import { syncCaseCustomStoreColors } from "../library/case-colors";
 import { dlActiveRowMeta, drawSpeedCanvas, fmtEta, fmtPercent, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer, ubiDirectRowMeta } from "../downloads/downloads-view";
 import { beginDlTransfer, dlMetricsOf, endDlTransfer, liveDlTransfers, sampleDlSpeed } from "../../core/download-metrics";
@@ -358,6 +359,7 @@ export async function initApp(hooks: {
   updateOfflineModeUi();
   initContextMenu();
   initCollectionTabs();
+  initPinnedChipDrag();
   registerRender(hooks.render, hooks.scheduleRender);
   registerCloseAllModals(hooks.closeAllModals);
   registerGamepadHud(updateGamepadHud);

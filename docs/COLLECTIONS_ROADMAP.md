@@ -145,9 +145,11 @@ heuristic is fallback.
   Matches inside collapsed sections are revealed while searching.
 - Sections (each collapsible, all open by default; `S.colRailCollapsedSections`
   persists under `efxlve-col-rail-sections`):
-  - **Collections**: pinned collections first (pin order, max 6), then manual and
-    saved smart rows. Rows keep marker/sparkles icon, name, count, and reveal pin +
-    edit actions on hover/focus/active; smart rows keep rule text in the tooltip.
+  - **Collections**: pinned collections first (pin order, max 6; drag the chips
+    in the nav strip or use Move left / Move right in the context menu to
+    reorder them), then manual and saved smart rows. Rows keep marker/sparkles
+    icon, name, count, and reveal pin + edit actions on hover/focus/active;
+    smart rows keep rule text in the tooltip.
     The section header carries a `+` `<details>` menu with **New collection** and
     **New smart collection**; an empty list shows one muted New collection row.
   - **Progress**: built-in smart rows (count, percent), zero-count rows hidden,

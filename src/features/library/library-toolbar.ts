@@ -17,11 +17,12 @@
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { isGameOverlayOpen } from "../../core/dom";
-import { MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
+import { MAX_PINNED_COLLECTIONS, reorderPinnedCollections, reorderPinnedIds } from "../../core/collection-pins";
 import { S } from "../../core/state";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
+import { refreshCollectionRailInPlace } from "../collections/collections-rail";
 import { isSmartStoredCollection } from "../collections/collection-rule-facts";
 import { getGroupByOptions } from "./library-groups";
 import { getSortOptions } from "./library-sort";
@@ -46,6 +47,8 @@ const MENU_IDS: Record<LibraryMenu, string> = {
   more: "more-dropdown-menu",
   add: "lib-add-menu",
 };
+
+let pinnedChipDragWired = false;
 
 /** Opens exactly one toolbar/header menu, or closes all with null. */
 export function setLibraryMenu(next: LibraryMenu | null): void {
@@ -98,7 +101,7 @@ export function renderPinnedToolbarChips(): string {
     const smart = isSmartStoredCollection(col);
     const marker = isCollectionIcon(col.emoji) ? collectionMarker(col.emoji, 13) : icon(smart ? "sparkles" : "folder", 13);
     tabs.push(
-      `<button type="button" class="lib-tab lib-pinned-chip${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(col.id)}" aria-pressed="${active}" title="${esc(col.name)}"><span class="lib-pinned-chip-icon">${marker}</span><span class="lib-pinned-chip-name">${esc(col.name)}</span></button>`,
+      `<button type="button" class="lib-tab lib-pinned-chip${active ? " active" : ""}" draggable="true" data-act="select-col-filter" data-col-id="${esc(col.id)}" aria-pressed="${active}" title="${esc(col.name)}"><span class="lib-pinned-chip-icon">${marker}</span><span class="lib-pinned-chip-name">${esc(col.name)}</span></button>`,
     );
     if (tabs.length >= MAX_PINNED_COLLECTIONS) break;
   }
@@ -333,6 +336,82 @@ export function syncLibraryToolbar(): void {
   const refreshItem = document.querySelector<HTMLElement>(".lib-refresh-item");
   if (refreshItem) refreshItem.classList.toggle("is-syncing", S.epicSyncing || S.gogSyncing);
   syncDensityMenu();
+}
+
+function clearPinnedChipDropMarks(): void {
+  document.querySelectorAll<HTMLElement>("#lib-pinned-chips .lib-pinned-chip").forEach((chip) => {
+    chip.classList.remove("is-dragging", "is-drop-before", "is-drop-after");
+  });
+}
+
+/**
+ * Drag-and-drop reorder for the pinned collection chips in the nav strip.
+ * The drop position is written through the shared pin order, so the rail and
+ * the stored pin set follow immediately.
+ */
+export function initPinnedChipDrag(): void {
+  if (pinnedChipDragWired) return;
+  pinnedChipDragWired = true;
+  let draggedId: string | null = null;
+
+  const chipOf = (target: EventTarget | null): HTMLElement | null => {
+    if (!(target instanceof Element)) return null;
+    const chip = target.closest<HTMLElement>(".lib-pinned-chip[data-col-id]");
+    return chip?.closest("#lib-pinned-chips") ? chip : null;
+  };
+
+  document.addEventListener("dragstart", (event) => {
+    const chip = chipOf(event.target);
+    const id = chip?.dataset.colId;
+    if (!chip || !id) return;
+    draggedId = id;
+    clearPinnedChipDropMarks();
+    chip.classList.add("is-dragging");
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", id);
+    }
+  });
+
+  document.addEventListener("dragover", (event) => {
+    if (!draggedId) return;
+    const chip = chipOf(event.target);
+    if (!chip || chip.dataset.colId === draggedId) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    const rect = chip.getBoundingClientRect();
+    const after = event.clientX > rect.left + rect.width / 2;
+    document.querySelectorAll<HTMLElement>("#lib-pinned-chips .lib-pinned-chip").forEach((el) => {
+      el.classList.toggle("is-drop-before", el === chip && !after);
+      el.classList.toggle("is-drop-after", el === chip && after);
+    });
+  });
+
+  document.addEventListener("drop", (event) => {
+    if (!draggedId) return;
+    const chip = chipOf(event.target);
+    const targetId = chip?.dataset.colId;
+    const fromId = draggedId;
+    draggedId = null;
+    clearPinnedChipDropMarks();
+    if (!chip || !targetId || targetId === fromId) return;
+    event.preventDefault();
+    const host = document.getElementById("lib-pinned-chips");
+    if (!host) return;
+    const ids = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip[data-col-id]")]
+      .map((el) => el.dataset.colId)
+      .filter((id): id is string => Boolean(id));
+    const rect = chip.getBoundingClientRect();
+    const after = event.clientX > rect.left + rect.width / 2;
+    reorderPinnedCollections(reorderPinnedIds(ids, fromId, targetId, after));
+    syncPinnedToolbarChips();
+    refreshCollectionRailInPlace();
+  });
+
+  document.addEventListener("dragend", () => {
+    draggedId = null;
+    clearPinnedChipDropMarks();
+  });
 }
 
 /** Rebuilds or syncs the pinned collection tabs in the nav strip in place. */

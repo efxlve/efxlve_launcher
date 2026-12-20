@@ -128,7 +128,26 @@ html[dir="rtl"] .lib-quick-tabs .lib-tab:first-child.active::after { left: 10px;
 }
 .lib-pinned-chip {
   max-width: 168px;
+  cursor: grab;
+  user-select: none;
 }
+.lib-pinned-chip.is-dragging {
+  opacity: 0.42;
+  cursor: grabbing;
+}
+.lib-pinned-chip.is-drop-before::before,
+.lib-pinned-chip.is-drop-after::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.lib-pinned-chip.is-drop-before::before { inset-inline-start: -1px; }
+.lib-pinned-chip.is-drop-after::before { inset-inline-end: -1px; }
 .lib-pinned-chip-icon {
   display: inline-flex;
   align-items: center;
