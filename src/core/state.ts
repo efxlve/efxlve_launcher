@@ -943,8 +943,10 @@ export const S = {
   libScrollObserver: (null) as IntersectionObserver | null,
   epicSettingsCache: (null) as EpicSettings | null,
   presenceEnabled: false,
-  /** Windows Discord access relay (embedded ByeDPI); applies on the next start. */
+  /** Windows Discord access relay (downloaded ByeDPI); applies on the next start. */
   discordAccessEnabled: false,
+  /** True while the toggle is downloading and verifying the ByeDPI binary. */
+  discordAccessBusy: false,
   /** True when this run's WebView2 is wired to the relay (differs from enabled until restart). */
   discordAccessActive: false,
   discordAccessError: "",

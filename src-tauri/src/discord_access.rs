@@ -78,7 +78,7 @@ pub(crate) fn pac_script_with_fallback(relay_port: u16, fallback_js: Option<&str
         );
     };
     format!(
-        "{fallback}\nFindProxyForURL = function(url, host) {{\n  host = String(host).toLowerCase();\n  if ({conditions}) return \"PROXY 127.0.0.1:{relay_port}\";\n  return __efxlveSystemProxy(url, host);\n}};\n"
+        "{fallback}\nfunction FindProxyForURL(url, host) {{\n  host = String(host).toLowerCase();\n  if ({conditions}) return \"PROXY 127.0.0.1:{relay_port}\";\n  return __efxlveSystemProxy(url, host);\n}}\n"
     )
 }
 
@@ -117,14 +117,20 @@ fn normalize_proxy_addr(raw: &str) -> Option<String> {
     Some(addr.to_string())
 }
 
-/// Turns a Windows `ProxyServer` registry value into a PAC proxy expression
-/// (`PROXY host:port` or `SOCKS5 host:port`), preferring the HTTPS entry over
-/// HTTP and plain entries for HTTPS requests.
-pub(crate) fn parse_proxy_server(raw: &str) -> Option<String> {
-    let mut http: Option<String> = None;
-    let mut https: Option<String> = None;
-    let mut socks: Option<String> = None;
-    let mut plain: Option<String> = None;
+struct ProxyEntries {
+    http: Option<String>,
+    https: Option<String>,
+    socks: Option<String>,
+    plain: Option<String>,
+}
+
+fn parse_proxy_entries(raw: &str) -> ProxyEntries {
+    let mut entries = ProxyEntries {
+        http: None,
+        https: None,
+        socks: None,
+        plain: None,
+    };
     for part in raw.split(';') {
         let part = part.trim();
         if part.is_empty() {
@@ -152,19 +158,46 @@ pub(crate) fn parse_proxy_server(raw: &str) -> Option<String> {
             format!("PROXY {addr}")
         };
         match scheme.as_str() {
-            "https" => https = Some(expression),
-            "http" => http = Some(expression),
-            "socks" | "socks4" | "socks5" | "socks5h" => socks = Some(expression),
-            "" => plain = Some(expression),
+            "https" => entries.https = Some(expression),
+            "http" => entries.http = Some(expression),
+            "socks" | "socks4" | "socks5" | "socks5h" => entries.socks = Some(expression),
+            "" => entries.plain = Some(expression),
             _ => {}
         }
     }
-    https.or(http).or(plain).or(socks)
+    entries
+}
+
+/// Turns a Windows `ProxyServer` registry value into a PAC proxy expression
+/// (`PROXY host:port` or `SOCKS5 host:port`), preferring the HTTPS entry over
+/// HTTP and plain entries for HTTPS requests.
+pub(crate) fn parse_proxy_server(raw: &str) -> Option<String> {
+    let entries = parse_proxy_entries(raw);
+    entries
+        .https
+        .or(entries.http)
+        .or(entries.plain)
+        .or(entries.socks)
 }
 
 /// A PAC fallback that sends non-Discord hosts through the static system proxy
-/// unless they match the Windows `ProxyOverride` bypass list.
-pub(crate) fn static_proxy_fallback_js(proxy: &str, override_raw: Option<&str>) -> String {
+/// unless they match the Windows `ProxyOverride` bypass list. HTTP and HTTPS
+/// entries can differ; plain `host:port` applies to both.
+pub(crate) fn static_proxy_fallback_js(proxy_raw: &str, override_raw: Option<&str>) -> String {
+    let entries = parse_proxy_entries(proxy_raw);
+    let https_expr = entries
+        .https
+        .clone()
+        .or_else(|| entries.http.clone())
+        .or_else(|| entries.plain.clone())
+        .or_else(|| entries.socks.clone())
+        .unwrap_or_else(|| "DIRECT".to_string());
+    let http_expr = entries
+        .http
+        .or_else(|| entries.plain.clone())
+        .or_else(|| entries.https.clone())
+        .or_else(|| entries.socks.clone())
+        .unwrap_or_else(|| "DIRECT".to_string());
     let mut conditions: Vec<String> = Vec::new();
     for raw in override_raw.unwrap_or("").split(';') {
         let entry = raw.trim().to_ascii_lowercase();
@@ -193,16 +226,18 @@ pub(crate) fn static_proxy_fallback_js(proxy: &str, override_raw: Option<&str>) 
         conditions.join(" || ")
     };
     format!(
-        "function __efxlveSystemProxy(url, host) {{\n  if ({bypass}) return \"DIRECT\";\n  return {};\n}}\n",
-        js_quote(proxy)
+        "function __efxlveSystemProxy(url, host) {{\n  if ({bypass}) return \"DIRECT\";\n  if (String(url).toLowerCase().indexOf(\"https:\") === 0) return {};\n  return {};\n}}\n",
+        js_quote(&https_expr),
+        js_quote(&http_expr)
     )
 }
 
-/// Wraps a fetched system `AutoConfigURL` PAC script so our Discord routing
-/// can delegate every other host to the original resolver.
+/// Wraps a fetched system `AutoConfigURL` PAC script in its own scope so a
+/// leading `"use strict"` or top-level variable names cannot break our
+/// `FindProxyForURL` declaration.
 pub(crate) fn fetched_pac_fallback_js(script: &str) -> String {
     format!(
-        "{script}\nvar __efxlveSystemPac = (typeof FindProxyForURL === \"function\") ? FindProxyForURL : null;\nfunction __efxlveSystemProxy(url, host) {{\n  if (__efxlveSystemPac) {{\n    try {{ return __efxlveSystemPac(url, host); }} catch (error) {{}}\n  }}\n  return \"DIRECT\";\n}}\n"
+        "var __efxlveSystemProxy = (function () {{\n{script}\n  var __efxlveSystemPac = (typeof FindProxyForURL === \"function\") ? FindProxyForURL : null;\n  return function (url, host) {{\n    if (__efxlveSystemPac) {{\n      try {{ return __efxlveSystemPac(url, host); }} catch (error) {{}}\n    }}\n    return \"DIRECT\";\n  }};\n}})();\n"
     )
 }
 
@@ -294,11 +329,13 @@ pub(crate) fn parse_proxy_request(head: &str) -> Option<ProxyRequest> {
         return None;
     }
     let lower_target = target.to_ascii_lowercase();
-    if !lower_target.starts_with("http://") && !lower_target.starts_with("https://") {
+    // Only plain HTTP may use the absolute-form proxy path; HTTPS must arrive
+    // as CONNECT so this relay never writes plaintext to a TLS port.
+    if !lower_target.starts_with("http://") {
         return None;
     }
     let url = url::Url::parse(target).ok()?;
-    if !matches!(url.scheme(), "http" | "https") {
+    if url.scheme() != "http" {
         return None;
     }
     let host = url.host_str()?.trim_end_matches('.').to_ascii_lowercase();
@@ -319,11 +356,25 @@ pub(crate) fn parse_proxy_request(head: &str) -> Option<ProxyRequest> {
     }
     let line_end = head.find("\r\n").unwrap_or(head.len());
     let rest = if line_end < head.len() { &head[line_end + 2..] } else { "" };
-    let origin_head = if rest.is_empty() {
-        format!("{method} {origin} {version}\r\n\r\n")
-    } else {
-        format!("{method} {origin} {version}\r\n{rest}")
-    };
+    // Forward one HTTP exchange only: strip proxy/hop-by-hop headers and close
+    // the origin connection so a keep-alive follow-up cannot reach a different
+    // host over the same upstream socket.
+    let mut origin_head = format!("{method} {origin} {version}\r\n");
+    for line in rest.split("\r\n") {
+        if line.is_empty() {
+            continue;
+        }
+        let name = line.split(':').next().unwrap_or("").trim().to_ascii_lowercase();
+        if matches!(
+            name.as_str(),
+            "proxy-connection" | "proxy-authorization" | "connection" | "keep-alive"
+        ) {
+            continue;
+        }
+        origin_head.push_str(line);
+        origin_head.push_str("\r\n");
+    }
+    origin_head.push_str("Connection: close\r\n\r\n");
     Some(ProxyRequest::Http { host, port, origin_head })
 }
 
@@ -487,7 +538,9 @@ mod backend {
     pub(super) const CIADPI_SHA256: &str =
         "eb53ceeeb981cc6735ac24bb1e51e725280b86630e80fdf19ddc4ee4a5b54ef4";
     const BYEDPI_DOWNLOAD_LIMIT: usize = 2 * 1024 * 1024;
+    const PAC_FETCH_LIMIT: usize = 512 * 1024;
     const CIADPI_LICENSE: &str = include_str!("../assets/byedpi/LICENSE");
+    static DOWNLOAD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     /// ByeDPI desync parameters proven for Discord behind Turkish ISPs: split
     /// and reorder the first TLS/HTTP packet, with `--auto=torst` trying the
     /// listed group after a reset or timeout trigger.
@@ -789,7 +842,13 @@ mod backend {
     }
 
     fn install_ciadpi(dir: &Path, exe_path: &Path, bytes: &[u8]) -> Result<(), String> {
-        let tmp = dir.join("ciadpi.exe.download");
+        // Unique staging file per attempt so two callers (or a stale process)
+        // can never share the same temporary path.
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|value| value.as_nanos())
+            .unwrap_or(0);
+        let tmp = dir.join(format!("ciadpi.exe.download.{}.{stamp}", std::process::id()));
         std::fs::write(&tmp, bytes)
             .map_err(|error| format!("write {}: {error}", tmp.display()))?;
         let mut last_error = String::new();
@@ -812,6 +871,7 @@ mod backend {
     /// extracts `ciadpi.exe`, verifies the executable's own SHA-256 and stores
     /// it in the app data folder. Nothing executable ships inside the launcher.
     pub(super) async fn ensure_ciadpi(app: &tauri::AppHandle) -> Result<(), String> {
+        let _download = DOWNLOAD_LOCK.lock().await;
         let dir = app
             .path()
             .app_data_dir()
@@ -833,7 +893,7 @@ mod backend {
             .timeout(Duration::from_secs(90))
             .build()
             .map_err(|error| format!("ByeDPI download client: {error}"))?;
-        let response = client
+        let mut response = client
             .get(&url)
             .send()
             .await
@@ -841,12 +901,22 @@ mod backend {
         if !response.status().is_success() {
             return Err(format!("ByeDPI download failed: HTTP {}", response.status()));
         }
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|error| format!("ByeDPI download failed: {error}"))?;
-        if bytes.len() > BYEDPI_DOWNLOAD_LIMIT {
+        if response
+            .content_length()
+            .is_some_and(|length| length as usize > BYEDPI_DOWNLOAD_LIMIT)
+        {
             return Err("ByeDPI archive is unexpectedly large".to_string());
+        }
+        let mut bytes: Vec<u8> = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|error| format!("ByeDPI download failed: {error}"))?
+        {
+            if bytes.len() + chunk.len() > BYEDPI_DOWNLOAD_LIMIT {
+                return Err("ByeDPI archive is unexpectedly large".to_string());
+            }
+            bytes.extend_from_slice(&chunk);
         }
         if !sha256_hex(&bytes).eq_ignore_ascii_case(BYEDPI_ZIP_SHA256) {
             return Err("ByeDPI archive failed the checksum check".to_string());
@@ -936,17 +1006,28 @@ mod backend {
     /// Reads the Windows proxy configuration and returns a PAC fallback
     /// function for non-Discord hosts, or `None` when the system proxy is off.
     async fn system_proxy_fallback(http: &reqwest::Client) -> Option<String> {
-        let output = crate::winreg::query(INTERNET_SETTINGS_KEY, None)?;
+        // `reg.exe` is blocking; keep it off the async runtime worker thread.
+        let output = tokio::task::spawn_blocking(|| crate::winreg::query(INTERNET_SETTINGS_KEY, None))
+            .await
+            .ok()
+            .flatten()?;
         let auto_config = super::reg_value_from_output(&output, "AutoConfigURL")
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
         if let Some(url) = auto_config {
             let fetched = timeout(Duration::from_secs(2), async {
-                let response = http.get(&url).send().await.ok()?;
+                let mut response = http.get(&url).send().await.ok()?;
                 if !response.status().is_success() {
                     return None;
                 }
-                response.text().await.ok()
+                let mut body: Vec<u8> = Vec::new();
+                while let Some(chunk) = response.chunk().await.ok()? {
+                    if body.len() + chunk.len() > PAC_FETCH_LIMIT {
+                        return None;
+                    }
+                    body.extend_from_slice(&chunk);
+                }
+                String::from_utf8(body).ok()
             })
             .await
             .ok()
@@ -964,9 +1045,12 @@ mod backend {
         if !enabled {
             return None;
         }
-        let server = super::parse_proxy_server(&super::reg_value_from_output(&output, "ProxyServer")?)?;
+        let server_raw = super::reg_value_from_output(&output, "ProxyServer")?;
+        if super::parse_proxy_server(&server_raw).is_none() {
+            return None;
+        }
         let overrides = super::reg_value_from_output(&output, "ProxyOverride");
-        Some(super::static_proxy_fallback_js(&server, overrides.as_deref()))
+        Some(super::static_proxy_fallback_js(&server_raw, overrides.as_deref()))
     }
 
     async fn serve_pac(listener: TcpListener, relay_port: u16) {
@@ -1111,22 +1195,24 @@ mod backend {
     /// appended to `head` (no delimiter is assumed to be in `head` yet).
     pub(super) fn header_end_in_peek(head: &[u8], peeked: &[u8]) -> Option<usize> {
         const END: &[u8; 4] = b"\r\n\r\n";
+        // Check a delimiter straddling the already-drained head and the peek
+        // window first: otherwise a later delimiter inside peeked bytes (body
+        // or a pipelined request) would win over the real header end at byte 1.
+        let tail_len = head.len().min(3);
+        if tail_len > 0 {
+            let tail = &head[head.len() - tail_len..];
+            let prefix_len = peeked.len().min(3);
+            let mut bridge = Vec::with_capacity(tail_len + prefix_len);
+            bridge.extend_from_slice(tail);
+            bridge.extend_from_slice(&peeked[..prefix_len]);
+            for pos in 0..bridge.len().saturating_sub(3) {
+                if &bridge[pos..pos + 4] == END && pos < tail_len && pos + 4 > tail_len {
+                    return Some(pos + 4 - tail_len);
+                }
+            }
+        }
         if let Some(pos) = peeked.windows(4).position(|window| window == END) {
             return Some(pos + 4);
-        }
-        // The delimiter can straddle the already-drained head and the peek
-        // window; keep the last three head bytes next to the first three
-        // peeked bytes so a split `\r\n\r\n` is still found.
-        let tail_len = head.len().min(3);
-        let tail = &head[head.len() - tail_len..];
-        let prefix_len = peeked.len().min(3);
-        let mut bridge = Vec::with_capacity(tail_len + prefix_len);
-        bridge.extend_from_slice(tail);
-        bridge.extend_from_slice(&peeked[..prefix_len]);
-        for pos in 0..bridge.len().saturating_sub(3) {
-            if &bridge[pos..pos + 4] == END && pos < tail_len && pos + 4 > tail_len {
-                return Some(pos + 4 - tail_len);
-            }
         }
         None
     }
@@ -1416,7 +1502,7 @@ mod tests {
 
     #[test]
     fn proxy_request_parser_accepts_plain_http_and_rewrites_origin_form() {
-        let head = "GET http://Discord.gg/invite/abc?x=1 HTTP/1.1\r\nHost: discord.gg\r\nUser-Agent: test\r\n\r\n";
+        let head = "GET http://Discord.gg/invite/abc?x=1 HTTP/1.1\r\nHost: discord.gg\r\nProxy-Connection: keep-alive\r\nProxy-Authorization: Basic abc\r\nConnection: keep-alive\r\nUser-Agent: test\r\n\r\n";
         let parsed = parse_proxy_request(head).expect("absolute-form GET");
         match parsed {
             ProxyRequest::Http { host, port, origin_head } => {
@@ -1424,7 +1510,7 @@ mod tests {
                 assert_eq!(port, 80);
                 assert_eq!(
                     origin_head,
-                    "GET /invite/abc?x=1 HTTP/1.1\r\nHost: discord.gg\r\nUser-Agent: test\r\n\r\n"
+                    "GET /invite/abc?x=1 HTTP/1.1\r\nHost: discord.gg\r\nUser-Agent: test\r\nConnection: close\r\n\r\n"
                 );
             }
             other => panic!("expected Http request, got {other:?}"),
@@ -1433,16 +1519,12 @@ mod tests {
             parse_proxy_request("CONNECT gateway.discord.gg:443 HTTP/1.1\r\n\r\n"),
             Some(ProxyRequest::Connect { host: "gateway.discord.gg".to_string(), port: 443 })
         );
-        let https = parse_proxy_request("POST https://discord.com/api/v9 HTTP/1.1\r\nHost: discord.com\r\n\r\n")
-            .expect("absolute-form https");
-        match https {
-            ProxyRequest::Http { host, port, origin_head } => {
-                assert_eq!(host, "discord.com");
-                assert_eq!(port, 443);
-                assert!(origin_head.starts_with("POST /api/v9 HTTP/1.1\r\n"));
-            }
-            other => panic!("expected Http request, got {other:?}"),
-        }
+        // Absolute-form HTTPS would bypass CONNECT and leak plaintext to a TLS
+        // port, so it must be rejected; clients have to use CONNECT for HTTPS.
+        assert_eq!(
+            parse_proxy_request("POST https://discord.com/api/v9 HTTP/1.1\r\nHost: discord.com\r\n\r\n"),
+            None
+        );
         // Plain origin-form requests, non-absolute targets and malformed hosts are rejected.
         assert_eq!(parse_proxy_request("GET /invite/abc HTTP/1.1\r\nHost: discord.gg\r\n\r\n"), None);
         assert_eq!(parse_proxy_request("GET ftp://discord.gg/x HTTP/1.1\r\n\r\n"), None);
@@ -1486,9 +1568,11 @@ mod tests {
 
     #[test]
     fn pac_script_keeps_the_system_proxy_for_other_hosts() {
-        let fallback = static_proxy_fallback_js("PROXY proxy.corp:8080", Some("<local>;*.corp.local"));
+        let fallback = static_proxy_fallback_js("proxy.corp:8080", Some("<local>;*.corp.local"));
         let pac = pac_script_with_fallback(41234, Some(&fallback));
         assert!(pac.contains("function __efxlveSystemProxy(url, host)"));
+        assert!(pac.contains("function FindProxyForURL(url, host)"));
+        assert!(!pac.contains("FindProxyForURL = function"));
         assert!(pac.contains("shExpMatch(host, \"*.corp.local\")"));
         assert!(pac.contains("host.indexOf('.') === -1"));
         assert!(pac.contains("return \"PROXY proxy.corp:8080\";"));
@@ -1499,10 +1583,17 @@ mod tests {
                 < pac.find("return __efxlveSystemProxy(url, host);").unwrap()
         );
 
-        let fetched = fetched_pac_fallback_js("function FindProxyForURL(url, host) { return \"PROXY wpad:3128\"; }");
+        let split_schemes = static_proxy_fallback_js("http=127.0.0.1:8080;https=127.0.0.1:8443", None);
+        assert!(split_schemes.contains("return \"PROXY 127.0.0.1:8443\";"));
+        assert!(split_schemes.contains("return \"PROXY 127.0.0.1:8080\";"));
+        assert!(split_schemes.contains("indexOf(\"https:\") === 0"));
+
+        let fetched = fetched_pac_fallback_js("\"use strict\"; function FindProxyForURL(url, host) { return \"PROXY wpad:3128\"; }");
         let pac = pac_script_with_fallback(41234, Some(&fetched));
+        assert!(pac.contains("var __efxlveSystemProxy = (function () {"));
         assert!(pac.contains("__efxlveSystemPac"));
-        assert!(pac.contains("FindProxyForURL = function(url, host)"));
+        assert!(pac.contains("function FindProxyForURL(url, host)"));
+        assert!(!pac.contains("FindProxyForURL = function"));
     }
 
     #[test]
@@ -1535,6 +1626,11 @@ mod tests {
         let entire = b"GET / HTTP/1.1\r\nHost: discord.gg\r\n\r\nbody";
         assert_eq!(backend::header_end_in_peek(&[], entire), Some(36));
         assert_eq!(backend::header_end_in_peek(b"GET / HTTP/1.1\r\nHost: dis", b"cord.gg\r\n\r\n"), Some(11));
+        // Header delimiter at byte 1 of the peek wins over a later one in the body.
+        assert_eq!(
+            backend::header_end_in_peek(b"GET / HTTP/1.1\r\nHost: discord.gg\r\n\r", b"\nbody\r\n\r\n"),
+            Some(1)
+        );
         assert_eq!(backend::header_end_in_peek(b"GET / HTTP/1.1\r\n", b"Host: disco"), None);
     }
 

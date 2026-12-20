@@ -1732,17 +1732,21 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-discord-access") {
     // WebView2 reads the relay's PAC switch at startup, so the toggle saves the
     // preference and the row keeps a restart note until the next launch.
+    if (S.discordAccessBusy) return;
     const next = !S.discordAccessEnabled;
+    S.discordAccessBusy = true;
     S.discordAccessEnabled = next;
     render();
     void discordAccessSet(next)
       .then((status) => {
         applyDiscordAccessStatus(status);
-        render();
       })
       .catch((e: unknown) => {
         S.discordAccessEnabled = !next;
         toast(localizeMessage(String(e)), "err");
+      })
+      .finally(() => {
+        S.discordAccessBusy = false;
         render();
       });
   } else if (act === "toggle-presence") {

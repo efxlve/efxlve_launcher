@@ -971,6 +971,9 @@ function renderSocial(): string {
   // relay (DoH + TLS desync) when the network blocks Discord. WebView2 reads the
   // proxy switches at startup, so a change shows a restart note until relaunch.
   const accessNotes =
+    (S.discordAccessBusy
+      ? `<div class="settings-note-warn">${esc(t("common.downloadingNow"))}</div>`
+      : "") +
     (S.discordAccessEnabled !== S.discordAccessActive
       ? `<div class="settings-note-warn">${esc(t("settings.discordAccessRestart"))}</div>`
       : "") +
@@ -981,7 +984,7 @@ function renderSocial(): string {
     ? row(
         t("settings.discordAccessTitle"),
         t("settings.discordAccessDesc") + accessNotes,
-        toggle("toggle-discord-access", S.discordAccessEnabled),
+        toggle("toggle-discord-access", S.discordAccessEnabled, S.discordAccessBusy ? "disabled" : ""),
       )
     : "";
 
