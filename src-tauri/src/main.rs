@@ -11,6 +11,7 @@ mod companion;
 mod controller;
 mod controller_bridge;
 mod couch_pointer;
+mod discord_access;
 mod discord_host;
 mod webview_power;
 mod web_apps;
@@ -546,6 +547,12 @@ pub struct EpicSettings {
     /// settings written before the switch existed.
     #[serde(default)]
     pub exophase_enabled: Option<bool>,
+    /// Route the embedded Discord page through the bundled ByeDPI relay on
+    /// Windows when the network blocks Discord (poisoned DNS + SNI DPI). Off by
+    /// default; WebView2 proxy switches are read at startup, so a change takes
+    /// effect on the next launcher start.
+    #[serde(default)]
+    pub discord_access_enabled: Option<bool>,
 }
 
 fn default_true() -> bool {
@@ -2231,6 +2238,10 @@ fn main() {
                 prompt: recovery && early_crash,
             });
             app.manage(itch::daemon::ItchState::default());
+            // Before the main window builds its WebView2 environment: an enabled
+            // Discord access relay writes its PAC URL into the browser arguments
+            // and starts the bundled ByeDPI proxy for this run.
+            discord_access::apply_startup(app.handle());
             // A window whose webview cannot start used to die silently and take
             // the whole interface with it; create the main one here. The overlay
             // panel is built lazily: a hidden WebView2 renderer is a whole
@@ -2597,6 +2608,8 @@ fn main() {
             discord_host::discord_open_conversation,
             discord_host::discord_view_prewarm,
             discord_host::discord_view_alive,
+            discord_access::discord_access_status,
+            discord_access::discord_access_set,
             taskbar_badge::app_set_taskbar_badge,
             discord_sdk::discord_sdk_start,
             discord_sdk::discord_sdk_state,
@@ -3227,6 +3240,8 @@ fn main() {
             spotify::playback::stop();
             youtube_pip::close_window(app_handle);
             pip_unlock_pill::shutdown();
+            // The bundled ByeDPI relay must not outlive the launcher.
+            discord_access::shutdown();
         }
     });
 }

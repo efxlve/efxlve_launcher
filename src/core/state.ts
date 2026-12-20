@@ -923,6 +923,11 @@ export const S = {
   libScrollObserver: (null) as IntersectionObserver | null,
   epicSettingsCache: (null) as EpicSettings | null,
   presenceEnabled: false,
+  /** Windows Discord access relay (embedded ByeDPI); applies on the next start. */
+  discordAccessEnabled: false,
+  /** True when this run's WebView2 is wired to the relay (differs from enabled until restart). */
+  discordAccessActive: false,
+  discordAccessError: "",
   /** Run Comet during GOG sessions so achievements unlock without Galaxy. */
   gogCometEnabled: true,
   /** Amazon Games (Nile) account state and library. */

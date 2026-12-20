@@ -190,6 +190,7 @@ import { closeCouchControls, closeCouchMenu, openCouchControls, openCouchMenu } 
 import { closeControllerKeyboard, controllerKeyboardPress } from "../gamepad/on-screen-keyboard";
 import { prefetchProfileAchievements } from "../drawer/game-prefetch";
 import { applyPresenceSettings } from "../presence/presence";
+import { applyDiscordAccessStatus, discordAccessSet } from "../discord/discord-access";
 import { checkForAppUpdate, downloadAppUpdate, installAppUpdate, setAppAutoUpdate } from "../updates/update-manager";
 import { closeStorageMenus } from "../storage/storage-view";
 import { BATTLENET_ACCOUNT_URL, MAX_CUSTOM_STORES, addCustomStore, loadPlayerProfile, moveStoreOrder, openStore, openStoreClient, openStoreUrl, playerProfileStale, purgeStoreViews, removeCustomStore, resetStoreOrder, scrollStoreTabs, setStoreHidden, setStorePrewarm, setView, storePrewarmEnabled, storeEpicAssistantEnabled, setStoreEpicAssistant, storeSteamCurrencyEnabled, setStoreSteamCurrency, storeUrlFor, visibleHeaderStores } from "../store/store-view";
@@ -1706,6 +1707,22 @@ document.addEventListener("click", (e) => {
       void invoke("discord_view_destroy", { keepAlive: false }).catch(() => undefined);
     }
     render();
+  } else if (act === "toggle-discord-access") {
+    // WebView2 reads the relay's PAC switch at startup, so the toggle saves the
+    // preference and the row keeps a restart note until the next launch.
+    const next = !S.discordAccessEnabled;
+    S.discordAccessEnabled = next;
+    render();
+    void discordAccessSet(next)
+      .then((status) => {
+        applyDiscordAccessStatus(status);
+        render();
+      })
+      .catch((e: unknown) => {
+        S.discordAccessEnabled = !next;
+        toast(localizeMessage(String(e)), "err");
+        render();
+      });
   } else if (act === "toggle-presence") {
     S.presenceEnabled = !S.presenceEnabled;
     applyPresenceSettings();

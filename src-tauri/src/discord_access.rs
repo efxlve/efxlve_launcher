@@ -1,0 +1,830 @@
+//! Optional Discord access relay for the launcher's embedded Discord page (Windows only).
+//!
+//! Some networks block Discord at two layers: poisoned plain DNS and SNI/DPI
+//! resets on the first TLS packet. With the setting on, the launcher embeds
+//! ByeDPI (`ciadpi.exe`, MIT) and starts it as a loopback SOCKS5 proxy, plus a
+//! tiny loopback HTTP CONNECT relay and a PAC server. The relay resolves Discord
+//! hostnames over DNS-over-HTTPS (Cloudflare with a Google fallback), hands the
+//! resolved IPv4 address to ByeDPI, and ByeDPI reshapes the first TLS packet.
+//! Only the Discord domains in the PAC script use the relay; every other webview
+//! request stays direct.
+//!
+//! WebView2 reads its proxy configuration when the environment is created, so
+//! the setting applies on the next launcher start: startup writes the PAC URL
+//! into `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` before the main window exists.
+
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
+/// Status returned to Settings → Social.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscordAccessStatus {
+    /// Windows is the only platform with the bundled ByeDPI binary.
+    pub supported: bool,
+    /// Saved preference; it applies on the next launcher start.
+    pub enabled: bool,
+    /// The local relay is running and WebView2 was configured for this run.
+    pub active: bool,
+    /// The saved preference differs from what this run is using.
+    pub restart_required: bool,
+    /// Startup failure reason when the setting is on but the relay did not start.
+    pub error: Option<String>,
+}
+
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+static STARTUP_ERROR: Mutex<Option<String>> = Mutex::new(None);
+
+/// Domains (and their subdomains) the embedded Discord client needs.
+pub(crate) const PROXY_DOMAINS: &[&str] = &[
+    "discord.com",
+    "discord.gg",
+    "discordapp.com",
+    "discordapp.net",
+    "discord.media",
+    "discordcdn.com",
+    "discord.dev",
+    "discord.gift",
+    "discordstatus.com",
+    "dis.gd",
+];
+
+/// True for the Discord hostnames routed through the local relay.
+pub(crate) fn is_proxied_host(host: &str) -> bool {
+    let host = host.trim().trim_matches('.').to_ascii_lowercase();
+    PROXY_DOMAINS
+        .iter()
+        .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
+}
+
+/// PAC script that sends only Discord hosts to the local relay and leaves
+/// everything else (stores, Spotify, media pages, the launcher origin) direct.
+pub(crate) fn pac_script(relay_port: u16) -> String {
+    let conditions = PROXY_DOMAINS
+        .iter()
+        .map(|domain| format!("host === \"{domain}\" || shExpMatch(host, \"*.{domain}\")"))
+        .collect::<Vec<_>>()
+        .join(" || ");
+    format!(
+        "function FindProxyForURL(url, host) {{\n  host = host.toLowerCase();\n  if ({conditions}) return \"PROXY 127.0.0.1:{relay_port}\";\n  return \"DIRECT\";\n}}\n"
+    )
+}
+
+/// Appends the PAC switch to the WebView2 browser arguments while keeping
+/// switches already there (for example the `--disable-gpu` crash fallback).
+pub(crate) fn with_pac_arg(existing: Option<&str>, pac_port: u16) -> String {
+    let arg = format!("--proxy-pac-url=http://127.0.0.1:{pac_port}/proxy.pac");
+    match existing.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(current) if current.contains("--proxy-pac-url=") => current.to_string(),
+        Some(current) => format!("{current} {arg}"),
+        None => arg,
+    }
+}
+
+/// Parses the first line of an HTTP proxy request: `CONNECT host:port HTTP/1.1`.
+pub(crate) fn parse_connect_request(head: &str) -> Option<(String, u16)> {
+    let line = head.lines().next()?.trim_end_matches('\r');
+    let mut parts = line.split_whitespace();
+    if !parts.next()?.eq_ignore_ascii_case("CONNECT") {
+        return None;
+    }
+    let target = parts.next()?;
+    let (host, port) = target.rsplit_once(':')?;
+    let port: u16 = port.parse().ok()?;
+    if port == 0 || host.is_empty() || host.len() > 253 {
+        return None;
+    }
+    if host
+        .bytes()
+        .any(|b| !(b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_')))
+    {
+        return None;
+    }
+    Some((host.trim_end_matches('.').to_ascii_lowercase(), port))
+}
+
+/// SOCKS5 CONNECT request for an IPv4 literal (ByeDPI then needs no DNS lookup).
+pub(crate) fn socks5_connect_request(ip: std::net::Ipv4Addr, port: u16) -> [u8; 10] {
+    let octets = ip.octets();
+    [
+        0x05,
+        0x01,
+        0x00,
+        0x01,
+        octets[0],
+        octets[1],
+        octets[2],
+        octets[3],
+        (port >> 8) as u8,
+        port as u8,
+    ]
+}
+
+/// IPv4 `A` records from a DNS-over-HTTPS JSON answer (Cloudflare and Google
+/// share this shape: `{ "Answer": [{ "type": 1, "data": "1.2.3.4" }] }`).
+pub(crate) fn parse_doh_answers(json: &str) -> Vec<std::net::Ipv4Addr> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    if let Some(answers) = value.get("Answer").and_then(|a| a.as_array()) {
+        for answer in answers {
+            if answer.get("type").and_then(|t| t.as_u64()) != Some(1) {
+                continue;
+            }
+            let Some(data) = answer.get("data").and_then(|d| d.as_str()) else {
+                continue;
+            };
+            if let Ok(ip) = data.parse::<std::net::Ipv4Addr>() {
+                if !out.contains(&ip) {
+                    out.push(ip);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// An ephemeral port on 127.0.0.1 for a loopback listener.
+pub(crate) fn free_loopback_port() -> Result<u16, String> {
+    let listener =
+        std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|error| error.to_string())?;
+    listener
+        .local_addr()
+        .map(|addr| addr.port())
+        .map_err(|error| error.to_string())
+}
+
+/// Called once from setup, before the main window (and its WebView2 environment)
+/// is created. A failure leaves the webview untouched (no dead proxy config).
+pub fn apply_startup(app: &tauri::AppHandle) {
+    // A crashed or killed launcher can leave the relay process behind. Clean it
+    // up on every start, including when the switch has since been turned off.
+    #[cfg(windows)]
+    backend::cleanup_stale(app);
+
+    let enabled = crate::load_settings(app)
+        .discord_access_enabled
+        .unwrap_or(false);
+    if !enabled {
+        return;
+    }
+
+    #[cfg(windows)]
+    match backend::start(app) {
+        Ok(()) => ACTIVE.store(true, Ordering::SeqCst),
+        Err(error) => {
+            crate::perf::write_line_global(&format!(
+                "boot: discord access relay could not start: {error}"
+            ));
+            if let Ok(mut slot) = STARTUP_ERROR.lock() {
+                *slot = Some(error);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
+/// Stops the bundled relay process when the launcher exits. A crashed launcher
+/// leaves no usable proxy configuration behind: the next start kills the stale
+/// process by its private path before extracting and launching it again.
+pub fn shutdown() {
+    #[cfg(windows)]
+    backend::shutdown();
+}
+
+#[tauri::command]
+pub fn discord_access_status(app: tauri::AppHandle) -> DiscordAccessStatus {
+    let enabled = crate::load_settings(&app)
+        .discord_access_enabled
+        .unwrap_or(false);
+    let active = ACTIVE.load(Ordering::SeqCst);
+    let error = if enabled {
+        STARTUP_ERROR.lock().ok().and_then(|slot| slot.clone())
+    } else {
+        None
+    };
+    DiscordAccessStatus {
+        supported: cfg!(windows),
+        enabled,
+        active,
+        restart_required: cfg!(windows) && enabled != active,
+        error,
+    }
+}
+
+/// Saves the toggle. WebView2 proxy switches are fixed at startup, so the
+/// running session keeps its current mode until the launcher restarts.
+#[tauri::command]
+pub fn discord_access_set(app: tauri::AppHandle, enabled: bool) -> DiscordAccessStatus {
+    if !cfg!(windows) {
+        return discord_access_status(app);
+    }
+    let mut settings = crate::load_settings(&app);
+    settings.discord_access_enabled = Some(enabled);
+    crate::save_settings(&app, &settings);
+    discord_access_status(app)
+}
+
+#[cfg(windows)]
+mod backend {
+    use super::*;
+    use std::collections::HashMap;
+    use std::io;
+    use std::net::{Ipv4Addr, SocketAddr, TcpListener as StdTcpListener, TcpStream as StdTcpStream};
+    use std::path::Path;
+    use std::process::{Child, Command, Stdio};
+    use std::sync::OnceLock;
+    use std::time::{Duration, Instant};
+    use tauri::Manager;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::time::timeout;
+
+    const CIADPI_BYTES: &[u8] = include_bytes!("../assets/byedpi/ciadpi.exe");
+    const CIADPI_LICENSE: &str = include_str!("../assets/byedpi/LICENSE");
+    /// ByeDPI desync parameters proven for Discord behind Turkish ISPs: split
+    /// and reorder the first TLS/HTTP packet, with `--auto=torst` trying the
+    /// listed group after a reset or timeout trigger.
+    const CIADPI_ARGS: &[&str] = &[
+        "--split",
+        "1",
+        "--disorder",
+        "3+s",
+        "--mod-http=h,d",
+        "--auto=torst",
+        "--tlsrec",
+        "1+s",
+    ];
+    const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+    const HEAD_LIMIT: usize = 8192;
+    const DOH_TIMEOUT: Duration = Duration::from_secs(3);
+    const DNS_TTL: Duration = Duration::from_secs(600);
+    /// Cloudflare and Google DoH endpoints; IP literals first so a poisoned
+    /// system resolver cannot break the lookup itself.
+    const DOH_ENDPOINTS: &[&str] = &[
+        "https://1.1.1.1/dns-query",
+        "https://8.8.8.8/resolve",
+        "https://cloudflare-dns.com/dns-query",
+        "https://dns.google/resolve",
+    ];
+
+    static CHILD: Mutex<Option<Child>> = Mutex::new(None);
+
+    type DnsCache = HashMap<String, (Vec<Ipv4Addr>, Instant)>;
+
+    fn dns_cache() -> &'static Mutex<DnsCache> {
+        static CACHE: OnceLock<Mutex<DnsCache>> = OnceLock::new();
+        CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+    }
+
+    pub(super) fn start(app: &tauri::AppHandle) -> Result<(), String> {
+        let dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|error| format!("app data dir: {error}"))?
+            .join("discord-access");
+        std::fs::create_dir_all(&dir)
+            .map_err(|error| format!("create {}: {error}", dir.display()))?;
+        let exe_path = dir.join("ciadpi.exe");
+        write_embedded_files(&dir, &exe_path)?;
+
+        let byedpi_port = free_loopback_port()?;
+        spawn_ciadpi(&exe_path, byedpi_port)?;
+
+        let started = (|| -> Result<(), String> {
+            wait_for_port(byedpi_port, Duration::from_secs(3))?;
+
+            let relay_listener = StdTcpListener::bind(("127.0.0.1", 0))
+                .map_err(|error| format!("relay bind: {error}"))?;
+            let relay_port = relay_listener
+                .local_addr()
+                .map_err(|error| format!("relay addr: {error}"))?
+                .port();
+            relay_listener
+                .set_nonblocking(true)
+                .map_err(|error| format!("relay nonblocking: {error}"))?;
+
+            let pac_listener = StdTcpListener::bind(("127.0.0.1", 0))
+                .map_err(|error| format!("PAC bind: {error}"))?;
+            let pac_port = pac_listener
+                .local_addr()
+                .map_err(|error| format!("PAC addr: {error}"))?
+                .port();
+            pac_listener
+                .set_nonblocking(true)
+                .map_err(|error| format!("PAC nonblocking: {error}"))?;
+
+            tauri::async_runtime::spawn(async move {
+                match TcpListener::from_std(relay_listener) {
+                    Ok(listener) => serve_relay(listener, byedpi_port).await,
+                    Err(error) => crate::perf::write_line_global(&format!(
+                        "discord-access: relay listener failed: {error}"
+                    )),
+                }
+            });
+            tauri::async_runtime::spawn(async move {
+                match TcpListener::from_std(pac_listener) {
+                    Ok(listener) => serve_pac(listener, relay_port).await,
+                    Err(error) => crate::perf::write_line_global(&format!(
+                        "discord-access: PAC listener failed: {error}"
+                    )),
+                }
+            });
+
+            let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok();
+            std::env::set_var(
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                with_pac_arg(existing.as_deref(), pac_port),
+            );
+            crate::perf::write_line_global(&format!(
+                "boot: discord access relay active (byedpi 127.0.0.1:{byedpi_port}, relay 127.0.0.1:{relay_port}, pac 127.0.0.1:{pac_port})"
+            ));
+            Ok(())
+        })();
+
+        if started.is_err() {
+            shutdown();
+        }
+        started
+    }
+
+    pub(super) fn shutdown() {
+        if let Ok(mut slot) = CHILD.lock() {
+            if let Some(mut child) = slot.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+
+    /// Kills the relay process an earlier run left behind (crash, updater exit,
+    /// dev reload) before deciding whether this run starts a new one.
+    pub(super) fn cleanup_stale(app: &tauri::AppHandle) {
+        if let Ok(dir) = app.path().app_data_dir() {
+            kill_stale(&dir.join("discord-access").join("ciadpi.exe"));
+        }
+    }
+
+    /// Stops a `ciadpi.exe` left by an earlier run. Only our own extracted copy
+    /// under the app data folder matches, never SplitWire's or another tool's.
+    fn kill_stale(exe_path: &Path) {
+        let target = exe_path.to_string_lossy().to_ascii_lowercase();
+        let mut system = sysinfo::System::new();
+        system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        for process in system.processes().values() {
+            let Some(exe) = process.exe() else {
+                continue;
+            };
+            if exe.to_string_lossy().to_ascii_lowercase() == target {
+                let _ = process.kill();
+            }
+        }
+    }
+
+    /// Extracts the embedded ByeDPI binary and its MIT licence next to each
+    /// other, rewriting only when the file on disk differs (portable installs
+    /// and upgrades keep no stale copy).
+    fn write_embedded_files(dir: &Path, exe_path: &Path) -> Result<(), String> {
+        let license_path = dir.join("LICENSE-byedpi.txt");
+        if std::fs::read_to_string(&license_path).ok().as_deref() != Some(CIADPI_LICENSE) {
+            let _ = std::fs::write(&license_path, CIADPI_LICENSE);
+        }
+        if std::fs::read(exe_path).ok().as_deref() == Some(CIADPI_BYTES) {
+            return Ok(());
+        }
+        let tmp = dir.join("ciadpi.exe.tmp");
+        std::fs::write(&tmp, CIADPI_BYTES)
+            .map_err(|error| format!("write {}: {error}", tmp.display()))?;
+        let mut last_error = String::new();
+        for _ in 0..10 {
+            if std::fs::rename(&tmp, exe_path).is_ok() {
+                return Ok(());
+            }
+            let _ = std::fs::remove_file(exe_path);
+            if std::fs::rename(&tmp, exe_path).is_ok() {
+                return Ok(());
+            }
+            last_error = io::Error::last_os_error().to_string();
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        Err(format!("install {}: {last_error}", exe_path.display()))
+    }
+
+    fn spawn_ciadpi(exe_path: &Path, port: u16) -> Result<(), String> {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // ByeDPI v0.17.3 stops desyncing the first TLS packet when stdout and
+        // stderr are the NUL device (`Stdio::null()`); a real file handle (or
+        // a pipe) works. Keep its output in a log file next to the binary.
+        let log_path = exe_path.with_file_name("ciadpi.log");
+        let log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_path)
+            .map_err(|error| format!("open {}: {error}", log_path.display()))?;
+        let log_err = log
+            .try_clone()
+            .map_err(|error| format!("clone {} handle: {error}", log_path.display()))?;
+        let port_text = port.to_string();
+        let mut command = Command::new(exe_path);
+        command
+            .arg("--ip")
+            .arg("127.0.0.1")
+            .arg("--port")
+            .arg(&port_text)
+            .args(CIADPI_ARGS)
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(log))
+            .stderr(Stdio::from(log_err))
+            .creation_flags(CREATE_NO_WINDOW);
+        let child = command
+            .spawn()
+            .map_err(|error| format!("start {}: {error}", exe_path.display()))?;
+        if let Ok(mut slot) = CHILD.lock() {
+            if let Some(mut old) = slot.take() {
+                let _ = old.kill();
+                let _ = old.wait();
+            }
+            *slot = Some(child);
+        }
+        Ok(())
+    }
+
+    /// Waits until ByeDPI accepts connections on its loopback port; an early
+    /// exit (antivirus block, missing runtime) fails startup instead of leaving
+    /// a dead proxy in the webview configuration.
+    fn wait_for_port(port: u16, limit: Duration) -> Result<(), String> {
+        let addr = SocketAddr::from(([127, 0, 0, 1], port));
+        let deadline = Instant::now() + limit;
+        loop {
+            if let Ok(mut slot) = CHILD.lock() {
+                if let Some(child) = slot.as_mut() {
+                    if let Ok(Some(status)) = child.try_wait() {
+                        return Err(format!("ByeDPI exited before listening: {status}"));
+                    }
+                }
+            }
+            if StdTcpStream::connect_timeout(&addr, Duration::from_millis(150)).is_ok() {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err("ByeDPI did not start listening".to_string());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    async fn serve_pac(listener: TcpListener, relay_port: u16) {
+        let body = super::pac_script(relay_port);
+        loop {
+            match listener.accept().await {
+                Ok((mut stream, _)) => {
+                    let body = body.clone();
+                    tokio::spawn(async move {
+                        let _ = read_http_head(&mut stream).await;
+                        let response = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/x-ns-proxy-autoconfig\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = stream.write_all(response.as_bytes()).await;
+                        let _ = stream.shutdown().await;
+                    });
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+            }
+        }
+    }
+
+    async fn serve_relay(listener: TcpListener, byedpi_port: u16) {
+        let client = match reqwest::Client::builder()
+            .no_proxy()
+            .timeout(DOH_TIMEOUT)
+            .build()
+        {
+            Ok(client) => client,
+            Err(error) => {
+                crate::perf::write_line_global(&format!(
+                    "discord-access: DoH client failed: {error}"
+                ));
+                return;
+            }
+        };
+        loop {
+            match listener.accept().await {
+                Ok((stream, _)) => {
+                    let client = client.clone();
+                    tokio::spawn(async move {
+                        handle_relay_conn(stream, byedpi_port, client).await;
+                    });
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+            }
+        }
+    }
+
+    async fn handle_relay_conn(
+        mut client_stream: TcpStream,
+        byedpi_port: u16,
+        http: reqwest::Client,
+    ) {
+        let Some(head) = read_http_head(&mut client_stream).await else {
+            let _ = write_proxy_error(&mut client_stream, "400 Bad Request").await;
+            return;
+        };
+        let Some((host, port)) = super::parse_connect_request(&head) else {
+            let _ = write_proxy_error(&mut client_stream, "405 Method Not Allowed").await;
+            return;
+        };
+        // The relay only dials Discord hostnames, so a process that finds the
+        // loopback port cannot use it as a general-purpose proxy.
+        if !super::is_proxied_host(&host) {
+            let _ = write_proxy_error(&mut client_stream, "403 Forbidden").await;
+            return;
+        }
+        let ip = match resolve_ipv4(&http, &host).await {
+            Ok(ip) => ip,
+            Err(error) => {
+                crate::perf::write_line_global(&format!("discord-access: {error}"));
+                let _ = write_proxy_error(&mut client_stream, "502 Bad Gateway").await;
+                return;
+            }
+        };
+        let mut upstream = match connect_via_byedpi(byedpi_port, ip, port).await {
+            Ok(stream) => stream,
+            Err(error) => {
+                crate::perf::write_line_global(&format!(
+                    "discord-access: {host}:{port} via {ip}: {error}"
+                ));
+                let _ = write_proxy_error(&mut client_stream, "502 Bad Gateway").await;
+                return;
+            }
+        };
+        if client_stream
+            .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+            .await
+            .is_err()
+        {
+            return;
+        }
+        let _ = tokio::io::copy_bidirectional(&mut client_stream, &mut upstream).await;
+    }
+
+    async fn write_proxy_error(stream: &mut TcpStream, status: &str) -> io::Result<()> {
+        let response = format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        stream.write_all(response.as_bytes()).await?;
+        let _ = stream.shutdown().await;
+        Ok(())
+    }
+
+    /// Reads an HTTP request head one byte at a time so no early tunnel bytes
+    /// are consumed with it.
+    async fn read_http_head(stream: &mut TcpStream) -> Option<String> {
+        let mut buf = Vec::with_capacity(256);
+        let mut byte = [0u8; 1];
+        let deadline = tokio::time::Instant::now() + CONNECT_TIMEOUT;
+        while buf.len() < HEAD_LIMIT {
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            match timeout(left, stream.read_exact(&mut byte)).await {
+                Ok(Ok(_)) => {}
+                _ => return None,
+            }
+            buf.push(byte[0]);
+            if buf.ends_with(b"\r\n\r\n") {
+                return String::from_utf8(buf).ok();
+            }
+        }
+        None
+    }
+
+    /// Runs the SOCKS5 handshake against ByeDPI for an already resolved IPv4
+    /// address (ByeDPI's SOCKS5 server would otherwise resolve the hostname
+    /// through the possibly poisoned system resolver).
+    async fn connect_via_byedpi(
+        byedpi_port: u16,
+        ip: Ipv4Addr,
+        port: u16,
+    ) -> Result<TcpStream, String> {
+        let mut stream = timeout(
+            CONNECT_TIMEOUT,
+            TcpStream::connect(("127.0.0.1", byedpi_port)),
+        )
+        .await
+        .map_err(|_| "ByeDPI connect timeout".to_string())?
+        .map_err(|error| format!("ByeDPI connect: {error}"))?;
+        timeout(CONNECT_TIMEOUT, async {
+            stream.write_all(&[0x05, 0x01, 0x00]).await?;
+            let mut greeting = [0u8; 2];
+            stream.read_exact(&mut greeting).await?;
+            if greeting != [0x05, 0x00] {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "SOCKS5 greeting rejected",
+                ));
+            }
+            stream
+                .write_all(&super::socks5_connect_request(ip, port))
+                .await?;
+            let mut reply = [0u8; 4];
+            stream.read_exact(&mut reply).await?;
+            if reply[0] != 0x05 || reply[1] != 0x00 {
+                return Err(io::Error::new(
+                    io::ErrorKind::ConnectionRefused,
+                    format!("SOCKS5 connect failed ({})", reply[1]),
+                ));
+            }
+            let skip = match reply[3] {
+                0x01 => 4 + 2,
+                0x03 => {
+                    let mut len = [0u8; 1];
+                    stream.read_exact(&mut len).await?;
+                    usize::from(len[0]) + 2
+                }
+                0x04 => 16 + 2,
+                _ => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "SOCKS5 bad address type",
+                    ))
+                }
+            };
+            let mut discard = vec![0u8; skip];
+            stream.read_exact(&mut discard).await?;
+            Ok::<(), io::Error>(())
+        })
+        .await
+        .map_err(|_| "ByeDPI handshake timeout".to_string())?
+        .map_err(|error| format!("ByeDPI handshake: {error}"))?;
+        Ok(stream)
+    }
+
+    /// Resolves through DNS-over-HTTPS with a short cache. Falls back to the
+    /// system resolver only when every DoH endpoint is unreachable, so networks
+    /// that merely filter plain DNS never get a poisoned address.
+    async fn resolve_ipv4(http: &reqwest::Client, host: &str) -> Result<Ipv4Addr, String> {
+        if let Some(ip) = cached_ip(host) {
+            return Ok(ip);
+        }
+        for endpoint in DOH_ENDPOINTS {
+            let lookup = async {
+                let response = http
+                    .get(*endpoint)
+                    .query(&[("name", host), ("type", "A")])
+                    .header("accept", "application/dns-json")
+                    .send()
+                    .await
+                    .ok()?;
+                if !response.status().is_success() {
+                    return None;
+                }
+                let body = response.text().await.ok()?;
+                super::parse_doh_answers(&body).into_iter().next()
+            };
+            if let Some(ip) = lookup.await {
+                remember_ip(host, ip);
+                return Ok(ip);
+            }
+        }
+        if let Ok(addrs) = tokio::net::lookup_host((host, 443u16)).await {
+            for addr in addrs {
+                if let SocketAddr::V4(v4) = addr {
+                    let ip = *v4.ip();
+                    remember_ip(host, ip);
+                    return Ok(ip);
+                }
+            }
+        }
+        Err(format!("could not resolve {host}"))
+    }
+
+    fn cached_ip(host: &str) -> Option<Ipv4Addr> {
+        let cache = dns_cache().lock().ok()?;
+        let (ips, at) = cache.get(host)?;
+        if at.elapsed() > DNS_TTL {
+            return None;
+        }
+        ips.first().copied()
+    }
+
+    fn remember_ip(host: &str, ip: Ipv4Addr) {
+        if let Ok(mut cache) = dns_cache().lock() {
+            if cache.len() > 128 {
+                cache.clear();
+            }
+            cache.insert(host.to_string(), (vec![ip], Instant::now()));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn proxied_hosts_cover_discord_domains_and_subdomains() {
+        for host in [
+            "discord.com",
+            "gateway.discord.gg",
+            "cdn.discordapp.com",
+            "media.discordapp.net",
+            "images-ext-1.discordapp.net",
+            "updates.discord.com",
+            "DISCORD.COM.",
+        ] {
+            assert!(is_proxied_host(host), "{host} should use the relay");
+        }
+        for host in [
+            "notdiscord.com",
+            "discord.com.example.org",
+            "steamcommunity.com",
+            "localhost",
+            "127.0.0.1",
+        ] {
+            assert!(!is_proxied_host(host), "{host} should stay direct");
+        }
+    }
+
+    #[test]
+    fn pac_script_routes_only_discord_hosts_to_the_relay() {
+        let pac = pac_script(41234);
+        assert!(pac.starts_with("function FindProxyForURL(url, host) {"));
+        assert!(pac.contains("host === \"discord.com\""));
+        assert!(pac.contains("shExpMatch(host, \"*.discordapp.net\")"));
+        assert!(pac.contains("return \"PROXY 127.0.0.1:41234\";"));
+        assert!(pac.contains("return \"DIRECT\";"));
+        assert_eq!(pac.matches("PROXY 127.0.0.1:41234").count(), 1);
+    }
+
+    #[test]
+    fn webview_pac_argument_appends_and_never_duplicates() {
+        let expected = "--proxy-pac-url=http://127.0.0.1:5555/proxy.pac";
+        assert_eq!(with_pac_arg(None, 5555), expected);
+        assert_eq!(with_pac_arg(Some("   "), 5555), expected);
+        assert_eq!(
+            with_pac_arg(Some("--disable-gpu"), 5555),
+            format!("--disable-gpu {expected}")
+        );
+        assert_eq!(
+            with_pac_arg(Some(expected), 5555),
+            expected.to_string()
+        );
+    }
+
+    #[test]
+    fn connect_request_parser_accepts_connect_host_port_only() {
+        assert_eq!(
+            parse_connect_request("CONNECT Gateway.Discord.gg:443 HTTP/1.1\r\nHost: x\r\n\r\n"),
+            Some(("gateway.discord.gg".to_string(), 443))
+        );
+        assert_eq!(parse_connect_request("GET / HTTP/1.1\r\n\r\n"), None);
+        assert_eq!(parse_connect_request("CONNECT discord.com HTTP/1.1\r\n\r\n"), None);
+        assert_eq!(parse_connect_request("CONNECT discord.com:0 HTTP/1.1\r\n\r\n"), None);
+        assert_eq!(parse_connect_request("CONNECT bad/host:443 HTTP/1.1\r\n\r\n"), None);
+        assert_eq!(parse_connect_request(""), None);
+    }
+
+    #[test]
+    fn socks5_connect_request_encodes_ipv4_and_port() {
+        let ip = std::net::Ipv4Addr::new(162, 159, 136, 232);
+        assert_eq!(
+            socks5_connect_request(ip, 443),
+            [0x05, 0x01, 0x00, 0x01, 162, 159, 136, 232, 0x01, 0xBB]
+        );
+    }
+
+    #[test]
+    fn doh_answers_keep_only_ipv4_a_records() {
+        let json = r#"{
+            "Status": 312,
+            "Answer": [
+                {"name": "discord.com.", "type": 5, "data": "edge.discord.com."},
+                {"name": "discord.com.", "type": 1, "data": "162.159.136.232"},
+                {"name": "discord.com.", "type": 1, "data": "162.159.136.232"},
+                {"name": "discord.com.", "type": 1, "data": "162.159.135.232"},
+                {"name": "discord.com.", "type": 28, "data": "2606:4700::1"}
+            ]
+        }"#;
+        let ips = parse_doh_answers(json);
+        assert_eq!(
+            ips,
+            vec![
+                std::net::Ipv4Addr::new(162, 159, 136, 232),
+                std::net::Ipv4Addr::new(162, 159, 135, 232)
+            ]
+        );
+        assert!(parse_doh_answers("not json").is_empty());
+        assert!(parse_doh_answers(r#"{"Status": 3}"#).is_empty());
+    }
+
+    #[test]
+    fn free_loopback_port_returns_a_usable_ephemeral_port() {
+        let port = free_loopback_port().expect("ephemeral port");
+        assert!(port > 0);
+    }
+}

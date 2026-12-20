@@ -58,6 +58,8 @@ export interface EpicSettings {
   steamgrid_api_key?: string | null;
   presence_enabled?: boolean | null;
   presence_client_id?: string | null;
+  /** Windows Discord access relay (embedded ByeDPI); applies on the next start. */
+  discord_access_enabled?: boolean | null;
   preferred_cdn?: string | null;
   screenshot_dir?: string | null;
   /** Games with screenshot capture turned off (F12 does nothing there). */

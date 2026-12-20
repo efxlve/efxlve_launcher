@@ -159,6 +159,8 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `disc_burn_folder` | `discBurnFolder({ ... })` | `src-tauri/src/media_archive/commands.rs` |
 | `disc_erase` | `discErase({ ... })` | `src-tauri/src/media_archive/commands.rs` |
 | `disc_list_recorders` | `discListRecorders({ ... })` | `src-tauri/src/media_archive/commands.rs` |
+| `discord_access_set` | `discordAccessSet({ ... })` | `src-tauri/src/discord_access.rs` |
+| `discord_access_status` | `discordAccessStatus({ ... })` | `src-tauri/src/discord_access.rs` |
 | `discord_open_conversation` | `discordOpenConversation({ ... })` | `src-tauri/src/discord_host.rs` |
 | `discord_open_devtools` | `discordOpenDevtools({ ... })` | `src-tauri/src/discord_host.rs` |
 | `discord_relationships_probe` | `discordRelationshipsProbe({ ... })` | `src-tauri/src/discord_rpc.rs` |

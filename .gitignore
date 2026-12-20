@@ -23,6 +23,7 @@ Thumbs.db
 *.msi
 *.exe
 !src-tauri/icons/*.ico
+!src-tauri/assets/byedpi/ciadpi.exe
 
 # EOS SDK (Epic'in kapalı kaynak SDK'sı; repoda tutulmaz, yerelden yüklenir)
 src-tauri/vendor/

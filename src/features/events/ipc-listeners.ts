@@ -146,6 +146,7 @@ import { checkMtuAfterSyncFailure } from "../manage/mtu-guard";
 import { applyMovedGamePath } from "../move-game/move-game-actions";
 import { initEosInstall } from "../eos/eos-install";
 import { initPresence, syncPresence } from "../presence/presence";
+import { applyDiscordAccessStatus, discordAccessStatus } from "../discord/discord-access";
 import { renderMoveGameModalFrame, updateMoveProgressInPlace } from "../move-game/move-game-view";
 import {
   compressScreenshotItem,
@@ -443,6 +444,13 @@ export async function initApp(hooks: {
     void invoke("app_set_minimize_to_tray", { enabled: S.minimizeToTray }).catch(() => {});
     void invoke("app_set_tray_labels", { show: t("tray.show"), overlay: t("overlay.overlayLabel"), quit: t("tray.quit") }).catch(() => {});
     void initPresence();
+    // Settings → Social switch state for the Windows Discord access relay.
+    void discordAccessStatus()
+      .then((status) => {
+        applyDiscordAccessStatus(status);
+        if (S.view === "settings") hooks.scheduleRender();
+      })
+      .catch(() => {});
     // Non-Steam games started from their own client are caught by folder.
     syncInstalledWatch();
     window.setTimeout(syncInstalledWatch, 5_000);

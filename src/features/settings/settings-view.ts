@@ -966,7 +966,25 @@ function renderSocial(): string {
     toggle("toggle-discord-always", keepDiscordOpen()),
   );
 
-  return group(discord + presence + discordAlways, t("settings.secSocial"));
+  // Windows only: the embedded Discord page goes through a bundled ByeDPI
+  // relay (DoH + TLS desync) when the network blocks Discord. WebView2 reads the
+  // proxy switches at startup, so a change shows a restart note until relaunch.
+  const accessNotes =
+    (S.discordAccessEnabled !== S.discordAccessActive
+      ? `<div class="settings-note-warn">${esc(t("settings.discordAccessRestart"))}</div>`
+      : "") +
+    (S.discordAccessEnabled && S.discordAccessError
+      ? `<div class="settings-note-warn">${esc(t("settings.discordAccessError").replace("{0}", S.discordAccessError))}</div>`
+      : "");
+  const discordAccess = IS_WINDOWS
+    ? row(
+        t("settings.discordAccessTitle"),
+        t("settings.discordAccessDesc") + accessNotes,
+        toggle("toggle-discord-access", S.discordAccessEnabled),
+      )
+    : "";
+
+  return group(discord + discordAccess + presence + discordAlways, t("settings.secSocial"));
 }
 
 /** Localized controller family names (kept literal so the key audit sees them). */
