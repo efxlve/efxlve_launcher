@@ -165,12 +165,13 @@ import {
   refreshLibraryResultsInPlace,
   repaintLibFilterPanel,
   resetCardChunk,
+  resetLibraryForSplit,
   syncLibFilterUi,
   toggleLibFilterPanel,
   updateLibraryFilterInPlace,
 } from "../library/library-view";
 import { hydrateSplitGamePage } from "../library/library-split";
-import { closeLibraryMenus, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
+import { closeLibraryMenus, syncLibraryToolbar, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
 import { syncCollectionRailActive } from "../collections/collections-rail";
 import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../library/library-filters";
 import { clearReleaseCalendarSearch, closeReleaseCalendar, closeReleaseStores, isReleaseStoresOpen, openReleaseCalendar, openReleaseCalendarSearch, openReleaseCalendarWatchlist, openReleaseStores, refreshReleaseCalendar, setReleaseCalendarDay, setReleaseCalendarMonth, stepReleaseCalendarMonth, toggleReleaseFollow, toggleReleaseWatchlist } from "../library/release-calendar";
@@ -1118,6 +1119,9 @@ document.addEventListener("click", (e) => {
     const mode = t.dataset.val as EpicViewMode;
     if ((mode === "grid" || mode === "list" || mode === "split") && mode !== S.epicViewMode) {
       const embeddedOpen = S.epicViewMode === "split" && S.currentModalAppName !== null && isSplitGamePageOpen();
+      // Split's tree is the navigation: open it on the whole library, never on
+      // a collection lens or filter carried over from Grid/List.
+      if (mode === "split") resetLibraryForSplit();
       S.epicViewMode = mode;
       localStorage.setItem("efxlve-view-mode", mode);
       document.querySelector(".lib-page")?.classList.toggle("is-split", mode === "split");
@@ -1130,7 +1134,11 @@ document.addEventListener("click", (e) => {
       // Only the results are rebuilt here; the View popover's density list and
       // trigger icon must switch from covers to rows (or hide in Split) in place.
       if (!refreshLibraryResultsInPlace()) render();
-      else syncDensityControl();
+      else {
+        syncDensityControl();
+        syncLibraryToolbar();
+        syncLibFilterUi();
+      }
     }
   } else if (act === "open-hide-games") {
     openHideGamesModal();

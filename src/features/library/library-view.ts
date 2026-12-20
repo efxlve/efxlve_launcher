@@ -35,7 +35,7 @@ import { t } from "../../i18n";
 import { sharedSummaries } from "./shared-library";
 import { steamAppOsList } from "./steam-library";
 import { effectiveEnabledStores, enabledStoreKey, pickShownCopy, primaryPurchaseTitles, repairStoreFilterSelection, singleStoreFilter, storeShortName } from "./store-filter";
-import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
+import { clearLibFilters, closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
 import { initLibraryHeadAutoHide } from "./library-head";
 import { effectiveLibGroupBy, libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
@@ -1786,6 +1786,25 @@ export function applyLibrarySearch(value: string): void {
   if (S.view !== "library") return;
   if (!refreshLibraryResultsInPlace()) render();
   syncLibFilterUi();
+}
+
+/**
+ * Split view browses the whole library through its own tree, so entering it
+ * drops any carried-over lens, quick view, library search or facet filter and
+ * returns to the All tab's sort instead of opening pre-filtered.
+ */
+export function resetLibraryForSplit(): void {
+  if (librarySearchTimer) {
+    window.clearTimeout(librarySearchTimer);
+    librarySearchTimer = 0;
+  }
+  S.activeCollectionId = null;
+  S.epicFilter = "all";
+  S.query = "";
+  if (libFiltersActiveCount() > 0) clearLibFilters();
+  S.splitSearchQuery = "";
+  S.splitInstalledOnly = false;
+  applyTabSort();
 }
 
 export function renderEpic(): string {

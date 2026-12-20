@@ -13,7 +13,6 @@ import {
   syncSplitTreeFilter,
   toggleSplitGroup,
   toggleSplitInstalledOnly,
-  toggleSplitSearch,
 } from "./library-split";
 
 let opened: string[] = [];
@@ -57,7 +56,6 @@ beforeEach(() => {
   S.downloads = new Map();
   S.splitSelectedAppName = null;
   S.splitInstalledOnly = false;
-  S.splitSearchOpen = false;
   S.splitSearchQuery = "";
   S.splitCollapsedGroups = new Set();
   S.splitExpandedLimits = new Map();
@@ -174,35 +172,6 @@ describe("split master-detail library view", () => {
 
     toggleSplitGroup("all");
     expect(S.splitCollapsedGroups.has("all")).toBe(false);
-    expect(document.querySelectorAll(".lib-split-row").length).toBe(2);
-  });
-
-  it("keeps the tree filter collapsed until its toggle opens it", () => {
-    const games = [
-      game("epic:hades", "Hades", true),
-      game("epic:yakuza", "Yakuza 0", true),
-    ];
-    setEpicSummaries(games);
-    document.body.innerHTML = renderSplitLibrary(games);
-    const bar = document.querySelector<HTMLElement>(".lib-split-search-bar");
-    const toggle = document.querySelector<HTMLElement>('[data-act="split-toggle-search"]');
-    expect(bar?.classList.contains("is-open")).toBe(false);
-    expect(toggle?.getAttribute("aria-pressed")).toBe("false");
-
-    toggleSplitSearch();
-    expect(S.splitSearchOpen).toBe(true);
-    expect(bar?.classList.contains("is-open")).toBe(true);
-    expect(toggle?.classList.contains("is-active")).toBe(true);
-    expect(toggle?.getAttribute("aria-pressed")).toBe("true");
-
-    syncSplitTreeFilter("yakuza");
-    expect(document.querySelectorAll(".lib-split-row").length).toBe(1);
-
-    toggleSplitSearch();
-    expect(S.splitSearchOpen).toBe(false);
-    expect(S.splitSearchQuery).toBe("");
-    expect(bar?.classList.contains("is-open")).toBe(false);
-    expect(toggle?.classList.contains("is-active")).toBe(false);
     expect(document.querySelectorAll(".lib-split-row").length).toBe(2);
   });
 

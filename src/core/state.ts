@@ -318,6 +318,7 @@ function readStartupTab(): StartupTab {
   return "all";
 }
 const initialStartupTab = readStartupTab();
+const initialViewMode = normalizeViewMode(localStorage.getItem("efxlve-view-mode"));
 
 function initialLibraryConfig(tab: string, sorts: Record<SortTab, EpicSort>): {
   activeCol: string | null;
@@ -344,7 +345,10 @@ function initialLibraryConfig(tab: string, sorts: Record<SortTab, EpicSort>): {
   }
   return { activeCol: null, filter: "all", sort: sorts.all };
 }
-const initialLibConfig = initialLibraryConfig(initialStartupTab, savedTabSorts);
+// Split view always opens on the whole library (its tree is the navigation).
+const initialLibConfig = initialViewMode === "split"
+  ? initialLibraryConfig("all", savedTabSorts)
+  : initialLibraryConfig(initialStartupTab, savedTabSorts);
 
 /** Library tab whose sort order is in effect right now. */
 export function currentSortTab(): SortTab {
@@ -558,8 +562,6 @@ export const S = {
   splitSelectedAppName: (null) as string | null,
   /** Quick installed-only toggle inside the Split view tree. */
   splitInstalledOnly: false,
-  /** Whether the Split tree's collapsible filter input is revealed. */
-  splitSearchOpen: false,
   /** Local filter text inside the Split view tree. */
   splitSearchQuery: "",
   /** Collapsed collection/category sections inside the Split view tree. */
@@ -656,7 +658,7 @@ export const S = {
   /** Sort order remembered per library tab (All, Installed, Favorites, ...). */
   tabSorts: savedTabSorts,
   epicSort: initialLibConfig.sort,
-  epicViewMode: normalizeViewMode(localStorage.getItem("efxlve-view-mode")),
+  epicViewMode: initialViewMode,
   epicAchSummaries: ({}) as Record<string, EpicAchievementSummary>,
   /** Last per-game answers (EA, EOS/Steam definitions, Xbox) kept across restarts. */
   cachedAchSummaries: ({}) as Record<string, EpicAchievementSummary>,

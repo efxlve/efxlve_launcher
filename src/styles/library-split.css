@@ -84,23 +84,6 @@
   background: var(--surface-2);
   flex: 0 0 auto;
 }
-.lib-split-nav-head:has(+ .lib-split-search-bar.is-open) {
-  border-bottom-color: transparent;
-}
-
-.lib-split-nav-spacer {
-  flex: 1 1 auto;
-}
-
-/* The tree filter stays collapsed behind its header toggle until opened. */
-.lib-split-search-bar {
-  display: none;
-  padding: 0 8px 8px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-2);
-  flex: 0 0 auto;
-}
-.lib-split-search-bar.is-open { display: block; }
 
 .lib-split-search-wrap {
   position: relative;

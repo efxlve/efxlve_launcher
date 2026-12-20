@@ -342,23 +342,17 @@ export function renderSplitLibrary(visible: EpicSummary[], contextHtml = ""): st
     return emptyState("gamepad-2", t("lib.noGames"), "");
   }
   const installedTitle = t("lib.splitInstalledOnly");
-  const searchOpen = S.splitSearchOpen || S.splitSearchQuery.trim().length > 0;
-  const filterTitle = t("lib.filterSearch");
   return `
     <div class="lib-split" id="lib-split">
       <aside class="lib-split-nav" id="lib-split-nav" aria-label="${esc(t("nav.library"))}">
         <div class="lib-split-nav-head">
-          <button type="button" class="lib-split-nav-btn lib-split-search-toggle${searchOpen ? " is-active" : ""}" data-act="split-toggle-search" title="${esc(filterTitle)}" aria-label="${esc(filterTitle)}" aria-pressed="${searchOpen}">${icon("search", 14)}</button>
-          <span class="lib-split-nav-spacer"></span>
-          <button type="button" class="lib-split-nav-btn${S.splitInstalledOnly ? " is-active" : ""}" data-act="split-toggle-installed" title="${esc(installedTitle)}" aria-label="${esc(installedTitle)}" aria-pressed="${S.splitInstalledOnly}">${icon("hard-drive", 14)}</button>
-          <button type="button" class="lib-split-nav-btn" data-act="open-col-gallery" title="${esc(t("col.manageCollections"))}" aria-label="${esc(t("col.manageCollections"))}">${icon("layout-grid", 14)}</button>
-        </div>
-        <div class="lib-split-search-bar${searchOpen ? " is-open" : ""}">
           <div class="lib-split-search-wrap">
             <span class="lib-split-search-icon">${icon("search", 13)}</span>
-            <input id="lib-split-search" class="lib-split-search" type="text" value="${esc(S.splitSearchQuery)}" placeholder="${esc(filterTitle)}" autocomplete="off" spellcheck="false" aria-label="${esc(t("lib.searchLibrary"))}" />
+            <input id="lib-split-search" class="lib-split-search" type="text" value="${esc(S.splitSearchQuery)}" placeholder="${esc(t("lib.filterSearch"))}" autocomplete="off" spellcheck="false" aria-label="${esc(t("lib.searchLibrary"))}" />
             <button type="button" id="lib-split-clear" class="lib-split-search-clear" data-act="split-clear-search" title="${esc(t("col.clear"))}" aria-label="${esc(t("col.clear"))}"${S.splitSearchQuery ? "" : " hidden"}>${icon("x", 11)}</button>
           </div>
+          <button type="button" class="lib-split-nav-btn${S.splitInstalledOnly ? " is-active" : ""}" data-act="split-toggle-installed" title="${esc(installedTitle)}" aria-label="${esc(installedTitle)}" aria-pressed="${S.splitInstalledOnly}">${icon("hard-drive", 14)}</button>
+          <button type="button" class="lib-split-nav-btn" data-act="open-col-gallery" title="${esc(t("col.manageCollections"))}" aria-label="${esc(t("col.manageCollections"))}">${icon("layout-grid", 14)}</button>
         </div>
         <div class="lib-split-tree" id="lib-split-tree" role="tree" aria-label="${esc(t("nav.library"))}">
           ${renderSplitTreeBody(visible, selected.appName)}
@@ -377,27 +371,6 @@ export function selectSplitGame(appName: string): void {
   if (!s) return;
   markSplitSelection(s.appName);
   openSplitGamePage(s.appName);
-}
-
-/** Shows or hides the Split tree's filter input, focusing it on open. */
-export function toggleSplitSearch(force?: boolean): void {
-  const nav = document.getElementById("lib-split-nav");
-  const next = typeof force === "boolean" ? force : !S.splitSearchOpen;
-  S.splitSearchOpen = next;
-  if (!next && S.splitSearchQuery) syncSplitTreeFilter("");
-  nav?.querySelector<HTMLElement>(".lib-split-search-bar")?.classList.toggle("is-open", next);
-  const toggleBtn = nav?.querySelector<HTMLElement>("[data-act='split-toggle-search']");
-  if (toggleBtn) {
-    toggleBtn.classList.toggle("is-active", next);
-    toggleBtn.setAttribute("aria-pressed", String(next));
-  }
-  if (next) {
-    window.requestAnimationFrame(() => {
-      const input = document.getElementById("lib-split-search") as HTMLInputElement | null;
-      input?.focus();
-      input?.select();
-    });
-  }
 }
 
 /** Filters the left-hand Split tree in place without touching search focus or detail pane. */

@@ -148,14 +148,17 @@ toolbar shows the `Collections` toggle and the segmented quick views
   - **`Split` view** (`src/features/library/library-split.ts`) is a full-bleed
     workspace: `#view:has(> .page.lib-page.is-split)` drops page padding and the
     scroll gutter and becomes a flex column, so the 276 px collapsible
-    collections-and-games tree (own scroll, search behind a header toggle that
-    reveals the in-place filter input, Installed-only
+    collections-and-games tree (own scroll, in-place search, Installed-only
     toggle, Favorites, user collections, Uncategorized/All with progressive
     chunks, hover quick-Play, arrow-key navigation) and the right column
     (`.lib-split-pane`: optional context strip above the real Game Page) fill the
-    area under the header with no outer gaps (0 gap; hairline divider). When a
-    collection/series/progress lens is active the tree flattens to that lens's
-    games with no group header. The pane
+    area under the header with no outer gaps (0 gap; hairline divider). Entering
+    Split opens it on the whole library: `resetLibraryForSplit()` drops any
+    carried-over collection lens, quick view, library search or facet filter,
+    resets the tree's own search / Installed-only toggle, and applies the All
+    tab's sort (also when Split is the saved startup view). When a lens is
+    picked while already in Split (gallery or palette), the tree flattens to
+    that lens's games with no group header. The pane
     reuses the existing Game Page in
     `#lib-split-detail`: `openEpicModal` renders the same `.game-hub`
     markup into the Split pane (no `#modal-root` overlay, no history entry), so
@@ -188,7 +191,8 @@ when nothing is narrowed.
   restates the collection title, e.g. `Series: Marvel's Spider-Man` on
   `Marvel's Spider-Man`, is dropped). The icon + title are omitted when the lens
   is already highlighted in the pinned rail or the active nav-strip chip; Split
-  keeps them because its nav strip is hidden.
+  keeps them because its nav strip is hidden (entering Split clears carried-over
+  lenses anyway; this is for a lens picked while already in Split).
   - Manual / user smart collection: Pin to top toggle (`toggle-pinned-collection`),
     Edit (`edit-collection`), and an overflow `<details>` holding Snapshot for smart
     collections and Auto-update for a manual collection mirroring a detected series.

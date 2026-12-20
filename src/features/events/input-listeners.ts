@@ -50,7 +50,7 @@ import {
   closeCollectionModal,
 } from "../collections/collections-view";
 import { clearCollectionRailSearch, closeCollectionRailDrawer, filterCollectionRailRows, toggleCollectionRail, toggleCollectionRailSearch } from "../collections/collections-rail";
-import { selectSplitGame, syncSplitTreeFilter, toggleSplitSearch } from "../library/library-split";
+import { selectSplitGame, syncSplitTreeFilter } from "../library/library-split";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeHideGamesModal } from "../library/hide-games";
 import { closeHideAchievementsModal } from "../profile/hide-achievements";
@@ -435,8 +435,6 @@ document.addEventListener("keydown", (e) => {
     if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === "lib-split-search") {
       if (document.activeElement.value.length > 0) {
         syncSplitTreeFilter("");
-      } else if (S.splitSearchOpen) {
-        toggleSplitSearch(false);
       } else {
         document.activeElement.blur();
       }
