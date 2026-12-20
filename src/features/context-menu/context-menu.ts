@@ -279,7 +279,9 @@ export function initContextMenu(): void {
     (e) => {
       // Disables default Chromium/Edge context menu across the desktop app.
       e.preventDefault();
-      const colRow = (e.target as HTMLElement).closest<HTMLElement>(".col-gallery-card, .col-rail-row-wrap[data-col-id]");
+      const colRow = (e.target as HTMLElement).closest<HTMLElement>(
+        ".col-gallery-card, .col-rail-row-wrap[data-col-id], .lib-pinned-chip[data-col-id]",
+      );
       if (colRow?.dataset.colId) {
         showCollectionTabMenu(e.clientX, e.clientY, colRow.dataset.colId);
         return;
@@ -287,6 +289,17 @@ export function initContextMenu(): void {
       const appTile = (e.target as HTMLElement).closest<HTMLElement>("#sb-pinned .sb-app[data-app], .app-card[data-app]");
       if (appTile?.dataset.app) {
         showAppContextMenu(e.clientX, e.clientY, appTile.dataset.app as AppId);
+        return;
+      }
+      const splitRow = (e.target as HTMLElement).closest<HTMLElement>(".lib-split-row-wrap[data-split-row]");
+      if (splitRow?.dataset.splitRow) {
+        showContextMenu(e.clientX, e.clientY, splitRow.dataset.splitRow);
+        return;
+      }
+      // The embedded Split game page is not a library tile: right-clicking its
+      // text, notes or art must not open the card menu for the whole pane.
+      if ((e.target as HTMLElement).closest("#lib-split-detail")) {
+        hideContextMenu();
         return;
       }
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-act="epic-detail"][data-id], [data-lib-item]');
