@@ -1544,6 +1544,7 @@ dependencies = [
  "librespot",
  "md-5",
  "notify",
+ "prost",
  "protobuf",
  "qrcode",
  "rand 0.8.8",

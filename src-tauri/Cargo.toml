@@ -72,6 +72,7 @@ ctrlc = "3"
 rodio = "0.21"
 librespot = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots", "rodio-backend", "with-libmdns"] }
 protobuf = "3"
+prost = "0.14"
 steamroom = "0.3.0"
 steamroom-client = "0.3.0"
 

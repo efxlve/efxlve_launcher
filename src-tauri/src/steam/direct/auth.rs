@@ -7,9 +7,17 @@
 //! older launcher build (web-only) reports `reauth` until the user signs in
 //! again in Accounts.
 
+use prost::Message;
 use serde::{Deserialize, Serialize};
-use steamroom::client::{LoggedIn, SteamClient};
-use steamroom_client::login::{LoginBuilder, LoginError};
+use steamroom::client::msg::ClientMsg;
+use steamroom::client::{LoggedIn, Ready, SteamClient};
+use steamroom::connection::{CmServer, Protocol};
+use steamroom::generated::{c_msg_ip_address, CMsgClientLogon, CMsgIpAddress};
+use steamroom::messages::EMsg;
+use steamroom::transport::tcp::TcpTransport;
+use steamroom::transport::websocket::WebSocketTransport;
+use steamroom::types::SteamId;
+use steamroom_client::login::{ClientOs, LoginError};
 
 use crate::steam_auth::vault::dpapi;
 use crate::steam_auth::SharedSteamAccount;
@@ -17,7 +25,6 @@ use crate::steam_auth::SharedSteamAccount;
 use super::super::vdf::{parse_vdf, Vdf};
 
 const LEGACY_VAULT_FILE: &str = "direct_client.bin";
-const DEVICE_NAME: &str = "efxlve-launcher";
 
 /// The pre-unification direct-only session file. It is read once for migration
 /// and deleted after its token is adopted into the account vault.
@@ -225,16 +232,94 @@ pub(crate) async fn connect(app: &tauri::AppHandle) -> Result<SteamClient<Logged
     }
 }
 
+/// A unique non-zero logon ID for one CM session. Steam allows only one
+/// session per account, public IP and logon ID; the newer logon replaces the
+/// older one. The official Steam client derives its logon ID from the machine's
+/// private IP, while steamroom's token logon leaves `obfuscated_private_ip`
+/// unset, so a launcher CM session could replace the user's Steam client and
+/// knock it offline. A random non-zero value keeps every launcher session
+/// distinct from the Steam client and from other launcher sessions.
+fn fresh_logon_id() -> u32 {
+    loop {
+        let value = rand::random::<u32>();
+        if value != 0 {
+            return value;
+        }
+    }
+}
+
+/// Builds the token logon request with an explicit logon ID in both the modern
+/// `obfuscated_private_ip` field and its legacy `uint32` twin, as SteamKit and
+/// the Steam client send it.
+fn logon_message(account_name: &str, refresh_token: &str, logon_id: u32) -> CMsgClientLogon {
+    CMsgClientLogon {
+        protocol_version: Some(steamroom::client::PROTOCOL_VERSION),
+        cell_id: Some(0),
+        client_os_type: Some(ClientOs::WINDOWS_11.value() as u32),
+        account_name: Some(account_name.to_string()),
+        access_token: Some(refresh_token.to_string()),
+        obfuscated_private_ip: Some(CMsgIpAddress {
+            ip: Some(c_msg_ip_address::Ip::V4(logon_id)),
+        }),
+        deprecated_obfustucated_private_ip: Some(logon_id),
+        ..Default::default()
+    }
+}
+
+/// Discovers CM servers and opens a ready connection, trying every TCP server
+/// before falling back to WebSocket servers.
+async fn connect_ready() -> Result<SteamClient<Ready>, LoginError> {
+    let servers = CmServer::fetch()
+        .await
+        .unwrap_or_else(|_| CmServer::defaults());
+    let mut last_error = None;
+    for protocol in [Protocol::Tcp, Protocol::WebSocket] {
+        for server in servers
+            .iter()
+            .filter(|server| server.protocol == protocol)
+        {
+            match try_connect_ready(server).await {
+                Ok(client) => return Ok(client),
+                Err(error) => last_error = Some(error),
+            }
+        }
+    }
+    Err(last_error.unwrap_or(LoginError::NoCmServers))
+}
+
+async fn try_connect_ready(server: &CmServer) -> Result<SteamClient<Ready>, LoginError> {
+    match server.protocol {
+        Protocol::Tcp => {
+            let transport = TcpTransport::connect(server).await?;
+            let (client, _rx) = SteamClient::connect(transport).await?;
+            Ok(client.encrypt().await?.prepare().await?)
+        }
+        Protocol::WebSocket => {
+            let transport = WebSocketTransport::connect(server).await?;
+            let (client, _rx) = SteamClient::connect_ws(transport).await?;
+            Ok(client.prepare().await?)
+        }
+    }
+}
+
 async fn login_client(
     account_name: String,
     refresh_token: String,
 ) -> Result<SteamClient<LoggedIn>, LoginError> {
     super::ensure_crypto_provider();
-    LoginBuilder::new()
-        .device_name(DEVICE_NAME)
-        .with_refresh_token(account_name, refresh_token)
-        .login()
-        .await
+    let client = connect_ready().await?;
+    let logon = logon_message(&account_name, &refresh_token, fresh_logon_id());
+    let body = logon.encode_to_vec();
+    let mut msg = ClientMsg::with_body(EMsg::CLIENT_LOGON, &body);
+    msg.header.steamid = Some(SteamId::from_parts(1, 1, 1, 0).raw());
+    msg.header.client_sessionid = Some(0);
+    match client.login(msg).await {
+        Ok((client, _response)) => Ok(client),
+        Err(steamroom::Error::Connection(
+            steamroom::error::ConnectionError::LogonFailed(code),
+        )) => Err(LoginError::LogonFailed(code)),
+        Err(error) => Err(LoginError::Transport(error)),
+    }
 }
 
 async fn connect_with(
@@ -339,6 +424,42 @@ fn local_accounts(steam: &std::path::Path) -> Vec<LocalAccount> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Live check that the launcher's own token logon path (with a fresh logon
+    /// ID) is accepted by Steam CM for two consecutive sessions. Run with the
+    /// Steam client open or closed: `cargo test live_token_logon -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "live Steam CM token logon using the local client's cached token"]
+    async fn live_token_logon_with_unique_ids() {
+        let (account_name, _steam_id, refresh_token) = local_token().expect("local Steam token");
+        let first = login_client(account_name.clone(), refresh_token.clone())
+            .await
+            .expect("first token logon");
+        drop(first);
+        let second = login_client(account_name, refresh_token)
+            .await
+            .expect("second token logon");
+        drop(second);
+    }
+
+    #[test]
+    fn logon_carries_a_nonzero_logon_id_in_both_fields() {
+        assert_ne!(fresh_logon_id(), 0);
+        let logon = logon_message("account", "refresh-token", 0x1234_5678);
+        assert_eq!(logon.account_name.as_deref(), Some("account"));
+        assert_eq!(logon.access_token.as_deref(), Some("refresh-token"));
+        assert_eq!(logon.deprecated_obfustucated_private_ip, Some(0x1234_5678));
+        let encoded = logon.encode_to_vec();
+        let logon_id = logon
+            .obfuscated_private_ip
+            .and_then(|ip| ip.ip)
+            .and_then(|ip| match ip {
+                c_msg_ip_address::Ip::V4(value) => Some(value),
+                _ => None,
+            });
+        assert_eq!(logon_id, Some(0x1234_5678));
+        assert!(!encoded.is_empty());
+    }
 
     #[test]
     fn login_users_pick_the_newest_timestamp_when_no_most_recent_flag() {
