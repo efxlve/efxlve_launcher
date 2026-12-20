@@ -151,13 +151,13 @@ import { gameStatusOf, setGameStatus, type GameStatus } from "../library/game-st
 import { hideGameIds, openHideGamesModal, unhideGameIds } from "../library/hide-games";
 import { stopMediaService } from "../music/music-view";
 import { youtubePipCloseService } from "../music/media-client";
+import { consumeCollectionDragClick } from "../library/library-gallery-drag";
 import { openHideAchievementsModal, unhideAchievement } from "../profile/hide-achievements";
 import { clearAchievementHistory } from "../../core/achievement-history";
 import { clearAchievementSummaryCache } from "../../core/achievement-cache";
 import { moveAchievementShowcasePin, removeAchievementShowcasePin } from "../../core/achievement-showcase";
 import {
   applyLibrarySearch,
-  consumeCollectionDragClick,
   libraryFilteredList,
   libraryFiltersFavorites,
   jumpToLibraryLetter,
