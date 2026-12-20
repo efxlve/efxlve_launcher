@@ -130,8 +130,11 @@ function renderLens(): ContextLens | null {
 
   // The marker + title are already visible on the active rail row or pinned
   // nav-strip chip; repeating them here is noise. Split hides the nav strip, so
-  // its context strip keeps the title unless the rail is pinned.
-  const railVisible = !S.colRailCollapsed && S.epicViewMode !== "split";
+  // its context strip keeps the title unless the rail is pinned. Below 1100 px
+  // the pinned rail becomes a drawer, so the title is no longer on screen.
+  const narrowViewport = typeof window !== "undefined" && typeof window.matchMedia === "function"
+    && window.matchMedia("(max-width: 1100px)").matches;
+  const railVisible = !S.colRailCollapsed && S.epicViewMode !== "split" && !narrowViewport;
   const chipVisible = S.colRailCollapsed && S.epicViewMode !== "split"
     && Boolean(storedCol && S.pinnedCollections.has(storedCol.id));
   const titleShownElsewhere = railVisible || chipVisible;
