@@ -1862,6 +1862,8 @@ export function updateLibraryFilterInPlace(): boolean {
 
 /** Set while a collection gallery card is dragged so the following click does not select it. */
 let collectionDragged = false;
+let collectionTabsWired = false;
+let collectionClickResetTimer = 0;
 
 export function consumeCollectionDragClick(): boolean {
   if (!collectionDragged) return false;
@@ -1875,18 +1877,32 @@ export function consumeCollectionDragClick(): boolean {
  * consumed.
  */
 export function initCollectionTabs(): void {
+  if (collectionTabsWired) return;
+  collectionTabsWired = true;
   let draggedEl: HTMLElement | null = null;
   let dragging = false;
   let startX = 0;
   let startY = 0;
   let moved = false;
 
-  document.addEventListener("mousedown", (e) => {
-    if (e.button !== 0) return;
-    const target = e.target as HTMLElement;
+  const cardOf = (target: EventTarget | null): HTMLElement | null => {
+    if (!(target instanceof Element)) return null;
     const galleryCard = target.closest<HTMLElement>(".col-gallery-card");
-    if (!galleryCard?.dataset.colId || !galleryCard.closest(".col-gallery-grid")) return;
-    if (target.closest("button") || target.closest(".col-card-actions")) return;
+    if (!galleryCard?.dataset.colId || !galleryCard.closest(".col-gallery-grid")) return null;
+    if (target.closest("button") || target.closest(".col-card-actions")) return null;
+    return galleryCard;
+  };
+
+  document.addEventListener("pointerdown", (e) => {
+    if (collectionClickResetTimer) {
+      window.clearTimeout(collectionClickResetTimer);
+      collectionClickResetTimer = 0;
+    }
+    if (e.button !== 0) return;
+    const galleryCard = cardOf(e.target);
+    if (!galleryCard) return;
+    const container = galleryCard.parentElement;
+    if (!container || container.querySelectorAll(".col-gallery-card").length < 2) return;
     collectionDragged = false;
     draggedEl = galleryCard;
     dragging = true;
@@ -1895,17 +1911,19 @@ export function initCollectionTabs(): void {
     moved = false;
   });
 
-  document.addEventListener("mousemove", (e) => {
+  document.addEventListener("pointermove", (e) => {
     if (!draggedEl || !dragging) return;
+    const container = draggedEl.parentElement;
+    if (!container) return;
+    const cards = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")];
+    if (cards.length < 2) return;
     if (!moved) {
       if (Math.hypot(e.clientX - startX, e.clientY - startY) < 5) return;
       moved = true;
       collectionDragged = true;
       draggedEl.classList.add("col-card-dragging");
     }
-    const container = draggedEl.parentElement;
-    if (!container) return;
-    const cards = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")];
+    e.preventDefault();
     for (const other of cards) {
       if (other === draggedEl) continue;
       const rect = other.getBoundingClientRect();
@@ -1920,7 +1938,7 @@ export function initCollectionTabs(): void {
     }
   });
 
-  document.addEventListener("mouseup", () => {
+  const finish = (): void => {
     if (!draggedEl || !dragging) return;
     draggedEl.classList.remove("col-card-dragging");
     const didMove = moved;
@@ -1933,12 +1951,26 @@ export function initCollectionTabs(): void {
       .map((el) => el.dataset.colId)
       .filter((id): id is string => Boolean(id));
     void persistCollectionOrder(ids);
-  });
+    if (collectionClickResetTimer) window.clearTimeout(collectionClickResetTimer);
+    collectionClickResetTimer = window.setTimeout(() => {
+      collectionClickResetTimer = 0;
+      if (!dragging) collectionDragged = false;
+    }, 0);
+  };
+
+  document.addEventListener("pointerup", finish);
+  document.addEventListener("pointercancel", finish);
+  window.addEventListener("blur", finish);
 }
 
 /** Slide gallery grid cards into their new order with a 2D FLIP animation. */
 function slideGalleryCards(grid: HTMLElement, dragged: HTMLElement, before: Element | null): void {
   const cards = [...grid.querySelectorAll<HTMLElement>(".col-gallery-card")];
+  // Cancel any in-flight FLIP transforms before measuring the new layout.
+  for (const el of cards) {
+    el.style.transition = "none";
+    el.style.transform = "";
+  }
   const from = new Map(cards.map((el) => {
     const r = el.getBoundingClientRect();
     return [el, { x: r.left, y: r.top }];

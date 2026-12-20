@@ -118,6 +118,7 @@ html[dir="rtl"] .lib-quick-tabs .lib-tab:first-child.active::after { left: 10px;
   max-width: 168px;
   cursor: grab;
   user-select: none;
+  touch-action: none;
 }
 .lib-pinned-chip.is-dragging {
   opacity: 0.42;
@@ -1663,6 +1664,7 @@ html.reduce-effects .lib-filter-panel { animation: none !important; }
   overflow: hidden; border-radius: var(--r-md);
   border: 1px solid var(--line); background: var(--surface-2); cursor: grab;
   user-select: none;
+  touch-action: none;
   transition: border-color var(--ease);
 }
 .col-gallery-card:hover { border-color: var(--line-strong); }

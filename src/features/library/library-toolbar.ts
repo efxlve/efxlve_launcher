@@ -347,17 +347,30 @@ function clearPinnedChipDragMarks(): void {
 }
 
 /** Slide the chips into their new order with a horizontal FLIP animation. */
-function slidePinnedChips(host: HTMLElement, dragged: HTMLElement, before: Element | null): void {
+function slidePinnedChips(
+  host: HTMLElement,
+  dragged: HTMLElement,
+  before: Element | null,
+): Map<HTMLElement, number> {
   const chips = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip")];
+  // Drop any in-flight FLIP transform before measuring so a fast second swap
+  // starts from true layout positions instead of an animated offset.
+  for (const el of chips) {
+    el.style.transition = "none";
+    el.style.transform = "";
+  }
   const from = new Map(chips.map((el) => [el, el.getBoundingClientRect().left]));
   host.insertBefore(dragged, before);
+  const centers = new Map<HTMLElement, number>();
   const reduce = typeof window.matchMedia === "function"
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) return;
   for (const el of chips) {
+    const now = el.getBoundingClientRect();
+    centers.set(el, now.left + now.width / 2);
+    if (reduce) continue;
     const prev = from.get(el);
     if (prev === undefined) continue;
-    const dx = prev - el.getBoundingClientRect().left;
+    const dx = prev - now.left;
     if (dx === 0) continue;
     el.style.transition = "none";
     el.style.transform = `translateX(${dx}px)`;
@@ -369,6 +382,7 @@ function slidePinnedChips(host: HTMLElement, dragged: HTMLElement, before: Eleme
       }, { once: true });
     });
   }
+  return centers;
 }
 
 /** True once after a chip drag moved, so the trailing click does not select it. */
@@ -394,6 +408,10 @@ export function initPinnedChipDrag(): void {
   let moved = false;
   let startX = 0;
   let startY = 0;
+  let rtl = false;
+  let hostRect: DOMRect | null = null;
+  let chipCenters = new Map<HTMLElement, number>();
+  let clickResetTimer = 0;
 
   const chipOf = (target: EventTarget | null): HTMLElement | null => {
     if (!(target instanceof Element)) return null;
@@ -401,20 +419,48 @@ export function initPinnedChipDrag(): void {
     return chip?.closest("#lib-pinned-chips") ? chip : null;
   };
 
-  document.addEventListener("mousedown", (event) => {
+  const measure = (host: HTMLElement): HTMLElement[] => {
+    const chips = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip")];
+    hostRect = host.getBoundingClientRect();
+    chipCenters = new Map(
+      chips.map((chip) => {
+        const rect = chip.getBoundingClientRect();
+        return [chip, rect.left + rect.width / 2];
+      }),
+    );
+    return chips;
+  };
+
+  document.addEventListener("pointerdown", (event) => {
+    if (clickResetTimer) {
+      window.clearTimeout(clickResetTimer);
+      clickResetTimer = 0;
+    }
     pinnedChipDragged = false;
     if (event.button !== 0) return;
     const chip = chipOf(event.target);
     if (!chip?.dataset.colId) return;
+    const host = chip.parentElement;
+    if (!host) return;
+    const chips = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip")];
+    // A single pinned chip cannot be reordered: leaving it out of drag mode
+    // keeps its click and keyboard activation working.
+    if (chips.length < 2) return;
     dragged = chip;
     dragging = true;
     moved = false;
     startX = event.clientX;
     startY = event.clientY;
+    rtl = getComputedStyle(host).direction === "rtl";
+    measure(host);
   });
 
-  document.addEventListener("mousemove", (event) => {
+  document.addEventListener("pointermove", (event) => {
     if (!dragged || !dragging) return;
+    const host = dragged.parentElement;
+    if (!host) return;
+    const chips = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip")];
+    if (chips.length < 2) return;
     if (!moved) {
       if (Math.hypot(event.clientX - startX, event.clientY - startY) < 5) return;
       moved = true;
@@ -422,18 +468,13 @@ export function initPinnedChipDrag(): void {
       dragged.classList.add("is-dragging");
     }
     event.preventDefault();
-    const host = dragged.parentElement;
-    if (!host) return;
-    const chips = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip")];
-    if (chips.length < 2) return;
-    const hostRect = host.getBoundingClientRect();
-    if (event.clientY < hostRect.top - 24 || event.clientY > hostRect.bottom + 40) return;
-    const rtl = getComputedStyle(host).direction === "rtl";
+    if (!hostRect) measure(host);
+    if (event.clientY < hostRect!.top - 24 || event.clientY > hostRect!.bottom + 40) return;
     let before: Element | null = null;
     for (const chip of chips) {
       if (chip === dragged) continue;
-      const rect = chip.getBoundingClientRect();
-      const center = rect.left + rect.width / 2;
+      const center = chipCenters.get(chip);
+      if (center === undefined) continue;
       if (rtl ? event.clientX > center : event.clientX < center) {
         before = chip;
         break;
@@ -441,7 +482,9 @@ export function initPinnedChipDrag(): void {
     }
     if (dragged.nextElementSibling === before && before !== null) return;
     if (before === null && dragged === chips[chips.length - 1]) return;
-    slidePinnedChips(host, dragged, before);
+    const centers = slidePinnedChips(host, dragged, before);
+    // Layout moved: refresh only the cached centers used by the next move.
+    chipCenters = centers;
   });
 
   const finish = (): void => {
@@ -451,20 +494,32 @@ export function initPinnedChipDrag(): void {
     dragged = null;
     dragging = false;
     moved = false;
+    hostRect = null;
+    chipCenters = new Map();
     el.classList.remove("is-dragging");
-    if (!didMove) return;
-    const host = el.closest("#lib-pinned-chips");
-    if (!host) return;
-    const ids = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip[data-col-id]")]
-      .map((chip) => chip.dataset.colId)
-      .filter((id): id is string => Boolean(id));
-    reorderPinnedCollections(ids);
-    syncPinnedToolbarChips();
-    clearPinnedChipDragMarks();
-    refreshCollectionRailInPlace();
+    if (didMove) {
+      const host = el.closest("#lib-pinned-chips");
+      if (host) {
+        const ids = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip[data-col-id]")]
+          .map((chip) => chip.dataset.colId)
+          .filter((id): id is string => Boolean(id));
+        reorderPinnedCollections(ids);
+        syncPinnedToolbarChips();
+        clearPinnedChipDragMarks();
+        refreshCollectionRailInPlace();
+      }
+      // The trailing click (when the pointer ended on the chip) fires before
+      // this task; a stale flag must not swallow a later keyboard activation.
+      if (clickResetTimer) window.clearTimeout(clickResetTimer);
+      clickResetTimer = window.setTimeout(() => {
+        clickResetTimer = 0;
+        if (!dragging) pinnedChipDragged = false;
+      }, 0);
+    }
   };
 
-  document.addEventListener("mouseup", finish);
+  document.addEventListener("pointerup", finish);
+  document.addEventListener("pointercancel", finish);
   window.addEventListener("blur", finish);
 }
 

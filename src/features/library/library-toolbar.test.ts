@@ -200,7 +200,7 @@ describe("library toolbar", () => {
     expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-sort-trigger")?.getAttribute("aria-label")).toContain(t("lib.groupStatus"));
   });
 
-  it("reorders pinned chips by mouse-dragging one chip before or after another", () => {
+  it("reorders pinned chips by pointer-dragging one chip before or after another", () => {
     S.epicCollections = [
       { id: "c1", name: "Story", app_names: [] },
       { id: "c2", name: "Co-op", app_names: [] },
@@ -210,16 +210,16 @@ describe("library toolbar", () => {
     document.body.innerHTML = renderLibraryNavStrip();
     initPinnedChipDrag();
 
-    const mouse = (type: string, clientX: number) =>
-      new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 0 });
+    const pointer = (type: string, clientX: number, clientY = 0) =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY });
     const chip = (id: string) =>
       document.querySelector<HTMLElement>(`.lib-pinned-chip[data-col-id="${id}"]`)!;
 
     // Drag c1 past the right edge of every chip (all rects are 0 in jsdom): it lands last.
-    chip("c1").dispatchEvent(mouse("mousedown", 0));
-    document.dispatchEvent(mouse("mousemove", 10));
+    chip("c1").dispatchEvent(pointer("pointerdown", 0));
+    chip("c1").dispatchEvent(pointer("pointermove", 10));
     expect(chip("c1").classList.contains("is-dragging")).toBe(true);
-    document.dispatchEvent(mouse("mouseup", 10));
+    chip("c1").dispatchEvent(pointer("pointerup", 10));
     expect([...S.pinnedCollections]).toEqual(["c2", "c3", "c1"]);
     expect([...document.querySelectorAll<HTMLElement>(".lib-pinned-chip")].map((el) => el.dataset.colId))
       .toEqual(["c2", "c3", "c1"]);
@@ -227,18 +227,33 @@ describe("library toolbar", () => {
     expect(consumePinnedChipDragClick()).toBe(false);
 
     // Drag c1 before c2.
-    chip("c1").dispatchEvent(mouse("mousedown", 0));
-    document.dispatchEvent(mouse("mousemove", -20));
-    document.dispatchEvent(mouse("mouseup", -20));
+    chip("c1").dispatchEvent(pointer("pointerdown", 0));
+    chip("c1").dispatchEvent(pointer("pointermove", -20));
+    chip("c1").dispatchEvent(pointer("pointerup", -20));
     expect([...S.pinnedCollections]).toEqual(["c1", "c2", "c3"]);
     expect([...document.querySelectorAll<HTMLElement>(".lib-pinned-chip")].map((el) => el.dataset.colId))
       .toEqual(["c1", "c2", "c3"]);
 
     // A plain click (no movement) does not reorder or consume the click.
-    chip("c3").dispatchEvent(mouse("mousedown", 0));
-    document.dispatchEvent(mouse("mouseup", 0));
+    chip("c3").dispatchEvent(pointer("pointerdown", 0));
+    chip("c3").dispatchEvent(pointer("pointerup", 0));
     expect(consumePinnedChipDragClick()).toBe(false);
     expect([...S.pinnedCollections]).toEqual(["c1", "c2", "c3"]);
+  });
+
+  it("does not swallow the click of a single pinned chip moved slightly", () => {
+    S.epicCollections = [{ id: "c1", name: "Story", app_names: [] }];
+    S.pinnedCollections = new Set(["c1"]);
+    document.body.innerHTML = renderLibraryNavStrip();
+    initPinnedChipDrag();
+    const chip = document.querySelector<HTMLElement>('.lib-pinned-chip[data-col-id="c1"]')!;
+    const pointer = (type: string, clientX: number) =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 0 });
+    chip.dispatchEvent(pointer("pointerdown", 0));
+    chip.dispatchEvent(pointer("pointermove", 6));
+    chip.dispatchEvent(pointer("pointerup", 6));
+    expect(consumePinnedChipDragClick()).toBe(false);
+    expect(chip.classList.contains("is-dragging")).toBe(false);
   });
 
   it("formats the header count as a narrowed X of Y only while a lens is active", () => {
