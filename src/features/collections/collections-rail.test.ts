@@ -6,6 +6,7 @@ import type { LibraryItem } from "../../core/types";
 import {
   clearCollectionRailSearch,
   collectionRailData,
+  collectionRailSignature,
   filterCollectionRailRows,
   openCollectionRail,
   refreshCollectionRailInPlace,
@@ -130,6 +131,17 @@ describe("collections rail", () => {
     expect(data.collections).toHaveLength(1);
     expect(data.collections[0]).toMatchObject({ id: "story", name: "Story", count: 1, pinned: true, kind: "manual" });
     expect(data.progress.some((entry) => entry.id === "smart:not-played" && entry.count > 0)).toBe(true);
+  });
+
+  it("keeps the rail signature stable when a data revision leaves rail values unchanged", () => {
+    seedYakuzaLibrary();
+    const before = collectionRailSignature();
+    S.libraryDataRev++;
+    expect(collectionRailSignature()).toBe(before);
+
+    S.runningGames.add("epic:yakuza0");
+    S.libraryDataRev++;
+    expect(collectionRailSignature()).not.toBe(before);
   });
 
   it("renders the sections in order and moves creation into the Collections + menu", () => {

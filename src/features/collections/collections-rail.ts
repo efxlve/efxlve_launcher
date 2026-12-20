@@ -74,6 +74,24 @@ function railCollectionsSignature(): string {
 
 let railDataKey = "";
 let railDataCache: CollectionRailData | null = null;
+let railDataDigest = "";
+
+/** Lightweight fingerprint of the displayed rail values (not the library revision). */
+function railDigestOf(data: CollectionRailData): string {
+  return [
+    `t:${data.totalGames}`,
+    data.progress
+      .map((entry) => `${entry.id}:${entry.iconName}:${entry.label}:${entry.count}:${entry.percent}`)
+      .join("|"),
+    data.collections
+      .map(
+        (entry) =>
+          `${entry.id}:${entry.name}:${entry.emoji ?? ""}:${entry.count}:${entry.installed}:${entry.pinned ? 1 : 0}:${entry.kind}:${entry.ruleText.join(",")}`,
+      )
+      .join("|"),
+    data.series.map((entry) => `${entry.key}:${entry.id}:${entry.name}:${entry.count}`).join("|"),
+  ].join("\x1e");
+}
 
 /** Counts for every rail row, recomputed once per library or collection change. */
 export function collectionRailData(): CollectionRailData {
@@ -161,17 +179,17 @@ export function collectionRailData(): CollectionRailData {
     collections,
     totalGames,
   };
+  railDataDigest = railDigestOf(railDataCache);
   return railDataCache;
 }
 
 /** Displayed rail content fingerprint: a patch that leaves it unchanged is safe. */
 export function collectionRailSignature(): string {
-  // The cache key covers every input that can change the rail (library rev,
-  // language, collections, pins, copy mode, shared library), so the revision
-  // string doubles as the displayed-content fingerprint without serialising
-  // the whole rail on every grid patch.
+  // The digest is cached alongside the rail data and only includes the values
+  // actually rendered; a library revision bump that leaves those values alone
+  // (a playtime tick, for example) must not force a full grid rebuild.
   collectionRailData();
-  return railDataKey;
+  return railDataDigest;
 }
 
 /* ---------- Markup helpers ---------- */

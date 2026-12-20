@@ -35,7 +35,7 @@ import { effectiveLibGroupBy, libraryGroupsFor, planGroupedLibraryMounts, render
 import { hydrateSplitGamePage, refreshSplitTreeInPlace, renderSplitLibrary } from "./library-split-loader";
 import { effectiveReleaseYear, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
-import { collectionRailSignature, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
+import { collectionRailSignature, refreshCollectionRailInPlace, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
 import { seriesKeyFromCollectionId } from "../../core/series";
 import { seriesHasSummary, seriesMembership } from "./library-series";
 import { epicCardPortrait, sourceLabel } from "./library-cases";
@@ -818,10 +818,11 @@ export function patchLibraryGridInPlace(): boolean {
   if (S.view !== "library") return false;
   const resultsEl = document.getElementById("lib-results");
   if (!resultsEl) return false;
-  // Collection counts and labels live in the rail; a change needs the full
-  // page rebuild, not the card-only patch.
+  // Collection counts and labels live in the rail; membership changes still
+  // need a full rebuild, while a count-only change is patched in place below.
   if (collectionsSignature() !== lastCollectionsSig) return false;
-  if (collectionRailSignature() !== lastCollectionRailSig) return false;
+  const railSig = collectionRailSignature();
+  const railChanged = railSig !== lastCollectionRailSig;
   // The sync note sits outside the grid; a changed note needs a full rebuild.
   const noteEl = document.getElementById("lib-sync-note");
   if ((noteEl?.textContent ?? "") !== (S.epicSyncNote || "")) return false;
@@ -833,6 +834,11 @@ export function patchLibraryGridInPlace(): boolean {
     // and tabs; only a missing mount needs a full rebuild. The tree still has
     // to follow install state, favorites and running/downloading dots in place.
     if (S.currentModalAppName !== id || !detail.querySelector(".game-hub")) return false;
+    if (railChanged) {
+      refreshCollectionRailInPlace();
+      lastCollectionRailSig = railSig;
+      syncLibraryToolbar();
+    }
     refreshSplitTreeInPlace(epicVisibleSummaries());
     syncLibraryContextInPlace();
     syncLibraryHeadingCount();
@@ -870,6 +876,11 @@ export function patchLibraryGridInPlace(): boolean {
   if (rendered.length === 0 || rendered.length !== expectedIds.length) return false;
   for (let i = 0; i < rendered.length; i++) {
     if ((rendered[i].dataset.libItem || "") !== expectedIds[i]) return false;
+  }
+  if (railChanged) {
+    refreshCollectionRailInPlace();
+    lastCollectionRailSig = railSig;
+    syncLibraryToolbar();
   }
   for (const item of rendered) {
     const id = item.dataset.libItem;
