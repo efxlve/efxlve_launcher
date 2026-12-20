@@ -350,6 +350,10 @@ type FocusRegion = "bar" | "sidebar" | "header" | "toolbar" | "content";
 function focusRegionOf(el: HTMLElement): FocusRegion | null {
   if (el.closest("#couch-bar")) return "bar";
   if (el.closest("#sidebar")) return "sidebar";
+  // Menus rendered inside the header popover over the page like the inline
+  // toolbar menus; keeping them in the toolbar tier lets Up/Down move between
+  // an open menu and its trigger, and keeps movement inside the menu.
+  if (el.closest(".sort-dropdown-menu")) return "toolbar";
   if (el.closest("#page-header")) return "header";
   if (el.closest(".lib-head")) return "toolbar";
   if (el.closest("#content")) return "content";
@@ -368,7 +372,8 @@ function regionTiers(
   inDropdownMenu: boolean,
 ): FocusRegion[][] {
   if (inDropdownMenu) {
-    return [["toolbar"]];
+    // The top option can step back up to its trigger in the header toolbar.
+    return dir === "up" ? [["toolbar"], ["header"]] : [["toolbar"]];
   }
   if (from === "bar") {
     return dir === "down" ? [["header", "toolbar", "content"]] : [["bar"]];

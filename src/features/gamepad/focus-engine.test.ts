@@ -80,22 +80,27 @@ function buildLibraryDom(opts: {
 
   const pageHeader = document.createElement("header");
   pageHeader.id = "page-header";
-  const headerAdd = setBox(document.createElement("button"), {
-    left: 1060,
-    top: 48,
-    width: 32,
-    height: 32,
-  });
-  headerAdd.dataset.act = "toggle-lib-menu";
-  headerAdd.dataset.menu = "add";
-  const headerSearch = setBox(document.createElement("button"), {
-    left: 1150,
-    top: 48,
-    width: 120,
-    height: 32,
-  });
-  headerSearch.dataset.act = "open-palette";
-  pageHeader.append(headerAdd, headerSearch);
+  // Header toolbar (.lib-head.lib-toolbar) hosts the utility controls.
+  const headerToolbar = document.createElement("div");
+  headerToolbar.id = "lib-header-toolbar";
+  const libHead = document.createElement("div");
+  libHead.className = "lib-head lib-toolbar";
+  const libTools = document.createElement("div");
+  libTools.className = "lib-tools lib-toolbar-right";
+  libHead.appendChild(libTools);
+  headerToolbar.appendChild(libHead);
+
+  // Far-right header search slot.
+  const headerSearchSlot = document.createElement("div");
+  headerSearchSlot.id = "lib-header-search";
+  const searchWrap = setBox(document.createElement("div"), { left: 1150, top: 40, width: 200, height: 32 });
+  searchWrap.className = "lib-search-wrap";
+  const searchInput = document.createElement("input");
+  searchInput.id = "lib-search-input";
+  searchInput.className = "lib-search-input";
+  searchWrap.appendChild(searchInput);
+  headerSearchSlot.appendChild(searchWrap);
+  pageHeader.append(headerToolbar, headerSearchSlot);
   document.body.appendChild(pageHeader);
 
   const content = document.createElement("main");
@@ -104,15 +109,16 @@ function buildLibraryDom(opts: {
   view.id = "view";
   const libPage = document.createElement("div");
   libPage.className = "page lib-page";
+  const libContent = document.createElement("div");
+  libContent.className = "lib-content";
 
-  // Library toolbar (.lib-head.lib-toolbar): quick views + search on the left,
-  // store / sort / more on the right.
-  const libHead = document.createElement("div");
-  libHead.className = "lib-head lib-toolbar";
-  const libToolbarLeft = document.createElement("div");
-  libToolbarLeft.className = "lib-toolbar-left";
+  // Navigation strip (.lib-nav-strip) below the header: quick views on the left.
+  const navStrip = document.createElement("nav");
+  navStrip.className = "lib-nav-strip";
+  const navLeft = document.createElement("div");
+  navLeft.className = "lib-nav-left";
   const libFilters = document.createElement("div");
-  libFilters.className = "seg lib-quick-tabs";
+  libFilters.className = "lib-quick-tabs";
 
   const tabAll = setBox(document.createElement("button"), { left: 90, top: 100, width: 42, height: 28 });
   tabAll.className = "lib-tab";
@@ -129,23 +135,27 @@ function buildLibraryDom(opts: {
   tabFav.dataset.act = "lib-quick-view";
   tabFav.dataset.quickView = "fav";
 
-  const searchWrap = setBox(document.createElement("div"), { left: 300, top: 96, width: 260, height: 34 });
-  searchWrap.className = "lib-search-wrap";
-  const searchInput = document.createElement("input");
-  searchInput.id = "lib-search-input";
-  searchInput.className = "lib-search-input";
-  searchWrap.appendChild(searchInput);
+  const colToggle = setBox(document.createElement("button"), { left: 1188, top: 100, width: 100, height: 32 });
+  colToggle.className = "lib-col-toggle";
+  colToggle.dataset.act = "open-col-rail";
 
   libFilters.append(tabAll, tabInstalled, tabFav);
-  libToolbarLeft.append(libFilters, searchWrap);
+  navLeft.appendChild(libFilters);
+  navStrip.append(navLeft, colToggle);
 
-  const libTools = document.createElement("div");
-  libTools.className = "lib-tools lib-toolbar-right";
+  const headerAdd = setBox(document.createElement("button"), {
+    left: 1150,
+    top: 40,
+    width: 32,
+    height: 32,
+  });
+  headerAdd.dataset.act = "toggle-lib-menu";
+  headerAdd.dataset.menu = "add";
 
   const storeContainer = document.createElement("div");
   storeContainer.className = "store-dropdown-container";
   storeContainer.dataset.libMenuRoot = "store";
-  const storeBtn = setBox(document.createElement("button"), { left: 940, top: 104, width: 120, height: 34 });
+  const storeBtn = setBox(document.createElement("button"), { left: 860, top: 40, width: 120, height: 34 });
   storeBtn.className = "btn lib-sort-btn lib-store-btn";
   storeBtn.dataset.act = "toggle-lib-menu";
   storeBtn.dataset.menu = "store";
@@ -177,19 +187,17 @@ function buildLibraryDom(opts: {
     storeContainer.appendChild(menu);
   }
 
-  const sortBtn = setBox(document.createElement("button"), { left: 1070, top: 104, width: 110, height: 34 });
+  const sortBtn = setBox(document.createElement("button"), { left: 990, top: 40, width: 110, height: 34 });
   sortBtn.className = "btn lib-sort-btn lib-sort-trigger";
   sortBtn.dataset.act = "toggle-lib-menu";
   sortBtn.dataset.menu = "sort";
 
-  const moreBtn = setBox(document.createElement("button"), { left: 1190, top: 104, width: 34, height: 34 });
+  const moreBtn = setBox(document.createElement("button"), { left: 1110, top: 40, width: 34, height: 34 });
   moreBtn.className = "btn ghost icon-only lib-more-btn";
   moreBtn.dataset.act = "toggle-lib-menu";
   moreBtn.dataset.menu = "more";
 
-  libTools.append(storeContainer, sortBtn, moreBtn);
-  libHead.append(libToolbarLeft, libTools);
-  libPage.appendChild(libHead);
+  libTools.append(storeContainer, sortBtn, moreBtn, headerAdd);
 
   const results = document.createElement("div");
   results.id = "lib-results";
@@ -249,7 +257,8 @@ function buildLibraryDom(opts: {
   }
 
   results.appendChild(pgrid);
-  libPage.appendChild(results);
+  libContent.append(navStrip, results);
+  libPage.appendChild(libContent);
   view.appendChild(libPage);
   content.appendChild(view);
   document.body.appendChild(content);
@@ -258,10 +267,10 @@ function buildLibraryDom(opts: {
     sbLibrary,
     couchLibrary,
     headerAdd,
-    headerSearch,
     tabAll,
     tabInstalled,
     tabFav,
+    colToggle,
     searchInput,
     storeBtn,
     storeOptAll,
@@ -330,7 +339,7 @@ describe("gamepad focus engine library navigation", () => {
     expect(currentFocusedEl).toBe(ui.row2[1]);
   });
 
-  it("climbs cleanly with Up from row 1 to filters/tools and returns with Down", () => {
+  it("climbs cleanly from the grid to the nav strip and header tools", () => {
     const ui = buildLibraryDom({
       withSidebar: false,
       withCouchBar: true,
@@ -342,24 +351,33 @@ describe("gamepad focus engine library navigation", () => {
     moveGamepadFocus("up");
     expect([ui.tabAll, ui.tabInstalled]).toContain(currentFocusedEl);
 
-    // Horizontal navigation inside the library toolbar walks quick views -> store/sort/more.
+    // Horizontal navigation inside the nav strip walks the quick views to the
+    // Collections drawer trigger.
     setFocus(ui.tabAll);
     moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.tabInstalled);
     moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.tabFav);
     moveGamepadFocus("right");
-    expect(currentFocusedEl).toBe(ui.storeBtn);
+    expect(currentFocusedEl).toBe(ui.colToggle);
+    moveGamepadFocus("right");
+    expect(currentFocusedEl).toBe(ui.colToggle);
+
+    // Down from the nav strip lands on the card grid.
+    moveGamepadFocus("down");
+    expect(ui.row1).toContain(currentFocusedEl);
+
+    // Horizontal navigation inside the header toolbar walks the utility tools.
+    setFocus(ui.storeBtn);
     moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.sortBtn);
     moveGamepadFocus("right");
     expect(currentFocusedEl).toBe(ui.moreBtn);
+    moveGamepadFocus("right");
+    expect(currentFocusedEl).toBe(ui.headerAdd);
 
-    // Down from the toolbar returns to the card grid.
-    moveGamepadFocus("down");
-    expect(currentFocusedEl).toBe(ui.row1[5]);
-
-    // Up from the left side of the toolbar reaches the couch bar instead of jumping to far-right header search.
+    // Up from the left side of the nav strip reaches the couch bar instead of
+    // jumping to a far-right header tool.
     setFocus(ui.tabAll);
     moveGamepadFocus("up");
     expect(currentFocusedEl).toBe(ui.couchLibrary);
