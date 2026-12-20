@@ -88,6 +88,34 @@ describe("split master-detail library view", () => {
     expect(groups[3].items.map((g) => g.appName)).toEqual(["epic:c"]);
   });
 
+  it("renders an active collection lens as a flat list with no group header", () => {
+    const games = [
+      game("epic:w1", "The Walking Dead", false),
+      game("epic:w2", "The Walking Dead: Season Two", false),
+    ];
+    setEpicSummaries(games);
+    S.activeCollectionId = "twd";
+    const groups = buildSplitTreeGroups(games);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].flat).toBe(true);
+    expect(groups[0].items.map((g) => g.appName)).toEqual(["epic:w1", "epic:w2"]);
+
+    document.body.innerHTML = renderSplitLibrary(games);
+    expect(document.querySelector(".lib-split-group-head")).toBeNull();
+    expect(document.querySelectorAll(".lib-split-row").length).toBe(2);
+  });
+
+  it("mounts the context strip at the top of the detail pane, not above the split", () => {
+    const games = [game("epic:a", "Alan Wake", true)];
+    setEpicSummaries(games);
+    const contextHtml = `<div class="lib-context" id="lib-context"></div>`;
+    document.body.innerHTML = renderSplitLibrary(games, contextHtml);
+    const pane = document.getElementById("lib-split-pane");
+    expect(pane?.firstElementChild?.id).toBe("lib-context");
+    expect(pane?.querySelector("#lib-split-detail")).toBeTruthy();
+    expect(document.querySelector("#lib-split > #lib-context")).toBeNull();
+  });
+
   it("auto-selects an installed game and mounts the real game page in the right pane", () => {
     const games = [
       game("epic:uninstalled", "Uninstalled Title", false),

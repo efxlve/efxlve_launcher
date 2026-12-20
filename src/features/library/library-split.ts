@@ -42,6 +42,8 @@ export interface SplitTreeGroup {
   iconHtml: string;
   items: EpicSummary[];
   collapsed: boolean;
+  /** Single unnested list for the active lens; rendered without a group header. */
+  flat?: boolean;
 }
 
 /** Snapshot of the latest library results rendered by Split view. */
@@ -118,10 +120,11 @@ export function buildSplitTreeGroups(visible: EpicSummary[]): SplitTreeGroup[] {
     return [
       {
         id: `lens:${S.activeCollectionId}`,
-        label: t("library.all"),
-        iconHtml: icon("layers", 13),
+        label: "",
+        iconHtml: "",
         items: filtered,
         collapsed: false,
+        flat: true,
       },
     ];
   }
@@ -259,7 +262,7 @@ function renderSplitTreeBody(visible: EpicSummary[], activeApp: string | null): 
       const remaining = group.collapsed ? 0 : Math.max(0, group.items.length - shown.length);
       const rowsHtml = group.collapsed
         ? ""
-        : `<div class="lib-split-group-body" role="group">
+        : `<div class="lib-split-group-body${group.flat ? " lib-split-lens-list" : ""}" role="group">
             ${shown.map((item) => renderSplitRow(item, activeApp)).join("")}
             ${
               remaining > 0
@@ -267,6 +270,7 @@ function renderSplitTreeBody(visible: EpicSummary[], activeApp: string | null): 
                 : ""
             }
           </div>`;
+      if (group.flat) return rowsHtml;
       return `
         <section class="lib-split-group${group.collapsed ? " is-collapsed" : ""}" data-split-group="${esc(group.id)}">
           <button type="button" class="lib-split-group-head" data-act="split-toggle-group" data-group="${esc(group.id)}" aria-expanded="${!group.collapsed}">
@@ -325,8 +329,12 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** Renders the complete Split master-detail workspace for the given visible games. */
-export function renderSplitLibrary(visible: EpicSummary[]): string {
+/**
+ * Renders the complete Split master-detail workspace for the given visible
+ * games. The optional context strip heads the detail pane so the tree column
+ * stays flush under the page header.
+ */
+export function renderSplitLibrary(visible: EpicSummary[], contextHtml = ""): string {
   lastVisible = visible;
   lastVisibleById = new Map(visible.map((s) => [s.appName, s]));
   const selected = resolveSelectedGame(visible);
@@ -350,7 +358,10 @@ export function renderSplitLibrary(visible: EpicSummary[]): string {
           ${renderSplitTreeBody(visible, selected.appName)}
         </div>
       </aside>
-      <section class="lib-split-detail" id="lib-split-detail" data-lib-item="${esc(selected.appName)}" aria-label="${esc(selected.title)}"></section>
+      <div class="lib-split-pane" id="lib-split-pane">
+        ${contextHtml}
+        <section class="lib-split-detail" id="lib-split-detail" data-lib-item="${esc(selected.appName)}" aria-label="${esc(selected.title)}"></section>
+      </div>
     </div>`;
 }
 

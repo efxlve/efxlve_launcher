@@ -150,8 +150,11 @@ toolbar shows the `Collections` toggle and the segmented quick views
     scroll gutter and becomes a flex column, so the 276 px collapsible
     collections-and-games tree (own scroll, in-place search, Installed-only
     toggle, Favorites, user collections, Uncategorized/All with progressive
-    chunks, hover quick-Play, arrow-key navigation) and the right pane fill the
-    area under the header with no outer gaps (0 gap; hairline divider). The pane
+    chunks, hover quick-Play, arrow-key navigation) and the right column
+    (`.lib-split-pane`: optional context strip above the real Game Page) fill the
+    area under the header with no outer gaps (0 gap; hairline divider). When a
+    collection/series/progress lens is active the tree flattens to that lens's
+    games with no group header. The pane
     reuses the existing Game Page in
     `#lib-split-detail`: `openEpicModal` renders the same `.game-hub`
     markup into the Split pane (no `#modal-root` overlay, no history entry), so
@@ -173,7 +176,8 @@ toolbar shows the `Collections` toggle and the segmented quick views
 
 ### 2.4 Context strip (`src/features/library/library-context.ts`)
 
-A flat line inside `#lib-results` above the grid (bottom hairline, no card,
+A flat line inside `#lib-results` above the grid — or at the top of the detail
+column inside `.lib-split-pane` in Split view — (bottom hairline, no card,
 shadow or animation), rendered by `renderLibraryContext()`; empty and omitted
 when nothing is narrowed.
 
@@ -183,7 +187,7 @@ when nothing is narrowed.
   restates the collection title, e.g. `Series: Marvel's Spider-Man` on
   `Marvel's Spider-Man`, is dropped). The icon + title are omitted when the lens
   is already highlighted in the pinned rail or the active nav-strip chip; Split
-  with an unpinned rail keeps them because the nav strip is hidden.
+  keeps them because its nav strip is hidden.
   - Manual / user smart collection: Pin to top toggle (`toggle-pinned-collection`),
     Edit (`edit-collection`), and an overflow `<details>` holding Snapshot for smart
     collections and Auto-update for a manual collection mirroring a detected series.
@@ -194,10 +198,11 @@ when nothing is narrowed.
 - **Active advanced filters:** removable chips (`renderActiveFilterChips()`),
   inline **Clear filters** and **Save filters** actions. When a lens is also
   active, a vertical divider separates the two groups and the row wraps if needed.
-- **Live updates:** `renderEpicItems()` returns the strip before the grid, so
+- **Live updates:** `renderEpicItems()` returns the strip before the grid (or
+  hands it to `renderSplitLibrary()` for the top of the detail column), so
   in-place result rebuilds refresh it automatically; on data-arrival card patches
   `syncLibraryContextInPlace()` replaces or removes `#lib-context` without
-  rebuilding the covers.
+  rebuilding the covers (inserting into `#lib-split-pane` when Split is mounted).
 
 ### 2.5 Page header (`index.html`, `src/core/nav.ts`)
 

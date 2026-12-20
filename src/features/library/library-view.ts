@@ -985,7 +985,7 @@ export function renderEpicItems(): string {
 
   if (S.epicViewMode === "split") {
     warmCoverItems(visible.slice(0, 24));
-    return `${contextHtml}${renderSplitLibrary(visible)}`;
+    return renderSplitLibrary(visible, contextHtml);
   }
 
   const prefetchCount = S.reduceEffects ? Math.min(8, PREFETCH_COVERS) : PREFETCH_COVERS;
@@ -1178,8 +1178,9 @@ export function patchLibraryGridInPlace(): boolean {
 }
 
 /**
- * Replaces or removes the context strip above the grid so its counts, rule
- * chips and actions follow a data arrival without rebuilding the cards.
+ * Replaces or removes the context strip above the grid (or at the top of the
+ * Split detail pane) so its counts, rule chips and actions follow a data
+ * arrival without rebuilding the cards.
  */
 export function syncLibraryContextInPlace(): void {
   const resultsEl = document.getElementById("lib-results");
@@ -1191,7 +1192,8 @@ export function syncLibraryContextInPlace(): void {
     return;
   }
   if (!existing) {
-    resultsEl.insertAdjacentHTML("afterbegin", html);
+    const splitPane = document.getElementById("lib-split-pane");
+    (splitPane ?? resultsEl).insertAdjacentHTML("afterbegin", html);
     return;
   }
   if (existing.outerHTML !== html) existing.outerHTML = html;

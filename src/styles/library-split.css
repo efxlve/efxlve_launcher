@@ -41,6 +41,7 @@
   display: flex;
   flex-direction: column;
 }
+/* Empty / non-workspace split states still mount the strip under #lib-results. */
 .page.lib-page.is-split #lib-results > .lib-context {
   margin: 8px 16px 0;
 }
@@ -382,8 +383,28 @@
   background: var(--surface-2);
 }
 
+/* --- Right column: optional context strip above the detail pane --- */
+.lib-split-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* The strip matches the tree's nav head row, so the active collection/filter
+   bar sits in the detail column instead of floating above both panes. */
+.lib-split-pane > .lib-context {
+  flex: 0 0 auto;
+  margin: 0;
+  min-height: 45px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-1);
+  box-sizing: border-box;
+}
+
 /* --- Right pane: hosts the real .game-hub game page (same markup as the full overlay) --- */
 .lib-split-detail {
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   height: auto;
