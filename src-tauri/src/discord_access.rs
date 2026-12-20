@@ -578,6 +578,7 @@ mod backend {
             crate::perf::write_line_global(&format!(
                 "boot: discord access relay active (byedpi 127.0.0.1:{byedpi_port}, relay 127.0.0.1:{relay_port}, pac 127.0.0.1:{pac_port})"
             ));
+            spawn_monitor();
             Ok(())
         })();
 
@@ -588,6 +589,7 @@ mod backend {
     }
 
     pub(super) fn shutdown() {
+        super::ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
         if let Ok(mut slot) = CHILD.lock() {
             if let Some(mut child) = slot.take() {
                 let _ = child.kill();
@@ -599,6 +601,50 @@ mod backend {
                 let _ = std::fs::remove_file(path);
             }
         }
+    }
+
+    /// Watches the relay process after startup. If ByeDPI exits on its own
+    /// (antivirus, crash), the status drops to inactive with an error instead
+    /// of claiming the relay is still serving Discord.
+    fn spawn_monitor() {
+        tauri::async_runtime::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                if !super::ACTIVE.load(std::sync::atomic::Ordering::SeqCst) {
+                    break;
+                }
+                let exit = match CHILD.lock() {
+                    Ok(mut slot) => match slot.as_mut() {
+                        Some(child) => match child.try_wait() {
+                            Ok(Some(status)) => Some(status.to_string()),
+                            Ok(None) => None,
+                            Err(error) => Some(format!("status error: {error}")),
+                        },
+                        None => Some("process handle missing".to_string()),
+                    },
+                    Err(_) => None,
+                };
+                let Some(reason) = exit else { continue };
+                if !super::ACTIVE.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                    break;
+                }
+                if let Ok(mut slot) = super::STARTUP_ERROR.lock() {
+                    *slot = Some(format!("Discord relay stopped unexpectedly ({reason})"));
+                }
+                crate::perf::write_line_global(&format!(
+                    "discord-access: ByeDPI exited unexpectedly: {reason}"
+                ));
+                if let Ok(mut slot) = PID_FILE.lock() {
+                    if let Some(path) = slot.take() {
+                        let _ = std::fs::remove_file(path);
+                    }
+                }
+                if let Ok(mut slot) = CHILD.lock() {
+                    slot.take();
+                }
+                break;
+            }
+        });
     }
 
     /// Kills the relay process an earlier run left behind (crash, updater exit,
