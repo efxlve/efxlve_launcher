@@ -187,19 +187,21 @@ shadow or animation), rendered by `renderLibraryContext()`; empty and omitted
 when nothing is narrowed.
 
 - **Active lens:** no kind tag (`Collection`/`Smart`/`Series`/`Progress`); meta
-  (`M installed · playtime` — the header already owns the `X of Y games` count)
-  and only informative rule chips for saved smart collections (a rule that only
+  (`M / N Installed` with a short accent progress meter, plus playtime when
+  known — the header already owns the `X of Y games` count) and only
+  informative rule chips for saved smart collections (a rule that only
   restates the collection title, e.g. `Series: Marvel's Spider-Man` on
   `Marvel's Spider-Man`, is dropped). The icon + title are omitted when the lens
   is already highlighted in the pinned rail or the active nav-strip chip; Split
   keeps them because its nav strip is hidden (entering Split clears carried-over
-  lenses anyway; this is for a lens picked while already in Split).
+  lenses anyway; this is for a lens picked while already in Split). All actions
+  are direct buttons (no overflow `…` menu):
   - Manual / user smart collection: Pin to top toggle (`toggle-pinned-collection`),
-    Edit (`edit-collection`), and an overflow `<details>` holding Snapshot for smart
-    collections and Auto-update for a manual collection mirroring a detected series.
+    Edit (`edit-collection`), and Snapshot for smart collections or Auto-update
+    for a manual collection mirroring a detected series.
   - Virtual series: Save as collection (`series-save`), Create & pin (`series-pin`)
-    and Snapshot (`series-snapshot`) in the overflow.
-  - Built-in progress: Snapshot (`snapshot-smart-collection`) in the overflow.
+    and Snapshot (`series-snapshot`).
+  - Built-in progress: Snapshot (`snapshot-smart-collection`).
   - `×` clears the active collection/series/progress lens (`select-col-filter` to All).
 - **Active advanced filters:** removable chips (`renderActiveFilterChips()`),
   inline **Clear filters** and **Save filters** actions. When a lens is also

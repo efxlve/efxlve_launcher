@@ -322,12 +322,9 @@ document.addEventListener("click", (e) => {
 
   // Close the one open library toolbar/header menu when clicking outside its owner.
   if (S.libOpenMenu && !targetEl.closest("[data-lib-menu-root]")) closeLibraryMenus();
-  // Native details popovers (rail creation menu, context overflow) close on outside clicks.
+  // Native details popovers (rail creation menu) close on outside clicks.
   document.querySelectorAll<HTMLDetailsElement>(".col-rail-create[open]").forEach((el) => {
     if (!targetEl.closest(".col-rail-create")) el.open = false;
-  });
-  document.querySelectorAll<HTMLDetailsElement>(".lib-context-more[open]").forEach((el) => {
-    if (!targetEl.closest(".lib-context-more")) el.open = false;
   });
 
   // Close the game page store dropdown when clicking outside it.
@@ -493,9 +490,6 @@ document.addEventListener("click", (e) => {
   if (S.libOpenMenu && act && !keepMenuActs.has(act)) closeLibraryMenus();
   if (act) {
     document.querySelectorAll<HTMLDetailsElement>(".col-rail-create[open]").forEach((el) => {
-      el.open = false;
-    });
-    document.querySelectorAll<HTMLDetailsElement>(".lib-context-more[open]").forEach((el) => {
       el.open = false;
     });
   }

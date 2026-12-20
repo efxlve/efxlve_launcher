@@ -177,7 +177,7 @@ heuristic is fallback.
 - Selecting a series sets `activeCollectionId = "series:<slug>"`; the grid filters
   through `seriesMembership()` (all store copies + canonical titles). The context
   strip shows the Series tag, counts, playtime, **Save as collection**, **Create &
-  pin**, Snapshot in its overflow menu, and Clear.
+  pin**, Snapshot as a direct button, and Clear.
 - **Save / Pin**: saves a smart collection with rule
   `{ field: "series", op: "any", values: [name] }` and `source: "series"`, so new
   series games join automatically. When an existing collection already represents
@@ -192,8 +192,8 @@ heuristic is fallback.
   `col.snapshotName` (unique name) with the current members, for hand editing.
 - **Auto-update offer**: a manual collection whose members all belong to a detected
   series and whose name equals or shares a meaningful word with the series
-  ("Yakuza Series" vs "Yakuza: Like a Dragon") shows an **Auto-update** item in the
-  context strip overflow menu (`series-upgrade`), converting it in place to a smart
+  ("Yakuza Series" vs "Yakuza: Like a Dragon") shows an **Auto-update** button in
+  the context strip (`series-upgrade`), converting it in place to a smart
   series collection.
 - **Automatic IGDB enrichment**: `syncUncachedLibraryIgdb()` runs the full
   uncached IGDB pass automatically on boot, after library load/refresh and when
@@ -238,8 +238,8 @@ heuristic is fallback.
   memoised keys/titles. Single-game series and IGDB names are matched through
   `seriesNamesForSummary()`, so a series rule catches heuristic-merged entries and
   series without a detected group.
-- **Snapshot**: any saved smart collection (context strip overflow or builder
-  footer) or built-in smart/progress lens (context strip overflow) can be frozen
+- **Snapshot**: any saved smart collection (context strip button or builder
+  footer) or built-in smart/progress lens (context strip button) can be frozen
   into a manual collection named from `col.snapshotName`; the new manual collection
   is selected.
 - **Per-game picker** lists manual collections only; Rust `set_game_collections`

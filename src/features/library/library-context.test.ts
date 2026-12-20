@@ -56,13 +56,15 @@ describe("library context strip", () => {
     expect(renderLibraryContext()).toBe("");
   });
 
-  it("renders the active manual collection with pin, edit, clear and counts", () => {
+  it("renders the active manual collection with pin, edit, clear and an installed meter", () => {
     S.activeCollectionId = "story";
     const html = renderLibraryContext();
     expect(html).toContain('id="lib-context"');
     expect(html).toContain("Story");
     expect(html).not.toContain("lib-context-kind");
-    expect(html).toContain(`1 ${t("common.installed")}`);
+    expect(html).toContain(`1 / 1 ${t("common.installed")}`);
+    expect(html).toContain('class="lib-context-progress"');
+    expect(html).toContain("width:100%");
     // The header owns the visible count; the strip does not repeat it.
     expect(html).not.toContain(t("col.gameCount", { count: 1 }));
     expect(html).toContain(t("col.pinToTabs"));
@@ -89,7 +91,8 @@ describe("library context strip", () => {
     S.activeCollectionId = "spider";
     S.libraryDataRev++;
     const html = renderLibraryContext();
-    expect(html).toContain(`0 ${t("common.installed")}`);
+    expect(html).toContain(`0 / 0 ${t("common.installed")}`);
+    expect(html).toContain("width:0%");
     expect(html).not.toContain("lib-context-kind");
     expect(html).not.toContain("lib-context-title");
     expect(html).not.toContain("lib-context-rule");
@@ -109,7 +112,7 @@ describe("library context strip", () => {
     expect(html).toContain("Story");
   });
 
-  it("puts snapshot and auto-update in the overflow menu of a smart collection", () => {
+  it("renders Snapshot directly in the context strip of a smart collection", () => {
     S.epicCollections = [
       {
         id: "smart_action",
@@ -126,7 +129,7 @@ describe("library context strip", () => {
     expect(html).not.toContain(t("col.smartTag"));
     // A rule that adds real information (Genre: Action) stays as a chip.
     expect(html).toContain("lib-context-rule");
-    expect(html).toContain("lib-context-more");
+    expect(html).not.toContain("lib-context-more");
     expect(html).toContain('data-act="snapshot-smart-collection"');
     expect(html).toContain(t("col.snapshot"));
   });
@@ -150,7 +153,7 @@ describe("library context strip", () => {
     const html = renderLibraryContext();
     expect(html).not.toContain("lib-context-kind");
     expect(html).toContain('data-act="snapshot-smart-collection"');
-    expect(html).toContain("lib-context-more");
+    expect(html).not.toContain("lib-context-more");
     expect(html).not.toContain('data-act="edit-collection"');
     expect(html).toContain('data-act="select-col-filter" data-col-id="all"');
   });

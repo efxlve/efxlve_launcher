@@ -444,7 +444,7 @@ document.addEventListener("keydown", (e) => {
       closeLibraryMenus();
       return;
     }
-    const openRailDetail = document.querySelector<HTMLDetailsElement>(".col-rail-create[open], .lib-context-more[open]");
+    const openRailDetail = document.querySelector<HTMLDetailsElement>(".col-rail-create[open]");
     if (openRailDetail) {
       openRailDetail.open = false;
       return;

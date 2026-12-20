@@ -107,12 +107,10 @@ function renderLens(): ContextLens | null {
   const playtime = counts.seconds > 0 ? fmtPlaytime(counts.seconds) : "";
 
   // The header already shows the visible count ("X of Y games") and the rail /
-  // pinned chip own the collection's identity; the strip only adds installed
-  // count, playtime and non-redundant rule chips.
-  const metaParts = [
-    `${counts.installed} ${t("common.installed")}`,
-    ...(playtime ? [playtime] : []),
-  ];
+  // pinned chip own the collection's identity; the strip adds a compact
+  // installed readout (installed / total + meter), playtime and non-redundant
+  // rule chips.
+  const installedPct = counts.total > 0 ? Math.round((counts.installed / counts.total) * 100) : 0;
 
   // The marker + title are already visible on the active rail row or pinned
   // nav-strip chip; repeating them here is noise. Split hides the nav strip, so
@@ -126,12 +124,17 @@ function renderLens(): ContextLens | null {
     <div class="lib-context-lens">
       ${titleShownElsewhere ? "" : `<span class="lib-context-icon">${iconHtml}</span>
       <span class="lib-context-title" title="${esc(title)}">${esc(title)}</span>`}
-      <span class="lib-context-meta tabular-nums">${esc(metaParts.join(" · "))}</span>
+      <span class="lib-context-meta tabular-nums">
+        <span class="lib-context-stat">${icon("hard-drive", 13)}<span>${esc(`${counts.installed} / ${counts.total} ${t("common.installed")}`)}</span></span>
+        <span class="lib-context-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${counts.total}" aria-valuenow="${counts.installed}" aria-label="${esc(t("common.installed"))}">
+          <span class="lib-context-progress-fill" style="width:${installedPct}%"></span>
+        </span>
+        ${playtime ? `<span class="lib-context-stat">${icon("clock", 13)}<span>${esc(playtime)}</span></span>` : ""}
+      </span>
       ${ruleTexts.length > 0 ? `<span class="lib-context-rules">${ruleTexts.map((text) => `<span class="lib-context-rule">${esc(text)}</span>`).join("")}</span>` : ""}
     </div>`;
 
   const actions: string[] = [];
-  const overflow: string[] = [];
   if (storedCol) {
     const pinned = S.pinnedCollections.has(storedCol.id);
     const pinTitle = pinned ? t("col.unpinFromTabs") : t("col.pinToTabs");
@@ -142,18 +145,18 @@ function renderLens(): ContextLens | null {
       ${icon(smartStored ? "sparkles" : "settings", 13)}<span class="lib-context-btn-label">${esc(t("col.edit"))}</span>
     </button>`);
     if (smartStored) {
-      overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="snapshot-smart-collection" data-col-id="${esc(smartStored.id)}" role="menuitem" title="${esc(t("col.snapshotHint"))}">
-        ${icon("copy", 14)}<span>${esc(t("col.snapshot"))}</span>
+      actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="snapshot-smart-collection" data-col-id="${esc(smartStored.id)}" title="${esc(t("col.snapshotHint"))}">
+        ${icon("copy", 13)}<span class="lib-context-btn-label">${esc(t("col.snapshot"))}</span>
       </button>`);
     }
     if (manualCol && upgradeGroup) {
-      overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="series-upgrade" data-col-id="${esc(manualCol.id)}" role="menuitem" title="${esc(t("col.seriesUpgradeHint", { name: upgradeGroup.name }))}">
-        ${icon("sparkles", 14)}<span>${esc(t("col.seriesAutoUpdate"))}</span>
+      actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="series-upgrade" data-col-id="${esc(manualCol.id)}" title="${esc(t("col.seriesUpgradeHint", { name: upgradeGroup.name }))}">
+        ${icon("sparkles", 13)}<span class="lib-context-btn-label">${esc(t("col.seriesAutoUpdate"))}</span>
       </button>`);
     }
   } else if (activeSmart) {
-    overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="snapshot-smart-collection" data-col-id="${esc(activeSmart.id)}" role="menuitem" title="${esc(t("col.snapshotHint"))}">
-      ${icon("copy", 14)}<span>${esc(t("col.snapshot"))}</span>
+    actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="snapshot-smart-collection" data-col-id="${esc(activeSmart.id)}" title="${esc(t("col.snapshotHint"))}">
+      ${icon("copy", 13)}<span class="lib-context-btn-label">${esc(t("col.snapshot"))}</span>
     </button>`);
   } else if (activeSeries) {
     const key = activeSeries.group.key;
@@ -163,15 +166,9 @@ function renderLens(): ContextLens | null {
     actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="series-pin" data-series="${esc(key)}" title="${esc(t("col.seriesPinHint"))}">
       ${icon("pin", 13)}<span class="lib-context-btn-label">${esc(t("col.seriesPin"))}</span>
     </button>`);
-    overflow.push(`<button type="button" class="sort-menu-item-btn lib-more-item" data-act="series-snapshot" data-series="${esc(key)}" role="menuitem" title="${esc(t("col.snapshotHint"))}">
-      ${icon("copy", 14)}<span>${esc(t("col.snapshot"))}</span>
+    actions.push(`<button type="button" class="btn ghost small lib-context-btn" data-act="series-snapshot" data-series="${esc(key)}" title="${esc(t("col.snapshotHint"))}">
+      ${icon("copy", 13)}<span class="lib-context-btn-label">${esc(t("col.snapshot"))}</span>
     </button>`);
-  }
-  if (overflow.length > 0) {
-    actions.push(`<details class="lib-context-more">
-      <summary class="btn ghost small icon-only lib-more-btn" title="${esc(t("lib.more"))}" aria-label="${esc(t("lib.more"))}">${icon("dots", 15)}</summary>
-      <div class="sort-dropdown-menu lib-more-menu show" role="menu" aria-label="${esc(t("lib.more"))}">${overflow.join("")}</div>
-    </details>`);
   }
   actions.push(`<button type="button" class="btn ghost small icon-only lib-context-close" data-act="select-col-filter" data-col-id="all" title="${esc(t("col.clearView"))}" aria-label="${esc(t("col.clearView"))}">
     ${icon("x", 14)}
