@@ -51,7 +51,7 @@ function cloneRules(rules: CollectionRules | null | undefined): CollectionRules 
 }
 
 /** Unselected value chips shown before "Show all"; long lists stay tidy. */
-const RULE_CHIP_PREVIEW = 12;
+const RULE_CHIP_PREVIEW = 8;
 /** Conditions whose value chip list is expanded to every option. */
 const expandedChipGroups = new Set<number>();
 
@@ -162,6 +162,7 @@ function ruleConditionRowHtml(cond: RuleCondition, index: number): string {
   return `
     <div class="rule-cond${complete ? "" : " is-incomplete"}" data-rule-index="${index}">
       <div class="rule-cond-top">
+        <span class="rule-cond-index tabular-nums" aria-hidden="true">${index + 1}</span>
         <select class="settings-select rule-field-select" data-rule-field="${index}" aria-label="${esc(t("col.ruleField"))}">
           ${RULE_FIELDS.map((field) => `<option value="${field}"${field === cond.field ? " selected" : ""}>${esc(ruleFieldLabel(field))}</option>`).join("")}
         </select>
@@ -191,8 +192,8 @@ function rulePreviewHtml(): string {
   return `
     <div class="rule-preview-head">
       <span class="rule-preview-count tabular-nums">${esc(t("col.rulePreviewCount", { count: matches.length }))}</span>
-      <span class="rule-preview-summary">${esc(rules.all.map(ruleConditionText).join(" · "))}</span>
     </div>
+    <div class="rule-preview-summary">${esc(rules.all.map(ruleConditionText).join(" · "))}</div>
     <div class="rule-preview-list">${list}</div>`;
 }
 
@@ -385,24 +386,26 @@ export function renderRuleEditor(focus?: string): void {
           <button class="col-modal-close" data-act="close-col-modal" title="${t("common.close")}" aria-label="${t("common.close")}">${icon("x", 16)}</button>
         </div>
         <div class="col-modal-body rule-body">
-          <div class="rule-head-row">
-            <details class="rule-marker-box">
-              <summary class="rule-marker-btn" title="${esc(t("col.pickIcon"))}" aria-label="${esc(t("col.pickIcon"))}">
-                <span id="rule-marker-display">${isCollectionIcon(S.ruleEditorMarker) ? collectionMarker(S.ruleEditorMarker, 20) : icon("sparkles", 20)}</span>
-              </summary>
-              <div class="rule-marker-palette" role="group" aria-label="${esc(t("col.pickIcon"))}">
-                ${COLLECTION_ICONS.map((name) => `<button type="button" class="col-marker-item${S.ruleEditorMarker === name ? " active" : ""}" data-rule-marker="${name}" title="${name}">${icon(name, 16)}</button>`).join("")}
-              </div>
-            </details>
-            <input id="rule-name-input" class="text-input rule-name-input" placeholder="${esc(t("col.namePlaceholder"))}" value="${esc(S.ruleEditorName)}" autocomplete="off" spellcheck="false" />
+          <div class="rule-main">
+            <div class="rule-head-row">
+              <details class="rule-marker-box">
+                <summary class="rule-marker-btn" title="${esc(t("col.pickIcon"))}" aria-label="${esc(t("col.pickIcon"))}">
+                  <span id="rule-marker-display">${isCollectionIcon(S.ruleEditorMarker) ? collectionMarker(S.ruleEditorMarker, 20) : icon("sparkles", 20)}</span>
+                </summary>
+                <div class="rule-marker-palette" role="group" aria-label="${esc(t("col.pickIcon"))}">
+                  ${COLLECTION_ICONS.map((name) => `<button type="button" class="col-marker-item${S.ruleEditorMarker === name ? " active" : ""}" data-rule-marker="${name}" title="${name}">${icon(name, 16)}</button>`).join("")}
+                </div>
+              </details>
+              <input id="rule-name-input" class="text-input rule-name-input" placeholder="${esc(t("col.namePlaceholder"))}" value="${esc(S.ruleEditorName)}" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="rule-conditions-head">
+              <span class="rule-conditions-title">${icon("sparkles", 13)} <span>${esc(t("col.ruleConditions"))}</span></span>
+              <span class="rule-conditions-hint">${esc(t("col.ruleAndHint"))}</span>
+            </div>
+            <div class="rule-conditions" id="rule-conditions">${conditionsHtml}</div>
+            <button type="button" class="rule-add-btn" data-rule-add="1">${icon("plus", 13)} <span>${esc(t("col.ruleAddCondition"))}</span></button>
           </div>
-          <div class="rule-conditions-head">
-            <span class="rule-conditions-title">${icon("sparkles", 13)} <span>${esc(t("col.ruleConditions"))}</span></span>
-            <span class="rule-conditions-hint">${esc(t("col.ruleAndHint"))}</span>
-          </div>
-          <div class="rule-conditions" id="rule-conditions">${conditionsHtml}</div>
-          <button type="button" class="rule-add-btn" data-rule-add="1">${icon("plus", 13)} <span>${esc(t("col.ruleAddCondition"))}</span></button>
-          <div class="rule-preview" id="rule-preview" aria-live="polite">${rulePreviewHtml()}</div>
+          <aside class="rule-preview" id="rule-preview" aria-live="polite">${rulePreviewHtml()}</aside>
         </div>
         <div class="col-modal-footer rule-foot">
           <div class="col-footer-left">

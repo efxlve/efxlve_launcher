@@ -123,13 +123,13 @@ describe("smart collection rule editor", () => {
     openRuleEditorForNew({ v: 1, all: [{ field: "series", op: "any", values: ["Series 17"] }] });
     const root = collectionRoot!;
     const chips = [...root.querySelectorAll<HTMLButtonElement>(".rule-chip")];
-    // Selected value leads; only 12 unselected options show before "Show All".
+    // Selected value leads; only 8 unselected options show before "Show All".
     expect(chips[0].dataset.value).toBe("Series 17");
     expect(chips[0].classList.contains("is-on")).toBe(true);
-    expect(chips.length).toBe(1 + 12);
+    expect(chips.length).toBe(1 + 8);
     const more = root.querySelector<HTMLButtonElement>(".rule-chip-more")!;
     expect(more.textContent).toContain(t("profile.showAll"));
-    expect(more.textContent).toContain("+5");
+    expect(more.textContent).toContain("+9");
     expect(more.getAttribute("aria-expanded")).toBe("false");
 
     more.click();
