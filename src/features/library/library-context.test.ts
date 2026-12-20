@@ -30,6 +30,9 @@ beforeEach(() => {
   S.gameFranchises = new Map();
   S.activeCollectionId = null;
   S.epicFilter = "all";
+  S.epicViewMode = "grid";
+  S.colRailCollapsed = true;
+  S.colRailSearchOpen = false;
   S.libFilters.status.clear();
   S.libFilters.playtime.clear();
   S.libFilters.size.clear();
@@ -59,12 +62,52 @@ describe("library context strip", () => {
     expect(html).toContain('id="lib-context"');
     expect(html).toContain("Story");
     expect(html).toContain(t("col.collectionTag"));
-    expect(html).toContain(t("col.gameCount", { count: 1 }));
+    expect(html).toContain(`1 ${t("common.installed")}`);
+    // The header owns the visible count; the strip does not repeat it.
+    expect(html).not.toContain(t("col.gameCount", { count: 1 }));
     expect(html).toContain(t("col.pinToTabs"));
     expect(html).toContain('data-act="toggle-pinned-collection"');
     expect(html).toContain('data-act="edit-collection"');
     expect(html).toContain('data-act="select-col-filter" data-col-id="all"');
     expect(html).not.toContain("lib-context-more");
+  });
+
+  it("drops the repeated title and rule value when the pinned chip already shows the collection", () => {
+    S.epicCollections = [
+      {
+        id: "spider",
+        name: "Marvel's Spider-Man",
+        app_names: [],
+        kind: "smart",
+        emoji: "spider",
+        rules: { v: 1, all: [{ field: "series", op: "any", values: ["Marvel's Spider-Man"] }] },
+      },
+    ];
+    S.pinnedCollections = new Set(["spider"]);
+    S.colRailCollapsed = true;
+    S.colRailSearchOpen = false;
+    S.activeCollectionId = "spider";
+    S.libraryDataRev++;
+    const html = renderLibraryContext();
+    expect(html).toContain(t("col.smartTag"));
+    expect(html).toContain(`0 ${t("common.installed")}`);
+    expect(html).not.toContain("lib-context-title");
+    expect(html).not.toContain("Marvel&#39;s Spider-Man");
+    expect(html).not.toContain("Marvel's Spider-Man");
+    // The series rule survives as its field label only.
+    expect(html).toContain(`<span class="lib-context-rule">${t("col.fieldSeries")}</span>`);
+    expect(html).not.toContain(t("col.gameCount", { count: 0 }));
+  });
+
+  it("keeps the collection title in Split view where the nav strip is hidden", () => {
+    S.pinnedCollections = new Set(["story"]);
+    S.colRailCollapsed = true;
+    S.epicViewMode = "split";
+    S.activeCollectionId = "story";
+    const html = renderLibraryContext();
+    expect(S.epicViewMode).toBe("split");
+    expect(html).toContain("lib-context-title");
+    expect(html).toContain("Story");
   });
 
   it("puts snapshot and auto-update in the overflow menu of a smart collection", () => {

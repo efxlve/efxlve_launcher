@@ -102,20 +102,39 @@ function renderLens(): ContextLens | null {
       : activeSmart
         ? t("col.progressTag")
         : t("col.collectionTag");
-  const ruleTexts = smartStored ? describeCollectionRules(collectionRulesOf(smartStored)) : [];
+  // A rule that only names the collection itself ("Series: Spider-Man" on the
+  // "Spider-Man" collection) repeats the title; keep just its field label.
+  const ruleTexts = smartStored
+    ? describeCollectionRules(collectionRulesOf(smartStored)).map((text) => {
+        const sep = text.indexOf(": ");
+        if (sep > 0 && text.slice(sep + 2).trim().toLowerCase() === title.trim().toLowerCase()) {
+          return text.slice(0, sep);
+        }
+        return text;
+      })
+    : [];
   const upgradeGroup = manualCol ? seriesUpgradeTarget(manualCol) : null;
   const playtime = counts.seconds > 0 ? fmtPlaytime(counts.seconds) : "";
 
+  // The header already shows the visible count ("X of Y games"), so the strip
+  // only adds what the header/rail/chip do not: kind, installed count, playtime.
   const metaParts = [
-    t("col.gameCount", { count: counts.total }),
     `${counts.installed} ${t("common.installed")}`,
     ...(playtime ? [playtime] : []),
   ];
 
+  // The marker + title are already visible on the active rail row or pinned
+  // nav-strip chip; repeating them here is noise. Split hides the nav strip, so
+  // its context strip keeps the title unless the rail is pinned.
+  const railVisible = !S.colRailCollapsed && S.epicViewMode !== "split";
+  const chipVisible = S.colRailCollapsed && S.epicViewMode !== "split"
+    && Boolean(storedCol && S.pinnedCollections.has(storedCol.id));
+  const titleShownElsewhere = railVisible || chipVisible;
+
   const info = `
     <div class="lib-context-lens">
-      <span class="lib-context-icon">${iconHtml}</span>
-      <span class="lib-context-title" title="${esc(title)}">${esc(title)}</span>
+      ${titleShownElsewhere ? "" : `<span class="lib-context-icon">${iconHtml}</span>
+      <span class="lib-context-title" title="${esc(title)}">${esc(title)}</span>`}
       <span class="lib-context-kind">${esc(kindTag)}</span>
       <span class="lib-context-meta tabular-nums">${esc(metaParts.join(" · "))}</span>
       ${ruleTexts.length > 0 ? `<span class="lib-context-rules">${ruleTexts.map((text) => `<span class="lib-context-rule">${esc(text)}</span>`).join("")}</span>` : ""}

@@ -187,10 +187,14 @@ A flat line inside `#lib-results` above the grid (bottom hairline, no card,
 shadow or animation), rendered by `renderLibraryContext()`; empty and omitted
 when nothing is narrowed.
 
-- **Active lens:** icon, title (ellipsis), kind chip (`Collection`, `Smart`,
-  `Series`, `Progress`), meta (`N games · M installed · playtime`) and rule chips
-  for saved smart collections. Built-in progress lenses read `Progress`; stored
-  smart collections read `Smart`.
+- **Active lens:** kind chip (`Collection`, `Smart`, `Series`, `Progress`), meta
+  (`M installed · playtime` — the header already owns the `X of Y games` count)
+  and rule chips for saved smart collections (a rule that only restates the
+  collection title, e.g. `Series: Marvel's Spider-Man` on `Marvel's Spider-Man`,
+  collapses to its field label). The icon + title are omitted when the lens is
+  already highlighted in the pinned rail or the active nav-strip chip; Split
+  with an unpinned rail keeps them because the nav strip is hidden. Built-in
+  progress lenses read `Progress`; stored smart collections read `Smart`.
   - Manual / user smart collection: Pin to top toggle (`toggle-pinned-collection`),
     Edit (`edit-collection`), and an overflow `<details>` holding Snapshot for smart
     collections and Auto-update for a manual collection mirroring a detected series.
