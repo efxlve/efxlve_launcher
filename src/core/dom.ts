@@ -71,13 +71,22 @@ export function isGameOverlayOpen(): boolean {
   return Boolean(S.currentModalAppName) && !isSplitGamePageOpen();
 }
 
-/** Close the game page and refresh the gamepad HUD. */
-export function closeModal(): void {
+/**
+ * Close the game page and refresh the gamepad HUD. With `keepSplitGame`, only
+ * the overlay host is cleared while a mounted Split embedded game page stays.
+ */
+export function closeModal(keepSplitGame = false): void {
+  const splitDetail = document.getElementById("lib-split-detail");
+  const hadSplitGame = Boolean(splitDetail?.querySelector(".game-hub"));
+  if (keepSplitGame && hadSplitGame) {
+    // Dismissing a dialog over the Split workspace must not tear down its
+    // embedded game page (which would reset its tab, scroll and screenshots).
+    modalRoot.innerHTML = "";
+    return;
+  }
   // The original-size logo data URLs only exist for the page being closed.
   releaseLogoImages();
   modalRoot.innerHTML = "";
-  const splitDetail = document.getElementById("lib-split-detail");
-  const hadSplitGame = Boolean(splitDetail?.querySelector(".game-hub"));
   if (hadSplitGame && splitDetail) splitDetail.innerHTML = "";
   S.currentModalAppName = null;
   S.splitGameAppName = null;

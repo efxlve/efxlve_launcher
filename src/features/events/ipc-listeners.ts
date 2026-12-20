@@ -105,6 +105,7 @@ import {
   registerRender,
   registerRepaintGameHero,
   render,
+  type CloseAllModalsOptions,
 } from "../../core/render";
 import { S } from "../../core/state";
 import { invalidateBackupsPage } from "../../core/backup-utils";
@@ -332,7 +333,7 @@ function sameAchievementOptions(
 export async function initApp(hooks: {
   render: () => void;
   scheduleRender: () => void;
-  closeAllModals: () => void;
+  closeAllModals: (options?: CloseAllModalsOptions) => void;
 }): Promise<void> {
   installArtFallback();
   syncCaseCustomStoreColors();

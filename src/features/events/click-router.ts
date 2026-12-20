@@ -414,15 +414,17 @@ document.addEventListener("click", (e) => {
       if (isGameOverlayOpen()) {
         closeGamePage();
         closeAllModals();
-      } else if (!isSplitGamePageOpen()) {
-        closeAllModals();
+      } else {
+        // In Split the embedded game page is part of the workspace; dismiss
+        // any open dialog without tearing that pane down and remounting it.
+        closeAllModals({ keepSplitGame: true });
       }
       hydrateSplitGamePage();
       return;
     }
     // A game page belongs to the page it was opened from: close it through the
     // back stack so the history cursor lands there, not on a page that is gone.
-    if (S.currentModalAppName && isGameOverlayOpen()) closeGamePage();
+    if (isGameOverlayOpen()) closeGamePage();
     closeAllModals();
     if (targetView === "discord") clearDiscordUnread();
     const settingsSection = targetView === "settings"

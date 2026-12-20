@@ -118,16 +118,21 @@ export function notify(input: { kind: NotifKind; title: string; body?: string; a
   notifyImpl(input);
 }
 
-let closeAllModalsImpl: () => void = () => {};
+export interface CloseAllModalsOptions {
+  /** Leave the Split library's embedded game page mounted instead of closing it. */
+  keepSplitGame?: boolean;
+}
+
+let closeAllModalsImpl: (options?: CloseAllModalsOptions) => void = () => {};
 
 /** Called once by main.ts to wire the "close every modal" routine. */
-export function registerCloseAllModals(fn: () => void): void {
+export function registerCloseAllModals(fn: (options?: CloseAllModalsOptions) => void): void {
   closeAllModalsImpl = fn;
 }
 
 /** Close every open modal/drawer. No-op until registered. */
-export function closeAllModals(): void {
-  closeAllModalsImpl();
+export function closeAllModals(options?: CloseAllModalsOptions): void {
+  closeAllModalsImpl(options);
 }
 
 let repaintGameHeroImpl: (appName: string) => void = () => {};

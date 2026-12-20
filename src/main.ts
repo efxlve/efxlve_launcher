@@ -23,7 +23,7 @@ import { achievementGetNotificationOptions } from "./steam";
 import { registerAchTitleLookup } from "./core/ach-game-prefs";
 import { applyReduceEffects } from "./core/effects";
 import { S } from "./core/state";
-import { closeModal, playtimeRoot, selectiveRoot, viewEl } from "./core/dom";
+import { closeModal, isGameOverlayOpen, playtimeRoot, selectiveRoot, viewEl } from "./core/dom";
 import { closeGamePage, updateChrome, updateNavHistoryUi, updateOfflineModeUi } from "./core/nav";
 import { offlineReady, watchConnection } from "./core/offline";
 import { handleImageConnectivityChange } from "./core/picture-cache";
@@ -62,7 +62,7 @@ import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/mu
 import { initMiniPlayer } from "./features/music/mini-player";
 import { syncPipLabels } from "./features/music/media-client";
 import { closeNotifPanel, renderNotificationPanel } from "./features/notifications/notifications";
-import { presenceSync, rememberViewHtml, rememberedViewHtml } from "./core/render";
+import { presenceSync, rememberViewHtml, rememberedViewHtml, type CloseAllModalsOptions } from "./core/render";
 import { renderProfile } from "./features/profile/profile-view";
 import { closeAvatarModal, closeChangeNameModal } from "./features/profile/profile-avatar";
 import { closeProfileBannerModal } from "./features/profile/profile-banner";
@@ -290,7 +290,10 @@ function render(): void {
     // closes it and lands the history cursor on that page. A repaint of the same
     // page must not: the settings, profile and download loaders repaint on every
     // data arrival, which used to close an open game page underneath the reader.
-    if (S.currentModalAppName) closeGamePage();
+    // Split's embedded page never pushed a history entry, so clearing it must
+    // not pop one; only a full-page overlay goes through closeGamePage.
+    if (S.splitGameAppName) closeModal();
+    else if (isGameOverlayOpen()) closeGamePage();
     // Cards and dropdowns do not survive a page change: on the storefront and
     // Spotify pages their child host would paint over them.
     closeNotifPanel();
@@ -380,11 +383,11 @@ function render(): void {
 }
 
 /** Close every modal/drawer root. */
-function closeAllModals(): void {
+function closeAllModals(options?: CloseAllModalsOptions): void {
   closeControllerKeyboard();
   closeCouchMenu();
   closeCouchControls();
-  closeModal();
+  closeModal(options?.keepSplitGame === true);
   closeScreenshotLightbox();
   closeScreenshotMoveConfirm();
   closeShareModal();

@@ -313,7 +313,9 @@ function backAction(): void {
       return;
     }
     const hadGameOverlay = isGameOverlayOpen();
-    closeAllModals();
+    // A popup over Split closes without destroying the embedded game page; a
+    // full-page overlay game page is still dismissed below through history.
+    closeAllModals({ keepSplitGame: true });
     // The game page owns the back stack: clearing it any other way left the
     // history cursor on a page that is no longer on screen, so the next Back
     // did nothing and the next Forward reopened the closed page. An embedded

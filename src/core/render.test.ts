@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rememberViewHtml, rememberedViewHtml } from "./render";
+import { closeAllModals, registerCloseAllModals, rememberViewHtml, rememberedViewHtml } from "./render";
 
 describe("view html memory", () => {
   it("keeps the markup the page was last built from", () => {
@@ -13,5 +13,17 @@ describe("view html memory", () => {
     rememberViewHtml("<div>page</div>");
     rememberViewHtml(null);
     expect(rememberedViewHtml()).toBeNull();
+  });
+});
+
+describe("modal bus", () => {
+  it("forwards the keepSplitGame option to the registered closer", () => {
+    const seen: Array<{ keepSplitGame?: boolean } | undefined> = [];
+    registerCloseAllModals((options) => {
+      seen.push(options);
+    });
+    closeAllModals({ keepSplitGame: true });
+    closeAllModals();
+    expect(seen).toEqual([{ keepSplitGame: true }, undefined]);
   });
 });

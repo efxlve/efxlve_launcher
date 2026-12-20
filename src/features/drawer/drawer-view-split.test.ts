@@ -111,6 +111,19 @@ describe("game page hosts", () => {
     expect(host.innerHTML).toBe("");
   });
 
+  it("keeps the embedded Split game page mounted when only dialogs are dismissed", () => {
+    hydrateSplitGamePage();
+    const host = document.getElementById("lib-split-detail")!;
+    const hub = host.querySelector(".game-hub");
+    document.getElementById("modal-root")!.innerHTML = `<div class="overlay"></div>`;
+    closeModal(true);
+    expect(host.querySelector(".game-hub")).toBe(hub);
+    expect(S.currentModalAppName).toBe("epic:a");
+    expect(S.splitGameAppName).toBe("epic:a");
+    expect(isSplitGamePageOpen()).toBe(true);
+    expect(document.getElementById("modal-root")!.innerHTML).toBe("");
+  });
+
   it("keeps the full-page overlay path when Split view is not active", () => {
     S.epicViewMode = "grid";
     S.splitSelectedAppName = "epic:a";
