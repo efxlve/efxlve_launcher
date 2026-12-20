@@ -558,6 +558,8 @@ export const S = {
   splitSelectedAppName: (null) as string | null,
   /** Quick installed-only toggle inside the Split view tree. */
   splitInstalledOnly: false,
+  /** Whether the Split tree's collapsible filter input is revealed. */
+  splitSearchOpen: false,
   /** Local filter text inside the Split view tree. */
   splitSearchQuery: "",
   /** Collapsed collection/category sections inside the Split view tree. */

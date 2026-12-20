@@ -13,6 +13,7 @@ import {
   syncSplitTreeFilter,
   toggleSplitGroup,
   toggleSplitInstalledOnly,
+  toggleSplitSearch,
 } from "../../library/library-split";
 import { closeLibraryMenus } from "../../library/library-toolbar";
 import { refreshLibraryResultsInPlace, resetCardChunk, updateLibraryFilterInPlace } from "../../library/library-view";
@@ -81,6 +82,10 @@ export function handleLibraryFeatureAction(
 
     case "split-toggle-installed":
       toggleSplitInstalledOnly();
+      return true;
+
+    case "split-toggle-search":
+      toggleSplitSearch();
       return true;
 
     case "split-clear-search":

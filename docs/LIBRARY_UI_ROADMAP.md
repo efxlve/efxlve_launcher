@@ -148,7 +148,8 @@ toolbar shows the `Collections` toggle and the segmented quick views
   - **`Split` view** (`src/features/library/library-split.ts`) is a full-bleed
     workspace: `#view:has(> .page.lib-page.is-split)` drops page padding and the
     scroll gutter and becomes a flex column, so the 276 px collapsible
-    collections-and-games tree (own scroll, in-place search, Installed-only
+    collections-and-games tree (own scroll, search behind a header toggle that
+    reveals the in-place filter input, Installed-only
     toggle, Favorites, user collections, Uncategorized/All with progressive
     chunks, hover quick-Play, arrow-key navigation) and the right column
     (`.lib-split-pane`: optional context strip above the real Game Page) fill the
