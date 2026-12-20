@@ -125,7 +125,7 @@ describe("app shelf", () => {
     expect(isAppPinned("youtube")).toBe(false);
   });
 
-  it("toggles a pin without disturbing the others and enforces the 5-app limit", () => {
+  it("toggles a pin without disturbing the others and enforces the 6-app limit", () => {
     expect(toggleAppPin("ytmusic")).toBe("pinned");
     expect(pinnedApps()).toEqual(["ytmusic"]);
     expect(toggleAppPin("discord")).toBe("pinned");
@@ -155,7 +155,7 @@ describe("app shelf", () => {
   it("lets a new pin reclaim a slot held by a switched-off pin", () => {
     localStorage.setItem(
       PINNED_APPS_KEY,
-      JSON.stringify(["spotify", "discord", "youtube", "applemusic", "twitch"]),
+      JSON.stringify(["spotify", "discord", "youtube", "applemusic", "twitch", "kick"]),
     );
     localStorage.setItem(SHOW_DISCORD_KEY, "false");
     expect(toggleAppPin("hbomax")).toBe("pinned");

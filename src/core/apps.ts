@@ -482,8 +482,8 @@ export function availableApps(): AppDef[] {
 
 /* ---------- Pins ---------- */
 
-/** Maximum pinned apps in the sidebar strip (one clean row of five icons). */
-export const MAX_PINNED_APPS = 5;
+/** Maximum pinned apps in the sidebar strip (one clean row of six icons). */
+export const MAX_PINNED_APPS = 6;
 
 function validAppIds(): Set<string> {
   const ids = new Set<string>(APP_IDS);

@@ -329,10 +329,10 @@ body.sb-resizing iframe {
   overflow: hidden;
 }
 .sb-pinned {
-  /* Up to five pins fill one responsive row: tracks cap at the 44px tile size
+  /* Up to six pins fill one responsive row: tracks cap at the 44px tile size
      and spread across a wide sidebar, then shrink as the rail narrows. */
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 44px));
+  grid-template-columns: repeat(6, minmax(0, 44px));
   justify-content: space-between;
   gap: 4px;
 }
