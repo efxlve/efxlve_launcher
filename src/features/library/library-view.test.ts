@@ -4,9 +4,96 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefined) }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "main" }) }));
 
+import { rebuildAllGamesMap, setEpicSummaries, totalLibraryGamesCount } from "../../core/selectors";
 import { S } from "../../core/state";
+import type { LibraryItem } from "../../core/types";
+import type { EpicSummary } from "../../epic-model";
 import { libFiltersActiveCount } from "./library-filters";
-const { resetLibraryForSplit } = await import("./library-view");
+const { epicVisibleSummaries, resetLibraryForSplit } = await import("./library-view");
+
+function epic(appName: string, title: string): EpicSummary {
+  return {
+    appName,
+    title,
+    version: "1.0",
+    cover: null,
+    description: "",
+    dlcCount: 0,
+    installed: false,
+    installPath: null,
+    installSize: 0,
+    installedVersion: null,
+    updateAvailable: false,
+  };
+}
+
+function companionItem(source: LibraryItem["source"], id: string, title: string): LibraryItem {
+  return {
+    key: `${source}::${id}`,
+    source,
+    id,
+    title,
+    developer: "",
+    version: "1.0",
+    installedVersion: null,
+    installed: false,
+    installPath: null,
+    installSize: 0,
+    coverUrl: null,
+    heroUrl: null,
+    description: "",
+    updateAvailable: false,
+    cloudSavesSupported: false,
+    dlcCount: 0,
+  };
+}
+
+describe("library base count", () => {
+  beforeEach(() => {
+    S.activeCollectionId = null;
+    S.epicFilter = "all";
+    S.query = "";
+    S.separateCopies = false;
+    S.showSharedLibrary = false;
+    S.sharedOwners = new Map();
+    S.gogSummaries = [];
+    S.amazonSummaries = [];
+    S.itchSummaries = [];
+    S.steamSummaries = [];
+    S.companionSummaries = [];
+    S.customSummaries = [];
+    S.hiddenGames = new Set();
+    S.enabledStores = new Set();
+    S.preferredVersions = {};
+    S.epicCopyOverrides = new Map();
+    for (const bucket of Object.values(S.libFilters)) bucket.clear();
+    setEpicSummaries([]);
+  });
+
+  it("counts shared-library rows the same way as the grid", () => {
+    S.showSharedLibrary = true;
+    // The shared index carries a key the active library also owns, with a
+    // different title: the grid shows it as its own card and the total must too.
+    S.sharedOwners = new Map([
+      ["epic:1", { key: "epic:1", title: "Other Game", cover: null, store: "epic", ownerKey: "epic:old", ownerName: "Old" }],
+    ]);
+    setEpicSummaries([epic("epic:1", "Active Game")]);
+
+    expect(epicVisibleSummaries().length).toBe(2);
+    expect(totalLibraryGamesCount()).toBe(2);
+  });
+
+  it("excludes a delegated EA copy whose primary title is hidden, matching the grid", () => {
+    setEpicSummaries([epic("epic:gta", "Grand Theft Auto V")]);
+    S.companionSummaries = [companionItem("ea", "gta", "Grand Theft Auto V")];
+    S.hiddenGames = new Set(["epic:gta"]);
+    S.libraryDataRev++;
+    rebuildAllGamesMap();
+
+    expect(epicVisibleSummaries()).toHaveLength(0);
+    expect(totalLibraryGamesCount()).toBe(0);
+  });
+});
 
 describe("resetLibraryForSplit", () => {
   beforeEach(() => {

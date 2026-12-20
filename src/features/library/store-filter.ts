@@ -10,7 +10,7 @@
 import { SOURCE_FILTER_KEY, PREFERRED_VERSION_KEY } from "../../core/constants";
 import { icon } from "../../core/icons";
 import { storeLogo } from "../store/store-logos";
-import { canonicalGameTitle, summaryOf, totalLibraryGamesCount } from "../../core/selectors";
+import { canonicalGameTitle, primaryPurchaseTitles, summaryOf, totalLibraryGamesCount } from "../../core/selectors";
 import { S } from "../../core/state";
 import type { GameSource } from "../../core/types";
 import { esc } from "../../core/utils";
@@ -26,25 +26,6 @@ export function enabledStoreKey(): string {
 
 /** Row counts for the store menu: one per source plus the deduped total. */
 export type StoreFilterCounts = Record<GameSource, number> & { all: number };
-
-/**
- * Titles the player owns on a primary store. An EA App copy with the same
- * canonical title is the installed backend for that purchase, not a second
- * library entry, even when the EA App filter is the only one enabled.
- */
-export function primaryPurchaseTitles(): Set<string> {
-  const titles = new Set<string>();
-  const add = (title: string): void => {
-    const canon = canonicalGameTitle(title);
-    if (canon) titles.add(canon);
-  };
-  for (const s of S.epicSummaries) add(s.title);
-  for (const g of S.gogSummaries) add(g.title);
-  for (const g of S.amazonSummaries) add(g.title);
-  for (const g of S.itchSummaries) add(g.title);
-  for (const g of S.steamSummaries) add(g.title);
-  return titles;
-}
 
 function visibleKeysCount(keys: Iterable<string>): number {
   let count = 0;
@@ -267,25 +248,6 @@ export function rememberPreferredVersion(appName: string): void {
   S.preferredVersions[canon] = appName;
   localStorage.setItem(PREFERRED_VERSION_KEY, JSON.stringify(S.preferredVersions));
   S.libraryDataRev++;
-}
-
-/**
- * One card per title. A saved choice wins. Otherwise an installed GOG copy
- * replaces an uninstalled Epic copy; Steam does not replace an Epic row.
- */
-export function pickShownCopy(list: EpicSummary[]): EpicSummary {
-  const canon = canonicalGameTitle(list[0].title);
-  const saved = canon ? S.preferredVersions[canon] : undefined;
-  if (saved) {
-    const hit = list.find((item) => item.appName === saved);
-    if (hit) return hit;
-  }
-  let chosen = list[0];
-  for (let i = 1; i < list.length; i++) {
-    const item = list[i];
-    if (!chosen.installed && item.installed && !item.appName.startsWith("steam::")) chosen = item;
-  }
-  return chosen;
 }
 
 /** Store menu. Stays open so several storefronts can be checked. */

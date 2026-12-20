@@ -221,7 +221,9 @@ when nothing is narrowed.
 - `Library` title unchanged. Count comes from `libraryHeadingLabel()` in
   `src/core/selectors.ts`: `N games` when nothing narrows the grid, `X of Y games`
   while a collection/progress/series lens, quick view, query or advanced filter is
-  active.
+  active. `Y` (`totalLibraryGamesCount()`) and Discord presence count the same
+  unfiltered `libraryBaseSummaries()` list the grid renders, so the All header,
+  narrowed counts and Discord state never disagree with the cards on screen.
 - **Add** and **Import folder** collapse into one `+` button (`#lib-header-add-btn`,
   `data-act="toggle-lib-menu" data-menu="add"`) rendered inside the library
   toolbar (`renderLibraryUtilityBar`) between `View` and `⋯`, with a menu

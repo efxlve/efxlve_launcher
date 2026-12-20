@@ -14,7 +14,7 @@ import { achSummaryOf, epicActionButtons, epicArt, epicArtUrl, epicDlProgress, i
 import { emptyState, icon } from "../../core/icons";
 import { collectionGames, collectionMatch, matchCollectionGame, type CollectionMatch } from "../../core/game-collections";
 import { reorderPinnedCollections } from "../../core/collection-pins";
-import { allStoreSummaries, applyCustomTitle, canonicalGameTitle, compareLibraryRecent, displayTitleOf, libraryHeadingLabel, libraryItemToSummary, libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle, summaryOf, totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
+import { allStoreSummaries, applyCustomTitle, compareLibraryRecent, displayTitleOf, libraryBaseSummaries, libraryHeadingLabel, libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle, summaryOf, totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
 import { ensureGameRatingsLoaded, gameRatingOf } from "../../core/game-ratings";
 import { hltbStoryHoursOf } from "../../core/hltb-times";
 import { primeGameScene } from "../../core/game-scene";
@@ -32,9 +32,8 @@ import { esc, fmtBytes, fmtPlaytime } from "../../core/utils";
 import { epicReorderCollections, type EpicSummary } from "../../epic";
 import type { GameSource } from "../../core/types";
 import { t } from "../../i18n";
-import { sharedSummaries } from "./shared-library";
 import { steamAppOsList } from "./steam-library";
-import { effectiveEnabledStores, enabledStoreKey, pickShownCopy, primaryPurchaseTitles, repairStoreFilterSelection, singleStoreFilter, storeShortName } from "./store-filter";
+import { effectiveEnabledStores, enabledStoreKey, repairStoreFilterSelection, singleStoreFilter, storeShortName } from "./store-filter";
 import { clearLibFilters, closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
 import { initLibraryHeadAutoHide } from "./library-head";
@@ -324,91 +323,18 @@ export function epicVisibleSummaries(): EpicSummary[] {
  * collection's representative key per game, so the copy the player installed
  * wins over an uninstalled one.
  */
-function libraryBaseItems(prefer?: ReadonlySet<string>): EpicSummary[] {
-  const groups = new Map<string, EpicSummary[]>();
-  const copies: EpicSummary[] = [];
-  const primaryTitles = primaryPurchaseTitles();
+export function libraryBaseItems(prefer?: ReadonlySet<string>): EpicSummary[] {
   const perGameCollection = Boolean(
     S.activeCollectionId &&
     S.activeCollectionId !== "all" &&
     S.activeCollectionId !== "fav" &&
     !isSmartCollection(S.activeCollectionId),
   );
-  const splitCopies = S.separateCopies && !perGameCollection;
-  const withOverride = (s: EpicSummary): EpicSummary => {
-    const override = S.epicCopyOverrides.get(s.appName);
-    return override ? { ...s, ...override } : s;
-  };
-  const push = (s: EpicSummary): void => {
-    if (S.hiddenGames.has(s.appName)) return;
-    // Separate mode lists every store copy as its own card; combined mode keeps
-    // one card per canonical title.
-    if (splitCopies) {
-      copies.push(s);
-      return;
-    }
-    const canon = canonicalGroup(s);
-    const list = groups.get(canon);
-    if (list) list.push(s);
-    else groups.set(canon, [s]);
-  };
-  const shownStores = effectiveEnabledStores();
-  if (shownStores.has("epic")) {
-    for (const s of S.epicSummaries) push(withOverride(s));
-    for (const s of sharedSummaries()) {
-      if (!s.appName.startsWith("gog::")) push(s);
-    }
-  }
-  if (shownStores.has("gog")) {
-    for (const g of S.gogSummaries) push(withOverride(libraryItemToSummary(g)));
-    for (const s of sharedSummaries()) {
-      if (s.appName.startsWith("gog::")) push(s);
-    }
-  }
-  if (shownStores.has("amazon")) {
-    for (const g of S.amazonSummaries) push(withOverride(libraryItemToSummary(g)));
-  }
-  if (shownStores.has("itch")) {
-    for (const g of S.itchSummaries) push(withOverride(libraryItemToSummary(g)));
-  }
-  if (shownStores.has("steam")) {
-    for (const g of S.steamSummaries) push(withOverride(libraryItemToSummary(g)));
-  }
-  if (shownStores.has("custom")) {
-    for (const g of S.customSummaries) push(libraryItemToSummary(g));
-  }
-  for (const g of S.companionSummaries) {
-    if (!shownStores.has(g.source)) continue;
-    // EA App and Rockstar Games Launcher are installed backends for a purchase
-    // on a primary store; showing the same title twice makes the linked
-    // entitlement look like a second purchase. Separate-copies mode lists every
-    // store copy explicitly.
-    if (
-      !splitCopies &&
-      (g.source === "ea" || g.source === "rockstar") &&
-      primaryTitles.has(canonicalGameTitle(g.title))
-    ) {
-      continue;
-    }
-    push(libraryItemToSummary(g));
-  }
-  if (splitCopies) return copies;
-  const out: EpicSummary[] = [];
-  for (const list of groups.values()) {
-    if (prefer) {
-      const chosen = list.find((item) => prefer.has(item.appName));
-      if (chosen) {
-        out.push(chosen);
-        continue;
-      }
-    }
-    out.push(pickShownCopy(list));
-  }
-  return out;
-}
-
-function canonicalGroup(s: EpicSummary): string {
-  return canonicalGameTitle(s.title) || `\0${s.appName}`;
+  return libraryBaseSummaries({
+    stores: effectiveEnabledStores(),
+    prefer,
+    splitCopies: S.separateCopies && !perGameCollection,
+  });
 }
 
 /** Uppercase banner titles for physical case headers across all 9 storefronts. */

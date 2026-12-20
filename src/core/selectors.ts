@@ -586,6 +586,135 @@ export function uniqueStoreSummaries(): readonly EpicSummary[] {
   return uniqueStoreSummariesCache;
 }
 
+/** Canonical titles owned on a primary store (Epic, GOG, Amazon, itch, Steam). */
+export function primaryPurchaseTitles(): Set<string> {
+  const titles = new Set<string>();
+  const add = (title: string): void => {
+    const canon = canonicalGameTitle(title);
+    if (canon) titles.add(canon);
+  };
+  for (const s of S.epicSummaries) add(s.title);
+  for (const g of S.gogSummaries) add(g.title);
+  for (const g of S.amazonSummaries) add(g.title);
+  for (const g of S.itchSummaries) add(g.title);
+  for (const g of S.steamSummaries) add(g.title);
+  return titles;
+}
+
+/**
+ * One card per title. A saved choice wins. Otherwise an installed GOG copy
+ * replaces an uninstalled Epic copy; Steam does not replace an Epic row.
+ */
+export function pickShownCopy(list: EpicSummary[]): EpicSummary {
+  const canon = canonicalGameTitle(list[0].title);
+  const saved = canon ? S.preferredVersions[canon] : undefined;
+  if (saved) {
+    const hit = list.find((item) => item.appName === saved);
+    if (hit) return hit;
+  }
+  let chosen = list[0];
+  for (let i = 1; i < list.length; i++) {
+    const item = list[i];
+    if (!chosen.installed && item.installed && !item.appName.startsWith("steam::")) chosen = item;
+  }
+  return chosen;
+}
+
+export interface LibraryBaseOptions {
+  /** Storefronts to include; omitted means every store. */
+  stores?: ReadonlySet<GameSource>;
+  /** Member keys of the active manual collection (preferred representative). */
+  prefer?: ReadonlySet<string>;
+  /** One row per store copy instead of one row per canonical title. */
+  splitCopies?: boolean;
+}
+
+/**
+ * Base library rows before search, quick views, collections and facet filters.
+ * The grid and `totalLibraryGamesCount()` both read this list, so the header
+ * total, a narrowed "X of Y" count and Discord presence cannot disagree with
+ * the cards on screen.
+ */
+export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSummary[] {
+  const stores = options.stores;
+  const shown = (source: GameSource): boolean => !stores || stores.has(source);
+  const prefer = options.prefer;
+  const splitCopies = options.splitCopies ?? S.separateCopies;
+  const groups = new Map<string, EpicSummary[]>();
+  const copies: EpicSummary[] = [];
+  const primaryTitles = primaryPurchaseTitles();
+  const withOverride = (s: EpicSummary): EpicSummary => {
+    const override = S.epicCopyOverrides.get(s.appName);
+    return override ? { ...s, ...override } : s;
+  };
+  const push = (s: EpicSummary): void => {
+    if (S.hiddenGames.has(s.appName)) return;
+    if (splitCopies) {
+      copies.push(s);
+      return;
+    }
+    const canon = canonicalGameTitle(s.title) || `\0${s.appName}`;
+    const list = groups.get(canon);
+    if (list) list.push(s);
+    else groups.set(canon, [s]);
+  };
+  const shared = S.showSharedLibrary
+    ? Array.from(S.sharedOwners.values(), sharedToSummary)
+    : [];
+  if (shown("epic")) {
+    for (const s of S.epicSummaries) push(withOverride(s));
+    for (const s of shared) {
+      if (!s.appName.startsWith("gog::")) push(s);
+    }
+  }
+  if (shown("gog")) {
+    for (const g of S.gogSummaries) push(withOverride(libraryItemToSummary(g)));
+    for (const s of shared) {
+      if (s.appName.startsWith("gog::")) push(s);
+    }
+  }
+  if (shown("amazon")) {
+    for (const g of S.amazonSummaries) push(withOverride(libraryItemToSummary(g)));
+  }
+  if (shown("itch")) {
+    for (const g of S.itchSummaries) push(withOverride(libraryItemToSummary(g)));
+  }
+  if (shown("steam")) {
+    for (const g of S.steamSummaries) push(withOverride(libraryItemToSummary(g)));
+  }
+  if (shown("custom")) {
+    for (const g of S.customSummaries) push(libraryItemToSummary(g));
+  }
+  for (const g of S.companionSummaries) {
+    if (!shown(g.source)) continue;
+    // EA App and Rockstar Games Launcher are installed backends for a purchase
+    // on a primary store; showing the same title twice makes the linked
+    // entitlement look like a second purchase. Separate-copies mode lists every
+    // store copy explicitly.
+    if (
+      !splitCopies &&
+      (g.source === "ea" || g.source === "rockstar") &&
+      primaryTitles.has(canonicalGameTitle(g.title))
+    ) {
+      continue;
+    }
+    push(libraryItemToSummary(g));
+  }
+  if (splitCopies) return copies;
+  const out: EpicSummary[] = [];
+  for (const list of groups.values()) {
+    if (prefer) {
+      const chosen = list.find((item) => prefer.has(item.appName));
+      if (chosen) {
+        out.push(chosen);
+        continue;
+      }
+    }
+    out.push(pickShownCopy(list));
+  }
+  return out;
+}
+
 /** Apply the EA-backed installed facts to a primary-store copy. */
 function withCopyOverride(appName: string, summary: EpicSummary | undefined): EpicSummary | undefined {
   if (!summary) return undefined;
@@ -930,30 +1059,11 @@ export function totalLibraryGamesCount(): number {
   // The header, search placeholder and rail All row share this exact total.
   const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.separateCopies ? 1 : 0}:${S.hiddenGames.size}`;
   if (totalCountKey === cacheKey) return totalCountValue;
-  const seen = new Set<string>();
-  let count = 0;
-  const add = (key: string, title: string): void => {
-    if (S.hiddenGames.has(key)) return;
-    const id = S.separateCopies ? key : (canonicalGameTitle(title) || `\0${key}`);
-    if (seen.has(id)) return;
-    seen.add(id);
-    count++;
-  };
-  for (const s of S.epicSummaries) add(s.appName, s.title);
-  for (const g of S.gogSummaries) add(g.key, g.title);
-  for (const g of S.amazonSummaries) add(g.key, g.title);
-  for (const g of S.itchSummaries) add(g.key, g.title);
-  for (const g of S.steamSummaries) add(g.key, g.title);
-  for (const g of S.companionSummaries) add(g.key, g.title);
-  for (const g of S.customSummaries) add(g.key, g.title);
-  if (S.showSharedLibrary) {
-    for (const g of S.sharedOwners.values()) {
-      if (!activeOwnsKey(g.key)) add(g.key, g.title);
-    }
-  }
+  // Count the same unfiltered rows the grid renders so the All header,
+  // "X of Y" and Discord presence can never drift by a card.
+  totalCountValue = libraryBaseSummaries().length;
   totalCountKey = cacheKey;
-  totalCountValue = count;
-  return count;
+  return totalCountValue;
 }
 
 /**
