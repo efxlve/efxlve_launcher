@@ -590,60 +590,7 @@ html[dir="rtl"] .lib-page.is-split .col-rail-backdrop {
   border-bottom: 1px solid var(--line);
   min-height: 34px;
 }
-.col-rail-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.col-rail-tab {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  height: 24px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: calc(var(--r-sm) - 2px);
-  background: transparent;
-  color: var(--text-3);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  transition: color var(--ease), background-color var(--ease);
-}
-.col-rail-tab:hover { color: var(--text); }
-.col-rail-tab.active {
-  color: var(--text);
-  background: var(--surface-3);
-  font-weight: 600;
-}
-.col-rail-tab.has-active:not(.active)::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex: 0 0 auto;
-}
-.col-rail-tab-count {
-  font-size: 10px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-.col-rail-tab.active .col-rail-tab-count { color: var(--text-2); }
-.col-rail-title { font-size: 13px; font-weight: 600; color: var(--text); padding-inline-start: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-rail-title { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text); padding-inline-start: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-rail-head-actions { display: inline-flex; align-items: center; gap: 1px; flex: 0 0 auto; }
 .col-rail-search-bar { display: none; padding: 0; }
 .col-rail-search-bar.is-open { display: block; }
@@ -659,13 +606,6 @@ html[dir="rtl"] .lib-page.is-split .col-rail-backdrop {
 .col-rail-action:hover, .col-rail-action:focus-visible { color: var(--text); background: var(--surface-2); }
 .col-rail-action.is-active,
 .col-rail-action.is-pinned { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-/* 2-tab separation: Series lives in its own tab so the default Lists view stays crisp. */
-.col-rail[data-rail-tab="lists"]:not(.is-searching) .col-rail-section[data-rail-section="series"] { display: none; }
-.col-rail[data-rail-tab="series"]:not(.is-searching) .col-rail-section[data-rail-section="library"],
-.col-rail[data-rail-tab="series"]:not(.is-searching) .col-rail-section[data-rail-section="collections"],
-.col-rail[data-rail-tab="series"]:not(.is-searching) .col-rail-section[data-rail-section="progress"] { display: none; }
-.col-rail[data-rail-tab="series"] .col-rail-series-list .col-rail-extra { display: flex; }
-.col-rail[data-rail-tab="series"] .col-rail-more { display: none; }
 .col-rail-scroll { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; padding-right: 2px; scrollbar-width: thin; }
 .col-rail-section { display: flex; flex-direction: column; gap: 2px; }
 .col-rail-section-row { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding-right: 2px; }

@@ -86,7 +86,7 @@ toolbar shows the `Collections` toggle and the segmented quick views
 ### 2.2 Collections rail (`src/features/collections/collections-rail.ts`)
 
 - **Width & behaviour:** Full-width Library workspace (`.page.lib-page { max-width: none }`) by default: the Collections panel opens as a 296 px slide-over drawer from the sidebar edge (`open-col-rail` or `Ctrl+B`) without shrinking the cover grid, and closes via backdrop, Escape, the close button or picking a row. On windows wider than 1100 px, the header Pin button (`toggle-col-rail-pin`, persisted in `efxlve-col-rail-pinned`) docks it as a full-height 248 px sticky column inside `.lib-body` with no top-offset jump on scroll. In Split view (`S.epicViewMode === "split"`), the rail always stays in drawer mode so two side panels never stack. The rail is wrapped in `.col-rail-host { display: contents; }` so `refreshCollectionRailInPlace()` can rebuild it without touching the grid.
-- **Header row & 2-tab layout:** Segmented tab switcher separating **`Collections`** (`LIBRARY`, `COLLECTIONS`, `PROGRESS`) from **`Series N`** (`SERIES` + IGDB coverage footer) when detected series exist, with an accent dot on the inactive tab when the active lens lives there. Right-hand icon cluster holds a collapsible Search toggle (`toggle-col-rail-search`), **Manage collections** (`open-col-gallery`), **Pin/Unpin sidebar** (`toggle-col-rail-pin`), and **Close** (`close-col-rail`). The filter box (`#col-rail-search`) stays tucked away on the `Collections` tab until toggled and opens automatically on `Series`; typing filters across all sections in place via `filterCollectionRailRows()`.
+- **Header row & single scroll list:** No Collections/Series tab buttons — the header shows a plain `Collections` title and the right-hand icon cluster: collapsible Search toggle (`toggle-col-rail-search`), **Manage collections** (`open-col-gallery`), **Pin/Unpin sidebar** (`toggle-col-rail-pin`), and **Close** (`close-col-rail`). All sections (`LIBRARY`, `COLLECTIONS`, `PROGRESS`, and `SERIES` last) live in the same scroll list. The filter box (`#col-rail-search`) stays tucked away until toggled; typing filters across all sections in place via `filterCollectionRailRows()`.
 - **`LIBRARY` section** (collapsible, default open): `All games`, `Installed`,
   `Favorites` with live counts from `collectionRailData().library` (aligned with
   `totalLibraryGamesCount()` across store, custom, and shared libraries). Rows
@@ -103,9 +103,10 @@ toolbar shows the `Collections` toggle and the segmented quick views
 - **`PROGRESS` section** (collapsible, default collapsed on first run): built-in
   smart filters; zero-count rows stay hidden. Rows are styled quieter than user
   collections because they are computed views.
-- **`SERIES` tab / section**: inside the dedicated `Series` tab every detected
-  series renders in one searchable scroll list above the IGDB coverage/sync
-  footer. Rows keep Save (`series-save`) and Pin (`series-pin`) actions.
+- **`SERIES` section** (collapsible, always last at the bottom of the rail):
+  every detected series renders in the shared scroll list (top-five preview
+  plus `Show all N series`) above the IGDB coverage/sync footer. Rows keep Save
+  (`series-save`) and Pin (`series-pin`) actions.
 - **Pinning:** Pin toggles move the row to the top of `COLLECTIONS`, keep
   storage in `efxlve-pinned-collections` (max 6), and surface up to six compact
   one-click chips in the toolbar while the rail is unpinned.

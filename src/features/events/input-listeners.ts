@@ -425,7 +425,7 @@ document.addEventListener("keydown", (e) => {
     if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === "col-rail-search") {
       if (document.activeElement.value.length > 0) {
         clearCollectionRailSearch();
-      } else if (S.colRailTab === "lists" && S.colRailSearchOpen) {
+      } else if (S.colRailSearchOpen) {
         toggleCollectionRailSearch(false);
       } else {
         document.activeElement.blur();

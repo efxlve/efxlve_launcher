@@ -10,7 +10,6 @@ import {
   openCollectionRail,
   refreshCollectionRailInPlace,
   renderCollectionRail,
-  setCollectionRailTab,
   setRailSeriesExpanded,
   syncCollectionRailActive,
   toggleCollectionRailPin,
@@ -67,7 +66,6 @@ beforeEach(() => {
   S.gameFranchises = new Map();
   S.igdbEnrichedKeys = new Set();
   S.colRailQuery = "";
-  S.colRailTab = "lists";
   S.colRailSearchOpen = false;
   S.colRailCollapsedSections = new Set();
   S.colRailSeriesExpanded = false;
@@ -160,6 +158,11 @@ describe("collections rail", () => {
     expect(html).toContain('data-quick-view="all"');
     expect(html).toContain('data-quick-view="installed"');
     expect(html).toContain('data-quick-view="fav"');
+    // No Collections/Series tabs: the header is a plain title and every
+    // section lives in the same scroll list, Series last.
+    expect(html).toContain('class="col-rail-title"');
+    expect(html).not.toContain("col-rail-tab");
+    expect(html).not.toContain("data-rail-tab");
   });
 
   it("filters rows in place without dropping the series footer from the DOM", () => {
@@ -261,11 +264,10 @@ describe("collections rail", () => {
     expect(document.querySelector<HTMLElement>('[data-quick-view="all"]')?.classList.contains("active")).toBe(false);
   });
 
-  it("switches between Lists and Series tabs and toggles the collapsible search bar", () => {
+  it("toggles the collapsible search bar", () => {
     seedYakuzaLibrary();
     document.body.innerHTML = `<div id="col-rail-host">${renderCollectionRail()}</div>`;
     const rail = document.getElementById("col-rail")!;
-    expect(rail.dataset.railTab).toBe("lists");
     expect(rail.querySelector(".col-rail-search-bar")?.classList.contains("is-open")).toBe(false);
 
     toggleCollectionRailSearch();
@@ -275,11 +277,6 @@ describe("collections rail", () => {
     toggleCollectionRailSearch(false);
     expect(S.colRailSearchOpen).toBe(false);
     expect(rail.querySelector(".col-rail-search-bar")?.classList.contains("is-open")).toBe(false);
-
-    setCollectionRailTab("series");
-    expect(S.colRailTab).toBe("series");
-    expect(rail.dataset.railTab).toBe("series");
-    expect(rail.querySelector(".col-rail-search-bar")?.classList.contains("is-open")).toBe(true);
   });
 
   it("opens as a slide-over drawer when unpinned and persists pin/unpin state", () => {

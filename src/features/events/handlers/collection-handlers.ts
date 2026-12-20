@@ -42,7 +42,6 @@ import {
   closeCollectionRail,
   openCollectionRail,
   refreshCollectionRailInPlace,
-  setCollectionRailTab,
   setRailSeriesExpanded,
   toggleCollectionRail,
   toggleCollectionRailPin,
@@ -109,12 +108,6 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
     case "toggle-col-rail-pin":
       toggleCollectionRailPin();
       return true;
-
-    case "col-rail-tab": {
-      const tab = t.dataset.tab === "series" ? "series" : "lists";
-      setCollectionRailTab(tab);
-      return true;
-    }
 
     case "toggle-col-rail-search":
       toggleCollectionRailSearch();

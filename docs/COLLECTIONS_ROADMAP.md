@@ -155,9 +155,11 @@ heuristic is fallback.
     **New smart collection**; an empty list shows one muted New collection row.
   - **Progress**: built-in smart rows (count, percent), zero-count rows hidden,
     rendered with smaller glyphs and muted text.
-  - **Series**: count in the header, top-five preview with **Show all N series** /
-    **Show fewer series**, active out-of-preview series kept visible, Save/Pin row
-    actions and the IGDB coverage/sync footer at the bottom of the section.
+  - **Series** (always the last section at the bottom of the rail's scroll list,
+    no separate tab): count in the header, top-five preview with **Show all N
+    series** / **Show fewer series**, active out-of-preview series kept visible,
+    Save/Pin row actions and the IGDB coverage/sync footer at the bottom of the
+    section.
 - Pinning toggles pin state (`efxlve-pinned-collections`, max 6), reorders the
   pinned rows to the top of **Collections** and refreshes the rail host with
   `refreshCollectionRailInPlace()`; copy uses "Pin to top" / "Unpin from top".

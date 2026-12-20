@@ -1,12 +1,13 @@
 /**
  * Library rail: the single navigation column for library views and lists.
  *
- * Sections: Library (All / Installed / Favorites with counts), Collections
- * (pinned first, manual and smart user lists, "+" creation menu), Progress
- * (built-in smart filters, visually quieter) and Series (top-five preview with
- * "Show all", coverage footer). Wide windows keep the rail sticky and
- * collapsible; narrow windows show the same markup as an off-canvas drawer.
- * Section collapse state persists; the rail search filters rows in place.
+ * Sections in one scroll list: Library (All / Installed / Favorites with
+ * counts), Collections (pinned first, manual and smart user lists, "+" creation
+ * menu), Progress (built-in smart filters, visually quieter) and Series at the
+ * bottom (top-five preview with "Show all", coverage footer). Wide windows keep
+ * the rail sticky and collapsible; narrow windows show the same markup as an
+ * off-canvas drawer. Section collapse state persists; the rail search filters
+ * rows in place.
  */
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
@@ -379,10 +380,7 @@ export function renderCollectionRail(): string {
     : `<p class="col-rail-note">${esc(t("col.railNoMatch"))}</p>`;
   const seriesFoot = `<div class="col-rail-series-foot" id="col-rail-series-foot">${seriesCoverageInnerHtml()}</div>`;
 
-  const activeTab: "lists" | "series" = data.series.length > 0 ? S.colRailTab : "lists";
-  const isSeriesLens = Boolean(S.activeCollectionId?.startsWith("series:"));
-  const isListLens = Boolean(S.activeCollectionId && !isSeriesLens) || S.epicFilter !== "all";
-  const searchOpen = S.colRailSearchOpen || searchActive || activeTab === "series";
+  const searchOpen = S.colRailSearchOpen || searchActive;
   const isPinned = !S.colRailCollapsed;
   const pinLabel = isPinned ? t("col.unpinRail") : t("col.pinRail");
 
@@ -395,25 +393,13 @@ export function renderCollectionRail(): string {
 
   const totalRows = 3 + data.collections.length + data.progress.length + data.series.length;
 
-  const tabsHtml = data.series.length > 0
-    ? `<div class="col-rail-tabs" role="tablist" aria-label="${esc(t("col.allCollections"))}">
-        <button type="button" class="col-rail-tab${activeTab === "lists" ? " active" : ""}${activeTab !== "lists" && isListLens ? " has-active" : ""}" role="tab" aria-selected="${activeTab === "lists"}" data-act="col-rail-tab" data-tab="lists">
-          <span>${esc(t("lib.collections"))}</span>
-        </button>
-        <button type="button" class="col-rail-tab${activeTab === "series" ? " active" : ""}${activeTab !== "series" && isSeriesLens ? " has-active" : ""}" role="tab" aria-selected="${activeTab === "series"}" data-act="col-rail-tab" data-tab="series">
-          <span>${esc(t("col.sectionSeries"))}</span>
-          <span class="col-rail-tab-count tabular-nums">${data.series.length}</span>
-        </button>
-      </div>`
-    : `<span class="col-rail-title">${esc(t("lib.collections"))}</span>`;
-
   return `
     <div class="col-rail-backdrop${S.isColRailOpen ? " open" : ""}" data-act="close-col-rail" aria-hidden="true"></div>
-    <aside class="col-rail${searchActive ? " is-searching" : ""}" id="col-rail" data-rail-tab="${activeTab}" aria-label="${esc(t("col.allCollections"))}">
+    <aside class="col-rail${searchActive ? " is-searching" : ""}" id="col-rail" aria-label="${esc(t("col.allCollections"))}">
       <header class="col-rail-head">
-        ${tabsHtml}
+        <span class="col-rail-title">${esc(t("lib.collections"))}</span>
         <div class="col-rail-head-actions">
-          <button type="button" class="col-rail-action${searchOpen && activeTab === "lists" ? " is-active" : ""}" data-act="toggle-col-rail-search" aria-pressed="${searchOpen}" title="${esc(t("col.searchRail"))}" aria-label="${esc(t("col.searchRail"))}">${icon("search", 14)}</button>
+          <button type="button" class="col-rail-action${searchOpen ? " is-active" : ""}" data-act="toggle-col-rail-search" aria-pressed="${searchOpen}" title="${esc(t("col.searchRail"))}" aria-label="${esc(t("col.searchRail"))}">${icon("search", 14)}</button>
           <button type="button" class="col-rail-action" data-act="open-col-gallery" title="${esc(t("col.manageCollections"))}" aria-label="${esc(t("col.manageCollections"))}">${icon("layout-grid", 14)}</button>
           <button type="button" class="col-rail-action col-rail-pin-btn${isPinned ? " is-active" : ""}" data-act="toggle-col-rail-pin" aria-pressed="${isPinned}" title="${esc(pinLabel)}" aria-label="${esc(pinLabel)}">${icon("pin", 14)}</button>
           <button type="button" class="col-rail-action col-rail-collapse" data-act="close-col-rail" title="${esc(t("col.collapseRail"))}" aria-label="${esc(t("col.collapseRail"))}">${icon("x", 14)}</button>
@@ -515,11 +501,6 @@ export function syncCollectionRailActive(): void {
     rail.querySelectorAll<HTMLElement>(".col-rail-row-wrap[data-col-id]").forEach((wrap) => {
       wrap.classList.toggle("active", Boolean(S.activeCollectionId && wrap.dataset.colId === S.activeCollectionId));
     });
-    const isSeriesLens = Boolean(S.activeCollectionId?.startsWith("series:"));
-    const isListLens = Boolean(S.activeCollectionId && !isSeriesLens) || S.epicFilter !== "all";
-    const activeTab = rail.dataset.railTab || "lists";
-    rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='lists']")?.classList.toggle("has-active", activeTab !== "lists" && isListLens);
-    rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='series']")?.classList.toggle("has-active", activeTab !== "series" && isSeriesLens);
   }
   // Picking a row in the slide-over drawer lands the grid and dismisses the drawer.
   if (S.isColRailOpen) closeCollectionRailDrawer();
@@ -561,42 +542,9 @@ function focusRail(): void {
   });
 }
 
-/** Switches between the Lists and Series tabs inside the rail in place. */
-export function setCollectionRailTab(tab: "lists" | "series"): void {
-  if (S.colRailTab === tab) return;
-  S.colRailTab = tab;
-  const rail = document.getElementById("col-rail");
-  if (!rail) return;
-  rail.dataset.railTab = tab;
-  rail.querySelectorAll<HTMLElement>("[data-act='col-rail-tab']").forEach((btn) => {
-    const selected = btn.dataset.tab === tab;
-    btn.classList.toggle("active", selected);
-    btn.setAttribute("aria-selected", String(selected));
-  });
-  const isSeriesLens = Boolean(S.activeCollectionId?.startsWith("series:"));
-  const isListLens = Boolean(S.activeCollectionId && !isSeriesLens) || S.epicFilter !== "all";
-  rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='lists']")?.classList.toggle("has-active", tab !== "lists" && isListLens);
-  rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='series']")?.classList.toggle("has-active", tab !== "series" && isSeriesLens);
-  const searchOpen = S.colRailSearchOpen || S.colRailQuery.trim().length > 0 || tab === "series";
-  rail.querySelector<HTMLElement>(".col-rail-search-bar")?.classList.toggle("is-open", searchOpen);
-  const toggleBtn = rail.querySelector<HTMLElement>("[data-act='toggle-col-rail-search']");
-  if (toggleBtn) {
-    toggleBtn.classList.toggle("is-active", searchOpen && tab === "lists");
-    toggleBtn.setAttribute("aria-pressed", String(searchOpen));
-  }
-  const scroll = rail.querySelector<HTMLElement>(".col-rail-scroll");
-  if (scroll) scroll.scrollTop = 0;
-}
-
-/** Shows or hides the rail's filter input on the Lists tab, focusing it on open. */
+/** Shows or hides the rail's filter input, focusing it on open. */
 export function toggleCollectionRailSearch(force?: boolean): void {
   const rail = document.getElementById("col-rail");
-  if (S.colRailTab === "series") {
-    const input = document.getElementById("col-rail-search") as HTMLInputElement | null;
-    input?.focus();
-    input?.select();
-    return;
-  }
   const next = typeof force === "boolean" ? force : !S.colRailSearchOpen;
   S.colRailSearchOpen = next;
   if (!next && S.colRailQuery) clearCollectionRailSearch();

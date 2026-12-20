@@ -548,8 +548,6 @@ export const S = {
     localStorage.getItem(COL_RAIL_SECTIONS_KEY) === null
       ? new Set<string>(["progress"])
       : loadStrSet(COL_RAIL_SECTIONS_KEY),
-  /** Active top-level tab inside the collections rail (`lists` or `series`). */
-  colRailTab: "lists" as "lists" | "series",
   /** Whether the rail's collapsible filter input is revealed on the Lists tab. */
   colRailSearchOpen: false,
   /** Whether the Series section lists every series instead of the top-five preview. */
