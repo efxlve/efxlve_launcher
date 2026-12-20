@@ -36,7 +36,6 @@ import { steamAppOsList } from "./steam-library";
 import { effectiveEnabledStores, enabledStoreKey, repairStoreFilterSelection, singleStoreFilter, storeShortName } from "./store-filter";
 import { clearLibFilters, closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
-import { initLibraryHeadAutoHide } from "./library-head";
 import { effectiveLibGroupBy, libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
 import { syncDensityMenu } from "./library-options";
 import { hydrateSplitGamePage, refreshSplitTreeInPlace, renderSplitLibrary } from "./library-split";
@@ -1441,7 +1440,6 @@ wireCardSettle();
 
 export function setupLibScrollObserver(): void {
   wireCardSettle();
-  initLibraryHeadAutoHide();
   if (S.libScrollObserver) {
     S.libScrollObserver.disconnect();
     S.libScrollObserver = null;

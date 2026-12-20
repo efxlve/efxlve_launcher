@@ -4,11 +4,25 @@
  */
 
 import { achSummaryOf, isAppPlatinum } from "../../core/game-view";
+import type { IconName } from "../../core/icons";
 import { libraryPlaytime } from "../../core/selectors";
 import { S } from "../../core/state";
 import type { EpicSummary } from "../../epic";
 import { t } from "../../i18n";
 import { gameStatusOf } from "./game-status";
+
+/** Icon for a built-in smart collection id. */
+export function smartCollectionIcon(id: string): IconName {
+  switch (id) {
+    case "smart:not-played": return "clock";
+    case "smart:playing": return "play";
+    case "smart:almost": return "star";
+    case "smart:completed": return "trophy";
+    case "smart:on-hold": return "pause";
+    case "smart:forgotten": return "ghost";
+    default: return "sparkles";
+  }
+}
 
 export interface SmartCollection {
   id: string;

@@ -50,22 +50,6 @@ export interface SplitTreeGroup {
 let lastVisible: EpicSummary[] = [];
 let lastVisibleById = new Map<string, EpicSummary>();
 
-function cleanPlainDescription(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-  // Strip basic HTML tags (e.g. Steam shortDescription snippets) cleanly.
-  return trimmed
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/p>/gi, "\n\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
 function quickPlayAttrs(s: EpicSummary): { act: string; id: string; extra?: string } | null {
   if (!s.installed || S.runningGames.has(s.appName) || isAppDownloading(s.appName) || installPathIssue(s)) {
     return null;

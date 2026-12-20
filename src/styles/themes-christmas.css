@@ -374,7 +374,7 @@
   .changelog-dialog, .lib-filter-panel, .col-gallery,
   .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail,
   .custom-game-modal, .settings-nav,
-  .sort-dropdown-menu, .cover-size-menu, .panel-context-menu, .palette, .toast,
+  .sort-dropdown-menu, .panel-context-menu, .palette, .toast,
   .col-rail-create-menu, .rule-marker-palette
 ) {
   background: linear-gradient(180deg, rgba(13, 34, 24, 0.92) 0%, rgba(8, 22, 16, 0.95) 100%);

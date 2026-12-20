@@ -14,7 +14,7 @@
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { MAX_PINNED_COLLECTIONS, isCollectionPinned } from "../../core/collection-pins";
-import { COL_RAIL_COLLAPSED_KEY, COL_RAIL_PINNED_KEY, COL_RAIL_SECTIONS_KEY, saveStrSet } from "../../core/constants";
+import { COL_RAIL_PINNED_KEY, COL_RAIL_SECTIONS_KEY, saveStrSet } from "../../core/constants";
 import { icon, type IconName } from "../../core/icons";
 import { seriesCollectionId } from "../../core/series";
 import { summaryOf, uniqueStoreSummaries } from "../../core/selectors";
@@ -22,7 +22,7 @@ import { S } from "../../core/state";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 import { librarySeriesGroups } from "../library/library-series";
-import { SMART_COLLECTIONS } from "../library/smart-collections";
+import { SMART_COLLECTIONS, smartCollectionIcon } from "../library/smart-collections";
 import { collectionMemberGames, collectionRulesOf, isSmartStoredCollection } from "./collection-rule-facts";
 import { describeCollectionRules } from "./collection-rule-text";
 
@@ -66,18 +66,6 @@ export interface CollectionRailData {
   totalGames: number;
 }
 
-function smartIcon(id: string): IconName {
-  switch (id) {
-    case "smart:not-played": return "clock";
-    case "smart:playing": return "play";
-    case "smart:almost": return "star";
-    case "smart:completed": return "trophy";
-    case "smart:on-hold": return "pause";
-    case "smart:forgotten": return "ghost";
-    default: return "sparkles";
-  }
-}
-
 function railCollectionsSignature(): string {
   return S.epicCollections
     .map((c) => `${c.id}\x1f${c.name}\x1f${c.emoji ?? ""}\x1f${c.kind ?? "manual"}\x1f${c.source ?? ""}\x1f${c.rules ? JSON.stringify(c.rules) : ""}\x1f${c.app_names.join(",")}`)
@@ -117,7 +105,7 @@ export function collectionRailData(): CollectionRailData {
     progress.push({
       id: item.id,
       label: item.label(),
-      iconName: smartIcon(item.id),
+      iconName: smartCollectionIcon(item.id),
       count,
       percent: totalGames > 0 ? Math.round((count / totalGames) * 100) : 0,
     });
@@ -454,7 +442,6 @@ function persistRailPinned(): void {
   try {
     const pinned = !S.colRailCollapsed;
     localStorage.setItem(COL_RAIL_PINNED_KEY, String(pinned));
-    localStorage.setItem(COL_RAIL_COLLAPSED_KEY, String(S.colRailCollapsed));
   } catch {
     // Storage quota/errors leave the in-memory state authoritative.
   }

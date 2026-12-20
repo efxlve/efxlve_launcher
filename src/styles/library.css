@@ -260,7 +260,6 @@ html[dir="rtl"] .lib-quick-tabs .lib-tab:first-child.active::after { left: 10px;
 #view:has(.lib-head) {
   scroll-padding-top: 62px;
 }
-.lib-toolbar-left { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
 .lib-toolbar-right { flex: 0 0 auto; }
 .lib-tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .lib-toolbar .btn { height: 32px; font-size: 13px; }

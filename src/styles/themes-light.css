@@ -222,7 +222,6 @@
 :root[data-scheme="light"] .gp-store-menu,
 :root[data-scheme="light"] .gp-version-menu,
 :root[data-scheme="light"] .gp-more-menu,
-:root[data-scheme="light"] .col-dropdown-menu,
 :root[data-scheme="light"] .sort-dropdown-menu,
 :root[data-scheme="light"] .store-dropdown-menu {
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16);

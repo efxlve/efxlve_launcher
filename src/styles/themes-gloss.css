@@ -853,8 +853,8 @@
 
 /* Menus & popovers: Aero glass dropdown with fine border and top highlight. */
 :root[data-surface="gloss"] :is(
-  .gp-store-menu, .gp-version-menu, .gp-more-menu, .col-dropdown-menu,
-  .sort-dropdown-menu, .store-dropdown-menu, .cover-size-menu,
+  .gp-store-menu, .gp-version-menu, .gp-more-menu,
+  .sort-dropdown-menu, .store-dropdown-menu,
   .panel-context-menu, .custom-search-dropdown, .ctx-menu, .ctx-submenu,
   .play-day-popover, .col-rail-create-menu, .rule-marker-palette
 ) {

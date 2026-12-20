@@ -22,7 +22,7 @@ import { t } from "../../i18n";
 
 import { epicDeleteCollection, epicGetCollections, epicImportEglCollections, epicSaveCollection, epicSetGameCollections, type EpicSummary, type GameCollection } from "../../epic";
 import { renderCollectionTags } from "../drawer/drawer-view";
-import { SMART_COLLECTIONS } from "../library/smart-collections";
+import { SMART_COLLECTIONS, smartCollectionIcon } from "../library/smart-collections";
 import { librarySeriesGroups } from "../library/library-series";
 import { storeLogo } from "../store/store-logos";
 import { collectionMemberGames, isSmartStoredCollection } from "./collection-rule-facts";
@@ -700,18 +700,6 @@ function syncEglCollectionsOnce(): void {
       eglSynced = false;
     });
 }
-function smartIcon(id: string): IconName {
-  switch (id) {
-    case "smart:not-played": return "clock";
-    case "smart:playing": return "play";
-    case "smart:almost": return "star";
-    case "smart:completed": return "trophy";
-    case "smart:on-hold": return "pause";
-    case "smart:forgotten": return "ghost";
-    default: return "sparkles";
-  }
-}
-
 /** Decorative gallery shown by the library's Collections tab. */
 export function openCollectionGallery(): void {
   if (!collectionRoot) return;
@@ -751,14 +739,14 @@ export function openCollectionGallery(): void {
   const seriesRest = seriesGroups.slice(GALLERY_SERIES_PREVIEW);
 
   const smartCards = smart.map(({ item, count }, idx) => {
-    const iconName = smartIcon(item.id);
+    const iconName = smartCollectionIcon(item.id);
     const pct = summaries.length > 0 ? Math.round((count / summaries.length) * 100) : 0;
     return `
       <button type="button" class="col-smart-card${S.activeCollectionId === item.id ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(item.id)}" title="${esc(item.label())}"${idx === 0 ? " data-gp-default" : ""}>
         <span class="col-smart-card-icon">${icon(iconName, 15)}</span>
         <div class="col-smart-card-info">
           <span class="col-smart-card-name">${esc(item.label())}</span>
-          <span class="col-smart-card-pct">%${pct}</span>
+          <span class="col-smart-card-pct">${pct}%</span>
         </div>
         <span class="col-smart-card-count">${count}</span>
       </button>`;

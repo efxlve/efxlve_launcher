@@ -395,8 +395,6 @@ export const PROFILE_ACTIVITY_RANGE_KEY = "efxlve-profile-activity-range";
 export const FAV_KEY = "efxlve-favorites";
 /** Collection ids pinned to the top of the library rail's Collections section. */
 export const PINNED_COLLECTIONS_KEY = "efxlve-pinned-collections";
-/** Whether the library collections rail is collapsed on wide screens (legacy key). */
-export const COL_RAIL_COLLAPSED_KEY = "efxlve-col-rail-collapsed";
 /** Whether the library collections rail is pinned persistently beside the grid. Default off (full-width grid). */
 export const COL_RAIL_PINNED_KEY = "efxlve-col-rail-pinned";
 /** Collapsed sections of the library collections rail (JSON array of ids). */

@@ -821,7 +821,7 @@
   -webkit-backdrop-filter: blur(26px) saturate(160%);
   backdrop-filter: blur(26px) saturate(160%);
 }
-:root[data-surface="oled-liquid-glass"] :is(.modal, .notif-panel, .palette, .ctx-menu, .sort-dropdown-menu, .cover-size-menu, .gp-more-menu, .col-gallery) {
+:root[data-surface="oled-liquid-glass"] :is(.modal, .notif-panel, .palette, .ctx-menu, .sort-dropdown-menu, .gp-more-menu, .col-gallery) {
   background: rgba(12, 18, 27, 0.78);
   border-color: rgba(186, 230, 253, 0.2);
   box-shadow:
@@ -964,7 +964,6 @@
   .ctx-submenu,
   .sort-dropdown-menu,
   .store-dropdown-menu,
-  .cover-size-menu,
   .gp-store-menu,
   .gp-version-menu,
   .gp-more-menu,

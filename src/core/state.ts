@@ -126,7 +126,6 @@ import {
   LIB_PAGE_SIZE_KEY,
   STARTUP_TAB_KEY,
   PINNED_COLLECTIONS_KEY,
-  COL_RAIL_COLLAPSED_KEY,
   COL_RAIL_PINNED_KEY,
   COL_RAIL_SECTIONS_KEY,
   PREFERRED_VERSION_KEY,
@@ -568,7 +567,7 @@ export const S = {
   /** Filter text of the collections rail search; survives full library repaints. */
   colRailQuery: "",
   /** The one open library toolbar/header menu (replaces the old per-control flags). */
-  libOpenMenu: (null) as "store" | "sort" | "group" | "view" | "more" | "add" | null,
+  libOpenMenu: (null) as "store" | "sort" | "view" | "more" | "add" | null,
   /** Collapsed group keys formatted as `${groupBy}:${groupId}`. */
   collapsedLibGroups: loadStrSet(LIB_COLLAPSED_GROUPS_KEY),
   /** Blurred game art behind the shell instead of the flat theme background. */

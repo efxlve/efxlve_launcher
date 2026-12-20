@@ -334,7 +334,7 @@
 
 /* Dropdowns & Popovers */
 :root[data-surface="blades"] :is(
-  .gp-store-menu, .gp-version-menu, .gp-more-menu, .col-dropdown-menu,
+  .gp-store-menu, .gp-version-menu, .gp-more-menu,
   .sort-dropdown-menu, .store-dropdown-menu, .panel-context-menu, .custom-search-dropdown, .notif-panel,
   .col-rail-create-menu, .rule-marker-palette
 ) {

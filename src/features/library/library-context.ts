@@ -8,7 +8,7 @@
  */
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
-import { icon, type IconName } from "../../core/icons";
+import { icon } from "../../core/icons";
 import { seriesKeyFromCollectionId } from "../../core/series";
 import { achSummaryOf } from "../../core/game-view";
 import { libraryPlaytime, summaryOf, uniqueStoreSummaries } from "../../core/selectors";
@@ -25,19 +25,7 @@ import {
 import { describeCollectionRules } from "../collections/collection-rule-text";
 import { seriesMembership } from "./library-series";
 import { libFiltersActiveCount, renderActiveFilterChips } from "./library-filters";
-import { isSmartCollection, smartCollection } from "./smart-collections";
-
-function smartIcon(id: string): IconName {
-  switch (id) {
-    case "smart:not-played": return "clock";
-    case "smart:playing": return "play";
-    case "smart:almost": return "star";
-    case "smart:completed": return "trophy";
-    case "smart:on-hold": return "pause";
-    case "smart:forgotten": return "ghost";
-    default: return "sparkles";
-  }
-}
+import { isSmartCollection, smartCollection, smartCollectionIcon } from "./smart-collections";
 
 interface ContextLens {
   html: string;
@@ -99,7 +87,7 @@ function renderLens(): ContextLens | null {
       : activeSeries
         ? icon("clapperboard", 16)
         : activeSmart
-          ? icon(smartIcon(activeSmart.id), 16)
+          ? icon(smartCollectionIcon(activeSmart.id), 16)
           : icon("layers", 16);
 
   let counts: ReturnType<typeof countMembers>;
