@@ -1908,7 +1908,6 @@ pub(crate) async fn install_app(
             if !managed {
                 continue;
             }
-            removed_depots.insert(old.depot_id.clone());
             let mut dropped_files = recorded_old_files(record.as_ref(), &old.depot_id);
             if dropped_files.is_none() && realm_drop {
                 // No recorded file list (a Steam-owned install or an older
@@ -1971,6 +1970,15 @@ pub(crate) async fn install_app(
                     }
                 }
             }
+            if realm_drop && dropped_files.is_none() {
+                // A transient CDN/key failure must not remove the depot from
+                // the ACF before its files can be pruned: doing so would hide
+                // the stale files (for example Steam China's `sc.flag`) from
+                // every later update. Keep the depot so the next update/repair
+                // retries the manifest lookup.
+                continue;
+            }
+            removed_depots.insert(old.depot_id.clone());
             if let Some(files) = dropped_files {
                 if realm_drop {
                     dropped_realm_files
