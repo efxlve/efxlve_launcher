@@ -1341,7 +1341,7 @@
 /* --- Smart collection rule builder --- */
 .col-modal-card.rule-editor {
   width: min(900px, 94vw);
-  height: min(600px, 86vh);
+  height: min(640px, 86vh);
   max-height: 86vh;
 }
 .rule-editor .col-modal-header { padding: 18px 24px 14px; }
@@ -1362,6 +1362,15 @@
   min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin;
   display: flex; flex-direction: column; gap: 16px;
   padding: 20px 24px 22px;
+}
+.rule-main::-webkit-scrollbar, .rule-preview::-webkit-scrollbar { width: 10px; }
+.rule-main::-webkit-scrollbar-track, .rule-preview::-webkit-scrollbar-track { background: transparent; }
+.rule-main::-webkit-scrollbar-thumb, .rule-preview::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb); border-radius: 10px;
+  border: 2px solid transparent; background-clip: padding-box;
+}
+.rule-main::-webkit-scrollbar-thumb:hover, .rule-preview::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover); border: 2px solid transparent; background-clip: padding-box;
 }
 
 /* Icon picker + name share one heading line with a quiet underline focus. */
@@ -1401,6 +1410,11 @@
 }
 .rule-name-input:focus { outline: none; border: 0; }
 .rule-name-input::placeholder { color: var(--text-3); font-weight: 500; }
+/* Heading input stays borderless across themes (Neon Grid frames inputs). */
+.rule-editor .rule-head-row .rule-name-input,
+.rule-editor .rule-head-row .rule-name-input:focus {
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none;
+}
 
 .rule-conditions-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
 .rule-conditions-title {
