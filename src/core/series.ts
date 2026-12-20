@@ -257,20 +257,22 @@ export function groupLibrarySeries(entries: readonly SeriesEntry[], minGames = 2
     const igdb = firstSeriesName(entry.series);
     if (igdb) ensureBucket(igdb, "igdb");
   }
-  const igdbBuckets = (): Bucket[] => buckets.filter((bucket) => bucket.source === "igdb");
+  // No later step creates an IGDB bucket: every IGDB series is registered
+  // above, so this filtered list stays valid for every lookup.
+  const igdbBuckets = buckets.filter((bucket) => bucket.source === "igdb");
   const matchIgdbBucket = (prefix: string): Bucket | null => {
     if (prefix.replace(/\s+/g, "").length < 3) return null;
     const needle = seriesWordTokens(prefix);
     if (needle.length === 0) return null;
     let best: Bucket | null = null;
-    for (const bucket of igdbBuckets()) {
+    for (const bucket of igdbBuckets) {
       if (!containsTokenSequence(bucket.tokens, needle)) continue;
       if (!best || bucket.tokens.length < best.tokens.length) best = bucket;
     }
     if (best) return best;
     // A colon-titled series ("Yakuza: Like a Dragon") keeps its brand in later
     // entries ("Yakuza Kiwami 2") whose title heuristic reads a longer prefix.
-    for (const bucket of igdbBuckets()) {
+    for (const bucket of igdbBuckets) {
       if (bucket.brand && bucket.brand === needle[0]) return bucket;
     }
     return null;
