@@ -24,7 +24,7 @@ import { storeLogo } from "../store/store-logos";
 import { startPanelHtml, startPanelSkipped } from "../onboarding/start-panel";
 import { contextHintHtml, tipHintSeen } from "../tips/contextual-hints";
 import { STORE_LABELS } from "../store/store-view";
-import { render } from "../../core/render";
+import { rememberViewHtml, render } from "../../core/render";
 import { S, applyTabSort } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc, fmtBytes, fmtPlaytime } from "../../core/utils";
@@ -1059,6 +1059,7 @@ export function patchLibraryGridInPlace(): boolean {
     if (S.currentModalAppName !== id || !detail.querySelector(".game-hub")) return false;
     syncLibraryContextInPlace();
     syncLibraryHeadingCount();
+    rememberViewHtml(null);
     if (S.isFilterPanelOpen) repaintLibFilterPanel();
     return true;
   }
@@ -1099,6 +1100,9 @@ export function patchLibraryGridInPlace(): boolean {
   }
   syncLibraryContextInPlace();
   syncLibraryHeadingCount();
+  // The cards were patched outside the full render; a later full render must
+  // not skip writing because its HTML matches the now-stale remembered page.
+  rememberViewHtml(null);
   if (S.isFilterPanelOpen) repaintLibFilterPanel();
   return true;
 }
@@ -1548,6 +1552,7 @@ export function refreshLibraryResultsInPlace(): boolean {
   hydrateSplitGamePage();
   setupLibScrollObserver();
   syncLibraryHeadingCount();
+  rememberViewHtml(null);
   notifyLibraryResultsRendered();
   return true;
 }
@@ -1623,6 +1628,7 @@ export function refreshLibraryForStoreFilter(): boolean {
     viewEl.scrollTop = 0;
     syncStoreMenuInToolbar();
     syncLibFilterUi();
+    rememberViewHtml(null);
     return true;
   }
   const grid = results.querySelector<HTMLElement>(".pgrid, .lib-list");
@@ -1631,6 +1637,7 @@ export function refreshLibraryForStoreFilter(): boolean {
     viewEl.scrollTop = 0;
     syncStoreMenuInToolbar();
     syncLibFilterUi();
+    rememberViewHtml(null);
     return true;
   }
   syncLibraryContextInPlace();
@@ -1679,6 +1686,7 @@ export function refreshLibraryForStoreFilter(): boolean {
   syncStoreMenuInToolbar();
   syncLibFilterUi();
   syncLibraryAlphaRail(visible, S.epicSort);
+  rememberViewHtml(null);
   return true;
 }
 
@@ -1833,6 +1841,11 @@ export function updateLibraryFilterInPlace(): boolean {
   syncLibraryHeadingCount();
   syncLibFilterUi();
   syncCollectionRailActive();
+  // Results, toolbar tabs and the context strip changed outside the full
+  // render; without this the All tab's full render was skipped because its
+  // generated HTML still matched the remembered pre-collection page, leaving
+  // the collection on screen.
+  rememberViewHtml(null);
   return true;
 }
 

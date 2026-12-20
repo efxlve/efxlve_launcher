@@ -4,12 +4,13 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefined) }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "main" }) }));
 
+import { rememberViewHtml, rememberedViewHtml } from "../../core/render";
 import { rebuildAllGamesMap, setEpicSummaries, totalLibraryGamesCount } from "../../core/selectors";
 import { S } from "../../core/state";
 import type { LibraryItem } from "../../core/types";
 import type { EpicSummary } from "../../epic-model";
 import { libFiltersActiveCount } from "./library-filters";
-const { epicVisibleSummaries, resetLibraryForSplit } = await import("./library-view");
+const { epicVisibleSummaries, resetLibraryForSplit, updateLibraryFilterInPlace } = await import("./library-view");
 
 function epic(appName: string, title: string): EpicSummary {
   return {
@@ -81,6 +82,18 @@ describe("library base count", () => {
 
     expect(epicVisibleSummaries().length).toBe(2);
     expect(totalLibraryGamesCount()).toBe(2);
+  });
+
+  it("drops the remembered page HTML after an in-place filter update", () => {
+    S.view = "library";
+    S.epicViewMode = "grid";
+    setEpicSummaries([epic("epic:1", "Spider-Man")]);
+    document.body.innerHTML = `<div id="view"><div id="lib-results"></div></div>`;
+    rememberViewHtml("<div>all view</div>");
+    expect(updateLibraryFilterInPlace()).toBe(true);
+    // The DOM now holds the collection result; a later All click must not skip
+    // the full render because its HTML matches the stale remembered page.
+    expect(rememberedViewHtml()).toBeNull();
   });
 
   it("excludes a delegated EA copy whose primary title is hidden, matching the grid", () => {
