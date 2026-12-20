@@ -187,8 +187,9 @@ shadow or animation), rendered by `renderLibraryContext()`; empty and omitted
 when nothing is narrowed.
 
 - **Active lens:** no kind tag (`Collection`/`Smart`/`Series`/`Progress`); meta
-  (`M / N Installed` with a short accent progress meter, plus playtime when
-  known — the header already owns the `X of Y games` count) and only
+  (`M / N Installed` plus earned / total achievements when the member games
+  carry achievement sets, and playtime when known — the header already owns the
+  `X of Y games` count) and only
   informative rule chips for saved smart collections (a rule that only
   restates the collection title, e.g. `Series: Marvel's Spider-Man` on
   `Marvel's Spider-Man`, is dropped). The icon + title are omitted when the lens

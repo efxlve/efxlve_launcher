@@ -1572,8 +1572,6 @@ html.reduce-effects .lib-filter-panel { animation: none !important; }
 .lib-context-meta { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lib-context-stat { display: inline-flex; align-items: center; gap: 5px; }
 .lib-context-stat svg { flex: 0 0 auto; color: var(--text-3); }
-.lib-context-progress { width: 60px; height: 4px; flex: 0 0 auto; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
-.lib-context-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--ease); }
 .lib-context-rules { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
 .lib-context-rule { padding: 1px 7px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font-size: 11px; line-height: 1.5; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .lib-context-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }

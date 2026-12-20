@@ -10,6 +10,7 @@
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { icon, type IconName } from "../../core/icons";
 import { seriesKeyFromCollectionId } from "../../core/series";
+import { achSummaryOf } from "../../core/game-view";
 import { libraryPlaytime, summaryOf, uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc, fmtPlaytime } from "../../core/utils";
@@ -43,16 +44,32 @@ interface ContextLens {
   actions: string;
 }
 
-function countMembers(apps: readonly string[]): { total: number; installed: number; seconds: number } {
+function countMembers(apps: readonly string[]): {
+  total: number;
+  installed: number;
+  seconds: number;
+  achUnlocked: number;
+  achTotal: number;
+} {
   let installed = 0;
   let seconds = 0;
+  let achUnlocked = 0;
+  let achTotal = 0;
   for (let i = 0; i < apps.length; i++) {
-    const summary = summaryOf(apps[i]);
+    const appName = apps[i];
+    const summary = summaryOf(appName);
     if (!summary) continue;
     if (summary.installed) installed++;
     seconds += libraryPlaytime(summary).seconds;
+    const ach = achSummaryOf(appName);
+    if (ach?.supported && ach.total_achievements > 0) {
+      achTotal += ach.total_achievements;
+      if (ach.progress_known !== false) {
+        achUnlocked += Math.min(Math.max(ach.user_unlocked ?? 0, 0), ach.total_achievements);
+      }
+    }
   }
-  return { total: apps.length, installed, seconds };
+  return { total: apps.length, installed, seconds, achUnlocked, achTotal };
 }
 
 function renderLens(): ContextLens | null {
@@ -85,7 +102,7 @@ function renderLens(): ContextLens | null {
           ? icon(smartIcon(activeSmart.id), 16)
           : icon("layers", 16);
 
-  let counts: { total: number; installed: number; seconds: number };
+  let counts: ReturnType<typeof countMembers>;
   if (storedCol) {
     counts = countMembers(collectionMemberGames(storedCol));
   } else if (activeSeries) {
@@ -108,9 +125,8 @@ function renderLens(): ContextLens | null {
 
   // The header already shows the visible count ("X of Y games") and the rail /
   // pinned chip own the collection's identity; the strip adds a compact
-  // installed readout (installed / total + meter), playtime and non-redundant
-  // rule chips.
-  const installedPct = counts.total > 0 ? Math.round((counts.installed / counts.total) * 100) : 0;
+  // installed count, achievement progress (earned / total), playtime and
+  // non-redundant rule chips.
 
   // The marker + title are already visible on the active rail row or pinned
   // nav-strip chip; repeating them here is noise. Split hides the nav strip, so
@@ -126,9 +142,7 @@ function renderLens(): ContextLens | null {
       <span class="lib-context-title" title="${esc(title)}">${esc(title)}</span>`}
       <span class="lib-context-meta tabular-nums">
         <span class="lib-context-stat">${icon("hard-drive", 13)}<span>${esc(`${counts.installed} / ${counts.total} ${t("common.installed")}`)}</span></span>
-        <span class="lib-context-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${counts.total}" aria-valuenow="${counts.installed}" aria-label="${esc(t("common.installed"))}">
-          <span class="lib-context-progress-fill" style="width:${installedPct}%"></span>
-        </span>
+        ${counts.achTotal > 0 ? `<span class="lib-context-stat lib-context-ach" title="${esc(`${counts.achUnlocked} / ${counts.achTotal} ${t("col.fieldAchievements")}`)}">${icon("trophy", 13)}<span>${counts.achUnlocked} / ${counts.achTotal}</span></span>` : ""}
         ${playtime ? `<span class="lib-context-stat">${icon("clock", 13)}<span>${esc(playtime)}</span></span>` : ""}
       </span>
       ${ruleTexts.length > 0 ? `<span class="lib-context-rules">${ruleTexts.map((text) => `<span class="lib-context-rule">${esc(text)}</span>`).join("")}</span>` : ""}

@@ -40,6 +40,8 @@ beforeEach(() => {
   S.libFilters.years.clear();
   S.libFilters.ratings.clear();
   S.libFilters.developers.clear();
+  S.epicAchSummaries = {};
+  S.cachedAchSummaries = {};
   S.libFilters.achievements.clear();
   setEpicSummaries([
     epic("epic:yakuza0", "Yakuza 0", true, ["Action"]),
@@ -56,15 +58,15 @@ describe("library context strip", () => {
     expect(renderLibraryContext()).toBe("");
   });
 
-  it("renders the active manual collection with pin, edit, clear and an installed meter", () => {
+  it("renders the active manual collection with pin, edit, clear and an installed readout", () => {
     S.activeCollectionId = "story";
     const html = renderLibraryContext();
     expect(html).toContain('id="lib-context"');
     expect(html).toContain("Story");
     expect(html).not.toContain("lib-context-kind");
     expect(html).toContain(`1 / 1 ${t("common.installed")}`);
-    expect(html).toContain('class="lib-context-progress"');
-    expect(html).toContain("width:100%");
+    expect(html).not.toContain("lib-context-progress");
+    expect(html).not.toContain("lib-context-ach");
     // The header owns the visible count; the strip does not repeat it.
     expect(html).not.toContain(t("col.gameCount", { count: 1 }));
     expect(html).toContain(t("col.pinToTabs"));
@@ -92,7 +94,7 @@ describe("library context strip", () => {
     S.libraryDataRev++;
     const html = renderLibraryContext();
     expect(html).toContain(`0 / 0 ${t("common.installed")}`);
-    expect(html).toContain("width:0%");
+    expect(html).not.toContain("lib-context-progress");
     expect(html).not.toContain("lib-context-kind");
     expect(html).not.toContain("lib-context-title");
     expect(html).not.toContain("lib-context-rule");
@@ -156,6 +158,42 @@ describe("library context strip", () => {
     expect(html).not.toContain("lib-context-more");
     expect(html).not.toContain('data-act="edit-collection"');
     expect(html).toContain('data-act="select-col-filter" data-col-id="all"');
+  });
+
+  it("replaces the installed meter with earned and total achievements for the lens members", () => {
+    S.epicAchSummaries = {
+      "epic:yakuza0": {
+        app_name: "epic:yakuza0",
+        user_unlocked: 12,
+        total_achievements: 50,
+        user_xp: 120,
+        total_xp: 500,
+        is_platinum: false,
+        supported: true,
+        progress_known: true,
+      },
+      "epic:kiwami2": {
+        app_name: "epic:kiwami2",
+        user_unlocked: 0,
+        total_achievements: 30,
+        user_xp: 0,
+        total_xp: 300,
+        is_platinum: false,
+        supported: true,
+        progress_known: true,
+      },
+    };
+    S.activeCollectionId = "story";
+    const html = renderLibraryContext();
+    // Story only contains yakuza0, so kiwami2's set is not summed.
+    expect(html).toContain(`title="12 / 50 ${t("col.fieldAchievements")}"`);
+    expect(html).toContain(">12 / 50<");
+    expect(html).not.toContain("12 / 80");
+    expect(html).not.toContain("lib-context-progress");
+
+    S.activeCollectionId = "smart:not-played";
+    const whole = renderLibraryContext();
+    expect(whole).toContain("12 / 80");
   });
 
   it("combines the active lens with removable filter chips and filter actions", () => {
