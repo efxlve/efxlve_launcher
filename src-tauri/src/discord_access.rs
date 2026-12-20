@@ -75,11 +75,15 @@ pub(crate) fn pac_script(relay_port: u16) -> String {
 /// switches already there (for example the `--disable-gpu` crash fallback).
 pub(crate) fn with_pac_arg(existing: Option<&str>, pac_port: u16) -> String {
     let arg = format!("--proxy-pac-url=http://127.0.0.1:{pac_port}/proxy.pac");
-    match existing.map(str::trim).filter(|value| !value.is_empty()) {
-        Some(current) if current.contains("--proxy-pac-url=") => current.to_string(),
-        Some(current) => format!("{current} {arg}"),
-        None => arg,
-    }
+    // Replace any inherited PAC argument so startup never silently reuses a
+    // foreign or dead PAC URL while reporting the relay as active.
+    let mut tokens: Vec<&str> = existing
+        .unwrap_or("")
+        .split_whitespace()
+        .filter(|token| !token.starts_with("--proxy-pac-url="))
+        .collect();
+    tokens.push(arg.as_str());
+    tokens.join(" ")
 }
 
 /// Parses the first line of an HTTP proxy request: `CONNECT host:port HTTP/1.1`.
@@ -262,6 +266,9 @@ mod backend {
     const HEAD_LIMIT: usize = 8192;
     const DOH_TIMEOUT: Duration = Duration::from_secs(3);
     const DNS_TTL: Duration = Duration::from_secs(600);
+    /// A plain-DNS fallback can carry a poisoned ISP answer, so never pin it
+    /// for the full DoH cache lifetime.
+    const FALLBACK_DNS_TTL: Duration = Duration::from_secs(15);
     /// Cloudflare and Google DoH endpoints; IP literals first so a poisoned
     /// system resolver cannot break the lookup itself.
     const DOH_ENDPOINTS: &[&str] = &[
@@ -272,8 +279,15 @@ mod backend {
     ];
 
     static CHILD: Mutex<Option<Child>> = Mutex::new(None);
+    static PID_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 
-    type DnsCache = HashMap<String, (Vec<Ipv4Addr>, Instant)>;
+    #[derive(Clone)]
+    struct DnsCacheEntry {
+        ips: Vec<Ipv4Addr>,
+        expires_at: Instant,
+    }
+
+    type DnsCache = HashMap<String, DnsCacheEntry>;
 
     fn dns_cache() -> &'static Mutex<DnsCache> {
         static CACHE: OnceLock<Mutex<DnsCache>> = OnceLock::new();
@@ -317,6 +331,14 @@ mod backend {
                 .set_nonblocking(true)
                 .map_err(|error| format!("PAC nonblocking: {error}"))?;
 
+            // Publish the PAC argument before spawning the relay/PAC tasks so
+            // no task starts while the process environment is being mutated.
+            let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok();
+            std::env::set_var(
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                with_pac_arg(existing.as_deref(), pac_port),
+            );
+
             tauri::async_runtime::spawn(async move {
                 match TcpListener::from_std(relay_listener) {
                     Ok(listener) => serve_relay(listener, byedpi_port).await,
@@ -334,11 +356,6 @@ mod backend {
                 }
             });
 
-            let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok();
-            std::env::set_var(
-                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-                with_pac_arg(existing.as_deref(), pac_port),
-            );
             crate::perf::write_line_global(&format!(
                 "boot: discord access relay active (byedpi 127.0.0.1:{byedpi_port}, relay 127.0.0.1:{relay_port}, pac 127.0.0.1:{pac_port})"
             ));
@@ -358,6 +375,11 @@ mod backend {
                 let _ = child.wait();
             }
         }
+        if let Ok(mut slot) = PID_FILE.lock() {
+            if let Some(path) = slot.take() {
+                let _ = std::fs::remove_file(path);
+            }
+        }
     }
 
     /// Kills the relay process an earlier run left behind (crash, updater exit,
@@ -368,20 +390,35 @@ mod backend {
         }
     }
 
-    /// Stops a `ciadpi.exe` left by an earlier run. Only our own extracted copy
-    /// under the app data folder matches, never SplitWire's or another tool's.
+    /// Stops a `ciadpi.exe` left by an earlier run. Only the PID recorded by our
+    /// own launch is inspected, so a cold start with the feature unused does no
+    /// process scan, and other tools' ByeDPI processes are never touched.
     fn kill_stale(exe_path: &Path) {
+        if !exe_path.exists() {
+            return;
+        }
+        let pid_path = exe_path.with_file_name("ciadpi.pid");
+        let Ok(text) = std::fs::read_to_string(&pid_path) else {
+            return;
+        };
+        let Ok(pid) = text.trim().parse::<u32>() else {
+            let _ = std::fs::remove_file(&pid_path);
+            return;
+        };
         let target = exe_path.to_string_lossy().to_ascii_lowercase();
+        let pid = sysinfo::Pid::from_u32(pid);
         let mut system = sysinfo::System::new();
-        system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-        for process in system.processes().values() {
-            let Some(exe) = process.exe() else {
-                continue;
-            };
-            if exe.to_string_lossy().to_ascii_lowercase() == target {
+        system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
+        if let Some(process) = system.process(pid) {
+            let matches = process
+                .exe()
+                .map(|exe| exe.to_string_lossy().to_ascii_lowercase() == target)
+                .unwrap_or(false);
+            if matches {
                 let _ = process.kill();
             }
         }
+        let _ = std::fs::remove_file(&pid_path);
     }
 
     /// Extracts the embedded ByeDPI binary and its MIT licence next to each
@@ -419,10 +456,13 @@ mod backend {
         // ByeDPI v0.17.3 stops desyncing the first TLS packet when stdout and
         // stderr are the NUL device (`Stdio::null()`); a real file handle (or
         // a pipe) works. Keep its output in a log file next to the binary.
+        // Keep a bounded log: start fresh instead of appending forever across
+        // every launch of the launcher.
         let log_path = exe_path.with_file_name("ciadpi.log");
         let log = std::fs::OpenOptions::new()
             .create(true)
-            .append(true)
+            .write(true)
+            .truncate(true)
             .open(&log_path)
             .map_err(|error| format!("open {}: {error}", log_path.display()))?;
         let log_err = log
@@ -443,6 +483,11 @@ mod backend {
         let child = command
             .spawn()
             .map_err(|error| format!("start {}: {error}", exe_path.display()))?;
+        let pid_path = exe_path.with_file_name("ciadpi.pid");
+        let _ = std::fs::write(&pid_path, child.id().to_string());
+        if let Ok(mut slot) = PID_FILE.lock() {
+            *slot = Some(pid_path);
+        }
         if let Ok(mut slot) = CHILD.lock() {
             if let Some(mut old) = slot.take() {
                 let _ = old.kill();
@@ -545,23 +590,31 @@ mod backend {
             let _ = write_proxy_error(&mut client_stream, "403 Forbidden").await;
             return;
         }
-        let ip = match resolve_ipv4(&http, &host).await {
-            Ok(ip) => ip,
+        let ips = match resolve_ipv4s(&http, &host).await {
+            Ok(ips) => ips,
             Err(error) => {
                 crate::perf::write_line_global(&format!("discord-access: {error}"));
                 let _ = write_proxy_error(&mut client_stream, "502 Bad Gateway").await;
                 return;
             }
         };
-        let mut upstream = match connect_via_byedpi(byedpi_port, ip, port).await {
-            Ok(stream) => stream,
-            Err(error) => {
-                crate::perf::write_line_global(&format!(
-                    "discord-access: {host}:{port} via {ip}: {error}"
-                ));
-                let _ = write_proxy_error(&mut client_stream, "502 Bad Gateway").await;
-                return;
+        let mut upstream = None;
+        let mut last_error = String::new();
+        for ip in ips {
+            match connect_via_byedpi(byedpi_port, ip, port).await {
+                Ok(stream) => {
+                    upstream = Some(stream);
+                    break;
+                }
+                Err(error) => last_error = format!("{ip}: {error}"),
             }
+        }
+        let Some(mut upstream) = upstream else {
+            crate::perf::write_line_global(&format!(
+                "discord-access: {host}:{port} via {last_error}"
+            ));
+            let _ = write_proxy_error(&mut client_stream, "502 Bad Gateway").await;
+            return;
         };
         if client_stream
             .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -664,12 +717,13 @@ mod backend {
         Ok(stream)
     }
 
-    /// Resolves through DNS-over-HTTPS with a short cache. Falls back to the
-    /// system resolver only when every DoH endpoint is unreachable, so networks
-    /// that merely filter plain DNS never get a poisoned address.
-    async fn resolve_ipv4(http: &reqwest::Client, host: &str) -> Result<Ipv4Addr, String> {
-        if let Some(ip) = cached_ip(host) {
-            return Ok(ip);
+    /// Resolves through DNS-over-HTTPS and keeps every IPv4 answer so the relay
+    /// can fall back across edge IPs. Falls back to the system resolver only
+    /// when every DoH endpoint is unreachable, and caches that answer briefly
+    /// so a poisoned plain-DNS reply cannot stick around.
+    async fn resolve_ipv4s(http: &reqwest::Client, host: &str) -> Result<Vec<Ipv4Addr>, String> {
+        if let Some(ips) = cached_ips(host) {
+            return Ok(ips);
         }
         for endpoint in DOH_ENDPOINTS {
             let lookup = async {
@@ -684,40 +738,50 @@ mod backend {
                     return None;
                 }
                 let body = response.text().await.ok()?;
-                super::parse_doh_answers(&body).into_iter().next()
+                let ips = super::parse_doh_answers(&body);
+                if ips.is_empty() { None } else { Some(ips) }
             };
-            if let Some(ip) = lookup.await {
-                remember_ip(host, ip);
-                return Ok(ip);
+            if let Some(ips) = lookup.await {
+                remember_ips(host, &ips, DNS_TTL);
+                return Ok(ips);
             }
         }
         if let Ok(addrs) = tokio::net::lookup_host((host, 443u16)).await {
-            for addr in addrs {
-                if let SocketAddr::V4(v4) = addr {
-                    let ip = *v4.ip();
-                    remember_ip(host, ip);
-                    return Ok(ip);
-                }
+            let ips: Vec<Ipv4Addr> = addrs
+                .filter_map(|addr| match addr {
+                    SocketAddr::V4(v4) => Some(*v4.ip()),
+                    SocketAddr::V6(_) => None,
+                })
+                .collect();
+            if !ips.is_empty() {
+                remember_ips(host, &ips, FALLBACK_DNS_TTL);
+                return Ok(ips);
             }
         }
         Err(format!("could not resolve {host}"))
     }
 
-    fn cached_ip(host: &str) -> Option<Ipv4Addr> {
+    fn cached_ips(host: &str) -> Option<Vec<Ipv4Addr>> {
         let cache = dns_cache().lock().ok()?;
-        let (ips, at) = cache.get(host)?;
-        if at.elapsed() > DNS_TTL {
+        let entry = cache.get(host)?;
+        if Instant::now() >= entry.expires_at {
             return None;
         }
-        ips.first().copied()
+        Some(entry.ips.clone())
     }
 
-    fn remember_ip(host: &str, ip: Ipv4Addr) {
+    fn remember_ips(host: &str, ips: &[Ipv4Addr], ttl: Duration) {
         if let Ok(mut cache) = dns_cache().lock() {
             if cache.len() > 128 {
                 cache.clear();
             }
-            cache.insert(host.to_string(), (vec![ip], Instant::now()));
+            cache.insert(
+                host.to_string(),
+                DnsCacheEntry {
+                    ips: ips.to_vec(),
+                    expires_at: Instant::now() + ttl,
+                },
+            );
         }
     }
 }
@@ -771,8 +835,8 @@ mod tests {
             format!("--disable-gpu {expected}")
         );
         assert_eq!(
-            with_pac_arg(Some(expected), 5555),
-            expected.to_string()
+            with_pac_arg(Some("--disable-gpu --proxy-pac-url=http://10.0.0.1/old.pac"), 5555),
+            format!("--disable-gpu {expected}")
         );
     }
 
