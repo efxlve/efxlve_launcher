@@ -6,7 +6,6 @@ import {
   pinnedCollectionsForTabs,
   pruneCollectionPins,
   reorderPinnedCollections,
-  reorderPinnedIds,
   toggleCollectionPin,
   MAX_PINNED_COLLECTIONS,
 } from "./collection-pins";
@@ -60,14 +59,6 @@ describe("collection pins", () => {
     S.pinnedCollections = new Set(["a", "b", "c"]);
     reorderPinnedCollections(["c", "a", "b"]);
     expect([...S.pinnedCollections]).toEqual(["c", "a", "b"]);
-  });
-
-  it("computes the dragged pinned id before or after its drop target", () => {
-    const ids = ["a", "b", "c", "d"];
-    expect(reorderPinnedIds(ids, "a", "c", false)).toEqual(["b", "a", "c", "d"]);
-    expect(reorderPinnedIds(ids, "a", "c", true)).toEqual(["b", "c", "a", "d"]);
-    expect(reorderPinnedIds(ids, "d", "b", false)).toEqual(["a", "d", "b", "c"]);
-    expect(reorderPinnedIds(ids, "b", "b", true)).toEqual(ids);
   });
 
   it("moves a pinned collection left and right", () => {

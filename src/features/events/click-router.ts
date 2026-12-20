@@ -171,7 +171,7 @@ import {
   updateLibraryFilterInPlace,
 } from "../library/library-view";
 import { hydrateSplitGamePage } from "../library/library-split";
-import { closeLibraryMenus, syncLibraryToolbar, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
+import { closeLibraryMenus, consumePinnedChipDragClick, syncLibraryToolbar, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
 import { syncCollectionRailActive } from "../collections/collections-rail";
 import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../library/library-filters";
 import { clearReleaseCalendarSearch, closeReleaseCalendar, closeReleaseStores, isReleaseStoresOpen, openReleaseCalendar, openReleaseCalendarSearch, openReleaseCalendarWatchlist, openReleaseStores, refreshReleaseCalendar, setReleaseCalendarDay, setReleaseCalendarMonth, stepReleaseCalendarMonth, toggleReleaseFollow, toggleReleaseWatchlist } from "../library/release-calendar";
@@ -951,7 +951,7 @@ document.addEventListener("click", (e) => {
       repaintLibFilterPanel();
     }
   } else if (act === "select-col-filter") {
-    if (consumeCollectionDragClick()) return;
+    if (consumePinnedChipDragClick() || consumeCollectionDragClick()) return;
     const colId = t.dataset.colId;
     closeCollectionGallery();
     const hadModal = Boolean(S.currentModalAppName);
