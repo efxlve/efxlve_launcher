@@ -198,7 +198,7 @@ export function renderLibraryUtilityBar(): string {
           ${viewMenuHtml()}
         </div>
         <div class="header-add-wrap" data-lib-menu-root="add">
-          <button type="button" id="lib-header-add-btn" class="page-icon-btn" data-act="toggle-lib-menu" data-menu="add" aria-haspopup="menu" aria-expanded="${menu === "add"}" title="${esc(t("customGames.addTitle"))}" aria-label="${esc(t("customGames.addTitle"))}">
+          <button type="button" id="lib-header-add-btn" class="btn ghost icon-only page-icon-btn lib-add-btn" data-act="toggle-lib-menu" data-menu="add" aria-haspopup="menu" aria-expanded="${menu === "add"}" title="${esc(t("customGames.addTitle"))}" aria-label="${esc(t("customGames.addTitle"))}">
             ${icon("plus", 16)}
           </button>
           <div id="lib-add-menu" class="sort-dropdown-menu header-add-menu${menu === "add" ? " show" : ""}" role="menu" aria-label="${esc(t("customGames.addTitle"))}">

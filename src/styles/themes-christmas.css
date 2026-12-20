@@ -325,10 +325,12 @@
   .apple-pill-btn:not(.primary, .update, .danger),
   .page-calendar-btn, .page-client-btn, .page-icon-btn, .page-filter-btn, .page-search
 ):hover:not(:disabled),
+:root[data-surface="christmas"] .lib-filter-btn.is-open,
+:root[data-surface="christmas"] .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
 :root[data-surface="christmas"] :is(
   .store-dropdown-container:has(> .store-dropdown-menu.show),
   .sort-dropdown-container:has(> .sort-dropdown-menu.show)
-) > .lib-sort-btn {
+) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   background: linear-gradient(180deg, rgba(28, 66, 48, 0.94) 0%, rgba(16, 40, 29, 0.96) 100%);
   border-color: rgba(245, 190, 73, 0.6);
   color: #ffe8ad;
@@ -369,8 +371,11 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal, .settings-nav,
-  .sort-dropdown-menu, .cover-size-menu, .panel-context-menu, .palette, .toast
+  .changelog-dialog, .lib-filter-panel, .col-gallery,
+  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail,
+  .custom-game-modal, .settings-nav,
+  .sort-dropdown-menu, .cover-size-menu, .panel-context-menu, .palette, .toast,
+  .col-rail-create-menu, .rule-marker-palette
 ) {
   background: linear-gradient(180deg, rgba(13, 34, 24, 0.92) 0%, rgba(8, 22, 16, 0.95) 100%);
   border: 1px solid rgba(245, 190, 73, 0.22);
@@ -390,7 +395,7 @@
   color: #ffe08a;
 }
 :root[data-surface="christmas"] :is(
-  .section-title, .hub-card-title, .hltb-title, .gp-section-title, .notif-title
+  .section-title, .hub-card-title, .hltb-title, .gp-section-title, .notif-title, .col-gallery-title-text h2
 ) {
   color: #ffe08a;
   letter-spacing: 0.04em;
@@ -471,7 +476,7 @@
 /* ---------- Inputs, Segmented Controls, Switches & Tabs ---------- */
 :root[data-surface="christmas"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"], .install-path-input, .theme-search-input),
-  select, textarea, .input, .text-input, .search, .col-search-wrap, .settings-search, .music-input, .music-select,
+  select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .settings-search, .music-input, .music-select,
   .storage-search-input, .move-path-input, .install-path-input-wrap
 ) {
   background: rgba(5, 16, 11, 0.9);
@@ -483,6 +488,7 @@
   .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input
 ):focus,
 :root[data-surface="christmas"] .search:focus-within,
+:root[data-surface="christmas"] .lib-search-wrap:focus-within,
 :root[data-surface="christmas"] .col-search-wrap:focus-within,
 :root[data-surface="christmas"] .install-path-input-wrap:focus-within {
   border-color: #f5be49;

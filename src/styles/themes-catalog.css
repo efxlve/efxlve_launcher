@@ -969,6 +969,10 @@
   .gp-version-menu,
   .gp-more-menu,
   .lib-filter-panel,
+  .lib-page.col-rail-collapsed .col-rail,
+  .lib-page.is-split .col-rail,
+  .col-rail-create-menu,
+  .rule-marker-palette,
   .col-gallery
 ) {
   background: linear-gradient(160deg, rgba(22, 24, 30, 0.97) 0%, rgba(9, 10, 13, 0.98) 100%);
@@ -1045,6 +1049,13 @@
   .page-calendar-btn,
   .page-client-btn,
   .lib-sort-btn,
+  .lib-filter-btn,
+  .lib-view-btn,
+  .lib-more-btn,
+  .lib-add-btn,
+  .lib-context-btn,
+  .lib-col-toggle,
+  .lib-search-wrap,
   .winbar-version-pill,
   .theme-search-box,
   #sb-toggle
@@ -1063,12 +1074,46 @@
   .page-calendar-btn,
   .page-client-btn,
   .lib-sort-btn,
+  .lib-filter-btn,
+  .lib-view-btn,
+  .lib-more-btn,
+  .lib-add-btn,
+  .lib-context-btn,
+  .lib-col-toggle,
+  .lib-search-wrap,
   .winbar-version-pill,
   #sb-toggle
 ):hover {
   background: var(--hg-pill-hover-bg);
   border-color: rgba(255, 255, 255, 0.28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+:root[data-surface="oled-hyperglass"] .lib-search-wrap:focus-within {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+:root[data-surface="oled-hyperglass"] :is(
+  .lib-toolbar .btn.ghost,
+  .lib-context-btn,
+  .lib-page .lib-col-toggle
+) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+:root[data-surface="oled-hyperglass"] :is(.lib-toolbar .btn.ghost, .lib-context-btn):hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+:root[data-surface="oled-hyperglass"] :is(
+  .lib-toolbar .lib-filter-btn.active,
+  .lib-toolbar .lib-filter-btn.is-open,
+  .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
+  .lib-page .lib-col-toggle.is-active,
+  :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn)
+) {
+  background: var(--hg-pill-hover-bg);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
 }
 :root[data-surface="oled-hyperglass"] .seg {
   border-radius: 999px;
@@ -1091,7 +1136,8 @@
   background: rgba(255, 255, 255, 0.05);
   border-color: rgba(255, 255, 255, 0.14);
 }
-:root[data-surface="oled-hyperglass"] .tab.active::after {
+:root[data-surface="oled-hyperglass"] .tab.active::after,
+:root[data-surface="oled-hyperglass"] .lib-tab.active::after {
   background: #ffffff;
   border-radius: 999px;
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
@@ -1118,14 +1164,20 @@
 :root[data-surface="oled-hyperglass"] :is(.btn.primary, .btn.play, .btn.install):hover {
   background: linear-gradient(180deg, #ffffff 0%, #f6f6f8 55%, #e6e6ea 100%);
 }
-:root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, .col-search-wrap, select) {
+:root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, .col-search-wrap, .lib-search-wrap, select) {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 :root[data-surface="oled-hyperglass"] :is(.input, .text-input, .search, select):focus,
-:root[data-surface="oled-hyperglass"] .col-search-wrap:focus-within {
+:root[data-surface="oled-hyperglass"] :is(.col-search-wrap, .lib-search-wrap):focus-within {
   border-color: rgba(255, 255, 255, 0.5);
+}
+:root[data-surface="oled-hyperglass"] .rule-editor #rule-name-input,
+:root[data-surface="oled-hyperglass"] .rule-editor #rule-name-input:focus {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 :root[data-surface="oled-hyperglass"] .switch .track {
   background: rgba(255, 255, 255, 0.07);

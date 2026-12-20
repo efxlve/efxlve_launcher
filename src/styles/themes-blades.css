@@ -80,7 +80,7 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal
+  .changelog-dialog, .lib-filter-panel, .col-gallery, .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: linear-gradient(180deg, rgba(22, 50, 28, 0.88), rgba(12, 30, 16, 0.92));
   border: 1px solid var(--line);
@@ -142,7 +142,7 @@
 }
 
 /* Inputs and focus rings */
-:root[data-surface="blades"] :is(input:not([type="range"], [type="checkbox"], [type="radio"]), select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input) {
+:root[data-surface="blades"] :is(input:not([type="range"], [type="checkbox"], [type="radio"]), select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .page-search, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input) {
   background: rgba(8, 24, 12, 0.85);
   border-color: var(--line);
   color: var(--text);
@@ -150,6 +150,7 @@
 }
 :root[data-surface="blades"] :is(input, select, textarea, .input, .text-input, .settings-search, .music-input, .music-select, .storage-search-input, .move-path-input, .install-path-input):focus,
 :root[data-surface="blades"] .search:focus-within,
+:root[data-surface="blades"] .lib-search-wrap:focus-within,
 :root[data-surface="blades"] .col-search-wrap:focus-within,
 :root[data-surface="blades"] .install-path-input-wrap:focus-within {
   border-color: var(--accent);
@@ -182,15 +183,17 @@
   background: linear-gradient(180deg, #8ec93c 0%, #74ad2a 48%, #5f951f 50%, #578a1d 100%);
   box-shadow: inset 0 2px 4px rgba(0, 40, 0, 0.35);
 }
-:root[data-surface="blades"] :is(.btn:not(.primary, .install, .play, .update, .danger), .icon-btn, .winbar-btn, button.gp-source) {
+:root[data-surface="blades"] :is(.btn:not(.primary, .install, .play, .update, .danger), .icon-btn, .winbar-btn, .page-icon-btn, button.gp-source) {
   background: rgba(16, 40, 22, 0.75);
   border-color: var(--line);
   color: var(--text-2);
 }
 :root[data-surface="blades"] .lib-sort-btn { color: var(--text); }
-:root[data-surface="blades"] :is(.btn:not(.primary, .install, .play, .update, .danger), .icon-btn, .winbar-btn, button.gp-source):hover,
+:root[data-surface="blades"] :is(.btn:not(.primary, .install, .play, .update, .danger), .icon-btn, .winbar-btn, .page-icon-btn, button.gp-source):hover,
 :root[data-surface="blades"] button.gp-source[aria-expanded="true"],
-:root[data-surface="blades"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
+:root[data-surface="blades"] .lib-filter-btn.is-open,
+:root[data-surface="blades"] .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
+:root[data-surface="blades"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   background: rgba(26, 60, 34, 0.92);
   color: var(--text);
   border-color: var(--line-strong);
@@ -320,7 +323,7 @@
 /* Overlays & Backdrops */
 :root[data-surface="blades"] :is(
   .selective-overlay, .playtime-overlay, .cover-overlay, .col-modal-backdrop,
-  .col-gallery-backdrop,
+  .col-gallery-backdrop, .col-rail-backdrop,
   .move-modal-backdrop, .ss-share-backdrop, .modal-backdrop, .manage-overlay,
   .changelog-backdrop, .palette-backdrop, .lib-filter-backdrop, .custom-game-backdrop
 ) {
@@ -332,7 +335,8 @@
 /* Dropdowns & Popovers */
 :root[data-surface="blades"] :is(
   .gp-store-menu, .gp-version-menu, .gp-more-menu, .col-dropdown-menu,
-  .sort-dropdown-menu, .store-dropdown-menu, .panel-context-menu, .custom-search-dropdown, .notif-panel
+  .sort-dropdown-menu, .store-dropdown-menu, .panel-context-menu, .custom-search-dropdown, .notif-panel,
+  .col-rail-create-menu, .rule-marker-palette
 ) {
   background-color: #0d2013;
   background-image: linear-gradient(180deg, rgba(20, 48, 26, 0.98), rgba(10, 26, 14, 0.98));

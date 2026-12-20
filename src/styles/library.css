@@ -221,19 +221,15 @@ html[dir="rtl"] .lib-quick-tabs .lib-tab:first-child.active::after { left: 10px;
   max-width: none;
   height: 32px;
 }
-/* Align the header `+` trigger seamlessly beside View and Overflow icons. */
-#page-header #lib-header-add-btn {
+/* The toolbar trigger shares the quiet ghost-button language so every theme
+   styles it alongside Filters / View / More instead of as a lone square. */
+.lib-toolbar .lib-add-btn {
   width: 32px;
   height: 32px;
+  padding: 0;
   background: transparent;
   border-color: transparent;
   color: var(--text-2);
-}
-#page-header #lib-header-add-btn:hover,
-#page-header .header-add-wrap:has(> #lib-add-menu.show) > #lib-header-add-btn {
-  background: var(--surface-2);
-  border-color: var(--line);
-  color: var(--text);
 }
 
 /* --- Tier 2: Sticky utility toolbar (fallback when rendered inside #view) --- */
@@ -293,6 +289,19 @@ html[dir="rtl"] .lib-quick-tabs .lib-tab:first-child.active::after { left: 10px;
 .lib-search-icon { display: inline-flex; color: var(--text-3); flex: 0 0 auto; }
 .lib-search-wrap:focus-within .lib-search-icon { color: var(--text-2); }
 .lib-search-input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; outline: none; }
+/* Theme input recipes frame raw inputs; the header search wrapper owns that
+   frame, so keep the inner field borderless across every theme. */
+#lib-header-search .lib-search-input,
+#lib-header-search .lib-search-input:hover,
+#lib-header-search .lib-search-input:focus {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 0;
+  color: var(--text);
+}
 .lib-search-input::placeholder { color: var(--text-3); }
 .lib-search-clear { width: 22px; height: 22px; flex: 0 0 auto; display: inline-grid; place-items: center; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text-3); cursor: pointer; }
 .lib-search-clear:hover { color: var(--text); background: var(--surface-3); }
@@ -326,11 +335,14 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
 :where(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
   background: var(--surface-2); border-color: var(--line); color: var(--text);
 }
-.lib-toolbar .lib-filter-btn {
+.lib-toolbar .lib-filter-btn,
+.lib-toolbar .lib-add-btn {
   background: transparent; border-color: transparent; color: var(--text-2);
 }
 .lib-toolbar .lib-filter-btn:hover,
-.lib-toolbar .lib-filter-btn.is-open {
+.lib-toolbar .lib-add-btn:hover,
+.lib-toolbar .lib-filter-btn.is-open,
+.header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn {
   background: var(--surface-2); border-color: var(--line); color: var(--text);
 }
 .lib-toolbar .lib-filter-btn.active {

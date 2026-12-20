@@ -117,7 +117,9 @@
   border-radius: 5px;
 }
 :root[data-surface="homestead"] .btn:not(.primary, .install, .play, .update, .danger, .win-btn, .winbar-btn):hover,
-:root[data-surface="homestead"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
+:root[data-surface="homestead"] .lib-filter-btn.is-open,
+:root[data-surface="homestead"] .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
+:root[data-surface="homestead"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   border-color: #facc15;
   color: #fef08a;
   background: rgba(234, 179, 8, 0.12);
@@ -142,7 +144,7 @@
 /* Autumn Homestead: Headings & Titles */
 :root[data-surface="homestead"] :is(
   .page-header-title, .section-title, .hub-card-title, .hltb-title,
-  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2
+  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2, .col-gallery-title-text h2
 ) {
   color: #facc15;
   letter-spacing: 0.02em;
@@ -158,7 +160,8 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal
+  .changelog-dialog, .lib-filter-panel, .col-gallery,
+  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: rgba(16, 27, 18, 0.92);
   border: 2px solid rgba(180, 115, 40, 0.38);
@@ -228,7 +231,7 @@
 /* Autumn Homestead: Inputs, Search & Fields */
 :root[data-surface="homestead"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
+  select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -243,6 +246,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="homestead"] .search:focus-within,
+:root[data-surface="homestead"] .lib-search-wrap:focus-within,
 :root[data-surface="homestead"] .col-search-wrap:focus-within,
 :root[data-surface="homestead"] .install-path-input-wrap:focus-within {
   border-color: #facc15;

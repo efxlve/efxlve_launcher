@@ -115,7 +115,9 @@
   border-radius: 3px;
 }
 :root[data-surface="sentience"] .btn:not(.primary, .install, .play, .update, .danger, .win-btn, .winbar-btn):hover,
-:root[data-surface="sentience"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
+:root[data-surface="sentience"] .lib-filter-btn.is-open,
+:root[data-surface="sentience"] .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
+:root[data-surface="sentience"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   border-color: #38bdf8;
   color: #7dd3fc;
   background: rgba(0, 162, 255, 0.12);
@@ -140,7 +142,7 @@
 /* Synthetic Soul: Headings & Titles */
 :root[data-surface="sentience"] :is(
   .page-header-title, .section-title, .hub-card-title, .hltb-title,
-  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2
+  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2, .col-gallery-title-text h2
 ) {
   color: #38bdf8;
   letter-spacing: 0.03em;
@@ -156,7 +158,8 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal
+  .changelog-dialog, .lib-filter-panel, .col-gallery,
+  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: rgba(11, 17, 28, 0.92);
   border: 1px solid rgba(0, 162, 255, 0.22);
@@ -227,7 +230,7 @@
 /* Synthetic Soul: Inputs, Search & Fields */
 :root[data-surface="sentience"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
+  select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -242,6 +245,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="sentience"] .search:focus-within,
+:root[data-surface="sentience"] .lib-search-wrap:focus-within,
 :root[data-surface="sentience"] .col-search-wrap:focus-within,
 :root[data-surface="sentience"] .install-path-input-wrap:focus-within {
   border-color: #38bdf8;
@@ -414,7 +418,9 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 :root[data-surface="sanctum"] .btn:not(.primary, .install, .play, .update, .danger, .win-btn, .winbar-btn):hover,
-:root[data-surface="sanctum"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
+:root[data-surface="sanctum"] .lib-filter-btn.is-open,
+:root[data-surface="sanctum"] .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
+:root[data-surface="sanctum"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   border-color: #f5be57;
   color: #fff9db;
   background: rgba(229, 169, 60, 0.2);
@@ -440,7 +446,7 @@
 /* Ashen Sanctum: Regal Dark Fantasy Serif Headings & Group Titles */
 :root[data-surface="sanctum"] :is(
   .page-header-title, .section-title, .hub-card-title, .hltb-title,
-  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2,
+  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2, .col-gallery-title-text h2,
   .dl-group-title, .settings-group-title, .dl-sec-title
 ) {
   font-family: "Cinzel", "Georgia", "Cambria", "Times New Roman", serif;
@@ -458,7 +464,8 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal
+  .changelog-dialog, .lib-filter-panel, .col-gallery,
+  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: linear-gradient(180deg, rgba(27, 23, 18, 0.94) 0%, rgba(16, 13, 10, 0.92) 100%);
   border: 1px solid rgba(229, 169, 60, 0.35);
@@ -534,7 +541,7 @@
 /* Ashen Sanctum: Inputs, Search & Fields */
 :root[data-surface="sanctum"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
+  select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -549,6 +556,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="sanctum"] .search:focus-within,
+:root[data-surface="sanctum"] .lib-search-wrap:focus-within,
 :root[data-surface="sanctum"] .col-search-wrap:focus-within,
 :root[data-surface="sanctum"] .install-path-input-wrap:focus-within {
   border-color: #f5be57;
@@ -721,7 +729,9 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 :root[data-surface="resonance"] .btn:not(.primary, .install, .play, .update, .danger, .win-btn, .winbar-btn):hover,
-:root[data-surface="resonance"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
+:root[data-surface="resonance"] .lib-filter-btn.is-open,
+:root[data-surface="resonance"] .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
+:root[data-surface="resonance"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   border-color: #fb923c;
   color: #ffffff;
   background: rgba(249, 115, 22, 0.2);
@@ -747,7 +757,7 @@
 /* Resonance Core: Tactical Technical Headings & Group Titles */
 :root[data-surface="resonance"] :is(
   .page-header-title, .section-title, .hub-card-title, .hltb-title,
-  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2,
+  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2, .col-gallery-title-text h2,
   .dl-group-title, .settings-group-title, .dl-sec-title
 ) {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -765,7 +775,8 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal
+  .changelog-dialog, .lib-filter-panel, .col-gallery,
+  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: linear-gradient(180deg, rgba(23, 30, 41, 0.94) 0%, rgba(13, 17, 24, 0.92) 100%);
   border: 1px solid rgba(249, 115, 22, 0.35);
@@ -841,7 +852,7 @@
 /* Resonance Core: Inputs, Search & Fields */
 :root[data-surface="resonance"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
+  select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -856,6 +867,7 @@
   .install-path-input
 ):focus,
 :root[data-surface="resonance"] .search:focus-within,
+:root[data-surface="resonance"] .lib-search-wrap:focus-within,
 :root[data-surface="resonance"] .col-search-wrap:focus-within,
 :root[data-surface="resonance"] .install-path-input-wrap:focus-within {
   border-color: #fb923c;

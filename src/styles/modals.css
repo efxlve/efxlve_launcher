@@ -1410,9 +1410,11 @@
 }
 .rule-name-input:focus { outline: none; border: 0; }
 .rule-name-input::placeholder { color: var(--text-3); font-weight: 500; }
-/* Heading input stays borderless across themes (Neon Grid frames inputs). */
-.rule-editor .rule-head-row .rule-name-input,
-.rule-editor .rule-head-row .rule-name-input:focus {
+/* Heading input stays borderless across themes, whose raw-input recipes use
+   selectors too heavy for the plain field reset above. */
+.rule-editor .rule-head-row #rule-name-input,
+.rule-editor .rule-head-row #rule-name-input:hover,
+.rule-editor .rule-head-row #rule-name-input:focus {
   border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none;
 }
 

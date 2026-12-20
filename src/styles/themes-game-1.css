@@ -123,7 +123,8 @@
   border-color: transparent;
   color: #a6acb8;
 }
-:root[data-surface="neongrid"] .lib-toolbar .lib-filter-btn.active {
+:root[data-surface="neongrid"] .lib-toolbar .lib-filter-btn.active,
+:root[data-surface="neongrid"] .lib-toolbar .lib-filter-btn.is-open {
   background: rgba(252, 238, 10, 0.1);
   border-color: rgba(252, 238, 10, 0.34);
   color: #fcee0a;
@@ -155,7 +156,7 @@
 /* Neon Grid: Crisp Headings & Titles */
 :root[data-surface="neongrid"] :is(
   .page-header-title, .section-title, .hub-card-title, .hltb-title,
-  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2
+  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2, .col-gallery-title-text h2
 ) {
   color: #fcee0a;
   letter-spacing: 0.03em;
@@ -170,7 +171,7 @@
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal
+  .changelog-dialog, .lib-filter-panel, .col-gallery, .custom-game-modal
 ) {
   /* No backdrop blur: the surface is nearly opaque and blurring every card
      against the scrolling scene was the theme's most expensive paint. */
@@ -654,6 +655,7 @@ html[data-game-scene="on"][data-surface] :is(
    material as the menus. */
 :root[data-game-scene="on"] :is(
   .col-gallery-backdrop,
+  .col-rail-backdrop,
   .selective-overlay,
   .playtime-overlay,
   .cover-overlay,
@@ -800,7 +802,9 @@ html[data-game-scene="on"][data-surface] .col-gallery {
   border-radius: 3px;
 }
 :root[data-surface="quarantine"] .btn:not(.primary, .install, .play, .update, .danger, .win-btn, .winbar-btn):hover,
-:root[data-surface="quarantine"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > .lib-sort-btn {
+:root[data-surface="quarantine"] .lib-filter-btn.is-open,
+:root[data-surface="quarantine"] .header-add-wrap:has(> .header-add-menu.show) > .lib-add-btn,
+:root[data-surface="quarantine"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   border-color: #ef4444;
   color: #fca5a5;
   background: rgba(220, 38, 38, 0.12);
@@ -826,7 +830,7 @@ html[data-game-scene="on"][data-surface] .col-gallery {
 /* Quarantine Protocol: Headings & Titles */
 :root[data-surface="quarantine"] :is(
   .page-header-title, .section-title, .hub-card-title, .hltb-title,
-  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2
+  .gp-section-title, .notif-title, .modal-box h2, .col-modal-title h2, .col-gallery-title-text h2
 ) {
   color: #ef4444;
   letter-spacing: 0.03em;
@@ -842,7 +846,8 @@ html[data-game-scene="on"][data-surface] .col-gallery {
   .news-card, .storage-overview-card, .storage-stat-pill, .notes-card,
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
-  .changelog-dialog, .lib-filter-panel, .custom-game-modal
+  .changelog-dialog, .lib-filter-panel, .col-gallery,
+  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: rgba(12, 16, 22, 0.92);
   border: 1px solid rgba(220, 38, 38, 0.24);
@@ -913,7 +918,7 @@ html[data-game-scene="on"][data-surface] .col-gallery {
 /* Quarantine Protocol: Inputs, Search & Fields */
 :root[data-surface="quarantine"] :is(
   input:not([type="range"], [type="checkbox"], [type="radio"]),
-  select, textarea, .input, .text-input, .search, .col-search-wrap, .page-search,
+  select, textarea, .input, .text-input, .search, .lib-search-wrap, .col-search-wrap, .page-search,
   .settings-search, .music-input, .music-select, .storage-search-input,
   .move-path-input, .install-path-input
 ) {
@@ -928,6 +933,7 @@ html[data-game-scene="on"][data-surface] .col-gallery {
   .install-path-input
 ):focus,
 :root[data-surface="quarantine"] .search:focus-within,
+:root[data-surface="quarantine"] .lib-search-wrap:focus-within,
 :root[data-surface="quarantine"] .col-search-wrap:focus-within,
 :root[data-surface="quarantine"] .install-path-input-wrap:focus-within {
   border-color: #ef4444;

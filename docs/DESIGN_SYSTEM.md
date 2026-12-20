@@ -68,7 +68,13 @@ Direction: **Hydra / Heroic desktop layout** - fixed left sidebar, quiet cover g
   `gloss` do. The Settings picker, the stored choice, the boot snapshot written
   by `applySurface` and the child-webview palette all follow the registry, so a
   new theme leaves no switch half-wired. Components read tokens, never literal
-  colours: a literal is what makes one theme look broken in another.
+  colours: a literal is what makes one theme look broken in another. Theme
+  component recipes must include the header-mounted library toolbar controls
+  (`.lib-sort-btn`, `.lib-filter-btn`, `.lib-view-btn`, `.lib-more-btn`,
+  `.lib-add-btn`, `.lib-search-wrap`) and the floating library overlays
+  (`.col-gallery`, the `.col-rail` drawer with its backdrop and creation menu);
+  the inner `.lib-search-input` and the editor's `#rule-name-input` stay
+  borderless because their wrapper/row owns the frame.
 - `data-surface="soft"` lives in `tokens.css`; `white`, `gloss` and `blades`
   keep their token tables in `core.ts` and add only component touches in
   `themes.css`. Rules that apply to every light palette use
