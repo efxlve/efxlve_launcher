@@ -1131,10 +1131,11 @@ fn write_map(path: Option<PathBuf>, map: &serde_json::Map<String, serde_json::Va
 /// are fetched again instead of showing up half empty.
 const CACHE_SCHEMA: u32 = 7;
 
-/// The library summary reads name, rating, year, genres, companies and series,
-/// which every cache from this schema on carries. Accepting it means a schema
-/// bump only refetches the page that is opened, not the whole library's ratings.
-const SUMMARY_MIN_SCHEMA: u32 = 7;
+/// The library summary reads name, rating, year, genres, companies and series.
+/// Schema 5/6 entries still carry the score, year, genres and developer, so
+/// they feed the library immediately; the frontend keeps their keys out of the
+/// "enriched" set until the background pass refreshes the series fields.
+const SUMMARY_MIN_SCHEMA: u32 = 5;
 
 /// Bumped when `IgdbSearchHit` / `IgdbCoverHit` change shape.
 /// Bumped when the cached hit shape changes. Version 2 added full release
@@ -2080,12 +2081,15 @@ pub struct IgdbCachedSummary {
     /// same-named title's automatic one.
     #[serde(default)]
     pub app_keys: Vec<String>,
+    /// Cache schema the summary was read from (5/6 predate split series fields).
+    pub schema: u32,
 }
 
 fn summary_from_game(
     game: IgdbGame,
     lookup_keys: Vec<String>,
     external_keys: Vec<String>,
+    schema: u32,
 ) -> IgdbCachedSummary {
     let rating = game
         .rating
@@ -2107,6 +2111,7 @@ fn summary_from_game(
         collections: game.collections,
         franchises: game.franchises,
         app_keys: Vec::new(),
+        schema,
     }
 }
 
@@ -2152,6 +2157,7 @@ fn read_cached_library_dir(dir: &Path) -> Vec<IgdbCachedSummary> {
             cached.game,
             lookups.remove(&id).unwrap_or_default(),
             externals.remove(&id).unwrap_or_default(),
+            cached.schema,
         ));
     }
     out.sort_by_key(|item| item.id);
@@ -2178,7 +2184,7 @@ pub async fn igdb_cached_library(app: AppHandle) -> Vec<IgdbCachedSummary> {
             let Some(game) = read_cached_game_file(&dir.join(format!("game-{id}.json"))) else {
                 continue;
             };
-            let mut summary = summary_from_game(game, Vec::new(), Vec::new());
+            let mut summary = summary_from_game(game, Vec::new(), Vec::new(), CACHE_SCHEMA);
             summary.app_keys = vec![app_name];
             rows.push(summary);
         }
@@ -2236,7 +2242,7 @@ pub async fn igdb_enrich_external_batch(
             .filter(|id| *id > 0)
         {
             if let Some(cached) = read_cached_game(&app, id) {
-                out.push(summary_from_game(cached, Vec::new(), vec![ext_key]));
+                out.push(summary_from_game(cached, Vec::new(), vec![ext_key], CACHE_SCHEMA));
                 continue;
             }
         }
@@ -2313,7 +2319,7 @@ pub async fn igdb_enrich_external_batch(
                 }
                 lookup_keys.push(norm);
             }
-            out.push(summary_from_game(game, lookup_keys, ext_keys));
+            out.push(summary_from_game(game, lookup_keys, ext_keys, CACHE_SCHEMA));
         }
     }
 
@@ -2981,6 +2987,7 @@ mod tests {
         assert_eq!(items[0].collections, vec!["Cyberpunk"]);
         assert_eq!(items[0].franchises, vec!["Cyberpunk"]);
         assert_eq!(items[0].developer, "CD Projekt RED");
+        assert_eq!(items[0].schema, CACHE_SCHEMA);
         let batch_q = external_batch_query(1, &["730".to_string(), "1091500".to_string()]);
         assert!(batch_q.contains("external_game_source = 1"));
         assert!(batch_q.contains("uid = (\"730\",\"1091500\")"));
@@ -3020,7 +3027,7 @@ mod tests {
     }
 
     #[test]
-    fn cached_game_from_older_schema_is_ignored() {
+    fn legacy_summary_cache_keeps_scores_while_full_game_cache_refetches() {
         let dir = std::env::temp_dir().join(format!(
             "efxlve_igdb_schema_test_{}",
             std::process::id()
@@ -3028,18 +3035,43 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
-        let sample = serde_json::json!({ "id": 5, "name": "Old Cache" });
-        let cached = CachedGame {
+        let sample = serde_json::json!({
+            "id": 5,
+            "name": "Old Cache",
+            "first_release_date": 1_086_048_000_i64,
+            "rating": 81.2,
+            "genres": [{ "name": "Action" }],
+            "franchises": [{ "name": "Legacy Series" }],
+            "involved_companies": [{ "developer": true, "company": { "name": "Old Studio" } }]
+        });
+        let legacy = CachedGame {
             schema: CACHE_SCHEMA - 1,
             game: map_game(&sample, &AgeTables::default()),
         };
+        let legacy_path = dir.join("game-5.json");
+        std::fs::write(&legacy_path, serde_json::to_string(&legacy).unwrap()).unwrap();
+        let ancient = CachedGame {
+            schema: SUMMARY_MIN_SCHEMA - 1,
+            game: map_game(&serde_json::json!({ "id": 4, "name": "Too Old" }), &AgeTables::default()),
+        };
         std::fs::write(
-            dir.join("game-5.json"),
-            serde_json::to_string(&cached).unwrap(),
+            dir.join("game-4.json"),
+            serde_json::to_string(&ancient).unwrap(),
         )
         .unwrap();
 
-        assert!(read_cached_library_dir(&dir).is_empty());
+        // Opening the full page must fetch the current shape, while the boot
+        // summary still supplies the score, year, genres and developer.
+        assert!(read_cached_game_file(&legacy_path).is_none());
+        let items = read_cached_library_dir(&dir);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].schema, CACHE_SCHEMA - 1);
+        assert_eq!(items[0].rating, Some(81));
+        assert_eq!(items[0].release_year, Some(2004));
+        assert_eq!(items[0].genres, vec!["Action"]);
+        assert_eq!(items[0].developer, "Old Studio");
+        assert!(items[0].collections.is_empty());
+        assert_eq!(items[0].franchises, vec!["Legacy Series"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

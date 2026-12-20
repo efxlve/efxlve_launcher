@@ -100,6 +100,8 @@ export interface IgdbCachedSummary {
   /** IGDB collections ("series"), the direct series first. */
   collections: string[];
   franchises: string[];
+  /** Cache schema the summary was read from; schema < 7 lacks split series fields. */
+  schema?: number;
 }
 
 export const igdbStatus = () => invoke<IgdbStatus>("igdb_status");

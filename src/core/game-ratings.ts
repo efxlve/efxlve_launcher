@@ -291,9 +291,18 @@ export function ratingBucket(score: number | null): LibRatingBucket {
   return "under50";
 }
 
-function applyIgdbSummaries(rows: IgdbCachedSummary[]): boolean {
+/** Schema that introduced the separate collections/franchises series fields. */
+const IGDB_SERIES_SCHEMA = 7;
+
+/**
+ * Applies cached IGDB summaries to the library index. Legacy schema 5/6 rows
+ * still supply ratings, years, genres and developers, but stay out of the
+ * enriched set so the background pass refreshes only their series fields.
+ */
+export function applyIgdbSummaries(rows: IgdbCachedSummary[]): boolean {
   let changed = false;
   for (const row of rows) {
+    const legacySeries = typeof row.schema === "number" && row.schema < IGDB_SERIES_SCHEMA;
     const keys: string[] = [];
     if (row.normalizedTitle) keys.push(`meta:${row.normalizedTitle}`);
     for (const lk of row.lookupKeys) {
@@ -326,7 +335,7 @@ function applyIgdbSummaries(rows: IgdbCachedSummary[]): boolean {
       changed = true;
     }
     const seriesNames = seriesNamesOf(row);
-    for (const k of keys) if (k) S.igdbEnrichedKeys.add(k);
+    for (const k of keys) if (k && !legacySeries) S.igdbEnrichedKeys.add(k);
     if (seriesNames.length > 0) {
       for (const k of keys) if (k) S.gameSeries.set(k, seriesNames);
       changed = true;

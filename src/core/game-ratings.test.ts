@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { IgdbGame } from "../igdb";
-import { cachedFranchiseOf, cachedSeriesOf, hasIgdbData, recordLiveIgdbGame } from "./game-ratings";
+import { applyIgdbSummaries, cachedFranchiseOf, cachedSeriesOf, hasIgdbData, recordLiveIgdbGame } from "./game-ratings";
 import { S } from "./state";
 
 function igdbGame(partial: Partial<IgdbGame>): IgdbGame {
@@ -64,6 +64,39 @@ describe("IGDB series index", () => {
 
     expect(cachedFranchiseOf("gog:1", "Yakuza Kiwami")).toBe("Yakuza: Like a Dragon");
     expect(cachedSeriesOf("gog:1", "Yakuza Kiwami")).toEqual(["Yakuza: Like a Dragon"]);
+  });
+
+  it("keeps a legacy cached summary usable while leaving it retryable", () => {
+    S.cachedGenres = new Map();
+    S.cachedDevelopers = new Map();
+    S.cachedReleaseYears = new Map();
+    const summary = {
+      id: 5,
+      name: "Old Game",
+      normalizedTitle: "oldgame",
+      lookupKeys: ["oldgame"],
+      externalKeys: [],
+      appKeys: [],
+      rating: 81,
+      releaseYear: 2004,
+      developer: "Old Studio",
+      genres: ["Action"],
+      themes: [],
+      collections: [],
+      franchises: ["Legacy Series"],
+      schema: 6,
+    };
+    expect(applyIgdbSummaries([summary])).toBe(true);
+    expect(S.cachedReleaseYears.get("meta:oldgame")).toBe(2004);
+    expect(S.cachedDevelopers.get("meta:oldgame")).toBe("Old Studio");
+    expect(S.cachedGenres.get("meta:oldgame")).toEqual(["Action"]);
+    expect(S.gameSeries.get("meta:oldgame")).toEqual(["Legacy Series"]);
+    // Not marked enriched, so the background pass refreshes the series fields.
+    expect(S.igdbEnrichedKeys.has("meta:oldgame")).toBe(false);
+    expect(hasIgdbData("epic:oldgame", "Old Game")).toBe(false);
+
+    applyIgdbSummaries([{ ...summary, collections: ["Legacy Series"], schema: 7 }]);
+    expect(S.igdbEnrichedKeys.has("meta:oldgame")).toBe(true);
   });
 
   it("remembers an answered game even when it belongs to no series", () => {
