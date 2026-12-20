@@ -9,14 +9,14 @@
   grid-template-columns: 276px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-  min-height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 86px);
+  min-height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 76px);
 }
 
 /* --- Left master tree --- */
 .lib-split-nav {
   position: sticky;
   top: 0;
-  height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 86px);
+  height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 76px);
   display: flex;
   flex-direction: column;
   min-width: 0;

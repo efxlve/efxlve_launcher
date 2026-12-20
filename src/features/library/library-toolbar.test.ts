@@ -5,6 +5,7 @@ import type { EpicSummary } from "../../epic-model";
 import { t } from "../../i18n";
 import {
   closeLibraryMenus,
+  mountLibraryHeaderToolbar,
   quickViewActive,
   renderLibraryToolbar,
   setLibraryMenu,
@@ -193,5 +194,23 @@ describe("library toolbar", () => {
     S.epicViewMode = "split";
     const splitHtml = renderLibraryToolbar();
     expect(splitHtml).toMatch(/id="lib-view-density-wrap"[^>]*hidden/);
+  });
+
+  it("mounts the utility bar into #lib-header-toolbar and hides it when inactive", () => {
+    document.body.innerHTML = `<header id="page-header"><div id="lib-header-toolbar" hidden></div></header>`;
+    expect(mountLibraryHeaderToolbar(true)).toBe(true);
+    const host = document.getElementById("lib-header-toolbar")!;
+    expect(host.hidden).toBe(false);
+    expect(host.querySelector("#lib-search-input")).toBeTruthy();
+
+    // Preserves focus on #lib-search-input across re-syncs.
+    const input = document.getElementById("lib-search-input") as HTMLInputElement;
+    input.focus();
+    mountLibraryHeaderToolbar(true);
+    expect(document.activeElement).toBe(input);
+
+    mountLibraryHeaderToolbar(false);
+    expect(host.hidden).toBe(true);
+    expect(host.innerHTML).toBe("");
   });
 });

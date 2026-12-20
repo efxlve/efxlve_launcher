@@ -53,7 +53,7 @@ import {
   summaryMatchesSmartMembership,
 } from "../collections/collection-rule-facts";
 import { renderLibraryContext } from "./library-context";
-import { closeLibraryMenus, renderLibraryToolbar, syncLibraryToolbar, syncStoreMenuInToolbar } from "./library-toolbar";
+import { closeLibraryMenus, mountLibraryHeaderToolbar, renderLibraryNavStrip, renderLibraryToolbar, syncLibraryToolbar, syncStoreMenuInToolbar } from "./library-toolbar";
 
 /**
  * Parses the search box into plain terms plus `key:value` operators:
@@ -1581,11 +1581,12 @@ export function setupLibScrollObserver(): void {
 }
 
 export function renderSkeletonLibrary(): string {
+  const mountedInHeader = mountLibraryHeaderToolbar(true);
   const cards = Array.from({ length: 12 }, () => `<div class="pcard"><div class="pcard-art skeleton"></div></div>`).join("");
   return `<div class="page lib-page no-rail">
     <div class="lib-body no-rail">
       <div class="lib-content">
-        ${renderLibraryToolbar()}
+        ${mountedInHeader ? renderLibraryNavStrip() : renderLibraryToolbar()}
         <div id="lib-results"><div class="pgrid" data-cover-size="${S.coverSize}">${cards}</div></div>
       </div>
     </div>
@@ -1790,6 +1791,7 @@ export function renderEpic(): string {
   lastCollectionsSig = collectionsSignature();
   lastCollectionRailSig = collectionRailSignature();
   if (!isTauri) {
+    mountLibraryHeaderToolbar(false);
     return emptyState("zap", t("lib.epicIntegration"), t("lib.desktopOnly"));
   }
   // Every store counts: a Steam-only player (no Epic/GOG account) must still
@@ -1812,6 +1814,7 @@ export function renderEpic(): string {
     return renderSkeletonLibrary();
   }
   if (!isAnyConnected && (S.epicPhase === "setup" || S.epicPhase === "login") && !hasGames) {
+    mountLibraryHeaderToolbar(false);
     // A brand-new install gets the welcome panel; skipping it restores the
     // plain empty state with the same account and custom-game actions.
     if (!startPanelSkipped()) return startPanelHtml();
@@ -1825,6 +1828,7 @@ export function renderEpic(): string {
     );
   }
   if (S.epicPhase === "error" && !hasGames) {
+    mountLibraryHeaderToolbar(false);
     return `
       <div class="empty-state">
         ${icon("alert-triangle", 36)}
@@ -1848,6 +1852,7 @@ export function renderEpic(): string {
   if (S.isFilterPanelOpen) {
     requestAnimationFrame(() => repaintLibFilterPanel());
   }
+  const mountedInHeader = mountLibraryHeaderToolbar(true);
   const showRail = hasGames || S.epicCollections.length > 0;
   const pageClass = `page lib-page${S.colRailCollapsed ? " col-rail-collapsed" : ""}${S.isColRailOpen ? " col-rail-open" : ""}${S.epicViewMode === "split" ? " is-split" : ""}${showRail ? "" : " no-rail"}`;
   return `
@@ -1857,7 +1862,7 @@ export function renderEpic(): string {
       <div class="lib-body${showRail ? "" : " no-rail"}">
         ${showRail ? `<div class="col-rail-host" id="col-rail-host">${renderCollectionRail()}</div>` : ""}
         <div class="lib-content">
-          ${renderLibraryToolbar()}
+          ${mountedInHeader ? renderLibraryNavStrip() : renderLibraryToolbar()}
           <div id="lib-results">${renderEpicItems()}</div>
         </div>
       </div>

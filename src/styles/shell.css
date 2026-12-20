@@ -1019,6 +1019,7 @@ html.sb-narrow .sb-toggle-label {
   height: var(--header-h); flex-shrink: 0; display: flex; align-items: center; gap: 6px;
   padding: 0 20px 0 14px; border-bottom: 1px solid var(--line);
   position: relative;
+  z-index: 30;
   /* The store child paints under the header, so a transparent bar showed the
      shop's hero art behind the title. Every theme gets an opaque strip. */
   background: var(--bg);

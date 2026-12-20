@@ -123,18 +123,13 @@ toolbar shows the `Collections` toggle and the segmented quick views
   Pin toggles and reorders refresh only the rail host via
   `refreshCollectionRailInPlace()`.
 
-### 2.3 Navigation strip & Toolbar (`src/features/library/library-toolbar.ts`)
+### 2.3 Header utility bar & Navigation strip (`src/features/library/library-toolbar.ts`)
 
-- **Tier 1 — Navigation strip (`.lib-nav-strip`, 36 px, scrolls with page):**
-  Shown while the Collections rail is unpinned (default) or in Split view;
-  hides automatically when the rail is pinned. Left side carries borderless text
-  tabs (`All`, `Installed` and `Favorites` with inline counts when non-zero, a
-  thin hairline divider, and up to three user-pinned collections) with a 2 px
-  bottom accent underline on the active tab. Right side holds the quiet
-  `Collections` drawer trigger (`open-col-rail`, `Ctrl+B`).
-- **Tier 2 — Sticky utility bar (`.lib-head.lib-toolbar`, 40 px):**
-  Auto-hides on downward scroll through `library-head.ts` (state classes live
-  on `#view`).
+- **Header utility bar (`#lib-header-toolbar > .lib-head.lib-toolbar`, inside `#page-header`):**
+  Mounted directly into the empty right span of `#page-header` next to `+` while
+  viewing the Library (hidden on other pages, game pages, and setup/error
+  states), keeping Search and tools permanently reachable while scrolling and
+  letting covers start higher.
   - **Left:** Scoped library search (`#lib-search-input`) with search icon,
     clear button and `/` hint, bound to `S.query` with a 120 ms debounce
     (`queueLibrarySearch`). `/` and `Ctrl+F` focus the field; `Esc` clears it,
@@ -143,7 +138,17 @@ toolbar shows the `Collections` toggle and the segmented quick views
   - **Right:** Quiet resting controls (surfaces appear on hover, open menu, or
     active state): `All Stores`, `Sort`, concise `Group` (`Group by` when off,
     otherwise the active dimension such as `Install status` or `Letter (A–Z)`),
-    `Filters` with active-count badge, `View` popover and `⋯` overflow.
+    `Filters` with active-count badge, `View` popover and `⋯` overflow. Labels
+    collapse to icon + tooltip under 1340 px so `Library` and the game count
+    never clip.
+- **Navigation strip (`.lib-nav-strip`, 36 px, scrolls with page):**
+  Shown directly under `#page-header` while the Collections rail is unpinned
+  (default) or in Split view; hides automatically when the rail is pinned. Left
+  side carries borderless text tabs (`All`, `Installed` and `Favorites` with
+  inline counts when non-zero, a thin hairline divider, and up to three
+  user-pinned collections) with a 2 px bottom accent underline on the active
+  tab. Right side holds the quiet `Collections` drawer trigger (`open-col-rail`,
+  `Ctrl+B`).
   - The **View** popover holds the **`Grid` / `List` / `Split`** segmented
     control and the density list for Grid (`Auto` at 6 columns on 1080p/1440p
     and 7 above 1760 px, `Micro` at 108 px minimum tiles, `Compact`, `Standard`,

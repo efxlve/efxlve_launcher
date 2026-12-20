@@ -18,7 +18,7 @@
   justify-content: space-between;
   gap: 16px;
   min-height: 36px;
-  margin: -6px 0 12px;
+  margin: -8px 0 14px;
   border-bottom: 1px solid var(--line);
 }
 .lib-page.col-rail-collapsed .lib-nav-strip,
@@ -152,7 +152,40 @@
 }
 .lib-col-toggle-label { white-space: nowrap; }
 
-/* --- Tier 2: Sticky utility toolbar --- */
+/* --- Header-mounted Library utility toolbar (inside #page-header) --- */
+.lib-header-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-inline: 16px 4px;
+}
+.lib-header-toolbar[hidden] { display: none !important; }
+.lib-header-toolbar .lib-head.lib-toolbar {
+  position: static;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  gap: clamp(6px, 0.9vw, 12px);
+  justify-content: flex-end;
+  transform: none;
+  background: transparent;
+  box-shadow: none;
+}
+.lib-header-toolbar .lib-toolbar-left {
+  flex: 0 1 280px;
+  min-width: 130px;
+}
+.lib-header-toolbar .lib-search-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  height: 32px;
+}
+
+/* --- Tier 2: Sticky utility toolbar (fallback when rendered inside #view) --- */
 .lib-head {
   display: flex;
   align-items: center;
@@ -370,6 +403,11 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
 .lib-more-item:hover svg { color: var(--text-2); }
 
 /* --- Responsive toolbar: labels collapse to icon + tooltip --- */
+@media (max-width: 1340px) {
+  .lib-header-toolbar .btn-label { display: none; }
+  .lib-header-toolbar .lib-sort-btn { gap: 4px; padding: 0 7px; }
+  .lib-header-toolbar .lib-store-chevron { margin-left: 0; }
+}
 @media (max-width: 1180px) {
   .lib-toolbar .btn-label { display: none; }
   .lib-toolbar .lib-sort-btn { gap: 4px; padding: 0 7px; }
@@ -381,6 +419,8 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   .lib-page.no-rail .lib-nav-right { display: none; }
 }
 @media (max-width: 900px) {
+  .lib-header-toolbar { margin-inline: 8px 2px; }
+  .lib-header-toolbar .lib-toolbar-left { flex: 1 1 120px; min-width: 96px; }
   .lib-head.lib-toolbar { gap: 6px; }
   .lib-tools { gap: 2px; }
   .lib-search-wrap { max-width: none; padding: 0 6px 0 8px; }

@@ -121,20 +121,11 @@ function groupButtonLabel(currentLabel: string): string {
   return S.libGroupBy === "none" ? t("lib.groupByHeader") : currentLabel;
 }
 
-/** Navigation strip + sticky utility bar; lives inside `.lib-content` above `#lib-results`. */
-export function renderLibraryToolbar(): string {
-  const sortOpts = getSortOptions();
-  const currentSort = sortOpts.find((option) => option.id === S.epicSort) ?? sortOpts[0];
-  const groupOpts = getGroupByOptions();
-  const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
-  const filterCount = libFiltersActiveCount();
-  const total = totalLibraryGamesCount();
+/** Tier 1 borderless navigation strip (`All`, `Installed`, `Favorites`, pinned collections, `Collections`). */
+export function renderLibraryNavStrip(): string {
   const counts = quickViewCounts();
   const colCount = S.epicCollections.length;
   const drawerLens = hasDrawerLensActive();
-  const viewIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
-  const viewTitle = S.epicViewMode === "list" ? t("lib.viewList") : S.epicViewMode === "split" ? t("lib.viewSplit") : t("lib.viewGrid");
-  const menu = S.libOpenMenu;
   return `
     <nav class="lib-nav-strip" aria-label="${esc(t("lib.quickViews"))}">
       <div class="lib-nav-left">
@@ -152,7 +143,21 @@ export function renderLibraryToolbar(): string {
           ${colCount > 0 ? `<span class="lib-tab-count tabular-nums">${colCount}</span>` : ""}
         </button>
       </div>
-    </nav>
+    </nav>`;
+}
+
+/** Tier 2 utility bar (Search, Stores, Sort, Group, Filters, View, More). Mounted in `#page-header`. */
+export function renderLibraryUtilityBar(): string {
+  const sortOpts = getSortOptions();
+  const currentSort = sortOpts.find((option) => option.id === S.epicSort) ?? sortOpts[0];
+  const groupOpts = getGroupByOptions();
+  const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
+  const filterCount = libFiltersActiveCount();
+  const total = totalLibraryGamesCount();
+  const viewIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
+  const viewTitle = S.epicViewMode === "list" ? t("lib.viewList") : S.epicViewMode === "split" ? t("lib.viewSplit") : t("lib.viewGrid");
+  const menu = S.libOpenMenu;
+  return `
     <div class="lib-head lib-toolbar" role="toolbar" aria-label="${esc(t("nav.library"))}">
       <div class="lib-toolbar-left">
         <div class="lib-search-wrap">
@@ -213,6 +218,37 @@ export function renderLibraryToolbar(): string {
         </div>
       </div>
     </div>`;
+}
+
+/**
+ * Mounts or updates the Library utility bar inside `#page-header`'s
+ * `#lib-header-toolbar` slot. Returns true when the header slot exists in the
+ * DOM; callers fall back to inline rendering when absent (e.g. unit tests).
+ */
+export function mountLibraryHeaderToolbar(show: boolean): boolean {
+  const host = document.getElementById("lib-header-toolbar");
+  if (!host) return false;
+  if (!show || S.view !== "library") {
+    host.hidden = true;
+    host.innerHTML = "";
+    return true;
+  }
+  const keepInPlace =
+    Boolean(host.firstElementChild) &&
+    (document.activeElement?.id === "lib-search-input" || S.libOpenMenu !== null);
+  if (keepInPlace) {
+    syncLibraryToolbar();
+    syncStoreMenuInToolbar();
+  } else {
+    host.innerHTML = renderLibraryUtilityBar();
+  }
+  host.hidden = Boolean(S.currentModalAppName);
+  return true;
+}
+
+/** Combined navigation strip + utility bar (used in tests and when no header slot exists). */
+export function renderLibraryToolbar(): string {
+  return `${renderLibraryNavStrip()}${renderLibraryUtilityBar()}`;
 }
 
 /**

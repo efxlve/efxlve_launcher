@@ -262,6 +262,11 @@ export function updatePageHeader(): void {
       if (S.libOpenMenu) S.libOpenMenu = null;
     }
   }
+  // Library utility controls live in the page header while viewing the library.
+  const libHeaderToolbar = document.getElementById("lib-header-toolbar");
+  if (libHeaderToolbar) {
+    libHeaderToolbar.hidden = !showLibFilters || !libHeaderToolbar.firstElementChild;
+  }
   // The library toolbar search replaces the global palette pill on this page.
   const headerSearch = document.querySelector<HTMLElement>("#page-header .page-search");
   if (headerSearch) headerSearch.hidden = S.view === "library";
