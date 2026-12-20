@@ -1,13 +1,13 @@
 //! Optional Discord access relay for the launcher's embedded Discord page (Windows only).
 //!
 //! Some networks block Discord at two layers: poisoned plain DNS and SNI/DPI
-//! resets on the first TLS packet. With the setting on, the launcher embeds
-//! ByeDPI (`ciadpi.exe`, MIT) and starts it as a loopback SOCKS5 proxy, plus a
-//! tiny loopback HTTP CONNECT relay and a PAC server. The relay resolves Discord
-//! hostnames over DNS-over-HTTPS (Cloudflare with a Google fallback), hands the
-//! resolved IPv4 address to ByeDPI, and ByeDPI reshapes the first TLS packet.
-//! Only the Discord domains in the PAC script use the relay; every other webview
-//! request stays direct.
+//! resets on the first TLS packet. With the setting on, the launcher downloads
+//! the SHA-256-pinned ByeDPI release (`ciadpi.exe`, MIT), starts it as a
+//! loopback SOCKS5 proxy, plus a tiny loopback HTTP CONNECT relay and a PAC
+//! server. The relay resolves Discord hostnames over DNS-over-HTTPS
+//! (Cloudflare with a Google fallback), hands the resolved IPv4 address to
+//! ByeDPI, and ByeDPI reshapes the first TLS packet. Only the Discord domains
+//! in the PAC script use the relay; every other webview request stays direct.
 //!
 //! WebView2 reads its proxy configuration when the environment is created, so
 //! the setting applies on the next launcher start: startup writes the PAC URL
@@ -21,7 +21,7 @@ use std::sync::Mutex;
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscordAccessStatus {
-    /// Windows is the only platform with the bundled ByeDPI binary.
+    /// Windows is the only platform with the downloaded ByeDPI binary.
     pub supported: bool,
     /// Saved preference; it applies on the next launcher start.
     pub enabled: bool,
@@ -410,7 +410,7 @@ pub fn apply_startup(app: &tauri::AppHandle) {
     let _ = app;
 }
 
-/// Stops the bundled relay process when the launcher exits. A crashed launcher
+/// Stops the relay process when the launcher exits. A crashed launcher
 /// leaves no usable proxy configuration behind: the next start kills the stale
 /// process by its private path before extracting and launching it again.
 pub fn shutdown() {
@@ -439,16 +439,28 @@ pub fn discord_access_status(app: tauri::AppHandle) -> DiscordAccessStatus {
 }
 
 /// Saves the toggle. WebView2 proxy switches are fixed at startup, so the
-/// running session keeps its current mode until the launcher restarts.
+/// running session keeps its current mode until the launcher restarts. Turning
+/// the setting on downloads and verifies the pinned ByeDPI binary now so the
+/// next start can use it without embedding it in the launcher executable.
 #[tauri::command]
-pub fn discord_access_set(app: tauri::AppHandle, enabled: bool) -> DiscordAccessStatus {
+pub async fn discord_access_set(
+    app: tauri::AppHandle,
+    enabled: bool,
+) -> Result<DiscordAccessStatus, String> {
     if !cfg!(windows) {
-        return discord_access_status(app);
+        return Ok(discord_access_status(app));
+    }
+    #[cfg(windows)]
+    if enabled {
+        backend::ensure_ciadpi(&app).await?;
+        if let Ok(mut slot) = STARTUP_ERROR.lock() {
+            *slot = None;
+        }
     }
     let mut settings = crate::load_settings(&app);
     settings.discord_access_enabled = Some(enabled);
     crate::save_settings(&app, &settings);
-    discord_access_status(app)
+    Ok(discord_access_status(app))
 }
 
 #[cfg(windows)]
@@ -466,7 +478,15 @@ mod backend {
     use tokio::net::{TcpListener, TcpStream};
     use tokio::time::timeout;
 
-    const CIADPI_BYTES: &[u8] = include_bytes!("../assets/byedpi/ciadpi.exe");
+    /// ByeDPI release fetched on demand when the setting is enabled. The
+    /// archive and the extracted executable are both pinned by SHA-256.
+    const BYEDPI_VERSION: &str = "v0.17.3";
+    const BYEDPI_ZIP_NAME: &str = "byedpi-17.3-x86_64-w64.zip";
+    pub(super) const BYEDPI_ZIP_SHA256: &str =
+        "70d2c94147193cb915f9c6eb5144b8d404dacbcfa90bda2383b6b211afafa456";
+    pub(super) const CIADPI_SHA256: &str =
+        "eb53ceeeb981cc6735ac24bb1e51e725280b86630e80fdf19ddc4ee4a5b54ef4";
+    const BYEDPI_DOWNLOAD_LIMIT: usize = 2 * 1024 * 1024;
     const CIADPI_LICENSE: &str = include_str!("../assets/byedpi/LICENSE");
     /// ByeDPI desync parameters proven for Discord behind Turkish ISPs: split
     /// and reorder the first TLS/HTTP packet, with `--auto=torst` trying the
@@ -545,7 +565,8 @@ mod backend {
         std::fs::create_dir_all(&dir)
             .map_err(|error| format!("create {}: {error}", dir.display()))?;
         let exe_path = dir.join("ciadpi.exe");
-        write_embedded_files(&dir, &exe_path)?;
+        write_license_file(&dir);
+        verify_installed_ciadpi(&exe_path)?;
 
         let byedpi_port = free_loopback_port()?;
         spawn_ciadpi(&exe_path, byedpi_port)?;
@@ -709,19 +730,67 @@ mod backend {
         let _ = std::fs::remove_file(&pid_path);
     }
 
-    /// Extracts the embedded ByeDPI binary and its MIT licence next to each
-    /// other, rewriting only when the file on disk differs (portable installs
-    /// and upgrades keep no stale copy).
-    fn write_embedded_files(dir: &Path, exe_path: &Path) -> Result<(), String> {
+    fn write_license_file(dir: &Path) {
         let license_path = dir.join("LICENSE-byedpi.txt");
         if std::fs::read_to_string(&license_path).ok().as_deref() != Some(CIADPI_LICENSE) {
             let _ = std::fs::write(&license_path, CIADPI_LICENSE);
         }
-        if std::fs::read(exe_path).ok().as_deref() == Some(CIADPI_BYTES) {
-            return Ok(());
+    }
+
+    pub(super) fn sha256_hex(bytes: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        format!("{:x}", Sha256::digest(bytes))
+    }
+
+    fn ciadpi_hash_matches(bytes: &[u8]) -> bool {
+        sha256_hex(bytes).eq_ignore_ascii_case(CIADPI_SHA256)
+    }
+
+    pub(super) fn verify_installed_ciadpi(exe_path: &Path) -> Result<(), String> {
+        let bytes = std::fs::read(exe_path).map_err(|_| {
+            "ByeDPI is not downloaded yet; turn Discord access off and on to download it"
+                .to_string()
+        })?;
+        if !ciadpi_hash_matches(&bytes) {
+            return Err(
+                "ByeDPI failed the checksum check; turn Discord access off and on to download it again"
+                    .to_string(),
+            );
         }
-        let tmp = dir.join("ciadpi.exe.tmp");
-        std::fs::write(&tmp, CIADPI_BYTES)
+        Ok(())
+    }
+
+    pub(super) fn extract_ciadpi_from_zip(bytes: &[u8]) -> Result<Vec<u8>, String> {
+        use std::io::Read;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+            .map_err(|error| format!("ByeDPI archive is unreadable: {error}"))?;
+        for index in 0..archive.len() {
+            let mut entry = archive
+                .by_index(index)
+                .map_err(|error| format!("ByeDPI archive entry is unreadable: {error}"))?;
+            let name = entry.name().replace('\\', "/");
+            let file_name = name.rsplit('/').next().unwrap_or("");
+            if !file_name.eq_ignore_ascii_case("ciadpi.exe") {
+                continue;
+            }
+            if entry.size() as usize > BYEDPI_DOWNLOAD_LIMIT {
+                return Err("ByeDPI executable is unexpectedly large".to_string());
+            }
+            let mut out = Vec::with_capacity(entry.size() as usize);
+            entry
+                .read_to_end(&mut out)
+                .map_err(|error| format!("reading ByeDPI executable: {error}"))?;
+            if out.len() > BYEDPI_DOWNLOAD_LIMIT {
+                return Err("ByeDPI executable is unexpectedly large".to_string());
+            }
+            return Ok(out);
+        }
+        Err("ByeDPI archive does not contain ciadpi.exe".to_string())
+    }
+
+    fn install_ciadpi(dir: &Path, exe_path: &Path, bytes: &[u8]) -> Result<(), String> {
+        let tmp = dir.join("ciadpi.exe.download");
+        std::fs::write(&tmp, bytes)
             .map_err(|error| format!("write {}: {error}", tmp.display()))?;
         let mut last_error = String::new();
         for _ in 0..10 {
@@ -735,7 +804,58 @@ mod backend {
             last_error = io::Error::last_os_error().to_string();
             std::thread::sleep(Duration::from_millis(100));
         }
+        let _ = std::fs::remove_file(&tmp);
         Err(format!("install {}: {last_error}", exe_path.display()))
+    }
+
+    /// Downloads the pinned ByeDPI release archive, verifies its SHA-256,
+    /// extracts `ciadpi.exe`, verifies the executable's own SHA-256 and stores
+    /// it in the app data folder. Nothing executable ships inside the launcher.
+    pub(super) async fn ensure_ciadpi(app: &tauri::AppHandle) -> Result<(), String> {
+        let dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|error| format!("app data dir: {error}"))?
+            .join("discord-access");
+        std::fs::create_dir_all(&dir)
+            .map_err(|error| format!("create {}: {error}", dir.display()))?;
+        let exe_path = dir.join("ciadpi.exe");
+        write_license_file(&dir);
+        if let Ok(bytes) = std::fs::read(&exe_path) {
+            if ciadpi_hash_matches(&bytes) {
+                return Ok(());
+            }
+        }
+        let url = format!(
+            "https://github.com/hufrea/byedpi/releases/download/{BYEDPI_VERSION}/{BYEDPI_ZIP_NAME}"
+        );
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(90))
+            .build()
+            .map_err(|error| format!("ByeDPI download client: {error}"))?;
+        let response = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|error| format!("ByeDPI download failed: {error}"))?;
+        if !response.status().is_success() {
+            return Err(format!("ByeDPI download failed: HTTP {}", response.status()));
+        }
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|error| format!("ByeDPI download failed: {error}"))?;
+        if bytes.len() > BYEDPI_DOWNLOAD_LIMIT {
+            return Err("ByeDPI archive is unexpectedly large".to_string());
+        }
+        if !sha256_hex(&bytes).eq_ignore_ascii_case(BYEDPI_ZIP_SHA256) {
+            return Err("ByeDPI archive failed the checksum check".to_string());
+        }
+        let exe = extract_ciadpi_from_zip(&bytes)?;
+        if !ciadpi_hash_matches(&exe) {
+            return Err("ByeDPI executable failed the checksum check".to_string());
+        }
+        install_ciadpi(&dir, &exe_path, &exe)
     }
 
     fn spawn_ciadpi(exe_path: &Path, port: u16) -> Result<(), String> {
@@ -1416,6 +1536,53 @@ mod tests {
         assert_eq!(backend::header_end_in_peek(&[], entire), Some(36));
         assert_eq!(backend::header_end_in_peek(b"GET / HTTP/1.1\r\nHost: dis", b"cord.gg\r\n\r\n"), Some(11));
         assert_eq!(backend::header_end_in_peek(b"GET / HTTP/1.1\r\n", b"Host: disco"), None);
+    }
+
+    #[test]
+    fn pinned_byedpi_digests_are_full_sha256_hex() {
+        for digest in [backend::BYEDPI_ZIP_SHA256, backend::CIADPI_SHA256] {
+            assert_eq!(digest.len(), 64);
+            assert!(digest.chars().all(|ch| ch.is_ascii_hexdigit()));
+        }
+        assert_eq!(
+            backend::sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+    }
+
+    #[test]
+    fn release_zip_extraction_finds_ciadpi_and_rejects_others() {
+        use std::io::Write;
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        writer.start_file("ciadpi.exe", options).unwrap();
+        writer.write_all(b"fake-exe").unwrap();
+        writer.start_file("README.txt", options).unwrap();
+        writer.write_all(b"readme").unwrap();
+        let archive = writer.finish().unwrap().into_inner();
+        assert_eq!(backend::extract_ciadpi_from_zip(&archive).unwrap(), b"fake-exe");
+
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        writer.start_file("other.exe", options).unwrap();
+        writer.write_all(b"other").unwrap();
+        let archive = writer.finish().unwrap().into_inner();
+        assert!(backend::extract_ciadpi_from_zip(&archive).is_err());
+    }
+
+    #[test]
+    fn installed_ciadpi_must_match_the_pinned_digest() {
+        let path = std::env::temp_dir().join(format!(
+            "efxlve-ciadpi-test-{}-{}.exe",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        assert!(backend::verify_installed_ciadpi(&path).is_err());
+        std::fs::write(&path, b"corrupted").unwrap();
+        assert!(backend::verify_installed_ciadpi(&path).is_err());
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
