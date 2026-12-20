@@ -41,6 +41,14 @@ describe("series title heuristics", () => {
     expect(trailingOfSeriesName("Portal 2")).toBe("");
   });
 
+  it("folds Turkish dotted and dotless I like English for series detection", () => {
+    expect(seriesPrefixOfTitle("HITMAN 2")).toBe("hitman");
+    expect(seriesPrefixOfTitle("Hitman 2")).toBe("hitman");
+    expect(seriesPrefixOfTitle("FINAL FANTASY VII")).toBe("final fantasy");
+    expect(trailingOfSeriesName("Rise of the HITMAN")).toBe("hitman");
+    expect(seriesTitleCase("infinite")).toBe("Infinite");
+  });
+
   it("folds Roman numerals while keeping pronouns intact", () => {
     expect(titleSortKey("Final Fantasy VII Remake")).toBe("Final Fantasy 7 Remake");
     expect(titleSortKey("I Am Alive")).toBe("I Am Alive");

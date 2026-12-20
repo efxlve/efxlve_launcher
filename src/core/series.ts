@@ -8,8 +8,6 @@
  * without the renderer or Tauri.
  */
 
-import { S } from "./state";
-
 export const SERIES_ID_PREFIX = "series:";
 
 /** Virtual collection id for a series row in the library filter. */
@@ -82,10 +80,14 @@ export function titleSortKey(title: string): string {
 const LEADING_ARTICLES = new Set(["the", "a", "an"]);
 const SERIES_CONNECTORS = new Set(["of", "the", "and", "in", "to", "for", "on", "at", "from", "vs"]);
 
+/** English-style case folding that never maps `I` to Turkish dotless `ı`. */
+function lowerWord(value: string): string {
+  return value.replace(/\u0130/g, "I").replace(/\u0131/g, "i").toLowerCase();
+}
+
 /** Lowercase words for the series heuristic, apostrophes joined so "Assassin's" stays one word. */
-export function seriesWordTokens(title: string, language = S.appLanguage || "en"): string[] {
-  const clean = titleSortKey(title)
-    .toLocaleLowerCase(language)
+export function seriesWordTokens(title: string): string[] {
+  const clean = lowerWord(titleSortKey(title))
     .replace(/['’ʼ`]/g, "")
     .replace(/^(?:tom clancys|sid meiers)\s+/i, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
@@ -102,8 +104,8 @@ export function seriesWordTokens(title: string, language = S.appLanguage || "en"
  * Franchise prefix: up to two substantive words (bridging connector prepositions
  * like "Call of Duty" or "God of War"), stopping before numeric sequel tokens.
  */
-export function seriesPrefixOfTitle(title: string, language = S.appLanguage || "en"): string {
-  const words = seriesWordTokens(title, language);
+export function seriesPrefixOfTitle(title: string): string {
+  const words = seriesWordTokens(title);
   if (words.length === 0) return "";
   const out: string[] = [];
   let substantive = 0;
@@ -122,8 +124,8 @@ export function seriesPrefixOfTitle(title: string, language = S.appLanguage || "
 }
 
 /** Extracts trailing "<X> of (the) <Series>" candidate ("Rise of the Tomb Raider" -> "tomb raider"). */
-export function trailingOfSeriesName(title: string, language = S.appLanguage || "en"): string {
-  const words = seriesWordTokens(title, language);
+export function trailingOfSeriesName(title: string): string {
+  const words = seriesWordTokens(title);
   if (words.length < 3) return "";
   for (let i = 1; i < words.length - 1; i++) {
     if (words[i] !== "of" && words[i] !== "from") continue;
@@ -131,7 +133,7 @@ export function trailingOfSeriesName(title: string, language = S.appLanguage || 
     if (words[start] === "the" && start + 1 < words.length) start++;
     const tail = words.slice(start);
     if (tail.length === 0 || /^\d+$/.test(tail[0])) continue;
-    const candidate = seriesPrefixOfTitle(tail.join(" "), language);
+    const candidate = seriesPrefixOfTitle(tail.join(" "));
     if (candidate && (tail.length >= 2 || candidate.length >= 6)) {
       return candidate;
     }
@@ -149,9 +151,9 @@ export function seriesTitleCase(prefix: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .map((word, index) => {
-      const lower = word.toLowerCase();
+      const lower = lowerWord(word);
       if (index > 0 && MINOR_WORDS.has(lower)) return lower;
-      return lower.charAt(0).toLocaleUpperCase() + lower.slice(1);
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
     })
     .join(" ");
 }
