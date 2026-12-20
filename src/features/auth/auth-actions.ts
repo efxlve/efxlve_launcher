@@ -10,6 +10,7 @@ import { loadEpicResumableDownloads, refreshUpdates, resumePendingEpicDownload }
 import { loadEpicAchSummaries, clearEpicAchievementMemory } from "../../core/achievement-summaries";
 import { clearEpicAchievementSummaryCache } from "../../core/achievement-cache";
 import { clearAchievementAnswer } from "../../core/achievement-answer";
+import { syncUncachedLibraryIgdb } from "../../core/game-ratings";
 import { clearProfileSnapshot } from "../../core/profile-snapshot";
 import {
   clearEpicPlaytimesInMemory,
@@ -104,6 +105,7 @@ export async function refreshEpic(forceSync = false): Promise<void> {
     pruneRecent();
     setEpicGamesRaw(cached.games);
     S.epicPhase = "library";
+    void syncUncachedLibraryIgdb(1500);
     if (forceSync) S.epicSyncing = true;
     // Paint the first grid from the disk image cache; cache misses keep their
     // store URL and are fetched by the browser as before.
@@ -171,6 +173,9 @@ export async function syncEpicLibrary(manual: boolean, force = false): Promise<v
     setEpicGamesRaw(egames);
     S.epicSkippedCount = eskipped.length;
     S.epicLibraryRead = true;
+    // New games from the full list may still lack IGDB metadata; the automatic
+    // pass waits for the sync flags to clear and fills the gaps in the background.
+    void syncUncachedLibraryIgdb(1200);
     S.epicSyncNote = "";
     S.epicBusyMsg = "";
     void loadEpicAchSummaries(manual);

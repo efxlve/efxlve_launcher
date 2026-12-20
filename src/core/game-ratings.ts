@@ -344,6 +344,7 @@ let ratingsLoaded = false;
 /** Serialises every IGDB library pass: the background sweep and the manual series job. */
 let igdbSyncChain: Promise<void> = Promise.resolve();
 let backgroundSyncActive = false;
+let backgroundSyncPending = false;
 const attemptedExternalUids = new Set<string>();
 const attemptedTitleApps = new Set<string>();
 
@@ -397,10 +398,11 @@ interface IgdbSyncOptions {
 }
 
 /**
- * Shared IGDB library pass. Background mode is capped per run so it stays
- * polite; the manual "update series data" job lifts both caps and reports
- * progress. Every answer is cached in Rust, so an interrupted pass resumes
- * with only the missing games next time.
+ * Shared IGDB library pass. The background sweep runs the whole uncached
+ * library at the same polite pace (850 ms between external batches, 1.1 s
+ * between title lookups), pauses while a full-page game overlay is open and
+ * retries transient failures; every answer is cached in Rust, so an
+ * interrupted pass resumes with only the missing games next time.
  */
 async function runIgdbSync(options: IgdbSyncOptions): Promise<IgdbSyncOutcome> {
   const outcome: IgdbSyncOutcome = {
@@ -554,42 +556,41 @@ async function runIgdbSync(options: IgdbSyncOptions): Promise<IgdbSyncOutcome> {
 }
 
 /**
- * Quiet background pass that enriches uncached library entries from IGDB in
- * rate-limited batches so genre, rating, year, franchise and series views
- * cover the whole library rather than only previously opened game pages.
+ * Automatic background pass that enriches the whole uncached library from
+ * IGDB in polite, rate-limited steps, so genre, rating, year, franchise and
+ * series views fill in on their own. Transient failures are retried after a
+ * pause; the pass pauses while a full-page game overlay is open and every
+ * answer is cached on disk so a later run resumes where it stopped.
  */
 export async function syncUncachedLibraryIgdb(initialDelayMs = 3500): Promise<void> {
-  if (backgroundSyncActive || !isTauri) return;
+  if (backgroundSyncActive) {
+    // New library data arrived mid-pass; run one more sweep afterwards so the
+    // games that landed late still get their IGDB answers.
+    backgroundSyncPending = true;
+    return;
+  }
+  if (!isTauri) return;
   backgroundSyncActive = true;
   try {
-    await withIgdbSyncLock(() => runIgdbSync({
-      initialDelayMs,
-      maxExternalBatches: 30,
-      titleBudget: 20,
-    }));
+    let delay = initialDelayMs;
+    do {
+      backgroundSyncPending = false;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const outcome = await withIgdbSyncLock(() => runIgdbSync({
+          initialDelayMs: delay,
+          maxExternalBatches: Number.POSITIVE_INFINITY,
+          titleBudget: Number.POSITIVE_INFINITY,
+        }));
+        delay = 0;
+        if (!outcome.failed || outcome.stopped || outcome.unavailable) break;
+        if (attempt === 2 || !S.igdbConfigured || S.offlineMode) break;
+        await sleep(20_000);
+      }
+    } while (backgroundSyncPending && !S.offlineMode && S.igdbConfigured);
   } finally {
     backgroundSyncActive = false;
+    backgroundSyncPending = false;
   }
-}
-
-/**
- * Manual "update series data" job: enriches every library game IGDB has not
- * answered for yet, uncapped, and reports progress to the collections rail.
- */
-export async function syncLibrarySeriesData(
-  onProgress?: (progress: IgdbSyncProgress) => void,
-  isCancelled?: () => boolean,
-): Promise<IgdbSyncOutcome> {
-  if (!isTauri) {
-    return { enriched: 0, done: 0, total: 0, stopped: false, failed: false, unavailable: true };
-  }
-  return withIgdbSyncLock(() => runIgdbSync({
-    initialDelayMs: 0,
-    maxExternalBatches: Number.POSITIVE_INFINITY,
-    titleBudget: Number.POSITIVE_INFINITY,
-    onProgress,
-    isCancelled,
-  }));
 }
 
 /**

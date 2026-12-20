@@ -44,7 +44,7 @@ import { sideCard, sortDrawerCards, type DrawerCardId } from "./side-widgets";
 import { storeLogo } from "../store/store-logos";
 import { holdStoreForCover } from "../store/store-view";
 import { customLogoOf, getLogoLayout, initLogoHeroDrag, logoStyleVars, LOGO_ANCHOR_ORDER } from "../cover/logo-layout";
-import { recordLiveCritic, recordLiveSteamDetails } from "../../core/game-ratings";
+import { recordLiveCritic, recordLiveSteamDetails, syncUncachedLibraryIgdb } from "../../core/game-ratings";
 import { recordLiveHltb } from "../../core/hltb-times";
 import { setGameSceneArt } from "../../core/game-scene";
 import { S } from "../../core/state";
@@ -1389,6 +1389,9 @@ function ensureIgdbTransport(onReady: () => void): void {
       S.igdbMode = status.mode;
       S.igdbProxyUrl = status.proxyUrl;
       igdbTransport = "done";
+      // A game page can be the first place the transport status is known;
+      // kick off the automatic library enrichment if it is configured.
+      if (status.configured) void syncUncachedLibraryIgdb(1200);
     })
     .catch(() => {
       // A later game page gets another try after the cooldown.

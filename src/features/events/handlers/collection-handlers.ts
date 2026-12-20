@@ -50,10 +50,8 @@ import {
 } from "../../collections/collections-rail";
 import { syncPinnedToolbarChips } from "../../library/library-toolbar";
 import {
-  cancelSeriesSync,
   createCollectionFromSeries,
   snapshotSeriesToManual,
-  startSeriesSync,
   upgradeManualCollectionToSeries,
 } from "../../collections/series-actions";
 import {
@@ -135,14 +133,6 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       if (seriesKey) void createCollectionFromSeries(seriesKey, act === "series-pin");
       return true;
     }
-
-    case "series-sync":
-      void startSeriesSync();
-      return true;
-
-    case "series-sync-cancel":
-      cancelSeriesSync();
-      return true;
 
     case "open-collections":
       // The rail filters the library, so open the page that owns it first.

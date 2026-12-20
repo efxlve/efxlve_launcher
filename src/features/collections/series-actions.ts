@@ -1,17 +1,15 @@
 /**
- * Actions behind the Series rows: save/pin a series as a smart collection, run
- * the manual IGDB "update series data" job and offer the snapshot / upgrade
- * paths for collections that mirror a series.
+ * Actions behind the Series rows: save/pin a series as a smart collection and
+ * offer the snapshot / upgrade paths for collections that mirror a series.
  *
  * Series detection itself is computed in `library/library-series.ts`; this
- * module turns the current series view into stored collections and wires the
- * sync job's progress into the rail.
+ * module turns the current series view into stored collections. IGDB
+ * enrichment runs automatically in the background (`core/game-ratings.ts`).
  */
 
 import { isCollectionPinned, toggleCollectionPin, MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
 import type { CollectionRules } from "../../core/collection-rules";
 import { askChoice } from "../../core/confirm-dialog";
-import { syncLibrarySeriesData, type IgdbSyncProgress } from "../../core/game-ratings";
 import { render } from "../../core/render";
 import { canonicalGameTitle, summaryOf } from "../../core/selectors";
 import { S, applyTabSort } from "../../core/state";
@@ -22,7 +20,6 @@ import { t } from "../../i18n";
 import { seriesMembership } from "../library/library-series";
 import { resetCardChunk } from "../library/library-view";
 import { loadEpicCollections } from "./collections-view";
-import { updateSeriesSyncUi } from "./collections-rail";
 import {
   collectionMemberGames,
   collectionNameTokens,
@@ -286,56 +283,4 @@ export async function upgradeManualCollectionToSeries(colId: string): Promise<vo
   }
 }
 
-let seriesSyncCancelled = false;
 
-/** Runs the uncapped IGDB enrichment for every library game without an answer. */
-export async function startSeriesSync(): Promise<void> {
-  if (S.seriesSyncRunning) return;
-  if (!S.igdbConfigured) {
-    toast(t("col.seriesIgdbHint"), "");
-    return;
-  }
-  if (S.offlineMode) {
-    toast(t("col.seriesOffline"), "");
-    return;
-  }
-  seriesSyncCancelled = false;
-  S.seriesSyncRunning = true;
-  S.seriesSyncDone = 0;
-  S.seriesSyncTotal = 0;
-  updateSeriesSyncUi();
-
-  try {
-    const outcome = await syncLibrarySeriesData(
-      (progress: IgdbSyncProgress) => {
-        S.seriesSyncDone = progress.done;
-        S.seriesSyncTotal = progress.total;
-        updateSeriesSyncUi();
-      },
-      () => seriesSyncCancelled,
-    );
-    S.seriesSyncRunning = false;
-    updateSeriesSyncUi();
-    if (outcome.unavailable) {
-      toast(S.offlineMode ? t("col.seriesOffline") : t("col.seriesIgdbHint"), "");
-    } else if (outcome.failed) {
-      toast(t("col.seriesUpdateFailed"), "err");
-    } else if (outcome.stopped) {
-      toast(t("col.seriesUpdateStopped"), "");
-    } else if (outcome.total === 0) {
-      toast(t("col.seriesUpToDate"), "");
-    } else {
-      toast(t("col.seriesUpdateDone", { count: outcome.done }), "ok");
-    }
-    if (S.view === "library") render();
-  } catch (e) {
-    S.seriesSyncRunning = false;
-    updateSeriesSyncUi();
-    toast(t("col.seriesUpdateFailedWith", { msg: String(e) }), "err");
-  }
-}
-
-/** Stops the running sync after the current request; fetched answers stay cached. */
-export function cancelSeriesSync(): void {
-  if (S.seriesSyncRunning) seriesSyncCancelled = true;
-}

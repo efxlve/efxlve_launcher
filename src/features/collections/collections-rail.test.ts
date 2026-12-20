@@ -147,8 +147,10 @@ describe("collections rail", () => {
     expect(html).toContain('data-act="toggle-pinned-collection"');
     expect(html).toContain('data-act="open-new-collection-modal"');
     expect(html).toContain('data-act="open-new-smart-collection"');
-    expect(html).toContain('id="col-rail-series-foot"');
-    expect(html).not.toContain("col-rail-foot");
+    // Every section starts open, and IGDB sync is automatic: no footer or button.
+    expect(html).not.toContain('class="col-rail-section is-collapsed" data-rail-section="progress"');
+    expect(html).not.toContain("col-rail-series-foot");
+    expect(html).not.toContain('data-act="series-sync"');
     // The library quick views live in the nav strip, never duplicated in the rail.
     expect(html).not.toContain('data-rail-section="library"');
     expect(html).not.toContain("col-rail-library-row");
@@ -160,7 +162,7 @@ describe("collections rail", () => {
     expect(html).not.toContain("data-rail-tab");
   });
 
-  it("filters rows in place without dropping the series footer from the DOM", () => {
+  it("filters rows in place", () => {
     seedYakuzaLibrary();
     document.body.innerHTML = renderCollectionRail();
     filterCollectionRailRows("story");

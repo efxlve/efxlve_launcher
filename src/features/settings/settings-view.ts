@@ -17,6 +17,7 @@ import { emptyState, icon, type IconName } from "../../core/icons";
 import { discordPageVisible, hotkeyLabel, isValidHotkey, DEFAULT_OVERLAY_HOTKEY, miniPlayerVisible, notesSidebarVisible, overlayBlockedGames, overlayEnabled, overlayHotkey, screenshotsSidebarVisible, spotifyPageVisible, webAppPageVisible, youtubeMusicPageVisible, youtubePageVisible } from "../../core/page-visibility";
 import { appGetAutostart } from "../../core/window";
 import { render } from "../../core/render";
+import { syncUncachedLibraryIgdb } from "../../core/game-ratings";
 import { isOffline } from "../../core/offline";
 import { loadSettingsSnapshot, saveSettingsSnapshot } from "../../core/settings-snapshot";
 import { ensureThemeCatalog, isThemeCatalogLoaded } from "../../core/themes";
@@ -3046,6 +3047,7 @@ export async function loadSettingsView(force = false): Promise<void> {
         // The proxy is the default transport, so the row has to say when the
         // server is not deployed: otherwise the chip claims a working setup.
         refreshIgdbProxyProbe();
+        if (igdb.configured) void syncUncachedLibraryIgdb(1200);
       }
       settingsLoadedAt = Date.now();
     } catch {

@@ -75,6 +75,7 @@ import { gogDetectGalaxyGames, gogSyncGalaxyInstalled } from "../../../gog";
 import { render } from "../../../core/render";
 import { pushNavHistory, updateBadge } from "../../../core/nav";
 import { setView } from "../../store/store-view";
+import { syncUncachedLibraryIgdb } from "../../../core/game-ratings";
 import { loadSteamLibrary } from "../../library/steam-library";
 import { loadCompanionLibrary } from "../../library/companion-library";
 import { removeItchQueuedId } from "../../../core/itch-queue";
@@ -154,6 +155,7 @@ export function handleAuthAction(act: string | undefined, _t: HTMLElement, id?: 
       // The visible covers may still be metadata-only; fill them after the
       // refresh has replaced the summary map.
       prefetchVisibleAchievements();
+      void syncUncachedLibraryIgdb(2000);
       return true;
 
     case "epic-retry":

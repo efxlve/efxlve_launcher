@@ -7,7 +7,7 @@
  * membership or custom sort titles change.
  */
 
-import { cachedReleaseYearOf, cachedSeriesOf, hasIgdbData } from "../../core/game-ratings";
+import { cachedReleaseYearOf, cachedSeriesOf } from "../../core/game-ratings";
 import {
   groupLibrarySeries,
   seriesCollectionId,
@@ -154,24 +154,3 @@ export function seriesNamesForSummary(game: { appName: string; title: string; or
   return names;
 }
 
-export interface SeriesCoverage {
-  total: number;
-  /** Games IGDB has already answered for (even when they belong to no series). */
-  known: number;
-}
-
-let coverageRev = -1;
-let coverageCache: SeriesCoverage = { total: 0, known: 0 };
-
-/** How many library games carry IGDB data, for the rail footer and sync job. */
-export function librarySeriesCoverage(): SeriesCoverage {
-  if (coverageRev === S.libraryDataRev) return coverageCache;
-  const games = uniqueStoreSummaries();
-  let known = 0;
-  for (const s of games) {
-    if (hasIgdbData(s.appName, s.title)) known++;
-  }
-  coverageRev = S.libraryDataRev;
-  coverageCache = { total: games.length, known };
-  return coverageCache;
-}

@@ -71,7 +71,6 @@ Collections rail (inside .lib-body, 232 px sticky column)
 |   Call of Duty              9   |
 |   Assassin's Creed          8   |
 |   Show all 23 series            |
-|   IGDB data: … / … games        |
 +---------------------------------+
 ```
 
@@ -90,13 +89,14 @@ toolbar shows the `Collections` toggle and the segmented quick views
   rule text in the tooltip and a `sparkles` marker when no custom icon is set.
   The header carries a native `<details>` `+` menu with **New collection** and
   **New smart collection**. An empty collections list shows one muted "New collection" row.
-- **`PROGRESS` section** (collapsible, default collapsed on first run): built-in
+- **`PROGRESS` section** (collapsible, default open): built-in
   smart filters; zero-count rows stay hidden. Rows are styled quieter than user
   collections because they are computed views.
 - **`SERIES` section** (collapsible, always last at the bottom of the rail):
   every detected series renders in the shared scroll list (top-five preview
-  plus `Show all N series`) above the IGDB coverage/sync footer. Rows keep Save
-  (`series-save`) and Pin (`series-pin`) actions.
+  plus `Show all N series`). Rows keep Save (`series-save`) and Pin
+  (`series-pin`) actions. IGDB enrichment runs automatically in the background;
+  there is no coverage footer or manual refresh button.
 - **Pinning:** Pin toggles move the row to the top of `COLLECTIONS`, keep
   storage in `efxlve-pinned-collections` (max 6), and surface up to six compact
   one-click chips in the toolbar while the rail is unpinned.
@@ -252,8 +252,8 @@ when nothing is narrowed.
 
 - State and semantics of `S.epicFilter`, `S.activeCollectionId`, `S.query`,
   `S.libFilters`, `S.libGroupBy`, `S.epicViewMode`, `S.coverSize`.
-- Collections storage, smart rules, snapshots, series rules, auto-update, IGDB
-  sync job and coverage footer.
+- Collections storage, smart rules, snapshots, series rules, auto-update and
+  automatic IGDB background enrichment.
 - Filters slide-over facets, Save filters, rule builder.
 - Overview gallery (`open-col-gallery`) from the rail header and Settings.
 - Grid/list rendering, progressive chunks, cover warming, `patchLibraryGridInPlace`,

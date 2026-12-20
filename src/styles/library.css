@@ -685,15 +685,7 @@ html[dir="rtl"] .col-rail-create-menu { right: auto; left: 0; }
 .col-rail-more:hover, .col-rail-more:focus-visible { color: var(--text); background: var(--surface-2); }
 html[dir="rtl"] .col-rail-more { text-align: right; }
 .col-rail-empty { margin: 4px 6px; font-size: 12px; line-height: 1.45; color: var(--text-3); }
-.col-rail-series-foot { padding: 6px 6px 0; }
-.col-rail-series-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.col-rail-coverage { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.col-rail-link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text-2); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; transition: color var(--ease), background-color var(--ease); }
-.col-rail-link-btn:hover, .col-rail-link-btn:focus-visible { color: var(--text); background: var(--surface-2); }
 .col-rail-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--text-3); }
-.col-rail-sync { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--text-2); }
-.col-rail-sync-spinner { width: 11px; height: 11px; flex: 0 0 auto; border-width: 1.5px; }
-.col-rail-sync-text { flex: 1 1 100px; min-width: 0; font-variant-numeric: tabular-nums; }
 html.reduce-effects .col-rail, html.reduce-effects .col-rail-row, html.reduce-effects .col-rail-action { transition: none; }
 html[dir="rtl"] .col-rail { border-right: none; border-left: 1px solid var(--line); padding-right: 0; padding-left: 12px; }
 html[dir="rtl"] .col-rail-row { text-align: right; }

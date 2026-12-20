@@ -547,11 +547,8 @@ export const S = {
   libGroupBy: normalizeLibGroupBy(localStorage.getItem(LIB_GROUP_BY_KEY)),
   /** Collections rail collapsed on wide screens (default collapsed for full-width grid; pinning persists via COL_RAIL_PINNED_KEY). */
   colRailCollapsed: localStorage.getItem(COL_RAIL_PINNED_KEY) !== "true",
-  /** Collapsed sections of the collections rail: collections, progress, series. */
-  colRailCollapsedSections:
-    localStorage.getItem(COL_RAIL_SECTIONS_KEY) === null
-      ? new Set<string>(["progress"])
-      : loadStrSet(COL_RAIL_SECTIONS_KEY),
+  /** Collapsed sections of the collections rail; every section starts open. */
+  colRailCollapsedSections: loadStrSet(COL_RAIL_SECTIONS_KEY),
   /** Whether the rail's collapsible filter input is revealed on the Lists tab. */
   colRailSearchOpen: false,
   /** Whether the Series section lists every series instead of the top-five preview. */
@@ -588,10 +585,6 @@ export const S = {
   igdbProxyUrl: "" as string,
   /** null until probed; false means the shared proxy is not deployed. */
   igdbProxyReachable: null as boolean | null,
-  /** Manual "update series data" IGDB job, mirrored in the collections rail footer. */
-  seriesSyncRunning: false,
-  seriesSyncDone: 0,
-  seriesSyncTotal: 0,
   /** Rule builder modal draft: open flag, edited collection id, name, marker and rules. */
   ruleEditorOpen: false,
   ruleEditorEditingId: (null) as string | null,

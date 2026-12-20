@@ -8,6 +8,7 @@
  */
 
 import { icon } from "../../../core/icons";
+import { syncUncachedLibraryIgdb } from "../../../core/game-ratings";
 import { render } from "../../../core/render";
 import { S } from "../../../core/state";
 import { toast } from "../../../core/toast";
@@ -56,6 +57,7 @@ async function saveFromRow(): Promise<boolean> {
       toast(t("igdb.saved"), "ok");
       render();
       refreshIgdbProxyProbe();
+      void syncUncachedLibraryIgdb(1000);
       return true;
     }
     if (id || secret) {
@@ -69,6 +71,7 @@ async function saveFromRow(): Promise<boolean> {
     S.igdbProxyUrl = status.proxyUrl;
     render();
     refreshIgdbProxyProbe();
+    if (status.configured) void syncUncachedLibraryIgdb(1000);
     return status.configured;
   } catch (error) {
     toast(messageOf(error), "err");

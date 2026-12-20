@@ -3,10 +3,11 @@
  *
  * Sections in one scroll list: Collections (pinned first, manual and smart
  * user lists, "+" creation menu), Progress (built-in smart filters, visually
- * quieter) and Series at the bottom (top-five preview with "Show all",
- * coverage footer). The library quick views (All / Installed / Favorites)
- * live in the nav strip, not in this rail. Wide windows keep the rail sticky
- * and collapsible; narrow windows show the same markup as an off-canvas
+ * quieter) and Series at the bottom (top-five preview with "Show all"). The
+ * library quick views (All / Installed / Favorites) live in the nav strip, not
+ * in this rail. IGDB enrichment runs automatically in the background, so the
+ * rail carries no coverage footer or refresh button. Wide windows keep the rail
+ * sticky and collapsible; narrow windows show the same markup as an off-canvas
  * drawer. Section collapse state persists; the rail search filters rows in
  * place.
  */
@@ -20,7 +21,7 @@ import { summaryOf, uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
-import { librarySeriesCoverage, librarySeriesGroups } from "../library/library-series";
+import { librarySeriesGroups } from "../library/library-series";
 import { SMART_COLLECTIONS } from "../library/smart-collections";
 import { collectionMemberGames, collectionRulesOf, isSmartStoredCollection } from "./collection-rule-facts";
 import { describeCollectionRules } from "./collection-rule-text";
@@ -63,7 +64,6 @@ export interface CollectionRailData {
   series: RailSeriesEntry[];
   collections: RailCollectionEntry[];
   totalGames: number;
-  coverage: { known: number; total: number };
 }
 
 function smartIcon(id: string): IconName {
@@ -172,7 +172,6 @@ export function collectionRailData(): CollectionRailData {
     series,
     collections,
     totalGames,
-    coverage: librarySeriesCoverage(),
   };
   return railDataCache;
 }
@@ -197,14 +196,13 @@ function sectionHeadHtml(key: string, title: string, count: number | null, extra
     </div>`;
 }
 
-function railSectionHtml(key: string, title: string, count: number | null, bodyHtml: string, extraHtml = "", footHtml = ""): string {
+function railSectionHtml(key: string, title: string, count: number | null, bodyHtml: string, extraHtml = ""): string {
   const collapsed = S.colRailCollapsedSections.has(key);
   return `
     <section class="col-rail-section${collapsed ? " is-collapsed" : ""}" data-rail-section="${esc(key)}">
       ${sectionHeadHtml(key, title, count, extraHtml)}
       <div class="col-rail-section-body">
         ${bodyHtml}
-        ${footHtml}
       </div>
     </section>`;
 }
@@ -261,40 +259,6 @@ function railSeriesRow(entry: RailSeriesEntry, extraClass = ""): string {
     </div>`;
 }
 
-/** Coverage line, IGDB hint or live progress shown under the Series rows. */
-function seriesCoverageInnerHtml(): string {
-  if (!S.igdbConfigured) {
-    return `<p class="col-rail-note">${esc(t("col.seriesIgdbHint"))}</p>`;
-  }
-  if (S.offlineMode) {
-    return `<p class="col-rail-note">${esc(t("col.seriesOffline"))}</p>`;
-  }
-  if (S.seriesSyncRunning) {
-    const progress = S.seriesSyncTotal > 0
-      ? t("col.seriesUpdating", { done: S.seriesSyncDone, total: S.seriesSyncTotal })
-      : t("col.seriesPreparing");
-    return `
-      <div class="col-rail-sync" role="status">
-        <span class="spinner col-rail-sync-spinner"></span>
-        <span class="col-rail-sync-text">${esc(progress)}</span>
-        <button type="button" class="col-rail-link-btn" data-act="series-sync-cancel">${esc(t("col.seriesCancel"))}</button>
-      </div>`;
-  }
-  const coverage = librarySeriesCoverage();
-  const complete = coverage.known >= coverage.total;
-  return `
-    <div class="col-rail-series-meta">
-      <span class="col-rail-coverage">${esc(t("col.seriesCoverage", { done: coverage.known, total: coverage.total }))}</span>
-      ${complete ? "" : `<button type="button" class="col-rail-link-btn" data-act="series-sync" title="${esc(t("col.seriesUpdateHint"))}">${icon("refresh", 12)}<span>${esc(t("col.seriesUpdate"))}</span></button>`}
-    </div>`;
-}
-
-/** Repaints the series coverage / progress footer without touching the page. */
-export function updateSeriesSyncUi(): void {
-  const foot = document.getElementById("col-rail-series-foot");
-  if (foot) foot.innerHTML = seriesCoverageInnerHtml();
-}
-
 function createMenuHtml(): string {
   return `
     <details class="col-rail-create">
@@ -343,7 +307,6 @@ export function renderCollectionRail(): string {
   const seriesBody = visibleSeries.length > 0
     ? `<div class="col-rail-series-list${S.colRailSeriesExpanded ? " is-expanded" : ""}">${seriesRows}</div>${seriesMore}`
     : `<p class="col-rail-note">${esc(t("col.railNoMatch"))}</p>`;
-  const seriesFoot = `<div class="col-rail-series-foot" id="col-rail-series-foot">${seriesCoverageInnerHtml()}</div>`;
 
   const searchOpen = S.colRailSearchOpen || searchActive;
   const isPinned = !S.colRailCollapsed;
@@ -352,7 +315,7 @@ export function renderCollectionRail(): string {
   const sections = [
     railSectionHtml("collections", t("lib.collections"), data.collections.length, collectionsBody, createMenuHtml()),
     data.progress.length > 0 ? railSectionHtml("progress", t("col.sectionProgress"), data.progress.length, progressBody) : "",
-    data.series.length > 0 ? railSectionHtml("series", t("col.sectionSeries"), data.series.length, seriesBody, "", seriesFoot) : "",
+    data.series.length > 0 ? railSectionHtml("series", t("col.sectionSeries"), data.series.length, seriesBody) : "",
   ].join("");
 
   const totalRows = data.collections.length + data.progress.length + data.series.length;
