@@ -156,9 +156,20 @@ pub fn save_collection(
     };
 
     let mut list = read_collections().unwrap_or_default();
-    let col_id = id
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| generate_collection_id(&clean_name));
+    let col_id = match id.filter(|s| !s.trim().is_empty()) {
+        Some(existing_id) => existing_id,
+        None => {
+            // Auto-generated ids must never overwrite an existing collection.
+            let base = generate_collection_id(&clean_name);
+            let mut candidate = base.clone();
+            let mut suffix = 2;
+            while list.iter().any(|c| c.id == candidate) {
+                candidate = format!("{}_{}", base, suffix);
+                suffix += 1;
+            }
+            candidate
+        }
+    };
 
     let now = chrono_now_iso();
     let updated = if let Some(existing) = list.iter_mut().find(|c| c.id == col_id) {
@@ -280,16 +291,21 @@ pub(crate) fn generate_collection_id(name: &str) -> String {
         })
         .collect();
     let trimmed = slug.trim_matches('-');
-    let ts = std::time::SystemTime::now()
+    let dur = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .unwrap_or_default();
+    // Millisecond stamp plus a process-local sequence keeps two saves in the
+    // same second distinct; save_collection still guards against older ids.
+    let seq = COLLECTION_ID_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stamp = (dur.as_millis() as u64) % 1_000_000_000;
     if trimmed.is_empty() {
-        format!("col_{}", ts)
+        format!("col_{}_{}", stamp, seq % 1000)
     } else {
-        format!("{}_{}", trimmed, ts % 10000)
+        format!("{}_{}_{}", trimmed, stamp, seq % 1000)
     }
 }
+
+static COLLECTION_ID_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn chrono_now_iso() -> String {
     let dur = std::time::SystemTime::now()
@@ -608,10 +624,9 @@ fn merge_into(
     incoming: Vec<GameCollection>,
 ) -> Vec<GameCollection> {
     for col in &incoming {
-        if let Some(idx) = merged
-            .iter()
-            .position(|c| c.id == col.id || c.name.eq_ignore_ascii_case(&col.name))
-        {
+        if let Some(idx) = merged.iter().position(|c| {
+            c.kind == CollectionKind::Manual && (c.id == col.id || c.name.eq_ignore_ascii_case(&col.name))
+        }) {
             if name_needs_repair(&merged[idx].name) && !name_needs_repair(&col.name) {
                 merged[idx].name = col.name.clone();
             }
@@ -1002,6 +1017,31 @@ mod tests {
         assert_eq!(merged.len(), 1);
         assert_eq!(merged[0].id, "story");
         assert_eq!(merged[0].app_names, vec!["one", "two"]);
+    }
+
+    #[test]
+    fn test_merge_never_writes_into_a_smart_collection() {
+        let mut smart = sample("rpg_smart");
+        smart.name = "RPG".to_string();
+        smart.kind = CollectionKind::Smart;
+        smart.rules = Some(serde_json::json!({ "v": 1, "all": [] }));
+        let mut imported = sample("rpg_import");
+        imported.name = "rpg".to_string();
+        imported.app_names = vec!["one".to_string()];
+        let merged = merge_into(vec![smart], vec![imported]);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].kind, CollectionKind::Smart);
+        assert!(merged[0].app_names.is_empty());
+        assert_eq!(merged[1].kind, CollectionKind::Manual);
+        assert_eq!(merged[1].app_names, vec!["one"]);
+    }
+
+    #[test]
+    fn test_generated_collection_ids_do_not_collide_within_a_second() {
+        let first = generate_collection_id("Story");
+        let second = generate_collection_id("Story");
+        assert_ne!(first, second);
+        assert!(first.starts_with("story_"));
     }
 
     #[test]
