@@ -1,30 +1,75 @@
 /* ==========================================================================
    Split (master-detail) library view: collapsible collections-and-games tree
-   paired with a live game showcase. Uses theme tokens exclusively so light,
-   OLED, gloss, blades, neongrid and game-scene modes harmonize automatically.
+   paired with the real Game Page embedded in the right pane. Uses theme tokens
+   exclusively so light, OLED, gloss, blades, neongrid and game-scene modes
+   harmonize automatically.
    ========================================================================== */
 
+/* Split is a full-bleed workspace: while it is mounted #view drops its page
+   padding and becomes a flex column so the tree and the game page fill every
+   pixel below the header (an active context strip keeps its own inset). */
+#view:has(> .page.lib-page.is-split) {
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  display: flex;
+  flex-direction: column;
+}
+#view > .page.lib-page.is-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.page.lib-page.is-split .lib-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.page.lib-page.is-split .lib-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.page.lib-page.is-split #lib-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.page.lib-page.is-split #lib-results > .lib-context {
+  margin: 8px 16px 0;
+}
+.page.lib-page.is-split > .page-sub,
+.page.lib-page.is-split > .tip-hint {
+  margin: 10px 16px 0;
+}
+
 .lib-split {
-  /* The top nav strip is hidden in Split, so the panes fill the viewport under
-     the header. */
-  --split-pane-h: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 60px);
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   grid-template-columns: 276px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  min-height: var(--split-pane-h);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
 }
 
 /* --- Left master tree --- */
 .lib-split-nav {
-  position: sticky;
-  top: 0;
-  height: var(--split-pane-h);
+  position: static;
+  height: auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
   background: var(--surface-1);
   overflow: hidden;
 }
@@ -340,12 +385,12 @@
 /* --- Right pane: hosts the real .game-hub game page (same markup as the full overlay) --- */
 .lib-split-detail {
   min-width: 0;
-  height: var(--split-pane-h);
+  min-height: 0;
+  height: auto;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-gutter: stable;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border: 0;
+  border-radius: 0;
   background: var(--bg);
   container-type: inline-size;
 }
@@ -389,9 +434,6 @@ html[dir="rtl"] .lib-split-quick-play { right: auto; left: 4px; }
 @media (max-width: 860px) {
   .lib-split {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .lib-split-nav {
-    position: static;
-    height: 260px;
+    grid-template-rows: 260px minmax(0, 1fr);
   }
 }

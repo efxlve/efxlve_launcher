@@ -154,11 +154,15 @@ toolbar shows the `Collections` toggle and the segmented quick views
     and 7 above 1760 px, `Micro` at 108 px minimum tiles, `Compact`, `Standard`,
     `Large`, `XL`) or List (`Compact`, `Standard`, `Large`). Switching view mode
     or density updates the mounted view in place and keeps the popover open.
-  - **`Split` view** (`src/features/library/library-split.ts`) pairs a sticky
-    276 px collapsible collections-and-games tree (in-place search, Installed-only
+  - **`Split` view** (`src/features/library/library-split.ts`) is a full-bleed
+    workspace: `#view:has(> .page.lib-page.is-split)` drops page padding and the
+    scroll gutter and becomes a flex column, so the 276 px collapsible
+    collections-and-games tree (own scroll, in-place search, Installed-only
     toggle, Favorites, user collections, Uncategorized/All with progressive
-    chunks, hover quick-Play, arrow-key navigation) with the existing Game Page
-    embedded in `#lib-split-detail`: `openEpicModal` renders the same `.game-hub`
+    chunks, hover quick-Play, arrow-key navigation) and the right pane fill the
+    area under the header with no outer gaps (0 gap; hairline divider). The pane
+    reuses the existing Game Page in
+    `#lib-split-detail`: `openEpicModal` renders the same `.game-hub`
     markup into the Split pane (no `#modal-root` overlay, no history entry), so
     hero art, actions, tabs and live patches are shared. Selecting a tree row
     calls `openSplitGamePage(appName)`; `hydrateSplitGamePage()` remounts after a
