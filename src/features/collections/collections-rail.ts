@@ -91,9 +91,9 @@ let railDataCache: CollectionRailData | null = null;
 export function collectionRailData(): CollectionRailData {
   const key = [
     S.libraryDataRev,
+    S.appLanguage,
     railCollectionsSignature(),
     [...S.pinnedCollections].join(","),
-    S.hiddenGames.size,
     S.separateCopies ? 1 : 0,
     S.showSharedLibrary ? 1 : 0,
   ].join("\x1f");

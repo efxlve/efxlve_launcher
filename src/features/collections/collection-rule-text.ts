@@ -196,6 +196,7 @@ export interface RuleValueOption {
 
 interface OptionCacheEntry {
   rev: number;
+  lang: string;
   options: RuleValueOption[];
 }
 
@@ -207,7 +208,7 @@ const optionCache = new Map<string, OptionCacheEntry>();
  */
 export function ruleValueOptions(field: RuleField): RuleValueOption[] {
   const cached = optionCache.get(field);
-  if (cached && cached.rev === S.libraryDataRev) return cached.options;
+  if (cached && cached.rev === S.libraryDataRev && cached.lang === S.appLanguage) return cached.options;
   let options: RuleValueOption[] = [];
   switch (field) {
     case "status":
@@ -265,7 +266,7 @@ export function ruleValueOptions(field: RuleField): RuleValueOption[] {
     default:
       options = [];
   }
-  optionCache.set(field, { rev: S.libraryDataRev, options });
+  optionCache.set(field, { rev: S.libraryDataRev, lang: S.appLanguage, options });
   return options;
 }
 

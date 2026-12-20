@@ -20,11 +20,14 @@ import { S } from "../../core/state";
 import { customSortNameOf } from "./sort-name";
 
 let seriesRev = -1;
+let seriesLang = "";
+let seriesShared = false;
 let seriesCache: SeriesGroup[] = [];
 
 /** All detected series (two or more owned games), largest first. */
 export function librarySeriesGroups(): readonly SeriesGroup[] {
-  if (seriesRev === S.libraryDataRev) return seriesCache;
+  const shared = Boolean(S.showSharedLibrary);
+  if (seriesRev === S.libraryDataRev && seriesLang === S.appLanguage && seriesShared === shared) return seriesCache;
   const entries: SeriesEntry[] = uniqueStoreSummaries().map((s) => ({
     appName: s.appName,
     title: s.title,
@@ -33,6 +36,8 @@ export function librarySeriesGroups(): readonly SeriesGroup[] {
     releaseYear: cachedReleaseYearOf(s.appName, s.title) ?? (typeof s.releaseYear === "number" ? s.releaseYear : null),
   }));
   seriesRev = S.libraryDataRev;
+  seriesLang = S.appLanguage;
+  seriesShared = shared;
   seriesCache = groupLibrarySeries(entries);
   return seriesCache;
 }
@@ -58,14 +63,19 @@ export interface SeriesMembership {
 }
 
 let membershipRev = -1;
+let membershipLang = "";
+let membershipShared = false;
 let membershipCache = new Map<string, SeriesMembership>();
 
 /** Membership sets for one series, or null when no such series exists. */
 export function seriesMembership(key: string): SeriesMembership | null {
   const group = seriesGroupByKey(key);
   if (!group) return null;
-  if (membershipRev !== S.libraryDataRev) {
+  const shared = Boolean(S.showSharedLibrary);
+  if (membershipRev !== S.libraryDataRev || membershipLang !== S.appLanguage || membershipShared !== shared) {
     membershipRev = S.libraryDataRev;
+    membershipLang = S.appLanguage;
+    membershipShared = shared;
     membershipCache = new Map();
   }
   const cached = membershipCache.get(group.key);
@@ -103,6 +113,8 @@ export function seriesHasSummary(
 }
 
 let nameIndexRev = -1;
+let nameIndexLang = "";
+let nameIndexShared = false;
 let nameByKey = new Map<string, string[]>();
 let nameByCanon = new Map<string, string[]>();
 
@@ -117,8 +129,11 @@ function pushSeriesName(map: Map<string, string[]>, key: string, name: string): 
 }
 
 function ensureSeriesNameIndex(): void {
-  if (nameIndexRev === S.libraryDataRev) return;
+  const shared = Boolean(S.showSharedLibrary);
+  if (nameIndexRev === S.libraryDataRev && nameIndexLang === S.appLanguage && nameIndexShared === shared) return;
   nameIndexRev = S.libraryDataRev;
+  nameIndexLang = S.appLanguage;
+  nameIndexShared = shared;
   nameByKey = new Map();
   nameByCanon = new Map();
   for (const group of librarySeriesGroups()) {
