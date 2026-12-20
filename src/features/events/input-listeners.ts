@@ -50,7 +50,7 @@ import {
   closeCollectionModal,
 } from "../collections/collections-view";
 import { clearCollectionRailSearch, closeCollectionRailDrawer, filterCollectionRailRows, toggleCollectionRail, toggleCollectionRailSearch } from "../collections/collections-rail";
-import { selectSplitGame, syncSplitTreeFilter } from "../library/library-split";
+import { selectSplitGame, queueSplitTreeFilter, syncSplitTreeFilter } from "../library/library-split";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeHideGamesModal } from "../library/hide-games";
 import { closeHideAchievementsModal } from "../profile/hide-achievements";
@@ -1000,7 +1000,7 @@ document.addEventListener("input", (e) => {
     return;
   }
   if (t.id === "lib-split-search") {
-    syncSplitTreeFilter((t as HTMLInputElement).value);
+    queueSplitTreeFilter((t as HTMLInputElement).value);
     return;
   }
   if (t.id === "backups-search") {

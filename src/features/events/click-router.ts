@@ -1140,6 +1140,7 @@ document.addEventListener("click", (e) => {
         syncLibraryToolbar();
         syncLibFilterUi();
       }
+      syncCollectionRailActive();
     }
   } else if (act === "open-hide-games") {
     openHideGamesModal();

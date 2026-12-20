@@ -303,7 +303,7 @@
 :root[data-surface="neongrid"] :is(.lib-split-nav, .lib-split-detail) {
   background: rgba(10, 12, 16, 0.94);
   border-color: rgba(252, 238, 10, 0.18);
-  border-radius: 3px;
+  border-radius: 0;
 }
 /* The header search is a button, not an input. Keep its label readable instead
    of inheriting the muted placeholder colour from the shell rule. */

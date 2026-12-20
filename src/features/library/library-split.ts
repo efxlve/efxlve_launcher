@@ -244,6 +244,33 @@ function renderSplitRow(s: EpicSummary, activeApp: string | null): string {
     </div>`;
 }
 
+function renderSplitGroupHtml(group: SplitTreeGroup, activeApp: string | null): string {
+  const limit = S.splitExpandedLimits.get(group.id) ?? SPLIT_GROUP_CHUNK;
+  const shown = group.collapsed ? [] : group.items.slice(0, limit);
+  const remaining = group.collapsed ? 0 : Math.max(0, group.items.length - shown.length);
+  const rowsHtml = group.collapsed
+    ? ""
+    : `<div class="lib-split-group-body${group.flat ? " lib-split-lens-list" : ""}" role="group">
+        ${shown.map((item) => renderSplitRow(item, activeApp)).join("")}
+        ${
+          remaining > 0
+            ? `<button type="button" class="lib-split-more-btn" data-act="split-group-more" data-group="${esc(group.id)}">${esc(t("profile.showMore"))} <span class="tabular-nums">(+${remaining})</span></button>`
+            : ""
+        }
+      </div>`;
+  if (group.flat) return rowsHtml;
+  return `
+    <section class="lib-split-group${group.collapsed ? " is-collapsed" : ""}" data-split-group="${esc(group.id)}">
+      <button type="button" class="lib-split-group-head" data-act="split-toggle-group" data-group="${esc(group.id)}" aria-expanded="${!group.collapsed}">
+        <span class="lib-split-chevron">${icon("chevron-down", 12)}</span>
+        <span class="lib-split-group-icon">${group.iconHtml}</span>
+        <span class="lib-split-group-label">${esc(group.label)}</span>
+        <span class="lib-split-group-count tabular-nums">${group.items.length}</span>
+      </button>
+      ${rowsHtml}
+    </section>`;
+}
+
 function renderSplitTreeBody(visible: EpicSummary[], activeApp: string | null): string {
   const groups = buildSplitTreeGroups(visible);
   if (groups.length === 0) {
@@ -252,37 +279,20 @@ function renderSplitTreeBody(visible: EpicSummary[], activeApp: string | null): 
       <span>${esc(t("lib.noResults"))}</span>
     </div>`;
   }
-  const searching = S.splitSearchQuery.trim().length > 0;
-  return groups
-    .map((group) => {
-      const limit = searching
-        ? group.items.length
-        : (S.splitExpandedLimits.get(group.id) ?? SPLIT_GROUP_CHUNK);
-      const shown = group.collapsed ? [] : group.items.slice(0, limit);
-      const remaining = group.collapsed ? 0 : Math.max(0, group.items.length - shown.length);
-      const rowsHtml = group.collapsed
-        ? ""
-        : `<div class="lib-split-group-body${group.flat ? " lib-split-lens-list" : ""}" role="group">
-            ${shown.map((item) => renderSplitRow(item, activeApp)).join("")}
-            ${
-              remaining > 0
-                ? `<button type="button" class="lib-split-more-btn" data-act="split-group-more" data-group="${esc(group.id)}">${esc(t("profile.showMore"))} <span class="tabular-nums">(+${remaining})</span></button>`
-                : ""
-            }
-          </div>`;
-      if (group.flat) return rowsHtml;
-      return `
-        <section class="lib-split-group${group.collapsed ? " is-collapsed" : ""}" data-split-group="${esc(group.id)}">
-          <button type="button" class="lib-split-group-head" data-act="split-toggle-group" data-group="${esc(group.id)}" aria-expanded="${!group.collapsed}">
-            <span class="lib-split-chevron">${icon("chevron-down", 12)}</span>
-            <span class="lib-split-group-icon">${group.iconHtml}</span>
-            <span class="lib-split-group-label">${esc(group.label)}</span>
-            <span class="lib-split-group-count tabular-nums">${group.items.length}</span>
-          </button>
-          ${rowsHtml}
-        </section>`;
-    })
-    .join("");
+  return groups.map((group) => renderSplitGroupHtml(group, activeApp)).join("");
+}
+
+/** Rebuilds one expanded/collapsed group (or the flat lens list) in place. */
+function refreshSplitTreeGroup(groupId: string): void {
+  const tree = document.getElementById("lib-split-tree");
+  if (!tree) return;
+  const group = buildSplitTreeGroups(lastVisible).find((entry) => entry.id === groupId);
+  const section = tree.querySelector<HTMLElement>(`section[data-split-group="${CSS.escape(groupId)}"]`);
+  if (!group || group.flat || !section) {
+    tree.innerHTML = renderSplitTreeBody(lastVisible, S.splitSelectedAppName);
+    return;
+  }
+  section.outerHTML = renderSplitGroupHtml(group, S.splitSelectedAppName);
 }
 
 /** Highlights one game row in the Split tree and remembers it as the selection. */
@@ -384,8 +394,23 @@ export function selectSplitGame(appName: string): void {
   openSplitGamePage(s.appName);
 }
 
+let splitFilterTimer = 0;
+
+/** Debounces Split tree search typing so each keystroke does not rebuild the tree. */
+export function queueSplitTreeFilter(query: string): void {
+  if (splitFilterTimer) window.clearTimeout(splitFilterTimer);
+  splitFilterTimer = window.setTimeout(() => {
+    splitFilterTimer = 0;
+    syncSplitTreeFilter(query);
+  }, 100);
+}
+
 /** Filters the left-hand Split tree in place without touching search focus or detail pane. */
 export function syncSplitTreeFilter(query: string): void {
+  if (splitFilterTimer) {
+    window.clearTimeout(splitFilterTimer);
+    splitFilterTimer = 0;
+  }
   S.splitSearchQuery = query;
   const input = document.getElementById("lib-split-search") as HTMLInputElement | null;
   if (input && input.value !== query) input.value = query;
@@ -412,8 +437,7 @@ export function toggleSplitGroup(groupId: string): void {
   if (!groupId) return;
   if (S.splitCollapsedGroups.has(groupId)) S.splitCollapsedGroups.delete(groupId);
   else S.splitCollapsedGroups.add(groupId);
-  const tree = document.getElementById("lib-split-tree");
-  if (tree) tree.innerHTML = renderSplitTreeBody(lastVisible, S.splitSelectedAppName);
+  refreshSplitTreeGroup(groupId);
 }
 
 /** Loads the next progressive chunk of rows inside one Split tree group. */
@@ -421,6 +445,5 @@ export function expandSplitGroup(groupId: string): void {
   if (!groupId) return;
   const current = S.splitExpandedLimits.get(groupId) ?? SPLIT_GROUP_CHUNK;
   S.splitExpandedLimits.set(groupId, current + SPLIT_GROUP_CHUNK);
-  const tree = document.getElementById("lib-split-tree");
-  if (tree) tree.innerHTML = renderSplitTreeBody(lastVisible, S.splitSelectedAppName);
+  refreshSplitTreeGroup(groupId);
 }
