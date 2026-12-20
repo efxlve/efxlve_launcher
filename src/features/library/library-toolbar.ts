@@ -10,7 +10,7 @@
  *     position on every other page.
  *
  * Navigation strip (`.lib-nav-strip`, inside `.lib-content`):
- *   Borderless text tabs (`All`, `Installed`, `Favorites`, plus up to three
+ *   Borderless text tabs (`All`, `Installed`, `Favorites`, plus up to six
  *   user-pinned collections) on the left and the `Collections` drawer trigger
  *   on the right. Hides automatically when the Collections rail is pinned.
  */
@@ -100,7 +100,7 @@ function hasDrawerLensActive(): boolean {
   return !S.pinnedCollections.has(S.activeCollectionId);
 }
 
-/** Borderless navigation tabs for user-pinned collections (max 3) shown in the nav strip. */
+/** Borderless navigation tabs for user-pinned collections (capped by MAX_PINNED_COLLECTIONS). */
 export function renderPinnedToolbarChips(): string {
   if (S.pinnedCollections.size === 0 || S.epicCollections.length === 0) return "";
   const byId = new Map(S.epicCollections.map((c) => [c.id, c]));

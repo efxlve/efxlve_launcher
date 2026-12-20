@@ -39,19 +39,20 @@ describe("collection pins", () => {
     expect(pinnedCollectionsForTabs().map((col) => col.id)).toEqual(["story"]);
   });
 
-  it("enforces maximum 3 pinned collections", () => {
-    expect(toggleCollectionPin("1")).toBe("pinned");
-    expect(toggleCollectionPin("2")).toBe("pinned");
-    expect(toggleCollectionPin("3")).toBe("pinned");
-    expect(toggleCollectionPin("4")).toBe("limit_reached");
-    expect(isCollectionPinned("4")).toBe(false);
+  it("enforces the maximum pinned collections", () => {
+    for (let i = 1; i <= MAX_PINNED_COLLECTIONS; i++) {
+      expect(toggleCollectionPin(String(i))).toBe("pinned");
+    }
+    expect(toggleCollectionPin("overflow")).toBe("limit_reached");
+    expect(isCollectionPinned("overflow")).toBe(false);
     expect(S.pinnedCollections.size).toBe(MAX_PINNED_COLLECTIONS);
   });
 
-  it("prunes excess pinned collections to 3", () => {
-    S.pinnedCollections = new Set(["1", "2", "3", "4", "5"]);
+  it("prunes excess pinned collections to the limit", () => {
+    S.pinnedCollections = new Set(["1", "2", "3", "4", "5", "6", "7", "8"]);
     pruneCollectionPins();
-    expect([...S.pinnedCollections]).toEqual(["1", "2", "3"]);
+    expect([...S.pinnedCollections]).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(S.pinnedCollections.size).toBe(MAX_PINNED_COLLECTIONS);
   });
 
   it("reorders pinned collections", () => {

@@ -1,7 +1,7 @@
 /**
  * Collection pins shown at the top of the library rail's Collections section.
  *
- * The gallery and the rail keep one pin per collection (up to three); pinned
+ * The gallery and the rail keep one pin per collection (up to six); pinned
  * rows render first in pin order. A pinned id whose collection was deleted or
  * merged away is skipped, and `pinnedCollectionsForTabs()` resolves the live
  * stored collections in pin order.
@@ -11,7 +11,7 @@ import { PINNED_COLLECTIONS_KEY, saveStrSet } from "./constants";
 import type { GameCollection } from "../epic-model";
 import { S } from "./state";
 
-export const MAX_PINNED_COLLECTIONS = 3;
+export const MAX_PINNED_COLLECTIONS = 6;
 
 export type PinToggleResult = "pinned" | "unpinned" | "limit_reached";
 

@@ -94,7 +94,7 @@ toolbar shows the `Collections` toggle and the segmented quick views
   re-picking the active view only dismisses an open drawer. `Active` state is
   mirrored in place by `syncCollectionRailActive()`.
 - **`COLLECTIONS` section** (collapsible, default open): user collections only,
-  manual and user smart together. Pinned collections come first (max 3, in pin
+  manual and user smart together. Pinned collections come first (max 6, in pin
   order), then the remaining stored order. Rows show marker/icon, name, count and
   reveal pin + edit actions on hover/focus/active; saved smart collections carry
   rule text in the tooltip and a `sparkles` marker when no custom icon is set.
@@ -107,7 +107,7 @@ toolbar shows the `Collections` toggle and the segmented quick views
   series renders in one searchable scroll list above the IGDB coverage/sync
   footer. Rows keep Save (`series-save`) and Pin (`series-pin`) actions.
 - **Pinning:** Pin toggles move the row to the top of `COLLECTIONS`, keep
-  storage in `efxlve-pinned-collections` (max 3), and surface up to three compact
+  storage in `efxlve-pinned-collections` (max 6), and surface up to six compact
   one-click chips in the toolbar while the rail is unpinned.
 - **Keyboard:** `Ctrl+B` toggles the rail/drawer; `ArrowUp`/`ArrowDown` moves
   focus between visible rows; `Ctrl+K` Command Palette searches both user
@@ -145,7 +145,7 @@ toolbar shows the `Collections` toggle and the segmented quick views
   (default); hides automatically when the rail is pinned and in Split view
   (the Split tree carries its own search, Installed toggle and collections). Left
   side carries borderless text tabs (`All`, `Installed` and `Favorites` with
-  inline counts when non-zero, a thin hairline divider, and up to three
+  inline counts when non-zero, a thin hairline divider, and up to six
   user-pinned collections) with a 2 px bottom accent underline on the active
   tab. Right side holds the quiet `Collections` drawer trigger (`open-col-rail`,
   `Ctrl+B`).
