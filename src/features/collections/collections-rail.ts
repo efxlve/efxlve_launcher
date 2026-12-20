@@ -11,7 +11,7 @@
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { MAX_PINNED_COLLECTIONS, isCollectionPinned } from "../../core/collection-pins";
-import { COL_RAIL_COLLAPSED_KEY, COL_RAIL_SECTIONS_KEY, saveStrSet } from "../../core/constants";
+import { COL_RAIL_COLLAPSED_KEY, COL_RAIL_PINNED_KEY, COL_RAIL_SECTIONS_KEY, saveStrSet } from "../../core/constants";
 import { icon, type IconName } from "../../core/icons";
 import { seriesCollectionId } from "../../core/series";
 import { summaryOf, uniqueStoreSummaries } from "../../core/selectors";
@@ -376,27 +376,53 @@ export function renderCollectionRail(): string {
     : `<p class="col-rail-note">${esc(t("col.railNoMatch"))}</p>`;
   const seriesFoot = `<div class="col-rail-series-foot" id="col-rail-series-foot">${seriesCoverageInnerHtml()}</div>`;
 
+  const activeTab: "lists" | "series" = data.series.length > 0 ? S.colRailTab : "lists";
+  const isSeriesLens = Boolean(S.activeCollectionId?.startsWith("series:"));
+  const isListLens = Boolean(S.activeCollectionId && !isSeriesLens) || S.epicFilter !== "all";
+  const searchOpen = S.colRailSearchOpen || searchActive || activeTab === "series";
+  const isPinned = !S.colRailCollapsed;
+  const pinLabel = isPinned ? t("col.unpinRail") : t("col.pinRail");
+
   const sections = [
     railSectionHtml("library", t("col.sectionLibrary"), null, libraryBody),
     railSectionHtml("collections", t("lib.collections"), data.collections.length, collectionsBody, createMenuHtml()),
-    data.progress.length > 0 ? railSectionHtml("progress", t("col.sectionProgress"), null, progressBody) : "",
+    data.progress.length > 0 ? railSectionHtml("progress", t("col.sectionProgress"), data.progress.length, progressBody) : "",
     data.series.length > 0 ? railSectionHtml("series", t("col.sectionSeries"), data.series.length, seriesBody, "", seriesFoot) : "",
   ].join("");
 
   const totalRows = 3 + data.collections.length + data.progress.length + data.series.length;
 
+  const tabsHtml = data.series.length > 0
+    ? `<div class="col-rail-tabs" role="tablist" aria-label="${esc(t("col.allCollections"))}">
+        <button type="button" class="col-rail-tab${activeTab === "lists" ? " active" : ""}${activeTab !== "lists" && isListLens ? " has-active" : ""}" role="tab" aria-selected="${activeTab === "lists"}" data-act="col-rail-tab" data-tab="lists">
+          <span>${esc(t("lib.collections"))}</span>
+        </button>
+        <button type="button" class="col-rail-tab${activeTab === "series" ? " active" : ""}${activeTab !== "series" && isSeriesLens ? " has-active" : ""}" role="tab" aria-selected="${activeTab === "series"}" data-act="col-rail-tab" data-tab="series">
+          <span>${esc(t("col.sectionSeries"))}</span>
+          <span class="col-rail-tab-count tabular-nums">${data.series.length}</span>
+        </button>
+      </div>`
+    : `<span class="col-rail-title">${esc(t("lib.collections"))}</span>`;
+
   return `
     <div class="col-rail-backdrop${S.isColRailOpen ? " open" : ""}" data-act="close-col-rail" aria-hidden="true"></div>
-    <aside class="col-rail${searchActive ? " is-searching" : ""}" id="col-rail" aria-label="${esc(t("col.allCollections"))}">
+    <aside class="col-rail${searchActive ? " is-searching" : ""}" id="col-rail" data-rail-tab="${activeTab}" aria-label="${esc(t("col.allCollections"))}">
       <header class="col-rail-head">
+        ${tabsHtml}
+        <div class="col-rail-head-actions">
+          <button type="button" class="col-rail-action${searchOpen && activeTab === "lists" ? " is-active" : ""}" data-act="toggle-col-rail-search" aria-pressed="${searchOpen}" title="${esc(t("col.searchRail"))}" aria-label="${esc(t("col.searchRail"))}">${icon("search", 14)}</button>
+          <button type="button" class="col-rail-action" data-act="open-col-gallery" title="${esc(t("col.manageCollections"))}" aria-label="${esc(t("col.manageCollections"))}">${icon("layout-grid", 14)}</button>
+          <button type="button" class="col-rail-action col-rail-pin-btn${isPinned ? " is-active" : ""}" data-act="toggle-col-rail-pin" aria-pressed="${isPinned}" title="${esc(pinLabel)}" aria-label="${esc(pinLabel)}">${icon("pin", 14)}</button>
+          <button type="button" class="col-rail-action col-rail-collapse" data-act="close-col-rail" title="${esc(t("col.collapseRail"))}" aria-label="${esc(t("col.collapseRail"))}">${icon("x", 14)}</button>
+        </div>
+      </header>
+      <div class="col-rail-search-bar${searchOpen ? " is-open" : ""}">
         <div class="col-rail-search">
           <span class="col-rail-search-icon">${icon("search", 13)}</span>
           <input id="col-rail-search" class="col-rail-search-input" type="text" value="${esc(S.colRailQuery)}" placeholder="${esc(t("col.searchRail"))}" autocomplete="off" spellcheck="false" aria-label="${esc(t("col.searchRail"))}" />
           <button type="button" class="col-rail-search-clear" data-act="col-rail-search-clear" title="${esc(t("col.clear"))}" aria-label="${esc(t("col.clear"))}"${S.colRailQuery ? "" : " hidden"}>${icon("x", 12)}</button>
         </div>
-        <button type="button" class="col-rail-action" data-act="open-col-gallery" title="${esc(t("col.manageCollections"))}" aria-label="${esc(t("col.manageCollections"))}">${icon("layout-grid", 15)}</button>
-        <button type="button" class="col-rail-action col-rail-collapse" data-act="close-col-rail" title="${esc(t("col.collapseRail"))}" aria-label="${esc(t("col.collapseRail"))}">${icon("chevron-left", 15)}</button>
-      </header>
+      </div>
       <div class="col-rail-scroll">
         ${sections}
         ${totalRows === 0 ? `<p class="col-rail-empty hint">${esc(t("col.noCollectionsLong"))}</p>` : ""}
@@ -486,8 +512,13 @@ export function syncCollectionRailActive(): void {
     rail.querySelectorAll<HTMLElement>(".col-rail-row-wrap[data-col-id]").forEach((wrap) => {
       wrap.classList.toggle("active", Boolean(S.activeCollectionId && wrap.dataset.colId === S.activeCollectionId));
     });
+    const isSeriesLens = Boolean(S.activeCollectionId?.startsWith("series:"));
+    const isListLens = Boolean(S.activeCollectionId && !isSeriesLens) || S.epicFilter !== "all";
+    const activeTab = rail.dataset.railTab || "lists";
+    rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='lists']")?.classList.toggle("has-active", activeTab !== "lists" && isListLens);
+    rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='series']")?.classList.toggle("has-active", activeTab !== "series" && isSeriesLens);
   }
-  // Picking a row in the narrow drawer lands the grid; the drawer gets out of the way.
+  // Picking a row in the slide-over drawer lands the grid and dismisses the drawer.
   if (S.isColRailOpen) closeCollectionRailDrawer();
 }
 
@@ -497,12 +528,25 @@ function isNarrowRailViewport(): boolean {
     : false;
 }
 
-function persistRailCollapsed(): void {
+function persistRailPinned(): void {
   try {
+    const pinned = !S.colRailCollapsed;
+    localStorage.setItem(COL_RAIL_PINNED_KEY, String(pinned));
     localStorage.setItem(COL_RAIL_COLLAPSED_KEY, String(S.colRailCollapsed));
   } catch {
     // Storage quota/errors leave the in-memory state authoritative.
   }
+}
+
+function syncRailPinButton(): void {
+  const btn = document.querySelector<HTMLElement>(".col-rail-pin-btn");
+  if (!btn) return;
+  const pinned = !S.colRailCollapsed;
+  const label = pinned ? t("col.unpinRail") : t("col.pinRail");
+  btn.classList.toggle("is-active", pinned);
+  btn.setAttribute("aria-pressed", String(pinned));
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
 }
 
 function focusRail(): void {
@@ -514,33 +558,118 @@ function focusRail(): void {
   });
 }
 
+/** Switches between the Lists and Series tabs inside the rail in place. */
+export function setCollectionRailTab(tab: "lists" | "series"): void {
+  if (S.colRailTab === tab) return;
+  S.colRailTab = tab;
+  const rail = document.getElementById("col-rail");
+  if (!rail) return;
+  rail.dataset.railTab = tab;
+  rail.querySelectorAll<HTMLElement>("[data-act='col-rail-tab']").forEach((btn) => {
+    const selected = btn.dataset.tab === tab;
+    btn.classList.toggle("active", selected);
+    btn.setAttribute("aria-selected", String(selected));
+  });
+  const isSeriesLens = Boolean(S.activeCollectionId?.startsWith("series:"));
+  const isListLens = Boolean(S.activeCollectionId && !isSeriesLens) || S.epicFilter !== "all";
+  rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='lists']")?.classList.toggle("has-active", tab !== "lists" && isListLens);
+  rail.querySelector<HTMLElement>("[data-act='col-rail-tab'][data-tab='series']")?.classList.toggle("has-active", tab !== "series" && isSeriesLens);
+  const searchOpen = S.colRailSearchOpen || S.colRailQuery.trim().length > 0 || tab === "series";
+  rail.querySelector<HTMLElement>(".col-rail-search-bar")?.classList.toggle("is-open", searchOpen);
+  const toggleBtn = rail.querySelector<HTMLElement>("[data-act='toggle-col-rail-search']");
+  if (toggleBtn) {
+    toggleBtn.classList.toggle("is-active", searchOpen && tab === "lists");
+    toggleBtn.setAttribute("aria-pressed", String(searchOpen));
+  }
+  const scroll = rail.querySelector<HTMLElement>(".col-rail-scroll");
+  if (scroll) scroll.scrollTop = 0;
+}
+
+/** Shows or hides the rail's filter input on the Lists tab, focusing it on open. */
+export function toggleCollectionRailSearch(force?: boolean): void {
+  const rail = document.getElementById("col-rail");
+  if (S.colRailTab === "series") {
+    const input = document.getElementById("col-rail-search") as HTMLInputElement | null;
+    input?.focus();
+    input?.select();
+    return;
+  }
+  const next = typeof force === "boolean" ? force : !S.colRailSearchOpen;
+  S.colRailSearchOpen = next;
+  if (!next && S.colRailQuery) clearCollectionRailSearch();
+  rail?.querySelector<HTMLElement>(".col-rail-search-bar")?.classList.toggle("is-open", next);
+  const toggleBtn = rail?.querySelector<HTMLElement>("[data-act='toggle-col-rail-search']");
+  if (toggleBtn) {
+    toggleBtn.classList.toggle("is-active", next);
+    toggleBtn.setAttribute("aria-pressed", String(next));
+  }
+  if (next) {
+    window.requestAnimationFrame(() => {
+      const input = document.getElementById("col-rail-search") as HTMLInputElement | null;
+      input?.focus();
+      input?.select();
+    });
+  }
+}
+
 /**
- * The Collections control: expands the collapsed rail on wide windows, opens
- * the drawer on narrow ones, and moves focus to the active or first row.
+ * Opens the Collections panel as a non-intrusive slide-over drawer when
+ * unpinned (preserving full-width grid space) or focuses it when pinned.
  */
 export function openCollectionRail(): void {
   const page = document.querySelector<HTMLElement>(".lib-page");
-  if (isNarrowRailViewport()) {
+  if (S.colRailCollapsed || S.epicViewMode === "split" || isNarrowRailViewport()) {
     S.isColRailOpen = true;
     page?.classList.add("col-rail-open");
     page?.querySelector<HTMLElement>(".col-rail-backdrop")?.classList.add("open");
-  } else if (S.colRailCollapsed) {
-    S.colRailCollapsed = false;
-    persistRailCollapsed();
-    page?.classList.remove("col-rail-collapsed");
   }
   focusRail();
 }
 
-/** Header chevron and backdrop: collapses the in-flow rail or closes the drawer. */
+/** Toggles the Collections drawer open/closed (or collapses a pinned rail). */
+export function toggleCollectionRail(): void {
+  if (S.isColRailOpen) {
+    closeCollectionRailDrawer();
+    return;
+  }
+  if (!S.colRailCollapsed && S.epicViewMode !== "split" && !isNarrowRailViewport()) {
+    closeCollectionRail();
+    return;
+  }
+  openCollectionRail();
+}
+
+/** Pins the Collections rail persistently beside the grid, or unpins it back to full-width mode. */
+export function toggleCollectionRailPin(): void {
+  if (isNarrowRailViewport()) return;
+  const page = document.querySelector<HTMLElement>(".lib-page");
+  if (S.colRailCollapsed) {
+    S.colRailCollapsed = false;
+    S.isColRailOpen = false;
+    persistRailPinned();
+    page?.classList.remove("col-rail-collapsed", "col-rail-open");
+    page?.querySelector<HTMLElement>(".col-rail-backdrop")?.classList.remove("open");
+  } else {
+    S.colRailCollapsed = true;
+    S.isColRailOpen = false;
+    persistRailPinned();
+    page?.classList.add("col-rail-collapsed");
+    page?.classList.remove("col-rail-open");
+    page?.querySelector<HTMLElement>(".col-rail-backdrop")?.classList.remove("open");
+  }
+  syncRailPinButton();
+}
+
+/** Closes the slide-over drawer, or unpins a docked rail back to full-width mode. */
 export function closeCollectionRail(): void {
-  if (isNarrowRailViewport() && S.isColRailOpen) {
+  if (S.isColRailOpen) {
     closeCollectionRailDrawer();
     return;
   }
   S.colRailCollapsed = true;
-  persistRailCollapsed();
+  persistRailPinned();
   document.querySelector<HTMLElement>(".lib-page")?.classList.add("col-rail-collapsed");
+  syncRailPinButton();
 }
 
 export function closeCollectionRailDrawer(): void {

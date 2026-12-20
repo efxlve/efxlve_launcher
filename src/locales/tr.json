@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "{count} oyunda ara",
   "lib.more": "Daha fazla",
   "lib.view": "Görünüm",
-  "lib.groupTip": "Grupla: {label}"
+  "lib.groupTip": "Grupla: {label}",
+  "lib.groupLetter": "Harf (A–Z)",
+  "lib.coverSizeMicro": "Mikro",
+  "lib.viewSplit": "Bölünmüş",
+  "lib.openGamePage": "Oyun sayfası",
+  "lib.splitInstalledOnly": "Yalnızca yüklüler",
+  "col.pinRail": "Paneli sabitle",
+  "col.unpinRail": "Paneli serbest bırak"
 }

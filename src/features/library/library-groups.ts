@@ -17,7 +17,8 @@ import { esc } from "../../core/utils";
 import type { EpicSummary } from "../../epic";
 import { t } from "../../i18n";
 import { playtimeBucket, primaryGenreOf } from "./library-filters";
-import { effectiveReleaseYear, libraryCollator } from "./library-sort";
+import { alphaLetterOf, effectiveReleaseYear, libraryCollator } from "./library-sort";
+import { effectiveSortTitle } from "./sort-name";
 
 export interface LibGroupSection {
   id: string;
@@ -30,6 +31,7 @@ export interface LibGroupSection {
 export function getGroupByOptions(): { id: LibGroupBy; label: string }[] {
   return [
     { id: "none", label: t("lib.groupNone") },
+    { id: "letter", label: t("lib.groupLetter") },
     { id: "status", label: t("lib.groupStatus") },
     { id: "rating", label: t("lib.groupRating") },
     { id: "year", label: t("lib.groupYear") },
@@ -161,6 +163,14 @@ export function effectiveLibGroupBy(): LibGroupBy {
 export function buildLibraryGroups(visible: EpicSummary[]): LibGroupSection[] {
   const mode = effectiveLibGroupBy();
   if (mode === "none" || visible.length === 0) return [];
+
+  if (mode === "letter") {
+    const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+    const order = S.epicSort === "alphaDesc"
+      ? [...[...letters].reverse(), "#"].map((ch) => ({ id: ch, label: ch }))
+      : ["#", ...letters].map((ch) => ({ id: ch, label: ch }));
+    return buildOrderedGroups(mode, order, visible, (s) => alphaLetterOf(effectiveSortTitle(s)));
+  }
 
   if (mode === "status") {
     return buildOrderedGroups(

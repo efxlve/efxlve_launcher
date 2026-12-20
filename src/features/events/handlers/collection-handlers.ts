@@ -42,9 +42,14 @@ import {
   closeCollectionRail,
   openCollectionRail,
   refreshCollectionRailInPlace,
+  setCollectionRailTab,
   setRailSeriesExpanded,
+  toggleCollectionRail,
+  toggleCollectionRailPin,
+  toggleCollectionRailSearch,
   toggleRailSection,
 } from "../../collections/collections-rail";
+import { syncPinnedToolbarChips } from "../../library/library-toolbar";
 import {
   cancelSeriesSync,
   createCollectionFromSeries,
@@ -95,6 +100,24 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
 
     case "close-col-rail":
       closeCollectionRail();
+      return true;
+
+    case "toggle-col-rail":
+      toggleCollectionRail();
+      return true;
+
+    case "toggle-col-rail-pin":
+      toggleCollectionRailPin();
+      return true;
+
+    case "col-rail-tab": {
+      const tab = t.dataset.tab === "series" ? "series" : "lists";
+      setCollectionRailTab(tab);
+      return true;
+    }
+
+    case "toggle-col-rail-search":
+      toggleCollectionRailSearch();
       return true;
 
     case "col-rail-search-clear":
@@ -152,6 +175,7 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       const pinned = res === "pinned";
       updateCollectionPinUi(colId);
       refreshCollectionRailInPlace();
+      syncPinnedToolbarChips();
       toast(i18nT(pinned ? "col.pinnedToTabs" : "col.unpinnedFromTabs"), "ok");
       return true;
     }
@@ -162,6 +186,7 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       if (colId && dir !== 0) {
         if (movePinnedCollection(colId, dir)) {
           refreshCollectionRailInPlace();
+          syncPinnedToolbarChips();
         }
       }
       return true;

@@ -20,6 +20,18 @@ import { customSortNameOf, effectiveSortTitle } from "./sort-name";
 
 export { titleSortKey };
 
+/** First bucket character of a sort key; diacritics fold onto ASCII A–Z, digits/other onto `#`. */
+export function alphaLetterOf(rawTitle: string): string {
+  const key = titleSortKey(rawTitle)
+    .replace(/[\u0130]/g, "I")
+    .replace(/[\u0131]/g, "i")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim();
+  const first = key.charAt(0).toUpperCase();
+  return /^[A-Z]$/.test(first) ? first : "#";
+}
+
 /** The sort menu, in the order it is shown. */
 export function getSortOptions(): { id: EpicSort; label: string }[] {
   return [

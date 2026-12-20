@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "ค้นหาใน {count} เกม",
   "lib.more": "เพิ่มเติม",
   "lib.view": "มุมมอง",
-  "lib.groupTip": "จัดกลุ่ม: {label}"
+  "lib.groupTip": "จัดกลุ่ม: {label}",
+  "lib.groupLetter": "ตัวอักษร (A–Z)",
+  "lib.coverSizeMicro": "ไมโคร",
+  "lib.viewSplit": "แบ่งหน้าจอ",
+  "lib.openGamePage": "หน้าเกม",
+  "lib.splitInstalledOnly": "เฉพาะที่ติดตั้งแล้ว",
+  "col.pinRail": "ปักหมุดแถบด้านข้าง",
+  "col.unpinRail": "เลิกปักหมุดแถบด้านข้าง"
 }

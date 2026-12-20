@@ -7,12 +7,18 @@ import {
   clearCollectionRailSearch,
   collectionRailData,
   filterCollectionRailRows,
+  openCollectionRail,
   refreshCollectionRailInPlace,
   renderCollectionRail,
+  setCollectionRailTab,
   setRailSeriesExpanded,
   syncCollectionRailActive,
+  toggleCollectionRailPin,
+  toggleCollectionRailSearch,
   toggleRailSection,
 } from "./collections-rail";
+import { COL_RAIL_PINNED_KEY } from "../../core/constants";
+import { setCustomSummaries, totalLibraryGamesCount } from "../../core/selectors";
 
 function epic(appName: string, title: string, installed: boolean, genres?: string[]): EpicSummary {
   return {
@@ -61,6 +67,8 @@ beforeEach(() => {
   S.gameFranchises = new Map();
   S.igdbEnrichedKeys = new Set();
   S.colRailQuery = "";
+  S.colRailTab = "lists";
+  S.colRailSearchOpen = false;
   S.colRailCollapsedSections = new Set();
   S.colRailSeriesExpanded = false;
   S.activeCollectionId = null;
@@ -68,7 +76,10 @@ beforeEach(() => {
   S.colRailCollapsed = false;
   S.hiddenGames = new Set();
   S.epicFav = new Set();
+  S.showSharedLibrary = false;
+  S.sharedOwners = new Map();
   S.epicSummaries = [];
+  setCustomSummaries([]);
   setSteamSummaries([]);
   setEpicSummaries([]);
 });
@@ -248,5 +259,80 @@ describe("collections rail", () => {
     const installedRow = document.querySelector<HTMLElement>('[data-quick-view="installed"]');
     expect(installedRow?.classList.contains("active")).toBe(true);
     expect(document.querySelector<HTMLElement>('[data-quick-view="all"]')?.classList.contains("active")).toBe(false);
+  });
+
+  it("switches between Lists and Series tabs and toggles the collapsible search bar", () => {
+    seedYakuzaLibrary();
+    document.body.innerHTML = `<div id="col-rail-host">${renderCollectionRail()}</div>`;
+    const rail = document.getElementById("col-rail")!;
+    expect(rail.dataset.railTab).toBe("lists");
+    expect(rail.querySelector(".col-rail-search-bar")?.classList.contains("is-open")).toBe(false);
+
+    toggleCollectionRailSearch();
+    expect(S.colRailSearchOpen).toBe(true);
+    expect(rail.querySelector(".col-rail-search-bar")?.classList.contains("is-open")).toBe(true);
+
+    toggleCollectionRailSearch(false);
+    expect(S.colRailSearchOpen).toBe(false);
+    expect(rail.querySelector(".col-rail-search-bar")?.classList.contains("is-open")).toBe(false);
+
+    setCollectionRailTab("series");
+    expect(S.colRailTab).toBe("series");
+    expect(rail.dataset.railTab).toBe("series");
+    expect(rail.querySelector(".col-rail-search-bar")?.classList.contains("is-open")).toBe(true);
+  });
+
+  it("opens as a slide-over drawer when unpinned and persists pin/unpin state", () => {
+    seedYakuzaLibrary();
+    S.colRailCollapsed = true;
+    document.body.innerHTML = `<div class="lib-page col-rail-collapsed"><div id="col-rail-host">${renderCollectionRail()}</div></div>`;
+
+    openCollectionRail();
+    expect(S.isColRailOpen).toBe(true);
+    expect(S.colRailCollapsed).toBe(true);
+    expect(document.querySelector(".lib-page")?.classList.contains("col-rail-open")).toBe(true);
+
+    toggleCollectionRailPin();
+    expect(S.colRailCollapsed).toBe(false);
+    expect(S.isColRailOpen).toBe(false);
+    expect(localStorage.getItem(COL_RAIL_PINNED_KEY)).toBe("true");
+    expect(document.querySelector(".lib-page")?.classList.contains("col-rail-collapsed")).toBe(false);
+
+    toggleCollectionRailPin();
+    expect(S.colRailCollapsed).toBe(true);
+    expect(localStorage.getItem(COL_RAIL_PINNED_KEY)).toBe("false");
+    expect(document.querySelector(".lib-page")?.classList.contains("col-rail-collapsed")).toBe(true);
+  });
+
+  it("aligns rail All count and totalLibraryGamesCount across custom and shared games", () => {
+    seedYakuzaLibrary();
+    setCustomSummaries([
+      {
+        key: "custom::1",
+        source: "custom",
+        id: "1",
+        title: "My Custom Game",
+        developer: "",
+        version: "",
+        installedVersion: null,
+        installed: true,
+        installPath: "C:\\Custom",
+        installSize: 100,
+        coverUrl: null,
+        heroUrl: null,
+        description: "",
+        updateAvailable: false,
+        cloudSavesSupported: false,
+        dlcCount: 0,
+      },
+    ]);
+    S.showSharedLibrary = true;
+    S.sharedOwners = new Map([
+      ["epic:shared1", { key: "epic:shared1", ownerKey: "acc2", ownerName: "Alt", title: "Shared Title", cover: null, store: "epic" }],
+    ]);
+    S.libraryDataRev++;
+
+    expect(collectionRailData().library.all).toBe(5);
+    expect(totalLibraryGamesCount()).toBe(5);
   });
 });

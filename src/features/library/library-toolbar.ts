@@ -7,11 +7,14 @@
  * `S.libOpenMenu`; toggling a menu patches the DOM in place, no re-render.
  */
 
+import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
+import { MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
 import { totalLibraryGamesCount } from "../../core/selectors";
 import { S } from "../../core/state";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
+import { isSmartStoredCollection } from "../collections/collection-rule-facts";
 import { getGroupByOptions } from "./library-groups";
 import { getSortOptions } from "./library-sort";
 import { libFiltersActiveCount } from "./library-filters";
@@ -70,6 +73,26 @@ function quickViewButton(view: QuickView, label: string): string {
   return `<button type="button" class="lib-tab${active ? " active" : ""}" data-act="lib-quick-view" data-view="${view}" aria-pressed="${active}">${esc(label)}</button>`;
 }
 
+/** Compact one-click chips for user-pinned collections shown while the rail is collapsed. */
+export function renderPinnedToolbarChips(): string {
+  if (S.pinnedCollections.size === 0 || S.epicCollections.length === 0) return "";
+  const byId = new Map(S.epicCollections.map((c) => [c.id, c]));
+  const chips: string[] = [];
+  for (const id of S.pinnedCollections) {
+    const col = byId.get(id);
+    if (!col) continue;
+    const active = S.activeCollectionId === col.id;
+    const smart = isSmartStoredCollection(col);
+    const marker = isCollectionIcon(col.emoji) ? collectionMarker(col.emoji, 13) : icon(smart ? "sparkles" : "folder", 13);
+    chips.push(
+      `<button type="button" class="lib-pinned-chip${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(col.id)}" aria-pressed="${active}" title="${esc(col.name)}"><span class="lib-pinned-chip-icon">${marker}</span><span class="lib-pinned-chip-name">${esc(col.name)}</span></button>`,
+    );
+    if (chips.length >= MAX_PINNED_COLLECTIONS) break;
+  }
+  if (chips.length === 0) return "";
+  return `<div class="lib-pinned-chips" id="lib-pinned-chips" role="group" aria-label="${esc(t("lib.collections"))}">${chips.join("")}</div>`;
+}
+
 /** Toolbar markup; lives inside `.lib-content` above `#lib-results`. */
 export function renderLibraryToolbar(): string {
   const sortOpts = getSortOptions();
@@ -78,12 +101,13 @@ export function renderLibraryToolbar(): string {
   const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
   const filterCount = libFiltersActiveCount();
   const total = totalLibraryGamesCount();
-  const viewIcon = S.epicViewMode === "list" ? "list" : "layout-grid";
+  const viewIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
+  const viewTitle = S.epicViewMode === "list" ? t("lib.viewList") : S.epicViewMode === "split" ? t("lib.viewSplit") : t("lib.viewGrid");
   const menu = S.libOpenMenu;
   return `
     <div class="lib-head lib-toolbar" role="toolbar" aria-label="${esc(t("nav.library"))}">
       <div class="lib-toolbar-left">
-        <button type="button" class="btn ghost small lib-col-toggle" data-act="open-col-rail" title="${esc(t("col.allCollections"))}" aria-label="${esc(t("col.allCollections"))}">
+        <button type="button" class="btn ghost small lib-col-toggle" data-act="open-col-rail" title="${esc(`${t("col.allCollections")} (Ctrl+B)`)}" aria-label="${esc(t("col.allCollections"))}">
           ${icon("layers", 14)}<span class="btn-label">${esc(t("col.allCollections"))}</span>
         </button>
         <div class="seg lib-quick-tabs" role="group" aria-label="${esc(t("lib.quickViews"))}">
@@ -91,6 +115,7 @@ export function renderLibraryToolbar(): string {
           ${quickViewButton("installed", t("library.installed"))}
           ${quickViewButton("fav", t("library.favorites"))}
         </div>
+        ${renderPinnedToolbarChips()}
         <div class="lib-search-wrap">
           <span class="lib-search-icon">${icon("search", 14)}</span>
           <input id="lib-search-input" class="lib-search-input" type="text" value="${esc(S.query)}" placeholder="${esc(t("lib.searchLibraryCount", { count: total }))}" autocomplete="off" spellcheck="false" aria-label="${esc(t("lib.searchLibrary"))}" />
@@ -113,7 +138,7 @@ export function renderLibraryToolbar(): string {
           </div>
         </div>
         <div class="sort-dropdown-container" data-lib-menu-root="group">
-          <button type="button" class="btn lib-sort-btn lib-group-btn" data-act="toggle-lib-menu" data-menu="group" aria-haspopup="menu" aria-expanded="${menu === "group"}" title="${esc(t("lib.groupTip", { label: currentGroup.label }))}" aria-label="${esc(t("lib.groupTip", { label: currentGroup.label }))}">
+          <button type="button" class="btn lib-sort-btn lib-group-btn${S.libGroupBy !== "none" ? " is-active" : ""}" data-act="toggle-lib-menu" data-menu="group" aria-haspopup="menu" aria-expanded="${menu === "group"}" title="${esc(t("lib.groupTip", { label: currentGroup.label }))}" aria-label="${esc(t("lib.groupTip", { label: currentGroup.label }))}">
             <span class="lib-sort-icon">${icon("rows", 13)}</span>
             <span class="sort-btn-label btn-label">${esc(t("lib.groupTip", { label: currentGroup.label }))}</span>
             ${icon("chevron-down", 14)}
@@ -129,7 +154,7 @@ export function renderLibraryToolbar(): string {
           <span id="lib-toolbar-filter-badge" class="lib-filter-badge tabular-nums"${filterCount > 0 ? "" : " hidden"}>${filterCount > 0 ? filterCount : ""}</span>
         </button>
         <div class="sort-dropdown-container" data-lib-menu-root="view">
-          <button type="button" class="btn lib-sort-btn lib-view-btn" data-act="toggle-lib-menu" data-menu="view" aria-haspopup="menu" aria-expanded="${menu === "view"}" title="${esc(S.epicViewMode === "list" ? t("lib.viewList") : t("lib.viewGrid"))}" aria-label="${esc(t("lib.view"))}">
+          <button type="button" class="btn lib-sort-btn lib-view-btn" data-act="toggle-lib-menu" data-menu="view" aria-haspopup="menu" aria-expanded="${menu === "view"}" title="${esc(viewTitle)}" aria-label="${esc(t("lib.view"))}">
             <span class="lib-sort-icon">${icon(viewIcon, 13)}</span>
             <span class="sort-btn-label btn-label">${esc(t("lib.view"))}</span>
             ${icon("chevron-down", 14)}
@@ -182,9 +207,11 @@ export function syncLibraryToolbar(): void {
   const groupBtn = document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn");
   if (groupBtn) {
     const groupTip = t("lib.groupTip", { label: currentGroup.label });
+    groupBtn.classList.toggle("is-active", S.libGroupBy !== "none");
     groupBtn.title = groupTip;
     groupBtn.setAttribute("aria-label", groupTip);
   }
+  syncPinnedToolbarChips();
 
   document.querySelectorAll<HTMLElement>("#sort-dropdown-menu [data-act='select-sort']").forEach((el) => {
     const selected = el.dataset.sort === S.epicSort;
@@ -218,10 +245,29 @@ export function syncLibraryToolbar(): void {
     filterBtn.setAttribute("aria-expanded", String(S.isFilterPanelOpen));
   }
   const viewIcon = document.querySelector<HTMLElement>(".lib-view-btn .lib-sort-icon");
-  if (viewIcon) viewIcon.innerHTML = icon(S.epicViewMode === "list" ? "list" : "layout-grid", 13);
+  const modeIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
+  if (viewIcon) viewIcon.innerHTML = icon(modeIcon, 13);
   const refreshItem = document.querySelector<HTMLElement>(".lib-refresh-item");
   if (refreshItem) refreshItem.classList.toggle("is-syncing", S.epicSyncing || S.gogSyncing);
   syncDensityMenu();
+}
+
+/** Rebuilds or syncs the pinned collection chips in the toolbar in place. */
+export function syncPinnedToolbarChips(): void {
+  const left = document.querySelector<HTMLElement>(".lib-toolbar-left");
+  if (!left) return;
+  const existing = document.getElementById("lib-pinned-chips");
+  const nextHtml = renderPinnedToolbarChips();
+  if (!nextHtml) {
+    existing?.remove();
+    return;
+  }
+  if (existing) {
+    if (existing.outerHTML !== nextHtml) existing.outerHTML = nextHtml;
+    return;
+  }
+  const quickTabs = left.querySelector<HTMLElement>(".lib-quick-tabs");
+  if (quickTabs) quickTabs.insertAdjacentHTML("afterend", nextHtml);
 }
 
 /** Refresh store trigger label + menu checks in place (store filter changes). */

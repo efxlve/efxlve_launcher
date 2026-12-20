@@ -38,8 +38,9 @@ import { effectiveEnabledStores, enabledStoreKey, pickShownCopy, primaryPurchase
 import { closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
 import { initLibraryHeadAutoHide } from "./library-head";
-import { libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
+import { effectiveLibGroupBy, libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
 import { syncDensityMenu } from "./library-options";
+import { renderSplitLibrary } from "./library-split";
 import { effectiveReleaseYear, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
 import { collectionRailSignature, refreshCollectionRailInPlace, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
@@ -639,7 +640,9 @@ function renderItem(s: EpicSummary): string {
 }
 
 export function resetCardChunk(): void {
-  S.renderedCardCount = INITIAL_CARD_CHUNK;
+  // Micro density fits ~2x more covers per row than standard Auto, so start
+  // with a slightly deeper initial chunk to fill tall displays cleanly.
+  S.renderedCardCount = S.coverSize === "micro" ? Math.max(INITIAL_CARD_CHUNK, 72) : INITIAL_CARD_CHUNK;
 }
 
 /** Brand label for a library source. Amazon's and Riot's library ids differ
@@ -766,11 +769,48 @@ function collectionsSignature(): string {
  * selected first; otherwise missing cards up to `target` are appended in place
  * without rebuilding already-mounted covers, then scrolled into view.
  */
-export function jumpToLibraryLetter(index: number, instant = false): void {
+export function jumpToLibraryLetter(index: number, instant = false, letter?: string): void {
   if (!Number.isFinite(index)) return;
   const visible = epicVisibleSummaries();
   if (visible.length === 0) return;
   const target = Math.min(Math.max(0, Math.floor(index)), visible.length - 1);
+
+  if (letter && effectiveLibGroupBy() === "letter" && !S.libPagination) {
+    const collapseKey = `letter:${letter}`;
+    const groups = libraryGroupsFor(visible);
+    const groupIdx = groups.findIndex((g) => g.collapseKey === collapseKey);
+    if (groupIdx >= 0) {
+      let cardsBefore = 0;
+      for (let i = 0; i < groupIdx; i++) {
+        if (!groups[i].collapsed) cardsBefore += groups[i].items.length;
+      }
+      const needCount = Math.min(visible.length, cardsBefore + INITIAL_CARD_CHUNK);
+      if (S.renderedCardCount < needCount) {
+        const oldCount = S.renderedCardCount;
+        S.renderedCardCount = needCount;
+        const appended = appendGroupedLibraryCards(visible, oldCount, needCount);
+        if (!appended.ok) {
+          if (!refreshLibraryResultsInPlace()) return;
+        } else {
+          if (!appended.hasMore) {
+            document.getElementById("lib-scroll-sentinel")?.remove();
+            S.libScrollObserver?.disconnect();
+            S.libScrollObserver = null;
+          }
+          notifyLibraryResultsRendered();
+          warmCoverItems(appended.added, true);
+        }
+      }
+      requestAnimationFrame(() => {
+        const section = document.querySelector<HTMLElement>(`.lib-group[data-lib-group="${CSS.escape(collapseKey)}"]`);
+        section?.scrollIntoView({
+          behavior: instant || S.reduceEffects ? "auto" : "smooth",
+          block: "start",
+        });
+      });
+      return;
+    }
+  }
 
   if (S.libPagination) {
     const nextPage = Math.floor(target / S.libPageSize) + 1;
@@ -943,6 +983,11 @@ export function renderEpicItems(): string {
     )}`;
   }
 
+  if (S.epicViewMode === "split") {
+    warmCoverItems(visible.slice(0, 24));
+    return `${contextHtml}${renderSplitLibrary(visible)}`;
+  }
+
   const prefetchCount = S.reduceEffects ? Math.min(8, PREFETCH_COVERS) : PREFETCH_COVERS;
   const sourceList = S.libPagination ? renderedSlice(visible) : visible;
   const groups = libraryGroupsFor(sourceList);
@@ -1079,6 +1124,16 @@ export function patchLibraryGridInPlace(): boolean {
   // The sync note sits outside the grid; a changed note needs a full rebuild.
   const noteEl = document.getElementById("lib-sync-note");
   if ((noteEl?.textContent ?? "") !== (S.epicSyncNote || "")) return false;
+  if (S.epicViewMode === "split") {
+    const detail = resultsEl.querySelector<HTMLElement>("#lib-split-detail[data-lib-item]");
+    const id = detail?.dataset.libItem;
+    if (!detail || !id) return false;
+    patchLibraryCardElement(detail, id);
+    syncLibraryContextInPlace();
+    syncLibraryHeadingCount();
+    if (S.isFilterPanelOpen) repaintLibFilterPanel();
+    return true;
+  }
   const visible = epicVisibleSummaries();
   const sourceList = S.libPagination ? renderedSlice(visible) : visible;
   const groups = libraryGroupsFor(sourceList);
@@ -1794,7 +1849,7 @@ export function renderEpic(): string {
     requestAnimationFrame(() => repaintLibFilterPanel());
   }
   const showRail = hasGames || S.epicCollections.length > 0;
-  const pageClass = `page lib-page${S.colRailCollapsed ? " col-rail-collapsed" : ""}${S.isColRailOpen ? " col-rail-open" : ""}${showRail ? "" : " no-rail"}`;
+  const pageClass = `page lib-page${S.colRailCollapsed ? " col-rail-collapsed" : ""}${S.isColRailOpen ? " col-rail-open" : ""}${S.epicViewMode === "split" ? " is-split" : ""}${showRail ? "" : " no-rail"}`;
   return `
     <div class="${pageClass}">
       ${S.epicSyncNote ? `<p class="page-sub" id="lib-sync-note">${esc(S.epicSyncNote)}</p>` : ""}

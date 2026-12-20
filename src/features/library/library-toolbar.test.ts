@@ -171,4 +171,24 @@ describe("library toolbar", () => {
     S.query = "one";
     expect(libraryHeadingLabel()).toBe(t("lib.gameCountOf", { visible: 1, total }));
   });
+
+  it("renders pinned collection chips, Micro cover size, Letter grouping, and Split view mode", () => {
+    S.epicCollections = [
+      { id: "c1", name: "Story", app_names: ["epic:one"] },
+      { id: "c2", name: "Co-op", app_names: ["epic:two"] },
+    ];
+    S.pinnedCollections = new Set(["c1", "c2"]);
+    S.activeCollectionId = "c1";
+    const html = renderLibraryToolbar();
+    expect(html).toContain('id="lib-pinned-chips"');
+    expect(html).toContain('data-act="select-col-filter" data-col-id="c1"');
+    expect(html).toContain('data-act="select-col-filter" data-col-id="c2"');
+    expect(html).toContain('data-act="select-group-by" data-group-by="letter"');
+    expect(html).toContain('data-act="lib-view-mode" data-val="split"');
+    expect(html).toContain('data-act="cover-size-set" data-size="micro"');
+
+    S.epicViewMode = "split";
+    const splitHtml = renderLibraryToolbar();
+    expect(splitHtml).toMatch(/id="lib-view-density-wrap"[^>]*hidden/);
+  });
 });

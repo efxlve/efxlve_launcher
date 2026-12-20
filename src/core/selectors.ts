@@ -554,24 +554,31 @@ export function allStoreSummaries(): EpicSummary[] {
   return [...items, ...gog, ...amazon, ...itch, ...steam, ...companion, ...custom].map(applyCustomTitle);
 }
 
-let uniqueStoreSummariesRev = -1;
+let uniqueStoreSummariesKey = "";
 let uniqueStoreSummariesCache: EpicSummary[] = [];
 
 /**
  * One representative summary per title across every store copy (the installed
- * copy wins), with hidden games left out. Collections and series count games,
- * not store copies, so their member lists come from this view.
+ * copy wins), with hidden games left out. Collections, series and library
+ * totals share this view so counts never disagree across the screen.
  */
 export function uniqueStoreSummaries(): readonly EpicSummary[] {
-  if (uniqueStoreSummariesRev === S.libraryDataRev) return uniqueStoreSummariesCache;
+  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.hiddenGames.size}`;
+  if (uniqueStoreSummariesKey === cacheKey) return uniqueStoreSummariesCache;
   const byId = new Map<string, EpicSummary>();
-  for (const s of allStoreSummaries()) {
-    if (S.hiddenGames.has(s.appName)) continue;
+  const add = (s: EpicSummary): void => {
+    if (S.hiddenGames.has(s.appName)) return;
     const id = canonicalGameTitle(s.title) || `key:${s.appName.toLowerCase()}`;
     const current = byId.get(id);
     if (!current || (!current.installed && s.installed)) byId.set(id, s);
+  };
+  for (const s of allStoreSummaries()) add(s);
+  if (S.showSharedLibrary) {
+    for (const g of S.sharedOwners.values()) {
+      if (!activeOwnsKey(g.key)) add(sharedToSummary(g));
+    }
   }
-  uniqueStoreSummariesRev = S.libraryDataRev;
+  uniqueStoreSummariesKey = cacheKey;
   uniqueStoreSummariesCache = [...byId.values()];
   return uniqueStoreSummariesCache;
 }
@@ -913,13 +920,13 @@ export function gameStoresLabel(appNameOrTitle: string): string {
  * Deduplicated library size, excluding hidden games.
  * Copies of one title on Epic, GOG and Steam count once, matching the grid.
  */
-let totalCountRev = -1;
+let totalCountKey = "";
 let totalCountValue = 0;
 
 export function totalLibraryGamesCount(): number {
-  // The header shows this outside the library too, where the visible-count
-  // cache does not apply. Recompute only when the library itself changed.
-  if (totalCountRev === S.libraryDataRev) return totalCountValue;
+  // The header and search placeholder share this count with the rail's All row.
+  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.hiddenGames.size}`;
+  if (totalCountKey === cacheKey) return totalCountValue;
   const seen = new Set<string>();
   let count = 0;
   const add = (key: string, title: string): void => {
@@ -936,12 +943,13 @@ export function totalLibraryGamesCount(): number {
   for (const g of S.itchSummaries) add(g.key, g.title);
   for (const g of S.steamSummaries) add(g.key, g.title);
   for (const g of S.companionSummaries) add(g.key, g.title);
+  for (const g of S.customSummaries) add(g.key, g.title);
   if (S.showSharedLibrary) {
     for (const g of S.sharedOwners.values()) {
       if (!activeOwnsKey(g.key)) add(g.key, g.title);
     }
   }
-  totalCountRev = S.libraryDataRev;
+  totalCountKey = cacheKey;
   totalCountValue = count;
   return count;
 }

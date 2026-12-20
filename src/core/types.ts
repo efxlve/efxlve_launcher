@@ -77,11 +77,11 @@ export type EpicSort =
   | "storyLong"
   | "achievements"
   | "installed";
-/** Library layout mode: cover grid or dense list. */
-export type EpicViewMode = "grid" | "list";
+/** Library layout mode: cover grid, dense list, or Steam-style split tree + detail. */
+export type EpicViewMode = "grid" | "list" | "split";
 
 /** Library grouping dimension ("none" keeps one flat grid/list). */
-export type LibGroupBy = "none" | "status" | "rating" | "year" | "store" | "playtime" | "genre";
+export type LibGroupBy = "none" | "letter" | "status" | "rating" | "year" | "store" | "playtime" | "genre";
 
 /** Size of a custom transparent logo on the game page. */
 export type CustomLogoSize = "small" | "medium" | "large";

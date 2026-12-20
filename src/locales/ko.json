@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "게임 {count}개 검색",
   "lib.more": "더보기",
   "lib.view": "보기",
-  "lib.groupTip": "그룹: {label}"
+  "lib.groupTip": "그룹: {label}",
+  "lib.groupLetter": "글자 (A–Z)",
+  "lib.coverSizeMicro": "마이크로",
+  "lib.viewSplit": "분할",
+  "lib.openGamePage": "게임 페이지",
+  "lib.splitInstalledOnly": "설치됨만",
+  "col.pinRail": "사이드바 고정",
+  "col.unpinRail": "사이드바 고정 해제"
 }

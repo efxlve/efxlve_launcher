@@ -934,7 +934,7 @@ document.addEventListener("click", (e) => {
   } else if (act === "release-follow" && id) {
     toggleReleaseFollow(Number(id));
   } else if (act === "lib-alpha-jump") {
-    jumpToLibraryLetter(Number(t.dataset.index));
+    jumpToLibraryLetter(Number(t.dataset.index), false, t.dataset.letter);
   } else if (act === "toggle-lib-filters") {
     toggleLibFilterPanel();
   } else if (act === "lib-filter-close") {
@@ -954,8 +954,10 @@ document.addEventListener("click", (e) => {
     if (consumeCollectionDragClick()) return;
     const colId = t.dataset.colId;
     closeCollectionGallery();
+    const hadModal = Boolean(S.currentModalAppName);
+    if (hadModal) closeGamePage();
     const nextCol = (!colId || colId === "none" || colId === "all") ? null : colId;
-    if (S.activeCollectionId === nextCol && S.epicFilter === "all") {
+    if (S.view === "library" && !hadModal && S.activeCollectionId === nextCol && S.epicFilter === "all") {
       // Radio semantics: re-picking the active row only dismisses an open drawer.
       syncCollectionRailActive();
       return;
@@ -964,7 +966,7 @@ document.addEventListener("click", (e) => {
     S.epicFilter = "all";
     applyTabSort();
     syncHltbLengths();
-    // The overview also opens from Settings; picking a collection lands in the library.
+    // The overview and Ctrl+K palette also open from other pages; picking a collection lands in the library.
     if (S.view !== "library") {
       setView("library");
       resetCardChunk();
@@ -1109,14 +1111,15 @@ document.addEventListener("click", (e) => {
     }
   } else if (act === "lib-view-mode") {
     const mode = t.dataset.val as EpicViewMode;
-    if ((mode === "grid" || mode === "list") && mode !== S.epicViewMode) {
+    if ((mode === "grid" || mode === "list" || mode === "split") && mode !== S.epicViewMode) {
       S.epicViewMode = mode;
       localStorage.setItem("efxlve-view-mode", mode);
+      document.querySelector(".lib-page")?.classList.toggle("is-split", mode === "split");
       document.querySelectorAll<HTMLElement>("[data-act='lib-view-mode']").forEach((b) => {
         b.classList.toggle("active", b.dataset.val === mode);
       });
       // Only the results are rebuilt here; the View popover's density list and
-      // trigger icon must switch from covers to rows (or back) in place.
+      // trigger icon must switch from covers to rows (or hide in Split) in place.
       if (!refreshLibraryResultsInPlace()) render();
       else syncDensityControl();
     }

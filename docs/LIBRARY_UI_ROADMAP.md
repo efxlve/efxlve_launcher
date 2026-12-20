@@ -85,45 +85,33 @@ toolbar shows the `Collections` toggle and the segmented quick views
 
 ### 2.2 Collections rail (`src/features/collections/collections-rail.ts`)
 
-- **Width & behaviour:** 232 px sticky column inside `.lib-body` on windows wider
-  than 1100 px; collapse state persists in `efxlve-col-rail-collapsed`. Below
-  1100 px the same markup is the off-canvas drawer opened from the toolbar
-  `Collections` control (`open-col-rail`) and closed by backdrop, Escape, the
-  header collapse button or picking a row. The rail is wrapped in
-  `.col-rail-host { display: contents; }` so `refreshCollectionRailInPlace()` can
-  rebuild it without touching the grid.
-- **Header row:** search field (`#col-rail-search`), **Manage collections**
-  (`open-col-gallery`, opens the overview gallery) and **Collapse** (`close-col-rail`).
-  Typing filters rows in place via `filterCollectionRailRows()`; the query
-  survives repaints in `S.colRailQuery`. While searching, collapsed sections
-  reveal matching rows and sections without matches hide their rows.
+- **Width & behaviour:** Full-width Library workspace (`.page.lib-page { max-width: none }`) by default: the Collections panel opens as a 296 px slide-over drawer from the sidebar edge (`open-col-rail` or `Ctrl+B`) without shrinking the cover grid, and closes via backdrop, Escape, the close button or picking a row. On windows wider than 1100 px, the header Pin button (`toggle-col-rail-pin`, persisted in `efxlve-col-rail-pinned`) docks it as a full-height 248 px sticky column inside `.lib-body` with no top-offset jump on scroll. In Split view (`S.epicViewMode === "split"`), the rail always stays in drawer mode so two side panels never stack. The rail is wrapped in `.col-rail-host { display: contents; }` so `refreshCollectionRailInPlace()` can rebuild it without touching the grid.
+- **Header row & 2-tab layout:** Segmented tab switcher separating **`Collections`** (`LIBRARY`, `COLLECTIONS`, `PROGRESS`) from **`Series N`** (`SERIES` + IGDB coverage footer) when detected series exist, with an accent dot on the inactive tab when the active lens lives there. Right-hand icon cluster holds a collapsible Search toggle (`toggle-col-rail-search`), **Manage collections** (`open-col-gallery`), **Pin/Unpin sidebar** (`toggle-col-rail-pin`), and **Close** (`close-col-rail`). The filter box (`#col-rail-search`) stays tucked away on the `Collections` tab until toggled and opens automatically on `Series`; typing filters across all sections in place via `filterCollectionRailRows()`.
 - **`LIBRARY` section** (collapsible, default open): `All games`, `Installed`,
-  `Favorites` with live counts from `collectionRailData().library`. Rows are radio
-  controls: `All`/`Installed` use `lib-quick-view`; `Favorites` too; re-picking the
-  active view only dismisses an open drawer. `Active` state is mirrored in place by
-  `syncCollectionRailActive()`.
+  `Favorites` with live counts from `collectionRailData().library` (aligned with
+  `totalLibraryGamesCount()` across store, custom, and shared libraries). Rows
+  are radio controls: `All`/`Installed`/`Favorites` use `lib-quick-view`;
+  re-picking the active view only dismisses an open drawer. `Active` state is
+  mirrored in place by `syncCollectionRailActive()`.
 - **`COLLECTIONS` section** (collapsible, default open): user collections only,
   manual and user smart together. Pinned collections come first (max 3, in pin
   order), then the remaining stored order. Rows show marker/icon, name, count and
   reveal pin + edit actions on hover/focus/active; saved smart collections carry
   rule text in the tooltip and a `sparkles` marker when no custom icon is set.
   The header carries a native `<details>` `+` menu with **New collection** and
-  **New smart collection**; the old footer buttons are gone. An empty collections
-  list shows one muted "New collection" row.
-- **`PROGRESS` section** (collapsible, default open): built-in smart filters;
-  zero-count rows stay hidden. Rows are styled quieter than user collections
-  (smaller glyphs, muted text) because they are computed views.
-- **`SERIES` section** (collapsible, default preview): header shows the total
-  series count. The preview lists the top five series by size plus **Show all N
-  series**; expanding swaps it for **Show fewer series** inline (`S.colRailSeriesExpanded`,
-  session-scoped). If the active lens is a series outside the top five, it is moved
-  into the preview so it stays visible. The IGDB coverage/sync footer stays at the
-  bottom of the section (IGDB hint, offline note, coverage + Update series data, or
-  progress + Stop). Rows keep Save (`series-save`) and Pin (`series-pin`) actions.
-- **Pinning:** pinned collections no longer create horizontal tabs. Pin toggles
-  move the row to the top of `COLLECTIONS`, keep storage in
-  `efxlve-pinned-collections` (max 3) and use the "Pin to top" wording. Series
-  Save/Pin still creates/pins a smart series collection.
+  **New smart collection**. An empty collections list shows one muted "New collection" row.
+- **`PROGRESS` section** (collapsible, default collapsed on first run): built-in
+  smart filters; zero-count rows stay hidden. Rows are styled quieter than user
+  collections because they are computed views.
+- **`SERIES` tab / section**: inside the dedicated `Series` tab every detected
+  series renders in one searchable scroll list above the IGDB coverage/sync
+  footer. Rows keep Save (`series-save`) and Pin (`series-pin`) actions.
+- **Pinning:** Pin toggles move the row to the top of `COLLECTIONS`, keep
+  storage in `efxlve-pinned-collections` (max 3), and surface up to three compact
+  one-click chips in the toolbar while the rail is unpinned.
+- **Keyboard:** `Ctrl+B` toggles the rail/drawer; `ArrowUp`/`ArrowDown` moves
+  focus between visible rows; `Ctrl+K` Command Palette searches both user
+  collections and detected series directly.
 - **Collapsed sections:** `S.colRailCollapsedSections` persists under
   `efxlve-col-rail-sections`; toggling is handled in place by
   `toggleRailSection(key)`.
@@ -141,20 +129,30 @@ A single sticky row (`.lib-head.lib-toolbar`) inside `.lib-content`, 44 px tall,
 auto-hiding on downward scroll through `library-head.ts` (state classes live on
 `#view`).
 
-- **Left:** `Collections` toggle and the `All | Installed | Favorites` segmented
-  control, shown only while the rail is not visible; then the library search
-  (`#lib-search-input`) with search icon, clear button and `/` hint, bound to
-  `S.query` with a 120 ms debounce (`queueLibrarySearch`). `/` focuses the field
-  when not typing; `Esc` clears it, then blurs; `Ctrl+K` still opens the global
-  palette. Placeholder follows `lib.searchLibraryCount` ("Search N games").
+- **Left:** `Collections` toggle, the `All | Installed | Favorites` segmented
+  control, and up to three pinned collection chips (shown while the rail is
+  unpinned or in Split view), then the library search (`#lib-search-input`) with
+  search icon, clear button and `/` hint, bound to `S.query` with a 120 ms
+  debounce (`queueLibrarySearch`). `/` and `Ctrl+F` focus the field; `Esc` clears
+  it, then blurs; `Ctrl+K` opens the global palette (including collections and
+  series). Placeholder follows `lib.searchLibraryCount` ("Search N games").
 - **Right:** `All Stores` trigger (existing multi-select store menu, stays open
-  across toggles), `Sort` trigger, separate `Group` trigger (so sort labels are
-  never concatenated with the grouping mode), `Filters` button with active-count
-  badge (opens the existing slide-over panel), `View` popover and `⋯` overflow.
-  - The **View** popover holds the Grid/List segmented control and the density
-    list for the active layout (cover-size presets with live per-row counts, or
-    list density). Switching view mode or density updates the mounted grid in
-    place and keeps the popover open.
+  across toggles), `Sort` trigger, separate `Group` trigger (`None`, `Install
+  status`, `Letter (A–Z)`, `Store`, `Genre`, `Playtime`, `Release decade`,
+  `Collection`; highlighted while active), `Filters` button with active-count
+  badge, `View` popover and `⋯` overflow.
+  - The **View** popover holds the **`Grid` / `List` / `Split`** segmented
+    control and the density list for Grid (`Auto` scaling up to 7–8 columns on
+    wide monitors, `Micro` at 108 px minimum tiles, `Compact`, `Standard`,
+    `Large`, `XL`) or List (`Compact`, `Standard`, `Large`). Switching view mode
+    or density updates the mounted view in place and keeps the popover open.
+  - **`Split` view** (`src/features/library/library-split.ts`) pairs a sticky
+    276 px collapsible collections-and-games tree (in-place search, Installed-only
+    toggle, Favorites, user collections, Uncategorized/All with progressive
+    chunks, hover quick-Play, arrow-key navigation, double-click to open full
+    Game Page) with a live right-hand showcase (wide hero banner, primary action
+    bar patched in place via `data-lib-item`, playtime/size metrics, About,
+    Collections pills, Achievements card, and store facts).
   - The **`⋯`** menu holds Random game, Hide games and Refresh Library; the
     refresh item shows a spinner while a sync runs.
 - **One open menu:** `S.libOpenMenu` (`"store" | "sort" | "group" | "view" | "more" | "add" | null`)

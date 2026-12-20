@@ -40,6 +40,7 @@ export function setLibraryPaginationEnabled(on: boolean): void {
 
 const COVER_SIZE_LABEL_KEYS: Record<CoverSize, string> = {
   auto: "lib.coverSizeAuto",
+  micro: "lib.coverSizeMicro",
   compact: "lib.coverSizeCompact",
   standard: "lib.coverSizeStandard",
   large: "lib.coverSizeLarge",
@@ -132,14 +133,18 @@ function coverSizeColumns(
   const width = host?.clientWidth ?? 0;
   if (width <= 0) return 0;
   if (size === "auto") {
-    if (width > 1160) return 6;
-    if (width > 960) return 5;
-    if (width > 740) return 4;
+    if (width > 1680) return 8;
+    if (width > 1380) return 7;
+    if (width > 1120) return 6;
+    if (width > 920) return 5;
+    if (width > 720) return 4;
     if (width > 520) return 3;
     return 2;
   }
   const gap = coverGap(grid);
-  const target = S.showCaseCovers ? Math.max(190, COVER_SIZE_TARGET[size]) : COVER_SIZE_TARGET[size];
+  const target = S.showCaseCovers
+    ? (size === "micro" ? 165 : Math.max(190, COVER_SIZE_TARGET[size]))
+    : COVER_SIZE_TARGET[size];
   return Math.max(1, Math.floor((width + gap) / (target + gap)));
 }
 
@@ -184,28 +189,40 @@ function syncListDensityMenu(): void {
   }
 }
 
-/** The open menu follows the active view: covers in grid, rows in list. */
+/** The open menu follows the active view: covers in grid, rows in list, hidden in split. */
 export function syncDensityMenu(): void {
   if (S.epicViewMode === "list") syncListDensityMenu();
-  else syncCoverSizeMenu();
+  else if (S.epicViewMode === "grid") syncCoverSizeMenu();
 }
 
 /**
  * Rebuilds the active density list inside the View menu after the layout mode
- * switches between grid and list, and keeps the View trigger icon in step.
+ * switches between grid, list and split, and keeps the View trigger icon in step.
  */
 export function syncViewMenu(): void {
-  const holder = document.getElementById("lib-view-density");
-  if (holder) holder.innerHTML = S.epicViewMode === "list" ? listDensityOptionsHtml() : coverSizeOptionsHtml();
-  const label = document.getElementById("lib-view-density-label");
-  if (label) label.textContent = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
+  const densityWrap = document.getElementById("lib-view-density-wrap");
+  const isSplit = S.epicViewMode === "split";
+  if (densityWrap) densityWrap.hidden = isSplit;
+  if (!isSplit) {
+    const holder = document.getElementById("lib-view-density");
+    if (holder) holder.innerHTML = S.epicViewMode === "list" ? listDensityOptionsHtml() : coverSizeOptionsHtml();
+    const label = document.getElementById("lib-view-density-label");
+    if (label) label.textContent = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
+  }
   document.querySelectorAll<HTMLElement>("#view-dropdown-menu [data-act='lib-view-mode']").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.val === S.epicViewMode);
   });
   const iconHost = document.querySelector<HTMLElement>(".lib-view-btn .lib-sort-icon");
-  if (iconHost) iconHost.innerHTML = icon(S.epicViewMode === "list" ? "list" : "layout-grid", 13);
+  const modeIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
+  if (iconHost) iconHost.innerHTML = icon(modeIcon, 13);
   const viewBtn = document.querySelector<HTMLElement>(".lib-view-btn");
-  if (viewBtn) viewBtn.title = S.epicViewMode === "list" ? t("lib.viewList") : t("lib.viewGrid");
+  if (viewBtn) {
+    viewBtn.title = S.epicViewMode === "list"
+      ? t("lib.viewList")
+      : S.epicViewMode === "split"
+        ? t("lib.viewSplit")
+        : t("lib.viewGrid");
+  }
   syncDensityMenu();
 }
 
@@ -218,6 +235,7 @@ export function syncDensityControl(): void {
 function coverSizeSwatch(size: CoverSize): string {
   const shape: Record<CoverSize, [number, number]> = {
     auto: [2, 2],
+    micro: [5, 4],
     compact: [4, 4],
     standard: [3, 3],
     large: [3, 2],
@@ -268,6 +286,7 @@ function listDensityOptionsHtml(): string {
  * `S.libOpenMenu`.
  */
 export function viewMenuHtml(): string {
+  const isSplit = S.epicViewMode === "split";
   const densityLabel = S.epicViewMode === "list" ? t("lib.listDensity") : t("lib.coverSize");
   const densityHtml = S.epicViewMode === "list" ? listDensityOptionsHtml() : coverSizeOptionsHtml();
   return `<div id="view-dropdown-menu" class="sort-dropdown-menu lib-view-menu${S.libOpenMenu === "view" ? " show" : ""}" role="menu" aria-label="${esc(t("lib.view"))}">
@@ -276,11 +295,14 @@ export function viewMenuHtml(): string {
       <div class="seg" role="group" aria-label="${esc(t("lib.viewMode"))}">
         <button type="button" class="lib-tab${S.epicViewMode === "grid" ? " active" : ""}" data-act="lib-view-mode" data-val="grid" title="${esc(t("lib.viewGrid"))}">${icon("layout-grid", 14)}<span>${esc(t("lib.viewGrid"))}</span></button>
         <button type="button" class="lib-tab${S.epicViewMode === "list" ? " active" : ""}" data-act="lib-view-mode" data-val="list" title="${esc(t("lib.viewList"))}">${icon("list", 14)}<span>${esc(t("lib.viewList"))}</span></button>
+        <button type="button" class="lib-tab${S.epicViewMode === "split" ? " active" : ""}" data-act="lib-view-mode" data-val="split" title="${esc(t("lib.viewSplit"))}">${icon("panel-left", 14)}<span>${esc(t("lib.viewSplit"))}</span></button>
       </div>
     </div>
-    <div class="sort-menu-divider" role="separator"></div>
-    <div class="sort-menu-section-label" id="lib-view-density-label">${esc(densityLabel)}</div>
-    <div class="lib-view-density" id="lib-view-density">${densityHtml}</div>
+    <div id="lib-view-density-wrap"${isSplit ? " hidden" : ""}>
+      <div class="sort-menu-divider" role="separator"></div>
+      <div class="sort-menu-section-label" id="lib-view-density-label">${esc(densityLabel)}</div>
+      <div class="lib-view-density" id="lib-view-density">${densityHtml}</div>
+    </div>
   </div>`;
 }
 

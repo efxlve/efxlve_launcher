@@ -7,6 +7,13 @@ import { render } from "../../../core/render";
 import { S } from "../../../core/state";
 import type { LibGroupBy } from "../../../core/types";
 import { setLibGroupBy, toggleLibGroupCollapsed } from "../../library/library-groups";
+import {
+  expandSplitGroup,
+  selectSplitGame,
+  syncSplitTreeFilter,
+  toggleSplitGroup,
+  toggleSplitInstalledOnly,
+} from "../../library/library-split";
 import { closeLibraryMenus } from "../../library/library-toolbar";
 import { refreshLibraryResultsInPlace, resetCardChunk, updateLibraryFilterInPlace } from "../../library/library-view";
 import {
@@ -53,6 +60,33 @@ export function handleLibraryFeatureAction(
       }
       return true;
     }
+
+    case "split-select-game": {
+      const appName = id || t.dataset.id || "";
+      if (appName) selectSplitGame(appName);
+      return true;
+    }
+
+    case "split-toggle-group": {
+      const groupId = t.dataset.group || "";
+      if (groupId) toggleSplitGroup(groupId);
+      return true;
+    }
+
+    case "split-group-more": {
+      const groupId = t.dataset.group || "";
+      if (groupId) expandSplitGroup(groupId);
+      return true;
+    }
+
+    case "split-toggle-installed":
+      toggleSplitInstalledOnly();
+      return true;
+
+    case "split-clear-search":
+      syncSplitTreeFilter("");
+      document.getElementById("lib-split-search")?.focus();
+      return true;
 
     case "open-rename-game-modal": {
       const appName = id || t.dataset.id || S.currentModalAppName || "";

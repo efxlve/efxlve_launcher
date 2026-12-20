@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "Поиск среди {count} игр",
   "lib.more": "Ещё",
   "lib.view": "Вид",
-  "lib.groupTip": "Группировка: {label}"
+  "lib.groupTip": "Группировка: {label}",
+  "lib.groupLetter": "Буква (A–Z)",
+  "lib.coverSizeMicro": "Микро",
+  "lib.viewSplit": "Разделённый",
+  "lib.openGamePage": "Страница игры",
+  "lib.splitInstalledOnly": "Только установленные",
+  "col.pinRail": "Закрепить панель",
+  "col.unpinRail": "Открепить панель"
 }

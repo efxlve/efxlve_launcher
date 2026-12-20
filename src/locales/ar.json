@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "ابحث في {count} لعبة",
   "lib.more": "المزيد",
   "lib.view": "العرض",
-  "lib.groupTip": "تجميع: {label}"
+  "lib.groupTip": "تجميع: {label}",
+  "lib.groupLetter": "الحرف (A–Z)",
+  "lib.coverSizeMicro": "مصغّر جداً",
+  "lib.viewSplit": "منقسم",
+  "lib.openGamePage": "صفحة اللعبة",
+  "lib.splitInstalledOnly": "المثبّتة فقط",
+  "col.pinRail": "تثبيت الشريط الجانبي",
+  "col.unpinRail": "إلغاء تثبيت الشريط الجانبي"
 }

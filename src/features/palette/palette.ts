@@ -7,6 +7,8 @@
  * after MAX_GAMES hits, which stays well under a millisecond for 500+ games.
  */
 
+import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
+import { seriesCollectionId } from "../../core/series";
 import { allStoreSummaries, canonicalGameTitle, isCompanionKey, rawOf, sharedOwnerOf, summaryOf } from "../../core/selectors";
 import { LIBRARY_DATA_EVENT } from "../../core/constants";
 import { S } from "../../core/state";
@@ -24,11 +26,14 @@ import {
   type UpcomingRelease,
 } from "../../epic";
 import { holdStoreForPalette, releaseStoreForPalette } from "../store/store-view";
+import { collectionMemberGames, isSmartStoredCollection } from "../collections/collection-rule-facts";
+import { librarySeriesGroups } from "../library/library-series";
 import { sharedSummaries } from "../library/shared-library";
 import { openReleaseCalendarSearch, releaseDateLabel } from "../library/release-calendar";
 import { closeControllerKeyboard, isControllerKeyboardOpen } from "../gamepad/on-screen-keyboard";
 
 const MAX_GAMES = 10;
+const MAX_COLLECTIONS = 6;
 const MAX_UPCOMING = 4;
 
 /** The query behind the current result list; keyup and input can both fire. */
@@ -69,6 +74,7 @@ export function isPaletteOpen(): boolean {
 function commands(): Command[] {
   const list: Command[] = [
     { label: t("nav.library"), iconName: "layout-grid", attrs: `data-view="library"`, keywords: "library kutuphane" },
+    { label: t("col.manageCollections"), iconName: "layers", attrs: `data-act="open-col-gallery"`, keywords: "collections koleksiyonlar series seriler" },
     { label: t("nav.apps"), iconName: "package", attrs: `data-view="apps"`, keywords: "apps applications uygulamalar" },
     { label: t("nav.store"), iconName: "external", attrs: `data-act="open-store"`, keywords: "store magaza epic gog" },
     { label: t("nav.downloads"), iconName: "download", attrs: `data-view="downloads"`, keywords: "downloads indirmeler queue" },
@@ -280,6 +286,29 @@ function renderResults(query: string, force = false): void {
     }
   }
 
+  const collections: string[] = [];
+  if (q) {
+    for (const col of S.epicCollections) {
+      if (collections.length >= MAX_COLLECTIONS) break;
+      if (!col.name.toLowerCase().includes(q)) continue;
+      const smart = isSmartStoredCollection(col);
+      const glyph = isCollectionIcon(col.emoji) ? collectionMarker(col.emoji, 16) : icon(smart ? "sparkles" : "folder", 16);
+      const count = collectionMemberGames(col).length;
+      collections.push(
+        `<div class="palette-item" data-idx="${idx++}" data-act="select-col-filter" data-col-id="${esc(col.id)}" role="option">${glyph}<span class="palette-label">${esc(col.name)}</span><span class="chip tabular-nums">${count}</span></div>`,
+      );
+    }
+    if (collections.length < MAX_COLLECTIONS) {
+      for (const group of librarySeriesGroups()) {
+        if (collections.length >= MAX_COLLECTIONS) break;
+        if (!group.name.toLowerCase().includes(q)) continue;
+        collections.push(
+          `<div class="palette-item" data-idx="${idx++}" data-act="select-col-filter" data-col-id="${esc(seriesCollectionId(group.key))}" role="option">${icon("clapperboard", 16)}<span class="palette-label">${esc(group.name)}</span><span class="chip">${esc(t("col.seriesTag"))}</span><span class="chip tabular-nums">${group.games.length}</span></div>`,
+        );
+      }
+    }
+  }
+
   const releases =
     q && upcomingReleases
       ? upcomingReleases
@@ -295,9 +324,10 @@ function renderResults(query: string, force = false): void {
   list.innerHTML =
     (history.length ? `<div class="palette-group">${t("palette.recentSearches")}</div>${history.join("")}` : "") +
     (games.length ? `<div class="palette-group">${q ? t("palette.games") : t("palette.installedGames")}</div>${games.join("")}` : "") +
+    (collections.length ? `<div class="palette-group">${t("lib.collections")}</div>${collections.join("")}` : "") +
     (releases.length ? `<div class="palette-group">${t("calendar.title")}</div>${releases.join("")}` : "") +
     (cmds.length ? `<div class="palette-group">${t("palette.commands")}</div>${cmds.join("")}` : "") +
-    (!history.length && !games.length && !releases.length && !cmds.length
+    (!history.length && !games.length && !collections.length && !releases.length && !cmds.length
       ? emptyState("search", waiting ? t("palette.searching") : t("palette.empty"))
       : "");
   activeIndex = 0;

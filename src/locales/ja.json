@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "{count} 件のゲームを検索",
   "lib.more": "その他",
   "lib.view": "表示",
-  "lib.groupTip": "グループ: {label}"
+  "lib.groupTip": "グループ: {label}",
+  "lib.groupLetter": "頭文字 (A–Z)",
+  "lib.coverSizeMicro": "マイクロ",
+  "lib.viewSplit": "分割",
+  "lib.openGamePage": "ゲームページ",
+  "lib.splitInstalledOnly": "インストール済みのみ",
+  "col.pinRail": "サイドバーを固定",
+  "col.unpinRail": "サイドバーの固定を解除"
 }

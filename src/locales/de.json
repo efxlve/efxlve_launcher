@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "{count} Spiele durchsuchen",
   "lib.more": "Mehr",
   "lib.view": "Ansicht",
-  "lib.groupTip": "Gruppieren: {label}"
+  "lib.groupTip": "Gruppieren: {label}",
+  "lib.groupLetter": "Buchstabe (A–Z)",
+  "lib.coverSizeMicro": "Mikro",
+  "lib.viewSplit": "Geteilt",
+  "lib.openGamePage": "Spielseite",
+  "lib.splitInstalledOnly": "Nur installiert",
+  "col.pinRail": "Seitenleiste anheften",
+  "col.unpinRail": "Seitenleiste lösen"
 }

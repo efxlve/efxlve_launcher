@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "在 {count} 款游戏中搜索",
   "lib.more": "更多",
   "lib.view": "视图",
-  "lib.groupTip": "分组：{label}"
+  "lib.groupTip": "分组：{label}",
+  "lib.groupLetter": "字母 (A–Z)",
+  "lib.coverSizeMicro": "极小",
+  "lib.viewSplit": "分栏",
+  "lib.openGamePage": "游戏页面",
+  "lib.splitInstalledOnly": "仅已安装",
+  "col.pinRail": "固定侧栏",
+  "col.unpinRail": "取消固定侧栏"
 }

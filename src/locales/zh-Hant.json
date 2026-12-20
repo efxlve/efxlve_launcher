@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "在 {count} 款遊戲中搜尋",
   "lib.more": "更多",
   "lib.view": "檢視",
-  "lib.groupTip": "分組：{label}"
+  "lib.groupTip": "分組：{label}",
+  "lib.groupLetter": "字母 (A–Z)",
+  "lib.coverSizeMicro": "極小",
+  "lib.viewSplit": "分欄",
+  "lib.openGamePage": "遊戲頁面",
+  "lib.splitInstalledOnly": "僅已安裝",
+  "col.pinRail": "釘選側欄",
+  "col.unpinRail": "取消釘選側欄"
 }

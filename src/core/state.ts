@@ -127,6 +127,7 @@ import {
   STARTUP_TAB_KEY,
   PINNED_COLLECTIONS_KEY,
   COL_RAIL_COLLAPSED_KEY,
+  COL_RAIL_PINNED_KEY,
   COL_RAIL_SECTIONS_KEY,
   PREFERRED_VERSION_KEY,
   SOURCE_FILTER_KEY,
@@ -203,6 +204,7 @@ function loadJsonRecord(key: string): Record<string, string> {
 
 const LIB_GROUP_MODES: readonly LibGroupBy[] = [
   "none",
+  "letter",
   "status",
   "rating",
   "year",
@@ -210,6 +212,11 @@ const LIB_GROUP_MODES: readonly LibGroupBy[] = [
   "playtime",
   "genre",
 ];
+
+function normalizeViewMode(raw: string | null): EpicViewMode {
+  if (raw === "list" || raw === "split") return raw;
+  return "grid";
+}
 
 function normalizeLibGroupBy(raw: string | null): LibGroupBy {
   return raw && (LIB_GROUP_MODES as readonly string[]).includes(raw)
@@ -534,14 +541,31 @@ export const S = {
   renameModalAppName: (null) as string | null,
   /** Active library grouping dimension ("none" = flat). */
   libGroupBy: normalizeLibGroupBy(localStorage.getItem(LIB_GROUP_BY_KEY)),
-  /** Collections rail collapsed on wide screens (persisted). */
-  colRailCollapsed: localStorage.getItem(COL_RAIL_COLLAPSED_KEY) === "true",
+  /** Collections rail collapsed on wide screens (default collapsed for full-width grid; pinning persists via COL_RAIL_PINNED_KEY). */
+  colRailCollapsed: localStorage.getItem(COL_RAIL_PINNED_KEY) !== "true",
   /** Collapsed sections of the collections rail: library, collections, progress, series. */
-  colRailCollapsedSections: loadStrSet(COL_RAIL_SECTIONS_KEY),
+  colRailCollapsedSections:
+    localStorage.getItem(COL_RAIL_SECTIONS_KEY) === null
+      ? new Set<string>(["progress"])
+      : loadStrSet(COL_RAIL_SECTIONS_KEY),
+  /** Active top-level tab inside the collections rail (`lists` or `series`). */
+  colRailTab: "lists" as "lists" | "series",
+  /** Whether the rail's collapsible filter input is revealed on the Lists tab. */
+  colRailSearchOpen: false,
   /** Whether the Series section lists every series instead of the top-five preview. */
   colRailSeriesExpanded: false,
-  /** Collections rail off-canvas drawer open on narrow screens (session only). */
+  /** Collections rail slide-over drawer open (session only). */
   isColRailOpen: false,
+  /** Selected game in Steam-style Split view (session only). */
+  splitSelectedAppName: (null) as string | null,
+  /** Quick installed-only toggle inside the Split view tree. */
+  splitInstalledOnly: false,
+  /** Local filter text inside the Split view tree. */
+  splitSearchQuery: "",
+  /** Collapsed collection/category sections inside the Split view tree. */
+  splitCollapsedGroups: new Set<string>(),
+  /** Expanded visible row limits per large Split view section. */
+  splitExpandedLimits: new Map<string, number>(),
   /** Filter text of the collections rail search; survives full library repaints. */
   colRailQuery: "",
   /** The one open library toolbar/header menu (replaces the old per-control flags). */
@@ -632,7 +656,7 @@ export const S = {
   /** Sort order remembered per library tab (All, Installed, Favorites, ...). */
   tabSorts: savedTabSorts,
   epicSort: initialLibConfig.sort,
-  epicViewMode: (localStorage.getItem("efxlve-view-mode") === "list" ? "list" : "grid") as EpicViewMode,
+  epicViewMode: normalizeViewMode(localStorage.getItem("efxlve-view-mode")),
   epicAchSummaries: ({}) as Record<string, EpicAchievementSummary>,
   /** Last per-game answers (EA, EOS/Steam definitions, Xbox) kept across restarts. */
   cachedAchSummaries: ({}) as Record<string, EpicAchievementSummary>,

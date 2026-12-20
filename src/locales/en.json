@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "Search {count} games",
   "lib.more": "More",
   "lib.view": "View",
-  "lib.groupTip": "Group: {label}"
+  "lib.groupTip": "Group: {label}",
+  "lib.groupLetter": "Letter (A–Z)",
+  "lib.coverSizeMicro": "Micro",
+  "lib.viewSplit": "Split",
+  "lib.openGamePage": "Game page",
+  "lib.splitInstalledOnly": "Installed only",
+  "col.pinRail": "Pin sidebar",
+  "col.unpinRail": "Unpin sidebar"
 }

@@ -5337,5 +5337,12 @@
   "lib.searchLibraryCount": "{count} गेम में खोजें",
   "lib.more": "और",
   "lib.view": "दृश्य",
-  "lib.groupTip": "समूह: {label}"
+  "lib.groupTip": "समूह: {label}",
+  "lib.groupLetter": "अक्षर (A–Z)",
+  "lib.coverSizeMicro": "माइक्रो",
+  "lib.viewSplit": "स्प्लिट",
+  "lib.openGamePage": "गेम पेज",
+  "lib.splitInstalledOnly": "केवल इंस्टॉल किए गए",
+  "col.pinRail": "साइडबार पिन करें",
+  "col.unpinRail": "साइडबार अनपिन करें"
 }

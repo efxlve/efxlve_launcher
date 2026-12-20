@@ -13,32 +13,22 @@ import { esc } from "../../core/utils";
 import type { EpicSummary } from "../../epic";
 import { t } from "../../i18n";
 import { effectiveLibGroupBy } from "./library-groups";
-import { seriesSortKeys, titleSortKey } from "./library-sort";
+import { alphaLetterOf, seriesSortKeys } from "./library-sort";
 import { effectiveSortTitle } from "./sort-name";
 
-const ALPHA_LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+export { alphaLetterOf };
 
-/** First bucket character of a sort key; diacritics fold onto ASCII A–Z, digits/other onto `#`. */
-export function alphaLetterOf(rawTitle: string): string {
-  const key = titleSortKey(rawTitle)
-    .replace(/[\u0130]/g, "I")
-    .replace(/[\u0131]/g, "i")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .trim();
-  const first = key.charAt(0).toUpperCase();
-  return /^[A-Z]$/.test(first) ? first : "#";
-}
+const ALPHA_LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 let currentVisibleRef: EpicSummary[] = [];
 let appLetterMap = new Map<string, string>();
 let scrollRaf = 0;
 let scrubbing = false;
 let lastScrubIndex = -1;
-let jumpCallback: ((index: number, instant?: boolean) => void) | null = null;
+let jumpCallback: ((index: number, instant?: boolean, letter?: string) => void) | null = null;
 let eventsBound = false;
 
-export function registerAlphaJumpHandler(fn: (index: number, instant?: boolean) => void): void {
+export function registerAlphaJumpHandler(fn: (index: number, instant?: boolean, letter?: string) => void): void {
   jumpCallback = fn;
 }
 
@@ -103,7 +93,7 @@ export function initLibraryAlphaEvents(): void {
     const idx = Number(hit.dataset.index);
     if (!Number.isFinite(idx) || idx < 0 || idx === lastScrubIndex) return;
     lastScrubIndex = idx;
-    jumpCallback?.(idx, true);
+    jumpCallback?.(idx, true, hit.dataset.letter);
   };
 
   nav.addEventListener("pointerdown", (e) => {
@@ -122,7 +112,7 @@ export function initLibraryAlphaEvents(): void {
     // Pointer capture retargets the compatibility click to `nav`, so the
     // delegated `data-act` handler never sees the button. Jump here; dragging
     // to another letter is handled by `scrubAt` above.
-    jumpCallback?.(index, false);
+    jumpCallback?.(index, false, btn.dataset.letter);
   });
 
   nav.addEventListener("pointermove", (e) => {
@@ -147,12 +137,14 @@ export function syncLibraryAlphaRail(visible: EpicSummary[], sort: EpicSort = S.
   const content = document.getElementById("content");
   if (!nav || !content) return;
 
+  const groupMode = effectiveLibGroupBy();
   const eligible =
     S.view === "library" &&
     !S.currentModalAppName &&
-    effectiveLibGroupBy() === "none" &&
-    (sort === "alpha" || sort === "alphaDesc" || sort === "series") &&
-    visible.length >= 12;
+    S.epicViewMode !== "split" &&
+    visible.length >= 12 &&
+    (groupMode === "letter" ||
+      (groupMode === "none" && (sort === "alpha" || sort === "alphaDesc" || sort === "series")));
 
   if (!eligible) {
     hideLibraryAlphaRail();

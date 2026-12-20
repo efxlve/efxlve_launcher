@@ -49,7 +49,8 @@ import { pushClipSettings } from "../screenshots/ss-settings";
 import {
   closeCollectionModal,
 } from "../collections/collections-view";
-import { clearCollectionRailSearch, closeCollectionRailDrawer, filterCollectionRailRows } from "../collections/collections-rail";
+import { clearCollectionRailSearch, closeCollectionRailDrawer, filterCollectionRailRows, toggleCollectionRail, toggleCollectionRailSearch } from "../collections/collections-rail";
+import { selectSplitGame, syncSplitTreeFilter } from "../library/library-split";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeHideGamesModal } from "../library/hide-games";
 import { closeHideAchievementsModal } from "../profile/hide-achievements";
@@ -412,7 +413,7 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     if (S.isColRailOpen) {
-      // The narrow collections drawer: Escape clears a typed search first,
+      // The collections drawer: Escape clears a typed search first,
       // then closes the drawer.
       const railSearch = document.activeElement instanceof HTMLInputElement && document.activeElement.id === "col-rail-search"
         ? document.activeElement
@@ -421,8 +422,22 @@ document.addEventListener("keydown", (e) => {
       else closeCollectionRailDrawer();
       return;
     }
-    if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === "col-rail-search" && document.activeElement.value.length > 0) {
-      clearCollectionRailSearch();
+    if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === "col-rail-search") {
+      if (document.activeElement.value.length > 0) {
+        clearCollectionRailSearch();
+      } else if (S.colRailTab === "lists" && S.colRailSearchOpen) {
+        toggleCollectionRailSearch(false);
+      } else {
+        document.activeElement.blur();
+      }
+      return;
+    }
+    if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === "lib-split-search") {
+      if (document.activeElement.value.length > 0) {
+        syncSplitTreeFilter("");
+      } else {
+        document.activeElement.blur();
+      }
       return;
     }
     if (S.libOpenMenu) {
@@ -652,16 +667,75 @@ document.addEventListener("keydown", (e) => {
       return;
     }
   }
+  if (
+    S.view === "library" &&
+    !S.currentModalAppName &&
+    (e.key === "ArrowDown" || e.key === "ArrowUp") &&
+    !e.altKey &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.shiftKey
+  ) {
+    const active = document.activeElement as HTMLElement | null;
+    const splitTree = active?.closest<HTMLElement>("#lib-split-tree");
+    if (splitTree) {
+      const rows = Array.from(splitTree.querySelectorAll<HTMLButtonElement>(".lib-split-row")).filter((el) => el.offsetParent !== null);
+      const idx = rows.indexOf(active as HTMLButtonElement);
+      if (idx !== -1 && rows.length > 1) {
+        const nextIdx = Math.max(0, Math.min(rows.length - 1, idx + (e.key === "ArrowDown" ? 1 : -1)));
+        if (nextIdx !== idx) {
+          e.preventDefault();
+          const next = rows[nextIdx];
+          next.focus();
+          next.scrollIntoView({ block: "nearest" });
+          if (next.dataset.id) selectSplitGame(next.dataset.id);
+          return;
+        }
+      }
+    }
+    const colRail = active?.closest<HTMLElement>("#col-rail");
+    if (colRail && !(active instanceof HTMLInputElement)) {
+      const rows = Array.from(colRail.querySelectorAll<HTMLButtonElement>(".col-rail-row")).filter((el) => el.offsetParent !== null);
+      const idx = rows.indexOf(active as HTMLButtonElement);
+      if (idx !== -1 && rows.length > 1) {
+        const nextIdx = Math.max(0, Math.min(rows.length - 1, idx + (e.key === "ArrowDown" ? 1 : -1)));
+        if (nextIdx !== idx) {
+          e.preventDefault();
+          const next = rows[nextIdx];
+          next.focus();
+          next.scrollIntoView({ block: "nearest" });
+          return;
+        }
+      }
+    }
+  }
+  if (
+    S.view === "library" &&
+    !S.currentModalAppName &&
+    (e.ctrlKey || e.metaKey) &&
+    !e.altKey &&
+    !e.shiftKey &&
+    e.key.toLowerCase() === "b"
+  ) {
+    e.preventDefault();
+    closeLibraryMenus();
+    toggleCollectionRail();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
     const s = (
       (S.view === "profile" && S.profileTab === "exophase"
         ? document.getElementById("exophase-search")
+        : null) ||
+      (S.view === "library" && !S.currentModalAppName
+        ? document.getElementById("lib-search-input")
         : null) ||
       document.getElementById("search") ||
       document.getElementById("profile-search")
     ) as HTMLInputElement | null;
     if (s) {
       e.preventDefault();
+      closeLibraryMenus();
       s.focus();
       s.select?.();
     }
@@ -904,6 +978,10 @@ document.addEventListener("input", (e) => {
   if (t.id === "col-rail-search") {
     S.colRailQuery = (t as HTMLInputElement).value;
     filterCollectionRailRows(S.colRailQuery);
+    return;
+  }
+  if (t.id === "lib-split-search") {
+    syncSplitTreeFilter((t as HTMLInputElement).value);
     return;
   }
   if (t.id === "backups-search") {
@@ -1476,6 +1554,13 @@ window.addEventListener("mouseup", (e) => {
 
 window.addEventListener("focus", () => {
   if (isTauri) void refreshSteamInstalled();
+});
+
+// Double-clicking a Split tree game opens its full Game Page modal.
+document.addEventListener("dblclick", (e) => {
+  const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(".lib-split-row[data-id]");
+  const appName = row?.dataset.id;
+  if (appName) openEpicModal(appName);
 });
 
 // Enter key shortcut on authentication code input

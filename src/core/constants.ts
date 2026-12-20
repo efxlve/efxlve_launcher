@@ -137,10 +137,11 @@ export const COVER_STATS_KEY = "efxlve-cover-stats";
 export const COVER_TITLES_KEY = "efxlve-cover-titles";
 /** Library grid cover density. "auto" follows the window; the rest set a target width. */
 export const COVER_SIZE_KEY = "efxlve-cover-size";
-export type CoverSize = "auto" | "compact" | "standard" | "large" | "xl";
-export const COVER_SIZE_VALUES: readonly CoverSize[] = ["auto", "compact", "standard", "large", "xl"];
+export type CoverSize = "auto" | "micro" | "compact" | "standard" | "large" | "xl";
+export const COVER_SIZE_VALUES: readonly CoverSize[] = ["auto", "micro", "compact", "standard", "large", "xl"];
 /** Target cover width in CSS pixels for each manual density. */
 export const COVER_SIZE_TARGET: Record<Exclude<CoverSize, "auto">, number> = {
+  micro: 108,
   compact: 140,
   standard: 180,
   large: 210,
@@ -394,8 +395,10 @@ export const PROFILE_ACTIVITY_RANGE_KEY = "efxlve-profile-activity-range";
 export const FAV_KEY = "efxlve-favorites";
 /** Collection ids pinned to the top of the library rail's Collections section. */
 export const PINNED_COLLECTIONS_KEY = "efxlve-pinned-collections";
-/** Whether the library collections rail is collapsed on wide screens. */
+/** Whether the library collections rail is collapsed on wide screens (legacy key). */
 export const COL_RAIL_COLLAPSED_KEY = "efxlve-col-rail-collapsed";
+/** Whether the library collections rail is pinned persistently beside the grid. Default off (full-width grid). */
+export const COL_RAIL_PINNED_KEY = "efxlve-col-rail-pinned";
 /** Collapsed sections of the library collections rail (JSON array of ids). */
 export const COL_RAIL_SECTIONS_KEY = "efxlve-col-rail-sections";
 /** App names hidden from the library, sidebar and search. */

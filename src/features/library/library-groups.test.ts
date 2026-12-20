@@ -78,4 +78,22 @@ describe("library grouping", () => {
     S.epicSort = "alpha";
     expect(libraryGroupsFor([epic("a", "A", true), epic("b", "B", false)])).toEqual([]);
   });
+
+  it("groups games alphabetically by letter (#, A–Z) with Turkish folding and reverse order under alphaDesc", () => {
+    S.libGroupBy = "letter";
+    S.epicSort = "alpha";
+    const games = [
+      epic("1", "2048", false),
+      epic("2", "İstanbul Runner", false),
+      epic("3", "Alan Wake", true),
+      epic("4", "Zelda", false),
+    ];
+    const asc = libraryGroupsFor(games);
+    expect(asc.map((g) => g.id)).toEqual(["#", "A", "I", "Z"]);
+    expect(asc.map((g) => g.collapseKey)).toEqual(["letter:#", "letter:A", "letter:I", "letter:Z"]);
+
+    S.epicSort = "alphaDesc";
+    const desc = libraryGroupsFor(games);
+    expect(desc.map((g) => g.id)).toEqual(["Z", "I", "A", "#"]);
+  });
 });
