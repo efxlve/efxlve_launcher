@@ -560,29 +560,13 @@ let uniqueStoreSummariesCache: EpicSummary[] = [];
 /**
  * One representative summary per title across every store copy (the installed
  * copy wins), with hidden games left out. Collections, series and library
- * totals share this view so counts never disagree across the screen.
+ * totals share the unified base list so counts never disagree across the screen.
  */
 export function uniqueStoreSummaries(): readonly EpicSummary[] {
-  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.hiddenGames.size}`;
+  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}`;
   if (uniqueStoreSummariesKey === cacheKey) return uniqueStoreSummariesCache;
-  const byId = new Map<string, EpicSummary>();
-  const add = (s: EpicSummary): void => {
-    if (S.hiddenGames.has(s.appName)) return;
-    // Match libraryBaseItems(): dedupe by the original store title before any
-    // user rename so renaming a custom copy never collapses two distinct rows.
-    const rawTitle = s.originalTitle || s.title;
-    const id = canonicalGameTitle(rawTitle) || `\0${s.appName}`;
-    const current = byId.get(id);
-    if (!current || (!current.installed && s.installed)) byId.set(id, s);
-  };
-  for (const s of allStoreSummaries()) add(s);
-  if (S.showSharedLibrary) {
-    for (const g of S.sharedOwners.values()) {
-      if (!activeOwnsKey(g.key)) add(sharedToSummary(g));
-    }
-  }
+  uniqueStoreSummariesCache = libraryBaseSummaries({ splitCopies: false }).map(applyCustomTitle);
   uniqueStoreSummariesKey = cacheKey;
-  uniqueStoreSummariesCache = [...byId.values()];
   return uniqueStoreSummariesCache;
 }
 
@@ -659,18 +643,24 @@ export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSumm
     else groups.set(canon, [s]);
   };
   const shared = S.showSharedLibrary
-    ? Array.from(S.sharedOwners.values(), sharedToSummary)
+    ? Array.from(S.sharedOwners.values())
     : [];
   if (shown("epic")) {
     for (const s of S.epicSummaries) push(withOverride(s));
-    for (const s of shared) {
-      if (!s.appName.startsWith("gog::")) push(s);
+    for (const g of shared) {
+      if (g.key.startsWith("gog::")) continue;
+      // Separate-copies mode lists store copies explicitly; a shared entry
+      // owned by this account would otherwise duplicate its own key.
+      if (splitCopies && activeOwnsKey(g.key)) continue;
+      push(sharedToSummary(g));
     }
   }
   if (shown("gog")) {
     for (const g of S.gogSummaries) push(withOverride(libraryItemToSummary(g)));
-    for (const s of shared) {
-      if (s.appName.startsWith("gog::")) push(s);
+    for (const g of shared) {
+      if (!g.key.startsWith("gog::")) continue;
+      if (splitCopies && activeOwnsKey(g.key)) continue;
+      push(sharedToSummary(g));
     }
   }
   if (shown("amazon")) {
@@ -1057,7 +1047,7 @@ let totalCountValue = 0;
 
 export function totalLibraryGamesCount(): number {
   // The header, search placeholder and rail All row share this exact total.
-  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.separateCopies ? 1 : 0}:${S.hiddenGames.size}`;
+  const cacheKey = `${S.libraryDataRev}:${S.showSharedLibrary ? 1 : 0}:${S.separateCopies ? 1 : 0}`;
   if (totalCountKey === cacheKey) return totalCountValue;
   // Count the same unfiltered rows the grid renders so the All header,
   // "X of Y" and Discord presence can never drift by a card.

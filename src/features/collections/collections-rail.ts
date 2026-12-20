@@ -178,7 +178,12 @@ export function collectionRailData(): CollectionRailData {
 
 /** Displayed rail content fingerprint: a patch that leaves it unchanged is safe. */
 export function collectionRailSignature(): string {
-  return JSON.stringify(collectionRailData());
+  // The cache key covers every input that can change the rail (library rev,
+  // language, collections, pins, copy mode, shared library), so the revision
+  // string doubles as the displayed-content fingerprint without serialising
+  // the whole rail on every grid patch.
+  collectionRailData();
+  return railDataKey;
 }
 
 /* ---------- Markup helpers ---------- */

@@ -152,9 +152,15 @@ export function libraryFilteredList(): EpicSummary[] {
   const smartTest = smartCollection(S.activeCollectionId)?.test;
 
   let uncatMatch: CollectionMatch | null = null;
+  let uncatSmart: ReturnType<typeof smartCollectionMembership>[] = [];
   if (S.activeCollectionId === "uncategorized") {
     uncatMatch = { keys: new Set<string>(), titles: new Set<string>() };
     for (const c of S.epicCollections) {
+      if (isSmartStoredCollection(c)) {
+        // Split's Uncategorized group excludes smart collections too.
+        uncatSmart.push(smartCollectionMembership(collectionRulesOf(c)));
+        continue;
+      }
       const match = collectionMatch(c);
       for (const key of match.keys) uncatMatch.keys.add(key);
       for (const title of match.titles) uncatMatch.titles.add(title);
@@ -176,6 +182,7 @@ export function libraryFilteredList(): EpicSummary[] {
       if (!S.epicFav.has(s.appName)) return false;
     } else if (uncatMatch) {
       if (matchCollectionGame(uncatMatch, s)) return false;
+      if (uncatSmart.some((membership) => summaryMatchesSmartMembership(membership, s))) return false;
     } else if (colMatch) {
       if (!matchCollectionGame(colMatch, s)) return false;
     }
