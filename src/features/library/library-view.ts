@@ -32,7 +32,7 @@ import { effectiveEnabledStores, enabledStoreKey, repairStoreFilterSelection, si
 import { clearLibFilters, closeLibFilterPanel, effectiveInstallSize, genresOf, libFiltersActiveCount, matchesLibFilters, mountLibFilterPanel, primaryGenreOf, studioOf, syncLibFilterHeaderBtn } from "./library-filters";
 import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha";
 import { effectiveLibGroupBy, libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
-import { hydrateSplitGamePage, refreshSplitTreeInPlace, renderSplitLibrary } from "./library-split";
+import { hydrateSplitGamePage, refreshSplitTreeInPlace, renderSplitLibrary } from "./library-split-loader";
 import { effectiveReleaseYear, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
 import { collectionRailSignature, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";

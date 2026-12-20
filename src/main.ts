@@ -55,7 +55,7 @@ import { closeRenameGameModal } from "./features/library/game-title";
 import { closeLibFilterPanel } from "./features/library/library-filters";
 import { closeHideAchievementsModal } from "./features/profile/hide-achievements";
 import { patchLibraryGridInPlace, renderEpic, setupLibScrollObserver } from "./features/library/library-view";
-import { hydrateSplitGamePage } from "./features/library/library-split";
+import { hydrateSplitGamePage } from "./features/library/library-split-loader";
 import { closeCollectionRailDrawer } from "./features/collections/collections-rail";
 import { renderAccounts } from "./features/accounts/accounts-view";
 import { hideMediaPlayers, hydrateMusic, renderMusic } from "./features/music/music-view";

@@ -13,7 +13,7 @@ import {
   syncSplitTreeFilter,
   toggleSplitGroup,
   toggleSplitInstalledOnly,
-} from "../../library/library-split";
+} from "../../library/library-split-loader";
 import { closeLibraryMenus } from "../../library/library-toolbar";
 import { refreshLibraryResultsInPlace, resetCardChunk, updateLibraryFilterInPlace } from "../../library/library-view";
 import {

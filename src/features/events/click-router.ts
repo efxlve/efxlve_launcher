@@ -170,7 +170,7 @@ import {
   toggleLibFilterPanel,
   updateLibraryFilterInPlace,
 } from "../library/library-view";
-import { hydrateSplitGamePage } from "../library/library-split";
+import { hydrateSplitGamePage } from "../library/library-split-loader";
 import { closeLibraryMenus, consumePinnedChipDragClick, syncLibraryToolbar, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
 import { syncCollectionRailActive } from "../collections/collections-rail";
 import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../library/library-filters";

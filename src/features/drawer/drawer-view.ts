@@ -84,7 +84,7 @@ import { xboxServiceNotice } from "../accounts/xbox-service-notice";
 import { buildSteamRequirements, steamLanguage } from "./steam-details";
 
 import { invalidateLibraryVisibleCache } from "../library/library-view";
-import { markSplitSelection } from "../library/library-split";
+import { markSplitSelection } from "../library/library-split-loader";
 import { fetchAndRenderScreenshots, forgetGameScreenshots, renderDrawerScreenshots, renderMomentsStrip } from "../screenshots/screenshots-view";
 import { overlayAntiCheatOverride, webAppPageVisible } from "../../core/page-visibility";
 import { cachedNotes, notesForScope, onNotesChanged } from "../notes/notes-client";

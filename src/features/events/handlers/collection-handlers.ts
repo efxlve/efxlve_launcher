@@ -58,7 +58,7 @@ import {
   openRuleEditorForCollection,
   openRuleEditorForNew,
   saveRuleEditor,
-} from "../../collections/collection-rule-editor";
+} from "../../collections/collection-rule-editor-loader";
 import { snapshotSmartCollection } from "../../collections/smart-actions";
 import { isSmartStoredCollection, rulesFromLibFilters } from "../../collections/collection-rule-facts";
 import { libFiltersActiveCount } from "../../library/library-filters";

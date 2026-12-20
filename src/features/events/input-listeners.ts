@@ -50,7 +50,7 @@ import {
   closeCollectionModal,
 } from "../collections/collections-view";
 import { clearCollectionRailSearch, closeCollectionRailDrawer, filterCollectionRailRows, toggleCollectionRail, toggleCollectionRailSearch } from "../collections/collections-rail";
-import { selectSplitGame, queueSplitTreeFilter, syncSplitTreeFilter } from "../library/library-split";
+import { selectSplitGame, queueSplitTreeFilter, syncSplitTreeFilter } from "../library/library-split-loader";
 import { closeChangelogModal } from "../changelog/changelog-view";
 import { closeHideGamesModal } from "../library/hide-games";
 import { closeHideAchievementsModal } from "../profile/hide-achievements";
