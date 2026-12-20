@@ -664,11 +664,14 @@ html[dir="rtl"] .col-rail-create-menu { right: auto; left: 0; }
 .col-rail-row.active .col-rail-row-count { color: var(--text-2); }
 .col-rail-row-wrap .col-rail-row-count { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .col-rail-row-actions { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; align-items: center; gap: 1px; }
+/* Actions belong to hover, keyboard focus or the real active lens: focusing
+   the first row programmatically when the drawer opens must not make it look
+   selected. */
 .col-rail-row-wrap:hover .col-rail-row-actions,
-.col-rail-row-wrap:focus-within .col-rail-row-actions,
+.col-rail-row-wrap:has(:focus-visible) .col-rail-row-actions,
 .col-rail-row-wrap.active .col-rail-row-actions { display: inline-flex; }
 .col-rail-row-wrap:hover .col-rail-row-count,
-.col-rail-row-wrap:focus-within .col-rail-row-count,
+.col-rail-row-wrap:has(:focus-visible) .col-rail-row-count,
 .col-rail-row-wrap.active .col-rail-row-count { display: none; }
 .col-rail-icon-btn { width: 24px; height: 24px; display: inline-grid; place-items: center; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text-3); cursor: pointer; transition: color var(--ease), background-color var(--ease); }
 .col-rail-icon-btn:hover, .col-rail-icon-btn:focus-visible { color: var(--text); background: var(--surface-3); }
