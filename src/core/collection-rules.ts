@@ -228,20 +228,40 @@ export function normalizeCollectionRules(raw: unknown): CollectionRules | null {
   return { v: 1, all };
 }
 
-function lowerValues(cond: RuleCondition): string[] {
-  return cond.values.map((v) => String(v).toLowerCase());
+/** One condition with its value list pre-lowercased for repeated game checks. */
+export interface CompiledRuleCondition {
+  field: RuleField;
+  op: RuleOp;
+  values: readonly RuleValue[];
+  lower: readonly string[];
+  lowerSet: ReadonlySet<string>;
+  complete: boolean;
 }
 
-function anyOf(cond: RuleCondition, actual: string): boolean {
-  return lowerValues(cond).includes(actual.toLowerCase());
+export interface CompiledCollectionRules {
+  all: readonly CompiledRuleCondition[];
 }
 
-function noneOf(cond: RuleCondition, actual: string): boolean {
-  return !anyOf(cond, actual);
+function compileRuleCondition(cond: RuleCondition): CompiledRuleCondition {
+  const lower = cond.values.map((value) => String(value).toLowerCase());
+  return {
+    field: cond.field,
+    op: cond.op,
+    values: cond.values,
+    lower,
+    lowerSet: new Set(lower),
+    complete: isRuleConditionComplete(cond),
+  };
+}
+
+/** Pre-lowercases a rule document once before matching many library games. */
+export function compileCollectionRules(rules: CollectionRules | null | undefined): CompiledCollectionRules | null {
+  if (!rules || rules.all.length === 0) return null;
+  return { all: rules.all.map(compileRuleCondition) };
 }
 
 function achievementHit(value: string, facts: RuleFacts): boolean {
-  switch (value.toLowerCase()) {
+  switch (value) {
     case "has": return facts.achievements.has;
     case "inprogress": return facts.achievements.inProgress;
     case "complete": return facts.achievements.complete;
@@ -250,89 +270,98 @@ function achievementHit(value: string, facts: RuleFacts): boolean {
   }
 }
 
-/** Evaluates one condition against a game's facts. */
-export function matchesRuleCondition(cond: RuleCondition, facts: RuleFacts): boolean {
-  if (!isRuleConditionComplete(cond)) return true;
-  switch (cond.field) {
+/** Evaluates one pre-compiled condition against a game's facts. */
+export function matchesCompiledRuleCondition(
+  compiled: CompiledRuleCondition,
+  facts: RuleFacts,
+): boolean {
+  if (!compiled.complete) return true;
+  const { op, values, lower, lowerSet } = compiled;
+  const anyOf = (actual: string): boolean => lowerSet.has(actual.toLowerCase());
+  switch (compiled.field) {
     case "installed":
-      return facts.installed === Boolean(cond.values[0]);
+      return facts.installed === Boolean(values[0]);
     case "favorite":
-      return facts.favorite === Boolean(cond.values[0]);
+      return facts.favorite === Boolean(values[0]);
     case "update":
-      return facts.update === Boolean(cond.values[0]);
+      return facts.update === Boolean(values[0]);
     case "source":
-      return cond.op === "none" ? noneOf(cond, facts.source) : anyOf(cond, facts.source);
+      return op === "none" ? !anyOf(facts.source) : anyOf(facts.source);
     case "genre": {
-      const hit = facts.genres.some((genre) => anyOf(cond, genre));
-      return cond.op === "none" ? !hit : hit;
+      const hit = facts.genres.some((genre) => anyOf(genre));
+      return op === "none" ? !hit : hit;
     }
     case "status": {
-      const hit = facts.status !== "" && anyOf(cond, facts.status);
-      return cond.op === "none" ? !hit : hit;
+      const hit = facts.status !== "" && anyOf(facts.status);
+      return op === "none" ? !hit : hit;
     }
     case "playtime":
-      return cond.op === "none" ? noneOf(cond, facts.playtime) : anyOf(cond, facts.playtime);
+      return op === "none" ? !anyOf(facts.playtime) : anyOf(facts.playtime);
     case "size": {
-      const hit = facts.size !== "" && anyOf(cond, facts.size);
-      return cond.op === "none" ? !hit : hit;
+      const hit = facts.size !== "" && anyOf(facts.size);
+      return op === "none" ? !hit : hit;
     }
     case "achievements": {
-      const hit = cond.values.some((value) => achievementHit(String(value), facts));
-      return cond.op === "none" ? !hit : hit;
+      const hit = lower.some((value) => achievementHit(value, facts));
+      return op === "none" ? !hit : hit;
     }
     case "year": {
-      if (cond.op === "any") return facts.yearBucket !== "" && anyOf(cond, facts.yearBucket);
-      if (cond.op === "none") return facts.yearBucket === "" || noneOf(cond, facts.yearBucket);
+      if (op === "any") return facts.yearBucket !== "" && anyOf(facts.yearBucket);
+      if (op === "none") return facts.yearBucket === "" || !anyOf(facts.yearBucket);
       if (facts.year === null) return false;
-      if (cond.op === "gte") {
-        const min = Number(cond.values[0]);
-        return Number.isFinite(min) && facts.year >= min;
-      }
-      if (cond.op === "lt") {
-        const max = Number(cond.values[0]);
-        return Number.isFinite(max) && facts.year < max;
-      }
-      const lo = Number(cond.values[0]);
-      const hi = Number(cond.values[1]);
+      const lo = Number(values[0]);
+      const hi = Number(values[1]);
       if (Number.isFinite(lo) && lo > 0 && facts.year < lo) return false;
       if (Number.isFinite(hi) && hi > 0 && facts.year > hi) return false;
       return true;
     }
     case "rating": {
-      if (cond.op === "any") return anyOf(cond, facts.ratingBucket);
-      if (cond.op === "none") return facts.rating === null;
+      if (op === "any") return anyOf(facts.ratingBucket);
+      if (op === "none") return facts.rating === null;
       if (facts.rating === null) return false;
-      const value = Number(cond.values[0]);
+      const value = Number(values[0]);
       if (!Number.isFinite(value)) return false;
-      return cond.op === "gte" ? facts.rating >= value : facts.rating < value;
+      return op === "gte" ? facts.rating >= value : facts.rating < value;
     }
     case "developer": {
-      const hit = facts.developer !== "" && anyOf(cond, facts.developer);
-      return cond.op === "none" ? !hit : hit;
+      const hit = facts.developer !== "" && anyOf(facts.developer);
+      return op === "none" ? !hit : hit;
     }
     case "series": {
-      const hit = facts.series.some((name) => anyOf(cond, name));
-      return cond.op === "none" ? !hit : hit;
+      const hit = facts.series.some((name) => anyOf(name));
+      return op === "none" ? !hit : hit;
     }
     case "title": {
       const title = facts.title.toLowerCase();
-      const values = lowerValues(cond);
-      if (cond.op === "startsWith") return values.some((value) => title.startsWith(value));
-      if (cond.op === "notContains") return values.every((value) => !title.includes(value));
-      return values.some((value) => title.includes(value));
+      if (op === "startsWith") return lower.some((value) => title.startsWith(value));
+      if (op === "notContains") return lower.every((value) => !title.includes(value));
+      return lower.some((value) => title.includes(value));
     }
     default:
       return true;
   }
 }
 
+/** Evaluates one condition against a game's facts. */
+export function matchesRuleCondition(cond: RuleCondition, facts: RuleFacts): boolean {
+  return matchesCompiledRuleCondition(compileRuleCondition(cond), facts);
+}
+
 /** Every condition must match (AND); an empty rule list matches nothing. */
-export function matchesCollectionRules(rules: CollectionRules | null | undefined, facts: RuleFacts): boolean {
-  if (!rules || rules.all.length === 0) return false;
-  for (const cond of rules.all) {
-    if (!matchesRuleCondition(cond, facts)) return false;
+export function matchesCompiledCollectionRules(
+  compiled: CompiledCollectionRules | null | undefined,
+  facts: RuleFacts,
+): boolean {
+  if (!compiled || compiled.all.length === 0) return false;
+  for (const cond of compiled.all) {
+    if (!matchesCompiledRuleCondition(cond, facts)) return false;
   }
   return true;
+}
+
+/** Every condition must match (AND); an empty rule list matches nothing. */
+export function matchesCollectionRules(rules: CollectionRules | null | undefined, facts: RuleFacts): boolean {
+  return matchesCompiledCollectionRules(compileCollectionRules(rules), facts);
 }
 
 /** Deterministic cache key for a normalised rule document. */

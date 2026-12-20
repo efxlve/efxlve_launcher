@@ -9,9 +9,11 @@
 
 import {
   collectionRulesKey,
-  matchesCollectionRules,
+  compileCollectionRules,
+  matchesCompiledCollectionRules,
   normalizeCollectionRules,
   type CollectionRules,
+  type CompiledCollectionRules,
   type RuleCondition,
   type RuleFacts,
 } from "../../core/collection-rules";
@@ -71,8 +73,15 @@ export function ruleFactsOf(summary: EpicSummary): RuleFacts {
   return facts;
 }
 
+export function summaryMatchesCompiledRules(
+  compiled: CompiledCollectionRules | null,
+  summary: EpicSummary,
+): boolean {
+  return matchesCompiledCollectionRules(compiled, ruleFactsOf(summary));
+}
+
 export function summaryMatchesRules(rules: CollectionRules | null | undefined, summary: EpicSummary): boolean {
-  return matchesCollectionRules(rules, ruleFactsOf(summary));
+  return summaryMatchesCompiledRules(compileCollectionRules(rules), summary);
 }
 
 export interface SmartMembership {
@@ -100,9 +109,10 @@ export function smartCollectionMembership(rules: CollectionRules | null | undefi
     if (cached) return cached;
   }
   const membership: SmartMembership = { keys: new Set(), titles: new Set(), games: [] };
+  const compiled = compileCollectionRules(normalized);
   if (normalized) {
     for (const summary of uniqueStoreSummaries()) {
-      if (!matchesCollectionRules(normalized, ruleFactsOf(summary))) continue;
+      if (!matchesCompiledCollectionRules(compiled, ruleFactsOf(summary))) continue;
       membership.games.push(summary.appName);
       membership.keys.add(summary.appName.toLowerCase());
       const title = summary.originalTitle || summary.title;

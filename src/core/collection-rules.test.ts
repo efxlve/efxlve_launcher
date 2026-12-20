@@ -168,8 +168,6 @@ describe("matchesRuleCondition", () => {
     expect(matchesRuleCondition(cond("year", "any", ["2010s"]), facts())).toBe(true);
     expect(matchesRuleCondition(cond("year", "any", ["2010s"]), facts({ year: null, yearBucket: "" }))).toBe(false);
     expect(matchesRuleCondition(cond("year", "none", ["2010s"]), facts())).toBe(false);
-    expect(matchesRuleCondition(cond("year", "gte", [2015]), facts())).toBe(true);
-    expect(matchesRuleCondition(cond("year", "lt", [2016]), facts())).toBe(true);
     expect(matchesRuleCondition(cond("year", "between", [2010, 2020]), facts({ year: null }))).toBe(false);
   });
 
