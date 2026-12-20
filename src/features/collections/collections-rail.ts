@@ -1,13 +1,14 @@
 /**
  * Library rail: the single navigation column for library views and lists.
  *
- * Sections in one scroll list: Library (All / Installed / Favorites with
- * counts), Collections (pinned first, manual and smart user lists, "+" creation
- * menu), Progress (built-in smart filters, visually quieter) and Series at the
- * bottom (top-five preview with "Show all", coverage footer). Wide windows keep
- * the rail sticky and collapsible; narrow windows show the same markup as an
- * off-canvas drawer. Section collapse state persists; the rail search filters
- * rows in place.
+ * Sections in one scroll list: Collections (pinned first, manual and smart
+ * user lists, "+" creation menu), Progress (built-in smart filters, visually
+ * quieter) and Series at the bottom (top-five preview with "Show all",
+ * coverage footer). The library quick views (All / Installed / Favorites)
+ * live in the nav strip, not in this rail. Wide windows keep the rail sticky
+ * and collapsible; narrow windows show the same markup as an off-canvas
+ * drawer. Section collapse state persists; the rail search filters rows in
+ * place.
  */
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
@@ -15,13 +16,12 @@ import { MAX_PINNED_COLLECTIONS, isCollectionPinned } from "../../core/collectio
 import { COL_RAIL_COLLAPSED_KEY, COL_RAIL_PINNED_KEY, COL_RAIL_SECTIONS_KEY, saveStrSet } from "../../core/constants";
 import { icon, type IconName } from "../../core/icons";
 import { seriesCollectionId } from "../../core/series";
-import { summaryOf, totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
+import { summaryOf, uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
 import { librarySeriesCoverage, librarySeriesGroups } from "../library/library-series";
 import { SMART_COLLECTIONS } from "../library/smart-collections";
-import { quickViewActive, type QuickView } from "../library/library-toolbar";
 import { collectionMemberGames, collectionRulesOf, isSmartStoredCollection } from "./collection-rule-facts";
 import { describeCollectionRules } from "./collection-rule-text";
 
@@ -58,14 +58,7 @@ export interface RailSeriesEntry {
   count: number;
 }
 
-export interface RailLibraryCounts {
-  all: number;
-  installed: number;
-  favorites: number;
-}
-
 export interface CollectionRailData {
-  library: RailLibraryCounts;
   progress: RailSmartEntry[];
   series: RailSeriesEntry[];
   collections: RailCollectionEntry[];
@@ -108,14 +101,6 @@ export function collectionRailData(): CollectionRailData {
 
   const games = uniqueStoreSummaries();
   const totalGames = games.length;
-  const allLibraryCount = totalLibraryGamesCount();
-  let installedLibrary = 0;
-  let favoritesLibrary = 0;
-  for (let i = 0; i < games.length; i++) {
-    const summary = games[i];
-    if (summary.installed) installedLibrary++;
-    if (S.epicFav.has(summary.appName)) favoritesLibrary++;
-  }
 
   const counts = new Map<string, number>();
   for (const item of SMART_COLLECTIONS) counts.set(item.id, 0);
@@ -183,7 +168,6 @@ export function collectionRailData(): CollectionRailData {
 
   railDataKey = key;
   railDataCache = {
-    library: { all: allLibraryCount, installed: installedLibrary, favorites: favoritesLibrary },
     progress,
     series,
     collections,
@@ -223,19 +207,6 @@ function railSectionHtml(key: string, title: string, count: number | null, bodyH
         ${footHtml}
       </div>
     </section>`;
-}
-
-function railLibraryRow(view: QuickView, label: string, iconName: IconName, count: number): string {
-  const active = quickViewActive(view);
-  const act = view === "all"
-    ? `data-act="select-col-filter" data-col-id="all"`
-    : `data-act="lib-quick-view"`;
-  return `
-    <button type="button" class="col-rail-row col-rail-library-row${active ? " active" : ""}" data-rail-row data-quick-view="${view}" data-search-name="${esc(label.toLowerCase())}" ${act}${active ? ` aria-current="true"` : ""} title="${esc(`${label} · ${t("col.gameCount", { count })}`)}">
-      <span class="col-rail-row-icon">${icon(iconName, 15)}</span>
-      <span class="col-rail-row-name">${esc(label)}</span>
-      <span class="col-rail-row-count">${count}</span>
-    </button>`;
 }
 
 function railSmartRow(entry: RailSmartEntry): string {
@@ -342,12 +313,6 @@ export function renderCollectionRail(): string {
   const searchActive = query.length > 0;
   const matches = (text: string): boolean => !query || text.toLowerCase().includes(query);
 
-  const libraryBody = [
-    railLibraryRow("all", t("library.all"), "layout-grid", data.library.all),
-    railLibraryRow("installed", t("library.installed"), "hard-drive", data.library.installed),
-    railLibraryRow("fav", t("library.favorites"), "heart", data.library.favorites),
-  ].join("");
-
   const collectionsBody = data.collections.length > 0
     ? data.collections.filter((entry) => matches(`${entry.name} ${entry.ruleText.join(" ")}`)).map(railCollectionRow).join("")
     : `<button type="button" class="col-rail-row col-rail-row-add" data-rail-row data-act="open-new-collection-modal" data-search-name="${esc(t("col.newCollection").toLowerCase())}">
@@ -385,13 +350,12 @@ export function renderCollectionRail(): string {
   const pinLabel = isPinned ? t("col.unpinRail") : t("col.pinRail");
 
   const sections = [
-    railSectionHtml("library", t("col.sectionLibrary"), null, libraryBody),
     railSectionHtml("collections", t("lib.collections"), data.collections.length, collectionsBody, createMenuHtml()),
     data.progress.length > 0 ? railSectionHtml("progress", t("col.sectionProgress"), data.progress.length, progressBody) : "",
     data.series.length > 0 ? railSectionHtml("series", t("col.sectionSeries"), data.series.length, seriesBody, "", seriesFoot) : "",
   ].join("");
 
-  const totalRows = 3 + data.collections.length + data.progress.length + data.series.length;
+  const totalRows = data.collections.length + data.progress.length + data.series.length;
 
   return `
     <div class="col-rail-backdrop${S.isColRailOpen ? " open" : ""}" data-act="close-col-rail" aria-hidden="true"></div>
@@ -484,14 +448,6 @@ export function setRailSeriesExpanded(expanded: boolean): void {
 export function syncCollectionRailActive(): void {
   const rail = document.getElementById("col-rail");
   if (rail) {
-    rail.querySelectorAll<HTMLElement>("[data-quick-view]").forEach((row) => {
-      const view = row.dataset.quickView as QuickView | undefined;
-      if (!view) return;
-      const active = quickViewActive(view);
-      row.classList.toggle("active", active);
-      if (active) row.setAttribute("aria-current", "true");
-      else row.removeAttribute("aria-current");
-    });
     rail.querySelectorAll<HTMLElement>(".col-rail-row[data-col-id]").forEach((row) => {
       const active = Boolean(S.activeCollectionId && row.dataset.colId === S.activeCollectionId);
       row.classList.toggle("active", active);

@@ -17,7 +17,7 @@ import {
   toggleRailSection,
 } from "./collections-rail";
 import { COL_RAIL_PINNED_KEY } from "../../core/constants";
-import { setCustomSummaries, totalLibraryGamesCount } from "../../core/selectors";
+import { setCustomSummaries } from "../../core/selectors";
 
 function epic(appName: string, title: string, installed: boolean, genres?: string[]): EpicSummary {
   return {
@@ -115,10 +115,10 @@ function seedManySeries(count: number): void {
 }
 
 describe("collections rail", () => {
-  it("builds library counts, progress, series and collection rows from live state", () => {
+  it("builds progress, series and collection rows from live state", () => {
     seedYakuzaLibrary();
     const data = collectionRailData();
-    expect(data.library).toEqual({ all: 3, installed: 1, favorites: 0 });
+    expect(data.totalGames).toBe(3);
     expect(data.series).toEqual([
       {
         key: "yakuza-like-a-dragon",
@@ -132,16 +132,10 @@ describe("collections rail", () => {
     expect(data.progress.some((entry) => entry.id === "smart:not-played" && entry.count > 0)).toBe(true);
   });
 
-  it("counts favorites in the Library section", () => {
-    seedYakuzaLibrary();
-    S.epicFav = new Set(["epic:yakuza0"]);
-    expect(collectionRailData().library.favorites).toBe(1);
-  });
-
   it("renders the sections in order and moves creation into the Collections + menu", () => {
     seedYakuzaLibrary();
     const html = renderCollectionRail();
-    const order = ["library", "collections", "progress", "series"].map((key) =>
+    const order = ["collections", "progress", "series"].map((key) =>
       html.indexOf(`data-rail-section="${key}"`),
     );
     expect(order.every((idx) => idx >= 0)).toBe(true);
@@ -155,9 +149,10 @@ describe("collections rail", () => {
     expect(html).toContain('data-act="open-new-smart-collection"');
     expect(html).toContain('id="col-rail-series-foot"');
     expect(html).not.toContain("col-rail-foot");
-    expect(html).toContain('data-quick-view="all"');
-    expect(html).toContain('data-quick-view="installed"');
-    expect(html).toContain('data-quick-view="fav"');
+    // The library quick views live in the nav strip, never duplicated in the rail.
+    expect(html).not.toContain('data-rail-section="library"');
+    expect(html).not.toContain("col-rail-library-row");
+    expect(html).not.toContain("data-quick-view=");
     // No Collections/Series tabs: the header is a plain title and every
     // section lives in the same scroll list, Series last.
     expect(html).toContain('class="col-rail-title"');
@@ -259,9 +254,7 @@ describe("collections rail", () => {
     S.activeCollectionId = null;
     S.epicFilter = "installed";
     syncCollectionRailActive();
-    const installedRow = document.querySelector<HTMLElement>('[data-quick-view="installed"]');
-    expect(installedRow?.classList.contains("active")).toBe(true);
-    expect(document.querySelector<HTMLElement>('[data-quick-view="all"]')?.classList.contains("active")).toBe(false);
+    expect(document.querySelector<HTMLElement>('.col-rail-row[data-col-id="series:yakuza-like-a-dragon"]')?.classList.contains("active")).toBe(false);
   });
 
   it("toggles the collapsible search bar", () => {
@@ -299,37 +292,5 @@ describe("collections rail", () => {
     expect(S.colRailCollapsed).toBe(true);
     expect(localStorage.getItem(COL_RAIL_PINNED_KEY)).toBe("false");
     expect(document.querySelector(".lib-page")?.classList.contains("col-rail-collapsed")).toBe(true);
-  });
-
-  it("aligns rail All count and totalLibraryGamesCount across custom and shared games", () => {
-    seedYakuzaLibrary();
-    setCustomSummaries([
-      {
-        key: "custom::1",
-        source: "custom",
-        id: "1",
-        title: "My Custom Game",
-        developer: "",
-        version: "",
-        installedVersion: null,
-        installed: true,
-        installPath: "C:\\Custom",
-        installSize: 100,
-        coverUrl: null,
-        heroUrl: null,
-        description: "",
-        updateAvailable: false,
-        cloudSavesSupported: false,
-        dlcCount: 0,
-      },
-    ]);
-    S.showSharedLibrary = true;
-    S.sharedOwners = new Map([
-      ["epic:shared1", { key: "epic:shared1", ownerKey: "acc2", ownerName: "Alt", title: "Shared Title", cover: null, store: "epic" }],
-    ]);
-    S.libraryDataRev++;
-
-    expect(collectionRailData().library.all).toBe(5);
-    expect(totalLibraryGamesCount()).toBe(5);
   });
 });

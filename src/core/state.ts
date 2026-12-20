@@ -543,7 +543,7 @@ export const S = {
   libGroupBy: normalizeLibGroupBy(localStorage.getItem(LIB_GROUP_BY_KEY)),
   /** Collections rail collapsed on wide screens (default collapsed for full-width grid; pinning persists via COL_RAIL_PINNED_KEY). */
   colRailCollapsed: localStorage.getItem(COL_RAIL_PINNED_KEY) !== "true",
-  /** Collapsed sections of the collections rail: library, collections, progress, series. */
+  /** Collapsed sections of the collections rail: collections, progress, series. */
   colRailCollapsedSections:
     localStorage.getItem(COL_RAIL_SECTIONS_KEY) === null
       ? new Set<string>(["progress"])

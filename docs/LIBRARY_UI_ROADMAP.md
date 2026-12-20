@@ -55,10 +55,6 @@ records the shipped layout, the decisions behind it and open work.
 Collections rail (inside .lib-body, 232 px sticky column)
 +---------------------------------+
 | [Q Search collections…]     ▦ ⏴ |
-| LIBRARY                         |
-|   All games              1,334  |
-|   Installed                 42  |
-|   Favorites                 17  |
 | COLLECTIONS                  +  |
 |   📌 The Walking Dead…       6  |
 |   📌 Mafia                   5  |
@@ -86,13 +82,7 @@ toolbar shows the `Collections` toggle and the segmented quick views
 ### 2.2 Collections rail (`src/features/collections/collections-rail.ts`)
 
 - **Width & behaviour:** Full-width Library workspace (`.page.lib-page { max-width: none }`) by default: the Collections panel opens as a 296 px slide-over drawer from the sidebar edge (`open-col-rail` or `Ctrl+B`) without shrinking the cover grid, and closes via backdrop, Escape, the close button or picking a row. On windows wider than 1100 px, the header Pin button (`toggle-col-rail-pin`, persisted in `efxlve-col-rail-pinned`) docks it as a full-height 248 px sticky column inside `.lib-body` with no top-offset jump on scroll. In Split view (`S.epicViewMode === "split"`), the rail always stays in drawer mode so two side panels never stack. The rail is wrapped in `.col-rail-host { display: contents; }` so `refreshCollectionRailInPlace()` can rebuild it without touching the grid.
-- **Header row & single scroll list:** No Collections/Series tab buttons — the header shows a plain `Collections` title and the right-hand icon cluster: collapsible Search toggle (`toggle-col-rail-search`), **Manage collections** (`open-col-gallery`), **Pin/Unpin sidebar** (`toggle-col-rail-pin`), and **Close** (`close-col-rail`). All sections (`LIBRARY`, `COLLECTIONS`, `PROGRESS`, and `SERIES` last) live in the same scroll list. The filter box (`#col-rail-search`) stays tucked away until toggled; typing filters across all sections in place via `filterCollectionRailRows()`.
-- **`LIBRARY` section** (collapsible, default open): `All games`, `Installed`,
-  `Favorites` with live counts from `collectionRailData().library` (aligned with
-  `totalLibraryGamesCount()` across store, custom, and shared libraries). Rows
-  are radio controls: `All`/`Installed`/`Favorites` use `lib-quick-view`;
-  re-picking the active view only dismisses an open drawer. `Active` state is
-  mirrored in place by `syncCollectionRailActive()`.
+- **Header row & single scroll list:** No Collections/Series tab buttons — the header shows a plain `Collections` title and the right-hand icon cluster: collapsible Search toggle (`toggle-col-rail-search`), **Manage collections** (`open-col-gallery`), **Pin/Unpin sidebar** (`toggle-col-rail-pin`), and **Close** (`close-col-rail`). All sections (`COLLECTIONS`, `PROGRESS`, and `SERIES` last) live in the same scroll list; the `All` / `Installed` / `Favorites` quick views live only in the nav strip. The filter box (`#col-rail-search`) stays tucked away until toggled; typing filters across all sections in place via `filterCollectionRailRows()`.
 - **`COLLECTIONS` section** (collapsible, default open): user collections only,
   manual and user smart together. Pinned collections come first (max 6, in pin
   order), then the remaining stored order. Rows show marker/icon, name, count and
@@ -117,8 +107,8 @@ toolbar shows the `Collections` toggle and the segmented quick views
   `efxlve-col-rail-sections`; toggling is handled in place by
   `toggleRailSection(key)`.
 - **Data:** `collectionRailData()` is memoised per library revision, collections
-  signature, pins and hidden count, and returns `library`, `collections`,
-  `progress`, `series`, `totalGames` and `coverage`.
+  signature, pins and hidden count, and returns `collections`, `progress`,
+  `series`, `totalGames` and `coverage`.
   `collectionRailSignature()` fingerprints the displayed rail; a changed
   fingerprint makes `patchLibraryGridInPlace()` fall back to a full page rebuild.
   Pin toggles and reorders refresh only the rail host via
@@ -266,7 +256,7 @@ when nothing is narrowed.
 
 | Area | Files | Notes |
 |---|---|---|
-| Rail structure, counts, preview & collapsible sections | `src/features/collections/collections-rail.ts`, `src/styles/library.css`, `src/core/constants.ts`, `src/core/state.ts` | `COLLECTIONS` + `PROGRESS` split, pinned-first ordering, `+` details menu, collapsible `LIBRARY`/`COLLECTIONS`/`PROGRESS`/`SERIES`, series preview + show all, `refreshCollectionRailInPlace()`. |
+| Rail structure, counts, preview & collapsible sections | `src/features/collections/collections-rail.ts`, `src/styles/library.css`, `src/core/constants.ts`, `src/core/state.ts` | `COLLECTIONS` + `PROGRESS` split, pinned-first ordering, `+` details menu, collapsible `COLLECTIONS`/`PROGRESS`/`SERIES`, series preview + show all, `refreshCollectionRailInPlace()`. |
 | Toolbar, search, menus, view popover | `src/features/library/library-toolbar.ts`, `src/features/library/library-options.ts`, `src/features/library/store-filter.ts`, `src/features/events/click-router.ts`, `src/features/events/input-listeners.ts` | Single `S.libOpenMenu` state, debounced library search (`/` focus, Esc clear), View popover with mode + density, overflow `⋯` menu, store menu integration. |
 | Context strip | `src/features/library/library-context.ts`, `src/features/library/library-filters.ts`, `src/features/library/library-view.ts` | Holds the active lens and filter chips; keeps pin/edit/snapshot/auto-update/series actions and Save filters; `syncLibraryContextInPlace()` for data patches. |
 | Header | `index.html`, `src/core/nav.ts`, `src/core/selectors.ts` | Context-aware count (`X of Y games`), header mounts `#lib-header-toolbar` / `#lib-header-search`, header Filters/global search hidden in Library. |
