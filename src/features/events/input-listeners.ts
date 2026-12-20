@@ -113,6 +113,19 @@ document.addEventListener("mousedown", (e) => {
   e.preventDefault();
 });
 
+/** True while any dialog, drawer modal or command palette paints above the page. */
+function modalLayerOpen(): boolean {
+  const roots = [
+    "modal-root", "collection-root", "confirm-root", "palette-root",
+    "lib-filter-root", "theme-modal-root", "options-root", "selective-root",
+    "install-root", "manage-root", "playtime-root", "hide-games-root",
+    "hide-achievements-root", "cover-modal-root", "match-modal-root",
+    "share-modal-root", "move-modal-root", "storage-root", "changelog-root",
+    "custom-game-root", "feedback-root", "sort-name-root", "rename-game-root",
+  ];
+  return roots.some((id) => Boolean(document.getElementById(id)?.firstElementChild));
+}
+
 document.addEventListener("click", (e) => {
   const target = e.target as HTMLElement | null;
   if (!target) return;
@@ -527,6 +540,7 @@ document.addEventListener("keydown", (e) => {
   if (
     S.view === "library" &&
     !isGameOverlayOpen() &&
+    !modalLayerOpen() &&
     e.key === "/" &&
     !e.shiftKey &&
     !e.ctrlKey &&
@@ -716,6 +730,7 @@ document.addEventListener("keydown", (e) => {
   if (
     S.view === "library" &&
     !isGameOverlayOpen() &&
+    !modalLayerOpen() &&
     (e.ctrlKey || e.metaKey) &&
     !e.altKey &&
     !e.shiftKey &&
