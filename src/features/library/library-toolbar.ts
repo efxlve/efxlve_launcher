@@ -1,20 +1,23 @@
 /**
- * Library navigation strip and sticky utility toolbar.
+ * Library navigation strip and header utility bar.
  *
- * Tier 1 (`.lib-nav-strip`): borderless text tabs (`All`, `Installed`,
- * `Favorites`, plus up to three user-pinned collections) on the left and the
- * `Collections` drawer trigger on the right. Shown whenever the Collections
- * rail is not pinned beside the grid; scrolls away naturally with the page.
+ * Header slots (`#lib-header-toolbar` + `#lib-header-search` inside `#page-header`):
+ *   - Filter & order cluster: `All Stores`, unified `Sort & Group` 2-column popover,
+ *     and `Filters`.
+ *   - Hairline divider + quiet icon cluster: `View` (Grid / List / Split + density),
+ *     `⋯` overflow, and `+` (owned by `#page-header`).
+ *   - Far right: `"Search games"` (`#lib-search-input`), matching the global search
+ *     position on every other page.
  *
- * Tier 2 (`.lib-head.lib-toolbar`): single sticky 40 px utility bar holding
- * the scoped search on the left and quiet Store, Sort, Group, Filters, View
- * and overflow controls on the right. Only one menu is open at a time through
- * `S.libOpenMenu`; toggling a menu patches the DOM in place, no re-render.
+ * Navigation strip (`.lib-nav-strip`, inside `.lib-content`):
+ *   Borderless text tabs (`All`, `Installed`, `Favorites`, plus up to three
+ *   user-pinned collections) on the left and the `Collections` drawer trigger
+ *   on the right. Hides automatically when the Collections rail is pinned.
  */
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
-import { totalLibraryGamesCount, uniqueStoreSummaries } from "../../core/selectors";
+import { uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
@@ -33,13 +36,12 @@ import {
   storeFilterButtonContent,
 } from "./store-filter";
 
-export type LibraryMenu = "store" | "sort" | "group" | "view" | "more" | "add";
+export type LibraryMenu = "store" | "sort" | "view" | "more" | "add";
 export type QuickView = "all" | "installed" | "fav";
 
 const MENU_IDS: Record<LibraryMenu, string> = {
   store: "store-dropdown-menu",
   sort: "sort-dropdown-menu",
-  group: "group-dropdown-menu",
   view: "view-dropdown-menu",
   more: "more-dropdown-menu",
   add: "lib-add-menu",
@@ -117,11 +119,12 @@ export function renderPinnedToolbarChips(): string {
   return `<div class="lib-pinned-chips" id="lib-pinned-chips" role="group" aria-label="${esc(t("lib.collections"))}"><span class="lib-nav-sep" aria-hidden="true"></span>${tabs.join("")}</div>`;
 }
 
-function groupButtonLabel(currentLabel: string): string {
-  return S.libGroupBy === "none" ? t("lib.groupByHeader") : currentLabel;
+function sortGroupTooltip(sortLabel: string, groupLabel: string): string {
+  const base = t("lib.sortTip", { label: sortLabel });
+  return S.libGroupBy === "none" ? base : `${base} · ${t("lib.groupTip", { label: groupLabel })}`;
 }
 
-/** Tier 1 borderless navigation strip (`All`, `Installed`, `Favorites`, pinned collections, `Collections`). */
+/** Borderless navigation strip (`All`, `Installed`, `Favorites`, pinned collections, `Collections`). */
 export function renderLibraryNavStrip(): string {
   const counts = quickViewCounts();
   const colCount = S.epicCollections.length;
@@ -146,62 +149,60 @@ export function renderLibraryNavStrip(): string {
     </nav>`;
 }
 
-/** Tier 2 utility bar (Search, Stores, Sort, Group, Filters, View, More). Mounted in `#page-header`. */
+/** Library search box (`Search games`) mounted at the far right of `#page-header`. */
+export function renderLibrarySearchBox(): string {
+  const label = t("backups.searchPlaceholder");
+  return `
+    <div class="lib-search-wrap">
+      <span class="lib-search-icon">${icon("search", 14)}</span>
+      <input id="lib-search-input" class="lib-search-input" type="text" value="${esc(S.query)}" placeholder="${esc(label)}" autocomplete="off" spellcheck="false" aria-label="${esc(label)}" />
+      <button type="button" class="lib-search-clear" data-act="lib-clear-search" title="${esc(t("col.clear"))}" aria-label="${esc(t("col.clear"))}"${S.query ? "" : " hidden"}>${icon("x", 12)}</button>
+      <span class="lib-search-kbd kbd" aria-hidden="true">/</span>
+    </div>`;
+}
+
+/** Utility tools cluster (Stores, Sort & Group, Filters | View, More) mounted in `#page-header`. */
 export function renderLibraryUtilityBar(): string {
   const sortOpts = getSortOptions();
   const currentSort = sortOpts.find((option) => option.id === S.epicSort) ?? sortOpts[0];
   const groupOpts = getGroupByOptions();
   const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
+  const sortTip = sortGroupTooltip(currentSort.label, currentGroup.label);
   const filterCount = libFiltersActiveCount();
-  const total = totalLibraryGamesCount();
   const viewIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
-  const viewTitle = S.epicViewMode === "list" ? t("lib.viewList") : S.epicViewMode === "split" ? t("lib.viewSplit") : t("lib.viewGrid");
+  const viewTitle = `${t("lib.view")}: ${S.epicViewMode === "list" ? t("lib.viewList") : S.epicViewMode === "split" ? t("lib.viewSplit") : t("lib.viewGrid")}`;
   const menu = S.libOpenMenu;
   return `
     <div class="lib-head lib-toolbar" role="toolbar" aria-label="${esc(t("nav.library"))}">
-      <div class="lib-toolbar-left">
-        <div class="lib-search-wrap">
-          <span class="lib-search-icon">${icon("search", 14)}</span>
-          <input id="lib-search-input" class="lib-search-input" type="text" value="${esc(S.query)}" placeholder="${esc(t("lib.searchLibraryCount", { count: total }))}" autocomplete="off" spellcheck="false" aria-label="${esc(t("lib.searchLibrary"))}" />
-          <button type="button" class="lib-search-clear" data-act="lib-clear-search" title="${esc(t("col.clear"))}" aria-label="${esc(t("col.clear"))}"${S.query ? "" : " hidden"}>${icon("x", 12)}</button>
-          <span class="lib-search-kbd kbd" aria-hidden="true">/</span>
-        </div>
-      </div>
       <div class="lib-tools lib-toolbar-right">
         ${storeFilterMenuHtml(storeFilterCounts())}
         <div class="sort-dropdown-container" data-lib-menu-root="sort">
-          <button type="button" class="btn lib-sort-btn lib-sort-trigger" data-act="toggle-lib-menu" data-menu="sort" aria-haspopup="menu" aria-expanded="${menu === "sort"}" title="${esc(t("lib.sortTip", { label: currentSort.label }))}" aria-label="${esc(t("lib.sortTip", { label: currentSort.label }))}">
+          <button type="button" class="btn lib-sort-btn lib-sort-trigger" data-act="toggle-lib-menu" data-menu="sort" aria-haspopup="menu" aria-expanded="${menu === "sort"}" title="${esc(sortTip)}" aria-label="${esc(sortTip)}">
             <span class="lib-sort-icon">${icon("arrow-down-a-z", 13)}</span>
             <span class="sort-btn-label btn-label">${esc(currentSort.label)}</span>
             ${icon("chevron-down", 13)}
           </button>
-          <div id="sort-dropdown-menu" class="sort-dropdown-menu${menu === "sort" ? " show" : ""}" role="menu" aria-label="${esc(t("lib.sortByHeader"))}">
-            <div class="sort-menu-section-label">${esc(t("lib.sortByHeader"))}</div>
-            ${sortOpts.map((opt) => `
-              <button type="button" class="sort-menu-item-btn${S.epicSort === opt.id ? " selected" : ""}" data-act="select-sort" data-sort="${opt.id}" role="menuitemradio" aria-checked="${S.epicSort === opt.id}">${esc(opt.label)}</button>`).join("")}
-          </div>
-        </div>
-        <div class="sort-dropdown-container" data-lib-menu-root="group">
-          <button type="button" class="btn lib-sort-btn lib-group-btn${S.libGroupBy !== "none" ? " is-active" : ""}" data-act="toggle-lib-menu" data-menu="group" aria-haspopup="menu" aria-expanded="${menu === "group"}" title="${esc(t("lib.groupTip", { label: currentGroup.label }))}" aria-label="${esc(t("lib.groupTip", { label: currentGroup.label }))}">
-            <span class="lib-sort-icon">${icon("rows", 13)}</span>
-            <span class="sort-btn-label btn-label">${esc(groupButtonLabel(currentGroup.label))}</span>
-            ${icon("chevron-down", 13)}
-          </button>
-          <div id="group-dropdown-menu" class="sort-dropdown-menu group-dropdown-menu${menu === "group" ? " show" : ""}" role="menu" aria-label="${esc(t("lib.groupByHeader"))}">
-            <div class="sort-menu-section-label">${esc(t("lib.groupByHeader"))}</div>
-            ${groupOpts.map((opt) => `
-              <button type="button" class="sort-menu-item-btn${S.libGroupBy === opt.id ? " selected" : ""}" data-act="select-group-by" data-group-by="${opt.id}" role="menuitemradio" aria-checked="${S.libGroupBy === opt.id}">${esc(opt.label)}</button>`).join("")}
+          <div id="sort-dropdown-menu" class="sort-dropdown-menu sort-group-menu${menu === "sort" ? " show" : ""}" role="menu" aria-label="${esc(t("lib.sortByHeader"))}">
+            <div class="sort-group-col">
+              <div class="sort-menu-section-label">${esc(t("lib.sortByHeader"))}</div>
+              ${sortOpts.map((opt) => `
+                <button type="button" class="sort-menu-item-btn${S.epicSort === opt.id ? " selected" : ""}" data-act="select-sort" data-sort="${opt.id}" role="menuitemradio" aria-checked="${S.epicSort === opt.id}">${esc(opt.label)}</button>`).join("")}
+            </div>
+            <div class="sort-group-col">
+              <div class="sort-menu-section-label">${esc(t("lib.groupByHeader"))}</div>
+              ${groupOpts.map((opt) => `
+                <button type="button" class="sort-menu-item-btn${S.libGroupBy === opt.id ? " selected" : ""}" data-act="select-group-by" data-group-by="${opt.id}" role="menuitemradio" aria-checked="${S.libGroupBy === opt.id}">${esc(opt.label)}</button>`).join("")}
+            </div>
           </div>
         </div>
         <button type="button" id="lib-toolbar-filters-btn" class="btn ghost small lib-filter-btn${filterCount > 0 ? " active" : ""}${S.isFilterPanelOpen ? " is-open" : ""}" data-act="toggle-lib-filters" title="${esc(t("lib.filters"))}" aria-label="${esc(t("lib.filters"))}" aria-expanded="${S.isFilterPanelOpen}">
           ${icon("sliders", 14)}<span class="btn-label">${esc(t("lib.filters"))}</span>
           <span id="lib-toolbar-filter-badge" class="lib-filter-badge tabular-nums"${filterCount > 0 ? "" : " hidden"}>${filterCount > 0 ? filterCount : ""}</span>
         </button>
+        <span class="lib-tools-sep" aria-hidden="true"></span>
         <div class="sort-dropdown-container" data-lib-menu-root="view">
-          <button type="button" class="btn lib-sort-btn lib-view-btn" data-act="toggle-lib-menu" data-menu="view" aria-haspopup="menu" aria-expanded="${menu === "view"}" title="${esc(viewTitle)}" aria-label="${esc(t("lib.view"))}">
-            <span class="lib-sort-icon">${icon(viewIcon, 13)}</span>
-            <span class="sort-btn-label btn-label">${esc(t("lib.view"))}</span>
-            ${icon("chevron-down", 13)}
+          <button type="button" class="btn ghost icon-only lib-view-btn" data-act="toggle-lib-menu" data-menu="view" aria-haspopup="menu" aria-expanded="${menu === "view"}" title="${esc(viewTitle)}" aria-label="${esc(viewTitle)}">
+            <span class="lib-sort-icon">${icon(viewIcon, 15)}</span>
           </button>
           ${viewMenuHtml()}
         </div>
@@ -221,38 +222,51 @@ export function renderLibraryUtilityBar(): string {
 }
 
 /**
- * Mounts or updates the Library utility bar inside `#page-header`'s
- * `#lib-header-toolbar` slot. Returns true when the header slot exists in the
- * DOM; callers fall back to inline rendering when absent (e.g. unit tests).
+ * Mounts or updates the Library tools (`#lib-header-toolbar`) and far-right
+ * search box (`#lib-header-search`) inside `#page-header`. Returns true when
+ * the header slots exist; callers fall back to inline rendering otherwise.
  */
 export function mountLibraryHeaderToolbar(show: boolean): boolean {
   const host = document.getElementById("lib-header-toolbar");
   if (!host) return false;
+  const searchHost = document.getElementById("lib-header-search");
   if (!show || S.view !== "library") {
     host.hidden = true;
     host.innerHTML = "";
+    if (searchHost) {
+      searchHost.hidden = true;
+      searchHost.innerHTML = "";
+    }
     return true;
   }
-  const keepInPlace =
-    Boolean(host.firstElementChild) &&
-    (document.activeElement?.id === "lib-search-input" || S.libOpenMenu !== null);
-  if (keepInPlace) {
+  const keepTools = Boolean(host.firstElementChild) && S.libOpenMenu !== null;
+  if (keepTools) {
     syncLibraryToolbar();
     syncStoreMenuInToolbar();
   } else {
     host.innerHTML = renderLibraryUtilityBar();
   }
+  if (searchHost) {
+    const typingSearch = Boolean(searchHost.firstElementChild) && document.activeElement?.id === "lib-search-input";
+    if (!typingSearch) {
+      searchHost.innerHTML = renderLibrarySearchBox();
+    } else {
+      const clear = searchHost.querySelector<HTMLElement>(".lib-search-clear");
+      if (clear) clear.hidden = S.query.length === 0;
+    }
+    searchHost.hidden = Boolean(S.currentModalAppName);
+  }
   host.hidden = Boolean(S.currentModalAppName);
   return true;
 }
 
-/** Combined navigation strip + utility bar (used in tests and when no header slot exists). */
+/** Combined navigation strip + utility bar + search (used in tests and when no header slot exists). */
 export function renderLibraryToolbar(): string {
-  return `${renderLibraryNavStrip()}${renderLibraryUtilityBar()}`;
+  return `${renderLibraryNavStrip()}${renderLibraryUtilityBar()}${renderLibrarySearchBox()}`;
 }
 
 /**
- * Patches the nav strip, toolbar labels, filter badge and search field after an
+ * Patches the nav strip, header labels, filter badge and search field after an
  * in-place library filter/sort/group change.
  */
 export function syncLibraryToolbar(): void {
@@ -280,25 +294,15 @@ export function syncLibraryToolbar(): void {
 
   const sortOpts = getSortOptions();
   const currentSort = sortOpts.find((option) => option.id === S.epicSort) ?? sortOpts[0];
+  const groupOpts = getGroupByOptions();
+  const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
   const sortLabel = document.querySelector<HTMLElement>(".lib-toolbar .lib-sort-trigger .sort-btn-label");
   if (sortLabel) sortLabel.textContent = currentSort.label;
   const sortBtn = document.querySelector<HTMLElement>(".lib-toolbar .lib-sort-trigger");
   if (sortBtn) {
-    const sortTip = t("lib.sortTip", { label: currentSort.label });
+    const sortTip = sortGroupTooltip(currentSort.label, currentGroup.label);
     sortBtn.title = sortTip;
     sortBtn.setAttribute("aria-label", sortTip);
-  }
-
-  const groupOpts = getGroupByOptions();
-  const currentGroup = groupOpts.find((option) => option.id === S.libGroupBy) ?? groupOpts[0];
-  const groupLabel = document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn .sort-btn-label");
-  if (groupLabel) groupLabel.textContent = groupButtonLabel(currentGroup.label);
-  const groupBtn = document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn");
-  if (groupBtn) {
-    const groupTip = t("lib.groupTip", { label: currentGroup.label });
-    groupBtn.classList.toggle("is-active", S.libGroupBy !== "none");
-    groupBtn.title = groupTip;
-    groupBtn.setAttribute("aria-label", groupTip);
   }
   syncPinnedToolbarChips();
 
@@ -307,7 +311,7 @@ export function syncLibraryToolbar(): void {
     el.classList.toggle("selected", selected);
     el.setAttribute("aria-checked", String(selected));
   });
-  document.querySelectorAll<HTMLElement>("#group-dropdown-menu [data-act='select-group-by']").forEach((el) => {
+  document.querySelectorAll<HTMLElement>("#sort-dropdown-menu [data-act='select-group-by']").forEach((el) => {
     const selected = el.dataset.groupBy === S.libGroupBy;
     el.classList.toggle("selected", selected);
     el.setAttribute("aria-checked", String(selected));
@@ -316,7 +320,7 @@ export function syncLibraryToolbar(): void {
   const search = document.getElementById("lib-search-input") as HTMLInputElement | null;
   if (search) {
     if (document.activeElement !== search && search.value !== S.query) search.value = S.query;
-    search.placeholder = t("lib.searchLibraryCount", { count: totalLibraryGamesCount() });
+    search.placeholder = t("backups.searchPlaceholder");
   }
   const clear = document.querySelector<HTMLElement>(".lib-search-clear");
   if (clear) clear.hidden = S.query.length === 0;
@@ -333,9 +337,15 @@ export function syncLibraryToolbar(): void {
     filterBtn.classList.toggle("is-open", S.isFilterPanelOpen);
     filterBtn.setAttribute("aria-expanded", String(S.isFilterPanelOpen));
   }
-  const viewIcon = document.querySelector<HTMLElement>(".lib-view-btn .lib-sort-icon");
+  const viewBtn = document.querySelector<HTMLElement>(".lib-view-btn");
+  const viewIcon = viewBtn?.querySelector<HTMLElement>(".lib-sort-icon");
   const modeIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
-  if (viewIcon) viewIcon.innerHTML = icon(modeIcon, 13);
+  if (viewIcon) viewIcon.innerHTML = icon(modeIcon, 15);
+  if (viewBtn) {
+    const viewTitle = `${t("lib.view")}: ${S.epicViewMode === "list" ? t("lib.viewList") : S.epicViewMode === "split" ? t("lib.viewSplit") : t("lib.viewGrid")}`;
+    viewBtn.title = viewTitle;
+    viewBtn.setAttribute("aria-label", viewTitle);
+  }
   const refreshItem = document.querySelector<HTMLElement>(".lib-refresh-item");
   if (refreshItem) refreshItem.classList.toggle("is-syncing", S.epicSyncing || S.gogSyncing);
   syncDensityMenu();

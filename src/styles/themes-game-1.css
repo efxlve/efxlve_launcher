@@ -116,19 +116,22 @@
   color: var(--text);
   border-radius: 2px;
 }
-/* Keep Library utility toolbar triggers quiet at rest so they recede behind game covers. */
-:root[data-surface="neongrid"] .lib-toolbar :is(.lib-sort-btn, .lib-filter-btn, .lib-more-btn) {
+/* Keep Library header utility triggers quiet at rest so they recede behind game covers. */
+:root[data-surface="neongrid"] .lib-toolbar :is(.lib-sort-btn, .lib-filter-btn, .lib-view-btn, .lib-more-btn),
+:root[data-surface="neongrid"] #page-header #lib-header-add-btn {
   background: transparent;
   border-color: transparent;
   color: #a6acb8;
 }
-:root[data-surface="neongrid"] .lib-toolbar :is(.lib-group-btn.is-active, .lib-filter-btn.active) {
+:root[data-surface="neongrid"] .lib-toolbar .lib-filter-btn.active {
   background: rgba(252, 238, 10, 0.1);
   border-color: rgba(252, 238, 10, 0.34);
   color: #fcee0a;
 }
 :root[data-surface="neongrid"] .btn:not(.primary, .install, .play, .update, .danger, .win-btn, .winbar-btn):hover,
-:root[data-surface="neongrid"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-more-btn) {
+:root[data-surface="neongrid"] #page-header #lib-header-add-btn:hover,
+:root[data-surface="neongrid"] #page-header .header-add-wrap:has(> #lib-add-menu.show) > #lib-header-add-btn,
+:root[data-surface="neongrid"] :is(.store-dropdown-container:has(> .store-dropdown-menu.show), .sort-dropdown-container:has(> .sort-dropdown-menu.show)) > :is(.lib-sort-btn, .lib-view-btn, .lib-more-btn) {
   border-color: #fcee0a;
   color: #fcee0a;
   background: rgba(252, 238, 10, 0.1);

@@ -114,6 +114,10 @@ body.fullscreen-mode.couch-has-subbar #lib-header-toolbar {
   margin-inline: 0 6px;
 }
 
+body.fullscreen-mode.couch-has-subbar #lib-header-search {
+  flex: 0 1 280px;
+}
+
 body.fullscreen-mode.couch-has-subbar #page-header .page-icon-btn,
 body.fullscreen-mode.couch-has-subbar #page-header .page-calendar-btn,
 body.fullscreen-mode.couch-has-subbar #page-header .page-client-btn,

@@ -97,6 +97,9 @@
   border-radius: 2px 2px 0 0;
   background: var(--accent);
 }
+.lib-quick-tabs .lib-tab:first-child { padding-inline-start: 0; }
+.lib-quick-tabs .lib-tab:first-child.active::after { left: 0; }
+html[dir="rtl"] .lib-quick-tabs .lib-tab:first-child.active::after { left: 8px; right: 0; }
 .lib-tab-count {
   font-size: 11.5px;
   font-weight: 500;
@@ -152,37 +155,62 @@
 }
 .lib-col-toggle-label { white-space: nowrap; }
 
-/* --- Header-mounted Library utility toolbar (inside #page-header) --- */
+/* --- Header-mounted Library tools + far-right Search (inside #page-header) --- */
 .lib-header-toolbar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex: 1 1 auto;
   min-width: 0;
-  margin-inline: 16px 4px;
+  margin-inline: 16px 0;
 }
 .lib-header-toolbar[hidden] { display: none !important; }
 .lib-header-toolbar .lib-head.lib-toolbar {
   position: static;
-  width: 100%;
+  width: auto;
   min-height: 0;
   margin: 0;
   padding: 0;
-  gap: clamp(6px, 0.9vw, 12px);
+  gap: 0;
   justify-content: flex-end;
   transform: none;
   background: transparent;
   box-shadow: none;
 }
-.lib-header-toolbar .lib-toolbar-left {
-  flex: 0 1 280px;
-  min-width: 130px;
+.lib-tools-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--line-strong);
+  flex: 0 0 auto;
 }
-.lib-header-toolbar .lib-search-wrap {
+.lib-header-search {
+  display: flex;
+  align-items: center;
+  flex: 0 1 236px;
+  min-width: 150px;
+  margin-inline-start: 6px;
+}
+.lib-header-search[hidden] { display: none !important; }
+.lib-header-search .lib-search-wrap {
   flex: 1 1 auto;
   min-width: 0;
   max-width: none;
   height: 32px;
+}
+/* Align the header `+` trigger seamlessly beside View and Overflow icons. */
+#page-header #lib-header-add-btn {
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+#page-header #lib-header-add-btn:hover,
+#page-header .header-add-wrap:has(> #lib-add-menu.show) > #lib-header-add-btn {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--text);
 }
 
 /* --- Tier 2: Sticky utility toolbar (fallback when rendered inside #view) --- */
@@ -282,19 +310,23 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
 .lib-toolbar .lib-filter-btn.is-open {
   background: var(--surface-2); border-color: var(--line); color: var(--text);
 }
-.lib-toolbar .lib-group-btn.is-active,
 .lib-toolbar .lib-filter-btn.active {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
   border-color: color-mix(in srgb, var(--accent) 32%, transparent);
 }
-.lib-toolbar .lib-group-btn.is-active .lib-sort-icon { color: var(--accent); }
+.lib-toolbar .lib-view-btn,
 .lib-toolbar .lib-more-btn {
   background: transparent; border-color: transparent; color: var(--text-2);
 }
+.lib-toolbar .lib-view-btn:hover,
 .lib-toolbar .lib-more-btn:hover,
-.sort-dropdown-container:has(> .sort-dropdown-menu.show) > .lib-more-btn {
+.sort-dropdown-container:has(> .sort-dropdown-menu.show) > :is(.lib-view-btn, .lib-more-btn) {
   background: var(--surface-2); border-color: var(--line); color: var(--text);
+}
+.lib-toolbar .lib-view-btn:hover .lib-sort-icon,
+.sort-dropdown-container:has(> .sort-dropdown-menu.show) > .lib-view-btn .lib-sort-icon {
+  color: var(--text);
 }
 .lib-sort-btn .sort-btn-label { max-width: 144px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .sort-dropdown-menu {
@@ -303,6 +335,38 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   box-shadow: var(--shadow-pop); display: none;
 }
 .sort-dropdown-menu.show { display: block; }
+/* Unified 2-column Sort & Group popover so both live under one quiet header trigger. */
+.sort-dropdown-menu.sort-group-menu.show {
+  display: grid;
+  grid-template-columns: minmax(176px, 1fr) minmax(160px, 1fr);
+  gap: 0;
+  min-width: 364px;
+  padding: 6px;
+}
+.sort-group-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sort-group-col + .sort-group-col {
+  padding-inline-start: 6px;
+  margin-inline-start: 6px;
+  border-inline-start: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .sort-dropdown-menu.sort-group-menu.show {
+    grid-template-columns: 1fr;
+    min-width: 212px;
+  }
+  .sort-group-col + .sort-group-col {
+    padding-inline-start: 0;
+    margin-inline-start: 0;
+    padding-top: 6px;
+    margin-top: 6px;
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+}
 .sort-menu-section-label {
   padding: 5px 10px 3px; font-size: 10.5px; font-weight: 700;
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3);
@@ -403,15 +467,10 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
 .lib-more-item:hover svg { color: var(--text-2); }
 
 /* --- Responsive toolbar: labels collapse to icon + tooltip --- */
-@media (max-width: 1340px) {
+@media (max-width: 1240px) {
   .lib-header-toolbar .btn-label { display: none; }
   .lib-header-toolbar .lib-sort-btn { gap: 4px; padding: 0 7px; }
   .lib-header-toolbar .lib-store-chevron { margin-left: 0; }
-}
-@media (max-width: 1180px) {
-  .lib-toolbar .btn-label { display: none; }
-  .lib-toolbar .lib-sort-btn { gap: 4px; padding: 0 7px; }
-  .lib-toolbar .lib-store-chevron { margin-left: 0; }
 }
 @media (max-width: 1100px) {
   /* Below 1100 px the rail is always a drawer, so the nav strip is always shown. */
@@ -419,9 +478,9 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   .lib-page.no-rail .lib-nav-right { display: none; }
 }
 @media (max-width: 900px) {
-  .lib-header-toolbar { margin-inline: 8px 2px; }
-  .lib-header-toolbar .lib-toolbar-left { flex: 1 1 120px; min-width: 96px; }
-  .lib-head.lib-toolbar { gap: 6px; }
+  .lib-header-toolbar { margin-inline: 6px 0; }
+  .lib-header-search { flex: 0 1 164px; min-width: 108px; margin-inline-start: 4px; }
+  .lib-tools-sep { margin: 0 3px; }
   .lib-tools { gap: 2px; }
   .lib-search-wrap { max-width: none; padding: 0 6px 0 8px; }
   .lib-search-kbd { display: none; }

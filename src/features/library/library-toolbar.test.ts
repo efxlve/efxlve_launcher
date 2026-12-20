@@ -72,20 +72,19 @@ beforeEach(() => {
 });
 
 describe("library toolbar", () => {
-  it("renders one toolbar with search, store, sort, group, filters, view and overflow controls", () => {
+  it("renders one toolbar with search, store, unified sort/group, filters, view and overflow controls", () => {
     S.libGroupBy = "status";
     S.libFilters.status.add("installed");
     const html = renderLibraryToolbar();
     expect(html).toContain('class="lib-head lib-toolbar"');
     expect(html).toContain('id="lib-search-input"');
-    expect(html).toContain(`placeholder="${t("lib.searchLibraryCount", { count: 2 })}"`);
+    expect(html).toContain(`placeholder="${t("backups.searchPlaceholder")}"`);
     expect(html).toContain('data-act="toggle-lib-menu" data-menu="store"');
     expect(html).toContain('data-act="toggle-lib-menu" data-menu="sort"');
-    expect(html).toContain('data-act="toggle-lib-menu" data-menu="group"');
     expect(html).toContain('data-act="toggle-lib-menu" data-menu="view"');
     expect(html).toContain('data-act="toggle-lib-menu" data-menu="more"');
     expect(html).toContain('id="lib-toolbar-filters-btn"');
-    expect(html).toContain('id="group-dropdown-menu"');
+    expect(html).toContain('id="sort-dropdown-menu"');
     expect(html).toContain('data-act="select-group-by" data-group-by="status"');
     expect(html).toContain('id="view-dropdown-menu"');
     expect(html).toContain('data-act="lib-random-game"');
@@ -95,8 +94,6 @@ describe("library toolbar", () => {
     expect(html).toContain('data-lib-menu-root="view"');
     // Filters badge counts the active advanced filter.
     expect(html).toMatch(/id="lib-toolbar-filter-badge"[^>]*>1</);
-    // The old concatenated sort label is gone.
-    expect(html).not.toContain(" · ");
   });
 
   it("opens exactly one menu at a time and closes the rest", () => {
@@ -157,9 +154,8 @@ describe("library toolbar", () => {
     const search = document.getElementById("lib-search-input") as HTMLInputElement;
     expect(search.value).toBe("hades");
     expect(document.querySelector<HTMLElement>(".lib-search-clear")?.hidden).toBe(false);
-    expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn .sort-btn-label")?.textContent).toBe(t("lib.groupStatus"));
-    expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-group-btn")?.getAttribute("aria-label")).toBe(t("lib.groupTip", { label: t("lib.groupStatus") }));
-    expect(document.querySelector<HTMLElement>('#group-dropdown-menu [data-group-by="status"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector<HTMLElement>('#sort-dropdown-menu [data-group-by="status"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector<HTMLElement>(".lib-toolbar .lib-sort-trigger")?.getAttribute("aria-label")).toContain(t("lib.groupStatus"));
   });
 
   it("formats the header count as a narrowed X of Y only while a lens is active", () => {
@@ -196,12 +192,15 @@ describe("library toolbar", () => {
     expect(splitHtml).toMatch(/id="lib-view-density-wrap"[^>]*hidden/);
   });
 
-  it("mounts the utility bar into #lib-header-toolbar and hides it when inactive", () => {
-    document.body.innerHTML = `<header id="page-header"><div id="lib-header-toolbar" hidden></div></header>`;
+  it("mounts tools in #lib-header-toolbar and Search games in #lib-header-search, preserving focus", () => {
+    document.body.innerHTML = `<header id="page-header"><div id="lib-header-toolbar" hidden></div><div id="lib-header-search" hidden></div></header>`;
     expect(mountLibraryHeaderToolbar(true)).toBe(true);
-    const host = document.getElementById("lib-header-toolbar")!;
-    expect(host.hidden).toBe(false);
-    expect(host.querySelector("#lib-search-input")).toBeTruthy();
+    const toolsHost = document.getElementById("lib-header-toolbar")!;
+    const searchHost = document.getElementById("lib-header-search")!;
+    expect(toolsHost.hidden).toBe(false);
+    expect(searchHost.hidden).toBe(false);
+    expect(toolsHost.querySelector("#sort-dropdown-menu")).toBeTruthy();
+    expect(searchHost.querySelector("#lib-search-input")).toBeTruthy();
 
     // Preserves focus on #lib-search-input across re-syncs.
     const input = document.getElementById("lib-search-input") as HTMLInputElement;
@@ -210,7 +209,9 @@ describe("library toolbar", () => {
     expect(document.activeElement).toBe(input);
 
     mountLibraryHeaderToolbar(false);
-    expect(host.hidden).toBe(true);
-    expect(host.innerHTML).toBe("");
+    expect(toolsHost.hidden).toBe(true);
+    expect(toolsHost.innerHTML).toBe("");
+    expect(searchHost.hidden).toBe(true);
+    expect(searchHost.innerHTML).toBe("");
   });
 });

@@ -213,14 +213,17 @@ export function syncViewMenu(): void {
   });
   const iconHost = document.querySelector<HTMLElement>(".lib-view-btn .lib-sort-icon");
   const modeIcon = S.epicViewMode === "list" ? "list" : S.epicViewMode === "split" ? "panel-left" : "layout-grid";
-  if (iconHost) iconHost.innerHTML = icon(modeIcon, 13);
+  if (iconHost) iconHost.innerHTML = icon(modeIcon, 15);
   const viewBtn = document.querySelector<HTMLElement>(".lib-view-btn");
   if (viewBtn) {
-    viewBtn.title = S.epicViewMode === "list"
+    const label = S.epicViewMode === "list"
       ? t("lib.viewList")
       : S.epicViewMode === "split"
         ? t("lib.viewSplit")
         : t("lib.viewGrid");
+    const tip = `${t("lib.view")}: ${label}`;
+    viewBtn.title = tip;
+    viewBtn.setAttribute("aria-label", tip);
   }
   syncDensityMenu();
 }

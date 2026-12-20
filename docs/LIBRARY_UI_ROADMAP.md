@@ -125,22 +125,21 @@ toolbar shows the `Collections` toggle and the segmented quick views
 
 ### 2.3 Header utility bar & Navigation strip (`src/features/library/library-toolbar.ts`)
 
-- **Header utility bar (`#lib-header-toolbar > .lib-head.lib-toolbar`, inside `#page-header`):**
-  Mounted directly into the empty right span of `#page-header` next to `+` while
-  viewing the Library (hidden on other pages, game pages, and setup/error
-  states), keeping Search and tools permanently reachable while scrolling and
-  letting covers start higher.
-  - **Left:** Scoped library search (`#lib-search-input`) with search icon,
-    clear button and `/` hint, bound to `S.query` with a 120 ms debounce
-    (`queueLibrarySearch`). `/` and `Ctrl+F` focus the field; `Esc` clears it,
-    then blurs; `Ctrl+K` opens the global palette (including collections and
-    series). Placeholder follows `lib.searchLibraryCount` ("Search N games").
-  - **Right:** Quiet resting controls (surfaces appear on hover, open menu, or
-    active state): `All Stores`, `Sort`, concise `Group` (`Group by` when off,
-    otherwise the active dimension such as `Install status` or `Letter (A–Z)`),
-    `Filters` with active-count badge, `View` popover and `⋯` overflow. Labels
-    collapse to icon + tooltip under 1340 px so `Library` and the game count
-    never clip.
+- **Header utility bar (`#lib-header-toolbar` + `#lib-header-search`, inside `#page-header`):**
+  Mounted directly into the right span of `#page-header` while viewing the
+  Library (hidden on other pages, game pages, and setup/error states), keeping
+  tools and search permanently reachable while scrolling and letting covers
+  start higher.
+  - **Order & Filters:** Quiet resting controls (`All Stores`, one unified
+    2-column `Sort by` + `Group by` popover including `Letter (A–Z)`, and
+    `Filters` with active-count badge). Labels collapse to icon + tooltip under
+    1240 px.
+  - **Actions:** Separated by a 1 px vertical hairline: quiet icon buttons for
+    `View` (`Grid` / `List` / `Split` + density), `⋯` overflow, and `+` (Add
+    custom game / Import folder).
+  - **Far right (`#lib-header-search`):** `"Search games"` (`#lib-search-input`,
+    120 ms debounce; `/` and `Ctrl+F` focus, `Esc` clears then blurs), matching
+    the global search position on every other page.
 - **Navigation strip (`.lib-nav-strip`, 36 px, scrolls with page):**
   Shown directly under `#page-header` while the Collections rail is unpinned
   (default) or in Split view; hides automatically when the rail is pinned. Left
