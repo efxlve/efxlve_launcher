@@ -18,6 +18,7 @@ import { controllerConnectedPads, controllerSupportStatus, type ConnectedControl
 import { closeNotifPanel, pushNotification } from "../notifications/notifications";
 import { hideContextMenu } from "../context-menu/context-menu";
 import { setFullscreenMode, toggleFullscreenMode } from "./fullscreen-mode";
+import { isGameOverlayOpen } from "../../core/dom";
 import { closeAllModals, render } from "../../core/render";
 import { canNavBack, closeGamePage, navGoBack, pushNavHistory } from "../../core/nav";
 import { toggleFav } from "../../core/game-view";
@@ -309,12 +310,13 @@ function backAction(): void {
       cancel.click();
       return;
     }
-    const hadGamePage = Boolean(S.currentModalAppName);
+    const hadGameOverlay = isGameOverlayOpen();
     closeAllModals();
     // The game page owns the back stack: clearing it any other way left the
     // history cursor on a page that is no longer on screen, so the next Back
-    // did nothing and the next Forward reopened the closed page.
-    if (hadGamePage) closeGamePage();
+    // did nothing and the next Forward reopened the closed page. An embedded
+    // Split game page is not an overlay and must not pop the history stack.
+    if (hadGameOverlay) closeGamePage();
     // A few dialogs own their close action rather than living in a root that
     // closeAllModals clears (theme designer, feedback).
     if (overlay.isConnected) {

@@ -8,6 +8,7 @@ import {
   buildSplitTreeGroups,
   expandSplitGroup,
   hydrateSplitGamePage,
+  refreshSplitTreeInPlace,
   renderSplitLibrary,
   selectSplitGame,
   syncSplitTreeFilter,
@@ -146,6 +147,26 @@ describe("split master-detail library view", () => {
     expect(
       document.querySelector('.lib-split-row-wrap[data-split-row="epic:installed"]')?.classList.contains("is-active"),
     ).toBe(false);
+  });
+
+  it("highlights every copy of the selected game and refreshes the tree in place", () => {
+    const first = game("epic:a", "Hades", false);
+    const second = game("epic:b", "Hollow Knight", false);
+    setEpicSummaries([first, second]);
+    S.epicFav = new Set(["epic:a"]);
+    S.epicCollections = [{ id: "indie", name: "Indie", app_names: ["epic:a"] }];
+    document.body.innerHTML = renderSplitLibrary([first, second]);
+
+    selectSplitGame("epic:a");
+    expect(document.querySelectorAll('.lib-split-row-wrap.is-active[data-split-row="epic:a"]').length).toBe(2);
+
+    // A data arrival turns the game installed; the tree dots/status follow
+    // without rebuilding the detail pane.
+    const updated = { ...first, installed: true, installSize: 1024 };
+    refreshSplitTreeInPlace([updated, second]);
+    const rows = document.querySelectorAll<HTMLElement>('.lib-split-row-wrap[data-split-row="epic:a"]');
+    expect(rows.length).toBe(2);
+    expect([...rows].every((row) => row.classList.contains("is-installed"))).toBe(true);
   });
 
   it("filters by search and installed toggle and collapses groups in place", () => {

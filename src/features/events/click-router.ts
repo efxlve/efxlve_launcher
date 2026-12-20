@@ -405,18 +405,25 @@ document.addEventListener("click", (e) => {
 
   if (t.dataset.view) {
     closeLibraryMenus();
-    // A game page belongs to the page it was opened from: close it through the
-    // back stack so the history cursor lands there, not on a page that is gone.
-    if (S.currentModalAppName) closeGamePage();
-    closeAllModals();
     const targetView = t.dataset.view as View;
     // Re-clicking Library while it is already on screen must not rebuild it: a
     // full render re-requests every cover and drops the scroll position. The
-    // Split pane's embedded game page is restored if closing modals cleared it.
+    // Split pane's embedded game page is part of the workspace, so leave it
+    // mounted instead of closing and remounting it (which resets tab and scroll).
     if (targetView === "library" && S.view === "library") {
+      if (isGameOverlayOpen()) {
+        closeGamePage();
+        closeAllModals();
+      } else if (!isSplitGamePageOpen()) {
+        closeAllModals();
+      }
       hydrateSplitGamePage();
       return;
     }
+    // A game page belongs to the page it was opened from: close it through the
+    // back stack so the history cursor lands there, not on a page that is gone.
+    if (S.currentModalAppName && isGameOverlayOpen()) closeGamePage();
+    closeAllModals();
     if (targetView === "discord") clearDiscordUnread();
     const settingsSection = targetView === "settings"
       ? ((t.dataset.settingsSection as import("../../core/types").SettingsSection | undefined) || "account")
@@ -954,10 +961,10 @@ document.addEventListener("click", (e) => {
     if (consumePinnedChipDragClick() || consumeCollectionDragClick()) return;
     const colId = t.dataset.colId;
     closeCollectionGallery();
-    const hadModal = Boolean(S.currentModalAppName);
-    if (hadModal) closeGamePage();
+    const hadOverlay = isGameOverlayOpen();
+    if (hadOverlay) closeGamePage();
     const nextCol = (!colId || colId === "none" || colId === "all") ? null : colId;
-    if (S.view === "library" && !hadModal && S.activeCollectionId === nextCol && S.epicFilter === "all") {
+    if (S.view === "library" && !hadOverlay && S.activeCollectionId === nextCol && S.epicFilter === "all") {
       // Radio semantics: re-picking the active row only dismisses an open drawer.
       syncCollectionRailActive();
       return;
@@ -2225,8 +2232,14 @@ document.addEventListener("click", (e) => {
       S.isGameMoreMenuOpen = false;
       // The game page lives in the modal root, which `render()` does not touch:
       // without this repaint the menu kept its old selection and stayed open.
-      if (S.currentModalAppName === app) openEpicModal(app, false);
-      else render();
+      if (S.currentModalAppName === app) {
+        openEpicModal(app, false);
+        // Split keeps the tree/context/rail on the library page; refresh them
+        // too so progress and status-based smart collections follow the change.
+        if (S.view === "library" && S.epicViewMode === "split") render();
+      } else {
+        render();
+      }
     }
   } else if (act === "run-pc-check") {
     const result = document.getElementById("pc-check-result");

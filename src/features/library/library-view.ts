@@ -39,7 +39,7 @@ import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha"
 import { initLibraryHeadAutoHide } from "./library-head";
 import { effectiveLibGroupBy, libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
 import { syncDensityMenu } from "./library-options";
-import { hydrateSplitGamePage, renderSplitLibrary } from "./library-split";
+import { hydrateSplitGamePage, refreshSplitTreeInPlace, renderSplitLibrary } from "./library-split";
 import { effectiveReleaseYear, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
 import { collectionRailSignature, refreshCollectionRailInPlace, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
@@ -1055,8 +1055,10 @@ export function patchLibraryGridInPlace(): boolean {
     const id = detail?.dataset.libItem;
     if (!detail || !id) return false;
     // The right pane hosts the live Game Page, which patches its own actions
-    // and tabs; only a missing mount needs a full rebuild.
+    // and tabs; only a missing mount needs a full rebuild. The tree still has
+    // to follow install state, favorites and running/downloading dots in place.
     if (S.currentModalAppName !== id || !detail.querySelector(".game-hub")) return false;
+    refreshSplitTreeInPlace(epicVisibleSummaries());
     syncLibraryContextInPlace();
     syncLibraryHeadingCount();
     rememberViewHtml(null);

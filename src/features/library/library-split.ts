@@ -296,12 +296,23 @@ export function markSplitSelection(appName: string): void {
     btn?.classList.remove("is-active");
     btn?.setAttribute("aria-selected", "false");
   });
-  const nextWrap = tree.querySelector<HTMLElement>(`.lib-split-row-wrap[data-split-row="${CSS.escape(appName)}"]`);
-  if (!nextWrap) return;
-  nextWrap.classList.add("is-active");
-  const btn = nextWrap.querySelector<HTMLElement>(".lib-split-row");
-  btn?.classList.add("is-active");
-  btn?.setAttribute("aria-selected", "true");
+  // The same game can sit in several groups (Favorites, a collection, All);
+  // every copy must read as selected, not only the first one in the tree.
+  tree.querySelectorAll<HTMLElement>(`.lib-split-row-wrap[data-split-row="${CSS.escape(appName)}"]`).forEach((wrap) => {
+    wrap.classList.add("is-active");
+    const btn = wrap.querySelector<HTMLElement>(".lib-split-row");
+    btn?.classList.add("is-active");
+    btn?.setAttribute("aria-selected", "true");
+  });
+}
+
+/** Rebuilds the Split tree body after a data arrival without remounting the game page. */
+export function refreshSplitTreeInPlace(visible: EpicSummary[] = lastVisible): void {
+  lastVisible = visible;
+  lastVisibleById = new Map(visible.map((s) => [s.appName, s]));
+  const tree = document.getElementById("lib-split-tree");
+  if (!tree) return;
+  tree.innerHTML = renderSplitTreeBody(visible, S.splitSelectedAppName);
 }
 
 /** Mounts the live Game Page in the Split right pane whenever a game is selected. */
