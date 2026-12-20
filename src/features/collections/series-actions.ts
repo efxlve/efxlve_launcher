@@ -41,7 +41,7 @@ function canonicalIdentity(appName: string): string {
   return canonicalGameTitle(title) || `key:${appName.toLowerCase()}`;
 }
 
-interface ExistingMatch {
+export interface ExistingMatch {
   col: GameCollection;
   present: number;
   missing: string[];
@@ -53,7 +53,7 @@ interface ExistingMatch {
  * only of series games (two or more), or a list that already holds at least 80%
  * of the series. Returns the strongest match.
  */
-function findExistingSeriesCollection(seriesName: string, seriesGames: string[]): ExistingMatch | null {
+export function findExistingSeriesCollection(seriesName: string, seriesGames: string[]): ExistingMatch | null {
   if (S.epicCollections.length === 0) return null;
   const canonical = seriesGames.map(canonicalIdentity);
   const seriesNameNorm = normalizeCollectionName(seriesName);
@@ -64,7 +64,6 @@ function findExistingSeriesCollection(seriesName: string, seriesGames: string[])
   for (const col of S.epicCollections) {
     const smartCol = isSmartStoredCollection(col);
     const members = collectionMemberGames(col);
-    if (members.length === 0) continue;
     const memberIds = new Set(members.map(canonicalIdentity));
     const present = canonical.filter((id) => memberIds.has(id)).length;
     const missing = seriesGames.filter((_, index) => !memberIds.has(canonical[index]));
@@ -73,8 +72,11 @@ function findExistingSeriesCollection(seriesName: string, seriesGames: string[])
     if (smartCol && missing.length > 0) continue;
     const exact = normalizeCollectionName(col.name) === seriesNameNorm;
     const sharesWord = !exact && collectionNameTokens(col.name).some((word) => seriesWords.has(word));
-    const subset = members.length >= 2 && present === members.length;
-    const covered = present / canonical.length >= 0.8;
+    const subset = memberIds.size >= 2 && present === memberIds.size;
+    // The series must also explain most of the collection: a big unrelated list
+    // that happens to contain every game of a short series is not a mirror.
+    const precision = memberIds.size > 0 ? present / memberIds.size : 0;
+    const covered = canonical.length > 0 && present / canonical.length >= 0.8 && precision >= 0.6;
     const score = exact
       ? 4000
       : sharesWord
@@ -209,8 +211,9 @@ export async function createCollectionFromSeries(seriesKey: string, pin: boolean
     }
 
     if (!targetId) {
+      const name = uniqueCollectionName(group.name);
       const saved = await epicSaveCollection(
-        group.name,
+        name,
         [],
         undefined,
         "layers",
