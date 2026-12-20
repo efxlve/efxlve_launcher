@@ -97,9 +97,9 @@ describe("smart collection rule editor", () => {
 
     openRuleEditorForNew({ v: 1, all: [{ field: "title", op: "contains", values: ["yakuza"] }] });
     const input = collectionRoot!.querySelector<HTMLInputElement>("[data-rule-title]")!;
-    input.value = "yakuza, like a dragon";
+    input.value = "yakuza; like a dragon; Papers, Please";
     input.dispatchEvent(new Event("input"));
-    expect(S.ruleEditorRules.all[0].values).toEqual(["yakuza", "like a dragon"]);
+    expect(S.ruleEditorRules.all[0].values).toEqual(["yakuza", "like a dragon", "Papers, Please"]);
   }, 30000);
 
   it("keeps the selected series chip first and reveals long chip lists behind Show All", async () => {

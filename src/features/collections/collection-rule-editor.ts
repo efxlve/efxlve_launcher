@@ -9,6 +9,7 @@
 
 import { COLLECTION_ICONS, collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import {
+  compileCollectionRules,
   defaultOpForField,
   defaultValuesFor,
   isRuleConditionComplete,
@@ -30,7 +31,7 @@ import { esc } from "../../core/utils";
 import { epicSaveCollection } from "../../epic";
 import { t } from "../../i18n";
 import { closeCollectionModal, loadEpicCollections } from "./collections-view";
-import { summaryMatchesRules } from "./collection-rule-facts";
+import { summaryMatchesCompiledRules } from "./collection-rule-facts";
 import {
   ruleConditionText,
   ruleFieldLabel,
@@ -146,7 +147,9 @@ function ruleValueControlHtml(index: number, cond: RuleCondition): string {
     return ruleChipsHtml(index, cond, "year");
   }
   if (cond.field === "title") {
-    return `<input type="text" class="input rule-title-input" data-rule-title="${index}" value="${esc(cond.values.map((value) => String(value)).join(", "))}" placeholder="${esc(t("col.ruleTitlePlaceholder"))}" autocomplete="off" spellcheck="false" />`;
+    // Semicolon-separated so a comma in a real title ("Papers, Please")
+    // stays part of the same search phrase.
+    return `<input type="text" class="input rule-title-input" data-rule-title="${index}" value="${esc(cond.values.map((value) => String(value)).join("; "))}" placeholder="${esc(t("col.ruleTitlePlaceholder"))}" autocomplete="off" spellcheck="false" />`;
   }
   return ruleChipsHtml(index, cond, cond.field);
 }
@@ -181,7 +184,8 @@ function rulePreviewHtml(): string {
   if (rules.all.some((cond) => !isRuleConditionComplete(cond))) {
     return `<div class="rule-preview-head"><span class="rule-preview-count rule-preview-hint">${esc(t("col.ruleIncompleteHint"))}</span></div>`;
   }
-  const matches = uniqueStoreSummaries().filter((summary) => summaryMatchesRules(rules, summary));
+  const compiled = compileCollectionRules(rules);
+  const matches = uniqueStoreSummaries().filter((summary) => summaryMatchesCompiledRules(compiled, summary));
   const shown = matches.slice(0, 12);
   const more = matches.length > shown.length
     ? `<span class="rule-preview-more">${esc(t("col.rulePreviewMore", { count: matches.length - shown.length }))}</span>`
@@ -197,9 +201,20 @@ function rulePreviewHtml(): string {
     <div class="rule-preview-list">${list}</div>`;
 }
 
+let previewTimer = 0;
+
 function updateRulePreviewDom(): void {
   const el = document.getElementById("rule-preview");
   if (el) el.innerHTML = rulePreviewHtml();
+}
+
+/** Coalesces keystrokes in text/number fields into one library scan. */
+function scheduleRulePreviewUpdate(): void {
+  if (previewTimer) window.clearTimeout(previewTimer);
+  previewTimer = window.setTimeout(() => {
+    previewTimer = 0;
+    updateRulePreviewDom();
+  }, 100);
 }
 
 function refreshRuleRowCompleteness(index: number): void {
@@ -323,7 +338,7 @@ function wireRuleEditor(): void {
       const num = Number(raw);
       cond.values[slot] = raw === "" || !Number.isFinite(num) ? "" : num;
       refreshRuleRowCompleteness(index);
-      updateRulePreviewDom();
+      scheduleRulePreviewUpdate();
     });
   });
 
@@ -332,9 +347,9 @@ function wireRuleEditor(): void {
       const index = Number(input.dataset.ruleTitle);
       const cond = S.ruleEditorRules.all[index];
       if (!cond) return;
-      cond.values = input.value.split(",").map((part) => part.trim()).filter(Boolean);
+      cond.values = input.value.split(";").map((part) => part.trim()).filter(Boolean);
       refreshRuleRowCompleteness(index);
-      updateRulePreviewDom();
+      scheduleRulePreviewUpdate();
     });
   });
 
@@ -347,13 +362,12 @@ function wireRuleEditor(): void {
       const num = Number(raw);
       cond.values = raw === "" || !Number.isFinite(num) ? [] : [num];
       refreshRuleRowCompleteness(index);
-      updateRulePreviewDom();
+      scheduleRulePreviewUpdate();
     });
   });
 
   root.querySelectorAll<HTMLButtonElement>("[data-rule-add]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      expandedChipGroups.clear();
       S.ruleEditorRules.all.push(freshCondition("genre"));
       const index = S.ruleEditorRules.all.length - 1;
       renderRuleEditor(`[data-rule-field="${index}"]`);
@@ -373,6 +387,15 @@ function wireRuleEditor(): void {
 
 export function renderRuleEditor(focus?: string): void {
   if (!collectionRoot) return;
+  if (previewTimer) {
+    window.clearTimeout(previewTimer);
+    previewTimer = 0;
+  }
+  // Rebuilding the modal must not jump the scrolled rule body to the top or
+  // fold an open marker palette.
+  const previousBody = collectionRoot.querySelector<HTMLElement>(".rule-body");
+  const scrollTop = previousBody?.scrollTop ?? 0;
+  const markerOpen = collectionRoot.querySelector<HTMLDetailsElement>(".rule-marker-box")?.open ?? false;
   const isEditing = Boolean(S.ruleEditorEditingId);
   const rules = S.ruleEditorRules;
   const conditionsHtml = rules.all.length > 0
@@ -419,6 +442,10 @@ export function renderRuleEditor(focus?: string): void {
         </div>
       </div>
     </div>`;
+  const body = collectionRoot.querySelector<HTMLElement>(".rule-body");
+  if (body) body.scrollTop = scrollTop;
+  const marker = collectionRoot.querySelector<HTMLDetailsElement>(".rule-marker-box");
+  if (marker) marker.open = markerOpen;
   wireRuleEditor();
   if (focus) focusSelector(focus);
 }
@@ -447,6 +474,12 @@ export async function saveRuleEditor(): Promise<boolean> {
     toast(t("col.needCondition"), "err");
     return false;
   }
+  // Editing an auto-detected series collection keeps its informational
+  // source instead of turning it into a generic smart collection.
+  const editing = S.ruleEditorEditingId
+    ? S.epicCollections.find((collection) => collection.id === S.ruleEditorEditingId)
+    : null;
+  const source = editing?.source === "series" ? "series" : "smart";
   try {
     const saved = await epicSaveCollection(
       name,
@@ -455,7 +488,7 @@ export async function saveRuleEditor(): Promise<boolean> {
       isCollectionIcon(S.ruleEditorMarker) ? S.ruleEditorMarker : null,
       "smart",
       normalized,
-      "smart",
+      source,
     );
     toast(t("col.saved", { name: saved.name }), "ok");
     closeCollectionModal();

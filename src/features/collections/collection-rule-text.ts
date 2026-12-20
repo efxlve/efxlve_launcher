@@ -226,10 +226,21 @@ export function ruleValueOptions(field: RuleField): RuleValueOption[] {
     case "rating":
       options = ["90", "80", "70", "60", "50", "under50", "unrated"].map((value) => ({ value, label: ratingBucketLabel(value) }));
       break;
-    case "year":
-      options = ["2026", "2025", "2024", "2023", "2022", "2021", "2020", "2010s", "2000s", "1990s", "pre1990"]
+    case "year": {
+      // Keep the exact-year chips current: the newest year is either this
+      // calendar year or the latest release year present in the library.
+      let newest = new Date().getFullYear();
+      for (const summary of uniqueStoreSummaries()) {
+        if (typeof summary.releaseYear === "number" && summary.releaseYear > newest) {
+          newest = summary.releaseYear;
+        }
+      }
+      const years: string[] = [];
+      for (let year = newest; year >= 2020; year--) years.push(String(year));
+      options = [...years, "2010s", "2000s", "1990s", "pre1990"]
         .map((value) => ({ value, label: yearBucketLabel(value) }));
       break;
+    }
     case "source":
     case "genre":
     case "developer":
