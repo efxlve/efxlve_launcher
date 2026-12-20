@@ -106,9 +106,6 @@
   gap: 7px;
   font-size: 16px;
 }
-.lib-quick-tabs .lib-tab-count {
-  font-size: 13px;
-}
 .lib-quick-tabs .lib-tab.active::after {
   left: 10px;
   right: 10px;
@@ -117,15 +114,6 @@
 .lib-quick-tabs .lib-tab:first-child { padding-inline-start: 0; }
 .lib-quick-tabs .lib-tab:first-child.active::after { left: 0; }
 html[dir="rtl"] .lib-quick-tabs .lib-tab:first-child.active::after { left: 10px; right: 0; }
-.lib-tab-count {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-3);
-}
-.lib-tab.active .lib-tab-count,
-.lib-col-toggle.is-active .lib-tab-count {
-  color: var(--text-2);
-}
 .lib-pinned-chip {
   max-width: 168px;
   cursor: grab;

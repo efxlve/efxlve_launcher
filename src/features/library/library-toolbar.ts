@@ -118,7 +118,6 @@ function sortGroupTooltip(sortLabel: string, groupLabel: string): string {
 
 /** Borderless navigation strip (`All`, `Installed`, `Favorites`, pinned collections, `Collections`). */
 export function renderLibraryNavStrip(): string {
-  const colCount = S.epicCollections.length;
   const drawerLens = hasDrawerLensActive();
   return `
     <nav class="lib-nav-strip" aria-label="${esc(t("lib.quickViews"))}">
@@ -134,7 +133,6 @@ export function renderLibraryNavStrip(): string {
         <button type="button" class="lib-col-toggle${drawerLens ? " is-active" : ""}" data-act="open-col-rail" title="${esc(`${t("col.allCollections")} (Ctrl+B)`)}" aria-label="${esc(t("col.allCollections"))}">
           ${icon("layers", 14)}
           <span class="lib-col-toggle-label">${esc(t("col.allCollections"))}</span>
-          ${colCount > 0 ? `<span class="lib-tab-count tabular-nums">${colCount}</span>` : ""}
         </button>
       </div>
     </nav>`;

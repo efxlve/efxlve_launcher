@@ -143,7 +143,7 @@ toolbar shows the `Collections` toggle and the segmented quick views
   the pointer with a 150 ms horizontal slide, and the new pin order persists
   and updates the rail too. Right-click also offers Move left / Move right.
   Right side holds the quiet `Collections` drawer trigger (`open-col-rail`,
-  `Ctrl+B`).
+  `Ctrl+B`; no count badge).
   - The **View** popover holds the **`Grid` / `List` / `Split`** segmented
     control and the density list for Grid (`Auto` at 6 columns on 1080p/1440p
     and 7 above 1760 px, `Micro` at 108 px minimum tiles, `Compact`, `Standard`,

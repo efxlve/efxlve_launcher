@@ -266,6 +266,7 @@ describe("library toolbar", () => {
     expect(html).toContain('data-act="select-col-filter" data-col-id="c1"');
     expect(html).toContain('data-act="select-col-filter" data-col-id="c2"');
     expect(html).toContain('data-act="open-col-rail"');
+    expect(html).not.toContain("lib-tab-count");
     expect(html).toContain('data-act="select-group-by" data-group-by="letter"');
     expect(html).toContain('data-act="lib-view-mode" data-val="split"');
     expect(html).toContain('data-act="cover-size-set" data-size="micro"');
