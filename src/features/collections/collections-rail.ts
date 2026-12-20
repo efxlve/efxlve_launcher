@@ -196,10 +196,10 @@ function sectionHeadHtml(key: string, title: string, count: number | null, extra
     </div>`;
 }
 
-function railSectionHtml(key: string, title: string, count: number | null, bodyHtml: string, extraHtml = ""): string {
+function railSectionHtml(key: string, title: string, count: number | null, bodyHtml: string, extraHtml = "", hidden = false): string {
   const collapsed = S.colRailCollapsedSections.has(key);
   return `
-    <section class="col-rail-section${collapsed ? " is-collapsed" : ""}" data-rail-section="${esc(key)}">
+    <section class="col-rail-section${collapsed ? " is-collapsed" : ""}" data-rail-section="${esc(key)}"${hidden ? " hidden" : ""}>
       ${sectionHeadHtml(key, title, count, extraHtml)}
       <div class="col-rail-section-body">
         ${bodyHtml}
@@ -207,18 +207,18 @@ function railSectionHtml(key: string, title: string, count: number | null, bodyH
     </section>`;
 }
 
-function railSmartRow(entry: RailSmartEntry): string {
+function railSmartRow(entry: RailSmartEntry, hidden = false): string {
   const active = S.activeCollectionId === entry.id;
-  const title = `${entry.label} · %${entry.percent} · ${t("col.gameCount", { count: entry.count })}`;
+  const title = `${entry.label} · ${entry.percent}% · ${t("col.gameCount", { count: entry.count })}`;
   return `
-    <button type="button" class="col-rail-row${active ? " active" : ""}" data-rail-row data-act="select-col-filter" data-col-id="${esc(entry.id)}" data-search-name="${esc(entry.label.toLowerCase())}"${active ? ` aria-current="true"` : ""} title="${esc(title)}">
+    <button type="button" class="col-rail-row${active ? " active" : ""}" data-rail-row${hidden ? " hidden" : ""} data-act="select-col-filter" data-col-id="${esc(entry.id)}" data-search-name="${esc(entry.label.toLowerCase())}"${active ? ` aria-current="true"` : ""} title="${esc(title)}">
       <span class="col-rail-row-icon">${icon(entry.iconName, 15)}</span>
       <span class="col-rail-row-name">${esc(entry.label)}</span>
       <span class="col-rail-row-count">${entry.count}</span>
     </button>`;
 }
 
-function railCollectionRow(entry: RailCollectionEntry): string {
+function railCollectionRow(entry: RailCollectionEntry, hidden = false): string {
   const active = S.activeCollectionId === entry.id;
   const smart = entry.kind === "smart";
   const marker = entry.emoji ? collectionMarker(entry.emoji, 15) : icon(smart ? "sparkles" : "folder", 15);
@@ -227,7 +227,7 @@ function railCollectionRow(entry: RailCollectionEntry): string {
   const pinTitle = entry.pinned ? t("col.unpinFromTabs") : t("col.pinToTabs");
   const searchName = `${entry.name} ${entry.ruleText.join(" ")}`.toLowerCase();
   return `
-    <div class="col-rail-row-wrap${active ? " active" : ""}${smart ? " col-rail-smart-row" : ""}" data-rail-row data-col-id="${esc(entry.id)}" data-search-name="${esc(searchName)}">
+    <div class="col-rail-row-wrap${active ? " active" : ""}${smart ? " col-rail-smart-row" : ""}" data-rail-row${hidden ? " hidden" : ""} data-col-id="${esc(entry.id)}" data-search-name="${esc(searchName)}">
       <button type="button" class="col-rail-row${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(entry.id)}"${active ? ` aria-current="true"` : ""} title="${esc(`${entry.name} · ${meta}${ruleSuffix}`)}">
         <span class="col-rail-row-icon">${marker}</span>
         <span class="col-rail-row-name">${esc(entry.name)}</span>
@@ -240,13 +240,13 @@ function railCollectionRow(entry: RailCollectionEntry): string {
     </div>`;
 }
 
-function railSeriesRow(entry: RailSeriesEntry, extraClass = ""): string {
+function railSeriesRow(entry: RailSeriesEntry, extraClass = "", hidden = false): string {
   const active = S.activeCollectionId === entry.id;
   const meta = t("col.gameCount", { count: entry.count });
   const saveTitle = t("col.seriesSave");
   const pinTitle = t("col.seriesPin");
   return `
-    <div class="col-rail-row-wrap col-rail-series-row${active ? " active" : ""}${extraClass}" data-rail-row data-col-id="${esc(entry.id)}" data-search-name="${esc(entry.name.toLowerCase())}">
+    <div class="col-rail-row-wrap col-rail-series-row${active ? " active" : ""}${extraClass}" data-rail-row${hidden ? " hidden" : ""} data-col-id="${esc(entry.id)}" data-search-name="${esc(entry.name.toLowerCase())}">
       <button type="button" class="col-rail-row${active ? " active" : ""}" data-act="select-col-filter" data-col-id="${esc(entry.id)}"${active ? ` aria-current="true"` : ""} title="${esc(`${entry.name} · ${meta}`)}">
         <span class="col-rail-row-icon">${icon("clapperboard", 15)}</span>
         <span class="col-rail-row-name">${esc(entry.name)}</span>
@@ -277,14 +277,21 @@ export function renderCollectionRail(): string {
   const searchActive = query.length > 0;
   const matches = (text: string): boolean => !query || text.toLowerCase().includes(query);
 
+  // Every row stays in the DOM (unmatched rows start hidden) so in-place
+  // filtering can reveal them again when the query is cleared or shortened.
+  const unseen = (text: string): boolean => Boolean(query) && !matches(text);
   const collectionsBody = data.collections.length > 0
-    ? data.collections.filter((entry) => matches(`${entry.name} ${entry.ruleText.join(" ")}`)).map(railCollectionRow).join("")
+    ? data.collections
+        .map((entry) => railCollectionRow(entry, unseen(`${entry.name} ${entry.ruleText.join(" ")}`)))
+        .join("")
     : `<button type="button" class="col-rail-row col-rail-row-add" data-rail-row data-act="open-new-collection-modal" data-search-name="${esc(t("col.newCollection").toLowerCase())}">
          <span class="col-rail-row-icon">${icon("plus", 15)}</span>
          <span class="col-rail-row-name">${esc(t("col.newCollection"))}</span>
        </button>`;
 
-  const progressBody = data.progress.filter((entry) => matches(entry.label)).map(railSmartRow).join("");
+  const progressBody = data.progress
+    .map((entry) => railSmartRow(entry, unseen(entry.label)))
+    .join("");
 
   // Active series stays visible even when it falls outside the top-five preview.
   const orderedSeries = [...data.series];
@@ -295,27 +302,34 @@ export function renderCollectionRail(): string {
       orderedSeries.splice(SERIES_PREVIEW_COUNT - 1, 0, activeEntry);
     }
   }
-  const visibleSeries = orderedSeries.filter((entry) => matches(entry.name));
-  const seriesRows = visibleSeries
-    .map((entry, index) => railSeriesRow(entry, index >= SERIES_PREVIEW_COUNT ? " col-rail-extra" : ""))
+  const seriesRows = orderedSeries
+    .map((entry, index) =>
+      railSeriesRow(entry, index >= SERIES_PREVIEW_COUNT ? " col-rail-extra" : "", unseen(entry.name)))
     .join("");
   const seriesMore = data.series.length > SERIES_PREVIEW_COUNT
     ? (S.colRailSeriesExpanded
         ? `<button type="button" class="col-rail-more" data-act="col-rail-series-less">${esc(t("col.seriesShowLess"))}</button>`
         : `<button type="button" class="col-rail-more" data-act="col-rail-series-more">${esc(t("col.seriesShowAll", { count: data.series.length }))}</button>`)
     : "";
-  const seriesBody = visibleSeries.length > 0
+  const seriesBody = orderedSeries.length > 0
     ? `<div class="col-rail-series-list${S.colRailSeriesExpanded ? " is-expanded" : ""}">${seriesRows}</div>${seriesMore}`
-    : `<p class="col-rail-note">${esc(t("col.railNoMatch"))}</p>`;
+    : "";
 
   const searchOpen = S.colRailSearchOpen || searchActive;
   const isPinned = !S.colRailCollapsed;
   const pinLabel = isPinned ? t("col.unpinRail") : t("col.pinRail");
 
+  const collectionsMatch = data.collections.length > 0
+    ? data.collections.some((entry) => matches(`${entry.name} ${entry.ruleText.join(" ")}`))
+    : matches(t("col.newCollection").toLowerCase());
+  const progressMatch = data.progress.some((entry) => matches(entry.label));
+  const seriesMatch = data.series.some((entry) => matches(entry.name));
+  const anyMatch = !searchActive || collectionsMatch || progressMatch || seriesMatch;
+
   const sections = [
-    railSectionHtml("collections", t("lib.collections"), data.collections.length, collectionsBody, createMenuHtml()),
-    data.progress.length > 0 ? railSectionHtml("progress", t("col.sectionProgress"), data.progress.length, progressBody) : "",
-    data.series.length > 0 ? railSectionHtml("series", t("col.sectionSeries"), data.series.length, seriesBody) : "",
+    railSectionHtml("collections", t("lib.collections"), data.collections.length, collectionsBody, createMenuHtml(), searchActive && !collectionsMatch),
+    data.progress.length > 0 ? railSectionHtml("progress", t("col.sectionProgress"), data.progress.length, progressBody, "", searchActive && !progressMatch) : "",
+    data.series.length > 0 ? railSectionHtml("series", t("col.sectionSeries"), data.series.length, seriesBody, "", searchActive && !seriesMatch) : "",
   ].join("");
 
   const totalRows = data.collections.length + data.progress.length + data.series.length;
@@ -342,7 +356,7 @@ export function renderCollectionRail(): string {
       <div class="col-rail-scroll">
         ${sections}
         ${totalRows === 0 ? `<p class="col-rail-empty hint">${esc(t("col.noCollectionsLong"))}</p>` : ""}
-        <p class="col-rail-empty" data-rail-nomatch${searchActive ? "" : " hidden"}>${esc(t("col.railNoMatch"))}</p>
+        <p class="col-rail-empty" data-rail-nomatch${searchActive && !anyMatch ? "" : " hidden"}>${esc(t("col.railNoMatch"))}</p>
       </div>
     </aside>`;
 }

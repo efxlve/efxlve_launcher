@@ -177,6 +177,18 @@ describe("collections rail", () => {
     expect(S.colRailQuery).toBe("");
   });
 
+  it("keeps rows rendered while a search is active so clearing it restores the full rail", () => {
+    seedYakuzaLibrary();
+    S.colRailQuery = "story";
+    document.body.innerHTML = `<div class="lib-page"><div id="col-rail-host">${renderCollectionRail()}</div></div>`;
+    expect(document.querySelector<HTMLElement>("[data-rail-nomatch]")?.hidden).toBe(true);
+    clearCollectionRailSearch();
+    const story = document.querySelector<HTMLElement>('.col-rail-row-wrap[data-col-id="story"]');
+    const series = document.querySelector<HTMLElement>('.col-rail-series-row[data-col-id="series:yakuza-like-a-dragon"]');
+    expect(story?.hidden).toBe(false);
+    expect(series?.hidden).toBe(false);
+  });
+
   it("places saved smart and manual collections together under COLLECTIONS with rule text", () => {
     setEpicSummaries([
       epic("epic:elden", "Elden Ring", true, ["Action", "RPG"]),
