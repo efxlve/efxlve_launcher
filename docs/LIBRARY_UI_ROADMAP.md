@@ -136,7 +136,8 @@ toolbar shows the `Collections` toggle and the segmented quick views
   (default); hides automatically when the rail is pinned and in Split view
   (the Split tree carries its own search, Installed toggle and collections). Left
   side carries borderless text tabs (`All`, `Installed` and `Favorites` with
-  inline counts when non-zero, a thin hairline divider, and up to six
+  inline counts when non-zero — one step larger than the rest, at 16 px text,
+  44 px row and a 3 px active rule — a thin hairline divider, and up to six
   user-pinned collections) with a 2 px bottom accent underline on the active
   tab. Right side holds the quiet `Collections` drawer trigger (`open-col-rail`,
   `Ctrl+B`).

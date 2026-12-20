@@ -56,8 +56,8 @@ body.fullscreen-mode .lib-toolbar .seg > button {
 body.fullscreen-mode .lib-tools .btn,
 body.fullscreen-mode .lib-head .btn,
 body.fullscreen-mode .lib-quick-tabs .lib-tab {
-  min-height: 42px;
-  font-size: 14px;
+  min-height: 48px;
+  font-size: 17px;
 }
 
 body.fullscreen-mode .lib-filter-panel {
