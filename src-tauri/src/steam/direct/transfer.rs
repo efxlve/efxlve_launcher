@@ -857,13 +857,14 @@ fn depot_update_download_bytes(manifest: &DepotManifest, old: &DepotManifest) ->
 }
 
 /// Content delta plan for a changed depot: every changed/new file with the
-/// uncompressed bytes of the chunks the old manifest does not already contain.
-/// Reused chunks (including ones shifted inside a huge archive) cost nothing,
-/// so an update to a large file is charged only for its new chunks.
+/// network (compressed) bytes of the chunks the old manifest does not already
+/// contain. Reused chunks (including ones shifted inside a huge archive) cost
+/// nothing, so an update to a large file is charged only for its new chunks,
+/// and the progress total matches the dialog's compressed download estimate.
 pub(crate) struct DepotUpdatePlan {
     /// Raw manifest filename -> new chunk bytes, used as the file work map.
     work: HashMap<String, u64>,
-    /// New chunk id -> uncompressed size, for the fetcher's progress meter.
+    /// New chunk id -> compressed size, for the fetcher's progress meter.
     chunk_sizes: HashMap<[u8; 20], u64>,
     total_bytes: u64,
 }
@@ -901,7 +902,7 @@ fn depot_update_plan(manifest: &DepotManifest, old: &DepotManifest) -> DepotUpda
             if chunk.id.0 != [0u8; 20] && old_chunks.contains(&chunk.id.0) {
                 continue;
             }
-            let bytes = u64::from(chunk.uncompressed_size);
+            let bytes = u64::from(chunk.compressed_size.unwrap_or(chunk.uncompressed_size));
             file_bytes = file_bytes.saturating_add(bytes);
             if chunk.id.0 != [0u8; 20] {
                 chunk_sizes.entry(chunk.id.0).or_insert(bytes);
@@ -1097,7 +1098,7 @@ fn depot_disk_update_plan_sync(
             if reused[index] {
                 continue;
             }
-            let bytes = u64::from(chunk.uncompressed_size);
+            let bytes = u64::from(chunk.compressed_size.unwrap_or(chunk.uncompressed_size));
             file_bytes = file_bytes.saturating_add(bytes);
             if chunk.id.0 != [0u8; 20] {
                 chunk_sizes.entry(chunk.id.0).or_insert(bytes);
@@ -1472,6 +1473,43 @@ fn target_folder_blocks_install(game_dir: &Path) -> bool {
     }
 }
 
+/// Marks kept depots whose files overlap with a dropped realm depot as changed.
+/// The dropped realm depot ran after the kept depots when it was installed, so
+/// shared files (localization JSON files, for example) hold the other realm's
+/// copy; re-verifying the kept depot restores its own files, not just pruning
+/// the dropped depot's unique files.
+fn mark_realm_overlap(prepared: &mut [PreparedDepot], dropped_keys: &HashSet<String>) {
+    if dropped_keys.is_empty() {
+        return;
+    }
+    for depot in prepared {
+        if depot.changed {
+            continue;
+        }
+        if depot
+            .manifest
+            .files
+            .iter()
+            .any(|file| dropped_keys.contains(&path_compare_key(&file.normalized_path())))
+        {
+            depot.changed = true;
+        }
+    }
+}
+
+/// Depots recorded in an installed ACF that belong to another Steam realm
+/// (for example Steam China). They are not part of the global plan and are
+/// dropped with their files on the next direct update or repair.
+fn stale_realm_depots(details: &plan::AppDetails, installed: &library::AcfInfo) -> Vec<String> {
+    details
+        .depots
+        .iter()
+        .filter(|depot| !depot.is_global_realm())
+        .map(|depot| depot.id.to_string())
+        .filter(|id| installed.depots.iter().any(|old| &old.depot_id == id))
+        .collect()
+}
+
 /// Resolves PICS + an existing ACF into a complete plan for one app.
 pub(crate) async fn plan_for(
     client: &steamroom::client::SteamClient<LoggedIn>,
@@ -1517,7 +1555,13 @@ pub(crate) async fn plan_for(
         plan.installed = true;
         plan.installed_library = info.library_root.to_string_lossy().to_string();
         plan.installed_dir = info.install_dir.clone();
-        plan.update_available = !library::acf_is_current(&plan, info);
+        // Realm-restricted depots an older launcher build wrote into the ACF
+        // (for example Wallpaper Engine's Steam China depot with `sc.flag`)
+        // are dropped and pruned by the next direct update or repair, so the
+        // install is reported as needing that update once.
+        plan.stale_depots = stale_realm_depots(&details, info);
+        plan.update_available =
+            !library::acf_is_current(&plan, info) || !plan.stale_depots.is_empty();
     }
     Ok((plan, installed, chosen_library, game_dir))
 }
@@ -1697,12 +1741,14 @@ pub(crate) async fn install_app(
     )
     .await??;
     let name = plan.name.clone();
+    let current = existing
+        .as_ref()
+        .map(|info| library::acf_is_current(&plan, info))
+        .unwrap_or(false);
     let mode = if existing.is_some() {
-        if existing
-            .as_ref()
-            .map(|info| library::acf_is_current(&plan, info))
-            .unwrap_or(false)
-        {
+        // A stale realm depot with an otherwise current ACF is still an update:
+        // it removes the depot and its files without re-verifying every depot.
+        if current && plan.stale_depots.is_empty() {
             "repair"
         } else {
             "update"
@@ -1838,7 +1884,10 @@ pub(crate) async fn install_app(
     // A depot the launcher managed before but the new plan no longer selects
     // (for example a publisher dropped a platform/language variant) must drop
     // out of the ACF and have its files pruned. Extra Steam-owned depots that
-    // are not in the direct record (DLC, shared extras) stay untouched.
+    // are not in the direct record (DLC, shared extras) stay untouched. A depot
+    // from another Steam realm (for example Steam China) is always stale, even
+    // when an older launcher build wrote it without a record file list.
+    let mut dropped_realm_files: HashSet<String> = HashSet::new();
     if let Some(info) = &existing {
         for old in &info.depots {
             if plan
@@ -1848,21 +1897,90 @@ pub(crate) async fn install_app(
             {
                 continue;
             }
-            let managed = record.as_ref().is_some_and(|entry| {
-                entry
-                    .depots
-                    .iter()
-                    .any(|depot| depot.depot_id == old.depot_id)
-            });
+            let realm_drop = plan.stale_depots.iter().any(|id| id == &old.depot_id);
+            let managed = realm_drop
+                || record.as_ref().is_some_and(|entry| {
+                    entry
+                        .depots
+                        .iter()
+                        .any(|depot| depot.depot_id == old.depot_id)
+                });
             if !managed {
                 continue;
             }
             removed_depots.insert(old.depot_id.clone());
-            if let Some(files) = recorded_old_files(record.as_ref(), &old.depot_id) {
+            let mut dropped_files = recorded_old_files(record.as_ref(), &old.depot_id);
+            if dropped_files.is_none() && realm_drop {
+                // No recorded file list (a Steam-owned install or an older
+                // record): read the old manifest so the dropped depot's files
+                // (for example Wallpaper Engine's `sc.flag`) are pruned too.
+                if let (Ok(old_depot_id), Ok(old_manifest_id)) = (
+                    old.depot_id.parse::<u32>(),
+                    old.manifest_id.parse::<u64>(),
+                ) {
+                    let known_key = record
+                        .as_ref()
+                        .and_then(|entry| entry.depot_keys.get(&old.depot_id))
+                        .and_then(|value| hex_key(value));
+                    let key = match known_key {
+                        Some(key) => Some(key),
+                        None => cancel_or(
+                            &cancel,
+                            content::fetch_depot_key(&client, app_id, old_depot_id),
+                        )
+                        .await?
+                        .ok(),
+                    };
+                    if let Some(key) = key {
+                        let cached = content::cached_manifest(old_depot_id, old_manifest_id, &key)
+                            .or_else(|| {
+                                content::steam_cached_manifest(
+                                    &steam,
+                                    old_depot_id,
+                                    old_manifest_id,
+                                    &key,
+                                )
+                            });
+                        let old_manifest = match cached {
+                            Some(manifest) => Some(manifest),
+                            None => cancel_or(
+                                &cancel,
+                                content::get_manifest(
+                                    &client,
+                                    &manifest_cdn,
+                                    &manifest_pool,
+                                    &servers,
+                                    app_id,
+                                    old_depot_id,
+                                    old_manifest_id,
+                                    &plan.branch,
+                                    Some(key),
+                                ),
+                            )
+                            .await?
+                            .ok()
+                            .map(|(manifest, _, _)| manifest),
+                        };
+                        dropped_files = old_manifest.map(|manifest| {
+                            manifest
+                                .files
+                                .iter()
+                                .map(|file| file.normalized_path())
+                                .collect()
+                        });
+                    }
+                }
+            }
+            if let Some(files) = dropped_files {
+                if realm_drop {
+                    dropped_realm_files
+                        .extend(files.iter().map(|name| path_compare_key(name)));
+                }
                 all_old_files.extend(files);
             }
         }
     }
+    mark_realm_overlap(&mut prepared, &dropped_realm_files);
 
     // Preflight uses the decoded manifests: a fresh install only asks for the
     // files still missing (paused installs reuse completed files/staging), and
@@ -1926,11 +2044,12 @@ pub(crate) async fn install_app(
         job_manifests.push(job);
         plans.push(plan);
     }
+    // Zero when a cleanup-only update has no depot to transfer; the progress
+    // consumers treat a zero total as unknown rather than dividing by it.
     let global_total = plans
         .iter()
         .map(DepotProgressPlan::total_bytes)
-        .sum::<u64>()
-        .max(1);
+        .sum::<u64>();
     super::emit_progress(
         app,
         &app_id_text,

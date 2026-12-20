@@ -29,6 +29,7 @@ fn sample_plan() -> SteamDirectPlan {
         installed_library: String::new(),
         installed_dir: String::new(),
         update_available: false,
+        stale_depots: Vec::new(),
     }
 }
 

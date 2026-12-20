@@ -489,6 +489,30 @@ fn update_progress_charges_only_new_chunks_in_a_huge_changed_file() {
 }
 
 #[test]
+fn update_plan_meters_compressed_chunk_bytes_like_the_dialog_estimate() {
+    use steamroom::depot::manifest::ManifestChunk;
+
+    let chunk = |id: u8, uncompressed: u32, compressed: Option<u32>| {
+        let mut value = ManifestChunk::new(ChunkId([id; 20]), 0, uncompressed);
+        value.compressed_size = compressed;
+        value
+    };
+    let mut old_file = ManifestFile::new("data\\world.pak".into(), 300);
+    old_file.chunks = vec![chunk(1, 100, Some(40)), chunk(2, 200, Some(90))];
+    let mut new_file = ManifestFile::new("data\\world.pak".into(), 350);
+    new_file.chunks = vec![
+        chunk(1, 100, Some(40)),
+        chunk(2, 200, Some(90)),
+        chunk(3, 50, Some(20)),
+    ];
+    let old = DepotManifest::new(vec![old_file]);
+    let new = DepotManifest::new(vec![new_file]);
+    let plan = depot_update_plan(&new, &old);
+    assert_eq!(plan.total_bytes, 20);
+    assert_eq!(plan.total_bytes, depot_update_download_bytes(&new, &old));
+}
+
+#[test]
 fn recorded_files_are_used_when_the_old_manifest_is_gone() {
     let record = crate::steam::direct::library::SteamDirectRecord {
         app_id: "480".into(),
@@ -553,6 +577,106 @@ fn recorded_old_files_remove_paths_missing_from_the_new_manifest() {
     // new manifest is not stale.
     assert!(game.join("moved").join("from-b.bin").exists());
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn stale_realm_depots_are_flagged_for_cleanup() {
+    use crate::steam::direct::plan::{AppDetails, DepotConfigInfo, DepotInfo};
+    let depot = |id: u32, realm: Option<&str>| DepotInfo {
+        id,
+        name: None,
+        config: DepotConfigInfo {
+            realm: realm.map(str::to_string),
+            ..Default::default()
+        },
+        depot_from_app: None,
+        shared_install: false,
+        dlc_app_id: None,
+        optional: false,
+        system_defined: false,
+        manifests: Vec::new(),
+    };
+    let details = AppDetails {
+        app_id: 431960,
+        name: "Wallpaper Engine".into(),
+        app_type: "application".into(),
+        install_dir: "wallpaper_engine".into(),
+        depots: vec![
+            depot(431961, None),
+            depot(431966, Some("steamchina")),
+            depot(431968, Some("steamglobal")),
+        ],
+        branches: Vec::new(),
+        dlc_ids: Vec::new(),
+    };
+    let acf = |depots: &[&str]| crate::steam::direct::library::AcfInfo {
+        path: PathBuf::new(),
+        steamapps: PathBuf::new(),
+        library_root: PathBuf::new(),
+        app_id: "431960".into(),
+        name: "Wallpaper Engine".into(),
+        install_dir: "wallpaper_engine".into(),
+        build_id: "27537750".into(),
+        state_flags: 4,
+        size_on_disk: 0,
+        last_owner: String::new(),
+        last_played: 0,
+        language: "english".into(),
+        beta_key: String::new(),
+        auto_update_behavior: "0".into(),
+        allow_other_downloads: "0".into(),
+        compat_tool: String::new(),
+        depots: depots
+            .iter()
+            .map(|id| crate::steam::direct::library::AcfDepot {
+                depot_id: (*id).into(),
+                manifest_id: "1".into(),
+                size: 1,
+            })
+            .collect(),
+        shared_depots: Vec::new(),
+    };
+
+    // The Steam China depot an older launcher build installed is stale; the
+    // global depot stays.
+    assert_eq!(
+        stale_realm_depots(&details, &acf(&["431961", "431966"])),
+        vec!["431966".to_string()]
+    );
+    assert_eq!(
+        stale_realm_depots(&details, &acf(&["431961", "431966", "431968"])),
+        vec!["431966".to_string()]
+    );
+    // A clean global install has nothing to clean up.
+    assert!(stale_realm_depots(&details, &acf(&["431961", "431968"])).is_empty());
+}
+
+#[test]
+fn dropped_realm_depot_marks_overlapping_kept_depots_for_reverification() {
+    let manifest = DepotManifest::new(vec![
+        ManifestFile::new("locale\\ui_en-us.json".into(), 10),
+        ManifestFile::new("wallpaper32.exe".into(), 20),
+    ]);
+    let prepared_depot = |changed: bool| PreparedDepot {
+        depot_id: 431961,
+        manifest_id: 1,
+        manifest: manifest.clone(),
+        key: DepotKey([0u8; 32]),
+        old_manifest: None,
+        changed,
+    };
+    let mut prepared = vec![prepared_depot(false)];
+    let mut dropped = HashSet::new();
+    dropped.insert(path_compare_key("locale/ui_en-us.json"));
+    mark_realm_overlap(&mut prepared, &dropped);
+    assert!(prepared[0].changed);
+
+    // A dropped depot whose files do not overlap leaves the kept depot alone.
+    let mut prepared = vec![prepared_depot(false)];
+    let mut dropped = HashSet::new();
+    dropped.insert(path_compare_key("sc.flag"));
+    mark_realm_overlap(&mut prepared, &dropped);
+    assert!(!prepared[0].changed);
 }
 
 #[test]

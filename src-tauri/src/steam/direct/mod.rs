@@ -153,7 +153,10 @@ static LIBRARY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// update check or a mutation cancels it so the read lock is released at once.
 static PLAN_PROBE: Mutex<Option<Arc<CancelToken>>> = Mutex::new(None);
 static PLAN_EPOCH: AtomicU64 = AtomicU64::new(0);
-const PLAN_PROBE_TIMEOUT: Duration = Duration::from_secs(6);
+/// The detached manifest probe compares the new and installed manifests (two
+/// CDN fetches per changed depot) on a possibly slow connection; a short limit
+/// left update dialogs showing the full depot size instead of the delta.
+const PLAN_PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn cancel_plan_probe() {
     if let Ok(mut slot) = PLAN_PROBE.lock() {

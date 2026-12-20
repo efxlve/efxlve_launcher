@@ -29,6 +29,9 @@ pub(crate) struct DepotConfigInfo {
     pub os_list: Vec<String>,
     pub os_arch: Option<String>,
     pub language: Option<String>,
+    /// Steam content realm restriction (`realm`, for example `steamchina`).
+    /// Empty/`steamglobal` depots belong to the global Steam realm.
+    pub realm: Option<String>,
     pub low_violence: bool,
 }
 
@@ -84,6 +87,17 @@ pub(crate) struct AppDetails {
 impl DepotInfo {
     pub(crate) fn is_shared(&self) -> bool {
         self.depot_from_app.is_some() || self.shared_install
+    }
+
+    /// True for depots in the global Steam realm. Steam China (or another
+    /// restricted realm) depots are only installed by that realm's client;
+    /// downloading one into a global install drops realm files such as
+    /// Wallpaper Engine's `sc.flag` and switches the app to the China edition.
+    pub(crate) fn is_global_realm(&self) -> bool {
+        match self.config.realm.as_deref() {
+            None => true,
+            Some(realm) => realm.eq_ignore_ascii_case("steamglobal"),
+        }
     }
 
     pub(crate) fn manifest(&self, branch: &str) -> Option<&ManifestInfo> {
@@ -197,6 +211,9 @@ fn parse_depot_config(node: &KeyValue) -> DepotConfigInfo {
         os_list,
         os_arch: kv_str(node.get("osarch")).map(|v| v.trim().to_string()),
         language: kv_str(node.get("language"))
+            .map(|v| v.trim().to_ascii_lowercase())
+            .filter(|v| !v.is_empty()),
+        realm: kv_str(node.get("realm"))
             .map(|v| v.trim().to_ascii_lowercase())
             .filter(|v| !v.is_empty()),
         low_violence: kv_str(node.get("lowviolence")).as_deref() == Some("1"),
@@ -369,6 +386,11 @@ pub struct SteamDirectPlan {
     pub installed_library: String,
     pub installed_dir: String,
     pub update_available: bool,
+    /// Depots recorded in the installed ACF that belong to another Steam realm
+    /// (for example Steam China). They are not part of this plan and are removed
+    /// with their files on the next direct update or repair.
+    #[serde(skip)]
+    pub stale_depots: Vec<String>,
 }
 
 /// Selects the depots for one platform and language.
@@ -420,6 +442,11 @@ pub(crate) fn select_plan_for(
     let mut skipped_dlc_depot = false;
     for depot in &details.depots {
         if depot.id == 0 {
+            continue;
+        }
+        // Steam China (and any other restricted realm) depots are not part of
+        // a global Steam install, even when they carry no OS or language tag.
+        if !depot.is_global_realm() {
             continue;
         }
         if depot.is_shared() {
@@ -583,6 +610,7 @@ pub(crate) fn select_plan_for(
         installed_library: String::new(),
         installed_dir: String::new(),
         update_available: false,
+        stale_depots: Vec::new(),
     })
 }
 
@@ -691,6 +719,65 @@ mod tests {
             .iter()
             .any(|w| w == "@t:steamDirect.warnSharedDepots"));
         assert_eq!(plan.install_dir, "Spacewar");
+    }
+
+    #[test]
+    fn plan_skips_depots_restricted_to_another_steam_realm() {
+        let kv = parse_text_kv(
+            r#""appinfo"
+{
+    "appid" "431960"
+    "common" { "name" "Wallpaper Engine" "type" "Application" }
+    "config" { "installdir" "wallpaper_engine" }
+    "depots"
+    {
+        "branches" { "public" { "buildid" "27537750" } }
+        "431961"
+        {
+            "manifests" { "public" { "gid" "1252967860308314978" "size" "1231658591" "download" "702796640" } }
+        }
+        "431966"
+        {
+            "config" { "realm" "steamchina" }
+            "manifests" { "public" { "gid" "918546375975010498" "size" "14481793" "download" "2928128" } }
+        }
+        "431967"
+        {
+            "config" { "oslist" "windows" "language" "english" "realm" "steamchina" }
+            "manifests" { "public" { "gid" "222" "size" "10" "download" "5" } }
+        }
+        "431968"
+        {
+            "config" { "oslist" "windows" "realm" "steamglobal" }
+            "manifests" { "public" { "gid" "333" "size" "20" "download" "10" } }
+        }
+    }
+}"#,
+        )
+        .unwrap();
+        let root = app_root(kv);
+        let depots = root.get("depots").map(parse_depots).unwrap_or_default();
+        let branches = root
+            .get("depots")
+            .and_then(|d| d.get("branches"))
+            .map(parse_branches)
+            .unwrap_or_default();
+        let details = AppDetails {
+            app_id: 431960,
+            name: "Wallpaper Engine".into(),
+            app_type: "application".into(),
+            install_dir: "wallpaper_engine".into(),
+            depots,
+            branches,
+            dlc_ids: Vec::new(),
+        };
+        let plan = select_plan_for(&details, "public", "english", "windows", "64").unwrap();
+        let ids: Vec<&str> = plan.depots.iter().map(|d| d.depot_id.as_str()).collect();
+        // Steam China depots (tagged or not) stay out of a global install; an
+        // explicit steamglobal depot is kept.
+        assert_eq!(ids, ["431961", "431968"]);
+        assert_eq!(plan.download_bytes, 702_796_640 + 10);
+        assert_eq!(plan.install_bytes, 1_231_658_591 + 20);
     }
 
     #[test]
