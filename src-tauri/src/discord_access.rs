@@ -108,6 +108,74 @@ pub(crate) fn parse_connect_request(head: &str) -> Option<(String, u16)> {
     Some((host.trim_end_matches('.').to_ascii_lowercase(), port))
 }
 
+/// Parsed first request line of the local HTTP proxy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ProxyRequest {
+    /// HTTPS tunnel: `CONNECT host:port HTTP/1.1`.
+    Connect { host: String, port: u16 },
+    /// Plain HTTP proxy request with the rewritten origin-form head.
+    Http { host: String, port: u16, origin_head: String },
+}
+
+fn valid_proxy_host(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 253
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+}
+
+/// Parses either a CONNECT tunnel or an absolute-form plain HTTP request.
+pub(crate) fn parse_proxy_request(head: &str) -> Option<ProxyRequest> {
+    let line = head.lines().next()?.trim_end_matches('\r');
+    let mut parts = line.split_whitespace();
+    let method = parts.next()?;
+    if method.eq_ignore_ascii_case("CONNECT") {
+        let (host, port) = parse_connect_request(head)?;
+        return Some(ProxyRequest::Connect { host, port });
+    }
+    let target = parts.next()?;
+    let version = parts.next()?;
+    if parts.next().is_some() || !version.starts_with("HTTP/1.") {
+        return None;
+    }
+    if !method.bytes().all(|b| b.is_ascii_alphabetic() || matches!(b, b'-' | b'_')) {
+        return None;
+    }
+    let lower_target = target.to_ascii_lowercase();
+    if !lower_target.starts_with("http://") && !lower_target.starts_with("https://") {
+        return None;
+    }
+    let url = url::Url::parse(target).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    let host = url.host_str()?.trim_end_matches('.').to_ascii_lowercase();
+    if !valid_proxy_host(&host) {
+        return None;
+    }
+    let port = url.port_or_known_default()?;
+    if port == 0 {
+        return None;
+    }
+    let mut origin = url.path().to_string();
+    if origin.is_empty() {
+        origin.push('/');
+    }
+    if let Some(query) = url.query() {
+        origin.push('?');
+        origin.push_str(query);
+    }
+    let line_end = head.find("\r\n").unwrap_or(head.len());
+    let rest = if line_end < head.len() { &head[line_end + 2..] } else { "" };
+    let origin_head = if rest.is_empty() {
+        format!("{method} {origin} {version}\r\n\r\n")
+    } else {
+        format!("{method} {origin} {version}\r\n{rest}")
+    };
+    Some(ProxyRequest::Http { host, port, origin_head })
+}
+
 /// SOCKS5 CONNECT request for an IPv4 literal (ByeDPI then needs no DNS lookup).
 pub(crate) fn socks5_connect_request(ip: std::net::Ipv4Addr, port: u16) -> [u8; 10] {
     let octets = ip.octets();
@@ -580,17 +648,23 @@ mod backend {
             let _ = write_proxy_error(&mut client_stream, "400 Bad Request").await;
             return;
         };
-        let Some((host, port)) = super::parse_connect_request(&head) else {
+        let Some(request) = super::parse_proxy_request(&head) else {
             let _ = write_proxy_error(&mut client_stream, "405 Method Not Allowed").await;
             return;
         };
+        let (host, port, origin_head) = match &request {
+            super::ProxyRequest::Connect { host, port } => (host.as_str(), *port, None),
+            super::ProxyRequest::Http { host, port, origin_head } => {
+                (host.as_str(), *port, Some(origin_head.as_str()))
+            }
+        };
         // The relay only dials Discord hostnames, so a process that finds the
         // loopback port cannot use it as a general-purpose proxy.
-        if !super::is_proxied_host(&host) {
+        if !super::is_proxied_host(host) {
             let _ = write_proxy_error(&mut client_stream, "403 Forbidden").await;
             return;
         }
-        let ips = match resolve_ipv4s(&http, &host).await {
+        let ips = match resolve_ipv4s(&http, host).await {
             Ok(ips) => ips,
             Err(error) => {
                 crate::perf::write_line_global(&format!("discord-access: {error}"));
@@ -616,12 +690,20 @@ mod backend {
             let _ = write_proxy_error(&mut client_stream, "502 Bad Gateway").await;
             return;
         };
-        if client_stream
-            .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
-            .await
-            .is_err()
-        {
-            return;
+        if let Some(origin_head) = origin_head {
+            // Plain HTTP goes straight to the origin in origin-form; the
+            // response streams back through the same tunnel path below.
+            if upstream.write_all(origin_head.as_bytes()).await.is_err() {
+                return;
+            }
+        } else {
+            if client_stream
+                .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                .await
+                .is_err()
+            {
+                return;
+            }
         }
         let _ = tokio::io::copy_bidirectional(&mut client_stream, &mut upstream).await;
     }
@@ -851,6 +933,43 @@ mod tests {
         assert_eq!(parse_connect_request("CONNECT discord.com:0 HTTP/1.1\r\n\r\n"), None);
         assert_eq!(parse_connect_request("CONNECT bad/host:443 HTTP/1.1\r\n\r\n"), None);
         assert_eq!(parse_connect_request(""), None);
+    }
+
+    #[test]
+    fn proxy_request_parser_accepts_plain_http_and_rewrites_origin_form() {
+        let head = "GET http://Discord.gg/invite/abc?x=1 HTTP/1.1\r\nHost: discord.gg\r\nUser-Agent: test\r\n\r\n";
+        let parsed = parse_proxy_request(head).expect("absolute-form GET");
+        match parsed {
+            ProxyRequest::Http { host, port, origin_head } => {
+                assert_eq!(host, "discord.gg");
+                assert_eq!(port, 80);
+                assert_eq!(
+                    origin_head,
+                    "GET /invite/abc?x=1 HTTP/1.1\r\nHost: discord.gg\r\nUser-Agent: test\r\n\r\n"
+                );
+            }
+            other => panic!("expected Http request, got {other:?}"),
+        }
+        assert_eq!(
+            parse_proxy_request("CONNECT gateway.discord.gg:443 HTTP/1.1\r\n\r\n"),
+            Some(ProxyRequest::Connect { host: "gateway.discord.gg".to_string(), port: 443 })
+        );
+        let https = parse_proxy_request("POST https://discord.com/api/v9 HTTP/1.1\r\nHost: discord.com\r\n\r\n")
+            .expect("absolute-form https");
+        match https {
+            ProxyRequest::Http { host, port, origin_head } => {
+                assert_eq!(host, "discord.com");
+                assert_eq!(port, 443);
+                assert!(origin_head.starts_with("POST /api/v9 HTTP/1.1\r\n"));
+            }
+            other => panic!("expected Http request, got {other:?}"),
+        }
+        // Plain origin-form requests, non-absolute targets and malformed hosts are rejected.
+        assert_eq!(parse_proxy_request("GET /invite/abc HTTP/1.1\r\nHost: discord.gg\r\n\r\n"), None);
+        assert_eq!(parse_proxy_request("GET ftp://discord.gg/x HTTP/1.1\r\n\r\n"), None);
+        assert_eq!(parse_proxy_request("GET http://discord.gg/path HTTP/1.1\r\n\r\n").is_some(), true);
+        assert_eq!(parse_proxy_request("GET http://[::1]/ HTTP/1.1\r\n\r\n"), None);
+        assert_eq!(parse_proxy_request(""), None);
     }
 
     #[test]
