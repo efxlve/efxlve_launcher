@@ -9,6 +9,7 @@
 
 use prost::Message;
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use steamroom::client::msg::ClientMsg;
 use steamroom::client::{LoggedIn, Ready, SteamClient};
 use steamroom::connection::{CmServer, Protocol};
@@ -25,6 +26,14 @@ use crate::steam_auth::SharedSteamAccount;
 use super::super::vdf::{parse_vdf, Vdf};
 
 const LEGACY_VAULT_FILE: &str = "direct_client.bin";
+/// Upper bound for fetching the CM server list; defaults take over on timeout.
+const CM_FETCH_TIMEOUT: Duration = Duration::from_secs(5);
+/// One CM server handshake must not hold the next server or the WebSocket
+/// fallback hostage on blocked ports.
+const CM_SERVER_TIMEOUT: Duration = Duration::from_secs(4);
+/// Total budget per protocol phase before trying the next protocol.
+const CM_PROTOCOL_BUDGET: Duration = Duration::from_secs(10);
+const DEVICE_NAME: &str = "efxlve-launcher";
 
 /// The pre-unification direct-only session file. It is read once for migration
 /// and deleted after its token is adopted into the account vault.
@@ -248,6 +257,29 @@ fn fresh_logon_id() -> u32 {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn platform_client_os() -> ClientOs {
+    ClientOs::WINDOWS_11
+}
+
+/// `EOSType::MacOSUnknown`; Steam records the OS family without guessing a
+/// Windows version on non-Windows builds.
+#[cfg(target_os = "macos")]
+fn platform_client_os() -> ClientOs {
+    ClientOs::new(-102)
+}
+
+/// `EOSType::LinuxUnknown`.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn platform_client_os() -> ClientOs {
+    ClientOs::new(-203)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", unix)))]
+fn platform_client_os() -> ClientOs {
+    ClientOs::new(-1)
+}
+
 /// Builds the token logon request with an explicit logon ID in both the modern
 /// `obfuscated_private_ip` field and its legacy `uint32` twin, as SteamKit and
 /// the Steam client send it.
@@ -255,7 +287,9 @@ fn logon_message(account_name: &str, refresh_token: &str, logon_id: u32) -> CMsg
     CMsgClientLogon {
         protocol_version: Some(steamroom::client::PROTOCOL_VERSION),
         cell_id: Some(0),
-        client_os_type: Some(ClientOs::WINDOWS_11.value() as u32),
+        client_os_type: Some(platform_client_os().value() as u32),
+        machine_name: Some(DEVICE_NAME.to_string()),
+        machine_name_userchosen: Some(DEVICE_NAME.to_string()),
         account_name: Some(account_name.to_string()),
         access_token: Some(refresh_token.to_string()),
         obfuscated_private_ip: Some(CMsgIpAddress {
@@ -267,20 +301,38 @@ fn logon_message(account_name: &str, refresh_token: &str, logon_id: u32) -> CMsg
 }
 
 /// Discovers CM servers and opens a ready connection, trying every TCP server
-/// before falling back to WebSocket servers.
+/// before falling back to WebSocket servers. Each attempt has its own timeout
+/// and each protocol a total budget so blocked TCP ports reach the WebSocket
+/// fallback instead of hanging for minutes.
 async fn connect_ready() -> Result<SteamClient<Ready>, LoginError> {
-    let servers = CmServer::fetch()
+    let servers = tokio::time::timeout(CM_FETCH_TIMEOUT, CmServer::fetch())
         .await
-        .unwrap_or_else(|_| CmServer::defaults());
+        .ok()
+        .and_then(|result| result.ok())
+        .unwrap_or_else(CmServer::defaults);
     let mut last_error = None;
     for protocol in [Protocol::Tcp, Protocol::WebSocket] {
+        let deadline = tokio::time::Instant::now() + CM_PROTOCOL_BUDGET;
         for server in servers
             .iter()
             .filter(|server| server.protocol == protocol)
         {
-            match try_connect_ready(server).await {
-                Ok(client) => return Ok(client),
-                Err(error) => last_error = Some(error),
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            let attempt = CM_SERVER_TIMEOUT.min(remaining);
+            match tokio::time::timeout(attempt, try_connect_ready(server)).await {
+                Ok(Ok(client)) => return Ok(client),
+                Ok(Err(error)) => last_error = Some(error),
+                Err(_) => {
+                    last_error = Some(LoginError::Transport(steamroom::Error::Connection(
+                        steamroom::error::ConnectionError::Io(std::io::Error::new(
+                            std::io::ErrorKind::TimedOut,
+                            "CM server connection timed out",
+                        )),
+                    )));
+                }
             }
         }
     }
@@ -448,6 +500,9 @@ mod tests {
         let logon = logon_message("account", "refresh-token", 0x1234_5678);
         assert_eq!(logon.account_name.as_deref(), Some("account"));
         assert_eq!(logon.access_token.as_deref(), Some("refresh-token"));
+        assert_eq!(logon.machine_name.as_deref(), Some(DEVICE_NAME));
+        assert_eq!(logon.machine_name_userchosen.as_deref(), Some(DEVICE_NAME));
+        assert_eq!(logon.client_os_type, Some(platform_client_os().value() as u32));
         assert_eq!(logon.deprecated_obfustucated_private_ip, Some(0x1234_5678));
         let encoded = logon.encode_to_vec();
         let logon_id = logon
