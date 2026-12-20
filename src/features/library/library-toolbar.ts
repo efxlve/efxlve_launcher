@@ -18,7 +18,6 @@
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { isGameOverlayOpen } from "../../core/dom";
 import { MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
-import { uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import { icon } from "../../core/icons";
 import { esc } from "../../core/utils";
@@ -76,22 +75,9 @@ export function quickViewActive(view: QuickView): boolean {
   return S.activeCollectionId === "fav";
 }
 
-function quickViewCounts(): { installed: number; fav: number } {
-  const games = uniqueStoreSummaries();
-  let installed = 0;
-  let fav = 0;
-  for (let i = 0; i < games.length; i++) {
-    const g = games[i];
-    if (g.installed) installed++;
-    if (S.epicFav.has(g.appName)) fav++;
-  }
-  return { installed, fav };
-}
-
-function quickViewButton(view: QuickView, label: string, count = 0): string {
+function quickViewButton(view: QuickView, label: string): string {
   const active = quickViewActive(view);
-  const countHtml = count > 0 ? `<span class="lib-tab-count tabular-nums" data-tab-count="${view}">${count}</span>` : "";
-  return `<button type="button" class="lib-tab${active ? " active" : ""}" data-act="lib-quick-view" data-quick-view="${view}" aria-pressed="${active}"><span>${esc(label)}</span>${countHtml}</button>`;
+  return `<button type="button" class="lib-tab${active ? " active" : ""}" data-act="lib-quick-view" data-quick-view="${view}" aria-pressed="${active}"><span>${esc(label)}</span></button>`;
 }
 
 /** True when the active lens lives in the Collections drawer (not a top-level quick view or pinned tab). */
@@ -127,7 +113,6 @@ function sortGroupTooltip(sortLabel: string, groupLabel: string): string {
 
 /** Borderless navigation strip (`All`, `Installed`, `Favorites`, pinned collections, `Collections`). */
 export function renderLibraryNavStrip(): string {
-  const counts = quickViewCounts();
   const colCount = S.epicCollections.length;
   const drawerLens = hasDrawerLensActive();
   return `
@@ -135,8 +120,8 @@ export function renderLibraryNavStrip(): string {
       <div class="lib-nav-left">
         <div class="lib-quick-tabs" role="group" aria-label="${esc(t("lib.quickViews"))}">
           ${quickViewButton("all", t("library.all"))}
-          ${quickViewButton("installed", t("library.installed"), counts.installed)}
-          ${quickViewButton("fav", t("library.favorites"), counts.fav)}
+          ${quickViewButton("installed", t("library.installed"))}
+          ${quickViewButton("fav", t("library.favorites"))}
         </div>
         ${renderPinnedToolbarChips()}
       </div>
@@ -280,23 +265,12 @@ export function renderLibraryToolbar(): string {
  * in-place library filter/sort/group change.
  */
 export function syncLibraryToolbar(): void {
-  const counts = quickViewCounts();
   document.querySelectorAll<HTMLElement>(".lib-quick-tabs [data-act='lib-quick-view']").forEach((btn) => {
     const view = btn.dataset.quickView as QuickView | undefined;
     if (!view) return;
     const active = quickViewActive(view);
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", String(active));
-    if (view === "installed" || view === "fav") {
-      const next = view === "installed" ? counts.installed : counts.fav;
-      const existing = btn.querySelector<HTMLElement>(".lib-tab-count");
-      if (next > 0) {
-        if (existing) existing.textContent = String(next);
-        else btn.insertAdjacentHTML("beforeend", `<span class="lib-tab-count tabular-nums" data-tab-count="${view}">${next}</span>`);
-      } else {
-        existing?.remove();
-      }
-    }
   });
 
   const colToggle = document.querySelector<HTMLElement>(".lib-col-toggle");

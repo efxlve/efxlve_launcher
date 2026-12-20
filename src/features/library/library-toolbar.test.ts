@@ -112,6 +112,25 @@ describe("library toolbar", () => {
     expect(html).toContain('data-act="lib-quick-view" data-quick-view="fav"');
   });
 
+  it("keeps quick-view tabs free of count badges", () => {
+    S.epicSummaries = [{ ...epic("epic:one", "One"), installed: true }, epic("epic:two", "Two")];
+    setEpicSummaries(S.epicSummaries);
+    S.epicFav = new Set(["epic:one"]);
+    const html = renderLibraryToolbar();
+    expect(html).not.toContain("data-tab-count");
+    expect(html).not.toContain("lib-tab-count tabular-nums\" data");
+    document.body.innerHTML = html;
+    const installed = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-quick-view="installed"]');
+    const fav = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-quick-view="fav"]');
+    expect(installed?.querySelector(".lib-tab-count")).toBeNull();
+    expect(fav?.querySelector(".lib-tab-count")).toBeNull();
+    expect(installed?.textContent).toBe(t("library.installed"));
+    expect(fav?.textContent).toBe(t("library.favorites"));
+    syncLibraryToolbar();
+    expect(installed?.querySelector(".lib-tab-count")).toBeNull();
+    expect(fav?.querySelector(".lib-tab-count")).toBeNull();
+  });
+
   it("opens exactly one menu at a time and closes the rest", () => {
     document.body.innerHTML = renderLibraryToolbar();
     setLibraryMenu("sort");
