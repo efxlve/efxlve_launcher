@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "Bedingung entfernen",
   "col.ruleTitleContains": "Titel enthält \"{values}\"",
   "col.ruleTitleNotContains": "Titel enthält nicht \"{values}\"",
-  "col.ruleTitlePlaceholder": "Zu suchender Text, z. B. yakuza, like a dragon",
+  "col.ruleTitlePlaceholder": "Zu suchender Text, z. B. yakuza; like a dragon",
   "col.ruleTitleStarts": "Titel beginnt mit \"{values}\"",
   "col.ruleValue": "Wert",
   "col.ruleYearFrom": "Erscheinungsjahr ≥ {year}",

@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "शर्त हटाएँ",
   "col.ruleTitleContains": "शीर्षक में \"{values}\" शामिल है",
   "col.ruleTitleNotContains": "शीर्षक में \"{values}\" शामिल नहीं है",
-  "col.ruleTitlePlaceholder": "खोजने का टेक्स्ट, जैसे yakuza, like a dragon",
+  "col.ruleTitlePlaceholder": "खोजने का टेक्स्ट, जैसे yakuza; like a dragon",
   "col.ruleTitleStarts": "शीर्षक \"{values}\" से शुरू होता है",
   "col.ruleValue": "मान",
   "col.ruleYearFrom": "रिलीज़ वर्ष ≥ {year}",

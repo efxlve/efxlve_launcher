@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "条件を削除",
   "col.ruleTitleContains": "タイトルに \"{values}\" を含む",
   "col.ruleTitleNotContains": "タイトルに \"{values}\" を含まない",
-  "col.ruleTitlePlaceholder": "検索するテキスト（例: yakuza, like a dragon）",
+  "col.ruleTitlePlaceholder": "検索するテキスト（例: yakuza; like a dragon）",
   "col.ruleTitleStarts": "タイトルが \"{values}\" で始まる",
   "col.ruleValue": "値",
   "col.ruleYearFrom": "発売年 ≥ {year}",

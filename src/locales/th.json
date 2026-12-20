@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "ลบเงื่อนไข",
   "col.ruleTitleContains": "ชื่อมีคำว่า \"{values}\"",
   "col.ruleTitleNotContains": "ชื่อไม่มีคำว่า \"{values}\"",
-  "col.ruleTitlePlaceholder": "ข้อความที่ต้องการค้นหา เช่น yakuza, like a dragon",
+  "col.ruleTitlePlaceholder": "ข้อความที่ต้องการค้นหา เช่น yakuza; like a dragon",
   "col.ruleTitleStarts": "ชื่อขึ้นต้นด้วย \"{values}\"",
   "col.ruleValue": "ค่า",
   "col.ruleYearFrom": "ปีที่วางจำหน่าย ≥ {year}",

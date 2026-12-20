@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "조건 제거",
   "col.ruleTitleContains": "제목에 \"{values}\" 포함",
   "col.ruleTitleNotContains": "제목에 \"{values}\" 미포함",
-  "col.ruleTitlePlaceholder": "찾을 텍스트, 예: yakuza, like a dragon",
+  "col.ruleTitlePlaceholder": "찾을 텍스트, 예: yakuza; like a dragon",
   "col.ruleTitleStarts": "제목이 \"{values}\"(으)로 시작",
   "col.ruleValue": "값",
   "col.ruleYearFrom": "출시 연도 ≥ {year}",

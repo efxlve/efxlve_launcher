@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "Koşulu kaldır",
   "col.ruleTitleContains": "Başlık şunu içerir: \"{values}\"",
   "col.ruleTitleNotContains": "Başlık şunu içermez: \"{values}\"",
-  "col.ruleTitlePlaceholder": "Aranacak metin, örn. yakuza, like a dragon",
+  "col.ruleTitlePlaceholder": "Aranacak metin, örn. yakuza; like a dragon",
   "col.ruleTitleStarts": "Başlık şununla başlar: \"{values}\"",
   "col.ruleValue": "Değer",
   "col.ruleYearFrom": "Çıkış yılı ≥ {year}",

@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "إزالة الشرط",
   "col.ruleTitleContains": "العنوان يحتوي على \"{values}\"",
   "col.ruleTitleNotContains": "العنوان لا يحتوي على \"{values}\"",
-  "col.ruleTitlePlaceholder": "النص المطلوب البحث عنه، مثل yakuza، like a dragon",
+  "col.ruleTitlePlaceholder": "النص المطلوب البحث عنه، مثل yakuza; like a dragon",
   "col.ruleTitleStarts": "العنوان يبدأ بـ \"{values}\"",
   "col.ruleValue": "القيمة",
   "col.ruleYearFrom": "سنة الإصدار ≥ {year}",

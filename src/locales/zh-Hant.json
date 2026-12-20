@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "移除條件",
   "col.ruleTitleContains": "標題包含「{values}」",
   "col.ruleTitleNotContains": "標題不包含「{values}」",
-  "col.ruleTitlePlaceholder": "要尋找的文字，例如 yakuza, like a dragon",
+  "col.ruleTitlePlaceholder": "要尋找的文字，例如 yakuza; like a dragon",
   "col.ruleTitleStarts": "標題以「{values}」開頭",
   "col.ruleValue": "值",
   "col.ruleYearFrom": "發行年份 ≥ {year}",

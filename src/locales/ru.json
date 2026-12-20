@@ -5290,7 +5290,7 @@
   "col.ruleRemoveCondition": "Удалить условие",
   "col.ruleTitleContains": "Название содержит \"{values}\"",
   "col.ruleTitleNotContains": "Название не содержит \"{values}\"",
-  "col.ruleTitlePlaceholder": "Текст для поиска, напр. yakuza, like a dragon",
+  "col.ruleTitlePlaceholder": "Текст для поиска, напр. yakuza; like a dragon",
   "col.ruleTitleStarts": "Название начинается с \"{values}\"",
   "col.ruleValue": "Значение",
   "col.ruleYearFrom": "Год выпуска ≥ {year}",
