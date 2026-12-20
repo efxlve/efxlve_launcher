@@ -37,6 +37,7 @@ import {
   ruleOpLabel,
   ruleValueLabel,
   ruleValueOptions,
+  type RuleValueOption,
 } from "./collection-rule-text";
 
 function freshCondition(field: RuleField = "genre"): RuleCondition {
@@ -49,7 +50,13 @@ function cloneRules(rules: CollectionRules | null | undefined): CollectionRules 
   return { v: 1, all: rules.all.map((cond) => ({ field: cond.field, op: cond.op, values: [...cond.values] })) };
 }
 
+/** Unselected value chips shown before "Show all"; long lists stay tidy. */
+const RULE_CHIP_PREVIEW = 12;
+/** Conditions whose value chip list is expanded to every option. */
+const expandedChipGroups = new Set<number>();
+
 export function openRuleEditorForNew(prefill?: CollectionRules | null): void {
+  expandedChipGroups.clear();
   S.ruleEditorOpen = true;
   S.ruleEditorEditingId = null;
   S.ruleEditorName = "";
@@ -63,6 +70,7 @@ export function openRuleEditorForNew(prefill?: CollectionRules | null): void {
 export function openRuleEditorForCollection(colId: string): void {
   const col = S.epicCollections.find((c) => c.id === colId);
   if (!col) return;
+  expandedChipGroups.clear();
   S.ruleEditorOpen = true;
   S.ruleEditorEditingId = col.id;
   S.ruleEditorName = col.name;
@@ -74,23 +82,40 @@ export function openRuleEditorForCollection(colId: string): void {
 }
 
 function ruleChipsHtml(index: number, cond: RuleCondition, field: RuleField): string {
-  const selected = new Set(cond.values.map((value) => String(value).toLowerCase()));
-  const options = ruleValueOptions(field).slice(0, field === "series" ? 60 : undefined);
-  const seen = new Set(options.map((option) => option.value.toLowerCase()));
+  const selectedKeys = new Set(cond.values.map((value) => String(value).toLowerCase()));
+  const selected: RuleValueOption[] = [];
+  const unselected: RuleValueOption[] = [];
+  const seen = new Set<string>();
+  for (const option of ruleValueOptions(field)) {
+    const key = option.value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (selectedKeys.has(key)) selected.push(option);
+    else unselected.push(option);
+  }
+  // Keep selected values that the cached option list does not cover visible.
   for (const value of cond.values) {
     const raw = String(value);
-    if (seen.has(raw.toLowerCase())) continue;
-    options.push({ value: raw, label: ruleValueLabel(field, raw) });
-    seen.add(raw.toLowerCase());
+    const key = raw.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.push({ value: raw, label: ruleValueLabel(field, raw) });
   }
-  if (options.length === 0) {
+  if (selected.length === 0 && unselected.length === 0) {
     return `<span class="rule-hint">${esc(t("col.ruleNoValues"))}</span>`;
   }
-  return `<div class="rule-chips" role="group" aria-label="${esc(ruleFieldLabel(field))}">${options.map((option) => {
-    const on = selected.has(option.value.toLowerCase());
+  const expanded = expandedChipGroups.has(index);
+  const visibleUnselected = expanded ? unselected : unselected.slice(0, RULE_CHIP_PREVIEW);
+  const hiddenCount = unselected.length - visibleUnselected.length;
+  const chip = (option: RuleValueOption): string => {
+    const on = selectedKeys.has(option.value.toLowerCase());
     const count = option.count !== undefined ? ` <span class="rule-chip-count">${option.count}</span>` : "";
     return `<button type="button" class="rule-chip${on ? " is-on" : ""}" data-rule-chip="${index}" data-value="${esc(option.value)}" aria-pressed="${on}">${esc(option.label)}${count}</button>`;
-  }).join("")}</div>`;
+  };
+  const more = unselected.length > RULE_CHIP_PREVIEW
+    ? `<button type="button" class="rule-chip-more" data-rule-chips-more="${index}" aria-expanded="${expanded}">${icon(expanded ? "chevron-up" : "chevron-down", 12)}<span>${esc(t(expanded ? "drawer.readLess" : "profile.showAll"))}</span>${expanded ? "" : `<span class="rule-chip-more-count tabular-nums">+${hiddenCount}</span>`}</button>`
+    : "";
+  return `<div class="rule-chips${expanded ? " is-expanded" : ""}" role="group" aria-label="${esc(ruleFieldLabel(field))}">${[...selected, ...visibleUnselected].map(chip).join("")}${more}</div>`;
 }
 
 function ruleValueControlHtml(index: number, cond: RuleCondition): string {
@@ -150,10 +175,10 @@ function ruleConditionRowHtml(cond: RuleCondition, index: number): string {
 function rulePreviewHtml(): string {
   const rules = S.ruleEditorRules;
   if (rules.all.length === 0) {
-    return `<div class="rule-preview-head"><span class="rule-preview-count">${esc(t("col.ruleNoConditions"))}</span></div>`;
+    return `<div class="rule-preview-head"><span class="rule-preview-count rule-preview-hint">${esc(t("col.ruleNoConditions"))}</span></div>`;
   }
   if (rules.all.some((cond) => !isRuleConditionComplete(cond))) {
-    return `<div class="rule-preview-head"><span class="rule-preview-count">${esc(t("col.ruleIncompleteHint"))}</span></div>`;
+    return `<div class="rule-preview-head"><span class="rule-preview-count rule-preview-hint">${esc(t("col.ruleIncompleteHint"))}</span></div>`;
   }
   const matches = uniqueStoreSummaries().filter((summary) => summaryMatchesRules(rules, summary));
   const shown = matches.slice(0, 12);
@@ -275,6 +300,16 @@ function wireRuleEditor(): void {
     });
   });
 
+  root.querySelectorAll<HTMLButtonElement>("[data-rule-chips-more]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const index = Number(btn.dataset.ruleChipsMore);
+      if (!Number.isInteger(index)) return;
+      if (expandedChipGroups.has(index)) expandedChipGroups.delete(index);
+      else expandedChipGroups.add(index);
+      renderRuleEditor(`[data-rule-chips-more="${index}"]`);
+    });
+  });
+
   root.querySelectorAll<HTMLInputElement>("[data-rule-year]").forEach((input) => {
     input.addEventListener("input", () => {
       const [indexRaw, slotRaw] = (input.dataset.ruleYear || "").split(":");
@@ -317,6 +352,7 @@ function wireRuleEditor(): void {
 
   root.querySelectorAll<HTMLButtonElement>("[data-rule-add]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      expandedChipGroups.clear();
       S.ruleEditorRules.all.push(freshCondition("genre"));
       const index = S.ruleEditorRules.all.length - 1;
       renderRuleEditor(`[data-rule-field="${index}"]`);
@@ -327,6 +363,7 @@ function wireRuleEditor(): void {
     btn.addEventListener("click", () => {
       const index = Number(btn.dataset.ruleRemove);
       if (!Number.isInteger(index)) return;
+      expandedChipGroups.clear();
       S.ruleEditorRules.all.splice(index, 1);
       renderRuleEditor();
     });
@@ -364,7 +401,7 @@ export function renderRuleEditor(focus?: string): void {
             <span class="rule-conditions-hint">${esc(t("col.ruleAndHint"))}</span>
           </div>
           <div class="rule-conditions" id="rule-conditions">${conditionsHtml}</div>
-          <button type="button" class="btn ghost small rule-add-btn" data-rule-add="1">${icon("plus", 13)} ${esc(t("col.ruleAddCondition"))}</button>
+          <button type="button" class="rule-add-btn" data-rule-add="1">${icon("plus", 13)} <span>${esc(t("col.ruleAddCondition"))}</span></button>
           <div class="rule-preview" id="rule-preview" aria-live="polite">${rulePreviewHtml()}</div>
         </div>
         <div class="col-modal-footer rule-foot">

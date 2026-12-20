@@ -101,4 +101,41 @@ describe("smart collection rule editor", () => {
     input.dispatchEvent(new Event("input"));
     expect(S.ruleEditorRules.all[0].values).toEqual(["yakuza", "like a dragon"]);
   }, 30000);
+
+  it("keeps the selected series chip first and reveals long chip lists behind Show All", async () => {
+    const { setEpicSummaries } = await import("../../core/selectors");
+    const { S } = await import("../../core/state");
+    const { t } = await import("../../i18n");
+    const { openRuleEditorForNew } = await import("./collection-rule-editor");
+    const { collectionRoot } = await import("../../core/dom");
+
+    const summaries = [];
+    for (let i = 0; i < 18; i++) {
+      const series = `Series ${String(i).padStart(2, "0")}`;
+      for (const suffix of ["One", "Two"]) {
+        const app = `epic:game-${i}-${suffix.toLowerCase()}`;
+        summaries.push(epic(app, `Title ${i} ${suffix}`, ["Action"]));
+        S.gameSeries.set(app, [series]);
+      }
+    }
+    setEpicSummaries(summaries);
+
+    openRuleEditorForNew({ v: 1, all: [{ field: "series", op: "any", values: ["Series 17"] }] });
+    const root = collectionRoot!;
+    const chips = [...root.querySelectorAll<HTMLButtonElement>(".rule-chip")];
+    // Selected value leads; only 12 unselected options show before "Show All".
+    expect(chips[0].dataset.value).toBe("Series 17");
+    expect(chips[0].classList.contains("is-on")).toBe(true);
+    expect(chips.length).toBe(1 + 12);
+    const more = root.querySelector<HTMLButtonElement>(".rule-chip-more")!;
+    expect(more.textContent).toContain(t("profile.showAll"));
+    expect(more.textContent).toContain("+5");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+
+    more.click();
+    expect(root.querySelectorAll(".rule-chip").length).toBe(18);
+    const collapse = root.querySelector<HTMLButtonElement>(".rule-chip-more")!;
+    expect(collapse.textContent).toContain(t("drawer.readLess"));
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+  }, 30000);
 });
