@@ -5,7 +5,7 @@
  *   - Filter & order cluster: `All Stores`, unified `Sort & Group` 2-column popover,
  *     and `Filters`.
  *   - Hairline divider + quiet icon cluster: `View` (Grid / List / Split + density),
- *     `⋯` overflow, and `+` (owned by `#page-header`).
+ *     `+` add menu, and `⋯` overflow.
  *   - Far right: `"Search games"` (`#lib-search-input`), matching the global search
  *     position on every other page.
  *
@@ -90,7 +90,7 @@ function quickViewCounts(): { installed: number; fav: number } {
 function quickViewButton(view: QuickView, label: string, count = 0): string {
   const active = quickViewActive(view);
   const countHtml = count > 0 ? `<span class="lib-tab-count tabular-nums" data-tab-count="${view}">${count}</span>` : "";
-  return `<button type="button" class="lib-tab${active ? " active" : ""}" data-act="lib-quick-view" data-view="${view}" aria-pressed="${active}"><span>${esc(label)}</span>${countHtml}</button>`;
+  return `<button type="button" class="lib-tab${active ? " active" : ""}" data-act="lib-quick-view" data-quick-view="${view}" aria-pressed="${active}"><span>${esc(label)}</span>${countHtml}</button>`;
 }
 
 /** True when the active lens lives in the Collections drawer (not a top-level quick view or pinned tab). */
@@ -161,7 +161,7 @@ export function renderLibrarySearchBox(): string {
     </div>`;
 }
 
-/** Utility tools cluster (Stores, Sort & Group, Filters | View, More) mounted in `#page-header`. */
+/** Utility tools cluster (Stores, Sort & Group, Filters | View, Add, More) mounted in `#page-header`. */
 export function renderLibraryUtilityBar(): string {
   const sortOpts = getSortOptions();
   const currentSort = sortOpts.find((option) => option.id === S.epicSort) ?? sortOpts[0];
@@ -205,6 +205,15 @@ export function renderLibraryUtilityBar(): string {
             <span class="lib-sort-icon">${icon(viewIcon, 15)}</span>
           </button>
           ${viewMenuHtml()}
+        </div>
+        <div class="header-add-wrap" data-lib-menu-root="add">
+          <button type="button" id="lib-header-add-btn" class="page-icon-btn" data-act="toggle-lib-menu" data-menu="add" aria-haspopup="menu" aria-expanded="${menu === "add"}" title="${esc(t("customGames.addTitle"))}" aria-label="${esc(t("customGames.addTitle"))}">
+            ${icon("plus", 16)}
+          </button>
+          <div id="lib-add-menu" class="sort-dropdown-menu header-add-menu${menu === "add" ? " show" : ""}" role="menu" aria-label="${esc(t("customGames.addTitle"))}">
+            <button type="button" class="sort-menu-item-btn lib-more-item" data-act="open-add-custom-game-modal" role="menuitem">${icon("plus", 14)}<span>${esc(t("customGames.addBtn"))}</span></button>
+            <button type="button" class="sort-menu-item-btn lib-more-item" data-act="import-custom-games-folder" role="menuitem">${icon("folder", 14)}<span>${esc(t("customGames.importFolderBtn"))}</span></button>
+          </div>
         </div>
         <div class="sort-dropdown-container" data-lib-menu-root="more">
           <button type="button" class="btn ghost icon-only lib-more-btn" data-act="toggle-lib-menu" data-menu="more" aria-haspopup="menu" aria-expanded="${menu === "more"}" title="${esc(t("lib.more"))}" aria-label="${esc(t("lib.more"))}">
@@ -272,7 +281,7 @@ export function renderLibraryToolbar(): string {
 export function syncLibraryToolbar(): void {
   const counts = quickViewCounts();
   document.querySelectorAll<HTMLElement>(".lib-quick-tabs [data-act='lib-quick-view']").forEach((btn) => {
-    const view = btn.dataset.view as QuickView | undefined;
+    const view = btn.dataset.quickView as QuickView | undefined;
     if (!view) return;
     const active = quickViewActive(view);
     btn.classList.toggle("active", active);

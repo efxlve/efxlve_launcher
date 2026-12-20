@@ -919,7 +919,7 @@ export function renderEpicItems(): string {
         "heart",
         t("lib.favEmptyTitle"),
         t("lib.favEmptyHint"),
-        `<button class="btn primary" data-act="lib-quick-view" data-view="all">${t("lib.favEmptyCta")}</button>`,
+        `<button class="btn primary" data-act="lib-quick-view" data-quick-view="all">${t("lib.favEmptyCta")}</button>`,
       )}`;
     }
     // The Installed view is a filter on the library, not an empty store: name
@@ -930,7 +930,7 @@ export function renderEpicItems(): string {
         "hard-drive",
         t("lib.noInstalledTitle"),
         t("lib.noInstalledHint"),
-        `<button class="btn primary" data-act="lib-quick-view" data-view="all">${esc(t("lib.favEmptyCta"))}</button>`,
+        `<button class="btn primary" data-act="lib-quick-view" data-quick-view="all">${esc(t("lib.favEmptyCta"))}</button>`,
       )}`;
     }
     // The first read after connecting Epic fetches the owned list and a metadata

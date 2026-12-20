@@ -228,7 +228,7 @@ function railLibraryRow(view: QuickView, label: string, iconName: IconName, coun
   const active = quickViewActive(view);
   const act = view === "all"
     ? `data-act="select-col-filter" data-col-id="all"`
-    : `data-act="lib-quick-view" data-view="${view}"`;
+    : `data-act="lib-quick-view"`;
   return `
     <button type="button" class="col-rail-row col-rail-library-row${active ? " active" : ""}" data-rail-row data-quick-view="${view}" data-search-name="${esc(label.toLowerCase())}" ${act}${active ? ` aria-current="true"` : ""} title="${esc(`${label} · ${t("col.gameCount", { count })}`)}">
       <span class="col-rail-row-icon">${icon(iconName, 15)}</span>

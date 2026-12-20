@@ -83,6 +83,8 @@ describe("library toolbar", () => {
     expect(html).toContain('data-act="toggle-lib-menu" data-menu="sort"');
     expect(html).toContain('data-act="toggle-lib-menu" data-menu="view"');
     expect(html).toContain('data-act="toggle-lib-menu" data-menu="more"');
+    expect(html).toContain('id="lib-header-add-btn"');
+    expect(html).toContain('id="lib-add-menu"');
     expect(html).toContain('id="lib-toolbar-filters-btn"');
     expect(html).toContain('id="sort-dropdown-menu"');
     expect(html).toContain('data-act="select-group-by" data-group-by="status"');
@@ -94,6 +96,20 @@ describe("library toolbar", () => {
     expect(html).toContain('data-lib-menu-root="view"');
     // Filters badge counts the active advanced filter.
     expect(html).toMatch(/id="lib-toolbar-filter-badge"[^>]*>1</);
+  });
+
+  it("orders View, +, then ⋯ and keeps quick views off the page-view data-view slot", () => {
+    const html = renderLibraryToolbar();
+    const viewAt = html.indexOf('data-menu="view"');
+    const addAt = html.indexOf('id="lib-header-add-btn"');
+    const moreAt = html.indexOf('data-menu="more"');
+    expect(viewAt).toBeGreaterThan(-1);
+    expect(addAt).toBeGreaterThan(viewAt);
+    expect(moreAt).toBeGreaterThan(addAt);
+    expect(html).not.toMatch(/data-act="lib-quick-view"[^>]*data-view=/);
+    expect(html).toContain('data-act="lib-quick-view" data-quick-view="all"');
+    expect(html).toContain('data-act="lib-quick-view" data-quick-view="installed"');
+    expect(html).toContain('data-act="lib-quick-view" data-quick-view="fav"');
   });
 
   it("opens exactly one menu at a time and closes the rest", () => {
@@ -118,6 +134,10 @@ describe("library toolbar", () => {
     closeLibraryMenus();
     expect(S.libOpenMenu).toBeNull();
     expect(document.querySelector<HTMLElement>('[data-menu="store"]')?.getAttribute("aria-expanded")).toBe("false");
+
+    setLibraryMenu("add");
+    expect(document.getElementById("lib-add-menu")?.classList.contains("show")).toBe(true);
+    expect(document.querySelector<HTMLElement>('[data-menu="add"]')?.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("uses radio semantics for quick views", () => {
@@ -140,14 +160,14 @@ describe("library toolbar", () => {
     S.libGroupBy = "status";
     syncLibraryToolbar();
 
-    const installed = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-view="installed"]');
+    const installed = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-quick-view="installed"]');
     expect(installed?.classList.contains("active")).toBe(false);
-    const fav = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-view="fav"]');
+    const fav = document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-quick-view="fav"]');
     expect(fav?.getAttribute("aria-pressed")).toBe("false");
 
     S.activeCollectionId = "fav";
     syncLibraryToolbar();
-    expect(document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-view="fav"]')?.classList.contains("active")).toBe(true);
+    expect(document.querySelector<HTMLElement>('[data-act="lib-quick-view"][data-quick-view="fav"]')?.classList.contains("active")).toBe(true);
 
     expect(document.getElementById("lib-toolbar-filter-badge")?.textContent).toBe("1");
     expect(document.getElementById("lib-toolbar-filters-btn")?.classList.contains("active")).toBe(true);

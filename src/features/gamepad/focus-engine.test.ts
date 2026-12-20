@@ -117,17 +117,17 @@ function buildLibraryDom(opts: {
   const tabAll = setBox(document.createElement("button"), { left: 90, top: 100, width: 42, height: 28 });
   tabAll.className = "lib-tab";
   tabAll.dataset.act = "lib-quick-view";
-  tabAll.dataset.view = "all";
+  tabAll.dataset.quickView = "all";
 
   const tabInstalled = setBox(document.createElement("button"), { left: 136, top: 100, width: 72, height: 28 });
   tabInstalled.className = "lib-tab active";
   tabInstalled.dataset.act = "lib-quick-view";
-  tabInstalled.dataset.view = "installed";
+  tabInstalled.dataset.quickView = "installed";
 
   const tabFav = setBox(document.createElement("button"), { left: 212, top: 100, width: 76, height: 28 });
   tabFav.className = "lib-tab";
   tabFav.dataset.act = "lib-quick-view";
-  tabFav.dataset.view = "fav";
+  tabFav.dataset.quickView = "fav";
 
   const searchWrap = setBox(document.createElement("div"), { left: 300, top: 96, width: 260, height: 34 });
   searchWrap.className = "lib-search-wrap";

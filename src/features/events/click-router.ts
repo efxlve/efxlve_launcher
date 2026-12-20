@@ -975,8 +975,8 @@ document.addEventListener("click", (e) => {
       resetCardChunk();
       render();
     }
-  } else if (act === "lib-quick-view" && (t.dataset.view === "all" || t.dataset.view === "installed" || t.dataset.view === "fav")) {
-    const view = t.dataset.view;
+  } else if (act === "lib-quick-view" && (t.dataset.quickView === "all" || t.dataset.quickView === "installed" || t.dataset.quickView === "fav")) {
+    const view = t.dataset.quickView;
     const prevCol = S.activeCollectionId;
     let nextCol: string | null = prevCol;
     let nextFilter = S.epicFilter;

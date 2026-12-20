@@ -253,14 +253,10 @@ export function updatePageHeader(): void {
     const filterRoot = document.getElementById("lib-filter-root");
     if (filterRoot) filterRoot.innerHTML = "";
   }
-  // Add and Import folder collapse into one `+` menu on the library header.
-  const libAddBtn = document.getElementById("lib-header-add-btn");
-  if (libAddBtn) {
-    libAddBtn.hidden = !showLibFilters;
-    if (!showLibFilters) {
-      document.getElementById("lib-add-menu")?.classList.remove("show");
-      if (S.libOpenMenu) S.libOpenMenu = null;
-    }
+  // The `+` add menu lives in the library toolbar; leaving the library drops its open state.
+  if (!showLibFilters) {
+    document.getElementById("lib-add-menu")?.classList.remove("show");
+    if (S.libOpenMenu) S.libOpenMenu = null;
   }
   // Library utility controls and far-right search live in the page header while viewing the library.
   const libHeaderToolbar = document.getElementById("lib-header-toolbar");

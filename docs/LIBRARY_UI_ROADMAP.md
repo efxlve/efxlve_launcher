@@ -135,8 +135,8 @@ toolbar shows the `Collections` toggle and the segmented quick views
     `Filters` with active-count badge). Labels collapse to icon + tooltip under
     1240 px.
   - **Actions:** Separated by a 1 px vertical hairline: quiet icon buttons for
-    `View` (`Grid` / `List` / `Split` + density), `⋯` overflow, and `+` (Add
-    custom game / Import folder).
+    `View` (`Grid` / `List` / `Split` + density), `+` (Add custom game / Import
+    folder), and `⋯` overflow.
   - **Far right (`#lib-header-search`):** `"Search games"` (`#lib-search-input`,
     120 ms debounce; `/` and `Ctrl+F` focus, `Esc` clears then blurs), matching
     the global search position on every other page.
@@ -205,8 +205,9 @@ when nothing is narrowed.
   while a collection/progress/series lens, quick view, query or advanced filter is
   active.
 - **Add** and **Import folder** collapse into one `+` button (`#lib-header-add-btn`,
-  `data-act="toggle-lib-menu" data-menu="add"`) with a menu (`#lib-add-menu`)
-  holding **Add custom game** and **Import a folder of games**.
+  `data-act="toggle-lib-menu" data-menu="add"`) rendered inside the library
+  toolbar (`renderLibraryUtilityBar`) between `View` and `⋯`, with a menu
+  (`#lib-add-menu`) holding **Add custom game** and **Import a folder of games**.
 - The old header **Filters** button is gone; the toolbar Filters button owns the
   panel and its badge. The header global search pill (`.page-search`) is hidden in
   Library; the toolbar search replaces it, while `Ctrl+K` keeps opening the palette
@@ -257,7 +258,7 @@ when nothing is narrowed.
 | Rail structure, counts, preview & collapsible sections | `src/features/collections/collections-rail.ts`, `src/styles/library.css`, `src/core/constants.ts`, `src/core/state.ts` | `COLLECTIONS` + `PROGRESS` split, pinned-first ordering, `+` details menu, collapsible `LIBRARY`/`COLLECTIONS`/`PROGRESS`/`SERIES`, series preview + show all, `refreshCollectionRailInPlace()`. |
 | Toolbar, search, menus, view popover | `src/features/library/library-toolbar.ts`, `src/features/library/library-options.ts`, `src/features/library/store-filter.ts`, `src/features/events/click-router.ts`, `src/features/events/input-listeners.ts` | Single `S.libOpenMenu` state, debounced library search (`/` focus, Esc clear), View popover with mode + density, overflow `⋯` menu, store menu integration. |
 | Context strip | `src/features/library/library-context.ts`, `src/features/library/library-filters.ts`, `src/features/library/library-view.ts` | Holds the active lens and filter chips; keeps pin/edit/snapshot/auto-update/series actions and Save filters; `syncLibraryContextInPlace()` for data patches. |
-| Header | `index.html`, `src/core/nav.ts`, `src/core/selectors.ts` | Context-aware count (`X of Y games`), single `+` menu, header Filters/global search hidden in Library. |
+| Header | `index.html`, `src/core/nav.ts`, `src/core/selectors.ts` | Context-aware count (`X of Y games`), header mounts `#lib-header-toolbar` / `#lib-header-search`, header Filters/global search hidden in Library. |
 | Grouping | `src/features/library/library-groups.ts`, `src/features/library/library-view.ts` | `libraryGroupsFor()` single-group suppression; lighter shelf headers; shared decision across render/patch/append/store-filter paths. |
 | Sticky behaviour | `src/features/library/library-head.ts`, `src/styles/library.css` | `.lib-head.lib-toolbar` sticky under the page header, hides on downward scroll, returns on upward scroll. |
 | Full Screen / gamepad | `src/features/gamepad/couch-shell.ts`, `src/features/gamepad/gamepad.ts`, `src/features/gamepad/focus-engine.test.ts` | Sub-bar tools, bumper cycling over quick views + rail rows, updated focus fixtures. |

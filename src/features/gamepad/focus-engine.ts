@@ -71,6 +71,7 @@ function focusKeyOf(el: HTMLElement): string {
   if (el.id) return `el:${el.id}`;
   if (el.dataset.act) {
     const variant = [
+      el.dataset.quickView,
       el.dataset.tab,
       el.dataset.val,
       el.dataset.page,
