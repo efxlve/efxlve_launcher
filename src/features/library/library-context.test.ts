@@ -61,7 +61,7 @@ describe("library context strip", () => {
     const html = renderLibraryContext();
     expect(html).toContain('id="lib-context"');
     expect(html).toContain("Story");
-    expect(html).toContain(t("col.collectionTag"));
+    expect(html).not.toContain("lib-context-kind");
     expect(html).toContain(`1 ${t("common.installed")}`);
     // The header owns the visible count; the strip does not repeat it.
     expect(html).not.toContain(t("col.gameCount", { count: 1 }));
@@ -89,13 +89,12 @@ describe("library context strip", () => {
     S.activeCollectionId = "spider";
     S.libraryDataRev++;
     const html = renderLibraryContext();
-    expect(html).toContain(t("col.smartTag"));
     expect(html).toContain(`0 ${t("common.installed")}`);
+    expect(html).not.toContain("lib-context-kind");
     expect(html).not.toContain("lib-context-title");
-    expect(html).not.toContain("Marvel&#39;s Spider-Man");
+    expect(html).not.toContain("lib-context-rule");
+    expect(html).not.toContain(t("col.smartTag"));
     expect(html).not.toContain("Marvel's Spider-Man");
-    // The series rule survives as its field label only.
-    expect(html).toContain(`<span class="lib-context-rule">${t("col.fieldSeries")}</span>`);
     expect(html).not.toContain(t("col.gameCount", { count: 0 }));
   });
 
@@ -123,7 +122,9 @@ describe("library context strip", () => {
     S.activeCollectionId = "smart_action";
     S.libraryDataRev++;
     const html = renderLibraryContext();
-    expect(html).toContain(t("col.smartTag"));
+    expect(html).not.toContain("lib-context-kind");
+    expect(html).not.toContain(t("col.smartTag"));
+    // A rule that adds real information (Genre: Action) stays as a chip.
     expect(html).toContain("lib-context-rule");
     expect(html).toContain("lib-context-more");
     expect(html).toContain('data-act="snapshot-smart-collection"');
@@ -137,7 +138,7 @@ describe("library context strip", () => {
     S.activeCollectionId = "series:yakuza-like-a-dragon";
     const html = renderLibraryContext();
     expect(html).toContain("Yakuza: Like a Dragon");
-    expect(html).toContain(t("col.seriesTag"));
+    expect(html).not.toContain("lib-context-kind");
     expect(html).toContain('data-act="series-save"');
     expect(html).toContain('data-act="series-pin"');
     expect(html).toContain('data-act="series-snapshot"');
@@ -147,7 +148,7 @@ describe("library context strip", () => {
   it("renders a built-in progress lens with snapshot and clear only", () => {
     S.activeCollectionId = "smart:not-played";
     const html = renderLibraryContext();
-    expect(html).toContain(t("col.progressTag"));
+    expect(html).not.toContain("lib-context-kind");
     expect(html).toContain('data-act="snapshot-smart-collection"');
     expect(html).toContain("lib-context-more");
     expect(html).not.toContain('data-act="edit-collection"');
