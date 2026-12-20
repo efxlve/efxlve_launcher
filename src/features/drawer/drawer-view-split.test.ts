@@ -9,7 +9,7 @@ import type { EpicSummary } from "../../epic-model";
 // The shell roots exist before the app modules load, as in index.html: core/dom
 // captures them once at import time.
 document.body.innerHTML = `<section id="view"><div id="lib-results"></div></section><div id="modal-root"></div>`;
-const { closeModal } = await import("../../core/dom");
+const { closeModal, isGameOverlayOpen, isSplitGamePageOpen } = await import("../../core/dom");
 const { registerOpenSplitGamePage } = await import("../../core/render");
 const { setEpicSummaries } = await import("../../core/selectors");
 const { S } = await import("../../core/state");
@@ -89,6 +89,14 @@ describe("game page hosts", () => {
     openEpicModal("epic:a", false);
     expect(host.querySelector(".game-hub")).toBe(hub);
     expect(host.querySelector('.drawer-tab[data-tab="achievements"]')?.classList.contains("active")).toBe(true);
+  });
+
+  it("keeps the Split embedded game page out of the overlay back state", () => {
+    hydrateSplitGamePage();
+    expect(S.currentModalAppName).toBe("epic:a");
+    expect(isSplitGamePageOpen()).toBe(true);
+    // Back/Alt+Left must follow history instead of trying to dismiss this page.
+    expect(isGameOverlayOpen()).toBe(false);
   });
 
   it("closes the embedded page through the shared closeModal state reset", () => {

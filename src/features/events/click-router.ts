@@ -69,7 +69,7 @@ import { isOffline } from "../../core/offline";
 import { handleImageConnectivityChange } from "../../core/picture-cache";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { applyWinbarAppIcon } from "../../core/app-icon";
-import { closeModal, isSplitGamePageOpen, viewEl } from "../../core/dom";
+import { closeModal, isGameOverlayOpen, isSplitGamePageOpen, viewEl } from "../../core/dom";
 import { answerChoice, answerConfirm, askConfirm } from "../../core/confirm-dialog";
 import { answerPassword, cancelPassword } from "../../core/password-dialog";
 import { answerText, cancelText } from "../../core/text-dialog";
@@ -600,11 +600,11 @@ document.addEventListener("click", (e) => {
       render();
     }
   } else if (act === "page-back") {
-    if (S.currentModalAppName) {
-      closeGamePage();
-    } else {
-      navGoBack();
-    }
+    // The Split library's embedded game page is part of the workspace, not a
+    // dismissible overlay: Back follows navigation history there instead of
+    // closing a page the Split pane immediately mounts again.
+    if (isGameOverlayOpen()) closeGamePage();
+    else navGoBack();
   } else if (act === "goto-library") {
     pushNavHistory({ view: "library" });
     closeAllModals();
