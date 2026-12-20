@@ -28,8 +28,8 @@ records the shipped layout, the decisions behind it and open work.
 **Scope boundaries**
 
 - No backend, IPC or collection storage changes; collections, rules, pins and
-  IGDB sync keep their formats. Local UI preferences add two browser storage
-  keys (rail collapsed sections, plus the existing rail collapsed flag).
+  IGDB sync keep their formats. Local UI preferences persist in browser storage
+  (rail pin and collapsed sections).
 - No redesign of the game page, drawer, stores or visual theme/token system.
 - No new discovery features. Power features (group-by, pagination option, list
   view, alphabet rail, hidden games, cover art options) are kept.
@@ -42,41 +42,45 @@ records the shipped layout, the decisions behind it and open work.
 
 ```
 +-------+--------------------------------------------------------------------------------------+
-| app   | <-  Library   6 of 1,334 games                                    [+ ▾]              |  page header 56 px
+| app   | <-  Library   12 / 248 games    [Stores ▾][Sort & Group ▾][Filters 2] ... [Search]  |  page header 56 px (library tools + search mounted inside)
 | side  |--------------------------------------------------------------------------------------|
-| bar   | [Search library…            /]     [All Stores ▾][Sort ▾][Group ▾][Filters 2][View ▾][⋯] |  toolbar 44 px (sticky)
+| bar   | All | Installed | Favorites             [pinned chips...]          [Collections]   |  nav strip 36 px (below header, hidden in Split)
 |       |--------------------------------------------------------------------------------------|
-|       | [▣] The Walking Dead…  Smart · 6 games · 0 installed  [rule]  [Pin][Edit][⋯][×]     |  context strip (only when active)
+|       | [marker] The Walking Dead…  6 / 6 installed · 42h   [Pin][Edit][×]                  |  context strip (only when active)
 |       | +--------+  +--------+  +--------+  +--------+  +--------+  +--------+                |
 |       | | cover  |  | cover  |  | cover  |  | cover  |  | cover  |  | cover  |                |  grid
 |       | +--------+  +--------+  +--------+  +--------+  +--------+  +--------+                |
 +-------+--------------------------------------------------------------------------------------+
+```
 
-Collections rail (inside .lib-body, 232 px sticky column)
+The Collections panel is a 296 px slide-over drawer below `#page-header`; on
+windows wider than 1100 px it can be pinned as a 248 px sticky column inside
+`.lib-body` beside the grid. Header row carries the `Collections` title plus
+collapsible search, Manage collections, Pin/Unpin and Close actions; sections
+`COLLECTIONS`, `PROGRESS` and `SERIES` share one scroll list:
+
+```
 +---------------------------------+
-| [Q Search collections…]     ▦ ⏴ |
-| COLLECTIONS                  +  |
-|   📌 The Walking Dead…       6  |
-|   📌 Mafia                   5  |
-|      Life is Strange        7  |
+| Collections          [Q] [▦] [📌] [×] |
+| [Search collections…]           |
+| COLLECTIONS                    + |
+|   📌 The Walking Dead…        6 |
+|   📌 Mafia                    5 |
+|      Life is Strange          7 |
 | PROGRESS                        |
-|   Not played             1,227  |
-|   Almost finished           3   |
-|   Completed                22   |
-|   Forgotten                40   |
+|   Not played              1,227 |
+|   Almost finished            3  |
+|   Completed                 22  |
 | SERIES (23)                     |
-|   Zup!                     15   |
-|   Grand Theft Auto         11   |
-|   Resident Evil            11   |
-|   Call of Duty              9   |
-|   Assassin's Creed          8   |
+|   Zup!                      15  |
+|   Grand Theft Auto          11  |
+|   Resident Evil             11  |
 |   Show all 23 series            |
 +---------------------------------+
 ```
 
-When the rail is hidden (collapsed on wide, narrow drawer, or no rail) the
-toolbar shows the `Collections` toggle and the segmented quick views
-`All | Installed | Favorites` on its left, before the library search.
+The `All` / `Installed` / `Favorites` quick views, pinned chips and the
+`Collections` drawer trigger live in the nav strip below the header.
 
 ### 2.2 Collections rail (`src/features/collections/collections-rail.ts`)
 
@@ -106,12 +110,13 @@ toolbar shows the `Collections` toggle and the segmented quick views
 - **Collapsed sections:** `S.colRailCollapsedSections` persists under
   `efxlve-col-rail-sections`; toggling is handled in place by
   `toggleRailSection(key)`.
-- **Data:** `collectionRailData()` is memoised per library revision, collections
-  signature, pins and hidden count, and returns `collections`, `progress`,
-  `series`, `totalGames` and `coverage`.
-  `collectionRailSignature()` fingerprints the displayed rail; a changed
-  fingerprint makes `patchLibraryGridInPlace()` fall back to a full page rebuild.
-  Pin toggles and reorders refresh only the rail host via
+- **Data:** `collectionRailData()` is memoised per library revision, language,
+  collections signature, pins, separate-copies mode and shared-library flag,
+  and returns `collections`, `progress`, `series` and `totalGames`.
+  `collectionRailSignature()` returns that cache revision string so the grid
+  patch detects changed rail content without serialising the whole rail.
+  A changed fingerprint makes `patchLibraryGridInPlace()` fall back to a full
+  page rebuild. Pin toggles and reorders refresh only the rail host via
   `refreshCollectionRailInPlace()`.
 
 ### 2.3 Header utility bar & Navigation strip (`src/features/library/library-toolbar.ts`)
@@ -251,10 +256,11 @@ when nothing is narrowed.
 - Narrow (< 1100 px): rail becomes the drawer; toolbar shows `Collections` and
   quick views; menus anchor right; context strip wraps; toolbar labels are
   icon-only under 1280 px.
-- Full Screen / gamepad: the library toolbar keeps `.lib-head` so the focus engine
-  treats it as the `toolbar` region; LB/RB cycles the visible quick views and rail
-  rows; the couch sub-bar shows the header `+` button in Library. The rule builder,
-  editor modal and overview gallery stay in `#collection-root`.
+- Full Screen / gamepad: the library tools live in `#page-header` and the quick
+  views in `.lib-nav-strip`; LB/RB cycles the visible quick views, pinned chips,
+  the `Collections` trigger and rail rows; the couch sub-bar shows the header
+  `+` button in Library. The rule builder, editor modal and overview gallery
+  stay in `#collection-root`.
 
 ### 2.8 What stays unchanged
 
@@ -266,8 +272,9 @@ when nothing is narrowed.
 - Overview gallery (`open-col-gallery`) from the rail header and Settings.
 - Grid/list rendering, progressive chunks, cover warming, `patchLibraryGridInPlace`,
   alphabet rail, pagination option, hidden games, context menu, drawer.
-- Visual tokens and the theme system; pinned-header theme selectors still target
-  `#view.lib-head-pinned .lib-head`.
+- Visual tokens and the theme system; the header toolbar renders `.lib-head.lib-toolbar`
+  inside `#page-header` and the gamepad focus engine treats its popover menus as
+  the toolbar tier.
 
 ---
 
@@ -280,7 +287,7 @@ when nothing is narrowed.
 | Context strip | `src/features/library/library-context.ts`, `src/features/library/library-filters.ts`, `src/features/library/library-view.ts` | Holds the active lens and filter chips; keeps pin/edit/snapshot/auto-update/series actions and Save filters; `syncLibraryContextInPlace()` for data patches. |
 | Header | `index.html`, `src/core/nav.ts`, `src/core/selectors.ts` | Context-aware count (`X of Y games`), header mounts `#lib-header-toolbar` / `#lib-header-search`, header Filters/global search hidden in Library. |
 | Grouping | `src/features/library/library-groups.ts`, `src/features/library/library-view.ts` | `libraryGroupsFor()` single-group suppression; lighter shelf headers; shared decision across render/patch/append/store-filter paths. |
-| Sticky behaviour | `src/features/library/library-head.ts`, `src/styles/library.css` | `.lib-head.lib-toolbar` sticky under the page header, hides on downward scroll, returns on upward scroll. |
+| Toolbar styles | `src/styles/library.css` | `.lib-head.lib-toolbar` sits statically inside `#lib-header-toolbar`; no scroll auto-hide. |
 | Full Screen / gamepad | `src/features/gamepad/couch-shell.ts`, `src/features/gamepad/gamepad.ts`, `src/features/gamepad/focus-engine.test.ts` | Sub-bar tools, bumper cycling over quick views + rail rows, updated focus fixtures. |
 | Docs & locales | `docs/DESIGN_SYSTEM.md`, `docs/COLLECTIONS_ROADMAP.md`, `docs/LIBRARY_UI_ROADMAP.md`, `src/locales/*.json` | 16 locale files carry the new labels/menu/section keys. |
 
