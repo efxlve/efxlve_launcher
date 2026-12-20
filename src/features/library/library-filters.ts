@@ -17,6 +17,7 @@ import {
   genreSearchTokens,
   normalizeGenreList,
 } from "../../core/genres";
+import { isGameOverlayOpen } from "../../core/dom";
 import { icon } from "../../core/icons";
 import { libraryPlaytime, rawOf, sourceOfKey, storeKeysForTitle } from "../../core/selectors";
 import { S } from "../../core/state";
@@ -707,7 +708,7 @@ export function renderLibFilterPanel(base: EpicSummary[], resultCount: number): 
 /** Sync the toolbar Filters button, active badge, and open drawer counters. */
 export function syncLibFilterHeaderBtn(resultCount = Math.max(0, S.libraryVisibleCount)): void {
   const count = libFiltersActiveCount();
-  const showOnHeader = LIB_FILTERS_ENABLED && S.view === "library" && !S.currentModalAppName;
+  const showOnHeader = LIB_FILTERS_ENABLED && S.view === "library" && !isGameOverlayOpen();
   const btn = document.getElementById("lib-toolbar-filters-btn");
   if (btn) {
     btn.hidden = !showOnHeader;
@@ -741,7 +742,7 @@ export function mountLibFilterPanel(base: EpicSummary[], resultCount: number): v
     syncLibFilterHeaderBtn(resultCount);
     return;
   }
-  if (!LIB_FILTERS_ENABLED || !S.isFilterPanelOpen || S.view !== "library" || Boolean(S.currentModalAppName)) {
+  if (!LIB_FILTERS_ENABLED || !S.isFilterPanelOpen || S.view !== "library" || isGameOverlayOpen()) {
     S.isFilterPanelOpen = false;
     if (root.innerHTML) root.innerHTML = "";
     syncLibFilterHeaderBtn(resultCount);

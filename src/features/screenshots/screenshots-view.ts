@@ -9,7 +9,7 @@ import { summaryOf } from "../../core/selectors";
 
 import { isTauri } from "../../core/constants";
 import { loadShotPreviewCache, scheduleShotPreviewCacheSave } from "../../core/shot-preview-cache";
-import { modalRoot } from "../../core/dom";
+import { gamePageRoot } from "../../core/dom";
 import { emptyPanel, icon } from "../../core/icons";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -362,7 +362,7 @@ export function fetchAndRenderScreenshots(appName: string, title: string, force 
       S.loadingScreenshotsFor.delete(appName);
       if (S.currentModalAppName !== appName) return;
       S.loadedScreenshots.set(appName, items);
-      const badgeEl = modalRoot.querySelector('.drawer-tab[data-tab="screenshots"] .drawer-tab-badge');
+      const badgeEl = gamePageRoot().querySelector('.drawer-tab[data-tab="screenshots"] .drawer-tab-badge');
       if (badgeEl) badgeEl.remove();
 
       if (S.activeDrawerTab === "screenshots") {

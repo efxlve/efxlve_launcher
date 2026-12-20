@@ -69,7 +69,7 @@ import { isOffline } from "../../core/offline";
 import { handleImageConnectivityChange } from "../../core/picture-cache";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { applyWinbarAppIcon } from "../../core/app-icon";
-import { viewEl } from "../../core/dom";
+import { closeModal, isSplitGamePageOpen, viewEl } from "../../core/dom";
 import { answerChoice, answerConfirm, askConfirm } from "../../core/confirm-dialog";
 import { answerPassword, cancelPassword } from "../../core/password-dialog";
 import { answerText, cancelText } from "../../core/text-dialog";
@@ -169,6 +169,7 @@ import {
   toggleLibFilterPanel,
   updateLibraryFilterInPlace,
 } from "../library/library-view";
+import { hydrateSplitGamePage } from "../library/library-split";
 import { closeLibraryMenus, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
 import { syncCollectionRailActive } from "../collections/collections-rail";
 import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../library/library-filters";
@@ -411,9 +412,13 @@ document.addEventListener("click", (e) => {
     if (S.currentModalAppName) closeGamePage();
     closeAllModals();
     const targetView = t.dataset.view as View;
-    // Re-clicking Library while the grid is already on screen must not rebuild
-    // it: a full render re-requests every cover and drops the scroll position.
-    if (targetView === "library" && S.view === "library") return;
+    // Re-clicking Library while it is already on screen must not rebuild it: a
+    // full render re-requests every cover and drops the scroll position. The
+    // Split pane's embedded game page is restored if closing modals cleared it.
+    if (targetView === "library" && S.view === "library") {
+      hydrateSplitGamePage();
+      return;
+    }
     if (targetView === "discord") clearDiscordUnread();
     const settingsSection = targetView === "settings"
       ? ((t.dataset.settingsSection as import("../../core/types").SettingsSection | undefined) || "account")
@@ -1112,9 +1117,13 @@ document.addEventListener("click", (e) => {
   } else if (act === "lib-view-mode") {
     const mode = t.dataset.val as EpicViewMode;
     if ((mode === "grid" || mode === "list" || mode === "split") && mode !== S.epicViewMode) {
+      const embeddedOpen = S.epicViewMode === "split" && S.currentModalAppName !== null && isSplitGamePageOpen();
       S.epicViewMode = mode;
       localStorage.setItem("efxlve-view-mode", mode);
       document.querySelector(".lib-page")?.classList.toggle("is-split", mode === "split");
+      // Leaving Split drops the embedded game page; grid/list must not inherit
+      // an open game page state over a host that no longer exists.
+      if (embeddedOpen && mode !== "split") closeModal();
       document.querySelectorAll<HTMLElement>("[data-act='lib-view-mode']").forEach((b) => {
         b.classList.toggle("active", b.dataset.val === mode);
       });

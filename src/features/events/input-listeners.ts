@@ -18,7 +18,7 @@ import { syncCaseCustomStoreColors } from "../library/case-colors";
 import { scheduleAutoUpdate } from "../downloads/auto-update";
 import { cancelFinishCountdown, setDownloadFinishAction } from "../downloads/finish-action";
 import { epicSetDownloadLimit } from "../../epic-commands";
-import { collectionRoot, manageRoot, modalRoot, playtimeRoot, viewEl } from "../../core/dom";
+import { collectionRoot, isGameOverlayOpen, isSplitGamePageOpen, manageRoot, modalRoot, playtimeRoot, viewEl } from "../../core/dom";
 import { cancelChoice, cancelConfirm } from "../../core/confirm-dialog";
 import { answerPassword, cancelPassword } from "../../core/password-dialog";
 import { answerText, cancelText } from "../../core/text-dialog";
@@ -513,16 +513,18 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     // The achievements detail no longer has its own dismissal level: Escape
-    // closes the game page, as it does on every other tab.
-    const hadModal = Boolean(modalRoot.firstElementChild);
-    closeGamePage();
+    // closes the full-page game overlay. The Split pane's embedded game page is
+    // part of the library view and stays mounted.
+    const embeddedGame = isSplitGamePageOpen();
+    const hadModal = Boolean(modalRoot.firstElementChild) || embeddedGame;
+    if (!embeddedGame) closeGamePage();
     // Escape at the root of the classic couch shell is a second exit route for
     // keyboard users; an open page must consume the press first.
     if (!hadModal && S.isFullscreen) void setFullscreenMode(false);
   }
   if (
     S.view === "library" &&
-    !S.currentModalAppName &&
+    !isGameOverlayOpen() &&
     e.key === "/" &&
     !e.shiftKey &&
     !e.ctrlKey &&
@@ -669,7 +671,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (
     S.view === "library" &&
-    !S.currentModalAppName &&
+    !isGameOverlayOpen() &&
     (e.key === "ArrowDown" || e.key === "ArrowUp") &&
     !e.altKey &&
     !e.ctrlKey &&
@@ -711,7 +713,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (
     S.view === "library" &&
-    !S.currentModalAppName &&
+    !isGameOverlayOpen() &&
     (e.ctrlKey || e.metaKey) &&
     !e.altKey &&
     !e.shiftKey &&
@@ -727,7 +729,7 @@ document.addEventListener("keydown", (e) => {
       (S.view === "profile" && S.profileTab === "exophase"
         ? document.getElementById("exophase-search")
         : null) ||
-      (S.view === "library" && !S.currentModalAppName
+      (S.view === "library" && !isGameOverlayOpen()
         ? document.getElementById("lib-search-input")
         : null) ||
       document.getElementById("search") ||
@@ -1554,13 +1556,6 @@ window.addEventListener("mouseup", (e) => {
 
 window.addEventListener("focus", () => {
   if (isTauri) void refreshSteamInstalled();
-});
-
-// Double-clicking a Split tree game opens its full Game Page modal.
-document.addEventListener("dblclick", (e) => {
-  const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(".lib-split-row[data-id]");
-  const appName = row?.dataset.id;
-  if (appName) openEpicModal(appName);
 });
 
 // Enter key shortcut on authentication code input

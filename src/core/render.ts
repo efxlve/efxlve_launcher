@@ -58,7 +58,10 @@ export function openEpicModal(
   animateTabContent = true,
   initialTab?: DrawerTab,
 ): void {
-  if (isInitialOpen) {
+  // Split view embeds the game page in its right pane, so selecting a game
+  // there is not a history entry over the library.
+  const splitHosted = S.view === "library" && S.epicViewMode === "split";
+  if (isInitialOpen && !splitHosted) {
     // The drawer floats over the page it was opened from. The history entry
     // keeps that page so navigating back can restore it under the drawer. The
     // settings section travels with it: the page pushed one, and closing the
@@ -71,6 +74,21 @@ export function openEpicModal(
     });
   }
   openEpicModalImpl(appName, isInitialOpen, animateTabContent, initialTab);
+}
+
+let openSplitGamePageImpl: (appName: string, isInitialOpen: boolean) => void = () => {};
+
+/** Called once at startup to wire the Split pane's embedded game page opener. */
+export function registerOpenSplitGamePage(fn: (appName: string, isInitialOpen: boolean) => void): void {
+  openSplitGamePageImpl = fn;
+}
+
+/**
+ * Mounts the real game page inside the Split library's right pane. A remount
+ * after a results rebuild passes `false` to keep the active tab and scroll.
+ */
+export function openSplitGamePage(appName: string, isInitialOpen = true): void {
+  openSplitGamePageImpl(appName, isInitialOpen);
 }
 
 let presenceSyncImpl: () => void = () => {};

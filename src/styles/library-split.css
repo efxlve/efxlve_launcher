@@ -5,18 +5,21 @@
    ========================================================================== */
 
 .lib-split {
+  /* The top nav strip is hidden in Split, so the panes fill the viewport under
+     the header. */
+  --split-pane-h: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 60px);
   display: grid;
   grid-template-columns: 276px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-  min-height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 76px);
+  min-height: var(--split-pane-h);
 }
 
 /* --- Left master tree --- */
 .lib-split-nav {
   position: sticky;
   top: 0;
-  height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 76px);
+  height: var(--split-pane-h);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -334,359 +337,39 @@
   background: var(--surface-2);
 }
 
-/* --- Right detail showcase --- */
+/* --- Right pane: hosts the real .game-hub game page (same markup as the full overlay) --- */
 .lib-split-detail {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  height: var(--split-pane-h);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--surface-1);
-  overflow: hidden;
+  background: var(--bg);
+  container-type: inline-size;
 }
-
-.lib-split-hero {
-  position: relative;
-  height: clamp(220px, 29vh, 310px);
-  background: var(--surface-2);
-  overflow: hidden;
+.lib-split-detail .game-hub { min-height: 100%; }
+.lib-split-detail #gp-nav-back { display: none; }
+.lib-split-detail::-webkit-scrollbar { width: 10px; }
+.lib-split-detail::-webkit-scrollbar-track {
+  background: var(--scrollbar-track, rgba(0, 0, 0, 0.22));
 }
-
-.lib-split-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 22%;
-  display: block;
+.lib-split-detail::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--r-sm, 5px);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
-
-.lib-split-hero-fallback {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  color: var(--text-3);
-  background: radial-gradient(circle at 25% 30%, color-mix(in srgb, var(--accent) 18%, var(--surface-2)), var(--surface-1));
+.lib-split-detail::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
-
-.lib-split-hero-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.88) 0%,
-    rgba(0, 0, 0, 0.42) 48%,
-    rgba(0, 0, 0, 0.14) 100%
-  );
-  pointer-events: none;
-}
-
-.lib-split-hero-badges {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  z-index: 2;
-}
-
-.lib-split-hero-body {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 18px;
-  z-index: 2;
-  min-width: 0;
-}
-
-.lib-split-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.8);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
-}
-.lib-split-store-mark {
-  display: inline-flex;
-  align-items: center;
-}
-
-.lib-split-title {
-  margin: 4px 0 0;
-  font-size: clamp(22px, 2.2vw, 30px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  color: #fff;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-/* Action bar */
-.lib-split-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 12px 20px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-}
-
-.lib-split-bar-left {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.lib-split-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.lib-split-action .btn.full,
-.lib-split-action .btn {
-  width: auto;
-  min-width: 144px;
-  height: 38px;
-  padding: 0 20px;
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.lib-split-metrics {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-
-.lib-split-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.lib-split-metric-label {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-
-.lib-split-metric-val {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.lib-split-bar-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.lib-split-open-btn {
-  height: 34px;
-  padding: 0 12px;
-  gap: 6px;
-}
-
-/* Body 2-column cards */
-.lib-split-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.85fr);
-  gap: 14px;
-  padding: 16px 20px 20px;
-}
-
-.lib-split-main,
-.lib-split-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-
-.lib-split-card {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.lib-split-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.lib-split-card-head h3 {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-2);
-}
-
-.lib-split-desc {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.58;
-  color: var(--text-2);
-  white-space: pre-line;
-  display: -webkit-box;
-  -webkit-line-clamp: 7;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.lib-split-desc.is-empty { color: var(--text-3); font-style: italic; }
-
-.lib-split-muted {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--text-3);
-}
-
-.lib-split-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.lib-split-tag {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-1);
-  color: var(--text-2);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
-.lib-split-col-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.lib-split-col-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface-1);
-  color: var(--text-2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: color var(--ease), border-color var(--ease), background-color var(--ease);
-}
-.lib-split-col-pill:hover {
-  color: var(--text);
-  border-color: var(--accent);
-  background: var(--surface-3);
-}
-
-.lib-split-link-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: color var(--ease), background-color var(--ease);
-}
-.lib-split-link-btn:hover {
-  color: var(--text);
-  background: var(--surface-3);
-}
-
-/* Achievements widget */
-.lib-split-plat { display: inline-flex; align-items: center; }
-.lib-split-ach-pct { font-size: 13px; font-weight: 700; color: var(--text); }
-.lib-split-ach-bar {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.lib-split-ach-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transition: width 220ms ease;
-}
-.lib-split-ach-card.is-done .lib-split-ach-fill { background: var(--ok); }
-.lib-split-ach-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.lib-split-ach-nums {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-2);
-}
-
-/* Facts definition list */
-.lib-split-facts {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.lib-split-fact {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12.5px;
-}
-.lib-split-fact dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-3);
-  flex: 0 0 auto;
-}
-.lib-split-fact dd {
-  margin: 0;
-  color: var(--text);
-  font-weight: 500;
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The full Game Page collapses its overview sidebar on a 1280 px viewport; the
+   Split pane is narrower than the viewport, so decide from the pane width. */
+@container (max-width: 1040px) {
+  .lib-split-detail .hub-overview-layout { grid-template-columns: 1fr; }
 }
 
 /* RTL adjustments */
@@ -701,14 +384,8 @@ html[dir="rtl"] .lib-split-row { padding: 0 8px 0 28px; }
 html[dir="rtl"] .lib-split-row-wrap.is-active { box-shadow: inset -2px 0 0 var(--accent); }
 html[dir="rtl"] .lib-split-dot { right: auto; left: 10px; }
 html[dir="rtl"] .lib-split-quick-play { right: auto; left: 4px; }
-html[dir="rtl"] .lib-split-fact dd { text-align: left; }
 
 /* Responsive fallbacks */
-@container (max-width: 960px) {
-  .lib-split-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @media (max-width: 860px) {
   .lib-split {
     grid-template-columns: minmax(0, 1fr);

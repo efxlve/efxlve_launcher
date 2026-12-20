@@ -35,7 +35,11 @@ export function focusScopeKey(): string {
     const id = overlay.id || rootId || overlay.className.split(/\s+/)[0] || "overlay";
     return `o:${id}`;
   }
-  if (S.currentModalAppName) return `game:${S.currentModalAppName}`;
+  // In Split view the game page is embedded beside the tree, so the view keeps
+  // one focus scope instead of switching to a per-game modal scope.
+  if (S.currentModalAppName && !(S.view === "library" && S.epicViewMode === "split")) {
+    return `game:${S.currentModalAppName}`;
+  }
   return `v:${S.view}`;
 }
 

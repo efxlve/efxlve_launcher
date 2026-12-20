@@ -63,7 +63,7 @@ import { clearAchievementAnswer, storeAchievementAnswer } from "../../core/achie
 import { clearStoreAchievementMemory } from "../../core/achievement-summaries";
 import { syncAchievementIcon } from "../../core/achievements";
 import { appMinimize, appRestoreWindow, appSetAutostart } from "../../core/window";
-import { modalRoot } from "../../core/dom";
+import { gamePageRoot } from "../../core/dom";
 
 import {
   steamDirectCleanupPartial,
@@ -100,6 +100,7 @@ import {
   registerGamepadHud,
   registerNotify,
   registerOpenEpicModal,
+  registerOpenSplitGamePage,
   registerPresenceSync,
   registerRender,
   registerRepaintGameHero,
@@ -361,6 +362,7 @@ export async function initApp(hooks: {
   registerCloseAllModals(hooks.closeAllModals);
   registerGamepadHud(updateGamepadHud);
   registerOpenEpicModal(openEpicModal);
+  registerOpenSplitGamePage((appName, isInitialOpen) => openEpicModal(appName, isInitialOpen));
   registerRepaintGameHero(repaintGameHero);
   registerPresenceSync(syncPresence);
   registerNotify((input) => pushNotification(input));
@@ -1794,7 +1796,7 @@ export async function initApp(hooks: {
         S.loadedScreenshots.set(id, [item, ...existing.filter((x) => x.file_path !== item.file_path)]);
 
         if (S.currentModalAppName === id) {
-          const badgeEl = modalRoot.querySelector('.drawer-tab[data-tab="screenshots"] .drawer-tab-badge');
+          const badgeEl = gamePageRoot().querySelector('.drawer-tab[data-tab="screenshots"] .drawer-tab-badge');
           if (badgeEl) badgeEl.remove();
 
           if (S.activeDrawerTab === "screenshots") {

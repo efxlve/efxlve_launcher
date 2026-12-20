@@ -16,6 +16,7 @@
  */
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
+import { isGameOverlayOpen } from "../../core/dom";
 import { MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
 import { uniqueStoreSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
@@ -263,9 +264,9 @@ export function mountLibraryHeaderToolbar(show: boolean): boolean {
       const clear = searchHost.querySelector<HTMLElement>(".lib-search-clear");
       if (clear) clear.hidden = S.query.length === 0;
     }
-    searchHost.hidden = Boolean(S.currentModalAppName);
+    searchHost.hidden = isGameOverlayOpen();
   }
-  host.hidden = Boolean(S.currentModalAppName);
+  host.hidden = isGameOverlayOpen();
   return true;
 }
 

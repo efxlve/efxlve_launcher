@@ -22,10 +22,11 @@
   border-bottom: 1px solid var(--line);
 }
 .lib-page.col-rail-collapsed .lib-nav-strip,
-.lib-page.is-split .lib-nav-strip,
 .lib-page.no-rail .lib-nav-strip {
   display: flex;
 }
+/* Split carries its own tree + Installed toggle, so the top quick-view strip hides. */
+.lib-page.is-split .lib-nav-strip { display: none; }
 .lib-page.no-rail .lib-nav-right { display: none; }
 .lib-nav-left {
   display: flex;

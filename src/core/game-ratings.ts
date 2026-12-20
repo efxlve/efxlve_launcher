@@ -477,7 +477,10 @@ async function runIgdbSync(options: IgdbSyncOptions): Promise<IgdbSyncOutcome> {
   };
 
   const waitForModalClose = async (): Promise<void> => {
-    while (S.currentModalAppName) {
+    // The Split pane's embedded game page is part of the library view; only a
+    // full-page overlay pauses the background enrichment pass.
+    const splitHosted = () => S.view === "library" && S.epicViewMode === "split";
+    while (S.currentModalAppName && !splitHosted()) {
       if (options.isCancelled?.()) return;
       await sleep(1500);
       if (S.offlineMode) return;

@@ -13,7 +13,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { isTauri, NO_DESC } from "../../core/constants";
 import { currentLanguage, t } from "../../i18n";
-import { modalRoot } from "../../core/dom";
+import { gamePageRoot, modalRoot, splitGameHost } from "../../core/dom";
 import { wireHorizontalWheelStrips } from "../../core/horizontal-wheel";
 import { isGamePinned, syncSidebarGameActive } from "../../core/sidebar-games";
 
@@ -84,6 +84,7 @@ import { xboxServiceNotice } from "../accounts/xbox-service-notice";
 import { buildSteamRequirements, steamLanguage } from "./steam-details";
 
 import { invalidateLibraryVisibleCache } from "../library/library-view";
+import { markSplitSelection } from "../library/library-split";
 import { fetchAndRenderScreenshots, forgetGameScreenshots, renderDrawerScreenshots, renderMomentsStrip } from "../screenshots/screenshots-view";
 import { overlayAntiCheatOverride, webAppPageVisible } from "../../core/page-visibility";
 import { cachedNotes, notesForScope, onNotesChanged } from "../notes/notes-client";
@@ -558,7 +559,7 @@ export function repaintGameActions(appName: string): void {
 /** Updates the primary download button's percentage on the open game page. */
 export function patchGameDownloadButton(appName: string, percent: number): boolean {
   if (S.currentModalAppName !== appName) return false;
-  const button = modalRoot.querySelector<HTMLElement>(
+  const button = gamePageRoot().querySelector<HTMLElement>(
     `.gp-actions [data-dlbtn="${appName}"]`,
   );
   if (!button) return false;
@@ -1298,13 +1299,13 @@ function ensureOverviewData(s: EpicSummary): void {
         if (details.hero_url && !S.customHeroes[appName]) {
           // The store answer is cached, the picture behind it must be too: keep
           // both the image and its blurred backdrop on the same cached URL.
-          const heroEl = modalRoot.querySelector<HTMLImageElement>(".gp-hero-img");
+          const heroEl = gamePageRoot().querySelector<HTMLImageElement>(".gp-hero-img");
           if (heroEl) {
             heroEl.dataset.imgUrl = details.hero_url;
             heroEl.dataset.imgWidth = String(IMAGE_HERO_WIDTH);
             heroEl.src = cachedImage(details.hero_url, IMAGE_HERO_WIDTH);
           }
-          const bgEl = modalRoot.querySelector<HTMLElement>(".gp-hero-backdrop");
+          const bgEl = gamePageRoot().querySelector<HTMLElement>(".gp-hero-backdrop");
           if (bgEl) {
             bgEl.dataset.imgUrl = details.hero_url;
             bgEl.dataset.imgWidth = String(IMAGE_HERO_WIDTH);
@@ -1436,7 +1437,7 @@ export function paintIgdbHeroArt(appName: string): void {
   if (!s || epicWideArt(s)) return;
   const art = igdbHeroArt(appName);
   if (!art) return;
-  const heroEl = modalRoot.querySelector<HTMLImageElement>(".gp-hero-img");
+  const heroEl = gamePageRoot().querySelector<HTMLImageElement>(".gp-hero-img");
   if (!heroEl) {
     // The page opened before any picture existed, so the hero rendered with no
     // image slot at all. Repaint it now that key art has landed.
@@ -1447,7 +1448,7 @@ export function paintIgdbHeroArt(appName: string): void {
   heroEl.dataset.imgUrl = art;
   heroEl.dataset.imgWidth = String(IMAGE_HERO_WIDTH);
   heroEl.src = cachedImage(art, IMAGE_HERO_WIDTH);
-  const bgEl = modalRoot.querySelector<HTMLElement>(".gp-hero-backdrop");
+  const bgEl = gamePageRoot().querySelector<HTMLElement>(".gp-hero-backdrop");
   if (bgEl) {
     bgEl.dataset.imgUrl = art;
     bgEl.dataset.imgWidth = String(IMAGE_HERO_WIDTH);
@@ -1544,7 +1545,7 @@ export function repaintGameHero(appName: string): void {
     if (!sCheck || !storeKeysForTitle(sCheck.originalTitle || sCheck.title).includes(appName)) return;
   }
   const s = summaryOf(openApp);
-  const heroEl = modalRoot.querySelector<HTMLElement>(".gp-hero");
+  const heroEl = gamePageRoot().querySelector<HTMLElement>(".gp-hero");
   if (!s || !heroEl) return;
   setGameSceneArt(epicWideArt(s) || s.cover);
   const g = rawOf(openApp);
@@ -1573,7 +1574,18 @@ export function openEpicModal(
   }
   const s = summaryOf(appName);
   if (!s) return;
-  document.body.classList.add("game-hub-open");
+  const splitHost = splitGameHost();
+  const host = splitHost ?? modalRoot;
+  if (splitHost) {
+    // Split view embeds the real game page in its right pane: the library
+    // header stays visible and the tree keeps the selected row highlighted.
+    splitHost.dataset.libItem = appName;
+    splitHost.setAttribute("aria-label", s.title);
+    markSplitSelection(appName);
+    document.body.classList.remove("game-hub-open");
+  } else {
+    document.body.classList.add("game-hub-open");
+  }
   // The acrylic backdrop follows the page the player just opened.
   setGameSceneArt(epicWideArt(s) || s.cover);
   // The game page lives in the main webview; the storefront is a native child
@@ -1667,29 +1679,29 @@ export function openEpicModal(
 
   // Tab switch / live refresh on the SAME game: patch the tab strip and content only.
   const contentEl = document.getElementById("drawer-tab-content");
-  if (!isInitialOpen && isSameApp && contentEl && modalRoot.querySelector(".game-hub")) {
+  if (!isInitialOpen && isSameApp && contentEl && host.querySelector(".game-hub")) {
     const tabs = document.getElementById("drawer-tabs-scrollable");
-    modalRoot.querySelectorAll<HTMLElement>(".drawer-tab").forEach((btn) => {
+    host.querySelectorAll<HTMLElement>(".drawer-tab").forEach((btn) => {
       const active = btn.dataset.tab === S.activeDrawerTab;
       btn.classList.toggle("active", active);
       if (active && tabs) ensureTabVisible(btn, tabs);
     });
-    // The game page scrolls in `.overlay`; the achievement panes are only
-    // inner scrollers. Rebuilding the tab must not throw the reader back to
-    // the hero when they pick an achievement.
-    const overlay = modalRoot.querySelector<HTMLElement>(".overlay");
-    const pageScroll = overlay?.scrollTop ?? 0;
+    // The game page scrolls in `.overlay` as a full page, or in the Split pane
+    // host itself. Rebuilding the tab must not throw the reader back to the
+    // hero when they pick an achievement.
+    const scroller = host.querySelector<HTMLElement>(":scope > .overlay") ?? host;
+    const pageScroll = scroller.scrollTop;
     const achList = contentEl.querySelector<HTMLElement>(".ach-list-container");
     const achScroll = achList ? achList.scrollTop : 0;
     contentEl.innerHTML = renderActiveTab(s, partner, antiCheat);
-    if (overlay) overlay.scrollTop = pageScroll;
+    scroller.scrollTop = pageScroll;
     if (achScroll > 0) {
       const next = contentEl.querySelector<HTMLElement>(".ach-list-container");
       if (next) next.scrollTop = achScroll;
     }
-    const dlcTab = modalRoot.querySelector('.drawer-tab[data-tab="dlcs"]');
+    const dlcTab = host.querySelector('.drawer-tab[data-tab="dlcs"]');
     if (dlcTab) dlcTab.outerHTML = tabButton("dlcs", t("drawer.dlcs"));
-    const actions = modalRoot.querySelector(".gp-actions");
+    const actions = host.querySelector(".gp-actions");
     if (actions) actions.innerHTML = actionsHtml(s, partner);
     paintGameHeaderMeta(s, partner);
     paintGameMeta(s);
@@ -1721,8 +1733,7 @@ export function openEpicModal(
        ${tabButton("notes", t("drawer.notes"))}
        ${tabButton("specs", t("drawer.specs"))}`;
 
-  modalRoot.innerHTML = `
-    <div class="overlay">
+  const hubHtml = `
       <div class="game-hub">
         <div class="gp-hero${isCustomGame ? " is-custom-game" : ""}${customLogo ? " has-custom-logo" : ""}${S.isAdjustingLogo && customLogo ? " is-adjusting-logo" : ""}">
           ${renderGameHeroInnerHtml(s, partner, antiCheat)}
@@ -1741,9 +1752,10 @@ export function openEpicModal(
           </div>
           <div id="drawer-tab-content">${renderActiveTab(s, partner, antiCheat)}</div>
         </div>
-      </div>
-    </div>`;
-  wireHorizontalWheelStrips(modalRoot);
+      </div>`;
+  host.innerHTML = splitHost ? hubHtml : `<div class="overlay">${hubHtml}</div>`;
+  if (splitHost && (isInitialOpen || !isSameApp)) splitHost.scrollTop = 0;
+  wireHorizontalWheelStrips(host);
 
   if (!companion && !isGog && !S.dlcCache.has(appName)) {
     epicGetGameDlcs(appName)
@@ -1752,7 +1764,7 @@ export function openEpicModal(
         const cur = summaryOf(appName);
         if (cur) cur.dlcCount = res.dlcs.length;
         if (S.currentModalAppName !== appName) return;
-        const dlcTab = modalRoot.querySelector('.drawer-tab[data-tab="dlcs"]');
+        const dlcTab = gamePageRoot().querySelector('.drawer-tab[data-tab="dlcs"]');
         if (dlcTab) dlcTab.outerHTML = tabButton("dlcs", t("drawer.dlcs"));
       })
       .catch(() => {});
@@ -4482,7 +4494,7 @@ async function loadCompanionStoreDetails(appName: string, title: string, force =
         const g = rawOf(appName);
         featuresEl.innerHTML = renderGameFeatures(s, g, gamePartner(s, g), gameAntiCheat(s, g), S.loadedRequirements.get(appName), igdbTagsFor(appName));
       }
-      const dlcTab = modalRoot.querySelector('.drawer-tab[data-tab="dlcs"]');
+      const dlcTab = gamePageRoot().querySelector('.drawer-tab[data-tab="dlcs"]');
       if (dlcTab) dlcTab.outerHTML = tabButton("dlcs", t("drawer.dlcs"));
     }
   } catch (e) {
@@ -4537,13 +4549,13 @@ function ensureSteamHeroArt(appName: string): Promise<void> {
     const url = art.hero || art.cover;
     if (!url || S.currentModalAppName !== appName) return;
     setGameSceneArt(url);
-    const heroEl = modalRoot.querySelector<HTMLImageElement>(".gp-hero-img");
+    const heroEl = gamePageRoot().querySelector<HTMLImageElement>(".gp-hero-img");
     if (heroEl) {
       heroEl.dataset.imgUrl = url;
       heroEl.dataset.imgWidth = String(IMAGE_HERO_WIDTH);
       heroEl.src = cachedImage(url, IMAGE_HERO_WIDTH);
     }
-    const bgEl = modalRoot.querySelector<HTMLElement>(".gp-hero-backdrop");
+    const bgEl = gamePageRoot().querySelector<HTMLElement>(".gp-hero-backdrop");
     if (bgEl) {
       bgEl.dataset.imgUrl = url;
       bgEl.dataset.imgWidth = String(IMAGE_HERO_WIDTH);
@@ -4588,7 +4600,7 @@ async function loadSteamDetails(appName: string, force = false): Promise<void> {
       // 460x215 store header: stretched over the banner that header is the
       // pixelated picture this page used to show.
       const fallback = cachedSteamCover(appName.slice("steam::".length));
-      const heroEl = modalRoot.querySelector<HTMLImageElement>(".gp-hero-img");
+      const heroEl = gamePageRoot().querySelector<HTMLImageElement>(".gp-hero-img");
       if (heroEl && fallback) {
         heroEl.addEventListener("error", () => {
           // The same disk cache as the hero: the fallback is fetched once.
@@ -4621,7 +4633,7 @@ async function loadSteamDetails(appName: string, force = false): Promise<void> {
       }
       // The workshop row depends on a store category that only arrived with
       // these details, so the card's rows are rebuilt in place.
-      const linksBody = modalRoot.querySelector<HTMLElement>("#gp-links-body");
+      const linksBody = gamePageRoot().querySelector<HTMLElement>("#gp-links-body");
       if (linksBody) linksBody.innerHTML = gameLinkRows(s);
     }
   } catch {

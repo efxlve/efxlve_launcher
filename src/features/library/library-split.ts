@@ -1,41 +1,28 @@
 /**
  * Split (master-detail) library view: collapsible collections-and-games tree
- * on the left paired with a live game showcase on the right.
+ * on the left paired with the real Game Page embedded in the right pane.
  *
  * Designed as an optional third view mode (`S.epicViewMode === "split"`) next
- * to Grid and List. Reuses existing hero art, live card patching hooks
- * (`data-lib-item`, `data-card-action`, `data-badge-host`, `data-lib-playtime`,
- * `data-lib-ach`) and opens the full Game Page modal on demand.
+ * to Grid and List. Selecting a game mounts the same `.game-hub` page the
+ * full-page overlay uses (`openEpicModal` renders into `#lib-split-detail`
+ * while Split view is active), so hero art, actions, tabs and live patches
+ * are shared rather than duplicated.
  */
 
 import { collectionMarker, isCollectionIcon } from "../../core/collection-icons";
 import { MAX_PINNED_COLLECTIONS } from "../../core/collection-pins";
+import { closeModal } from "../../core/dom";
 import { collectionMatch, matchCollectionGame } from "../../core/game-collections";
-import { gameRatingOf } from "../../core/game-ratings";
 import {
-  achSummaryOf,
   coverThumb,
-  epicActionButtons,
-  epicDlProgress,
   installPathIssue,
-  isAchievementSetComplete,
   isAppDownloading,
-  libraryCardBadge,
-  libraryDlBar,
 } from "../../core/game-view";
-import { formatGenreLabel } from "../../core/genres";
-import { hltbStoryHoursOf } from "../../core/hltb-times";
-import { emptyState, epicPlatinumIcon, icon, type IconName } from "../../core/icons";
-import { cachedImage, IMAGE_HERO_WIDTH } from "../../core/picture-cache";
-import {
-  epicWideArt,
-  libraryPlaytime,
-  sourceOfKey,
-  storeKeysForTitle,
-  summaryOf,
-} from "../../core/selectors";
+import { emptyState, icon } from "../../core/icons";
+import { openSplitGamePage } from "../../core/render";
+import { summaryOf } from "../../core/selectors";
 import { S } from "../../core/state";
-import { esc, fmtBytes, fmtPlaytime } from "../../core/utils";
+import { esc } from "../../core/utils";
 import type { EpicSummary } from "../../epic";
 import { t } from "../../i18n";
 import {
@@ -44,10 +31,7 @@ import {
   smartCollectionMembership,
   summaryMatchesSmartMembership,
 } from "../collections/collection-rule-facts";
-import { storeLogo } from "../store/store-logos";
-import { effectiveInstallSize, genresOf, studioOf } from "./library-filters";
-import { effectiveReleaseYear } from "./library-sort";
-import { storeShortName } from "./store-filter";
+import { studioOf } from "./library-filters";
 
 /** Default maximum rows mounted per expanded tree group before "Show More". */
 export const SPLIT_GROUP_CHUNK = 60;
@@ -297,198 +281,48 @@ function renderSplitTreeBody(visible: EpicSummary[], activeApp: string | null): 
     .join("");
 }
 
-function collectionsContainingGame(s: EpicSummary): Array<{ id: string; name: string; emoji: string | null; smart: boolean }> {
-  const out: Array<{ id: string; name: string; emoji: string | null; smart: boolean }> = [];
-  for (const col of S.epicCollections) {
-    const smart = isSmartStoredCollection(col);
-    const hits = smart
-      ? summaryMatchesSmartMembership(smartCollectionMembership(collectionRulesOf(col)), s)
-      : matchCollectionGame(collectionMatch(col), s);
-    if (hits) {
-      out.push({
-        id: col.id,
-        name: col.name,
-        emoji: isCollectionIcon(col.emoji) ? col.emoji : null,
-        smart,
-      });
-    }
-  }
-  return out;
+/** Highlights one game row in the Split tree and remembers it as the selection. */
+export function markSplitSelection(appName: string): void {
+  S.splitSelectedAppName = appName;
+  const tree = document.getElementById("lib-split-tree");
+  if (!tree) return;
+  tree.querySelectorAll<HTMLElement>(".lib-split-row-wrap.is-active").forEach((wrap) => {
+    wrap.classList.remove("is-active");
+    const btn = wrap.querySelector<HTMLElement>(".lib-split-row");
+    btn?.classList.remove("is-active");
+    btn?.setAttribute("aria-selected", "false");
+  });
+  const nextWrap = tree.querySelector<HTMLElement>(`.lib-split-row-wrap[data-split-row="${CSS.escape(appName)}"]`);
+  if (!nextWrap) return;
+  nextWrap.classList.add("is-active");
+  const btn = nextWrap.querySelector<HTMLElement>(".lib-split-row");
+  btn?.classList.add("is-active");
+  btn?.setAttribute("aria-selected", "true");
 }
 
-function renderSplitAchievementsCard(s: EpicSummary): string {
-  const ach = achSummaryOf(s.appName);
-  const hasSet = Boolean(ach?.supported && ach.total_achievements > 0);
-  if (!hasSet) {
-    return `
-      <div class="lib-split-card">
-        <div class="lib-split-card-head">
-          <h3>${icon("trophy", 14)}<span>${esc(t("lib.colAchievements"))}</span></h3>
-        </div>
-        <p class="lib-split-muted">${esc(t("col.achNone"))}</p>
-      </div>`;
+/** Mounts the live Game Page in the Split right pane whenever a game is selected. */
+export function hydrateSplitGamePage(): void {
+  if (S.view !== "library" || S.epicViewMode !== "split") return;
+  const host = document.getElementById("lib-split-detail");
+  if (!host) {
+    if (S.currentModalAppName) closeModal();
+    return;
   }
-  const known = ach?.progress_known !== false;
-  const total = ach!.total_achievements;
-  const unlocked = known ? ach!.user_unlocked : 0;
-  const pct = total > 0 ? Math.round((unlocked / total) * 100) : 0;
-  const done = isAchievementSetComplete(ach);
-  return `
-    <div class="lib-split-card lib-split-ach-card${done ? " is-done" : ""}">
-      <div class="lib-split-card-head">
-        <h3>${done ? `<span class="lib-split-plat">${epicPlatinumIcon(16)}</span>` : icon("trophy", 14)}<span>${esc(t("lib.colAchievements"))}</span></h3>
-        <span class="lib-split-ach-pct tabular-nums">${pct}%</span>
-      </div>
-      <div class="lib-split-ach-bar"><span class="lib-split-ach-fill" style="width:${pct}%"></span></div>
-      <div class="lib-split-ach-foot">
-        <span class="lib-split-ach-nums tabular-nums" data-lib-ach>${unlocked} / ${total}</span>
-        <button type="button" class="lib-split-link-btn" data-act="epic-detail" data-id="${esc(s.appName)}">${esc(t("drawer.viewAchievements"))} ${icon("chevron-right", 13)}</button>
-      </div>
-    </div>`;
+  const appName = host.dataset.libItem || S.splitSelectedAppName || "";
+  if (!appName || !summaryOf(appName)) return;
+  const sameGame = S.currentModalAppName === appName;
+  if (sameGame && host.querySelector(".game-hub")) return;
+  // A remount after a results rebuild keeps the open tab; a newly selected
+  // game opens on Overview.
+  openSplitGamePage(appName, !sameGame);
 }
 
-export function renderSplitDetail(s: EpicSummary): string {
-  const heroUrl = epicWideArt(s);
-  const heroSrc = heroUrl ? cachedImage(heroUrl, IMAGE_HERO_WIDTH) : "";
-  const source = sourceOfKey(s.appName);
-  const storeName = storeShortName(source);
-  const studio = studioOf(s);
-  const year = effectiveReleaseYear(s);
-  const genres = genresOf(s).slice(0, 5);
-  const secs = libraryPlaytime({ appName: s.appName, title: s.title }).seconds;
-  const playText = secs > 0 ? fmtPlaytime(secs) : "—";
-  const installBytes = s.installed ? effectiveInstallSize(s) : 0;
-  const faved = S.epicFav.has(s.appName);
-  const dlProgress = epicDlProgress(s.appName);
-  const storyHours = hltbStoryHoursOf(s.appName, s.title);
-  const rating = gameRatingOf(s.appName, s.title);
-
-  const steamDesc = S.steamDetails.get(s.appName)?.shortDescription || "";
-  const descText = cleanPlainDescription(s.description || steamDesc);
-  const cols = collectionsContainingGame(s);
-  const storeCopies = storeKeysForTitle(s.title)
-    .map((key) => storeShortName(sourceOfKey(key)))
-    .filter((v, idx, arr) => arr.indexOf(v) === idx);
-  const storesLabel = storeCopies.length > 0 ? storeCopies.join(", ") : storeName;
-
-  const eyebrowParts = [storeName, studio, year ? String(year) : ""].filter(Boolean);
-
-  const facts: Array<{ iconName: IconName; label: string; value: string; numeric?: boolean }> = [
-    { iconName: "store", label: t("lib.colStore"), value: storesLabel },
-    {
-      iconName: s.installed ? "check" : "download",
-      label: t("lib.filterStatus"),
-      value: s.installed ? t("common.installed") : t("common.notInstalled"),
-    },
-  ];
-  if (year) facts.push({ iconName: "calendar", label: t("lib.filterYear"), value: String(year), numeric: true });
-  if (studio) facts.push({ iconName: "user", label: t("lib.filterDeveloper"), value: studio });
-  if (storyHours !== null && storyHours > 0) {
-    facts.push({ iconName: "clock", label: t("drawer.statStory"), value: `~${Math.round(storyHours)} ${t("common.hoursShort")}`, numeric: true });
-  }
-  if (rating !== null && rating > 0) {
-    facts.push({ iconName: "star", label: t("drawer.statReview"), value: `${Math.round(rating)} / 100`, numeric: true });
-  }
-
-  return `
-    <section class="lib-split-detail" id="lib-split-detail" data-lib-item="${esc(s.appName)}" aria-label="${esc(s.title)}">
-      <div class="lib-split-hero" data-card-art>
-        ${
-          heroSrc
-            ? `<img class="lib-split-hero-img" src="${esc(heroSrc)}" alt="" decoding="async" />`
-            : `<div class="lib-split-hero-fallback">${icon("gamepad-2", 44)}</div>`
-        }
-        <div class="lib-split-hero-scrim"></div>
-        <div class="lib-split-hero-badges" data-badge-host>${libraryCardBadge(s)}</div>
-        <div class="lib-split-hero-body">
-          <div class="lib-split-eyebrow">
-            <span class="lib-split-store-mark">${storeLogo(source, 14)}</span>
-            <span>${esc(eyebrowParts.join(" · "))}</span>
-          </div>
-          <h2 class="lib-split-title">${esc(s.title)}</h2>
-        </div>
-        ${libraryDlBar(s.appName, dlProgress)}
-      </div>
-
-      <div class="lib-split-bar">
-        <div class="lib-split-bar-left">
-          <div class="lib-split-action" data-card-action>${epicActionButtons(s, "full", { primaryOnly: true })}</div>
-          <div class="lib-split-metrics">
-            <div class="lib-split-metric">
-              <span class="lib-split-metric-label">${esc(t("lib.colPlaytime"))}</span>
-              <span class="lib-split-metric-val tabular-nums" data-lib-playtime>${esc(playText)}</span>
-            </div>
-            ${
-              installBytes > 0
-                ? `<div class="lib-split-metric">
-                    <span class="lib-split-metric-label">${esc(t("lib.colSize"))}</span>
-                    <span class="lib-split-metric-val tabular-nums">${esc(fmtBytes(installBytes))}</span>
-                  </div>`
-                : ""
-            }
-          </div>
-        </div>
-        <div class="lib-split-bar-right">
-          <button type="button" class="btn ghost icon-only${faved ? " faved" : ""}" data-act="epic-fav" data-id="${esc(s.appName)}" title="${esc(t("drawer.favTitle"))}" aria-label="${esc(t("drawer.favTitle"))}" aria-pressed="${faved}">${icon("heart", 15)}</button>
-          <button type="button" class="btn ghost icon-only" data-act="manage-game-collections" data-id="${esc(s.appName)}" title="${esc(t("drawer.addCollection"))}" aria-label="${esc(t("drawer.addCollection"))}">${icon("folder", 15)}</button>
-          <button type="button" class="btn ghost small lib-split-open-btn" data-act="epic-detail" data-id="${esc(s.appName)}">${icon("external", 14)}<span>${esc(t("lib.openGamePage"))}</span></button>
-        </div>
-      </div>
-
-      <div class="lib-split-body">
-        <div class="lib-split-main">
-          <div class="lib-split-card">
-            <div class="lib-split-card-head">
-              <h3>${icon("info", 14)}<span>${esc(t("drawer.aboutGame"))}</span></h3>
-            </div>
-            <p class="lib-split-desc${descText ? "" : " is-empty"}">${esc(descText || t("drawer.noDescription"))}</p>
-            ${
-              genres.length > 0
-                ? `<div class="lib-split-tags">${genres.map((g) => `<span class="lib-split-tag">${esc(formatGenreLabel(g))}</span>`).join("")}</div>`
-                : ""
-            }
-          </div>
-
-          <div class="lib-split-card">
-            <div class="lib-split-card-head">
-              <h3>${icon("layers", 14)}<span>${esc(t("lib.collections"))}</span></h3>
-              <button type="button" class="lib-split-link-btn" data-act="manage-game-collections" data-id="${esc(s.appName)}">${icon("plus", 13)}<span>${esc(t("drawer.addCollection"))}</span></button>
-            </div>
-            ${
-              cols.length > 0
-                ? `<div class="lib-split-col-pills">
-                    ${cols
-                      .map((c) => {
-                        const marker = c.emoji ? collectionMarker(c.emoji, 13) : icon(c.smart ? "sparkles" : "folder", 13);
-                        return `<button type="button" class="lib-split-col-pill" data-act="select-col-filter" data-col-id="${esc(c.id)}">${marker}<span>${esc(c.name)}</span></button>`;
-                      })
-                      .join("")}
-                  </div>`
-                : `<p class="lib-split-muted">${esc(t("lib.groupUncategorized"))}</p>`
-            }
-          </div>
-        </div>
-
-        <div class="lib-split-aside">
-          ${renderSplitAchievementsCard(s)}
-          <div class="lib-split-card">
-            <div class="lib-split-card-head">
-              <h3>${icon("sliders", 14)}<span>${esc(t("lib.colStore"))}</span></h3>
-            </div>
-            <dl class="lib-split-facts">
-              ${facts
-                .map(
-                  (f) => `<div class="lib-split-fact">
-                    <dt>${icon(f.iconName, 13)}<span>${esc(f.label)}</span></dt>
-                    <dd class="${f.numeric ? "tabular-nums" : ""}">${esc(f.value)}</dd>
-                  </div>`,
-                )
-                .join("")}
-            </dl>
-          </div>
-        </div>
-      </div>
-    </section>`;
+if (typeof window !== "undefined") {
+  // closeModal clears the embedded page; if Split is still on screen after the
+  // closing action settles, mount the selected game again.
+  window.addEventListener("efxlve-split-game-closed", () => {
+    queueMicrotask(() => hydrateSplitGamePage());
+  });
 }
 
 /** Renders the complete Split master-detail workspace for the given visible games. */
@@ -516,37 +350,16 @@ export function renderSplitLibrary(visible: EpicSummary[]): string {
           ${renderSplitTreeBody(visible, selected.appName)}
         </div>
       </aside>
-      ${renderSplitDetail(selected)}
+      <section class="lib-split-detail" id="lib-split-detail" data-lib-item="${esc(selected.appName)}" aria-label="${esc(selected.title)}"></section>
     </div>`;
 }
 
-/** Switches the active game in the right-hand showcase without rebuilding the tree. */
+/** Switches the active game: highlights its tree row and mounts its Game Page in the right pane. */
 export function selectSplitGame(appName: string): void {
   const s = lastVisibleById.get(appName) ?? summaryOf(appName);
   if (!s) return;
-  S.splitSelectedAppName = s.appName;
-
-  const tree = document.getElementById("lib-split-tree");
-  if (tree) {
-    tree.querySelectorAll<HTMLElement>(".lib-split-row-wrap.is-active").forEach((wrap) => {
-      wrap.classList.remove("is-active");
-      const btn = wrap.querySelector<HTMLElement>(".lib-split-row");
-      btn?.classList.remove("is-active");
-      btn?.setAttribute("aria-selected", "false");
-    });
-    const nextWrap = tree.querySelector<HTMLElement>(`.lib-split-row-wrap[data-split-row="${CSS.escape(s.appName)}"]`);
-    if (nextWrap) {
-      nextWrap.classList.add("is-active");
-      const btn = nextWrap.querySelector<HTMLElement>(".lib-split-row");
-      btn?.classList.add("is-active");
-      btn?.setAttribute("aria-selected", "true");
-    }
-  }
-
-  const detail = document.getElementById("lib-split-detail");
-  if (detail) {
-    detail.outerHTML = renderSplitDetail(s);
-  }
+  markSplitSelection(s.appName);
+  openSplitGamePage(s.appName);
 }
 
 /** Filters the left-hand Split tree in place without touching search focus or detail pane. */

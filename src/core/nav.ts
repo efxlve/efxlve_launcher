@@ -8,7 +8,7 @@
 
 import { CircleUserRound, createIcons } from "lucide";
 import { invoke } from "@tauri-apps/api/core";
-import { closeModal, dlBadge } from "./dom";
+import { closeModal, dlBadge, isGameOverlayOpen } from "./dom";
 import { appAvailable, appForView, appLabel } from "./apps";
 import { isCustomWebAppId } from "./custom-web-apps";
 import { updateSidebarGames } from "./sidebar-games";
@@ -33,7 +33,7 @@ import { loadScreenshotsPage } from "../features/screenshots/screenshots-page";
 export function updateSidebarActive(): void {
   const sidebar = document.getElementById("sidebar");
   if (!sidebar) return;
-  const gameOpen = Boolean(S.currentModalAppName);
+  const gameOpen = isGameOverlayOpen();
   // An app opened from the shelf belongs to Apps until it is pinned: then its
   // own tile carries the marker instead of the place it came from.
   const appView = appForView(S.view) !== undefined;
@@ -55,7 +55,7 @@ function syncPageGameCount(): void {
   const el = document.getElementById("lib-heading-count");
   if (!el) return;
   const visible = S.view === "library" && S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : totalLibraryGamesCount();
-  const show = S.view === "library" && !S.currentModalAppName && visible > 0;
+  const show = S.view === "library" && !isGameOverlayOpen() && visible > 0;
   const label = libraryHeadingLabel();
   if (el.textContent !== label) el.textContent = label;
   el.hidden = !show;
@@ -181,7 +181,8 @@ export function updatePageHeader(): void {
   }
   const title = document.getElementById("page-title");
   if (title) {
-    const game = S.currentModalAppName ? S.epicSummariesMap.get(S.currentModalAppName)?.title : null;
+    const overlayApp = isGameOverlayOpen() ? S.currentModalAppName : null;
+    const game = overlayApp ? S.epicSummariesMap.get(overlayApp)?.title : null;
     const titles: Partial<Record<View, string>> = {
       home: t("nav.home"),
       library: t("nav.library"),
@@ -247,7 +248,7 @@ export function updatePageHeader(): void {
       });
     }
   }
-  const showLibFilters = S.view === "library" && !S.currentModalAppName;
+  const showLibFilters = S.view === "library" && !isGameOverlayOpen();
   if (!showLibFilters && S.isFilterPanelOpen) {
     S.isFilterPanelOpen = false;
     const filterRoot = document.getElementById("lib-filter-root");
@@ -277,7 +278,7 @@ export function updatePageHeader(): void {
     profileShotBtn.hidden = S.view !== "profile" || !HAS_NATIVE_CAPTURE;
   }
   const back = document.getElementById("nav-back-btn") as HTMLButtonElement | null;
-  if (back) back.disabled = !S.currentModalAppName && !canNavBack();
+  if (back) back.disabled = !isGameOverlayOpen() && !canNavBack();
 }
 
 /**
@@ -511,8 +512,8 @@ function applyNavHistory(item: NavHistoryItem): void {
 export function updateNavHistoryUi(): void {
   const backBtn = document.getElementById("nav-back-btn") as HTMLButtonElement | null;
   if (backBtn) {
-    // The back arrow also closes an open game page (Hydra behavior).
-    const hasBack = Boolean(S.currentModalAppName) || canNavBack();
+    // The back arrow also closes an open full-page game overlay (Hydra behavior).
+    const hasBack = isGameOverlayOpen() || canNavBack();
     backBtn.disabled = !hasBack;
     backBtn.setAttribute("aria-disabled", String(!hasBack));
   }

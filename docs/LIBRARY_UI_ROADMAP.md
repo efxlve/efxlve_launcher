@@ -142,7 +142,8 @@ toolbar shows the `Collections` toggle and the segmented quick views
     the global search position on every other page.
 - **Navigation strip (`.lib-nav-strip`, 36 px, scrolls with page):**
   Shown directly under `#page-header` while the Collections rail is unpinned
-  (default) or in Split view; hides automatically when the rail is pinned. Left
+  (default); hides automatically when the rail is pinned and in Split view
+  (the Split tree carries its own search, Installed toggle and collections). Left
   side carries borderless text tabs (`All`, `Installed` and `Favorites` with
   inline counts when non-zero, a thin hairline divider, and up to three
   user-pinned collections) with a 2 px bottom accent underline on the active
@@ -156,10 +157,12 @@ toolbar shows the `Collections` toggle and the segmented quick views
   - **`Split` view** (`src/features/library/library-split.ts`) pairs a sticky
     276 px collapsible collections-and-games tree (in-place search, Installed-only
     toggle, Favorites, user collections, Uncategorized/All with progressive
-    chunks, hover quick-Play, arrow-key navigation, double-click to open full
-    Game Page) with a live right-hand showcase (wide hero banner, primary action
-    bar patched in place via `data-lib-item`, playtime/size metrics, About,
-    Collections pills, Achievements card, and store facts).
+    chunks, hover quick-Play, arrow-key navigation) with the existing Game Page
+    embedded in `#lib-split-detail`: `openEpicModal` renders the same `.game-hub`
+    markup into the Split pane (no `#modal-root` overlay, no history entry), so
+    hero art, actions, tabs and live patches are shared. Selecting a tree row
+    calls `openSplitGamePage(appName)`; `hydrateSplitGamePage()` remounts after a
+    results rebuild; leaving Split or closing the page goes through `closeModal()`.
   - The **`⋯`** menu holds Random game, Hide games and Refresh Library; the
     refresh item shows a spinner while a sync runs.
 - **One open menu:** `S.libOpenMenu` (`"store" | "sort" | "group" | "view" | "more" | "add" | null`)

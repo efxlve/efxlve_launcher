@@ -49,11 +49,36 @@ export const confirmRoot = document.getElementById("confirm-root") as HTMLElemen
 /** Theme designer & importer modal root. */
 export const themeModalRoot = document.getElementById("theme-modal-root") as HTMLElement;
 
+/** Split library's right-hand pane while Split view is mounted, otherwise null. */
+export function splitGameHost(): HTMLElement | null {
+  if (S.view !== "library" || S.epicViewMode !== "split") return null;
+  return document.getElementById("lib-split-detail");
+}
+
+/** Root hosting the open game page: the #modal-root overlay or the Split pane. */
+export function gamePageRoot(): HTMLElement {
+  if (modalRoot?.firstElementChild) return modalRoot;
+  return splitGameHost() ?? modalRoot;
+}
+
+/** True while the open game page is embedded in the Split library pane. */
+export function isSplitGamePageOpen(): boolean {
+  return Boolean(S.currentModalAppName) && !modalRoot?.firstElementChild && splitGameHost() !== null;
+}
+
+/** True while the game page covers the content area from #modal-root. */
+export function isGameOverlayOpen(): boolean {
+  return Boolean(S.currentModalAppName) && !isSplitGamePageOpen();
+}
+
 /** Close the game page and refresh the gamepad HUD. */
 export function closeModal(): void {
   // The original-size logo data URLs only exist for the page being closed.
   releaseLogoImages();
   modalRoot.innerHTML = "";
+  const splitDetail = document.getElementById("lib-split-detail");
+  const hadSplitGame = Boolean(splitDetail?.querySelector(".game-hub"));
+  if (hadSplitGame && splitDetail) splitDetail.innerHTML = "";
   S.currentModalAppName = null;
   S.isAdjustingLogo = false;
   document.body.classList.remove("game-hub-open");
@@ -70,4 +95,14 @@ export function closeModal(): void {
   syncGameSceneRest();
   updateGamepadHud(S.gamepadPolling);
   presenceSync();
+  if (hadSplitGame) {
+    try {
+      // Split's right pane stays on screen: let the closing action settle, then
+      // remount the selected game (an uninstall, for example, keeps the page
+      // open on its new Install state).
+      window.dispatchEvent(new CustomEvent("efxlve-split-game-closed"));
+    } catch {
+      // Non-window host (unit tests without events).
+    }
+  }
 }

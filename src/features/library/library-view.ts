@@ -7,7 +7,7 @@
  */
 
 import { INITIAL_CARD_CHUNK, LIB_PAGE_SIZES, LIBRARY_RESULTS_EVENT, MORE_CARD_CHUNK, PREFETCH_COVERS, isTauri } from "../../core/constants";
-import { viewEl } from "../../core/dom";
+import { isGameOverlayOpen, viewEl } from "../../core/dom";
 import { measureFolders, measuredSize } from "../../core/folder-size";
 import { formatGenreLabel, genreSearchTokens } from "../../core/genres";
 import { achSummaryOf, epicActionButtons, epicArt, epicArtUrl, epicDlProgress, isAppPlatinum, libraryCardBadge, libraryCoverStats, libraryDlBar, libraryInstalledIcon, libraryListDimmed, listAchievementCell, patchLibraryCardElement } from "../../core/game-view";
@@ -40,7 +40,7 @@ import { registerAlphaJumpHandler, syncLibraryAlphaRail } from "./library-alpha"
 import { initLibraryHeadAutoHide } from "./library-head";
 import { effectiveLibGroupBy, libraryGroupsFor, planGroupedLibraryMounts, renderGroupedLibraryItems } from "./library-groups";
 import { syncDensityMenu } from "./library-options";
-import { renderSplitLibrary } from "./library-split";
+import { hydrateSplitGamePage, renderSplitLibrary } from "./library-split";
 import { effectiveReleaseYear, libraryCollator, seriesSortKeys, titleComparator } from "./library-sort";
 import { customSortNameOf } from "./sort-name";
 import { collectionRailSignature, refreshCollectionRailInPlace, renderCollectionRail, syncCollectionRailActive } from "../collections/collections-rail";
@@ -1128,7 +1128,9 @@ export function patchLibraryGridInPlace(): boolean {
     const detail = resultsEl.querySelector<HTMLElement>("#lib-split-detail[data-lib-item]");
     const id = detail?.dataset.libItem;
     if (!detail || !id) return false;
-    patchLibraryCardElement(detail, id);
+    // The right pane hosts the live Game Page, which patches its own actions
+    // and tabs; only a missing mount needs a full rebuild.
+    if (S.currentModalAppName !== id || !detail.querySelector(".game-hub")) return false;
     syncLibraryContextInPlace();
     syncLibraryHeadingCount();
     if (S.isFilterPanelOpen) repaintLibFilterPanel();
@@ -1597,7 +1599,7 @@ export function syncLibraryHeadingCount(): void {
   const el = document.getElementById("lib-heading-count");
   if (!el) return;
   const visible = S.libraryVisibleCount >= 0 ? S.libraryVisibleCount : totalLibraryGamesCount();
-  const show = S.view === "library" && !S.currentModalAppName && visible > 0;
+  const show = S.view === "library" && !isGameOverlayOpen() && visible > 0;
   el.textContent = libraryHeadingLabel();
   el.hidden = !show;
 }
@@ -1615,6 +1617,7 @@ export function refreshLibraryResultsInPlace(): boolean {
   if (!resultsEl) return false;
   invalidateLibraryVisibleCache();
   resultsEl.innerHTML = renderEpicItems();
+  hydrateSplitGamePage();
   setupLibScrollObserver();
   syncLibraryHeadingCount();
   notifyLibraryResultsRendered();
@@ -1634,7 +1637,7 @@ export function repaintLibFilterPanel(): void {
 
 /** Open the library filter slide-over panel without rebuilding `#view`. */
 export function openLibFilterPanel(): void {
-  if (S.view !== "library" || S.currentModalAppName) return;
+  if (S.view !== "library" || isGameOverlayOpen()) return;
   S.isFilterPanelOpen = true;
   closeLibraryMenus();
   ensureGameRatingsLoaded();
@@ -1876,6 +1879,7 @@ export function updateLibraryFilterInPlace(): boolean {
 
   invalidateLibraryVisibleCache();
   resultsEl.innerHTML = renderEpicItems();
+  hydrateSplitGamePage();
   setupLibScrollObserver();
   notifyLibraryResultsRendered();
   syncLibraryToolbar();

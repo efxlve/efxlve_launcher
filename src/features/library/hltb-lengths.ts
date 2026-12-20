@@ -80,7 +80,8 @@ async function run(initialDelayMs: number): Promise<void> {
       if (!isStoryLengthSort(S.epicSort) || S.offlineMode) return;
       if (fetched >= STORY_PASS_GAMES) return;
       // Opening a page fetches its own answer; leave the network to the reader.
-      while (S.currentModalAppName) {
+      // The Split pane's embedded game page is part of the library view.
+      while (S.currentModalAppName && !(S.view === "library" && S.epicViewMode === "split")) {
         await sleep(1500);
         if (!isStoryLengthSort(S.epicSort) || S.offlineMode) return;
       }

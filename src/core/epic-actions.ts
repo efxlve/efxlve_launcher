@@ -46,7 +46,7 @@ import { beginDlTransfer, endDlTransfer, reconcileEpicActiveDl } from "./downloa
 import { epicDlProgress, patchLibraryCardDom, refreshGameActionUi } from "./game-view";
 import { updateBadge } from "./nav";
 import { pruneRecent, pushRecent } from "./recent";
-import { notify, render } from "./render";
+import { notify, openEpicModal, render } from "./render";
 import { isCompanionKey, rawOf, setEpicSummaries, summaryOf } from "./selectors";
 import { S } from "./state";
 import { progressToast, toast, type ProgressToast } from "./toast";
@@ -605,6 +605,9 @@ export async function epicUninstall(appName: string): Promise<void> {
   }
   closeManagePopup();
   if (S.view === "library") patchLibraryCardDom(appName);
+  // The Split pane's embedded game page survives an uninstall; repaint it with
+  // the new Install action. A full-page overlay was closed above, so it stays closed.
+  if (S.currentModalAppName === appName) openEpicModal(appName, false);
   if (S.view === "downloads") render();
 }
 

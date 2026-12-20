@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { registerOpenSplitGamePage } from "../../core/render";
 import { setEpicSummaries } from "../../core/selectors";
 import { S } from "../../core/state";
 import type { EpicSummary } from "../../epic-model";
@@ -6,12 +7,26 @@ import {
   SPLIT_GROUP_CHUNK,
   buildSplitTreeGroups,
   expandSplitGroup,
+  hydrateSplitGamePage,
   renderSplitLibrary,
   selectSplitGame,
   syncSplitTreeFilter,
   toggleSplitGroup,
   toggleSplitInstalledOnly,
 } from "./library-split";
+
+let opened: string[] = [];
+
+/** Stand-in for the drawer-view impl: records the game and mounts a stub hub. */
+function stubOpenSplitGame(appName: string): void {
+  opened.push(appName);
+  S.currentModalAppName = appName;
+  const host = document.getElementById("lib-split-detail");
+  if (host) {
+    host.dataset.libItem = appName;
+    host.innerHTML = `<div class="game-hub"></div>`;
+  }
+}
 
 function game(appName: string, title: string, installed: boolean, desc = ""): EpicSummary {
   return {
@@ -44,6 +59,9 @@ beforeEach(() => {
   S.splitSearchQuery = "";
   S.splitCollapsedGroups = new Set();
   S.splitExpandedLimits = new Map();
+  S.currentModalAppName = null;
+  opened = [];
+  registerOpenSplitGamePage(stubOpenSplitGame);
   setEpicSummaries([]);
 });
 
@@ -70,7 +88,7 @@ describe("split master-detail library view", () => {
     expect(groups[3].items.map((g) => g.appName)).toEqual(["epic:c"]);
   });
 
-  it("auto-selects an installed game and switches the showcase in place on selection", () => {
+  it("auto-selects an installed game and mounts the real game page in the right pane", () => {
     const games = [
       game("epic:uninstalled", "Uninstalled Title", false),
       game("epic:installed", "Installed Title", true, "Ready to play."),
@@ -79,14 +97,21 @@ describe("split master-detail library view", () => {
     document.body.innerHTML = renderSplitLibrary(games);
 
     expect(S.splitSelectedAppName).toBe("epic:installed");
-    expect(document.getElementById("lib-split-detail")?.dataset.libItem).toBe("epic:installed");
-    expect(document.querySelector(".lib-split-title")?.textContent).toBe("Installed Title");
-    expect(document.querySelector(".lib-split-desc")?.textContent).toBe("Ready to play.");
+    const host = document.getElementById("lib-split-detail");
+    expect(host?.dataset.libItem).toBe("epic:installed");
+    expect(host?.querySelector(".game-hub")).toBeNull();
+
+    hydrateSplitGamePage();
+    expect(opened).toEqual(["epic:installed"]);
+    expect(host?.querySelector(".game-hub")).toBeTruthy();
+    // Hydrating an already-mounted page for the same game is a no-op.
+    hydrateSplitGamePage();
+    expect(opened).toEqual(["epic:installed"]);
 
     selectSplitGame("epic:uninstalled");
     expect(S.splitSelectedAppName).toBe("epic:uninstalled");
+    expect(opened).toEqual(["epic:installed", "epic:uninstalled"]);
     expect(document.getElementById("lib-split-detail")?.dataset.libItem).toBe("epic:uninstalled");
-    expect(document.querySelector(".lib-split-title")?.textContent).toBe("Uninstalled Title");
     expect(
       document.querySelector('.lib-split-row-wrap[data-split-row="epic:uninstalled"]')?.classList.contains("is-active"),
     ).toBe(true);

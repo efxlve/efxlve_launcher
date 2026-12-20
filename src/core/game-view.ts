@@ -396,6 +396,9 @@ export function patchLibraryCardDom(appName: string): boolean {
     `[data-lib-item="${appName}"], [data-lib-item="gog::${clean}"], [data-lib-item="${clean}"]`
   );
   items.forEach((item) => {
+    // The Split pane's host carries data-lib-item for the embedded game page,
+    // not a card; the game page patches its own action row.
+    if (item.id === "lib-split-detail") return;
     patchLibraryCardElement(item, appName);
   });
   // Merged tiles keep the other store's key; refresh their cover chip without rewriting the card.
