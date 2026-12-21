@@ -694,7 +694,6 @@ html[dir="rtl"] .col-rail-create-menu { right: auto; left: 0; }
 .col-rail-more:hover, .col-rail-more:focus-visible { color: var(--text); background: var(--surface-2); }
 html[dir="rtl"] .col-rail-more { text-align: right; }
 .col-rail-empty { margin: 4px 6px; font-size: 12px; line-height: 1.45; color: var(--text-3); }
-.col-rail-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--text-3); }
 html.reduce-effects .col-rail, html.reduce-effects .col-rail-row, html.reduce-effects .col-rail-action { transition: none; }
 html[dir="rtl"] .col-rail { border-right: none; border-left: 1px solid var(--line); padding-right: 0; padding-left: 12px; }
 html[dir="rtl"] .col-rail-row { text-align: right; }

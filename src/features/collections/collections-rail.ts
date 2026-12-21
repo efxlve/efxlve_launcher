@@ -295,7 +295,7 @@ export function renderCollectionRail(): string {
     ? data.collections
         .map((entry) => railCollectionRow(entry, unseen(`${entry.name} ${entry.ruleText.join(" ")}`)))
         .join("")
-    : `<button type="button" class="col-rail-row col-rail-row-add" data-rail-row data-act="open-new-collection-modal" data-search-name="${esc(t("col.newCollection").toLowerCase())}">
+    : `<button type="button" class="col-rail-row col-rail-row-add" data-rail-row data-act="open-new-collection-modal" data-search-name="${esc(t("col.newCollection").toLowerCase())}"${unseen(t("col.newCollection")) ? " hidden" : ""}>
          <span class="col-rail-row-icon">${icon("plus", 15)}</span>
          <span class="col-rail-row-name">${esc(t("col.newCollection"))}</span>
        </button>`;

@@ -113,11 +113,12 @@ The `All` / `Installed` / `Favorites` quick views, pinned chips and the
 - **Data:** `collectionRailData()` is memoised per library revision, language,
   collections signature, pins, separate-copies mode and shared-library flag,
   and returns `collections`, `progress`, `series` and `totalGames`.
-  `collectionRailSignature()` returns that cache revision string so the grid
-  patch detects changed rail content without serialising the whole rail.
-  A changed fingerprint makes `patchLibraryGridInPlace()` fall back to a full
-  page rebuild. Pin toggles and reorders refresh only the rail host via
-  `refreshCollectionRailInPlace()`.
+  `collectionRailSignature()` returns a cached fingerprint of those rendered
+  values (not the library revision), so unrelated data arrivals still patch the
+  grid in place. When the displayed rail values change,
+  `patchLibraryGridInPlace()` refreshes the rail host and toolbar in place and
+  updates the context strip; pin toggles and reorders use the same
+  `refreshCollectionRailInPlace()` path.
 
 ### 2.3 Header utility bar & Navigation strip (`src/features/library/library-toolbar.ts`)
 

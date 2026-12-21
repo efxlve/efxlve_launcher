@@ -189,6 +189,17 @@ describe("collections rail", () => {
     expect(S.colRailQuery).toBe("");
   });
 
+  it("starts the empty-collections add row hidden when a pre-set search excludes it", () => {
+    S.epicCollections = [];
+    S.colRailQuery = "zzz";
+    document.body.innerHTML = `<div class="lib-page"><div id="col-rail-host">${renderCollectionRail()}</div></div>`;
+    const addRow = document.querySelector<HTMLElement>(".col-rail-row-add");
+    expect(addRow).not.toBeNull();
+    expect(addRow?.hidden).toBe(true);
+    clearCollectionRailSearch();
+    expect(addRow?.hidden).toBe(false);
+  });
+
   it("keeps rows rendered while a search is active so clearing it restores the full rail", () => {
     seedYakuzaLibrary();
     S.colRailQuery = "story";
