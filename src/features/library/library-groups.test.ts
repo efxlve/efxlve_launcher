@@ -112,6 +112,25 @@ describe("library grouping", () => {
     expect(rendered.html).toContain('data-lib-group="letter:B" data-lib-first="b"');
   });
 
+  it("places the scroll sentinel after the last mounted shelf, before the empty shelf headers", () => {
+    const games = [epic("a", "A", true), epic("b", "B", false), epic("c", "C", false)];
+    S.libGroupBy = "status";
+    const groups = libraryGroupsFor(games);
+    expect(groups.map((group) => group.id)).toEqual(["installed", "notInstalled"]);
+    const rendered = renderGroupedLibraryItems(
+      groups,
+      1,
+      (item) => `<div class="pcard" data-lib-item="${item.appName}"></div>`,
+      (inner) => `<div class="pgrid">${inner}</div>`,
+      `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`,
+    );
+    document.body.innerHTML = rendered.html;
+    const sentinel = document.getElementById("lib-scroll-sentinel")!;
+    expect((sentinel.previousElementSibling as HTMLElement).dataset.libGroup).toBe("status:installed");
+    expect((sentinel.nextElementSibling as HTMLElement).dataset.libGroup).toBe("status:notInstalled");
+    expect((sentinel.nextElementSibling as HTMLElement).classList.contains("lib-group")).toBe(true);
+  });
+
   it("remembers sort and grouping separately for each tab and collection", () => {
     const saved = {
       prefs: S.libraryViewPrefs,

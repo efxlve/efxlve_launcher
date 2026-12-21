@@ -92,12 +92,13 @@ function updateActiveLetterFromScroll(): void {
   } else {
     if (anchorsDirty) rebuildLetterAnchors(view);
     if (letterAnchors.length > 0) {
-      let target = letterAnchors[letterAnchors.length - 1].el;
+      // Anchors mark each letter's first card: pick the LAST anchor that has
+      // already reached the probe line, so a long letter keeps highlighting
+      // its own tab until the next letter's first card actually crosses it.
+      let target = letterAnchors[0].el;
       for (let i = 0; i < letterAnchors.length; i++) {
-        if (letterAnchors[i].el.getBoundingClientRect().bottom >= probeY) {
-          target = letterAnchors[i].el;
-          break;
-        }
+        if (letterAnchors[i].el.getBoundingClientRect().top <= probeY) target = letterAnchors[i].el;
+        else break;
       }
       activeApp = target.dataset.libItem || "";
     }

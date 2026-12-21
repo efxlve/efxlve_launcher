@@ -517,8 +517,10 @@ function mountGroupedUpTo(
     done();
     return;
   }
-  // Newly mounted cards are warmed once the scroll settles, never mid-jump.
-  warmCoverItems(appended.added);
+  // Only the cards mounted for the destination need covers. Cards mounted on
+  // the way past skipped shelves are off screen and would otherwise fill the
+  // bounded pending queue and drop the target letter's own covers.
+  if (nextCount >= targetCount) warmCoverItems(appended.added);
   notifyLibraryResultsRendered();
   if (nextCount < targetCount) {
     requestAnimationFrame(() => mountGroupedUpTo(visible, targetCount, generation, done));
@@ -557,7 +559,7 @@ function mountFlatUpTo(
   if (sentinel && container.contains(sentinel)) sentinel.insertAdjacentHTML("beforebegin", html);
   else container.insertAdjacentHTML("beforeend", html);
   perfMarkMs("library:jump-step", performance.now() - stepStarted);
-  warmCoverItems(slice);
+  if (nextCount >= targetCount) warmCoverItems(slice);
   notifyLibraryResultsRendered();
   if (nextCount < targetCount) {
     requestAnimationFrame(() => mountFlatUpTo(visible, targetCount, generation, done));
@@ -600,10 +602,10 @@ export function jumpToLibraryLetter(index: number, instant = false, letter?: str
         });
       };
       if (S.renderedCardCount < needCount) {
-        // Every shelf header is already mounted: move to the chosen letter at
-        // once, then let the cards above it fill in over the next frames.
+        // Mount the cards above the target shelf in bounded animation-frame
+        // batches, then scroll once. Scrolling to the empty header first and
+        // shifting it down every frame made the grid jump under the pointer.
         pauseScrollObserverForJump();
-        reveal();
         mountGroupedUpTo(visible, needCount, generation, reveal);
         return;
       }
@@ -768,21 +770,23 @@ export function renderEpicItems(): string {
   const preloadSig = coverPreloadSignature();
   if (groups.length > 0) {
     const maxCards = S.libPagination ? sourceList.length : S.renderedCardCount;
+    const plan = planGroupedLibraryMounts(groups, maxCards);
+    const sentinelHtml = !S.libPagination && plan.hasMore
+      ? `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`
+      : "";
     const grouped = renderGroupedLibraryItems(
       groups,
       maxCards,
       renderItem,
       (inner) => renderResults(inner, ""),
+      sentinelHtml,
     );
-    const sentinelHtml = !S.libPagination && grouped.hasMore
-      ? `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`
-      : "";
     const ordered = groups
       .filter((group) => !group.collapsed)
       .flatMap((group) => group.items);
     warmCoverItems(grouped.mountedItems);
     syncLibraryCoverPreload(ordered, grouped.mountedCount, preloadSig);
-    return `${contextHtml}${grouped.html}${sentinelHtml}${renderLibraryPager(visible.length)}`;
+    return `${contextHtml}${grouped.html}${renderLibraryPager(visible.length)}`;
   }
 
   const chunk = renderedSlice(visible);
@@ -1173,7 +1177,27 @@ function appendGroupedLibraryCards(
       target.container.insertAdjacentHTML("beforeend", html);
     }
   }
+  placeGroupedSentinel(resultsEl);
   return { ok: true, added, hasMore: newPlan.hasMore };
+}
+
+/**
+ * Keeps the scroll sentinel right after the last shelf that has mounted cards.
+ * Empty shelves below it stay as headers, but the sentinel never sits behind
+ * them where the observer's root margin could not reach it.
+ */
+function placeGroupedSentinel(resultsEl: HTMLElement): void {
+  const sentinel = document.getElementById("lib-scroll-sentinel");
+  if (!sentinel) return;
+  const groupsEl = resultsEl.querySelector<HTMLElement>(".lib-groups");
+  if (!groupsEl) return;
+  const sections = [...groupsEl.querySelectorAll<HTMLElement>(":scope > .lib-group")];
+  let frontier: HTMLElement | null = null;
+  for (const section of sections) {
+    if (section.querySelector(":scope > .lib-group-body [data-lib-item]")) frontier = section;
+  }
+  if (frontier) frontier.after(sentinel);
+  else groupsEl.append(sentinel);
 }
 
 export function setupLibScrollObserver(): void {

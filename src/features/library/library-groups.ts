@@ -347,25 +347,33 @@ export function planGroupedLibraryMounts(groups: LibGroupSection[], maxCards: nu
  * Renders collapsible library groups while respecting progressive card chunking
  * (`maxCards`). Every group header is always painted with its full item count so
  * shelves never appear missing before scrolling.
+ *
+ * `sentinelHtml` (the scroll observer target) is placed right after the last
+ * shelf that currently has mounted cards, not after the empty shelves below it:
+ * otherwise the sentinel sits a thousand pixels under the frontier inside empty
+ * group headers and scrolling visibly stalls there before the next chunk loads.
  */
 export function renderGroupedLibraryItems(
   groups: LibGroupSection[],
   maxCards: number,
   renderCard: (item: EpicSummary) => string,
   wrapContainer: (innerHtml: string) => string,
+  sentinelHtml = "",
 ): { html: string; hasMore: boolean; mountedCount: number; mountedItems: EpicSummary[] } {
   const plan = planGroupedLibraryMounts(groups, maxCards);
 
-  const sectionsHtml = groups
-    .map((group) => {
-      const chevron = group.collapsed ? icon("chevron-right", 14) : icon("chevron-down", 14);
-      const count = plan.counts.get(group.collapseKey) ?? 0;
-      let bodyHtml = "";
-      if (!group.collapsed && count > 0) {
-        const slice = group.items.slice(0, count);
-        bodyHtml = `<div class="lib-group-body">${wrapContainer(slice.map(renderCard).join(""))}</div>`;
-      }
-      return `<section class="lib-group${group.collapsed ? " is-collapsed" : ""}" data-lib-group="${esc(group.collapseKey)}" data-lib-first="${esc(group.items[0]?.appName ?? "")}">
+  const rendered = groups.map((group) => {
+    const chevron = group.collapsed ? icon("chevron-right", 14) : icon("chevron-down", 14);
+    const count = plan.counts.get(group.collapseKey) ?? 0;
+    const mounted = !group.collapsed && count > 0;
+    let bodyHtml = "";
+    if (mounted) {
+      const slice = group.items.slice(0, count);
+      bodyHtml = `<div class="lib-group-body">${wrapContainer(slice.map(renderCard).join(""))}</div>`;
+    }
+    return {
+      mounted,
+      html: `<section class="lib-group${group.collapsed ? " is-collapsed" : ""}" data-lib-group="${esc(group.collapseKey)}" data-lib-first="${esc(group.items[0]?.appName ?? "")}">
         <button type="button" class="lib-group-head" data-act="toggle-lib-group" data-group-key="${esc(group.collapseKey)}" aria-expanded="${!group.collapsed}">
           <span class="lib-group-chevron">${chevron}</span>
           <span class="lib-group-title">${esc(group.label)}</span>
@@ -373,9 +381,16 @@ export function renderGroupedLibraryItems(
           <span class="lib-group-rule" aria-hidden="true"></span>
         </button>
         ${bodyHtml}
-      </section>`;
-    })
-    .join("");
+      </section>`,
+    };
+  });
+  let frontier = -1;
+  for (let i = 0; i < rendered.length; i++) {
+    if (rendered[i].mounted) frontier = i;
+  }
+  const sectionsHtml =
+    rendered.map((entry, index) => `${entry.html}${index === frontier ? sentinelHtml : ""}`).join("") +
+    (frontier < 0 ? sentinelHtml : "");
 
   return {
     html: `<div class="lib-groups" id="lib-groups">${sectionsHtml}</div>`,

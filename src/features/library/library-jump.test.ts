@@ -77,6 +77,11 @@ describe("letter jump mounting", () => {
     expect(initial).toBe(72);
     expect(document.querySelectorAll("#lib-results [data-lib-item]").length).toBe(72);
     expect(document.querySelector('[data-lib-item="steam::t-0"]')).toBeNull();
+    // The scroll sentinel sits at the mounted frontier (after shelf H), not a
+    // thousand pixels below inside the empty I..T shelf headers.
+    const sentinel = document.getElementById("lib-scroll-sentinel")!;
+    expect((sentinel.previousElementSibling as HTMLElement).dataset.libGroup).toBe("letter:H");
+    expect((sentinel.nextElementSibling as HTMLElement).dataset.libGroup).toBe("letter:I");
 
     const queue: FrameRequestCallback[] = [];
     window.requestAnimationFrame = (cb: FrameRequestCallback) => {
@@ -93,6 +98,11 @@ describe("letter jump mounting", () => {
     expect(S.renderedCardCount).toBe(168);
     expect(document.querySelectorAll("#lib-results [data-lib-item]").length).toBe(168);
     expect(document.querySelector('[data-lib-item="steam::t-0"]')).toBeNull();
+    // The sentinel moved with the frontier: right after shelf Q (A..O = 150,
+    // plus P's 10 and Q's first 8 cards), still before the empty R..T headers.
+    const frontierSentinel = document.getElementById("lib-scroll-sentinel")!;
+    expect((frontierSentinel.previousElementSibling as HTMLElement).dataset.libGroup).toBe("letter:Q");
+    expect((frontierSentinel.nextElementSibling as HTMLElement).dataset.libGroup).toBe("letter:R");
 
     // The remaining cards arrive over the following animation frames.
     for (let frame = 0; frame < 8 && queue.length > 0; frame++) {
@@ -102,5 +112,8 @@ describe("letter jump mounting", () => {
     expect(S.renderedCardCount).toBe(visible.length);
     expect(document.querySelector('[data-lib-item="steam::t-0"]')).not.toBeNull();
     expect(document.querySelectorAll("#lib-results [data-lib-item]").length).toBe(visible.length);
-  });
+    // Every shelf is mounted, so the sentinel and its observer are retired.
+    expect(document.querySelectorAll("#lib-results [data-lib-item]").length).toBe(visible.length);
+    expect(document.getElementById("lib-scroll-sentinel")).toBeNull();
+  }, 20000);
 });
