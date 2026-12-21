@@ -90,7 +90,10 @@ pub fn apply_startup(app: &tauri::AppHandle) {
 
     #[cfg(windows)]
     match byedpi::start(app) {
-        Ok(()) => ACTIVE.store(true, Ordering::SeqCst),
+        Ok((exe_path, byedpi_port)) => {
+            ACTIVE.store(true, Ordering::SeqCst);
+            byedpi::spawn_monitor(app.clone(), exe_path, byedpi_port);
+        }
         Err(error) => {
             crate::perf::write_line_global(&format!(
                 "boot: discord access relay could not start: {error}"

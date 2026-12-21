@@ -170,7 +170,7 @@ pub(crate) fn static_proxy_fallback_js(proxy_raw: &str, override_raw: Option<&st
         conditions.join(" || ")
     };
     format!(
-        "function __efxlveSystemProxy(url, host) {{\n  if ({bypass}) return \"DIRECT\";\n  if (String(url).toLowerCase().indexOf(\"https:\") === 0) return {};\n  return {};\n}}\n",
+        "function __efxlveSystemProxy(url, host) {{\n  if ({bypass}) return \"DIRECT\";\n  var scheme = String(url).toLowerCase();\n  if (scheme.indexOf(\"https:\") === 0 || scheme.indexOf(\"wss:\") === 0) return {};\n  return {};\n}}\n",
         js_quote(&https_expr),
         js_quote(&http_expr)
     )
@@ -368,7 +368,7 @@ mod tests {
         let split_schemes = static_proxy_fallback_js("http=127.0.0.1:8080;https=127.0.0.1:8443", None);
         assert!(split_schemes.contains("return \"PROXY 127.0.0.1:8443\";"));
         assert!(split_schemes.contains("return \"PROXY 127.0.0.1:8080\";"));
-        assert!(split_schemes.contains("indexOf(\"https:\") === 0"));
+        assert!(split_schemes.contains("scheme.indexOf(\"https:\") === 0 || scheme.indexOf(\"wss:\") === 0"));
 
         let fetched = fetched_pac_fallback_js("\"use strict\"; function FindProxyForURL(url, host) { return \"PROXY wpad:3128\"; }");
         let pac = pac_script_with_fallback(41234, Some(&fetched));

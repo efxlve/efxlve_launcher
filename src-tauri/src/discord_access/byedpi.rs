@@ -105,7 +105,7 @@ mod imp {
     static CHILD: Mutex<Option<Child>> = Mutex::new(None);
     static PID_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 
-    pub(crate) fn start(app: &tauri::AppHandle) -> Result<(), String> {
+    pub(crate) fn start(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, u16), String> {
         let start_error =
             |detail: String| translated_error("settings.discordAccessErrStart", Some(&detail));
         let dir = app
@@ -173,14 +173,14 @@ mod imp {
             crate::perf::write_line_global(&format!(
                 "boot: discord access relay active (byedpi 127.0.0.1:{byedpi_port}, relay 127.0.0.1:{relay_port}, pac 127.0.0.1:{pac_port})"
             ));
-            spawn_monitor(app.clone(), exe_path.clone(), byedpi_port);
             Ok(())
         })();
-    
-        if started.is_err() {
+
+        if let Err(error) = started {
             shutdown();
+            return Err(error);
         }
-        started
+        Ok((exe_path, byedpi_port))
     }
 
     fn kill_current_child() {
@@ -207,7 +207,7 @@ mod imp {
     /// small fixed number of times; only when every attempt fails does the
     /// status drop to inactive with an error. Status changes are emitted so an
     /// open Settings page reflects them without a manual refresh.
-    fn spawn_monitor(app: tauri::AppHandle, exe_path: std::path::PathBuf, byedpi_port: u16) {
+    pub(crate) fn spawn_monitor(app: tauri::AppHandle, exe_path: std::path::PathBuf, byedpi_port: u16) {
         use std::sync::atomic::Ordering;
         use tauri::Emitter;
         const MAX_RESTARTS: u32 = 2;
@@ -241,6 +241,11 @@ mod imp {
                 let mut recovered = false;
                 let mut last_error = reason;
                 while restarts < MAX_RESTARTS {
+                    // Give a transient port release or antivirus scan a moment
+                    // to settle before spending the next restart attempt.
+                    if restarts > 0 {
+                        tokio::time::sleep(Duration::from_millis(500)).await;
+                    }
                     restarts += 1;
                     let exe_for_spawn = exe_path.clone();
                     let attempt = tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -443,7 +448,16 @@ mod imp {
         if !ciadpi_hash_matches(&exe) {
             return Err(translated_error("settings.discordAccessErrChecksum", None));
         }
-        install_ciadpi(&dir, &exe_path, &exe)
+        let dir_for_install = dir.clone();
+        let exe_for_install = exe_path.clone();
+        tokio::task::spawn_blocking(move || install_ciadpi(&dir_for_install, &exe_for_install, &exe))
+            .await
+            .unwrap_or_else(|error| {
+                Err(translated_error(
+                    "settings.discordAccessErrInstall",
+                    Some(&format!("install task failed: {error}")),
+                ))
+            })
     }
 
     fn spawn_ciadpi(exe_path: &Path, port: u16) -> Result<(), String> {
@@ -520,7 +534,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub(super) use imp::{cleanup_stale, ensure_ciadpi, shutdown, start};
+pub(super) use imp::{cleanup_stale, ensure_ciadpi, shutdown, spawn_monitor, start};
 
 #[cfg(test)]
 mod tests {
