@@ -245,6 +245,42 @@ describe("split master-detail library view", () => {
     );
   });
 
+  it("keeps focus in the tree after Show more loads the last flat-lens chunk", () => {
+    const games = Array.from({ length: SPLIT_GROUP_CHUNK + 2 }, (_, i) =>
+      game(`epic:g${i}`, `Game ${i}`, i === 0),
+    );
+    setEpicSummaries(games);
+    S.activeCollectionId = "story";
+    document.body.innerHTML = renderSplitLibrary(games);
+
+    const more = document.querySelector<HTMLButtonElement>(
+      '[data-act="split-group-more"][data-group="lens:story"]',
+    )!;
+    expect(more).toBeTruthy();
+    more.focus();
+    expandSplitGroup("lens:story");
+    const focused = document.activeElement as HTMLElement | null;
+    expect(focused).not.toBe(document.body);
+    expect(focused?.classList.contains("lib-split-row")).toBe(true);
+  });
+
+  it("moves focus from a vanished quick-play button to its own game row", () => {
+    const games = [game("epic:a", "Alpha", true), game("epic:b", "Beta", true)];
+    setEpicSummaries(games);
+    document.body.innerHTML = renderSplitLibrary(games);
+
+    const quick = document.querySelector<HTMLButtonElement>('[data-act="epic-play"][data-id="epic:a"]')!;
+    expect(quick).toBeTruthy();
+    quick.focus();
+    S.runningGames.add("epic:a");
+    refreshSplitTreeInPlace(games);
+    expect(document.querySelector('[data-act="epic-play"][data-id="epic:a"]')).toBeNull();
+    const row = document.querySelector<HTMLButtonElement>(
+      '[data-act="split-select-game"][data-id="epic:a"]',
+    )!;
+    expect(document.activeElement).toBe(row);
+  });
+
   it("keeps focus on a game row when the tree refreshes in place", () => {
     const first = game("epic:a", "Alpha", false);
     const second = game("epic:b", "Beta", false);

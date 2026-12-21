@@ -73,7 +73,7 @@ export function renderSplitLibrary(visible: EpicSummary[], contextHtml = ""): st
   return splitPlaceholder(contextHtml);
 }
 
-export function refreshSplitTreeInPlace(visible: EpicSummary[] = []): void {
+export function refreshSplitTreeInPlace(visible?: EpicSummary[]): void {
   if (splitModule) {
     splitModule.refreshSplitTreeInPlace(visible);
     return;
@@ -106,7 +106,7 @@ export function queueSplitTreeFilter(query: string): void {
   // resolution renders the text the reader already typed instead of the old
   // value, and a follow-up clear cancels it in the same order as inside Split.
   S.splitSearchQuery = query;
-  whenLoaded((module) => module.queueSplitTreeFilter(query));
+  whenLoaded((module) => module.queueSplitTreeFilter(S.splitSearchQuery));
 }
 
 export function syncSplitTreeFilter(query: string): void {

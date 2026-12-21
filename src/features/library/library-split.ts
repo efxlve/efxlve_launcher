@@ -268,8 +268,8 @@ function renderSplitTreeBody(visible: EpicSummary[], activeApp: string | null): 
 
 interface SplitTreeFocus {
   selector: string;
-  /** Group header to focus when the exact control disappeared (Show more). */
-  fallback: string | null;
+  /** Targets to try in order when the exact control disappeared (Show more, quick play). */
+  fallbacks: string[];
 }
 
 /** Describes the focused tree control so a rebuilt tree can restore keyboard/gamepad focus. */
@@ -280,30 +280,43 @@ function captureSplitTreeFocus(tree: HTMLElement): SplitTreeFocus | null {
   if (!act) return null;
   const group = active.closest<HTMLElement>("section[data-split-group]")?.dataset.splitGroup ?? "";
   const scope = group ? `section[data-split-group="${CSS.escape(group)}"] ` : "";
-  const fallback = group
+  const groupHead = group
     ? `${scope}[data-act="split-toggle-group"][data-group="${CSS.escape(group)}"]`
-    : null;
+    : "";
   const actSelector = `[data-act="${CSS.escape(act)}"]`;
+  const id = active.dataset.id;
+  const fallbacks: string[] = [];
+  if (id) {
+    // A quick-play button that vanishes because the game started should hand
+    // focus to its own row, not jump to the group header above it.
+    fallbacks.push(`${scope}[data-act="split-select-game"][data-id="${CSS.escape(id)}"]`);
+  }
+  if (groupHead) {
+    fallbacks.push(groupHead);
+  } else if (active.dataset.group) {
+    // A flat lens has no section/header: Show more hands focus to the tree.
+    fallbacks.push(".lib-split-row-wrap.is-active .lib-split-row", ".lib-split-row");
+  }
   if (active.dataset.group) {
     return {
       selector: `${scope}${actSelector}[data-group="${CSS.escape(active.dataset.group)}"]`,
-      fallback,
+      fallbacks,
     };
   }
-  if (active.dataset.id) {
-    return {
-      selector: `${scope}${actSelector}[data-id="${CSS.escape(active.dataset.id)}"]`,
-      fallback,
-    };
+  if (id) {
+    return { selector: `${scope}${actSelector}[data-id="${CSS.escape(id)}"]`, fallbacks };
   }
-  return { selector: `${scope}${actSelector}`, fallback };
+  return { selector: `${scope}${actSelector}`, fallbacks };
 }
 
 function restoreSplitTreeFocus(tree: HTMLElement, focus: SplitTreeFocus | null): void {
   if (!focus) return;
-  const target = tree.querySelector<HTMLElement>(focus.selector)
-    ?? (focus.fallback ? tree.querySelector<HTMLElement>(focus.fallback) : null);
-  if (target) target.focus({ preventScroll: true });
+  let target = tree.querySelector<HTMLElement>(focus.selector);
+  for (const selector of focus.fallbacks) {
+    if (target) break;
+    target = tree.querySelector<HTMLElement>(selector);
+  }
+  target?.focus({ preventScroll: true });
 }
 
 /** Replaces the tree body while keeping focus on the same control when it still exists. */
