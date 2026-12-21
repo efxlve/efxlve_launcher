@@ -38,7 +38,7 @@ import { steamLibraryArt, steamNews, steamSetAchievementNotifications, steamWatc
 import { presenceSync, scheduleRender, updateGamepadHud } from "../../core/render";
 import { gameStatusOf, gameStatusOptions, statusMenuHtml, type GameStatus } from "../library/game-status";
 import { collectionHasGame } from "../../core/game-collections";
-import { canonicalGameTitle, clearWideArtCache, delegatedPrimaryCopy, epicWideArt, gameVersionsOf, isCompanionKey, isCompanionSource, libraryPlaytime, rawOf, sharedOwnerOf, sourceOfKey, storeKeysForTitle, summaryOf } from "../../core/selectors";
+import { canonicalGameTitle, clearWideArtCache, epicWideArt, gameVersionsOf, isCompanionKey, isCompanionSource, libraryPlaytime, rawOf, sharedOwnerOf, sourceOfKey, storeKeysForTitle, summaryOf } from "../../core/selectors";
 import { storeVersionLabel } from "./external-versions";
 import { sideCard, sortDrawerCards, type DrawerCardId } from "./side-widgets";
 import { storeLogo } from "../store/store-logos";
@@ -1571,15 +1571,6 @@ export function openEpicModal(
   _animateTabContent = true,
   initialTab?: DrawerTab,
 ): void {
-  // EA App is the delegated backend for a title owned on a primary store: open
-  // the primary copy so the library never presents the EA install as a second
-  // purchase. In separate-copies mode, or while the store filter hides every
-  // primary copy, the EA App copy keeps its own page so it shows and launches
-  // the EA App install instead of another store's version.
-  if (appName.startsWith("ea::")) {
-    const primary = delegatedPrimaryCopy(appName);
-    if (primary) appName = primary;
-  }
   const s = summaryOf(appName);
   if (!s) return;
   const splitHost = splitGameHost();

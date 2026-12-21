@@ -43,9 +43,9 @@ export function storeFilterCounts(): StoreFilterCounts {
   let primary: Set<string> | null = null;
   const companionCount = (source: GameSource): number => {
     // Separate-copies mode is the explicit "show every store copy" view; the
-    // combined view treats the installed EA App / Rockstar launcher copy as
-    // the backend for a purchase on a primary store.
-    const hideDelegated = (source === "ea" || source === "rockstar") && !S.separateCopies;
+    // combined view treats a Rockstar Games Launcher copy as the backend for a
+    // purchase on a primary store. EA App copies stay independent and counted.
+    const hideDelegated = source === "rockstar" && !S.separateCopies;
     if (hideDelegated && !primary) primary = primaryPurchaseTitles();
     let count = 0;
     for (const g of S.companionSummaries) {

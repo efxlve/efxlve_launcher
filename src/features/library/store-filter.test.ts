@@ -178,7 +178,7 @@ describe("library store filter rows", () => {
     expect([...effectiveEnabledStores()]).toEqual(["rockstar"]);
   });
 
-  it("delegates EA and Rockstar copies of primary-store titles unless separate copies are on", () => {
+  it("delegates Rockstar copies of primary-store titles unless separate copies are on, while keeping EA App copies listed", () => {
     S.epicSummaries = [epicGame("gta", "Grand Theft Auto V")];
     S.companionSummaries = [
       libraryItem("ea", "gta", "Grand Theft Auto V"),
@@ -188,13 +188,15 @@ describe("library store filter rows", () => {
     S.separateCopies = false;
     S.libraryDataRev++;
 
-    expect(storeFilterCounts().ea).toBe(0);
+    // EA App copies are first-class selectable copies, not a hidden backend.
+    expect(storeFilterCounts().ea).toBe(1);
     expect(storeFilterCounts().rockstar).toBe(0);
     expect(storeFilterCounts().epic).toBe(1);
-    expect(availableStores()).toEqual(["epic", "amazon", "rockstar"]);
+    expect(availableStores()).toEqual(["epic", "amazon", "ea", "rockstar"]);
 
     S.separateCopies = true;
     S.libraryDataRev++;
+    expect(storeFilterCounts().rockstar).toBe(1);
     expect(availableStores()).toEqual(["epic", "amazon", "ea", "rockstar"]);
   });
 

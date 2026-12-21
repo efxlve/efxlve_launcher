@@ -331,63 +331,39 @@ export function rebuildAllGamesMap(): void {
 }
 
 /**
- * EA App is a delegated backend, not a second purchase. Match every primary
- * copy to its installed EA copy: when the primary is uninstalled, borrow the EA
- * install and route Play through `ea::...`; either way keep the EA source so the
- * launch notice can name the client.
+ * Links every primary-store copy to a same-title EA App copy so playtime,
+ * achievements and the EA launch notice can name the linked client.
+ *
+ * EA App copies are ordinary selectable store copies, not a hidden backend: the
+ * combined library still shows one card per title, and `pickShownCopy` lets an
+ * installed EA copy win over an uninstalled Steam/Epic/GOG copy. That way a
+ * player who installed the game through EA App sees and launches the EA App
+ * copy, and can switch to the other store in the version selector.
  */
 function reconcileEaBackedCopies(): void {
   S.epicBackendLaunch.clear();
   S.epicCopyOverrides.clear();
   S.epicEaSource.clear();
 
-  const installedEa = new Map<string, LibraryItem>();
+  const eaByCanon = new Map<string, LibraryItem>();
   for (const game of S.companionSummaries) {
-    if (game.source !== "ea" || !game.installed || !game.installPath) continue;
+    if (game.source !== "ea") continue;
     const canon = canonicalGameTitle(game.title);
-    if (canon && !installedEa.has(canon)) installedEa.set(canon, game);
+    if (canon && !eaByCanon.has(canon)) eaByCanon.set(canon, game);
   }
-  if (installedEa.size === 0) return;
+  if (eaByCanon.size === 0) return;
 
-  const primary: { key: string; title: string; installed: boolean }[] = [
-    ...S.epicSummaries.map((game) => ({
-      key: game.appName,
-      title: game.title,
-      installed: game.installed,
-    })),
-    ...S.gogSummaries.map((game) => ({
-      key: game.key,
-      title: game.title,
-      installed: game.installed,
-    })),
-    ...S.amazonSummaries.map((game) => ({
-      key: game.key,
-      title: game.title,
-      installed: game.installed,
-    })),
-    ...S.itchSummaries.map((game) => ({
-      key: game.key,
-      title: game.title,
-      installed: game.installed,
-    })),
-    ...S.steamSummaries.map((game) => ({
-      key: game.key,
-      title: game.title,
-      installed: game.installed,
-    })),
+  const primary: { key: string; title: string }[] = [
+    ...S.epicSummaries.map((game) => ({ key: game.appName, title: game.title })),
+    ...S.gogSummaries.map((game) => ({ key: game.key, title: game.title })),
+    ...S.amazonSummaries.map((game) => ({ key: game.key, title: game.title })),
+    ...S.itchSummaries.map((game) => ({ key: game.key, title: game.title })),
+    ...S.steamSummaries.map((game) => ({ key: game.key, title: game.title })),
   ];
 
   for (const row of primary) {
-    const ea = installedEa.get(canonicalGameTitle(row.title));
-    if (!ea) continue;
-    S.epicEaSource.set(row.key, ea.key);
-    if (row.installed) continue;
-    S.epicBackendLaunch.set(row.key, ea.key);
-    S.epicCopyOverrides.set(row.key, {
-      installed: true,
-      installPath: ea.installPath,
-      installedVersion: ea.installedVersion || null,
-    });
+    const ea = eaByCanon.get(canonicalGameTitle(row.title));
+    if (ea) S.epicEaSource.set(row.key, ea.key);
   }
 }
 
@@ -699,13 +675,14 @@ export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSumm
   }
   for (const g of S.companionSummaries) {
     if (!shown(g.source)) continue;
-    // EA App and Rockstar Games Launcher are installed backends for a purchase
-    // on a primary store; showing the same title twice makes the linked
-    // entitlement look like a second purchase. Separate-copies mode lists every
-    // store copy explicitly.
+    // Rockstar Games Launcher is an installed backend for a purchase on a
+    // primary store; showing the same title twice makes the linked entitlement
+    // look like a second purchase. EA App copies are real selectable copies and
+    // stay in the group so an installed EA copy can represent the title.
+    // Separate-copies mode lists every store copy explicitly.
     if (
       !splitCopies &&
-      (g.source === "ea" || g.source === "rockstar") &&
+      g.source === "rockstar" &&
       primaryTitles.has(canonicalGameTitle(g.title))
     ) {
       continue;
@@ -1021,15 +998,14 @@ export function gameVersionsOf(appNameOrTitle: string): GameVersion[] {
   }
 
   // Games the linked clients own (EA, Ubisoft, Xbox, Battle.net) are copies of
-  // the same title too; the selector can switch to them. EA App and Rockstar
-  // Games Launcher are delegated backends: when a primary store owns the title,
-  // their copy is the installed backend for that purchase, not a second
-  // purchase. Ubisoft, Xbox, Battle.net and Riot copies stay selectable because
-  // the player can own and install the same title there independently.
+  // the same title too; the selector can switch to them. Rockstar Games
+  // Launcher stays a delegated backend: when a primary store owns the title its
+  // copy is not a second purchase. Ubisoft, Xbox, Battle.net, Riot and EA App
+  // copies stay selectable because the player can own and install the same
+  // title there independently.
   const primaryOwned = versions.length > 0;
   for (const copy of companionCopiesOf(S.companionSummaries, title, appNameOrTitle)) {
-    const delegated =
-      (copy.source === "ea" || copy.source === "rockstar") && primaryOwned && !isCompanionKey(appNameOrTitle);
+    const delegated = copy.source === "rockstar" && primaryOwned && !isCompanionKey(appNameOrTitle);
     if (delegated) continue;
     versions.push({
       source: copy.source,
@@ -1042,25 +1018,6 @@ export function gameVersionsOf(appNameOrTitle: string): GameVersion[] {
   }
 
   return versions;
-}
-
-/** True when the active library store filter shows this key's storefront. */
-function storeEnabledForLibrary(key: string): boolean {
-  return S.enabledStores.size === 0 || S.enabledStores.has(sourceOfKey(key));
-}
-
-/**
- * The primary-store page that represents an EA App copy in the combined
- * library, or null when the EA App copy should open as its own page: separate
- * copies mode shows every copy explicitly, and a filter that hides the primary
- * storefront leaves the EA App copy as the only visible entry.
- */
-export function delegatedPrimaryCopy(eaKey: string): string | null {
-  if (!eaKey.startsWith("ea::") || S.separateCopies) return null;
-  const primary = gameVersionsOf(eaKey).find(
-    (version) => !isCompanionKey(version.appName) && storeEnabledForLibrary(version.appName),
-  );
-  return primary && primary.appName !== eaKey ? primary.appName : null;
 }
 
 /** Returns the formatted store label(s) for a game (e.g. "Epic", "GOG", "Epic, GOG") in O(1). */

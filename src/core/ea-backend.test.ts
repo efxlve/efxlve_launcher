@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { epicActionButtons, libraryInstalledIcon } from "./game-view";
-import { delegatedPrimaryCopy, libraryBaseSummaries, rebuildAllGamesMap, summaryOf } from "./selectors";
+import {
+  canonicalGameTitle,
+  gameVersionsOf,
+  libraryBaseSummaries,
+  rebuildAllGamesMap,
+  summaryOf,
+} from "./selectors";
 import { S } from "./state";
 import type { LibraryItem } from "./types";
 
@@ -70,77 +76,94 @@ beforeEach(() => {
 });
 
 describe("EA App copies of Steam purchases", () => {
-  it("launches the installed EA App copy from the Steam card instead of handing the launch to Steam", () => {
+  it("shows the installed EA App copy and launches it when the Steam copy is not installed", () => {
     setLibrary(
       [storeItem("steam", "123", "EA SPORTS FC 25", false)],
       [storeItem("ea", "555", "EA SPORTS FC 25", true, "D:\\EA Games\\FC 25")],
     );
 
-    expect(S.epicBackendLaunch.get("steam::123")).toBe("ea::555");
-    expect(S.epicEaSource.get("steam::123")).toBe("ea::555");
-
     const rows = libraryBaseSummaries();
-    expect(rows.map((row) => row.appName)).toEqual(["steam::123"]);
+    expect(rows.map((row) => row.appName)).toEqual(["ea::555"]);
     expect(rows[0].installed).toBe(true);
     expect(rows[0].installPath).toBe("D:\\EA Games\\FC 25");
 
-    const summary = summaryOf("steam::123")!;
+    // The EA copy is a real EA App card and launches through the EA App.
+    const summary = summaryOf("ea::555")!;
+    expect(summary.installed).toBe(true);
     const action = epicActionButtons(summary, "small", { primaryOnly: true });
-    expect(action).toContain('data-act="epic-play" data-id="steam::123"');
+    expect(action).toContain('data-act="epic-play" data-id="ea::555"');
     expect(action).not.toContain("steam-action");
-    // The cover play chip follows the same backend route.
-    expect(libraryInstalledIcon("steam::123", true)).toContain('data-act="epic-play" data-id="steam::123"');
-    expect(libraryInstalledIcon("steam::123", true)).not.toContain("steam-action");
+    expect(libraryInstalledIcon("ea::555", true)).toContain('data-act="epic-play" data-id="ea::555"');
+
+    // The Steam purchase stays truthful: the EA install is not borrowed into it.
+    expect(S.epicBackendLaunch.has("steam::123")).toBe(false);
+    expect(summaryOf("steam::123")?.installed).toBe(false);
+    expect(epicActionButtons(summaryOf("steam::123")!, "small", { primaryOnly: true })).toContain(
+      'data-act="steam-action" data-id="123" data-mode="install"',
+    );
   });
 
-  it("keeps Steam Play when the Steam copy itself is installed", () => {
+  it("keeps Steam as the representative when both are installed and lets the player switch to EA App", () => {
     setLibrary(
       [storeItem("steam", "123", "EA SPORTS FC 25", true, "C:\\Steam\\common\\FC25")],
       [storeItem("ea", "555", "EA SPORTS FC 25", true, "D:\\EA Games\\FC 25")],
     );
-    expect(S.epicBackendLaunch.has("steam::123")).toBe(false);
-    const summary = summaryOf("steam::123")!;
-    const action = epicActionButtons(summary, "small", { primaryOnly: true });
-    expect(action).toContain('data-act="steam-action" data-id="123" data-mode="launch"');
-    expect(libraryInstalledIcon("steam::123", true)).toContain('data-act="steam-action" data-id="123" data-mode="launch"');
+
+    expect(libraryBaseSummaries().map((row) => row.appName)).toEqual(["steam::123"]);
+    // The version selector lists both copies from either page.
+    expect(gameVersionsOf("steam::123").map((version) => version.appName)).toEqual([
+      "steam::123",
+      "ea::555",
+    ]);
+    expect(gameVersionsOf("ea::555").map((version) => version.appName)).toContain("steam::123");
+
+    // Choosing EA App as the preferred version switches the card to the EA copy.
+    const canon = canonicalGameTitle("EA SPORTS FC 25");
+    S.preferredVersions[canon] = "ea::555";
+    const switched = libraryBaseSummaries();
+    expect(switched.map((row) => row.appName)).toEqual(["ea::555"]);
+    expect(epicActionButtons(summaryOf(switched[0].appName)!, "small", { primaryOnly: true })).toContain(
+      'data-act="epic-play" data-id="ea::555"',
+    );
+
+    // Preferring Steam again restores the Steam card, which launches via Steam.
+    S.preferredVersions[canon] = "steam::123";
+    const back = libraryBaseSummaries();
+    expect(back.map((row) => row.appName)).toEqual(["steam::123"]);
+    expect(epicActionButtons(summaryOf(back[0].appName)!, "small", { primaryOnly: true })).toContain(
+      'data-act="steam-action" data-id="123" data-mode="launch"',
+    );
   });
 
-  it("keeps an EA-only store filter showing the EA App copy of a title also owned on Steam", () => {
+  it("keeps both copies truthful in separate-copies mode and under each store filter", () => {
     setLibrary(
       [storeItem("steam", "123", "EA SPORTS FC 25", false)],
       [storeItem("ea", "555", "EA SPORTS FC 25", true, "D:\\EA Games\\FC 25")],
     );
 
-    const eaOnly = libraryBaseSummaries({ stores: new Set(["ea"]) });
-    expect(eaOnly.map((row) => row.appName)).toEqual(["ea::555"]);
-
-    const steamOnly = libraryBaseSummaries({ stores: new Set(["steam"]) });
-    expect(steamOnly.map((row) => row.appName)).toEqual(["steam::123"]);
-
-    const combined = libraryBaseSummaries({ stores: new Set(["steam", "ea"]) });
-    expect(combined.map((row) => row.appName)).toEqual(["steam::123"]);
-  });
-
-  it("opens the EA App copy's own page in separate-copies mode or when the primary store is filtered out", () => {
-    setLibrary(
-      [storeItem("steam", "123", "EA SPORTS FC 25", false)],
-      [storeItem("ea", "555", "EA SPORTS FC 25", true, "D:\\EA Games\\FC 25")],
-    );
-
-    // Combined view with every store visible: the EA copy delegates to Steam.
-    expect(delegatedPrimaryCopy("ea::555")).toBe("steam::123");
-
-    // Separate copies show the EA App card, so its page must stay the EA page.
     S.separateCopies = true;
-    expect(delegatedPrimaryCopy("ea::555")).toBeNull();
+    const both = libraryBaseSummaries();
+    expect(both.map((row) => row.appName).sort()).toEqual(["ea::555", "steam::123"]);
+    expect(both.find((row) => row.appName === "steam::123")?.installed).toBe(false);
+    expect(both.find((row) => row.appName === "ea::555")?.installed).toBe(true);
+    // In separate-copies mode the EA App copy keeps its own page (no Steam redirect).
+    expect(epicActionButtons(summaryOf("steam::123")!, "small", { primaryOnly: true })).toContain(
+      'data-act="steam-action" data-id="123" data-mode="install"',
+    );
     S.separateCopies = false;
 
-    // EA-only store filter hides the Steam copy, so the EA page is the only entry.
-    S.enabledStores = new Set(["ea"]);
-    expect(delegatedPrimaryCopy("ea::555")).toBeNull();
+    expect(libraryBaseSummaries({ stores: new Set(["ea"]) }).map((row) => row.appName)).toEqual(["ea::555"]);
+    const steamOnly = libraryBaseSummaries({ stores: new Set(["steam"]) });
+    expect(steamOnly.map((row) => row.appName)).toEqual(["steam::123"]);
+    expect(steamOnly[0].installed).toBe(false);
+  });
 
-    // Both stores visible again: the combined library presents the Steam page.
-    S.enabledStores = new Set(["steam", "ea"]);
-    expect(delegatedPrimaryCopy("ea::555")).toBe("steam::123");
+  it("lets the EA App copy show when the Steam copy is hidden", () => {
+    setLibrary(
+      [storeItem("steam", "123", "EA SPORTS FC 25", false)],
+      [storeItem("ea", "555", "EA SPORTS FC 25", true, "D:\\EA Games\\FC 25")],
+    );
+    S.hiddenGames = new Set(["steam::123"]);
+    expect(libraryBaseSummaries().map((row) => row.appName)).toEqual(["ea::555"]);
   });
 });

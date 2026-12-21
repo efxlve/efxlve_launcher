@@ -96,15 +96,15 @@ describe("library base count", () => {
     expect(rememberedViewHtml()).toBeNull();
   });
 
-  it("excludes a delegated EA copy whose primary title is hidden, matching the grid", () => {
+  it("keeps an EA App copy visible when only the primary store's copy is hidden", () => {
     setEpicSummaries([epic("epic:gta", "Grand Theft Auto V")]);
     S.companionSummaries = [companionItem("ea", "gta", "Grand Theft Auto V")];
     S.hiddenGames = new Set(["epic:gta"]);
     S.libraryDataRev++;
     rebuildAllGamesMap();
 
-    expect(epicVisibleSummaries()).toHaveLength(0);
-    expect(totalLibraryGamesCount()).toBe(0);
+    expect(epicVisibleSummaries().map((item) => item.appName)).toEqual(["ea::gta"]);
+    expect(totalLibraryGamesCount()).toBe(1);
   });
 });
 
