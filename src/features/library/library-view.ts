@@ -17,7 +17,7 @@ import { allStoreSummaries, applyCustomTitle, compareLibraryRecent, displayTitle
 import { ensureGameRatingsLoaded, gameRatingOf } from "../../core/game-ratings";
 import { hltbStoryHoursOf } from "../../core/hltb-times";
 import { primeGameScene } from "../../core/game-scene";
-import { IMAGE_COVER_WIDTH, imageWarmBusy, primeCachedImages, warmImages } from "../../core/picture-cache";
+import { IMAGE_COVER_WIDTH, flushPaintedSwaps, imageWarmBusy, primeCachedImages, setImageSwapHold, warmImages } from "../../core/picture-cache";
 import { isSmartCollection, smartCollection } from "./smart-collections";
 import { storeLogo } from "../store/store-logos";
 import { startPanelHtml, startPanelSkipped } from "../onboarding/start-panel";
@@ -858,6 +858,9 @@ function pumpCoverWarm(): void {
     return;
   }
   if (document.visibilityState === "hidden") return;
+  // A batch that finished just before or during the scroll may still be
+  // waiting to swap its `<img>` sources; apply it now that scrolling stopped.
+  flushPaintedSwaps();
   if (!isTauri) {
     pendingWarmCoverUrls.clear();
     return;
@@ -912,6 +915,9 @@ function syncLibraryCoverPreload(ordered: EpicSummary[], mountedCount: number, s
   }
   if (!warmVisibilityWired && typeof document !== "undefined") {
     warmVisibilityWired = true;
+    // Hold DOM cover swaps while the grid scrolls; memory cache updates still
+    // land immediately so newly mounted cards paint their local copy directly.
+    setImageSwapHold(libraryScrolling);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && S.view === "library") scheduleWarmCovers();
     });

@@ -118,6 +118,38 @@ describe("library cover cache", () => {
     expect(cacheCalls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("holds DOM swaps while the caller pauses painting and applies them on flush", async () => {
+    // Distinct URL: a timer left over from the previous test still targets COVER.
+    const HOLD = "https://cdn.example/games/held-cover.jpg";
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(invoke).mockResolvedValue([{ url: HOLD, dataUrl: DATA }]);
+    const { cachedImage, flushPaintedSwaps, setImageSwapHold, warmImages } = await import("./picture-cache");
+    const { S } = await import("./state");
+    S.offlineMode = false;
+    const img = document.createElement("img");
+    img.dataset.imgUrl = HOLD;
+    img.dataset.imgWidth = "480";
+    img.src = HOLD;
+    document.body.appendChild(img);
+    let held = true;
+    setImageSwapHold(() => held);
+    try {
+      warmImages([HOLD], 480);
+      await vi.waitFor(() => expect(cachedImage(HOLD, 480)).toBe(DATA));
+      expect(vi.mocked(invoke)).toHaveBeenCalledWith("cache_images", { urls: [HOLD], maxWidth: 480 });
+      // The memory cache is updated at once, so freshly mounted cards paint local…
+      // …while the already mounted <img> waits until the scroll pause lifts.
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      expect(img.getAttribute("src")).toBe(HOLD);
+      held = false;
+      flushPaintedSwaps();
+      expect(img.getAttribute("src")).toBe(DATA);
+    } finally {
+      setImageSwapHold(null);
+      img.remove();
+    }
+  });
+
   it("bounds concurrent cache batches for a large grid", async () => {
     const { invoke } = await import("@tauri-apps/api/core");
     let inFlight = 0;

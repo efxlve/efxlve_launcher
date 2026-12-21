@@ -256,6 +256,47 @@ function swapPaintedImages(urls?: ReadonlySet<string>): void {
   });
 }
 
+let pendingSwapUrls = new Set<string>();
+let swapTimer = 0;
+/** Optional caller-supplied pause (the library holds swaps while it scrolls). */
+let swapHold: (() => boolean) | null = null;
+
+/**
+ * Registers a check that pauses DOM image swaps while it returns true. Memory
+ * cache entries are still updated immediately; only the `src` rewrite waits,
+ * so covers that mount later already paint the local copy from markup.
+ */
+export function setImageSwapHold(check: (() => boolean) | null): void {
+  swapHold = check;
+}
+
+/** Applies pending swaps now unless the hold is active (then retries shortly). */
+export function flushPaintedSwaps(): void {
+  if (swapTimer) {
+    window.clearTimeout(swapTimer);
+    swapTimer = 0;
+  }
+  if (pendingSwapUrls.size === 0) return;
+  if (swapHold?.()) {
+    swapTimer = window.setTimeout(flushPaintedSwaps, 150);
+    return;
+  }
+  const urls = pendingSwapUrls;
+  pendingSwapUrls = new Set();
+  swapPaintedImages(urls);
+}
+
+/**
+ * Schedules the DOM half of a warm batch. Rewriting `src` decodes another image;
+ * doing that in the IPC promise callback can land in the middle of a scroll
+ * frame, so it runs on a short timer and pauses while the grid is scrolling.
+ */
+function schedulePaintedSwap(urls: ReadonlySet<string>): void {
+  for (const url of urls) pendingSwapUrls.add(url);
+  if (swapTimer) return;
+  swapTimer = window.setTimeout(flushPaintedSwaps, 50);
+}
+
 /**
  * Applies a connectivity change to everything currently painted: turns remote
  * sources blank when offline, restores and warms them when the connection or
@@ -330,8 +371,9 @@ function drainImageBatches(): void {
           }
           requested.delete(key);
         }
-        // One pass per batch, touching only the URLs this batch added.
-        if (painted) swapPaintedImages(paintedUrls);
+        // One pass per batch, touching only the URLs this batch added. The DOM
+        // swap is scheduled so it cannot decode mid-scroll (see schedulePaintedSwap).
+        if (painted) schedulePaintedSwap(paintedUrls);
       })
       .catch(() => {
         if (generation !== cacheGeneration) return;
@@ -459,6 +501,11 @@ export async function clearImageCache(): Promise<number> {
   const bytes = await invoke<number>("clear_image_cache");
   cacheGeneration += 1;
   pendingImageBatches.length = 0;
+  pendingSwapUrls.clear();
+  if (swapTimer) {
+    window.clearTimeout(swapTimer);
+    swapTimer = 0;
+  }
   cachedPictures.clear();
   cachedByUrl.clear();
   requested.clear();
