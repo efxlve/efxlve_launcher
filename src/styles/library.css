@@ -1574,6 +1574,16 @@ html.reduce-effects .lib-filter-panel { animation: none !important; }
 .lib-context-lens { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
 .lib-context-icon { display: inline-flex; align-items: center; color: var(--accent); flex: 0 0 auto; }
 .lib-context-title { font-size: 13.5px; font-weight: 600; color: var(--text); max-width: clamp(120px, 26vw, 320px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The title copy repeats the pinned rail row or the nav-strip chip while that
+   owner is on screen; hide it with CSS so crossing 1100 px needs no re-render. */
+.lib-context-lens.lib-context-repeat-rail .lib-context-icon,
+.lib-context-lens.lib-context-repeat-rail .lib-context-title,
+.lib-context-lens.lib-context-repeat-chip .lib-context-icon,
+.lib-context-lens.lib-context-repeat-chip .lib-context-title { display: none; }
+@media (max-width: 1100px) {
+  .lib-context-lens.lib-context-repeat-rail .lib-context-icon { display: inline-flex; }
+  .lib-context-lens.lib-context-repeat-rail .lib-context-title { display: inline; }
+}
 .lib-context-meta { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lib-context-stat { display: inline-flex; align-items: center; gap: 5px; }
 .lib-context-stat svg { flex: 0 0 auto; color: var(--text-3); }

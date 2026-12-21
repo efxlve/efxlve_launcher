@@ -116,21 +116,20 @@ function renderLens(): ContextLens | null {
   // installed count, achievement progress (earned / total), playtime and
   // non-redundant rule chips.
 
-  // The marker + title are already visible on the active rail row or pinned
-  // nav-strip chip; repeating them here is noise. Split hides the nav strip, so
-  // its context strip keeps the title unless the rail is pinned. Below 1100 px
-  // the pinned rail becomes a drawer, so the title is no longer on screen.
-  const narrowViewport = typeof window !== "undefined" && typeof window.matchMedia === "function"
-    && window.matchMedia("(max-width: 1100px)").matches;
-  const railVisible = !S.colRailCollapsed && S.epicViewMode !== "split" && !narrowViewport;
-  const chipVisible = S.colRailCollapsed && S.epicViewMode !== "split"
+  // The marker + title repeat the active rail row or pinned nav-strip chip when
+  // that owner is on screen. Keep them in the DOM and let CSS hide the copy:
+  // the pinned rail becomes a drawer below 1100 px, so the title returns on
+  // narrow layouts without a resize re-render. Split always keeps the title.
+  const splitView = S.epicViewMode === "split";
+  const railOwnsTitle = !S.colRailCollapsed && !splitView;
+  const chipOwnsTitle = S.colRailCollapsed && !splitView
     && Boolean(storedCol && S.pinnedCollections.has(storedCol.id));
-  const titleShownElsewhere = railVisible || chipVisible;
+  const lensClass = `lib-context-lens${railOwnsTitle ? " lib-context-repeat-rail" : ""}${chipOwnsTitle ? " lib-context-repeat-chip" : ""}`;
 
   const info = `
-    <div class="lib-context-lens">
-      ${titleShownElsewhere ? "" : `<span class="lib-context-icon">${iconHtml}</span>
-      <span class="lib-context-title" title="${esc(title)}">${esc(title)}</span>`}
+    <div class="${lensClass}">
+      <span class="lib-context-icon">${iconHtml}</span>
+      <span class="lib-context-title" title="${esc(title)}">${esc(title)}</span>
       <span class="lib-context-meta tabular-nums">
         <span class="lib-context-stat">${icon("hard-drive", 13)}<span>${esc(`${counts.installed} / ${counts.total} ${t("common.installed")}`)}</span></span>
         ${counts.achTotal > 0 ? `<span class="lib-context-stat lib-context-ach" title="${esc(`${counts.achUnlocked} / ${counts.achTotal} ${t("col.fieldAchievements")}`)}">${icon("trophy", 13)}<span>${counts.achUnlocked} / ${counts.achTotal}</span></span>` : ""}

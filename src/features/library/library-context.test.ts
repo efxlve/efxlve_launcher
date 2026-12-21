@@ -76,7 +76,7 @@ describe("library context strip", () => {
     expect(html).not.toContain("lib-context-more");
   });
 
-  it("drops the repeated title and rule value when the pinned chip already shows the collection", () => {
+  it("keeps the title in the DOM and marks the pinned chip as its owner", () => {
     S.epicCollections = [
       {
         id: "spider",
@@ -96,20 +96,35 @@ describe("library context strip", () => {
     expect(html).toContain(`0 / 0 ${t("common.installed")}`);
     expect(html).not.toContain("lib-context-progress");
     expect(html).not.toContain("lib-context-kind");
-    expect(html).not.toContain("lib-context-title");
     expect(html).not.toContain("lib-context-rule");
     expect(html).not.toContain(t("col.smartTag"));
-    expect(html).not.toContain("Marvel's Spider-Man");
     expect(html).not.toContain(t("col.gameCount", { count: 0 }));
+    document.body.innerHTML = `<div class="lib-page col-rail-collapsed">${html}</div>`;
+    const lens = document.querySelector(".lib-context-lens")!;
+    expect(lens.classList.contains("lib-context-repeat-chip")).toBe(true);
+    expect(lens.classList.contains("lib-context-repeat-rail")).toBe(false);
+    expect(document.querySelector(".lib-context-title")?.textContent).toBe("Marvel's Spider-Man");
   });
 
-  it("keeps the collection title in Split view where the nav strip is hidden", () => {
+  it("marks the pinned rail as the title owner while keeping the title in the DOM", () => {
+    S.activeCollectionId = "story";
+    S.colRailCollapsed = false;
+    const html = renderLibraryContext();
+    document.body.innerHTML = `<div class="lib-page">${html}</div>`;
+    const lens = document.querySelector(".lib-context-lens")!;
+    expect(lens.classList.contains("lib-context-repeat-rail")).toBe(true);
+    expect(lens.classList.contains("lib-context-repeat-chip")).toBe(false);
+    expect(document.querySelector(".lib-context-title")?.textContent).toBe("Story");
+  });
+
+  it("keeps the collection title visible in Split view where the nav strip is hidden", () => {
     S.pinnedCollections = new Set(["story"]);
     S.colRailCollapsed = true;
     S.epicViewMode = "split";
     S.activeCollectionId = "story";
     const html = renderLibraryContext();
     expect(S.epicViewMode).toBe("split");
+    expect(html).not.toContain("lib-context-repeat-");
     expect(html).toContain("lib-context-title");
     expect(html).toContain("Story");
   });
