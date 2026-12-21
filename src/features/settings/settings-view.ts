@@ -114,6 +114,7 @@ import { renderBackupsSection } from "../backups/backups-page";
 import { renderArchiveSection } from "../archive/archive-view";
 import { handleCompatAction, loadCompatView, renderCompatSection } from "./compat-view";
 import { keepDiscordOpen } from "../discord/discord-view";
+import { renderDiscordAccessNotices } from "./discord-access-notes";
 import { pcCheckResultHtml } from "./pc-check";
 import { storeLogo } from "../store/store-logos";
 import { APP_IDLE_DISCARD_OPTIONS, savedAppIdleDiscardMins } from "../../core/app-idle";
@@ -970,19 +971,7 @@ function renderSocial(): string {
   // Windows only: the Discord page goes through a local ByeDPI relay (DoH +
   // TLS desync) when the network blocks Discord. WebView2 reads the proxy
   // switches at startup, so a change shows a restart note until relaunch.
-  const repairButton = S.discordAccessActive
-    ? ""
-    : ` <button type="button" class="btn ghost small" data-act="repair-discord-access"${S.discordAccessBusy ? " disabled" : ""}>${icon("download", 12)} <span>${esc(t("settings.discordAccessRepair"))}</span></button>`;
-  const accessNotes =
-    (S.discordAccessBusy
-      ? `<div class="settings-note-warn">${esc(t("common.downloadingNow"))}</div>`
-      : "") +
-    (S.discordAccessEnabled !== S.discordAccessActive
-      ? `<div class="settings-note-warn">${esc(t("settings.discordAccessRestart"))}</div>`
-      : "") +
-    (S.discordAccessEnabled && S.discordAccessError
-      ? `<div class="settings-note-warn">${esc(t("settings.discordAccessError").replace("{0}", localizeMessage(S.discordAccessError)))}${repairButton}</div>`
-      : "");
+  const accessNotes = renderDiscordAccessNotices();
   const discordAccess = IS_WINDOWS
     ? row(
         t("settings.discordAccessTitle"),
