@@ -214,6 +214,101 @@ describe("steamGameToItem", () => {
     }
   });
 
+  it("keeps a Steam client update row through a manifest phase flicker and finalizes when Steam commits", () => {
+    const saved = {
+      games: S.steamGames,
+      summaries: S.steamSummaries,
+      map: S.steamSummariesMap,
+      installing: S.steamDirectInstalling,
+      progress: S.steamDirectProgress,
+      updates: S.steamDirectUpdates,
+    };
+    try {
+      S.steamDirectInstalling = new Set();
+      S.steamDirectProgress = {};
+      S.steamDirectUpdates = {};
+      const pending = steamGame({ appId: "730", name: "Counter-Strike 2", stateFlags: 6 });
+      S.steamGames = [pending];
+      const pendingItem = {
+        ...steamGameToItem(pending),
+        downloading: false,
+        bytesDownloaded: 0,
+        bytesToDownload: 0,
+        updateAvailable: true,
+      };
+      S.steamSummaries = [pendingItem];
+      S.steamSummariesMap = new Map([[pendingItem.key, pendingItem]]);
+
+      // Steam starts the update and has pulled ~3 MB when it first flushes the manifest.
+      const running = steamGame({
+        appId: "730",
+        name: "Counter-Strike 2",
+        stateFlags: 1026,
+        downloading: true,
+        bytesDownloaded: 3_000_000,
+        bytesToDownload: 48_000_000,
+      });
+      expect(applySteamInstalledSnapshot([running])).toBe(true);
+      let item = S.steamSummaries.find((entry) => entry.id === "730");
+      expect(item?.downloading).toBe(true);
+      expect(item?.bytesDownloaded).toBe(3_000_000);
+      expect(item?.updateAvailable).toBe(false);
+
+      // Phase change: the manifest momentarily stops reporting the job while the
+      // client is still updating. The row must stay as downloading instead of
+      // vanishing or flipping back to an Update button.
+      const flicker = steamGame({
+        appId: "730",
+        name: "Counter-Strike 2",
+        stateFlags: 6,
+        downloading: false,
+        bytesDownloaded: 3_000_000,
+        bytesToDownload: 48_000_000,
+      });
+      applySteamInstalledSnapshot([flicker]);
+      item = S.steamSummaries.find((entry) => entry.id === "730");
+      expect(item?.downloading).toBe(true);
+      expect(item?.updateAvailable).toBe(false);
+
+      // The transfer resumes and reports more bytes.
+      const moving = steamGame({
+        appId: "730",
+        name: "Counter-Strike 2",
+        stateFlags: 1026,
+        downloading: true,
+        bytesDownloaded: 20_000_000,
+        bytesToDownload: 48_000_000,
+      });
+      expect(applySteamInstalledSnapshot([moving])).toBe(true);
+      item = S.steamSummaries.find((entry) => entry.id === "730");
+      expect(item?.downloading).toBe(true);
+      expect(item?.bytesDownloaded).toBe(20_000_000);
+
+      // Steam commits the build and clears the transfer counters; the row
+      // finalizes immediately instead of lingering or reappearing as pending.
+      const committed = steamGame({
+        appId: "730",
+        name: "Counter-Strike 2",
+        stateFlags: 4,
+        downloading: false,
+        bytesDownloaded: 0,
+        bytesToDownload: 0,
+      });
+      expect(applySteamInstalledSnapshot([committed])).toBe(true);
+      item = S.steamSummaries.find((entry) => entry.id === "730");
+      expect(item?.downloading).toBe(false);
+      expect(item?.updateAvailable).toBe(false);
+      expect(item?.installed).toBe(true);
+    } finally {
+      S.steamGames = saved.games;
+      S.steamSummaries = saved.summaries;
+      S.steamSummariesMap = saved.map;
+      S.steamDirectInstalling = saved.installing;
+      S.steamDirectProgress = saved.progress;
+      S.steamDirectUpdates = saved.updates;
+    }
+  });
+
   it("does not let a library snapshot reset a running direct update row", () => {
     const saved = {
       installing: S.steamDirectInstalling,
