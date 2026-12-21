@@ -73,6 +73,43 @@ describe("collections overview dialog", () => {
     expect(sections[2].querySelector<HTMLElement>(".col-gallery-series-pin")?.dataset.act).toBe("series-pin");
   }, 15_000);
 
+  it("renders a single-game Steam collection with the shared Steam art resolver hook", async () => {
+    const { setSteamSummaries } = await import("../../core/selectors");
+    const { S } = await import("../../core/state");
+    const { openCollectionGallery } = await import("./collections-view");
+    setSteamSummaries([
+      {
+        key: "steam::3717340",
+        source: "steam",
+        id: "3717340",
+        title: "Yakuza Kiwami 2",
+        developer: "",
+        version: "-",
+        installedVersion: null,
+        installed: false,
+        installPath: null,
+        installSize: 0,
+        coverUrl: "https://cdn.cloudflare.steamstatic.com/steam/apps/3717340/library_600x900.jpg",
+        heroUrl: "https://cdn.cloudflare.steamstatic.com/steam/apps/3717340/library_hero.jpg",
+        description: "",
+        updateAvailable: false,
+        cloudSavesSupported: false,
+        dlcCount: 0,
+      },
+    ]);
+    S.epicCollections = [
+      { id: "yakuza-series_21", name: "Yakuza Series", app_names: ["steam::3717340"], emoji: "crown", kind: "manual" },
+    ];
+    S.libraryDataRev++;
+    openCollectionGallery();
+    const card = document.querySelector<HTMLElement>('.col-gallery-card[data-col-id="yakuza-series_21"]')!;
+    expect(card.querySelector(".col-poster-fan.empty")).toBeNull();
+    const img = card.querySelector<HTMLImageElement>(".col-poster-single img");
+    expect(img).toBeTruthy();
+    expect(img?.hasAttribute("data-cover-art")).toBe(true);
+    expect(img?.dataset.steamApp).toBe("3717340");
+  });
+
   it("shows both creation actions in the empty state when no collections exist", async () => {
     const { S } = await import("../../core/state");
     const { openCollectionGallery } = await import("./collections-view");

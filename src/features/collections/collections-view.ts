@@ -14,6 +14,7 @@ import { cachedImage, warmImages, IMAGE_COVER_WIDTH } from "../../core/picture-c
 import { icon, type IconName } from "../../core/icons";
 import { scheduleRender } from "../../core/render";
 import { collectionGameCount, collectionGames, collectionHasGame, gameStoreKeys } from "../../core/game-collections";
+import { epicArt, epicArtUrl } from "../../core/game-view";
 import { allStoreSummaries, canonicalGameTitle, gameStoresLabel, sourceOfKey, summaryOf, totalLibraryGamesCount } from "../../core/selectors";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
@@ -757,57 +758,65 @@ export function openCollectionGallery(): void {
     const smartCol = isSmartStoredCollection(col);
     const totalGames = appNames.length;
     let installed = 0;
-    const foundCovers: string[] = [];
+    const artItems: EpicSummary[] = [];
+    const artUrls: string[] = [];
 
     for (let i = 0; i < appNames.length; i++) {
       const s = summaryOf(appNames[i]);
-      if (s) {
-        if (s.installed) installed++;
-        if (s.cover && foundCovers.length < 3) foundCovers.push(s.cover);
-      }
+      if (!s) continue;
+      if (s.installed) installed++;
+      if (artItems.length >= 3) continue;
+      const artUrl = epicArtUrl(s);
+      if (!artUrl) continue;
+      artItems.push(s);
+      artUrls.push(artUrl);
     }
 
-    if (foundCovers.length > 0) warmUrls.push(...foundCovers);
+    if (artUrls.length > 0) warmUrls.push(...artUrls);
 
     const percentInstalled = totalGames > 0 ? Math.min(100, Math.round((installed / totalGames) * 100)) : 0;
 
+    // Use the shared card art markup, not the raw cover URL: a Steam game whose
+    // flat CDN capsule 404s (newer store_item_assets releases) gets the same
+    // data-steam-app resolver hook as the library grid, including on a
+    // single-game collection's poster.
     let artHtml = "";
-    if (foundCovers.length === 0) {
+    if (artItems.length === 0) {
       artHtml = `
         <div class="col-poster-fan empty">
           ${icon("folder", 26)}
         </div>`;
-    } else if (foundCovers.length === 1) {
+    } else if (artItems.length === 1) {
       artHtml = `
         <div class="col-poster-fan">
-          <div class="col-poster-ambient" style="--ambient: url('${esc(cachedImage(foundCovers[0], IMAGE_COVER_WIDTH))}')"></div>
+          <div class="col-poster-ambient" style="--ambient: url('${esc(cachedImage(artUrls[0], IMAGE_COVER_WIDTH))}')"></div>
           <div class="col-poster-item col-poster-single">
-            <img src="${esc(cachedImage(foundCovers[0], IMAGE_COVER_WIDTH))}" data-img-url="${esc(foundCovers[0])}" data-img-width="${IMAGE_COVER_WIDTH}" alt="" loading="lazy" decoding="async" />
+            ${epicArt(artItems[0])}
           </div>
         </div>`;
-    } else if (foundCovers.length === 2) {
+    } else if (artItems.length === 2) {
       artHtml = `
         <div class="col-poster-fan">
-          <div class="col-poster-ambient" style="--ambient: url('${esc(cachedImage(foundCovers[0], IMAGE_COVER_WIDTH))}')"></div>
+          <div class="col-poster-ambient" style="--ambient: url('${esc(cachedImage(artUrls[0], IMAGE_COVER_WIDTH))}')"></div>
           <div class="col-poster-item col-poster-pair-1">
-            <img src="${esc(cachedImage(foundCovers[0], IMAGE_COVER_WIDTH))}" data-img-url="${esc(foundCovers[0])}" data-img-width="${IMAGE_COVER_WIDTH}" alt="" loading="lazy" decoding="async" />
+            ${epicArt(artItems[0])}
           </div>
           <div class="col-poster-item col-poster-pair-2">
-            <img src="${esc(cachedImage(foundCovers[1], IMAGE_COVER_WIDTH))}" data-img-url="${esc(foundCovers[1])}" data-img-width="${IMAGE_COVER_WIDTH}" alt="" loading="lazy" decoding="async" />
+            ${epicArt(artItems[1])}
           </div>
         </div>`;
     } else {
       artHtml = `
         <div class="col-poster-fan">
-          <div class="col-poster-ambient" style="--ambient: url('${esc(cachedImage(foundCovers[1], IMAGE_COVER_WIDTH))}')"></div>
+          <div class="col-poster-ambient" style="--ambient: url('${esc(cachedImage(artUrls[1], IMAGE_COVER_WIDTH))}')"></div>
           <div class="col-poster-item col-poster-fan-1">
-            <img src="${esc(cachedImage(foundCovers[0], IMAGE_COVER_WIDTH))}" data-img-url="${esc(foundCovers[0])}" data-img-width="${IMAGE_COVER_WIDTH}" alt="" loading="lazy" decoding="async" />
+            ${epicArt(artItems[0])}
           </div>
           <div class="col-poster-item col-poster-fan-2">
-            <img src="${esc(cachedImage(foundCovers[1], IMAGE_COVER_WIDTH))}" data-img-url="${esc(foundCovers[1])}" data-img-width="${IMAGE_COVER_WIDTH}" alt="" loading="lazy" decoding="async" />
+            ${epicArt(artItems[1])}
           </div>
           <div class="col-poster-item col-poster-fan-3">
-            <img src="${esc(cachedImage(foundCovers[2], IMAGE_COVER_WIDTH))}" data-img-url="${esc(foundCovers[2])}" data-img-width="${IMAGE_COVER_WIDTH}" alt="" loading="lazy" decoding="async" />
+            ${epicArt(artItems[2])}
           </div>
         </div>`;
     }
