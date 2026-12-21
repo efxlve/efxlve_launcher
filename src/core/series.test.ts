@@ -106,6 +106,18 @@ describe("groupLibrarySeries", () => {
     ]);
   });
 
+  it("joins a trailing 'of the' title to its IGDB series when only the series has IGDB data", () => {
+    const entries: SeriesEntry[] = [
+      { appName: "tr1", title: "Tomb Raider", series: ["Tomb Raider"], releaseYear: 2013 },
+      { appName: "tr2", title: "Rise of the Tomb Raider", releaseYear: 2015 },
+      { appName: "tr3", title: "Shadow of the Tomb Raider", releaseYear: 2018 },
+    ];
+    const groups = groupLibrarySeries(entries);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ key: "tomb-raider", name: "Tomb Raider", source: "igdb" });
+    expect(groups[0].games).toEqual(["tr1", "tr2", "tr3"]);
+  });
+
   it("matches heuristic prefixes against the IGDB name tokens", () => {
     const entries: SeriesEntry[] = [
       { appName: "w3", title: "The Witcher 3: Wild Hunt", series: ["The Witcher"], releaseYear: 2015 },

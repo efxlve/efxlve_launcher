@@ -312,7 +312,9 @@ export function groupLibrarySeries(entries: readonly SeriesEntry[], minGames = 2
       prefix = trailing;
     }
     if (!prefix) continue;
-    const target = matchIgdbBucket(prefix);
+    // The prefix heuristic rarely finds "Rise of the Tomb Raider", so when the
+    // series itself only exists in IGDB data, the trailing name still matches it.
+    const target = matchIgdbBucket(prefix) ?? (trailing ? matchIgdbBucket(trailing) : null);
     (target ?? ensureBucket(seriesTitleCase(prefix), "heuristic")).entries.push(item.entry);
   }
 
