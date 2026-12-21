@@ -210,4 +210,56 @@ describe("split master-detail library view", () => {
     expect(document.querySelectorAll(".lib-split-row").length).toBe(SPLIT_GROUP_CHUNK + 15);
     expect(document.querySelector('[data-act="split-group-more"]')).toBeNull();
   });
+
+  it("keeps keyboard focus on a toggled group header through the rebuild", () => {
+    const games = [game("epic:a", "Alpha", true), game("epic:b", "Beta", false)];
+    setEpicSummaries(games);
+    document.body.innerHTML = renderSplitLibrary(games);
+
+    const head = document.querySelector<HTMLButtonElement>('[data-act="split-toggle-group"][data-group="all"]')!;
+    head.focus();
+    expect(document.activeElement).toBe(head);
+    toggleSplitGroup("all");
+    const collapsed = document.querySelector<HTMLButtonElement>('[data-act="split-toggle-group"][data-group="all"]')!;
+    expect(collapsed).not.toBe(head);
+    expect(document.activeElement).toBe(collapsed);
+
+    toggleSplitGroup("all");
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-act="split-toggle-group"][data-group="all"]'),
+    );
+  });
+
+  it("moves focus to the group header when Show more loads the last chunk", () => {
+    const games = Array.from({ length: SPLIT_GROUP_CHUNK + 2 }, (_, i) =>
+      game(`epic:g${i}`, `Game ${i}`, i === 0),
+    );
+    setEpicSummaries(games);
+    document.body.innerHTML = renderSplitLibrary(games);
+
+    const more = document.querySelector<HTMLButtonElement>('[data-act="split-group-more"][data-group="all"]')!;
+    more.focus();
+    expandSplitGroup("all");
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-act="split-toggle-group"][data-group="all"]'),
+    );
+  });
+
+  it("keeps focus on a game row when the tree refreshes in place", () => {
+    const first = game("epic:a", "Alpha", false);
+    const second = game("epic:b", "Beta", false);
+    setEpicSummaries([first, second]);
+    document.body.innerHTML = renderSplitLibrary([first, second]);
+
+    const row = document.querySelector<HTMLButtonElement>(
+      '.lib-split-row[data-act="split-select-game"][data-id="epic:b"]',
+    )!;
+    row.focus();
+    refreshSplitTreeInPlace([{ ...first, installed: true }, second]);
+    const nextRow = document.querySelector<HTMLButtonElement>(
+      '.lib-split-row[data-act="split-select-game"][data-id="epic:b"]',
+    )!;
+    expect(nextRow).not.toBe(row);
+    expect(document.activeElement).toBe(nextRow);
+  });
 });

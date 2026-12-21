@@ -266,17 +266,67 @@ function renderSplitTreeBody(visible: EpicSummary[], activeApp: string | null): 
   return groups.map((group) => renderSplitGroupHtml(group, activeApp)).join("");
 }
 
+interface SplitTreeFocus {
+  selector: string;
+  /** Group header to focus when the exact control disappeared (Show more). */
+  fallback: string | null;
+}
+
+/** Describes the focused tree control so a rebuilt tree can restore keyboard/gamepad focus. */
+function captureSplitTreeFocus(tree: HTMLElement): SplitTreeFocus | null {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !tree.contains(active)) return null;
+  const act = active.dataset.act;
+  if (!act) return null;
+  const group = active.closest<HTMLElement>("section[data-split-group]")?.dataset.splitGroup ?? "";
+  const scope = group ? `section[data-split-group="${CSS.escape(group)}"] ` : "";
+  const fallback = group
+    ? `${scope}[data-act="split-toggle-group"][data-group="${CSS.escape(group)}"]`
+    : null;
+  const actSelector = `[data-act="${CSS.escape(act)}"]`;
+  if (active.dataset.group) {
+    return {
+      selector: `${scope}${actSelector}[data-group="${CSS.escape(active.dataset.group)}"]`,
+      fallback,
+    };
+  }
+  if (active.dataset.id) {
+    return {
+      selector: `${scope}${actSelector}[data-id="${CSS.escape(active.dataset.id)}"]`,
+      fallback,
+    };
+  }
+  return { selector: `${scope}${actSelector}`, fallback };
+}
+
+function restoreSplitTreeFocus(tree: HTMLElement, focus: SplitTreeFocus | null): void {
+  if (!focus) return;
+  const target = tree.querySelector<HTMLElement>(focus.selector)
+    ?? (focus.fallback ? tree.querySelector<HTMLElement>(focus.fallback) : null);
+  if (target) target.focus({ preventScroll: true });
+}
+
+/** Replaces the tree body while keeping focus on the same control when it still exists. */
+function replaceSplitTreeHtml(tree: HTMLElement, html: string): void {
+  const focus = captureSplitTreeFocus(tree);
+  tree.innerHTML = html;
+  restoreSplitTreeFocus(tree, focus);
+}
+
 /** Rebuilds one expanded/collapsed group (or the flat lens list) in place. */
 function refreshSplitTreeGroup(groupId: string): void {
   const tree = document.getElementById("lib-split-tree");
   if (!tree) return;
+  const focus = captureSplitTreeFocus(tree);
   const group = buildSplitTreeGroups(lastVisible).find((entry) => entry.id === groupId);
   const section = tree.querySelector<HTMLElement>(`section[data-split-group="${CSS.escape(groupId)}"]`);
   if (!group || group.flat || !section) {
     tree.innerHTML = renderSplitTreeBody(lastVisible, S.splitSelectedAppName);
+    restoreSplitTreeFocus(tree, focus);
     return;
   }
   section.outerHTML = renderSplitGroupHtml(group, S.splitSelectedAppName);
+  restoreSplitTreeFocus(tree, focus);
 }
 
 /** Highlights one game row in the Split tree and remembers it as the selection. */
@@ -306,7 +356,7 @@ export function refreshSplitTreeInPlace(visible: EpicSummary[] = lastVisible): v
   lastVisibleById = new Map(visible.map((s) => [s.appName, s]));
   const tree = document.getElementById("lib-split-tree");
   if (!tree) return;
-  tree.innerHTML = renderSplitTreeBody(visible, S.splitSelectedAppName);
+  replaceSplitTreeHtml(tree, renderSplitTreeBody(visible, S.splitSelectedAppName));
 }
 
 /** Mounts the live Game Page in the Split right pane whenever a game is selected. */
@@ -403,7 +453,7 @@ export function syncSplitTreeFilter(query: string): void {
   const clearBtn = document.getElementById("lib-split-clear");
   if (clearBtn) clearBtn.hidden = query.length === 0;
   const tree = document.getElementById("lib-split-tree");
-  if (tree) tree.innerHTML = renderSplitTreeBody(lastVisible, S.splitSelectedAppName);
+  if (tree) replaceSplitTreeHtml(tree, renderSplitTreeBody(lastVisible, S.splitSelectedAppName));
 }
 
 /** Toggles the installed-only switch in the Split tree header in place. */
@@ -415,7 +465,7 @@ export function toggleSplitInstalledOnly(): void {
     btn.setAttribute("aria-pressed", String(S.splitInstalledOnly));
   }
   const tree = document.getElementById("lib-split-tree");
-  if (tree) tree.innerHTML = renderSplitTreeBody(lastVisible, S.splitSelectedAppName);
+  if (tree) replaceSplitTreeHtml(tree, renderSplitTreeBody(lastVisible, S.splitSelectedAppName));
 }
 
 /** Collapses or expands one group in the Split tree in place. */
