@@ -1755,6 +1755,25 @@ document.addEventListener("click", (e) => {
         S.discordAccessBusy = false;
         render();
       });
+  } else if (act === "repair-discord-access") {
+    // One-click re-download/verification of the pinned ByeDPI helper when the
+    // saved setting is on but the binary is missing, damaged or failed to start.
+    if (S.discordAccessBusy) return;
+    S.discordAccessBusy = true;
+    S.discordAccessError = "";
+    render();
+    void discordAccessSet(true)
+      .then((status) => {
+        applyDiscordAccessStatus(status);
+      })
+      .catch((e: unknown) => {
+        S.discordAccessError = String(e);
+        toast(localizeMessage(String(e)), "err");
+      })
+      .finally(() => {
+        S.discordAccessBusy = false;
+        render();
+      });
   } else if (act === "toggle-presence") {
     S.presenceEnabled = !S.presenceEnabled;
     applyPresenceSettings();

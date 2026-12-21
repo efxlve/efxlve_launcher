@@ -150,7 +150,7 @@ import { checkMtuAfterSyncFailure } from "../manage/mtu-guard";
 import { applyMovedGamePath } from "../move-game/move-game-actions";
 import { initEosInstall } from "../eos/eos-install";
 import { initPresence, syncPresence } from "../presence/presence";
-import { applyDiscordAccessStatus, discordAccessStatus } from "../discord/discord-access";
+import { applyDiscordAccessStatus, discordAccessStatus, type DiscordAccessStatus } from "../discord/discord-access";
 import { renderMoveGameModalFrame, updateMoveProgressInPlace } from "../move-game/move-game-view";
 import {
   compressScreenshotItem,
@@ -457,6 +457,12 @@ export async function initApp(hooks: {
         if (S.view === "settings") hooks.scheduleRender();
       })
       .catch(() => {});
+    // The relay monitor emits after a crash recovery or when it gives up, so an
+    // open Settings page reflects the new state without reopening the view.
+    listenLater<DiscordAccessStatus>("discord-access-status", (event) => {
+      applyDiscordAccessStatus(event.payload);
+      if (S.view === "settings") hooks.scheduleRender();
+    });
     // Non-Steam games started from their own client are caught by folder.
     syncInstalledWatch();
     window.setTimeout(syncInstalledWatch, 5_000);

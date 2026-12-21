@@ -967,9 +967,12 @@ function renderSocial(): string {
     toggle("toggle-discord-always", keepDiscordOpen()),
   );
 
-  // Windows only: the embedded Discord page goes through a bundled ByeDPI
-  // relay (DoH + TLS desync) when the network blocks Discord. WebView2 reads the
-  // proxy switches at startup, so a change shows a restart note until relaunch.
+  // Windows only: the Discord page goes through a local ByeDPI relay (DoH +
+  // TLS desync) when the network blocks Discord. WebView2 reads the proxy
+  // switches at startup, so a change shows a restart note until relaunch.
+  const repairButton = S.discordAccessActive
+    ? ""
+    : ` <button type="button" class="btn ghost small" data-act="repair-discord-access"${S.discordAccessBusy ? " disabled" : ""}>${icon("download", 12)} <span>${esc(t("settings.discordAccessRepair"))}</span></button>`;
   const accessNotes =
     (S.discordAccessBusy
       ? `<div class="settings-note-warn">${esc(t("common.downloadingNow"))}</div>`
@@ -978,7 +981,7 @@ function renderSocial(): string {
       ? `<div class="settings-note-warn">${esc(t("settings.discordAccessRestart"))}</div>`
       : "") +
     (S.discordAccessEnabled && S.discordAccessError
-      ? `<div class="settings-note-warn">${esc(t("settings.discordAccessError").replace("{0}", S.discordAccessError))}</div>`
+      ? `<div class="settings-note-warn">${esc(t("settings.discordAccessError").replace("{0}", localizeMessage(S.discordAccessError)))}${repairButton}</div>`
       : "");
   const discordAccess = IS_WINDOWS
     ? row(

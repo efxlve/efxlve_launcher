@@ -58,6 +58,16 @@ pub(crate) fn is_proxied_host(host: &str) -> bool {
         .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
 }
 
+/// Builds a translation-descriptor error (`@t:<key>` plus optional positional
+/// argument) that the frontend's `localizeMessage` renders in the active
+/// language. Technical detail travels as the last argument.
+fn translated_error(key: &str, detail: Option<&str>) -> String {
+    match detail.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(detail) => format!("@t:{key}\u{1f}{detail}"),
+        None => format!("@t:{key}"),
+    }
+}
+
 /// PAC script that sends only Discord hosts to the local relay and leaves
 /// everything else (stores, Spotify, media pages, the launcher origin) direct.
 pub(crate) fn pac_script(relay_port: u16) -> String {
@@ -610,42 +620,44 @@ mod backend {
     }
 
     pub(super) fn start(app: &tauri::AppHandle) -> Result<(), String> {
+        let start_error =
+            |detail: String| super::translated_error("settings.discordAccessErrStart", Some(&detail));
         let dir = app
             .path()
             .app_data_dir()
-            .map_err(|error| format!("app data dir: {error}"))?
+            .map_err(|error| start_error(format!("data folder: {error}")))?
             .join("discord-access");
         std::fs::create_dir_all(&dir)
-            .map_err(|error| format!("create {}: {error}", dir.display()))?;
+            .map_err(|error| start_error(format!("create {}: {error}", dir.display())))?;
         let exe_path = dir.join("ciadpi.exe");
         write_license_file(&dir);
         verify_installed_ciadpi(&exe_path)?;
 
-        let byedpi_port = free_loopback_port()?;
-        spawn_ciadpi(&exe_path, byedpi_port)?;
+        let byedpi_port = free_loopback_port().map_err(&start_error)?;
+        spawn_ciadpi(&exe_path, byedpi_port).map_err(&start_error)?;
 
         let started = (|| -> Result<(), String> {
-            wait_for_port(byedpi_port, Duration::from_secs(3))?;
+            wait_for_port(byedpi_port, Duration::from_secs(3)).map_err(&start_error)?;
 
             let relay_listener = StdTcpListener::bind(("127.0.0.1", 0))
-                .map_err(|error| format!("relay bind: {error}"))?;
+                .map_err(|error| start_error(format!("relay bind: {error}")))?;
             let relay_port = relay_listener
                 .local_addr()
-                .map_err(|error| format!("relay addr: {error}"))?
+                .map_err(|error| start_error(format!("relay addr: {error}")))?
                 .port();
             relay_listener
                 .set_nonblocking(true)
-                .map_err(|error| format!("relay nonblocking: {error}"))?;
+                .map_err(|error| start_error(format!("relay nonblocking: {error}")))?;
 
             let pac_listener = StdTcpListener::bind(("127.0.0.1", 0))
-                .map_err(|error| format!("PAC bind: {error}"))?;
+                .map_err(|error| start_error(format!("PAC bind: {error}")))?;
             let pac_port = pac_listener
                 .local_addr()
-                .map_err(|error| format!("PAC addr: {error}"))?
+                .map_err(|error| start_error(format!("PAC addr: {error}")))?
                 .port();
             pac_listener
                 .set_nonblocking(true)
-                .map_err(|error| format!("PAC nonblocking: {error}"))?;
+                .map_err(|error| start_error(format!("PAC nonblocking: {error}")))?;
 
             // Publish the PAC argument before spawning the relay/PAC tasks so
             // no task starts while the process environment is being mutated.
@@ -675,7 +687,7 @@ mod backend {
             crate::perf::write_line_global(&format!(
                 "boot: discord access relay active (byedpi 127.0.0.1:{byedpi_port}, relay 127.0.0.1:{relay_port}, pac 127.0.0.1:{pac_port})"
             ));
-            spawn_monitor();
+            spawn_monitor(app.clone(), exe_path.clone(), byedpi_port);
             Ok(())
         })();
 
@@ -685,8 +697,7 @@ mod backend {
         started
     }
 
-    pub(super) fn shutdown() {
-        super::ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+    fn kill_current_child() {
         if let Ok(mut slot) = CHILD.lock() {
             if let Some(mut child) = slot.take() {
                 let _ = child.kill();
@@ -700,14 +711,25 @@ mod backend {
         }
     }
 
+    pub(super) fn shutdown() {
+        super::ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+        kill_current_child();
+    }
+
     /// Watches the relay process after startup. If ByeDPI exits on its own
-    /// (antivirus, crash), the status drops to inactive with an error instead
-    /// of claiming the relay is still serving Discord.
-    fn spawn_monitor() {
+    /// (antivirus, crash), it is restarted on the same loopback port up to a
+    /// small fixed number of times; only when every attempt fails does the
+    /// status drop to inactive with an error. Status changes are emitted so an
+    /// open Settings page reflects them without a manual refresh.
+    fn spawn_monitor(app: tauri::AppHandle, exe_path: std::path::PathBuf, byedpi_port: u16) {
+        use std::sync::atomic::Ordering;
+        use tauri::Emitter;
+        const MAX_RESTARTS: u32 = 2;
         tauri::async_runtime::spawn(async move {
+            let mut restarts: u32 = 0;
             loop {
                 tokio::time::sleep(Duration::from_secs(2)).await;
-                if !super::ACTIVE.load(std::sync::atomic::Ordering::SeqCst) {
+                if !super::ACTIVE.load(Ordering::SeqCst) {
                     break;
                 }
                 let exit = match CHILD.lock() {
@@ -722,23 +744,69 @@ mod backend {
                     Err(_) => None,
                 };
                 let Some(reason) = exit else { continue };
-                if !super::ACTIVE.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                // Reap the dead process before a replacement takes its port.
+                kill_current_child();
+                if !super::ACTIVE.load(Ordering::SeqCst) {
                     break;
-                }
-                if let Ok(mut slot) = super::STARTUP_ERROR.lock() {
-                    *slot = Some(format!("Discord relay stopped unexpectedly ({reason})"));
                 }
                 crate::perf::write_line_global(&format!(
                     "discord-access: ByeDPI exited unexpectedly: {reason}"
                 ));
-                if let Ok(mut slot) = PID_FILE.lock() {
-                    if let Some(path) = slot.take() {
-                        let _ = std::fs::remove_file(path);
+                let mut recovered = false;
+                let mut last_error = reason;
+                while restarts < MAX_RESTARTS {
+                    restarts += 1;
+                    let exe_for_spawn = exe_path.clone();
+                    let attempt = tokio::task::spawn_blocking(move || -> Result<(), String> {
+                        if !super::ACTIVE.load(Ordering::SeqCst) {
+                            return Err("launcher is shutting down".to_string());
+                        }
+                        spawn_ciadpi(&exe_for_spawn, byedpi_port)?;
+                        wait_for_port(byedpi_port, Duration::from_secs(3))
+                    })
+                    .await
+                    .unwrap_or_else(|error| Err(format!("restart task failed: {error}")));
+                    match attempt {
+                        Ok(()) => {
+                            recovered = true;
+                            break;
+                        }
+                        Err(error) => {
+                            crate::perf::write_line_global(&format!(
+                                "discord-access: ByeDPI restart attempt {restarts}/{MAX_RESTARTS} failed: {error}"
+                            ));
+                            last_error = error;
+                            kill_current_child();
+                        }
                     }
                 }
-                if let Ok(mut slot) = CHILD.lock() {
-                    slot.take();
+                if recovered {
+                    if !super::ACTIVE.load(Ordering::SeqCst) {
+                        // Shutdown raced the restart; do not leave a new child behind.
+                        kill_current_child();
+                        break;
+                    }
+                    if let Ok(mut slot) = super::STARTUP_ERROR.lock() {
+                        *slot = None;
+                    }
+                    crate::perf::write_line_global(&format!(
+                        "discord-access: ByeDPI restarted (attempt {restarts}/{MAX_RESTARTS})"
+                    ));
+                    let _ = app.emit("discord-access-status", super::discord_access_status(app.clone()));
+                    continue;
                 }
+                super::ACTIVE.store(false, Ordering::SeqCst);
+                let stopped = super::translated_error(
+                    "settings.discordAccessErrStopped",
+                    Some(&last_error),
+                );
+                if let Ok(mut slot) = super::STARTUP_ERROR.lock() {
+                    *slot = Some(stopped);
+                }
+                crate::perf::write_line_global(&format!(
+                    "discord-access: relay stopped after {MAX_RESTARTS} restart attempts: {last_error}"
+                ));
+                let _ = app.emit("discord-access-status", super::discord_access_status(app.clone()));
                 break;
             }
         });
@@ -800,48 +868,49 @@ mod backend {
     }
 
     pub(super) fn verify_installed_ciadpi(exe_path: &Path) -> Result<(), String> {
-        let bytes = std::fs::read(exe_path).map_err(|_| {
-            "ByeDPI is not downloaded yet; turn Discord access off and on to download it"
-                .to_string()
-        })?;
+        let bytes = std::fs::read(exe_path)
+            .map_err(|_| super::translated_error("settings.discordAccessNeedRepair", None))?;
         if !ciadpi_hash_matches(&bytes) {
-            return Err(
-                "ByeDPI failed the checksum check; turn Discord access off and on to download it again"
-                    .to_string(),
-            );
+            return Err(super::translated_error("settings.discordAccessNeedRepair", None));
         }
         Ok(())
     }
 
     pub(super) fn extract_ciadpi_from_zip(bytes: &[u8]) -> Result<Vec<u8>, String> {
         use std::io::Read;
+        let archive_error = |detail: String| {
+            super::translated_error("settings.discordAccessErrArchive", Some(&detail))
+        };
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
-            .map_err(|error| format!("ByeDPI archive is unreadable: {error}"))?;
+            .map_err(|error| archive_error(format!("archive is unreadable: {error}")))?;
         for index in 0..archive.len() {
             let mut entry = archive
                 .by_index(index)
-                .map_err(|error| format!("ByeDPI archive entry is unreadable: {error}"))?;
+                .map_err(|error| archive_error(format!("archive entry is unreadable: {error}")))?;
             let name = entry.name().replace('\\', "/");
             let file_name = name.rsplit('/').next().unwrap_or("");
             if !file_name.eq_ignore_ascii_case("ciadpi.exe") {
                 continue;
             }
             if entry.size() as usize > BYEDPI_DOWNLOAD_LIMIT {
-                return Err("ByeDPI executable is unexpectedly large".to_string());
+                return Err(archive_error("executable is too large".to_string()));
             }
             let mut out = Vec::with_capacity(entry.size() as usize);
             entry
                 .read_to_end(&mut out)
-                .map_err(|error| format!("reading ByeDPI executable: {error}"))?;
+                .map_err(|error| archive_error(format!("reading executable: {error}")))?;
             if out.len() > BYEDPI_DOWNLOAD_LIMIT {
-                return Err("ByeDPI executable is unexpectedly large".to_string());
+                return Err(archive_error("executable is too large".to_string()));
             }
             return Ok(out);
         }
-        Err("ByeDPI archive does not contain ciadpi.exe".to_string())
+        Err(archive_error("archive does not contain ciadpi.exe".to_string()))
     }
 
     fn install_ciadpi(dir: &Path, exe_path: &Path, bytes: &[u8]) -> Result<(), String> {
+        let install_error = |detail: String| {
+            super::translated_error("settings.discordAccessErrInstall", Some(&detail))
+        };
         // Unique staging file per attempt so two callers (or a stale process)
         // can never share the same temporary path.
         let stamp = std::time::SystemTime::now()
@@ -850,7 +919,7 @@ mod backend {
             .unwrap_or(0);
         let tmp = dir.join(format!("ciadpi.exe.download.{}.{stamp}", std::process::id()));
         std::fs::write(&tmp, bytes)
-            .map_err(|error| format!("write {}: {error}", tmp.display()))?;
+            .map_err(|error| install_error(format!("write staging file: {error}")))?;
         let mut last_error = String::new();
         for _ in 0..10 {
             if std::fs::rename(&tmp, exe_path).is_ok() {
@@ -864,7 +933,7 @@ mod backend {
             std::thread::sleep(Duration::from_millis(100));
         }
         let _ = std::fs::remove_file(&tmp);
-        Err(format!("install {}: {last_error}", exe_path.display()))
+        Err(install_error(last_error))
     }
 
     /// Downloads the pinned ByeDPI release archive, verifies its SHA-256,
@@ -872,13 +941,25 @@ mod backend {
     /// it in the app data folder. Nothing executable ships inside the launcher.
     pub(super) async fn ensure_ciadpi(app: &tauri::AppHandle) -> Result<(), String> {
         let _download = DOWNLOAD_LOCK.lock().await;
+        let download_error = |detail: String| {
+            super::translated_error("settings.discordAccessErrDownload", Some(&detail))
+        };
         let dir = app
             .path()
             .app_data_dir()
-            .map_err(|error| format!("app data dir: {error}"))?
+            .map_err(|error| {
+                super::translated_error(
+                    "settings.discordAccessErrInstall",
+                    Some(&format!("data folder: {error}")),
+                )
+            })?
             .join("discord-access");
-        std::fs::create_dir_all(&dir)
-            .map_err(|error| format!("create {}: {error}", dir.display()))?;
+        std::fs::create_dir_all(&dir).map_err(|error| {
+            super::translated_error(
+                "settings.discordAccessErrInstall",
+                Some(&format!("create {}: {error}", dir.display())),
+            )
+        })?;
         let exe_path = dir.join("ciadpi.exe");
         write_license_file(&dir);
         if let Ok(bytes) = std::fs::read(&exe_path) {
@@ -892,38 +973,38 @@ mod backend {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(90))
             .build()
-            .map_err(|error| format!("ByeDPI download client: {error}"))?;
+            .map_err(|error| download_error(format!("client: {error}")))?;
         let mut response = client
             .get(&url)
             .send()
             .await
-            .map_err(|error| format!("ByeDPI download failed: {error}"))?;
+            .map_err(|error| download_error(error.to_string()))?;
         if !response.status().is_success() {
-            return Err(format!("ByeDPI download failed: HTTP {}", response.status()));
+            return Err(download_error(format!("HTTP {}", response.status())));
         }
         if response
             .content_length()
             .is_some_and(|length| length as usize > BYEDPI_DOWNLOAD_LIMIT)
         {
-            return Err("ByeDPI archive is unexpectedly large".to_string());
+            return Err(download_error("archive is too large".to_string()));
         }
         let mut bytes: Vec<u8> = Vec::new();
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|error| format!("ByeDPI download failed: {error}"))?
+            .map_err(|error| download_error(error.to_string()))?
         {
             if bytes.len() + chunk.len() > BYEDPI_DOWNLOAD_LIMIT {
-                return Err("ByeDPI archive is unexpectedly large".to_string());
+                return Err(download_error("archive is too large".to_string()));
             }
             bytes.extend_from_slice(&chunk);
         }
         if !sha256_hex(&bytes).eq_ignore_ascii_case(BYEDPI_ZIP_SHA256) {
-            return Err("ByeDPI archive failed the checksum check".to_string());
+            return Err(super::translated_error("settings.discordAccessErrChecksum", None));
         }
         let exe = extract_ciadpi_from_zip(&bytes)?;
         if !ciadpi_hash_matches(&exe) {
-            return Err("ByeDPI executable failed the checksum check".to_string());
+            return Err(super::translated_error("settings.discordAccessErrChecksum", None));
         }
         install_ciadpi(&dir, &exe_path, &exe)
     }
@@ -1662,7 +1743,8 @@ mod tests {
         writer.start_file("other.exe", options).unwrap();
         writer.write_all(b"other").unwrap();
         let archive = writer.finish().unwrap().into_inner();
-        assert!(backend::extract_ciadpi_from_zip(&archive).is_err());
+        let error = backend::extract_ciadpi_from_zip(&archive).unwrap_err();
+        assert!(error.starts_with("@t:settings.discordAccessErrArchive\u{1f}"), "{error}");
     }
 
     #[test]
@@ -1675,10 +1757,28 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        assert!(backend::verify_installed_ciadpi(&path).is_err());
+        let missing = backend::verify_installed_ciadpi(&path).unwrap_err();
+        assert_eq!(missing, "@t:settings.discordAccessNeedRepair");
         std::fs::write(&path, b"corrupted").unwrap();
-        assert!(backend::verify_installed_ciadpi(&path).is_err());
+        let corrupted = backend::verify_installed_ciadpi(&path).unwrap_err();
+        assert_eq!(corrupted, "@t:settings.discordAccessNeedRepair");
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn translated_errors_carry_locale_keys_and_optional_detail() {
+        assert_eq!(
+            translated_error("settings.discordAccessNeedRepair", None),
+            "@t:settings.discordAccessNeedRepair"
+        );
+        assert_eq!(
+            translated_error("settings.discordAccessNeedRepair", Some("   ")),
+            "@t:settings.discordAccessNeedRepair"
+        );
+        assert_eq!(
+            translated_error("settings.discordAccessErrStopped", Some("exit code 1")),
+            "@t:settings.discordAccessErrStopped\u{1f}exit code 1"
+        );
     }
 
     #[test]
