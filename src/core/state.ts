@@ -41,7 +41,6 @@ import {
   CUSTOM_LOGO_LAYOUTS_KEY,
   CUSTOM_SORT_NAMES_KEY,
   CUSTOM_TITLES_KEY,
-  LIB_GROUP_BY_KEY,
   LIB_COLLAPSED_GROUPS_KEY,
   GAME_SCENE_KEY,
   FAV_KEY,
@@ -140,6 +139,16 @@ import {
   saveTabSort,
   type SortTab,
 } from "./constants";
+import {
+  libraryViewKey,
+  loadLibraryViewPrefs,
+  normalizeEpicSortValue,
+  resolveLibraryViewGroupBy,
+  resolveLibraryViewSort,
+  saveLibraryViewPref,
+  sortTabOfViewKey,
+  type LibraryViewPrefsMap,
+} from "./library-prefs";
 import { initialReduceEffects } from "./effects";
 import { loadGameStatus, loadUiScale } from "./game-status";
 import { readCustomCss } from "./custom-css";
@@ -201,26 +210,9 @@ function loadJsonRecord(key: string): Record<string, string> {
   }
 }
 
-const LIB_GROUP_MODES: readonly LibGroupBy[] = [
-  "none",
-  "letter",
-  "status",
-  "rating",
-  "year",
-  "store",
-  "playtime",
-  "genre",
-];
-
 function normalizeViewMode(raw: string | null): EpicViewMode {
   if (raw === "list" || raw === "split") return raw;
   return "grid";
-}
-
-function normalizeLibGroupBy(raw: string | null): LibGroupBy {
-  return raw && (LIB_GROUP_MODES as readonly string[]).includes(raw)
-    ? (raw as LibGroupBy)
-    : "none";
 }
 
 const LOGO_ANCHORS: readonly LogoAnchor[] = [
@@ -285,31 +277,14 @@ function migrateAvatarKeys(store: Record<string, string>): Record<string, string
   return store;
 }
 
-/** Drops retired sort ids (updates, platinum) so a stored value still matches the menu. */
-const EPIC_SORTS: readonly EpicSort[] = [
-  "alpha",
-  "alphaDesc",
-  "series",
-  "genre",
-  "yearNew",
-  "yearOld",
-  "rating",
-  "recent",
-  "played",
-  "storyShort",
-  "storyLong",
-  "achievements",
-  "installed",
-];
-
-function normalizeEpicSort(saved: string | null): EpicSort {
-  if (saved && (EPIC_SORTS as readonly string[]).includes(saved)) return saved as EpicSort;
-  if (saved === "platinum") return "achievements";
-  return saved ? "alpha" : "recent";
+function normalizeEpicSort(raw: string | null): EpicSort {
+  return normalizeEpicSortValue(raw) ?? (raw ? "alpha" : "recent");
 }
 
-/** Sort orders restored from storage, one per library tab. */
+/** Sort orders restored from storage, one per library tab (legacy mirror). */
 const savedTabSorts = loadTabSorts(normalizeEpicSort(localStorage.getItem("efxlve-sort")));
+/** Per-view sort and grouping choices (tab + collection keys). */
+const savedViewPrefs = loadLibraryViewPrefs();
 
 function readStartupTab(): StartupTab {
   const saved = localStorage.getItem(STARTUP_TAB_KEY);
@@ -319,35 +294,36 @@ function readStartupTab(): StartupTab {
 const initialStartupTab = readStartupTab();
 const initialViewMode = normalizeViewMode(localStorage.getItem("efxlve-view-mode"));
 
-function initialLibraryConfig(tab: string, sorts: Record<SortTab, EpicSort>): {
+function initialLibraryConfig(tab: string, sorts: Record<SortTab, EpicSort>, prefs: LibraryViewPrefsMap): {
   activeCol: string | null;
   filter: EpicFilter;
   sort: EpicSort;
+  groupBy: LibGroupBy;
 } {
+  let activeCol: string | null = null;
+  let filter: EpicFilter = "all";
+  let forcedSort: EpicSort | null = null;
   if (tab === "installed") {
-    return { activeCol: null, filter: "installed", sort: sorts.installed ?? sorts.all };
+    filter = "installed";
+  } else if (tab === "fav") {
+    activeCol = "fav";
+  } else if (tab === "recent") {
+    forcedSort = "recent";
+  } else if (tab === "platinum") {
+    filter = "platinum";
+  } else if (tab === "uncategorized") {
+    activeCol = "uncategorized";
+  } else if (tab.startsWith("col:")) {
+    activeCol = tab.slice(4);
   }
-  if (tab === "fav") {
-    return { activeCol: "fav", filter: "all", sort: sorts.fav ?? sorts.all };
-  }
-  if (tab === "recent") {
-    return { activeCol: null, filter: "all", sort: "recent" };
-  }
-  if (tab === "platinum") {
-    return { activeCol: null, filter: "platinum", sort: sorts.platinum ?? sorts.all };
-  }
-  if (tab === "uncategorized") {
-    return { activeCol: "uncategorized", filter: "all", sort: sorts.collections ?? sorts.all };
-  }
-  if (tab.startsWith("col:")) {
-    return { activeCol: tab.slice(4), filter: "all", sort: sorts.collections ?? sorts.all };
-  }
-  return { activeCol: null, filter: "all", sort: sorts.all };
+  const viewKey = libraryViewKey(filter, activeCol);
+  const sort = forcedSort ?? resolveLibraryViewSort(viewKey, prefs) ?? sorts[sortTabOfViewKey(viewKey)];
+  return { activeCol, filter, sort, groupBy: resolveLibraryViewGroupBy(viewKey, prefs) };
 }
 // Split view always opens on the whole library (its tree is the navigation).
 const initialLibConfig = initialViewMode === "split"
-  ? initialLibraryConfig("all", savedTabSorts)
-  : initialLibraryConfig(initialStartupTab, savedTabSorts);
+  ? initialLibraryConfig("all", savedTabSorts, savedViewPrefs)
+  : initialLibraryConfig(initialStartupTab, savedTabSorts, savedViewPrefs);
 
 /** Library tab whose sort order is in effect right now. */
 export function currentSortTab(): SortTab {
@@ -359,20 +335,58 @@ export function currentSortTab(): SortTab {
   return "all";
 }
 
-/** Apply the sort order the tab that is now open remembers. */
-export function applyTabSort(): void {
-  S.epicSort = S.tabSorts[currentSortTab()];
+/** Storage key of the tab or collection that is open right now. */
+export function currentLibraryViewKey(): string {
+  return libraryViewKey(S.epicFilter, S.activeCollectionId);
 }
 
-/** Remember a sort order for the open tab and make it active. */
+function activeCollectionName(): string {
+  const id = S.activeCollectionId;
+  if (!id || id === "all" || id === "fav") return "";
+  return S.epicCollections.find((collection) => collection.id === id)?.name ?? "";
+}
+
+/**
+ * Apply the sort order and grouping the tab or collection that is now open
+ * remembers (or its built-in default when the player never changed them).
+ */
+export function applyTabSort(): void {
+  const viewKey = currentLibraryViewKey();
+  S.epicSort = resolveLibraryViewSort(viewKey, S.libraryViewPrefs, activeCollectionName());
+  S.libGroupBy = resolveLibraryViewGroupBy(viewKey, S.libraryViewPrefs);
+  S.tabSorts[currentSortTab()] = S.epicSort;
+}
+
+/**
+ * Re-evaluates a collection view after collections finish loading, when the
+ * default depends on the collection name (the "Plan to Play" backlog sorts by
+ * HowLongToBeat length). Explicit player choices are never overwritten.
+ */
+export function applyUnsetViewDefaults(): void {
+  const viewKey = currentLibraryViewKey();
+  if (!viewKey.startsWith("col:")) return;
+  const prefs = S.libraryViewPrefs[viewKey];
+  if (!prefs?.sort) S.epicSort = resolveLibraryViewSort(viewKey, S.libraryViewPrefs, activeCollectionName());
+  if (!prefs?.groupBy) S.libGroupBy = resolveLibraryViewGroupBy(viewKey, S.libraryViewPrefs);
+}
+
+/** Remember a sort order for the open tab/collection and make it active. */
 export function setTabSort(sort: EpicSort): void {
+  const viewKey = currentLibraryViewKey();
+  S.libraryViewPrefs = { ...S.libraryViewPrefs, [viewKey]: { ...S.libraryViewPrefs[viewKey], sort } };
+  saveLibraryViewPref(viewKey, { sort });
   const tab = currentSortTab();
   S.tabSorts[tab] = sort;
-  saveTabSort(tab, sort);
-  // Keep the retired single value in step, so a brand new tab starts from the
-  // most recent choice instead of the built-in default.
-  localStorage.setItem("efxlve-sort", sort);
+  if (viewKey.startsWith("tab:")) saveTabSort(sortTabOfViewKey(viewKey), sort);
   S.epicSort = sort;
+}
+
+/** Remember a grouping mode for the open tab/collection and make it active. */
+export function setCurrentViewGroupBy(mode: LibGroupBy): void {
+  const viewKey = currentLibraryViewKey();
+  S.libraryViewPrefs = { ...S.libraryViewPrefs, [viewKey]: { ...S.libraryViewPrefs[viewKey], groupBy: mode } };
+  saveLibraryViewPref(viewKey, { groupBy: mode });
+  S.libGroupBy = mode;
 }
 
 export const S = {
@@ -542,8 +556,8 @@ export const S = {
   sortNameModalAppName: (null) as string | null,
   /** App name whose "Edit Game Name" modal is open, or null. */
   renameModalAppName: (null) as string | null,
-  /** Active library grouping dimension ("none" = flat). */
-  libGroupBy: normalizeLibGroupBy(localStorage.getItem(LIB_GROUP_BY_KEY)),
+  /** Active library grouping dimension ("none" = flat); the open view's own. */
+  libGroupBy: initialLibConfig.groupBy,
   /** Collections rail collapsed on wide screens (default collapsed for full-width grid; pinning persists via COL_RAIL_PINNED_KEY). */
   colRailCollapsed: localStorage.getItem(COL_RAIL_PINNED_KEY) !== "true",
   /** Collapsed sections of the collections rail; every section starts open. */
@@ -649,6 +663,8 @@ export const S = {
   epicFilter: initialLibConfig.filter as EpicFilter,
   /** Sort order remembered per library tab (All, Installed, Favorites, ...). */
   tabSorts: savedTabSorts,
+  /** Per-view sort and grouping choices, keyed by `tab:*` / `col:*`. */
+  libraryViewPrefs: savedViewPrefs,
   epicSort: initialLibConfig.sort,
   epicViewMode: initialViewMode,
   epicAchSummaries: ({}) as Record<string, EpicAchievementSummary>,

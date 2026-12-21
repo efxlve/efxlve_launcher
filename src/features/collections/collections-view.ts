@@ -16,7 +16,7 @@ import { scheduleRender } from "../../core/render";
 import { collectionGameCount, collectionGames, collectionHasGame, gameStoreKeys } from "../../core/game-collections";
 import { epicArt, epicArtUrl } from "../../core/game-view";
 import { allStoreSummaries, canonicalGameTitle, gameStoresLabel, sourceOfKey, summaryOf, totalLibraryGamesCount } from "../../core/selectors";
-import { S } from "../../core/state";
+import { S, applyUnsetViewDefaults } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
@@ -665,6 +665,8 @@ export async function loadEpicCollections(): Promise<void> {
     // reach the state — every collection view calls `.map`/`.find` on it.
     S.epicCollections = (await epicGetCollections()) ?? [];
     S.libraryDataRev++;
+    // A collection's default order can depend on its name (Plan to Play).
+    applyUnsetViewDefaults();
     if (S.view === "library") scheduleRender();
   } catch (e) {
     console.warn("Collections could not be fetched:", e);
@@ -695,6 +697,7 @@ function syncEglCollectionsOnce(): void {
       if (collectionSig(S.epicCollections) === collectionSig(cols)) return;
       S.epicCollections = cols;
       S.libraryDataRev++;
+      applyUnsetViewDefaults();
       if (S.view === "library" || S.view === "settings") scheduleRender();
     })
     .catch(() => {

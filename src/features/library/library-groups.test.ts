@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { S } from "../../core/state";
+import { S, applyTabSort, setTabSort } from "../../core/state";
 import type { EpicSummary } from "../../epic-model";
 import { t } from "../../i18n";
 import {
   buildLibraryGroups,
   libraryGroupsFor,
   renderGroupedLibraryItems,
+  setLibGroupBy,
   toggleLibGroupCollapsed,
 } from "./library-groups";
 
@@ -95,5 +96,50 @@ describe("library grouping", () => {
     S.epicSort = "alphaDesc";
     const desc = libraryGroupsFor(games);
     expect(desc.map((g) => g.id)).toEqual(["Z", "I", "A", "#"]);
+  });
+
+  it("remembers sort and grouping separately for each tab and collection", () => {
+    const saved = {
+      prefs: S.libraryViewPrefs,
+      tabSorts: S.tabSorts,
+      sort: S.epicSort,
+      group: S.libGroupBy,
+      filter: S.epicFilter,
+      col: S.activeCollectionId,
+    };
+    try {
+      localStorage.clear();
+      S.libraryViewPrefs = {};
+      S.activeCollectionId = null;
+      S.epicFilter = "all";
+      applyTabSort();
+      expect(S.epicSort).toBe("alpha");
+      expect(S.libGroupBy).toBe("letter");
+
+      S.epicFilter = "installed";
+      applyTabSort();
+      expect(S.epicSort).toBe("recent");
+      expect(S.libGroupBy).toBe("none");
+      setLibGroupBy("status");
+      setTabSort("played");
+
+      S.epicFilter = "all";
+      applyTabSort();
+      expect(S.epicSort).toBe("alpha");
+      expect(S.libGroupBy).toBe("letter");
+
+      S.epicFilter = "installed";
+      applyTabSort();
+      expect(S.epicSort).toBe("played");
+      expect(S.libGroupBy).toBe("status");
+    } finally {
+      S.libraryViewPrefs = saved.prefs;
+      S.tabSorts = saved.tabSorts;
+      S.epicSort = saved.sort;
+      S.libGroupBy = saved.group;
+      S.epicFilter = saved.filter;
+      S.activeCollectionId = saved.col;
+      localStorage.clear();
+    }
   });
 });

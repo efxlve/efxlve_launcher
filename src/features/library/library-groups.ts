@@ -6,12 +6,12 @@
  * preserving the active sort order inside each shelf.
  */
 
-import { LIB_COLLAPSED_GROUPS_KEY, LIB_GROUP_BY_KEY, saveStrSet } from "../../core/constants";
+import { LIB_COLLAPSED_GROUPS_KEY, saveStrSet } from "../../core/constants";
 import { gameRatingOf, ratingBucket } from "../../core/game-ratings";
 import { formatGenreLabel } from "../../core/genres";
 import { icon } from "../../core/icons";
 import { libraryPlaytime, sourceOfKey } from "../../core/selectors";
-import { S } from "../../core/state";
+import { S, setCurrentViewGroupBy } from "../../core/state";
 import type { GameSource, LibGroupBy, LibPlaytimeBucket, LibRatingBucket } from "../../core/types";
 import { esc } from "../../core/utils";
 import type { EpicSummary } from "../../epic";
@@ -42,14 +42,8 @@ export function getGroupByOptions(): { id: LibGroupBy; label: string }[] {
 }
 
 export function setLibGroupBy(mode: LibGroupBy): void {
-  S.libGroupBy = mode;
+  setCurrentViewGroupBy(mode);
   S.libPage = 1;
-  try {
-    if (mode === "none") localStorage.removeItem(LIB_GROUP_BY_KEY);
-    else localStorage.setItem(LIB_GROUP_BY_KEY, mode);
-  } catch {
-    // Session value still applies.
-  }
 }
 
 export function toggleLibGroupCollapsed(collapseKey: string): void {

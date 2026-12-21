@@ -239,16 +239,29 @@ when nothing is narrowed.
   Library; the toolbar search replaces it, while `Ctrl+K` keeps opening the palette
   everywhere.
 
-### 2.6 Grouping (`src/features/library/library-groups.ts`)
+### 2.6 Grouping and per-view order (`src/features/library/library-groups.ts`, `src/core/library-prefs.ts`)
 
-- Default is still `No grouping`; `Group by: Genre` still auto-shelves with the
-  Genre sort.
+- Every library tab and every collection remembers its own sort order and
+  grouping mode in `efxlve-lib-view-prefs` (keyed `tab:*` / `col:*`). Switching
+  tabs or collections applies that view's stored pair; changing Sort by or
+  Group by only updates the open view.
+- Built-in defaults for views with no stored choice: **All** uses Title (A-Z)
+  with **Letter (A–Z)** grouping; **Installed** uses Recently played with no
+  grouping; a collection named **Plan to Play** uses **Shortest story**
+  (HowLongToBeat main-story hours) with no grouping; every other view uses
+  Recently played with no grouping. Explicit legacy per-tab sort entries and the
+  retired global grouping key still seed their matching views on upgrade.
+- `Group by: Genre` still auto-shelves with the Genre sort when grouping is off.
 - `libraryGroupsFor(visible)` wraps `buildLibraryGroups` and returns `[]` for zero
   or one resulting group. A single group renders as the plain grid with no shelf
   header; two or more groups render `.lib-groups` shelves. Rendering, patching,
-  scroll appends and store-filter refreshes all use the same decision.
+  scroll appends and store-filter refreshes all use the same decision. Each
+  shelf carries its own `.pgrid` / `.lib-list`, so density changes apply to
+  every shelf, not only the first.
 - Multi-group shelves use a lighter 30 px header (chevron, label, tabular count,
-  rule); collapse state still persists in `efxlve-lib-collapsed-groups`.
+  rule); collapse state still persists in `efxlve-lib-collapsed-groups`. Each
+  section carries `data-lib-first` so the alphabet rail can track the active
+  letter from shelf headers instead of measuring every mounted card.
 
 ### 2.7 Empty states, narrow windows, Full Screen
 

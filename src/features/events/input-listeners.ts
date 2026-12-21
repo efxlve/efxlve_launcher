@@ -28,7 +28,7 @@ import { openEpicModal, render } from "../../core/render";
 import { refreshSteamInstalled } from "../library/steam-library";
 import { applyUiScale } from "../../core/game-status";
 import type { StartupTab } from "../../core/types";
-import { S, setTabSort } from "../../core/state";
+import { S, applyTabSort, setTabSort } from "../../core/state";
 import { toast } from "../../core/toast";
 import { steamSetLaunchPref } from "../../steam";
 import { cancelReleaseCalendar, cancelReleaseCalendarSearch, cancelReleaseStores, isReleaseCalendarOpen, isReleaseStoresOpen, stepReleaseCalendarMonth } from "../library/release-calendar";
@@ -1393,32 +1393,28 @@ document.addEventListener("change", (e) => {
       if (val === "installed") {
         S.activeCollectionId = null;
         S.epicFilter = "installed";
-        S.epicSort = S.tabSorts.installed ?? S.tabSorts.all;
       } else if (val === "fav") {
         S.activeCollectionId = "fav";
         S.epicFilter = "all";
-        S.epicSort = S.tabSorts.fav ?? S.tabSorts.all;
       } else if (val === "recent") {
         S.activeCollectionId = null;
         S.epicFilter = "all";
-        S.epicSort = "recent";
       } else if (val === "platinum") {
         S.activeCollectionId = null;
         S.epicFilter = "platinum";
-        S.epicSort = S.tabSorts.platinum ?? S.tabSorts.all;
       } else if (val === "uncategorized") {
         S.activeCollectionId = "uncategorized";
         S.epicFilter = "all";
-        S.epicSort = S.tabSorts.collections ?? S.tabSorts.all;
       } else if (val.startsWith("col:")) {
         S.activeCollectionId = val.slice(4);
         S.epicFilter = "all";
-        S.epicSort = S.tabSorts.collections ?? S.tabSorts.all;
       } else {
         S.activeCollectionId = null;
         S.epicFilter = "all";
-        S.epicSort = S.tabSorts.all;
       }
+      // Each tab and collection carries its own order and grouping.
+      applyTabSort();
+      if (val === "recent") S.epicSort = "recent";
       render();
     }
     return;

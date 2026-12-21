@@ -109,6 +109,7 @@ describe("library base count", () => {
 });
 
 describe("resetLibraryForSplit", () => {
+  const savedPrefs = S.libraryViewPrefs;
   beforeEach(() => {
     S.activeCollectionId = "twd";
     S.epicFilter = "installed";
@@ -116,11 +117,12 @@ describe("resetLibraryForSplit", () => {
     S.libFilters.status.add("installed");
     S.splitSearchQuery = "walk";
     S.splitInstalledOnly = true;
-    S.tabSorts = { ...S.tabSorts, all: "alpha", collections: "recent" };
+    S.libraryViewPrefs = { ...savedPrefs, "tab:all": { sort: "alpha", groupBy: "none" } };
     S.epicSort = "recent";
+    S.libGroupBy = "letter";
   });
 
-  it("drops carried-over filters and applies the All tab sort for Split", () => {
+  it("drops carried-over filters and applies the All tab sort and grouping for Split", () => {
     resetLibraryForSplit();
     expect(S.activeCollectionId).toBeNull();
     expect(S.epicFilter).toBe("all");
@@ -129,5 +131,7 @@ describe("resetLibraryForSplit", () => {
     expect(S.splitSearchQuery).toBe("");
     expect(S.splitInstalledOnly).toBe(false);
     expect(S.epicSort).toBe("alpha");
+    expect(S.libGroupBy).toBe("none");
+    S.libraryViewPrefs = savedPrefs;
   });
 });
