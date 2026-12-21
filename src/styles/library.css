@@ -590,8 +590,10 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
 }
 html[dir="rtl"] .lib-page.col-rail-collapsed .col-rail,
 html[dir="rtl"] .lib-page.is-split .col-rail {
+  /* In RTL the sidebar is on the right, so the mirrored drawer sits at the
+     left screen edge (same side as the RTL backdrop's free edge). */
   right: auto;
-  left: var(--sidebar-w, 72px);
+  left: 0;
   border-left: 0;
   border-right: 1px solid var(--line-strong);
   box-shadow: 16px 0 40px rgba(0, 0, 0, 0.42);
@@ -742,7 +744,7 @@ html[dir="rtl"] .col-rail-search-clear { right: auto; left: 4px; }
   .col-rail-backdrop { display: none; position: fixed; top: calc(var(--winbar-h, 34px) + var(--header-h, 60px)); left: var(--sidebar-w, 72px); right: 0; bottom: 0; z-index: 251; background: rgba(0, 0, 0, 0.45); }
   .lib-page.col-rail-open .col-rail-backdrop { display: block; }
   html[dir="rtl"] .col-rail,
-  html[dir="rtl"] .lib-page.col-rail-collapsed .col-rail { left: var(--sidebar-w, 72px); right: auto; border-right: 1px solid var(--line-strong); border-left: 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.42); transform: translateX(-104%); }
+  html[dir="rtl"] .lib-page.col-rail-collapsed .col-rail { left: 0; right: auto; border-right: 1px solid var(--line-strong); border-left: 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.42); transform: translateX(-104%); }
   html[dir="rtl"] .lib-page.col-rail-open .col-rail,
   html[dir="rtl"] .lib-page.col-rail-collapsed.col-rail-open .col-rail { transform: none; }
   html[dir="rtl"] .col-rail-backdrop { left: 0; right: var(--sidebar-w, 72px); }
