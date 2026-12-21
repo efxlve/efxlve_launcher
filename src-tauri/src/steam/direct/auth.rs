@@ -176,40 +176,43 @@ pub(crate) fn auth_status(app: &tauri::AppHandle) -> SteamDirectAuthStatus {
 
 fn login_error(error: LoginError) -> String {
     match error {
-        LoginError::InvalidPassword => "@t:steam.err.notSignedIn".to_string(),
         LoginError::LogonFailed(code) if is_permanent_logon_code(code) => {
             "@t:steam.err.notSignedIn".to_string()
         }
-        // Busy/timeout/rate-limit/logged-in-elsewhere/no-connection are
-        // transient: the vault stays intact and the UI must not claim the user
-        // was signed out.
+        // Busy/timeout/rate-limit/logged-in-elsewhere/no-connection and a
+        // rejected CM logon (InvalidPassword, AccessDenied, InsufficientPrivilege)
+        // are transient: the shared vault stays intact and the UI must not claim
+        // the user was signed out.
         LoginError::LogonFailed(code) => format!("@t:steamDirect.failed\u{1f}{code:?}"),
+        LoginError::InvalidPassword => "@t:steamDirect.failed\u{1f}InvalidPassword".to_string(),
         LoginError::Transport(_) | LoginError::NoCmServers => "@t:steam.err.network".to_string(),
         other => format!("@t:steamDirect.failed\u{1f}{other}"),
     }
 }
 
+/// Only a definitive account/token revocation may erase the shared session.
+/// Steam CM also answers a still-valid token with `InvalidPassword`,
+/// `AccessDenied` or `InsufficientPrivilege` during maintenance, rate limits,
+/// concurrent logons or updates; treating those as permanent erased the vault
+/// and repeatedly signed the player out of Steam.
 fn is_permanent_logon_code(code: steamroom::enums::EResultError) -> bool {
     use steamroom::enums::EResultError;
     matches!(
         code,
-        EResultError::InvalidPassword
-            | EResultError::AccountNotFound
+        EResultError::AccountNotFound
             | EResultError::Banned
             | EResultError::Expired
             | EResultError::Revoked
-            | EResultError::AccessDenied
             | EResultError::InvalidSteamID
-            | EResultError::InsufficientPrivilege
     )
 }
 
-/// Only a real credential/token rejection should erase the sealed session.
+/// Only a real token revocation should erase the sealed session. Transient CM
+/// refusals (`InvalidPassword`, `AccessDenied`, `InsufficientPrivilege`) and
 /// Steam maintenance replies (`Busy`, `Timeout`, `ServiceUnavailable`, rate
-/// limits, connection drops) are transient and must keep the vault intact.
+/// limits, connection drops) keep the vault intact.
 fn is_permanent_login_rejection(error: &LoginError) -> bool {
     match error {
-        LoginError::InvalidPassword => true,
         LoginError::LogonFailed(code) => is_permanent_logon_code(*code),
         _ => false,
     }
@@ -550,17 +553,21 @@ mod tests {
     #[test]
     fn transient_login_errors_keep_the_vault_while_rejections_clear_it() {
         use steamroom::enums::EResultError;
+        // Definitive account/token revocation clears the sealed session.
         for code in [
-            EResultError::InvalidPassword,
             EResultError::AccountNotFound,
             EResultError::Banned,
             EResultError::Expired,
             EResultError::Revoked,
-            EResultError::AccessDenied,
         ] {
             assert!(is_permanent_login_rejection(&LoginError::LogonFailed(code)));
         }
+        // Steam CM refusals that happen during updates, rate limits or
+        // concurrent logons must never erase the shared Steam login.
         for code in [
+            EResultError::InvalidPassword,
+            EResultError::AccessDenied,
+            EResultError::InsufficientPrivilege,
             EResultError::Busy,
             EResultError::Timeout,
             EResultError::ServiceUnavailable,
@@ -573,19 +580,26 @@ mod tests {
                 code
             )));
         }
-        assert!(is_permanent_login_rejection(&LoginError::InvalidPassword));
+        assert!(!is_permanent_login_rejection(&LoginError::InvalidPassword));
         assert!(!is_permanent_login_rejection(&LoginError::NoCmServers));
     }
 
     #[test]
     fn transient_logon_failures_are_not_reported_as_signed_out() {
         use steamroom::enums::EResultError;
+        assert!(login_error(LoginError::InvalidPassword).starts_with("@t:steamDirect.failed"));
+        assert!(login_error(LoginError::LogonFailed(EResultError::InvalidPassword))
+            .starts_with("@t:steamDirect.failed"));
+        assert!(login_error(LoginError::LogonFailed(EResultError::AccessDenied))
+            .starts_with("@t:steamDirect.failed"));
+        assert!(login_error(LoginError::LogonFailed(EResultError::InsufficientPrivilege))
+            .starts_with("@t:steamDirect.failed"));
         assert_eq!(
-            login_error(LoginError::InvalidPassword),
+            login_error(LoginError::LogonFailed(EResultError::Expired)),
             "@t:steam.err.notSignedIn"
         );
         assert_eq!(
-            login_error(LoginError::LogonFailed(EResultError::Expired)),
+            login_error(LoginError::LogonFailed(EResultError::Revoked)),
             "@t:steam.err.notSignedIn"
         );
         let busy = login_error(LoginError::LogonFailed(EResultError::Busy));

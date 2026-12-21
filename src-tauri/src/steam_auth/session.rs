@@ -86,22 +86,29 @@ pub async fn post_form(
         .unwrap_or(if status.is_success() { 1 } else { 2 });
     let body = response.text().await.unwrap_or_default();
     let payload: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-    if !status.is_success() {
-        return Err(
-            if status == reqwest::StatusCode::UNAUTHORIZED
-                || status == reqwest::StatusCode::FORBIDDEN
-            {
-                "@t:steam.err.sessionExpired".to_string()
-            } else {
-                // The status code is kept in the message so a user screenshot is
-                // enough to diagnose; no Steam payload ever reaches the UI.
-                format!("@t:steam.err.steam\u{1f}HTTP {status}")
-            },
-        );
+    if let Some(error) = http_status_error(status) {
+        return Err(error);
     }
     Ok(ApiCall {
         eresult,
         body: payload,
+    })
+}
+
+/// Maps a failed HTTP status to the UI error key. Only 401 proves the access
+/// token is dead; 403/429/5xx can come from a WAF, VPN/WARP gateway or rate
+/// limit while the session is still valid, so they must never sign the player
+/// out (the same rule `status_ends_session` applies to the GET endpoints).
+pub(super) fn http_status_error(status: reqwest::StatusCode) -> Option<String> {
+    if status.is_success() {
+        return None;
+    }
+    Some(if status_ends_session(status) {
+        "@t:steam.err.sessionExpired".to_string()
+    } else {
+        // The status code is kept in the message so a user screenshot is
+        // enough to diagnose; no Steam payload ever reaches the UI.
+        format!("@t:steam.err.steam\u{1f}HTTP {status}")
     })
 }
 

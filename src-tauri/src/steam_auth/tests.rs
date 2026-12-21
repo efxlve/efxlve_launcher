@@ -291,6 +291,28 @@ fn only_a_401_ends_the_steam_session() {
 }
 
 #[test]
+fn auth_post_errors_never_report_403_as_an_expired_session() {
+    assert_eq!(
+        super::session::http_status_error(reqwest::StatusCode::UNAUTHORIZED).as_deref(),
+        Some("@t:steam.err.sessionExpired")
+    );
+    let forbidden =
+        super::session::http_status_error(reqwest::StatusCode::FORBIDDEN).expect("403 error");
+    assert!(forbidden.starts_with("@t:steam.err.steam\u{1f}"));
+    assert!(forbidden.contains("403"));
+    for status in [
+        reqwest::StatusCode::TOO_MANY_REQUESTS,
+        reqwest::StatusCode::BAD_GATEWAY,
+        reqwest::StatusCode::SERVICE_UNAVAILABLE,
+    ] {
+        let error = super::session::http_status_error(status).expect("error");
+        assert!(error.starts_with("@t:steam.err.steam\u{1f}"));
+        assert!(!error.contains("sessionExpired"));
+    }
+    assert_eq!(super::session::http_status_error(reqwest::StatusCode::OK), None);
+}
+
+#[test]
 fn auth_requests_encode_the_expected_wire_fields() {
     // Poll: field 1 varint client_id, field 2 length-delimited request_id.
     let poll = encode_poll_request("42", &[0xde, 0xad, 0xbe, 0xef]);
