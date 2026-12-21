@@ -127,7 +127,7 @@ import { initCloudBackupSettings, scheduleLocalBackups, uploadGameCloudAction } 
 import { scheduleProfileUploads } from "../cloud-backup/profile-sync-actions";
 import { initContextMenu } from "../context-menu/context-menu";
 import { initCollectionTabs } from "../library/library-gallery-drag";
-import { refreshLibraryResultsInPlace } from "../library/library-view";
+import { patchLibraryGridInPlace, refreshLibraryResultsInPlace } from "../library/library-view";
 import { initPinnedChipDrag } from "../library/library-toolbar";
 import { syncCaseCustomStoreColors } from "../library/case-colors";
 import { dlActiveRowMeta, drawSpeedCanvas, fmtEta, fmtPercent, scheduleDrawSpeedCanvas, startSpeedChartTimer, stopSpeedChartTimer, ubiDirectRowMeta } from "../downloads/downloads-view";
@@ -2112,10 +2112,15 @@ export async function initApp(hooks: {
       S.exophaseUsername = exophase.username;
     }
     if (defaultDir) S.epicDefaultDir = defaultDir;
-    S.moveSystemDrives = Array.isArray(drives) ? drives : [];
+    const nextDrives = Array.isArray(drives) ? drives : [];
+    const drivesChanged = JSON.stringify(nextDrives) !== JSON.stringify(S.moveSystemDrives);
+    S.moveSystemDrives = nextDrives;
     // The library can paint from the cached list before the drive list lands;
-    // repaint the visible cards so the missing-drive badge appears.
-    refreshLibraryResultsInPlace();
+    // patch the visible cards in place when the drive list actually changed
+    // instead of innerHTML-rebuilding a grid the player may already be scrolling.
+    if (drivesChanged && !patchLibraryGridInPlace()) {
+      refreshLibraryResultsInPlace();
+    }
     if (autoShortcut !== null) S.autoDesktopShortcut = autoShortcut;
 
     // Other accounts' games come from disk snapshots (no network) so the shared

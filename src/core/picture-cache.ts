@@ -190,7 +190,17 @@ function cssUrl(value: string): string {
 /** Writes one local answer into the DOM and returns true when it was painted. */
 function paintLocal(node: HTMLElement, local: string): boolean {
   if (node instanceof HTMLImageElement) {
-    if (node.getAttribute("src") !== local) node.src = local;
+    const current = node.getAttribute("src") || "";
+    if (current === local) return true;
+    // The WebView already fetched and decoded this cover from its network URL:
+    // overwriting `src` with the base64 copy would throw that texture away and
+    // decode the same picture a second time. The local copy stays in the
+    // memory cache for future mounts, and the offline switch repaints load it
+    // through refreshPaintedImages.
+    if (remoteImagesAllowed() && node.complete && node.naturalWidth > 0 && current.startsWith("http")) {
+      return false;
+    }
+    node.src = local;
     return true;
   }
   if (node.classList.contains("pcover") && node.dataset.imgUrl) {
@@ -295,6 +305,15 @@ function schedulePaintedSwap(urls: ReadonlySet<string>): void {
   for (const url of urls) pendingSwapUrls.add(url);
   if (swapTimer) return;
   swapTimer = window.setTimeout(flushPaintedSwaps, 50);
+}
+
+/** Applies swaps immediately unless the caller paused painting (library scroll). */
+function requestPaintedSwap(urls: ReadonlySet<string>): void {
+  if (!swapHold?.()) {
+    swapPaintedImages(urls);
+    return;
+  }
+  schedulePaintedSwap(urls);
 }
 
 /**
@@ -480,7 +499,9 @@ export async function primeCachedImages(
           paintedUrls.add(entry.url);
           landed += 1;
         }
-        if (painted) swapPaintedImages(paintedUrls);
+        // The swap goes through the same hold-aware queue as warm batches, so a
+        // disk answer arriving mid-scroll cannot decode covers during the scroll.
+        if (painted) requestPaintedSwap(paintedUrls);
       } catch {
         // A cache miss is not an error.
       } finally {

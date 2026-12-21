@@ -150,6 +150,34 @@ describe("library cover cache", () => {
     }
   });
 
+  it("leaves an online cover the WebView already decoded on its network URL", async () => {
+    const DECODED = "https://cdn.example/games/already-decoded.jpg";
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(invoke).mockResolvedValue([{ url: DECODED, dataUrl: DATA }]);
+    const { cachedImage, flushPaintedSwaps, warmImages } = await import("./picture-cache");
+    const { S } = await import("./state");
+    S.offlineMode = false;
+    const img = document.createElement("img");
+    img.dataset.imgUrl = DECODED;
+    img.dataset.imgWidth = "480";
+    img.src = DECODED;
+    Object.defineProperty(img, "complete", { configurable: true, value: true });
+    Object.defineProperty(img, "naturalWidth", { configurable: true, value: 600 });
+    document.body.appendChild(img);
+    try {
+      warmImages([DECODED], 480);
+      await vi.waitFor(() => expect(cachedImage(DECODED, 480)).toBe(DATA));
+      flushPaintedSwaps();
+      await new Promise((resolve) => setTimeout(resolve, 70));
+      // The memory cache has the local copy for later mounts, but the painted
+      // element is not forced through a second decode.
+      expect(cachedImage(DECODED, 480)).toBe(DATA);
+      expect(img.getAttribute("src")).toBe(DECODED);
+    } finally {
+      img.remove();
+    }
+  });
+
   it("bounds concurrent cache batches for a large grid", async () => {
     const { invoke } = await import("@tauri-apps/api/core");
     let inFlight = 0;

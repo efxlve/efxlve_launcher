@@ -9,6 +9,7 @@
  */
 
 import { GAME_SCENE_KEY } from "./constants";
+import { viewEl } from "./dom";
 import { epicArtUrl } from "./game-view";
 import { cachedImage, IMAGE_HERO_WIDTH } from "./picture-cache";
 import { scheduleRender } from "./render";
@@ -45,8 +46,12 @@ function getSceneLayers(): [HTMLElement, HTMLElement] | null {
   return [layerA, layerB];
 }
 
+/** True while the library grid is scrolling; hover backdrop swaps wait it out. */
+function sceneScrollActive(): boolean {
+  return Boolean(viewEl?.classList.contains("lib-card-scrolling"));
+}
+
 function commitLayerSwap(resolvedUrl: string, sourceUrl = ""): void {
-  document.documentElement.style.setProperty("--game-scene-image", cssUrl(resolvedUrl));
   const layers = getSceneLayers();
   if (!layers) return;
   const nextSlot: 0 | 1 = activeSlot === 0 ? 1 : 0;
@@ -60,8 +65,6 @@ function commitLayerSwap(resolvedUrl: string, sourceUrl = ""): void {
     delete nextLayer.dataset.imgWidth;
   }
   nextLayer.style.backgroundImage = cssUrl(resolvedUrl);
-  // Force style flush only when crossfading so opacity transitions cleanly.
-  if (!S.reduceEffects) void nextLayer.offsetWidth;
   nextLayer.classList.add("is-active");
   prevLayer.classList.remove("is-active");
   activeSlot = nextSlot;
@@ -165,7 +168,6 @@ export function applyGameScene(): void {
       hoverTimer = 0;
     }
     delete document.documentElement.dataset.gameScene;
-    document.documentElement.style.removeProperty("--game-scene-image");
     currentSceneUrl = "";
     const layers = getSceneLayers();
     if (layers) {
@@ -191,12 +193,19 @@ let hoverWired = false;
 function scheduleCardScene(appName: string): void {
   lastHoveredAppName = appName;
   if (hoverTimer) window.clearTimeout(hoverTimer);
-  hoverTimer = window.setTimeout(() => {
+  const run = (): void => {
     hoverTimer = 0;
     if (!S.gameScene || S.currentModalAppName) return;
+    // Cards sliding under a stationary pointer fire pointerover during a scroll;
+    // never decode/swap the blurred backdrop until the grid has settled.
+    if (sceneScrollActive()) {
+      hoverTimer = window.setTimeout(run, 90);
+      return;
+    }
     const art = artForApp(appName);
     if (art) paintScene(art);
-  }, 65);
+  };
+  hoverTimer = window.setTimeout(run, 65);
 }
 
 /**
@@ -211,7 +220,7 @@ export function initGameSceneHover(): void {
   document.addEventListener(
     "pointerover",
     (event) => {
-      if (!S.gameScene || S.view !== "library" || S.currentModalAppName) return;
+      if (!S.gameScene || S.view !== "library" || S.currentModalAppName || sceneScrollActive()) return;
       const card = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-lib-item]");
       const appName = card?.dataset.libItem;
       if (appName) scheduleCardScene(appName);
@@ -222,7 +231,7 @@ export function initGameSceneHover(): void {
   document.addEventListener(
     "focusin",
     (event) => {
-      if (!S.gameScene || S.view !== "library" || S.currentModalAppName) return;
+      if (!S.gameScene || S.view !== "library" || S.currentModalAppName || sceneScrollActive()) return;
       const card = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-lib-item]");
       const appName = card?.dataset.libItem;
       if (appName) scheduleCardScene(appName);
