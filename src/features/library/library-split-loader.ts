@@ -7,9 +7,11 @@
  * directly.
  */
 
+import { esc } from "../../core/utils";
 import { scheduleRender } from "../../core/render";
 import { S } from "../../core/state";
 import type { EpicSummary } from "../../epic";
+import { t } from "../../i18n";
 
 type SplitModule = typeof import("./library-split");
 
@@ -45,7 +47,11 @@ export function preloadSplitView(): Promise<void> {
 
 function whenLoaded(run: (module: SplitModule) => void): void {
   void loadSplit()
-    .then(run)
+    .then((module) => {
+      // The chunk may resolve after the reader left Split; a stale callback must
+      // not touch another view's DOM or Split selection state.
+      if (S.view === "library" && S.epicViewMode === "split") run(module);
+    })
     .catch(() => undefined);
 }
 
@@ -53,7 +59,7 @@ function whenLoaded(run: (module: SplitModule) => void): void {
 function splitPlaceholder(contextHtml: string): string {
   return `
     <div class="lib-split" id="lib-split">
-      <aside class="lib-split-nav" id="lib-split-nav" aria-label="Library"></aside>
+      <aside class="lib-split-nav" id="lib-split-nav" aria-label="${esc(t("nav.library"))}"></aside>
       <div class="lib-split-pane" id="lib-split-pane">
         ${contextHtml}
         <section class="lib-split-detail" id="lib-split-detail"></section>
@@ -80,9 +86,7 @@ export function hydrateSplitGamePage(): void {
     splitModule.hydrateSplitGamePage();
     return;
   }
-  whenLoaded((module) => {
-    if (S.view === "library" && S.epicViewMode === "split") module.hydrateSplitGamePage();
-  });
+  whenLoaded((module) => module.hydrateSplitGamePage());
 }
 
 export function selectSplitGame(appName: string): void {
@@ -98,6 +102,10 @@ export function queueSplitTreeFilter(query: string): void {
     splitModule.queueSplitTreeFilter(query);
     return;
   }
+  // Keep the shared query current while the chunk loads so the repaint after
+  // resolution renders the text the reader already typed instead of the old
+  // value, and a follow-up clear cancels it in the same order as inside Split.
+  S.splitSearchQuery = query;
   whenLoaded((module) => module.queueSplitTreeFilter(query));
 }
 

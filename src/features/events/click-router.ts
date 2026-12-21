@@ -170,7 +170,7 @@ import {
   toggleLibFilterPanel,
   updateLibraryFilterInPlace,
 } from "../library/library-view";
-import { hydrateSplitGamePage } from "../library/library-split-loader";
+import { hydrateSplitGamePage, preloadSplitView } from "../library/library-split-loader";
 import { closeLibraryMenus, consumePinnedChipDragClick, syncLibraryToolbar, toggleLibraryMenu, type LibraryMenu } from "../library/library-toolbar";
 import { syncCollectionRailActive } from "../collections/collections-rail";
 import { clearLibFilters, closeLibFilterPanel, toggleLibFilter } from "../library/library-filters";
@@ -908,7 +908,11 @@ document.addEventListener("click", (e) => {
   } else if (act === "toggle-lib-menu" && t.dataset.menu) {
     const menu = t.dataset.menu as LibraryMenu;
     toggleLibraryMenu(menu);
-    if (S.libOpenMenu === "view") syncDensityMenu();
+    if (S.libOpenMenu === "view") {
+      // Warm the Split chunk as the View menu opens so the first switch is instant.
+      void preloadSplitView();
+      syncDensityMenu();
+    }
     if (S.libOpenMenu && !document.querySelector(".sort-dropdown-menu.show, #lib-add-menu.show")) render();
   } else if (act === "source-filter" && t.dataset.val) {
     if (applyStoreFilter(t.dataset.val) && !refreshLibraryForStoreFilter()) render();
