@@ -104,6 +104,8 @@
   "settings.discordAccessTitle": "Accès à Discord",
   "settings.discordAccessDesc": "Fait passer la page Discord du launcher par un relais ByeDPI téléchargé à la demande avec DNS chiffré lorsque votre réseau bloque Discord (par exemple en Turquie). Windows uniquement ; les autres pages restent en direct.",
   "settings.discordAccessRestart": "Redémarrez le launcher pour appliquer ce changement.",
+  "settings.discordAccessRestartBtn": "Redémarrer maintenant",
+  "settings.discordAccessRestartBlocked": "Terminez le téléchargement actif ou fermez le jeu en cours avant de redémarrer.",
   "settings.discordAccessError": "Impossible de démarrer le relais Discord : {0}",
   "settings.discordAccessNeedRepair": "L'assistant ByeDPI est absent ou endommagé. Choisissez Réparer, puis redémarrez le launcher.",
   "settings.discordAccessRepair": "Réparer",

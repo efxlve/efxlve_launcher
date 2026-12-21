@@ -91,6 +91,11 @@ pub fn apply_startup(app: &tauri::AppHandle) {
     let settings = crate::load_settings(app);
     let enabled = settings.discord_access_enabled.unwrap_or(false);
     if !enabled {
+        // Relaunching after turning Discord access off inherits the parent
+        // process environment; clear our dead loopback PAC switch before
+        // WebView2 initializes.
+        #[cfg(windows)]
+        pac::clear_loopback_pac_env();
         return;
     }
 
@@ -101,6 +106,7 @@ pub fn apply_startup(app: &tauri::AppHandle) {
             byedpi::spawn_monitor(app.clone(), exe_path, byedpi_port);
         }
         Err(error) => {
+            pac::clear_loopback_pac_env();
             crate::perf::write_line_global(&format!(
                 "boot: discord access relay could not start: {error}"
             ));
@@ -119,6 +125,13 @@ pub fn apply_startup(app: &tauri::AppHandle) {
 pub fn shutdown() {
     #[cfg(windows)]
     byedpi::shutdown();
+}
+
+/// Removes this launcher's loopback PAC switch from WebView2 browser arguments
+/// before spawning a restarted launcher instance.
+#[cfg(windows)]
+pub fn clear_loopback_pac_env() {
+    pac::clear_loopback_pac_env();
 }
 
 #[tauri::command]

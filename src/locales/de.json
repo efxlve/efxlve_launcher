@@ -104,6 +104,8 @@
   "settings.discordAccessTitle": "Discord-Zugriff",
   "settings.discordAccessDesc": "Leitet die Discord-Seite des Launchers über ein heruntergeladenes ByeDPI-Relay mit verschlüsseltem DNS, wenn dein Netzwerk Discord blockiert (zum Beispiel in der Türkei). Nur Windows; andere Seiten bleiben direkt.",
   "settings.discordAccessRestart": "Starte den Launcher neu, um diese Änderung zu übernehmen.",
+  "settings.discordAccessRestartBtn": "Jetzt neu starten",
+  "settings.discordAccessRestartBlocked": "Beende vor dem Neustart den aktiven Download oder schließe das laufende Spiel.",
   "settings.discordAccessError": "Das Discord-Relay konnte nicht gestartet werden: {0}",
   "settings.discordAccessNeedRepair": "Der ByeDPI-Helfer fehlt oder ist beschädigt. Wähle Reparieren und starte dann den Launcher neu.",
   "settings.discordAccessRepair": "Reparieren",

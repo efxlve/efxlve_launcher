@@ -104,6 +104,8 @@
   "settings.discordAccessTitle": "Acceso a Discord",
   "settings.discordAccessDesc": "Envía la página de Discord del launcher a través de un relé ByeDPI descargado bajo demanda con DNS cifrado cuando tu red bloquea Discord (por ejemplo, en Turquía). Solo Windows; las demás páginas siguen conectándose directamente.",
   "settings.discordAccessRestart": "Reinicia el launcher para aplicar este cambio.",
+  "settings.discordAccessRestartBtn": "Reiniciar ahora",
+  "settings.discordAccessRestartBlocked": "Termina la descarga activa o cierra el juego en ejecución antes de reiniciar.",
   "settings.discordAccessError": "No se pudo iniciar el relé de Discord: {0}",
   "settings.discordAccessNeedRepair": "Falta el asistente ByeDPI o está dañado. Elige Reparar y luego reinicia el launcher.",
   "settings.discordAccessRepair": "Reparar",

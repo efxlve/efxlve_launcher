@@ -104,6 +104,8 @@
   "settings.discordAccessTitle": "Discord アクセス",
   "settings.discordAccessDesc": "ネットワークが Discord をブロックしている場合（トルコなど）、ランチャーの Discord ページを暗号化 DNS 付きのオンデマンドでダウンロードする ByeDPI リレー経由で開きます。Windows 専用。他のページは直接接続のままです。",
   "settings.discordAccessRestart": "この変更を適用するにはランチャーを再起動してください。",
+  "settings.discordAccessRestartBtn": "今すぐ再起動",
+  "settings.discordAccessRestartBlocked": "再起動する前に、実行中のダウンロードを完了するかゲームを終了してください。",
   "settings.discordAccessError": "Discord リレーを開始できませんでした: {0}",
   "settings.discordAccessNeedRepair": "ByeDPI ヘルパーが見つからないか破損しています。[修復] を選んでからランチャーを再起動してください。",
   "settings.discordAccessRepair": "修復",

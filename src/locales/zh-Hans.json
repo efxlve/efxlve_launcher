@@ -104,6 +104,8 @@
   "settings.discordAccessTitle": "Discord 访问",
   "settings.discordAccessDesc": "当网络屏蔽 Discord（例如在土耳其）时，通过按需下载的 ByeDPI 中继和加密 DNS 打开启动器中的 Discord 页面。仅限 Windows；其他页面仍直接连接。",
   "settings.discordAccessRestart": "重启启动器以应用此更改。",
+  "settings.discordAccessRestartBtn": "立即重启",
+  "settings.discordAccessRestartBlocked": "重启前请先完成当前下载或关闭正在运行的游戏。",
   "settings.discordAccessError": "无法启动 Discord 中继：{0}",
   "settings.discordAccessNeedRepair": "ByeDPI 辅助程序缺失或已损坏。请选择“修复”，然后重启启动器。",
   "settings.discordAccessRepair": "修复",

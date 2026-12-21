@@ -119,6 +119,8 @@
   "settings.discordAccessTitle": "Discord erişimi",
   "settings.discordAccessDesc": "Ağınız Discord'u engellediğinde (örneğin Türkiye'de) launcher'ın Discord sayfasını şifreli DNS kullanan indirilen ByeDPI aktarıcısı üzerinden açar. Yalnızca Windows'ta çalışır; diğer sayfalar doğrudan bağlanmaya devam eder.",
   "settings.discordAccessRestart": "Bu değişikliği uygulamak için launcher'ı yeniden başlatın.",
+  "settings.discordAccessRestartBtn": "Şimdi yeniden başlat",
+  "settings.discordAccessRestartBlocked": "Yeniden başlatmadan önce aktif indirmeyi bitirin veya çalışan oyunu kapatın.",
   "settings.discordAccessError": "Discord aktarıcısı başlatılamadı: {0}",
   "settings.discordAccessNeedRepair": "ByeDPI yardımcı programı eksik veya bozuk. Onar'ı seçin, ardından launcher'ı yeniden başlatın.",
   "settings.discordAccessRepair": "Onar",

@@ -19,6 +19,7 @@ export const appGetAutostart = () => invoke<boolean>("app_get_autostart");
 export const appSetAutostart = (enabled: boolean) => invoke<void>("app_set_autostart", { enabled });
 export const appMinimize = () => invoke<void>("app_minimize");
 export const appRestoreWindow = () => invoke<void>("app_restore_window");
+export const appRestart = () => invoke<void>("app_restart");
 
 export function updateMaxIcon(isMax?: boolean): void {
   const iconEl = document.getElementById("win-max-icon");

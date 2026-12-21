@@ -104,6 +104,8 @@
   "settings.discordAccessTitle": "Dostęp do Discorda",
   "settings.discordAccessDesc": "Kieruje stronę Discorda w launcherze przez pobierany na żądanie przekaźnik ByeDPI z szyfrowanym DNS, gdy sieć blokuje Discorda (na przykład w Turcji). Tylko Windows; pozostałe strony łączą się bezpośrednio.",
   "settings.discordAccessRestart": "Uruchom launcher ponownie, aby zastosować tę zmianę.",
+  "settings.discordAccessRestartBtn": "Uruchom ponownie teraz",
+  "settings.discordAccessRestartBlocked": "Zakończ aktywne pobieranie lub zamknij uruchomioną grę przed ponownym uruchomieniem.",
   "settings.discordAccessError": "Nie udało się uruchomić przekaźnika Discord: {0}",
   "settings.discordAccessNeedRepair": "Brakuje pomocnika ByeDPI lub jest uszkodzony. Wybierz Napraw, a następnie uruchom launcher ponownie.",
   "settings.discordAccessRepair": "Napraw",

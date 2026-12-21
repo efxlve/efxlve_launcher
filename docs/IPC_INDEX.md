@@ -28,6 +28,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `app_is_maximized` | `appIsMaximized({ ... })` | `src-tauri/src/main.rs` |
 | `app_minimize` | `appMinimize({ ... })` | `src-tauri/src/main.rs` |
 | `app_power_action` | `appPowerAction({ ... })` | `src-tauri/src/power.rs` |
+| `app_restart` | `appRestart({ ... })` | `src-tauri/src/main.rs` |
 | `app_restore_window` | `appRestoreWindow({ ... })` | `src-tauri/src/main.rs` |
 | `app_set_autostart` | `appSetAutostart({ ... })` | `src-tauri/src/main.rs` |
 | `app_set_background_color` | `appSetBackgroundColor({ ... })` | `src-tauri/src/main.rs` |

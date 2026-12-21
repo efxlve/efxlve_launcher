@@ -728,6 +728,27 @@ fn app_restore_window(app: AppHandle) -> Result<(), String> {
     window.set_focus().map_err(|e| e.to_string())
 }
 
+/// Set when the UI asks for an explicit restart; `RunEvent::Exit` spawns the
+/// fresh instance after cleanup completes and the single-instance lock closes.
+static RESTART_ON_EXIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Cleanly exits the launcher and launches a fresh instance once shutdown
+/// finishes (removing `run.marker`, stopping helpers and releasing the
+/// single-instance mutex so the new process is never rejected as a duplicate).
+#[tauri::command]
+fn app_restart(app: AppHandle) -> Result<(), String> {
+    tauri::process::current_binary(&app.env())
+        .or_else(|_| std::env::current_exe())
+        .map_err(|error| error.to_string())?;
+    if RESTART_ON_EXIT.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
+    }
+    window_state::flush(&app);
+    perf::write_line_global("boot: restart requested");
+    app.exit(0);
+    Ok(())
+}
+
 /// Starts the native window drag from the HTML window bar. The bar does not
 /// use `data-tauri-drag-region`; on Windows that becomes a caption click whose
 /// state can outlive a modal or an HMR reload and swallow the top strip.
@@ -1274,7 +1295,11 @@ static SHOW_EVENT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 /// Set once this instance has its main window on screen. A second launch waits
 /// on it to tell "still booting" from "alive with no window".
 #[cfg(windows)]
-static WINDOW_READY: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+static WINDOW_READY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Handle to `Local\EfxlveLauncherSingleInstanceMutex` so an explicit restart
+/// can release the lock right before spawning the replacement process.
+#[cfg(windows)]
+static INSTANCE_MUTEX: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Creates one window declared in `tauri.conf.json`.
 ///
@@ -1988,13 +2013,14 @@ fn acquire_single_instance_mutex() -> Option<*mut core::ffi::c_void> {
             std::process::exit(0);
         }
     }
+    INSTANCE_MUTEX.store(handle as usize, std::sync::atomic::Ordering::SeqCst);
     let event = unsafe { CreateEventW(std::ptr::null_mut(), 0, 0, event_name.as_ptr()) };
     if !event.is_null() {
         let _ = SHOW_EVENT.set(event as usize);
     }
     let ready = unsafe { CreateEventW(std::ptr::null_mut(), 1, 0, ready_name.as_ptr()) };
     if !ready.is_null() {
-        let _ = WINDOW_READY.set(ready as usize);
+        WINDOW_READY.store(ready as usize, std::sync::atomic::Ordering::SeqCst);
     }
     Some(handle)
 }
@@ -2047,9 +2073,57 @@ fn signal_window_ready() {
     extern "system" {
         fn SetEvent(handle: *mut core::ffi::c_void) -> i32;
     }
-    if let Some(handle) = WINDOW_READY.get() {
+    let handle = WINDOW_READY.load(std::sync::atomic::Ordering::SeqCst);
+    if handle != 0 {
         unsafe {
-            SetEvent(*handle as *mut core::ffi::c_void);
+            SetEvent(handle as *mut core::ffi::c_void);
+        }
+    }
+}
+
+/// Closes the single-instance handles right before spawning a restarted
+/// launcher so the new process acquires the lock cleanly instead of exiting.
+#[cfg(windows)]
+fn release_single_instance_mutex() {
+    use std::sync::atomic::Ordering;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CloseHandle(handle: *mut core::ffi::c_void) -> i32;
+        fn ResetEvent(handle: *mut core::ffi::c_void) -> i32;
+    }
+    let ready = WINDOW_READY.swap(0, Ordering::SeqCst);
+    if ready != 0 {
+        unsafe {
+            ResetEvent(ready as *mut core::ffi::c_void);
+            CloseHandle(ready as *mut core::ffi::c_void);
+        }
+    }
+    let mutex = INSTANCE_MUTEX.swap(0, Ordering::SeqCst);
+    if mutex != 0 {
+        unsafe {
+            CloseHandle(mutex as *mut core::ffi::c_void);
+        }
+    }
+}
+
+fn relaunch_after_exit(app_handle: &tauri::AppHandle) {
+    #[cfg(windows)]
+    {
+        release_single_instance_mutex();
+        discord_access::clear_loopback_pac_env();
+    }
+    let binary = tauri::process::current_binary(&app_handle.env())
+        .or_else(|_| std::env::current_exe());
+    match binary {
+        Ok(path) => {
+            // Start cleanly without forwarding one-shot CLI arguments such as
+            // `--launch <app>` from the original shortcut.
+            if let Err(error) = std::process::Command::new(&path).spawn() {
+                perf::write_line_global(&format!("boot: restart spawn failed: {error}"));
+            }
+        }
+        Err(error) => {
+            perf::write_line_global(&format!("boot: restart binary lookup failed: {error}"));
         }
     }
 }
@@ -2453,6 +2527,7 @@ fn main() {
             image_cache::clear_image_cache,
             app_minimize,
             app_restore_window,
+            app_restart,
             app_start_drag,
             app_get_autostart,
             perf::perf_mark,
@@ -3245,6 +3320,9 @@ fn main() {
             pip_unlock_pill::shutdown();
             // The bundled ByeDPI relay must not outlive the launcher.
             discord_access::shutdown();
+            if RESTART_ON_EXIT.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                relaunch_after_exit(app_handle);
+            }
         }
     });
 }

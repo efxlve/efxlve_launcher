@@ -130,7 +130,7 @@ import {
   startEosInstall,
 } from "../eos/eos-install";
 import { openEpicLauncherDownload } from "../epic-launcher/epic-launcher-notice";
-import { handleWindowResize, updateMaxIcon, appSetAutostart } from "../../core/window";
+import { handleWindowResize, updateMaxIcon, appSetAutostart, appRestart } from "../../core/window";
 import { localizeMessage, setLanguage, t as i18nT } from "../../i18n";
 import {
   epicDetectEglGames,
@@ -193,7 +193,7 @@ import { closeControllerKeyboard, controllerKeyboardPress } from "../gamepad/on-
 import { prefetchProfileAchievements } from "../drawer/game-prefetch";
 import { applyPresenceSettings } from "../presence/presence";
 import { applyDiscordAccessStatus, discordAccessSet } from "../discord/discord-access";
-import { checkForAppUpdate, downloadAppUpdate, installAppUpdate, setAppAutoUpdate } from "../updates/update-manager";
+import { appUpdateBlockedBy, appUpdateInstallBlocked, checkForAppUpdate, downloadAppUpdate, installAppUpdate, setAppAutoUpdate } from "../updates/update-manager";
 import { closeStorageMenus } from "../storage/storage-view";
 import { BATTLENET_ACCOUNT_URL, MAX_CUSTOM_STORES, addCustomStore, loadPlayerProfile, moveStoreOrder, openStore, openStoreClient, openStoreUrl, playerProfileStale, purgeStoreViews, removeCustomStore, resetStoreOrder, scrollStoreTabs, setStoreHidden, setStorePrewarm, setView, storePrewarmEnabled, storeEpicAssistantEnabled, setStoreEpicAssistant, storeSteamCurrencyEnabled, setStoreSteamCurrency, storeUrlFor, visibleHeaderStores } from "../store/store-view";
 import { applyStoreIcon, closeStoreIconPicker, openStoreIconPicker, pickStoreIconFile, useStoreSiteIcon } from "../store/store-icon";
@@ -1798,6 +1798,19 @@ document.addEventListener("click", (e) => {
         S.discordAccessBusy = false;
         render();
       });
+  } else if (act === "restart-launcher") {
+    if (S.discordAccessBusy || !isTauri) return;
+    if (appUpdateInstallBlocked()) {
+      const blocker = appUpdateBlockedBy();
+      toast(
+        blocker
+          ? `${i18nT("settings.discordAccessRestartBlocked")} (${blocker})`
+          : i18nT("settings.discordAccessRestartBlocked"),
+        "",
+      );
+      return;
+    }
+    void appRestart().catch((e: unknown) => toast(localizeMessage(String(e)), "err"));
   } else if (act === "toggle-presence") {
     S.presenceEnabled = !S.presenceEnabled;
     applyPresenceSettings();

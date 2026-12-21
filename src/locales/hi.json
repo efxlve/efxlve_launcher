@@ -119,6 +119,8 @@
   "settings.discordAccessTitle": "Discord एक्सेस",
   "settings.discordAccessDesc": "जब आपका नेटवर्क Discord को ब्लॉक करता है (जैसे तुर्किये में), तो लॉन्चर का Discord पेज एन्क्रिप्टेड DNS वाले डाउनलोड किए गए ByeDPI रिले से खुलता है। केवल Windows; बाकी पेज सीधे रहते हैं।",
   "settings.discordAccessRestart": "यह बदलाव लागू करने के लिए लॉन्चर को पुनः आरंभ करें।",
+  "settings.discordAccessRestartBtn": "अभी पुनः आरंभ करें",
+  "settings.discordAccessRestartBlocked": "पुनः आरंभ करने से पहले सक्रिय डाउनलोड पूरा करें या चल रहा गेम बंद करें।",
   "settings.discordAccessError": "Discord रिले शुरू नहीं हो सका: {0}",
   "settings.discordAccessNeedRepair": "ByeDPI सहायक मौजूद नहीं है या क्षतिग्रस्त है। मरम्मत चुनें, फिर लॉन्चर को पुनः आरंभ करें।",
   "settings.discordAccessRepair": "मरम्मत करें",

@@ -119,6 +119,8 @@
   "settings.discordAccessTitle": "Discord access",
   "settings.discordAccessDesc": "Routes the launcher's Discord page through an on-demand ByeDPI relay with encrypted DNS when your network blocks Discord (for example in Türkiye). Windows only; other pages stay direct.",
   "settings.discordAccessRestart": "Restart the launcher to apply this change.",
+  "settings.discordAccessRestartBtn": "Restart now",
+  "settings.discordAccessRestartBlocked": "Finish the active download or close the running game before restarting.",
   "settings.discordAccessError": "The Discord relay could not start: {0}",
   "settings.discordAccessNeedRepair": "The ByeDPI helper is missing or damaged. Choose Repair, then restart the launcher.",
   "settings.discordAccessRepair": "Repair",

@@ -104,6 +104,8 @@
   "settings.discordAccessTitle": "Доступ к Discord",
   "settings.discordAccessDesc": "Открывает страницу Discord в лаунчере через загружаемый по запросу релей ByeDPI с зашифрованным DNS, если сеть блокирует Discord (например, в Турции). Только Windows; остальные страницы остаются прямыми.",
   "settings.discordAccessRestart": "Перезапустите лаунчер, чтобы применить это изменение.",
+  "settings.discordAccessRestartBtn": "Перезапустить сейчас",
+  "settings.discordAccessRestartBlocked": "Завершите активную загрузку или закройте запущенную игру перед перезапуском.",
   "settings.discordAccessError": "Не удалось запустить релей Discord: {0}",
   "settings.discordAccessNeedRepair": "Помощник ByeDPI отсутствует или повреждён. Выберите «Исправить», затем перезапустите лаунчер.",
   "settings.discordAccessRepair": "Исправить",

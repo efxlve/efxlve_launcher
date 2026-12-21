@@ -216,6 +216,38 @@ pub(crate) fn with_pac_arg(existing: Option<&str>, pac_port: u16) -> String {
     tokens.join(" ")
 }
 
+/// Removes an inherited loopback PAC switch left behind by an earlier run of
+/// this launcher (for example after the user disables Discord access and clicks
+/// Restart), while keeping unrelated flags and external PAC URLs intact.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn without_loopback_pac_arg(existing: Option<&str>) -> Option<String> {
+    let raw = existing?;
+    let kept: Vec<&str> = raw
+        .split_whitespace()
+        .filter(|token| {
+            !(token.starts_with("--proxy-pac-url=http://127.0.0.1:")
+                && token.ends_with("/proxy.pac"))
+        })
+        .collect();
+    if kept.is_empty() {
+        None
+    } else {
+        Some(kept.join(" "))
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn clear_loopback_pac_env() {
+    let Ok(existing) = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") else {
+        return;
+    };
+    match without_loopback_pac_arg(Some(&existing)) {
+        Some(cleaned) if cleaned == existing => {}
+        Some(cleaned) => std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", cleaned),
+        None => std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"),
+    }
+}
+
 #[cfg(windows)]
 use std::time::Duration;
 #[cfg(windows)]
@@ -345,6 +377,18 @@ mod tests {
         assert_eq!(
             with_pac_arg(Some("--disable-gpu --proxy-pac-url=http://10.0.0.1/old.pac"), 5555),
             format!("--disable-gpu {expected}")
+        );
+        assert_eq!(
+            without_loopback_pac_arg(Some("--proxy-pac-url=http://127.0.0.1:5555/proxy.pac")),
+            None
+        );
+        assert_eq!(
+            without_loopback_pac_arg(Some("--disable-gpu --proxy-pac-url=http://127.0.0.1:5555/proxy.pac")).as_deref(),
+            Some("--disable-gpu")
+        );
+        assert_eq!(
+            without_loopback_pac_arg(Some("--proxy-pac-url=http://corp.local/wpad.dat")).as_deref(),
+            Some("--proxy-pac-url=http://corp.local/wpad.dat")
         );
     }
 
