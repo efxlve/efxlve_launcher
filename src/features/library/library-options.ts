@@ -63,8 +63,11 @@ export function normalizeCoverSize(value: unknown): CoverSize {
  * the progressive chunk stay where they are.
  */
 export function applyCoverSize(): void {
-  const grid = document.querySelector<HTMLElement>("#lib-results .pgrid");
-  if (grid) grid.dataset.coverSize = S.coverSize;
+  // Grouped libraries mount one grid per shelf: every grid must follow the
+  // chosen density, not only the first one.
+  document.querySelectorAll<HTMLElement>("#lib-results .pgrid").forEach((grid) => {
+    grid.dataset.coverSize = S.coverSize;
+  });
   syncDensityMenu();
 }
 
@@ -98,8 +101,9 @@ export function normalizeListDensity(value: unknown): ListDensity {
 
 /** Applies a list density to the mounted rows without rebuilding the library. */
 export function applyListDensity(): void {
-  const list = document.querySelector<HTMLElement>("#lib-results .lib-list");
-  if (list) list.dataset.listDensity = S.listDensity;
+  document.querySelectorAll<HTMLElement>("#lib-results .lib-list").forEach((list) => {
+    list.dataset.listDensity = S.listDensity;
+  });
   syncDensityMenu();
 }
 
