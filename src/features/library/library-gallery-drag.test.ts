@@ -70,17 +70,25 @@ describe("collection gallery drag", () => {
     const card2 = grid.querySelector<HTMLElement>('[data-col-id="c2"]')!;
     card1.getBoundingClientRect = () => rect(0, 0);
     card2.getBoundingClientRect = () => rect(120, 0);
+    const captured: number[] = [];
+    Object.defineProperty(card1, "setPointerCapture", {
+      value: (id: number) => captured.push(id),
+      configurable: true,
+    });
     const pointer = (type: string, clientX: number, pointerId: number) =>
       new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 50, pointerId });
     const handle = card1.firstElementChild!;
 
     handle.dispatchEvent(pointer("pointerdown", 10, 7));
+    expect(captured).toEqual([]);
     handle.dispatchEvent(pointer("pointermove", 190, 8));
+    expect(captured).toEqual([]);
     expect(card1.classList.contains("col-card-dragging")).toBe(false);
     expect([...grid.querySelectorAll<HTMLElement>(".col-gallery-card")].map((el) => el.dataset.colId))
       .toEqual(["c1", "c2"]);
 
     handle.dispatchEvent(pointer("pointermove", 190, 7));
+    expect(captured).toEqual([7]);
     expect(card1.classList.contains("col-card-dragging")).toBe(true);
     expect([...grid.querySelectorAll<HTMLElement>(".col-gallery-card")].map((el) => el.dataset.colId))
       .toEqual(["c2", "c1"]);

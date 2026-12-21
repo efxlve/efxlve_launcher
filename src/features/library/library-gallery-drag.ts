@@ -62,15 +62,7 @@ export function initCollectionTabs(): void {
     startY = e.clientY;
     moved = false;
     activePointerId = e.pointerId;
-    captureCard = galleryCard;
     cardRects = new Map();
-    if (typeof galleryCard.setPointerCapture === "function") {
-      try {
-        galleryCard.setPointerCapture(e.pointerId);
-      } catch {
-        // Synthetic pointer events in tests have no active pointer to capture.
-      }
-    }
   });
 
   document.addEventListener("pointermove", (e) => {
@@ -85,6 +77,16 @@ export function initCollectionTabs(): void {
       moved = true;
       collectionDragged = true;
       draggedEl.classList.add("col-card-dragging");
+      // Capture only once the drag threshold passes so a plain press/release
+      // with tiny drift still reaches the card as a normal click.
+      captureCard = draggedEl;
+      if (typeof draggedEl.setPointerCapture === "function") {
+        try {
+          draggedEl.setPointerCapture(e.pointerId);
+        } catch {
+          // Synthetic pointer events in tests have no active pointer to capture.
+        }
+      }
       // Measure once at drag start; each reorder refreshes the cached rects
       // from its own post-insert layout pass instead of reading every card on
       // every pointermove pixel.
@@ -107,16 +109,18 @@ export function initCollectionTabs(): void {
   });
 
   const releaseCapture = (): void => {
-    if (activePointerId === null || !captureCard) return;
-    if (typeof captureCard.releasePointerCapture === "function") {
+    const pointerId = activePointerId;
+    const capture = captureCard;
+    activePointerId = null;
+    captureCard = null;
+    if (pointerId === null || !capture) return;
+    if (typeof capture.releasePointerCapture === "function") {
       try {
-        captureCard.releasePointerCapture(activePointerId);
+        capture.releasePointerCapture(pointerId);
       } catch {
         // Capture may already have been released implicitly on pointerup.
       }
     }
-    activePointerId = null;
-    captureCard = null;
   };
 
   const finish = (): void => {

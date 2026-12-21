@@ -267,6 +267,33 @@ describe("library toolbar", () => {
     consumePinnedChipDragClick();
   });
 
+  it("captures the pointer only after a pinned chip drag crosses the threshold", () => {
+    S.epicCollections = [
+      { id: "c1", name: "Story", app_names: [] },
+      { id: "c2", name: "Co-op", app_names: [] },
+    ];
+    S.pinnedCollections = new Set(["c1", "c2"]);
+    document.body.innerHTML = renderLibraryNavStrip();
+    initPinnedChipDrag();
+    const chip = document.querySelector<HTMLElement>('.lib-pinned-chip[data-col-id="c1"]')!;
+    const captured: number[] = [];
+    Object.defineProperty(chip, "setPointerCapture", {
+      value: (id: number) => captured.push(id),
+      configurable: true,
+    });
+    const pointer = (type: string, clientX: number) =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 0, pointerId: 4 });
+
+    chip.dispatchEvent(pointer("pointerdown", 0));
+    expect(captured).toEqual([]);
+    chip.dispatchEvent(pointer("pointermove", 3));
+    expect(captured).toEqual([]);
+    chip.dispatchEvent(pointer("pointermove", 6));
+    expect(captured).toEqual([4]);
+    chip.dispatchEvent(pointer("pointerup", 6));
+    consumePinnedChipDragClick();
+  });
+
   it("does not swallow the click of a single pinned chip moved slightly", () => {
     S.epicCollections = [{ id: "c1", name: "Story", app_names: [] }];
     S.pinnedCollections = new Set(["c1"]);

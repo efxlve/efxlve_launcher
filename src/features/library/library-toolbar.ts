@@ -445,14 +445,6 @@ export function initPinnedChipDrag(): void {
     startX = event.clientX;
     startY = event.clientY;
     activePointerId = event.pointerId;
-    captureEl = chip;
-    if (typeof chip.setPointerCapture === "function") {
-      try {
-        chip.setPointerCapture(event.pointerId);
-      } catch {
-        // Synthetic pointer events in tests have no active pointer to capture.
-      }
-    }
     rtl = getComputedStyle(host).direction === "rtl";
     measure(host);
   });
@@ -469,6 +461,16 @@ export function initPinnedChipDrag(): void {
       moved = true;
       pinnedChipDragged = true;
       dragged.classList.add("is-dragging");
+      // Capture only once the drag threshold passes so a plain press/release
+      // with tiny drift still reaches the chip as a normal click.
+      captureEl = dragged;
+      if (typeof dragged.setPointerCapture === "function") {
+        try {
+          dragged.setPointerCapture(event.pointerId);
+        } catch {
+          // Synthetic pointer events in tests have no active pointer to capture.
+        }
+      }
     }
     event.preventDefault();
     if (!hostRect) measure(host);
@@ -491,16 +493,18 @@ export function initPinnedChipDrag(): void {
   });
 
   const releaseCapture = (): void => {
-    if (activePointerId === null || !captureEl) return;
-    if (typeof captureEl.releasePointerCapture === "function") {
+    const pointerId = activePointerId;
+    const capture = captureEl;
+    activePointerId = null;
+    captureEl = null;
+    if (pointerId === null || !capture) return;
+    if (typeof capture.releasePointerCapture === "function") {
       try {
-        captureEl.releasePointerCapture(activePointerId);
+        capture.releasePointerCapture(pointerId);
       } catch {
         // Capture may already have been released implicitly on pointerup.
       }
     }
-    activePointerId = null;
-    captureEl = null;
   };
 
   const finish = (): void => {
