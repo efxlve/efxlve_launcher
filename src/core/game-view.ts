@@ -284,6 +284,10 @@ export function libraryInstalledIcon(appName: string, installed: boolean): strin
   const playLabel = t("palette.play");
   // Steam games are launched by the client, never by our own launch path.
   if (appName.startsWith("steam::")) {
+    // An EA App-backed purchase launches the EA App copy, not a Steam install.
+    if (S.epicBackendLaunch.has(appName)) {
+      return `<button type="button" class="pcard-play-btn" data-act="epic-play" data-id="${esc(appName)}" aria-label="${esc(playLabel)}" title="${esc(playLabel)}">${icon("play", 9)}</button>`;
+    }
     return `<button type="button" class="pcard-play-btn" data-act="steam-action" data-id="${esc(appName.slice(7))}" data-mode="launch" aria-label="${esc(playLabel)}" title="${esc(playLabel)}">${icon("play", 9)}</button>`;
   }
   if (appName.startsWith("itch::")) {
@@ -694,6 +698,12 @@ export function epicActionButtons(
       const p = epicDlProgress(s.appName);
       const label = p !== null ? t("common.downloading", { p }) : t("steam.downloading");
       return `<button class="btn primary${btn}" data-view="downloads" data-dlbtn="${s.appName}" title="${esc(t("steam.downloadingHint"))}">${icon("download", 12)} ${label}</button>`;
+    }
+    // An installed EA App copy is the backend for this purchase: Play must open
+    // that copy instead of handing the launch to Steam (which would install
+    // and start the separate Steam version).
+    if (S.epicBackendLaunch.has(s.appName)) {
+      return `<button class="btn play${btn}" data-act="epic-play" data-id="${esc(s.appName)}" title="${t("common.play")}">${icon("play", 14)} ${t("common.play")}</button>`;
     }
     if (!s.installed) {
       return `<button class="btn install${btn}" data-act="steam-action" data-id="${steamId}" data-mode="install" title="${t("steam.install")}">${icon("download", 14)} ${t("common.install")}</button>`;

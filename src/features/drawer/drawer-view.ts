@@ -38,7 +38,7 @@ import { steamLibraryArt, steamNews, steamSetAchievementNotifications, steamWatc
 import { presenceSync, scheduleRender, updateGamepadHud } from "../../core/render";
 import { gameStatusOf, gameStatusOptions, statusMenuHtml, type GameStatus } from "../library/game-status";
 import { collectionHasGame } from "../../core/game-collections";
-import { canonicalGameTitle, clearWideArtCache, epicWideArt, gameVersionsOf, isCompanionKey, isCompanionSource, libraryPlaytime, rawOf, sharedOwnerOf, sourceOfKey, storeKeysForTitle, summaryOf } from "../../core/selectors";
+import { canonicalGameTitle, clearWideArtCache, delegatedPrimaryCopy, epicWideArt, gameVersionsOf, isCompanionKey, isCompanionSource, libraryPlaytime, rawOf, sharedOwnerOf, sourceOfKey, storeKeysForTitle, summaryOf } from "../../core/selectors";
 import { storeVersionLabel } from "./external-versions";
 import { sideCard, sortDrawerCards, type DrawerCardId } from "./side-widgets";
 import { storeLogo } from "../store/store-logos";
@@ -971,17 +971,21 @@ function actionsHtml(s: EpicSummary, partner: ThirdPartyLauncherInfo | null): st
     const steamId = s.appName.slice(7);
     const isDl = isAppDownloading(s.appName);
     const steamPct = isDl ? epicDlProgress(s.appName) : null;
+    // An installed EA App copy is the backend for this Steam purchase.
+    const eaBacked = S.epicBackendLaunch.has(s.appName);
     const primary = isDl
       ? `<button class="btn primary lg" data-view="downloads" data-dlbtn="${s.appName}" title="${esc(t("steam.downloadingHint"))}">${icon("download", 16)} ${steamPct !== null ? t("common.downloading", { p: steamPct }) : t("steam.downloading")}</button>`
       : S.runningGames.has(s.appName)
         ? `<button class="btn stop lg" data-act="epic-stop" data-id="${s.appName}">${icon("x", 16)} ${t("common.stop")}</button>`
         : installPathIssue(s)
           ? unavailableAction()
-          : !s.installed
-            ? `<button class="btn install lg" data-act="steam-action" data-id="${steamId}" data-mode="install">${icon("download", 16)} ${t("common.install")}</button>`
-            : s.updateAvailable
-              ? `<button class="btn update lg" data-act="steam-action" data-id="${steamId}" data-mode="update">${icon("download", 16)} ${t("common.update")}</button>`
-              : `<button class="btn play lg" data-act="steam-action" data-id="${steamId}" data-mode="launch">${icon("play", 16)} ${t("common.play")}</button>`;
+          : eaBacked
+            ? `<button class="btn play lg" data-act="epic-play" data-id="${s.appName}">${icon("play", 16)} ${t("common.play")}</button>`
+            : !s.installed
+              ? `<button class="btn install lg" data-act="steam-action" data-id="${steamId}" data-mode="install">${icon("download", 16)} ${t("common.install")}</button>`
+              : s.updateAvailable
+                ? `<button class="btn update lg" data-act="steam-action" data-id="${steamId}" data-mode="update">${icon("download", 16)} ${t("common.update")}</button>`
+                : `<button class="btn play lg" data-act="steam-action" data-id="${steamId}" data-mode="launch">${icon("play", 16)} ${t("common.play")}</button>`;
     return `${primary}
       <button class="btn ghost lg" data-act="manage-game" data-id="${s.appName}">${icon("settings", 16)} ${t("drawer.manage")}</button>
       <button class="btn ghost lg icon-only ${faved ? "faved" : ""}" data-act="epic-fav" data-id="${s.appName}" title="${t("drawer.favTitle")}">${icon("heart", 16)}</button>
@@ -1569,11 +1573,12 @@ export function openEpicModal(
 ): void {
   // EA App is the delegated backend for a title owned on a primary store: open
   // the primary copy so the library never presents the EA install as a second
-  // purchase. Ubisoft, Xbox, Battle.net and Riot copies stay their own pages;
-  // the version selector is how the player reaches them.
+  // purchase. In separate-copies mode, or while the store filter hides every
+  // primary copy, the EA App copy keeps its own page so it shows and launches
+  // the EA App install instead of another store's version.
   if (appName.startsWith("ea::")) {
-    const primary = gameVersionsOf(appName).find((version) => !isCompanionKey(version.appName));
-    if (primary && primary.appName !== appName) appName = primary.appName;
+    const primary = delegatedPrimaryCopy(appName);
+    if (primary) appName = primary;
   }
   const s = summaryOf(appName);
   if (!s) return;

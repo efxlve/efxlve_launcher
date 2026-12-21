@@ -626,7 +626,14 @@ export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSumm
   const splitCopies = options.splitCopies ?? S.separateCopies;
   const groups = new Map<string, EpicSummary[]>();
   const copies: EpicSummary[] = [];
-  const primaryTitles = primaryPurchaseTitles();
+  // Canonical titles owned on a primary store that is actually shown by this
+  // filter. A filtered-out primary store (for example Steam while the library
+  // is filtered to EA App) must not hide the EA App copy of the same title.
+  const primaryTitles = new Set<string>();
+  const addPrimaryTitle = (title: string): void => {
+    const canon = canonicalGameTitle(title);
+    if (canon) primaryTitles.add(canon);
+  };
   const withOverride = (s: EpicSummary): EpicSummary => {
     const override = S.epicCopyOverrides.get(s.appName);
     return override ? { ...s, ...override } : s;
@@ -646,7 +653,10 @@ export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSumm
     ? Array.from(S.sharedOwners.values())
     : [];
   if (shown("epic")) {
-    for (const s of S.epicSummaries) push(withOverride(s));
+    for (const s of S.epicSummaries) {
+      addPrimaryTitle(s.title);
+      push(withOverride(s));
+    }
     for (const g of shared) {
       if (g.key.startsWith("gog::")) continue;
       // Separate-copies mode lists store copies explicitly; a shared entry
@@ -656,7 +666,10 @@ export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSumm
     }
   }
   if (shown("gog")) {
-    for (const g of S.gogSummaries) push(withOverride(libraryItemToSummary(g)));
+    for (const g of S.gogSummaries) {
+      addPrimaryTitle(g.title);
+      push(withOverride(libraryItemToSummary(g)));
+    }
     for (const g of shared) {
       if (!g.key.startsWith("gog::")) continue;
       if (splitCopies && activeOwnsKey(g.key)) continue;
@@ -664,13 +677,22 @@ export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSumm
     }
   }
   if (shown("amazon")) {
-    for (const g of S.amazonSummaries) push(withOverride(libraryItemToSummary(g)));
+    for (const g of S.amazonSummaries) {
+      addPrimaryTitle(g.title);
+      push(withOverride(libraryItemToSummary(g)));
+    }
   }
   if (shown("itch")) {
-    for (const g of S.itchSummaries) push(withOverride(libraryItemToSummary(g)));
+    for (const g of S.itchSummaries) {
+      addPrimaryTitle(g.title);
+      push(withOverride(libraryItemToSummary(g)));
+    }
   }
   if (shown("steam")) {
-    for (const g of S.steamSummaries) push(withOverride(libraryItemToSummary(g)));
+    for (const g of S.steamSummaries) {
+      addPrimaryTitle(g.title);
+      push(withOverride(libraryItemToSummary(g)));
+    }
   }
   if (shown("custom")) {
     for (const g of S.customSummaries) push(libraryItemToSummary(g));
@@ -1020,6 +1042,25 @@ export function gameVersionsOf(appNameOrTitle: string): GameVersion[] {
   }
 
   return versions;
+}
+
+/** True when the active library store filter shows this key's storefront. */
+function storeEnabledForLibrary(key: string): boolean {
+  return S.enabledStores.size === 0 || S.enabledStores.has(sourceOfKey(key));
+}
+
+/**
+ * The primary-store page that represents an EA App copy in the combined
+ * library, or null when the EA App copy should open as its own page: separate
+ * copies mode shows every copy explicitly, and a filter that hides the primary
+ * storefront leaves the EA App copy as the only visible entry.
+ */
+export function delegatedPrimaryCopy(eaKey: string): string | null {
+  if (!eaKey.startsWith("ea::") || S.separateCopies) return null;
+  const primary = gameVersionsOf(eaKey).find(
+    (version) => !isCompanionKey(version.appName) && storeEnabledForLibrary(version.appName),
+  );
+  return primary && primary.appName !== eaKey ? primary.appName : null;
 }
 
 /** Returns the formatted store label(s) for a game (e.g. "Epic", "GOG", "Epic, GOG") in O(1). */
