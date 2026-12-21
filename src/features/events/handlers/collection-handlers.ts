@@ -5,7 +5,7 @@
 
 import { toast } from "../../../core/toast";
 import { t as i18nT } from "../../../i18n";
-import { S } from "../../../core/state";
+import { S, applyTabSort } from "../../../core/state";
 import { closeGamePage } from "../../../core/nav";
 import { isGameOverlayOpen } from "../../../core/dom";
 import { render } from "../../../core/render";
@@ -83,6 +83,7 @@ export function handleCollectionAction(act: string | undefined, t: HTMLElement, 
       // Picking a collection replaces the page under an open game overlay; the
       // back stack has to land there, not on the page it covered. Split's
       // embedded game page stays in the workspace and owns no history entry.
+      applyTabSort();
       if (isGameOverlayOpen()) closeGamePage();
       resetCardChunk();
       render();

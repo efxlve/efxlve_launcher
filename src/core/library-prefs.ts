@@ -93,13 +93,51 @@ export function sortTabOfViewKey(viewKey: string): SortTab {
   return "collections";
 }
 
-/** True when a collection is the player's "Plan to Play" backlog. */
+/** Normalized collection names for the "Plan to Play" backlog in shipped locales. */
+const PLAN_TO_PLAY_PHRASES = [
+  "plan to play",
+  "plan to play games",
+  "в планах играть",
+  "в планах",
+  "oynamayı planladıklarım",
+  "oynamayı planlıyorum",
+  "plan zu spielen",
+  "plan para jugar",
+  "prévu de jouer",
+  "planejo jogar",
+  "planuję zagrać",
+  "in programma di giocare",
+  "pianificato di giocare",
+];
+
+function normalizeCollectionKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * True when a collection is the player's "Plan to Play" backlog. Both the id
+ * (slug of the name) and the display name are checked, with the common
+ * localized names so a Russian "В планах играть" or Turkish backlog matches
+ * before collections have finished loading.
+ */
 export function isPlanToPlayCollection(collectionId: string, name = ""): boolean {
-  const id = collectionId.trim().toLowerCase();
-  if (id === "plan-to-play" || id === "plan-to-play-games" || id.startsWith("plan-to-play-")) return true;
-  if (id === "plan_to_play" || id.startsWith("plan_to_play-") || id.startsWith("plan-to-play_")) return true;
-  const normalized = name.trim().toLowerCase().replace(/\s+/g, " ");
-  return normalized === "plan to play" || normalized === "plan to play games" || normalized.startsWith("plan to play ");
+  for (const raw of [collectionId, name]) {
+    const normalized = normalizeCollectionKey(raw);
+    if (!normalized) continue;
+    if (
+      PLAN_TO_PLAY_PHRASES.some(
+        (phrase) => normalized === phrase || normalized.startsWith(`${phrase} `),
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Built-in sort order for a view without an explicit choice. */

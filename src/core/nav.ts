@@ -17,7 +17,7 @@ import { libraryHeadingLabel, totalLibraryGamesCount } from "./selectors";
 import { downloadBadgeCounts } from "./download-badge";
 import { hasConnection } from "./offline";
 import { HAS_NATIVE_CAPTURE } from "./platform";
-import { currentProfileName, globalAvatar, S } from "./state";
+import { applyTabSort, currentProfileName, globalAvatar, S } from "./state";
 import type { View } from "./types";
 import { closeNavDrawer, pushNavEntry, replaceNavEntry, type NavHistoryItem } from "./nav-history";
 import { esc } from "./utils";
@@ -483,6 +483,9 @@ function applyNavHistory(item: NavHistoryItem): void {
           S.settingsSection = item.settingsSection;
         }
         setView(targetView);
+        // Back/Forward can land on another library tab or collection; that
+        // view's remembered sort and grouping must apply just like a click.
+        if (targetView === "library") applyTabSort();
         if (targetView === "notes") {
           // The notes loader paints the finished page; an immediate render
           // would only show its loading state for one frame.

@@ -37,6 +37,9 @@ describe("library view preferences", () => {
     expect(defaultLibraryGroupBy("col:whatever")).toBe("none");
     expect(isPlanToPlayCollection("plan-to-play-2")).toBe(true);
     expect(isPlanToPlayCollection("x", "  plan   to play  ")).toBe(true);
+    expect(isPlanToPlayCollection("планы", "В планах играть")).toBe(true);
+    expect(isPlanToPlayCollection("в-планах-играть-482913", "")).toBe(true);
+    expect(isPlanToPlayCollection("x", "В планах играть - низкий приоритет")).toBe(true);
     expect(isPlanToPlayCollection("plans")).toBe(false);
   });
 

@@ -16,7 +16,7 @@ import { scheduleRender } from "../../core/render";
 import { collectionGameCount, collectionGames, collectionHasGame, gameStoreKeys } from "../../core/game-collections";
 import { epicArt, epicArtUrl } from "../../core/game-view";
 import { allStoreSummaries, canonicalGameTitle, gameStoresLabel, sourceOfKey, summaryOf, totalLibraryGamesCount } from "../../core/selectors";
-import { S, applyUnsetViewDefaults } from "../../core/state";
+import { S, applyTabSort, applyUnsetViewDefaults } from "../../core/state";
 import { toast } from "../../core/toast";
 import { esc } from "../../core/utils";
 import { t } from "../../i18n";
@@ -543,7 +543,11 @@ export async function deleteCollectionFromModal(colId: string): Promise<boolean>
   try {
     await epicDeleteCollection(colId);
     forgetCollectionPin(colId);
-    if (S.activeCollectionId === colId) S.activeCollectionId = null;
+    if (S.activeCollectionId === colId) {
+      S.activeCollectionId = null;
+      // The deleted collection's order must not linger on the All view.
+      applyTabSort();
+    }
     toast(t("col.deleted", { name }), "ok");
     closeCollectionModal();
     await loadEpicCollections();
