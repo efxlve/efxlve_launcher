@@ -35,3 +35,16 @@ export function perfMark(label: string): void {
 export function perfSummary(): string {
   return marks.map((mark) => `${String(mark.ms).padStart(6)} ms  ${mark.label}`).join("\n");
 }
+
+/**
+ * Records an already measured elapsed duration (for example one scroll chunk
+ * append) under its own label, so perf.log shows real per-step costs instead
+ * of only boot timestamps.
+ */
+export function perfMarkMs(label: string, elapsedMs: number): void {
+  const ms = Math.max(0, Math.round(elapsedMs));
+  marks.push({ label, ms });
+  if (import.meta.env.DEV) console.debug(`[perf] ${label}: ${ms} ms`);
+  if (isTauri) void invoke("perf_mark", { label, ms }).catch(() => {});
+  (window as unknown as { __perfMarks?: unknown }).__perfMarks = marks;
+}

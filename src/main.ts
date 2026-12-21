@@ -218,6 +218,8 @@ if (discordPageVisible() && (!IS_LINUX || keepDiscordOpen())) {
 }
 
 let lastRenderedView: View | null = null;
+/** perf.log records the first real library grid paint once per launch. */
+let libraryFirstPaintMarked = false;
 viewEl.addEventListener("animationend", (e) => {
   if (e.target instanceof HTMLElement && e.target.parentElement === viewEl) viewEl.classList.remove("view-enter");
 });
@@ -356,6 +358,12 @@ function render(): void {
     hydrateSplitGamePage();
     setupLibScrollObserver();
     window.dispatchEvent(new CustomEvent(LIBRARY_RESULTS_EVENT));
+    if (!libraryFirstPaintMarked && viewEl.querySelector("#lib-results [data-lib-item]")) {
+      libraryFirstPaintMarked = true;
+      // Two frames after the real grid is in the DOM: perf.log then shows when
+      // the first library screen reached the display on this launch.
+      requestAnimationFrame(() => requestAnimationFrame(() => perfMark("library:first-paint")));
+    }
   }
   if (mediaView && pageReplaced) {
     hydrateMusic();

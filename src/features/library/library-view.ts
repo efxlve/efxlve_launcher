@@ -17,6 +17,7 @@ import { allStoreSummaries, applyCustomTitle, compareLibraryRecent, displayTitle
 import { ensureGameRatingsLoaded, gameRatingOf } from "../../core/game-ratings";
 import { hltbStoryHoursOf } from "../../core/hltb-times";
 import { primeGameScene } from "../../core/game-scene";
+import { perfMarkMs } from "../../core/perf";
 import { IMAGE_COVER_WIDTH, flushPaintedSwaps, imageWarmBusy, primeCachedImages, setImageSwapHold, warmImages } from "../../core/picture-cache";
 import { isSmartCollection, smartCollection } from "./smart-collections";
 import { storeLogo } from "../store/store-logos";
@@ -507,7 +508,9 @@ function mountGroupedUpTo(
   }
   const nextCount = Math.min(targetCount, oldCount + JUMP_MOUNT_STEP);
   S.renderedCardCount = nextCount;
+  const stepStarted = performance.now();
   const appended = appendGroupedLibraryCards(visible, oldCount, nextCount);
+  if (appended.ok) perfMarkMs("library:jump-step", performance.now() - stepStarted);
   if (!appended.ok) {
     if (generation !== jumpMountGeneration) return;
     if (!refreshLibraryResultsInPlace()) return;
@@ -549,9 +552,11 @@ function mountFlatUpTo(
   const nextCount = Math.min(targetCount, oldCount + JUMP_MOUNT_STEP);
   const slice = visible.slice(oldCount, nextCount);
   S.renderedCardCount = nextCount;
+  const stepStarted = performance.now();
   const html = slice.map(renderItem).join("");
   if (sentinel && container.contains(sentinel)) sentinel.insertAdjacentHTML("beforebegin", html);
   else container.insertAdjacentHTML("beforeend", html);
+  perfMarkMs("library:jump-step", performance.now() - stepStarted);
   warmCoverItems(slice);
   notifyLibraryResultsRendered();
   if (nextCount < targetCount) {
@@ -1205,7 +1210,9 @@ export function setupLibScrollObserver(): void {
       busy = true;
       S.libScrollObserver?.disconnect();
       S.renderedCardCount = nextCount;
+      const appendStarted = performance.now();
       const appended = appendGroupedLibraryCards(visible, oldCount, nextCount);
+      if (appended.ok) perfMarkMs("library:chunk-append", performance.now() - appendStarted);
       if (!appended.ok) {
         refreshLibraryResultsInPlace();
         return;
@@ -1233,7 +1240,9 @@ export function setupLibScrollObserver(): void {
     busy = true;
     S.libScrollObserver?.disconnect();
     S.renderedCardCount += nextSlice.length;
+    const appendStarted = performance.now();
     sentinel.insertAdjacentHTML("beforebegin", nextSlice.map(renderItem).join(""));
+    perfMarkMs("library:chunk-append", performance.now() - appendStarted);
     // A chunk appended by scrolling painted new covers too; cache them now so
     // going offline later does not turn the older part of the grid blank.
     warmCoverItems(nextSlice);
