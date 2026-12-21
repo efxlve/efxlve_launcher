@@ -298,7 +298,7 @@
 :root[data-surface="neongrid"] .lib-page.col-rail-collapsed .col-rail,
 :root[data-surface="neongrid"] .lib-page.is-split .col-rail {
   background: rgba(10, 12, 16, 0.97);
-  border-right-color: rgba(252, 238, 10, 0.22);
+  border-left-color: rgba(252, 238, 10, 0.22);
 }
 :root[data-surface="neongrid"] :is(.lib-split-nav, .lib-split-detail) {
   background: rgba(10, 12, 16, 0.94);

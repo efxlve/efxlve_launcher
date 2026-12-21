@@ -539,15 +539,17 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   padding-right: 12px;
   border-right: 1px solid var(--line);
 }
-/* Slide-over drawer mode (default unpinned desktop + Split view): starts right
-   below #page-header and spans full viewport height without shrinking the grid. */
+/* Slide-over drawer mode (default unpinned desktop + Split view): opens from the
+   right edge, where the Collections button lives, starting below #page-header and
+   spanning full viewport height without shrinking the grid. */
 .lib-page.col-rail-collapsed .col-rail,
 .lib-page.is-split .col-rail {
   display: flex;
   position: fixed;
   top: calc(var(--winbar-h, 34px) + var(--header-h, 60px));
   bottom: 0;
-  left: var(--sidebar-w, 72px);
+  right: 0;
+  left: auto;
   z-index: 252;
   width: 288px;
   max-width: calc(100vw - var(--sidebar-w, 72px) - 16px);
@@ -556,9 +558,10 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   align-self: stretch;
   padding: 12px 12px 14px;
   background: var(--surface-1);
-  border-right: 1px solid var(--line-strong);
-  box-shadow: 16px 0 40px rgba(0, 0, 0, 0.45);
-  transform: translateX(-104%);
+  border-left: 1px solid var(--line-strong);
+  border-right: 0;
+  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.45);
+  transform: translateX(104%);
   visibility: hidden;
   pointer-events: none;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 180ms;
@@ -587,12 +590,12 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
 }
 html[dir="rtl"] .lib-page.col-rail-collapsed .col-rail,
 html[dir="rtl"] .lib-page.is-split .col-rail {
-  left: auto;
-  right: var(--sidebar-w, 72px);
-  border-right: 0;
-  border-left: 1px solid var(--line-strong);
-  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.42);
-  transform: translateX(104%);
+  right: auto;
+  left: var(--sidebar-w, 72px);
+  border-left: 0;
+  border-right: 1px solid var(--line-strong);
+  box-shadow: 16px 0 40px rgba(0, 0, 0, 0.42);
+  transform: translateX(-104%);
 }
 html[dir="rtl"] .lib-page.col-rail-collapsed.col-rail-open .col-rail,
 html[dir="rtl"] .lib-page.is-split.col-rail-open .col-rail {
@@ -716,7 +719,8 @@ html[dir="rtl"] .col-rail-search-clear { right: auto; left: 4px; }
     position: fixed;
     top: calc(var(--winbar-h, 34px) + var(--header-h, 60px));
     bottom: 0;
-    left: var(--sidebar-w, 72px);
+    right: 0;
+    left: auto;
     z-index: 252;
     width: 288px;
     max-width: calc(100vw - var(--sidebar-w, 72px) - 12px);
@@ -725,9 +729,10 @@ html[dir="rtl"] .col-rail-search-clear { right: auto; left: 4px; }
     align-self: stretch;
     padding: 12px 12px 14px;
     background: var(--surface-1);
-    border-right: 1px solid var(--line-strong);
-    box-shadow: 16px 0 40px rgba(0, 0, 0, 0.45);
-    transform: translateX(-104%);
+    border-left: 1px solid var(--line-strong);
+    border-right: 0;
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.45);
+    transform: translateX(104%);
     visibility: hidden;
     pointer-events: none;
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 180ms;
@@ -737,7 +742,7 @@ html[dir="rtl"] .col-rail-search-clear { right: auto; left: 4px; }
   .col-rail-backdrop { display: none; position: fixed; top: calc(var(--winbar-h, 34px) + var(--header-h, 60px)); left: var(--sidebar-w, 72px); right: 0; bottom: 0; z-index: 251; background: rgba(0, 0, 0, 0.45); }
   .lib-page.col-rail-open .col-rail-backdrop { display: block; }
   html[dir="rtl"] .col-rail,
-  html[dir="rtl"] .lib-page.col-rail-collapsed .col-rail { left: auto; right: var(--sidebar-w, 72px); border-left: 1px solid var(--line-strong); border-right: 0; box-shadow: -18px 0 40px rgba(0, 0, 0, 0.42); transform: translateX(104%); }
+  html[dir="rtl"] .lib-page.col-rail-collapsed .col-rail { left: var(--sidebar-w, 72px); right: auto; border-right: 1px solid var(--line-strong); border-left: 0; box-shadow: 16px 0 40px rgba(0, 0, 0, 0.42); transform: translateX(-104%); }
   html[dir="rtl"] .lib-page.col-rail-open .col-rail,
   html[dir="rtl"] .lib-page.col-rail-collapsed.col-rail-open .col-rail { transform: none; }
   html[dir="rtl"] .col-rail-backdrop { left: 0; right: var(--sidebar-w, 72px); }
