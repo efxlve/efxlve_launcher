@@ -514,7 +514,9 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
 /* --- Collections rail (slide-over drawer by default, pinnable on >1100px) --- */
 .lib-body {
   display: grid;
-  grid-template-columns: var(--col-rail-w, 248px) minmax(0, 1fr);
+  /* The pinned rail is placed after .lib-content, so it docks in the
+     inline-end column: right in LTR, left in RTL, matching the drawer edge. */
+  grid-template-columns: minmax(0, 1fr) var(--col-rail-w, 248px);
   gap: 20px;
   align-items: start;
 }
@@ -536,8 +538,8 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   min-width: 0;
   height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 28px);
   max-height: none;
-  padding-right: 12px;
-  border-right: 1px solid var(--line);
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--line);
 }
 /* Slide-over drawer mode (default unpinned desktop + Split view): opens from the
    right edge, where the Collections button lives, starting below #page-header and
@@ -700,7 +702,6 @@ html[dir="rtl"] .col-rail-create-menu { right: auto; left: 0; }
 html[dir="rtl"] .col-rail-more { text-align: right; }
 .col-rail-empty { margin: 4px 6px; font-size: 12px; line-height: 1.45; color: var(--text-3); }
 html.reduce-effects .col-rail, html.reduce-effects .col-rail-row, html.reduce-effects .col-rail-action { transition: none; }
-html[dir="rtl"] .col-rail { border-right: none; border-left: 1px solid var(--line); padding-right: 0; padding-left: 12px; }
 html[dir="rtl"] .col-rail-row { text-align: right; }
 html[dir="rtl"] .col-rail-row-wrap .col-rail-row { padding-right: 8px; padding-left: 56px; }
 html[dir="rtl"] .col-rail-row-wrap .col-rail-row-count { right: auto; left: 9px; }
@@ -1527,6 +1528,18 @@ body.game-hub-open #lib-alpha {
   cursor: default;
 }
 html[dir="rtl"] .lib-alpha { right: auto; left: 12px; }
+/* While the Collections rail is pinned in the inline-end column, the alphabet
+   rail moves to the opposite gutter so it never sits behind that panel. */
+@media (min-width: 1101px) {
+  #content:has(.lib-page:not(.col-rail-collapsed):not(.is-split):not(.no-rail)) .lib-alpha {
+    right: auto;
+    left: 12px;
+  }
+  html[dir="rtl"] #content:has(.lib-page:not(.col-rail-collapsed):not(.is-split):not(.no-rail)) .lib-alpha {
+    right: 12px;
+    left: auto;
+  }
+}
 @media (max-height: 760px) {
   .lib-alpha { padding: 3px 2px; gap: 0; }
   .lib-alpha-btn { width: 18px; height: 13px; line-height: 13px; font-size: 8.5px; }

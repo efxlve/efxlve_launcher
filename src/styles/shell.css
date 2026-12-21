@@ -1309,6 +1309,14 @@ html.win-compact .page-search span { display: none; }
    cover grid from jumping sideways when a short library grows. */
 #view { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; --view-pad-top: 20px; --view-pad-start: 28px; --view-pad-end: 28px; padding-block: var(--view-pad-top) 40px; padding-inline: var(--view-pad-start) var(--view-pad-end); }
 #content.has-lib-alpha > #view { --view-pad-end: 46px; }
+/* A pinned Collections rail takes the inline-end column, so the alphabet rail
+   moves to the inline-start gutter and the view reserves padding there. */
+@media (min-width: 1101px) {
+  #content.has-lib-alpha:has(.lib-page:not(.col-rail-collapsed):not(.is-split):not(.no-rail)) > #view {
+    --view-pad-start: 46px;
+    --view-pad-end: 28px;
+  }
+}
 @media (max-width: 900px) {
   #content.has-lib-alpha > #view { --view-pad-end: 28px; }
 }

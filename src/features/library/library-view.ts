@@ -1600,11 +1600,11 @@ export function renderEpic(): string {
       ${S.epicSyncNote ? `<p class="page-sub" id="lib-sync-note">${esc(S.epicSyncNote)}</p>` : ""}
       ${hasGames && !tipHintSeen("library-card-menu") ? contextHintHtml("library-card-menu", t("tips.hint.libraryMenu")) : ""}
       <div class="lib-body${showRail ? "" : " no-rail"}">
-        ${showRail ? `<div class="col-rail-host" id="col-rail-host">${renderCollectionRail()}</div>` : ""}
         <div class="lib-content">
           ${mountedInHeader ? renderLibraryNavStrip() : renderLibraryToolbar()}
           <div id="lib-results">${renderEpicItems()}</div>
         </div>
+        ${showRail ? `<div class="col-rail-host" id="col-rail-host">${renderCollectionRail()}</div>` : ""}
       </div>
     </div>`;
 }

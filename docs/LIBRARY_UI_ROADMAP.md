@@ -56,7 +56,9 @@ records the shipped layout, the decisions behind it and open work.
 The Collections panel is a 288 px slide-over drawer that opens from the right
 edge below `#page-header`, where the Collections button sits; on windows wider
 than 1100 px it can be pinned as a 248 px sticky column inside `.lib-body`
-beside the grid. Header row carries the `Collections` title plus
+beside the grid, docking in the same inline-end column (right in LTR, left in
+RTL). While it is docked, the A–Z alphabet rail moves to the opposite gutter.
+Header row carries the `Collections` title plus
 collapsible search, Manage collections, Pin/Unpin and Close actions; sections
 `COLLECTIONS`, `PROGRESS` and `SERIES` share one scroll list:
 
@@ -85,7 +87,7 @@ The `All` / `Installed` / `Favorites` quick views, pinned chips and the
 
 ### 2.2 Collections rail (`src/features/collections/collections-rail.ts`)
 
-- **Width & behaviour:** Full-width Library workspace (`.page.lib-page { max-width: none }`) by default: the Collections panel opens as a 288 px slide-over drawer from the right edge (`open-col-rail` or `Ctrl+B`) without shrinking the cover grid, and closes via backdrop, Escape, the close button or picking a row. On windows wider than 1100 px, the header Pin button (`toggle-col-rail-pin`, persisted in `efxlve-col-rail-pinned`) docks it as a full-height 248 px sticky column inside `.lib-body` with no top-offset jump on scroll. In Split view (`S.epicViewMode === "split"`), the rail always stays in drawer mode so two side panels never stack. The rail is wrapped in `.col-rail-host { display: contents; }` so `refreshCollectionRailInPlace()` can rebuild it without touching the grid.
+- **Width & behaviour:** Full-width Library workspace (`.page.lib-page { max-width: none }`) by default: the Collections panel opens as a 288 px slide-over drawer from the right edge (`open-col-rail` or `Ctrl+B`) without shrinking the cover grid, and closes via backdrop, Escape, the close button or picking a row. On windows wider than 1100 px, the header Pin button (`toggle-col-rail-pin`, persisted in `efxlve-col-rail-pinned`) docks it as a full-height 248 px sticky column in the inline-end column of `.lib-body` (after `.lib-content`, so right in LTR and left in RTL) with no top-offset jump on scroll; the alphabet rail switches to the opposite gutter while it is docked. In Split view (`S.epicViewMode === "split"`), the rail always stays in drawer mode so two side panels never stack. The rail is wrapped in `.col-rail-host { display: contents; }` so `refreshCollectionRailInPlace()` can rebuild it without touching the grid.
 - **Header row & single scroll list:** No Collections/Series tab buttons — the header shows a plain `Collections` title and the right-hand icon cluster: collapsible Search toggle (`toggle-col-rail-search`), **Manage collections** (`open-col-gallery`), **Pin/Unpin sidebar** (`toggle-col-rail-pin`), and **Close** (`close-col-rail`). All sections (`COLLECTIONS`, `PROGRESS`, and `SERIES` last) live in the same scroll list; the `All` / `Installed` / `Favorites` quick views live only in the nav strip. The filter box (`#col-rail-search`) stays tucked away until toggled; typing filters across all sections in place via `filterCollectionRailRows()`.
 - **`COLLECTIONS` section** (collapsible, default open): user collections only,
   manual and user smart together. Pinned collections come first (max 6, in pin
