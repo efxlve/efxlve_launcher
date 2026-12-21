@@ -248,10 +248,15 @@ when nothing is narrowed.
   Group by only updates the open view.
 - Built-in defaults for views with no stored choice: **All** uses Title (A-Z)
   with **Letter (A–Z)** grouping; **Installed** uses Recently played with no
-  grouping; a collection named **Plan to Play** uses **Shortest story**
-  (HowLongToBeat main-story hours) with no grouping; every other view uses
-  Recently played with no grouping. Explicit legacy per-tab sort entries and the
-  retired global grouping key still seed their matching views on upgrade.
+  grouping; a collection named **Plan to Play** (including localized names such
+  as Russian «В планах играть» or Turkish "Oynamayı planladıklarım") uses
+  **Shortest story** (HowLongToBeat main-story hours) with no grouping; every
+  other view uses Recently played with no grouping. Explicit legacy per-tab sort
+  entries and the retired global grouping key still seed their matching views
+  on upgrade. EA App copies of a title are ordinary selectable store copies: in
+  the combined library an installed EA copy represents the title (and launches
+  through the EA App), while the version selector can switch between Steam/Epic
+  and EA App at any time.
 - `Group by: Genre` still auto-shelves with the Genre sort when grouping is off.
 - `libraryGroupsFor(visible)` wraps `buildLibraryGroups` and returns `[]` for zero
   or one resulting group. A single group renders as the plain grid with no shelf
