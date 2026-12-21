@@ -1017,6 +1017,11 @@ export async function initApp(hooks: {
       if (S.currentModalAppName === `steam::${failure.appId}`) {
         repaintGameActions(`steam::${failure.appId}`);
       }
+      // Re-read the manifest now that the direct job stopped: a failed update
+      // must show its Update action again instead of leaving the card empty.
+      void refreshSteamInstalled()
+        .then(() => checkAndPollSteamDownloads())
+        .catch(() => {});
       updateBadge("full");
       const cancelled = failure.error.includes("cancelled") || failure.error.includes("dl.cancelled");
       if (cleanupRequested) {

@@ -461,7 +461,12 @@ const steamAwaitSince = new Map<string, number>();
 /** Keeps the row on screen while Steam is between "stopped" and the next sample. */
 const steamKeepUntil = new Map<string, number>();
 const STEAM_AWAIT_MS = 8000;
-const STEAM_KEEP_MS = 12000;
+/**
+ * How long a transferring row survives a manifest gap (a phase change, a
+ * paused-then-resumed job). Too short and the row vanished mid-update while
+ * Steam was still staging; a truly paused job still drops after this window.
+ */
+const STEAM_KEEP_MS = 30000;
 
 function beginSteamAwait(appId: string, bytes: number): void {
   // Only the first call opens the window. The keep branch runs on every
@@ -574,16 +579,23 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
     }
     const fresh = games.find((g) => g.appId === prev.appId);
     // Every byte already on disk means the transfer finished: finalize at once
-    // instead of holding the row with a spinner. A pause or a cancel never
-    // reaches the total, so those still ride the keep window.
-    const finished = fresh != null && fresh.bytesToDownload > 0 && fresh.bytesDownloaded >= fresh.bytesToDownload;
+    // instead of holding the row with a spinner. Steam also clears the byte
+    // counters when it commits the new build, so a fully-installed manifest
+    // with UpdateRequired cleared proves completion even with zero counters.
+    // A paused or queued job keeps UpdateRequired set and rides the keep window.
+    const applied = fresh != null
+      && (fresh.stateFlags & 4) !== 0
+      && (fresh.stateFlags & 2) === 0
+      && !fresh.preloaded;
+    const finished = fresh != null
+      && (applied || (fresh.bytesToDownload > 0 && fresh.bytesDownloaded >= fresh.bytesToDownload));
     const until = steamKeepUntil.get(prev.appId) ?? 0;
     if (finished || until <= now) {
       clearSteamAwait(prev.appId);
       steamKeepUntil.delete(prev.appId);
       // Only a finished transfer joins the Downloads tab's completed list, with
       // the size of that transfer (an update moves a fraction of the install).
-      if (finished) pushRecentInstall(`steam::${prev.appId}`, fresh.bytesToDownload);
+      if (finished) pushRecentInstall(`steam::${prev.appId}`, fresh?.bytesToDownload || prev.bytesToDownload);
       continue;
     }
     // Steam drops the row for a moment when an update starts. Keep it, and
@@ -624,9 +636,15 @@ export function applySteamInstalledSnapshot(games: SteamGame[]): boolean {
     }
     const direct = directProgressOf(g.appId);
     const downloading = direct ? true : g.downloading;
+    // A running direct job masks the manifest's UpdateRequired flag because the
+    // transfer is launcher-owned. Keep the pending-update marker alive while
+    // it runs, so cancelling or failing the job can offer the update again
+    // instead of leaving the card without any update or download action.
+    const pendingAcfUpdate = steamUpdatePending(g.stateFlags, direct ? false : downloading, g.preloaded);
     const updateAvailable =
-      steamUpdatePending(g.stateFlags, downloading, g.preloaded) ||
-      Boolean(S.steamDirectUpdates[g.appId]?.updateAvailable);
+      pendingAcfUpdate ||
+      Boolean(S.steamDirectUpdates[g.appId]?.updateAvailable) ||
+      (Boolean(direct) && item.updateAvailable);
     const installed = g.installDir.length > 0 || (g.stateFlags & 4) !== 0;
     const title = steamGameTitle(g);
     // A placeholder name ("appid 739") must not overwrite a real title.

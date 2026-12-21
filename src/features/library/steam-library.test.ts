@@ -103,6 +103,117 @@ describe("steamGameToItem", () => {
     }
   });
 
+  it("finalizes a Steam update row when Steam commits and clears the byte counters", () => {
+    const saved = {
+      games: S.steamGames,
+      summaries: S.steamSummaries,
+      map: S.steamSummariesMap,
+      installing: S.steamDirectInstalling,
+      progress: S.steamDirectProgress,
+      updates: S.steamDirectUpdates,
+    };
+    try {
+      S.steamDirectInstalling = new Set();
+      S.steamDirectProgress = {};
+      S.steamDirectUpdates = {};
+      S.steamGames = [
+        steamGame({
+          appId: "730",
+          name: "Counter-Strike 2",
+          stateFlags: 1026,
+          downloading: true,
+          bytesDownloaded: 3_000_000,
+          bytesToDownload: 48_000_000,
+        }),
+      ];
+      S.steamSummaries = [steamGameToItem(S.steamGames[0])];
+      S.steamSummariesMap = new Map(S.steamSummaries.map((item) => [item.key, item]));
+
+      // Steam commits the new build: StateFlags drops UpdateRequired and the
+      // manifest no longer carries transfer counters.
+      const committed = steamGame({
+        appId: "730",
+        name: "Counter-Strike 2",
+        stateFlags: 4,
+        downloading: false,
+        bytesDownloaded: 0,
+        bytesToDownload: 0,
+      });
+      // First snapshot inside the phase transition: manifest still says running.
+      expect(applySteamInstalledSnapshot([S.steamGames[0]])).toBe(false);
+      expect(applySteamInstalledSnapshot([committed])).toBe(true);
+      const item = S.steamSummaries.find((entry) => entry.id === "730");
+      expect(item?.downloading).toBe(false);
+      expect(item?.updateAvailable).toBe(false);
+      expect(item?.installed).toBe(true);
+      expect(S.steamGames.find((game) => game.appId === "730")?.downloading).toBe(false);
+    } finally {
+      S.steamGames = saved.games;
+      S.steamSummaries = saved.summaries;
+      S.steamSummariesMap = saved.map;
+      S.steamDirectInstalling = saved.installing;
+      S.steamDirectProgress = saved.progress;
+      S.steamDirectUpdates = saved.updates;
+    }
+  });
+
+  it("keeps the update marker while a direct update job runs so a failure can offer it again", () => {
+    const saved = {
+      games: S.steamGames,
+      summaries: S.steamSummaries,
+      map: S.steamSummariesMap,
+      installing: S.steamDirectInstalling,
+      progress: S.steamDirectProgress,
+      updates: S.steamDirectUpdates,
+    };
+    try {
+      S.steamDirectInstalling = new Set(["637650"]);
+      S.steamDirectProgress = {
+        "637650": {
+          appId: "637650",
+          name: "FINAL FANTASY XV",
+          phase: "downloading",
+          doneBytes: 3_000_000,
+          totalBytes: 48_000_000,
+          bytesPerSec: 1_700_000,
+          filesDone: 1,
+          totalFiles: 4,
+          file: "",
+        },
+      };
+      S.steamDirectUpdates = {};
+      const pending = steamGame({ stateFlags: 6, downloading: false });
+      S.steamGames = [pending];
+      // The card still shows its pending Update action when the job starts.
+      const pendingItem = {
+        ...steamGameToItem(pending),
+        downloading: false,
+        bytesDownloaded: 0,
+        bytesToDownload: 0,
+        updateAvailable: true,
+      };
+      S.steamSummaries = [pendingItem];
+      S.steamSummariesMap = new Map([[pendingItem.key, pendingItem]]);
+      const running = steamGame({
+        stateFlags: 1026,
+        downloading: true,
+        bytesDownloaded: 3_000_000,
+        bytesToDownload: 48_000_000,
+      });
+      expect(applySteamInstalledSnapshot([running])).toBe(true);
+      const item = S.steamSummaries.find((entry) => entry.id === "637650");
+      expect(item?.downloading).toBe(true);
+      expect(item?.updateAvailable).toBe(true);
+    } finally {
+      S.steamGames = saved.games;
+      S.steamSummaries = saved.summaries;
+      S.steamSummariesMap = saved.map;
+      S.steamDirectInstalling = saved.installing;
+      S.steamDirectProgress = saved.progress;
+      S.steamDirectUpdates = saved.updates;
+    }
+  });
+
   it("does not let a library snapshot reset a running direct update row", () => {
     const saved = {
       installing: S.steamDirectInstalling,
