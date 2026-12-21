@@ -120,7 +120,7 @@ const isRiot = source === "riot";
     ${shared
       ? `<button class="ctx-item" role="menuitem" data-act="shared-switch" data-id="${esc(shared.ownerKey)}">${icon("arrow-left-right", 15)}<span>${t("shared.switchTo", { name: esc(shared.ownerName) })}</span></button>`
       : isSteam
-        ? `${!s.installed ? steamItem("install", t("common.install"), "download") : s.updateAvailable ? steamItem("update", t("common.update"), "download") : S.epicBackendLaunch.has(appName) ? item("epic-play", t("common.play"), "play") : steamItem("launch", t("common.play"), "play")}
+        ? `${!s.installed ? steamItem("install", t("common.install"), "download") : s.updateAvailable ? steamItem("update", t("common.update"), "download") : steamItem("launch", t("common.play"), "play")}
     ${s.installed ? steamItem("validate", t("steam.validate"), "shield") : ""}
     ${item("manage-game", t("common.manage"), "settings")}`
         : isAmazon

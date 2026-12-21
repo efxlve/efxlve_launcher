@@ -14,7 +14,6 @@ import { summaryOf } from "../../../core/selectors";
 import { patchLibraryCardDom, refreshGameActionUi } from "../../../core/game-view";
 import { localizeMessage, t as i18nT } from "../../../i18n";
 import { noteDownloadInterrupted } from "../../downloads/finish-action";
-import { epicPlay } from "../../../core/epic-actions";
 import { esc } from "../../../core/utils";
 import { icon } from "../../../core/icons";
 import { IS_MACOS, IS_WINDOWS } from "../../../core/platform";
@@ -98,13 +97,6 @@ export function handleSteamAction(act: string | undefined, target: HTMLElement, 
         ? target.dataset.mode
         : "launch";
       if (id) {
-        // A Steam purchase whose installed copy lives in the EA App launches
-        // through that backend. Handing the launch to Steam would install and
-        // start the separate Steam version instead of the EA App copy.
-        if (mode === "launch" && S.epicBackendLaunch.has(`steam::${id}`)) {
-          void epicPlay(`steam::${id}`);
-          return true;
-        }
         // Direct downloads own install/update when the switch is on, and the
         // launcher's uninstall action uses the direct path too; launch and
         // validate keep their Steam hand-off.

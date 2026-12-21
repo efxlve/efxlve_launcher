@@ -55,8 +55,6 @@ function quickPlayAttrs(s: EpicSummary): { act: string; id: string; extra?: stri
     return null;
   }
   if (s.appName.startsWith("steam::")) {
-    // An EA App-backed purchase launches through the EA App copy.
-    if (S.epicBackendLaunch.has(s.appName)) return { act: "epic-play", id: s.appName };
     return { act: "steam-action", id: s.appName.slice(7), extra: ` data-mode="launch"` };
   }
   if (s.appName.startsWith("itch::")) {

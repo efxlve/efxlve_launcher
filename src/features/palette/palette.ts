@@ -121,9 +121,7 @@ function gameItem(appName: string, title: string, installed: boolean, idx: numbe
   if (shared) {
     action = `<button class="btn ghost small" data-act="shared-switch" data-id="${esc(shared.ownerKey)}" tabindex="-1" title="${t("shared.detailNote", { name: esc(shared.ownerName) })}">${t("shared.switch")}</button>`;
   } else if (steam) {
-    action = installed && S.epicBackendLaunch.has(appName)
-      ? `<button class="btn play small" data-act="epic-play" data-id="${esc(appName)}" tabindex="-1">${t("palette.play")}</button>`
-      : installed
+    action = installed
       ? `<button class="btn play small" data-act="steam-action" data-id="${esc(appName.slice(7))}" data-mode="launch" tabindex="-1">${t("palette.play")}</button>`
       : `<button class="btn install small" data-act="steam-action" data-id="${esc(appName.slice(7))}" data-mode="install" tabindex="-1">${t("common.install")}</button>`;
   } else if (appName.startsWith("itch::")) {
