@@ -98,6 +98,20 @@ describe("library grouping", () => {
     expect(desc.map((g) => g.id)).toEqual(["Z", "I", "A", "#"]);
   });
 
+  it("marks each shelf with its first item so the alpha rail never has to scan cards", () => {
+    const games = [epic("a", "Alan Wake", true), epic("b", "Braid", false)];
+    S.libGroupBy = "letter";
+    const groups = libraryGroupsFor(games);
+    const rendered = renderGroupedLibraryItems(
+      groups,
+      10,
+      (item) => `<div class="pcard" data-lib-item="${item.appName}"></div>`,
+      (inner) => `<div class="pgrid">${inner}</div>`,
+    );
+    expect(rendered.html).toContain('data-lib-group="letter:A" data-lib-first="a"');
+    expect(rendered.html).toContain('data-lib-group="letter:B" data-lib-first="b"');
+  });
+
   it("remembers sort and grouping separately for each tab and collection", () => {
     const saved = {
       prefs: S.libraryViewPrefs,

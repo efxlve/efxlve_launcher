@@ -7,6 +7,7 @@
  * scrubbing along A–Z / `#`.
  */
 
+import { LIBRARY_RESULTS_EVENT } from "../../core/constants";
 import { S } from "../../core/state";
 import type { EpicSort } from "../../core/types";
 import { esc } from "../../core/utils";
@@ -27,6 +28,13 @@ let scrubbing = false;
 let lastScrubIndex = -1;
 let jumpCallback: ((index: number, instant?: boolean, letter?: string) => void) | null = null;
 let eventsBound = false;
+/**
+ * Flat-grid letter anchors: the first mounted card of each letter. Rebuilt
+ * when the mounted set changes, then probed with at most 27 rect reads per
+ * scroll frame instead of every card in the grid.
+ */
+let letterAnchors: { letter: string; el: HTMLElement }[] = [];
+let anchorsDirty = true;
 
 export function registerAlphaJumpHandler(fn: (index: number, instant?: boolean, letter?: string) => void): void {
   jumpCallback = fn;
@@ -40,6 +48,24 @@ export function hideLibraryAlphaRail(): void {
     nav.innerHTML = "";
   }
   content?.classList.remove("has-lib-alpha");
+  letterAnchors = [];
+  anchorsDirty = true;
+}
+
+function rebuildLetterAnchors(view: HTMLElement): void {
+  anchorsDirty = false;
+  const seen = new Set<string>();
+  const next: { letter: string; el: HTMLElement }[] = [];
+  const cards = view.querySelectorAll<HTMLElement>("[data-lib-item]");
+  for (let i = 0; i < cards.length; i++) {
+    const el = cards[i];
+    const appName = el.dataset.libItem || "";
+    const letter = appLetterMap.get(appName);
+    if (!letter || seen.has(letter)) continue;
+    seen.add(letter);
+    next.push({ letter, el });
+  }
+  letterAnchors = next;
 }
 
 function updateActiveLetterFromScroll(): void {
@@ -50,17 +76,31 @@ function updateActiveLetterFromScroll(): void {
 
   const viewRect = view.getBoundingClientRect();
   const probeY = viewRect.top + 88;
-  const cards = view.querySelectorAll<HTMLElement>("[data-lib-item]");
   let activeApp = "";
-  for (let i = 0; i < cards.length; i++) {
-    const rect = cards[i].getBoundingClientRect();
-    if (rect.bottom >= probeY) {
-      activeApp = cards[i].dataset.libItem || "";
-      break;
+  // Grouped shelves: probe the shelf sections (at most a few dozen), never the
+  // hundreds of cards inside them. Collapsed shelves still carry `data-lib-first`.
+  const sections = view.querySelectorAll<HTMLElement>(".lib-group");
+  if (sections.length > 0) {
+    let target = sections[sections.length - 1];
+    for (let i = 0; i < sections.length; i++) {
+      if (sections[i].getBoundingClientRect().bottom >= probeY) {
+        target = sections[i];
+        break;
+      }
     }
-  }
-  if (!activeApp && cards.length > 0) {
-    activeApp = cards[cards.length - 1].dataset.libItem || "";
+    activeApp = target.dataset.libFirst || target.querySelector<HTMLElement>("[data-lib-item]")?.dataset.libItem || "";
+  } else {
+    if (anchorsDirty) rebuildLetterAnchors(view);
+    if (letterAnchors.length > 0) {
+      let target = letterAnchors[letterAnchors.length - 1].el;
+      for (let i = 0; i < letterAnchors.length; i++) {
+        if (letterAnchors[i].el.getBoundingClientRect().bottom >= probeY) {
+          target = letterAnchors[i].el;
+          break;
+        }
+      }
+      activeApp = target.dataset.libItem || "";
+    }
   }
   const activeLetter = activeApp ? appLetterMap.get(activeApp) ?? "" : "";
   const buttons = nav.querySelectorAll<HTMLButtonElement>(".lib-alpha-btn");
@@ -83,6 +123,10 @@ export function initLibraryAlphaEvents(): void {
     },
     { passive: true },
   );
+  // Appended chunks and rebuilt grids change the card set; measure them again.
+  window.addEventListener(LIBRARY_RESULTS_EVENT, () => {
+    anchorsDirty = true;
+  });
 
   const nav = document.getElementById("lib-alpha");
   if (!nav) return;
@@ -183,6 +227,7 @@ export function syncLibraryAlphaRail(visible: EpicSummary[], sort: EpicSort = S.
     })
     .join("");
 
+  anchorsDirty = true;
   nav.hidden = false;
   content.classList.add("has-lib-alpha");
   if (!scrollRaf) {

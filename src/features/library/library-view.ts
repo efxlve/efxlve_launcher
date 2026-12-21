@@ -17,7 +17,7 @@ import { allStoreSummaries, applyCustomTitle, compareLibraryRecent, displayTitle
 import { ensureGameRatingsLoaded, gameRatingOf } from "../../core/game-ratings";
 import { hltbStoryHoursOf } from "../../core/hltb-times";
 import { primeGameScene } from "../../core/game-scene";
-import { IMAGE_COVER_WIDTH, primeCachedImages, warmImages } from "../../core/picture-cache";
+import { IMAGE_COVER_WIDTH, imageWarmBusy, primeCachedImages, warmImages } from "../../core/picture-cache";
 import { isSmartCollection, smartCollection } from "./smart-collections";
 import { storeLogo } from "../store/store-logos";
 import { startPanelHtml, startPanelSkipped } from "../onboarding/start-panel";
@@ -373,7 +373,7 @@ function renderItem(s: EpicSummary): string {
 export function resetCardChunk(): void {
   // Micro density fits ~2x more covers per row than standard Auto, so start
   // with a slightly deeper initial chunk to fill tall displays cleanly.
-  S.renderedCardCount = S.coverSize === "micro" ? Math.max(INITIAL_CARD_CHUNK, 72) : INITIAL_CARD_CHUNK;
+  S.renderedCardCount = S.coverSize === "micro" ? Math.max(INITIAL_CARD_CHUNK, 96) : INITIAL_CARD_CHUNK;
 }
 
 function renderResults(itemsHtml: string, sentinelHtml: string): string {
@@ -465,16 +465,116 @@ function collectionsSignature(): string {
     .join("\x1e");
 }
 
+/** Generation guard so rapid alpha-rail scrubbing cancels superseded jumps. */
+let jumpMountGeneration = 0;
+/** Cards appended per frame while a letter jump fills far-away shelves. */
+const JUMP_MOUNT_STEP = 96;
+
+function pauseScrollObserverForJump(): void {
+  if (S.libScrollObserver) {
+    S.libScrollObserver.disconnect();
+    S.libScrollObserver = null;
+  }
+}
+
+/** Restores the scroll observer after a jump mounted its cards. */
+function finishJumpMount(sentinel: Element | null, hasMore: boolean): void {
+  if (!hasMore) {
+    document.getElementById("lib-scroll-sentinel")?.remove();
+    S.libScrollObserver?.disconnect();
+    S.libScrollObserver = null;
+  } else if (sentinel && sentinel.isConnected) {
+    setupLibScrollObserver();
+  }
+}
+
+/**
+ * Mounts grouped cards up to `targetCount` in bounded per-frame batches. A
+ * letter jump used to append every card between the top and the target shelf
+ * in one synchronous insert, freezing the renderer for hundreds of cards.
+ */
+function mountGroupedUpTo(
+  visible: EpicSummary[],
+  targetCount: number,
+  generation: number,
+  done: () => void,
+): void {
+  if (generation !== jumpMountGeneration) return;
+  const oldCount = S.renderedCardCount;
+  if (oldCount >= targetCount) {
+    done();
+    return;
+  }
+  const nextCount = Math.min(targetCount, oldCount + JUMP_MOUNT_STEP);
+  S.renderedCardCount = nextCount;
+  const appended = appendGroupedLibraryCards(visible, oldCount, nextCount);
+  if (!appended.ok) {
+    if (generation !== jumpMountGeneration) return;
+    if (!refreshLibraryResultsInPlace()) return;
+    done();
+    return;
+  }
+  // Newly mounted cards are warmed once the scroll settles, never mid-jump.
+  warmCoverItems(appended.added);
+  notifyLibraryResultsRendered();
+  if (nextCount < targetCount) {
+    requestAnimationFrame(() => mountGroupedUpTo(visible, targetCount, generation, done));
+    return;
+  }
+  finishJumpMount(document.getElementById("lib-scroll-sentinel"), appended.hasMore);
+  done();
+}
+
+/** Flat-grid counterpart of `mountGroupedUpTo`. */
+function mountFlatUpTo(
+  visible: EpicSummary[],
+  targetCount: number,
+  generation: number,
+  done: () => void,
+): void {
+  if (generation !== jumpMountGeneration) return;
+  const oldCount = S.renderedCardCount;
+  if (oldCount >= targetCount) {
+    done();
+    return;
+  }
+  const container = document.querySelector<HTMLElement>("#lib-results > .pgrid, #lib-results > .lib-list");
+  const sentinel = document.getElementById("lib-scroll-sentinel");
+  if (!container) {
+    S.renderedCardCount = targetCount;
+    if (!refreshLibraryResultsInPlace()) return;
+    done();
+    return;
+  }
+  const nextCount = Math.min(targetCount, oldCount + JUMP_MOUNT_STEP);
+  const slice = visible.slice(oldCount, nextCount);
+  S.renderedCardCount = nextCount;
+  const html = slice.map(renderItem).join("");
+  if (sentinel && container.contains(sentinel)) sentinel.insertAdjacentHTML("beforebegin", html);
+  else container.insertAdjacentHTML("beforeend", html);
+  warmCoverItems(slice);
+  notifyLibraryResultsRendered();
+  if (nextCount < targetCount) {
+    requestAnimationFrame(() => mountFlatUpTo(visible, targetCount, generation, done));
+    return;
+  }
+  finishJumpMount(sentinel, S.renderedCardCount < visible.length);
+  done();
+}
+
 /**
  * Jumps to a title index in the current order. With pagination the page is
- * selected first; otherwise missing cards up to `target` are appended in place
- * without rebuilding already-mounted covers, then scrolled into view.
+ * selected first; otherwise missing cards up to `target` are appended in
+ * bounded per-frame batches (never one huge blocking insert), then scrolled
+ * into view.
  */
 export function jumpToLibraryLetter(index: number, instant = false, letter?: string): void {
   if (!Number.isFinite(index)) return;
   const visible = epicVisibleSummaries();
   if (visible.length === 0) return;
   const target = Math.min(Math.max(0, Math.floor(index)), visible.length - 1);
+  const generation = ++jumpMountGeneration;
+  const behavior: ScrollBehavior = instant || S.reduceEffects ? "auto" : "smooth";
 
   if (letter && effectiveLibGroupBy() === "letter" && !S.libPagination) {
     const collapseKey = `letter:${letter}`;
@@ -486,32 +586,36 @@ export function jumpToLibraryLetter(index: number, instant = false, letter?: str
         if (!groups[i].collapsed) cardsBefore += groups[i].items.length;
       }
       const needCount = Math.min(visible.length, cardsBefore + INITIAL_CARD_CHUNK);
-      if (S.renderedCardCount < needCount) {
-        const oldCount = S.renderedCardCount;
-        S.renderedCardCount = needCount;
-        const appended = appendGroupedLibraryCards(visible, oldCount, needCount);
-        if (!appended.ok) {
-          if (!refreshLibraryResultsInPlace()) return;
-        } else {
-          if (!appended.hasMore) {
-            document.getElementById("lib-scroll-sentinel")?.remove();
-            S.libScrollObserver?.disconnect();
-            S.libScrollObserver = null;
-          }
-          notifyLibraryResultsRendered();
-          warmCoverItems(appended.added, true);
-        }
-      }
-      requestAnimationFrame(() => {
-        const section = document.querySelector<HTMLElement>(`.lib-group[data-lib-group="${CSS.escape(collapseKey)}"]`);
-        section?.scrollIntoView({
-          behavior: instant || S.reduceEffects ? "auto" : "smooth",
-          block: "start",
+      const reveal = () => {
+        if (generation !== jumpMountGeneration) return;
+        requestAnimationFrame(() => {
+          if (generation !== jumpMountGeneration) return;
+          const section = document.querySelector<HTMLElement>(`.lib-group[data-lib-group="${CSS.escape(collapseKey)}"]`);
+          section?.scrollIntoView({ behavior, block: "start" });
         });
-      });
+      };
+      if (S.renderedCardCount < needCount) {
+        // Every shelf header is already mounted: move to the chosen letter at
+        // once, then let the cards above it fill in over the next frames.
+        pauseScrollObserverForJump();
+        reveal();
+        mountGroupedUpTo(visible, needCount, generation, reveal);
+        return;
+      }
+      reveal();
       return;
     }
   }
+
+  const revealTarget = () => {
+    if (generation !== jumpMountGeneration) return;
+    const appName = visible[target].appName;
+    requestAnimationFrame(() => {
+      if (generation !== jumpMountGeneration) return;
+      const card = document.querySelector<HTMLElement>(`[data-lib-item="${CSS.escape(appName)}"]`);
+      card?.scrollIntoView({ behavior, block: "start" });
+    });
+  };
 
   if (S.libPagination) {
     const nextPage = Math.floor(target / S.libPageSize) + 1;
@@ -519,57 +623,21 @@ export function jumpToLibraryLetter(index: number, instant = false, letter?: str
       S.libPage = nextPage;
       if (!refreshLibraryResultsInPlace()) return;
     }
-  } else if (S.renderedCardCount <= target) {
-    const nextCount = Math.min(visible.length, target + INITIAL_CARD_CHUNK);
-    const oldCount = S.renderedCardCount;
-    if (document.querySelector("#lib-results .lib-groups")) {
-      S.renderedCardCount = nextCount;
-      const appended = appendGroupedLibraryCards(visible, oldCount, nextCount);
-      if (!appended.ok) {
-        if (!refreshLibraryResultsInPlace()) return;
-      } else {
-        if (!appended.hasMore) {
-          document.getElementById("lib-scroll-sentinel")?.remove();
-          S.libScrollObserver?.disconnect();
-          S.libScrollObserver = null;
-        }
-        notifyLibraryResultsRendered();
-        warmCoverItems(appended.added, true);
-      }
-    } else {
-      const container = document.querySelector<HTMLElement>("#lib-results > .pgrid, #lib-results > .lib-list");
-      if (container) {
-        const slice = visible.slice(oldCount, nextCount);
-        S.renderedCardCount = nextCount;
-        const sentinel = document.getElementById("lib-scroll-sentinel");
-        const html = slice.map(renderItem).join("");
-        if (sentinel && container.contains(sentinel)) {
-          sentinel.insertAdjacentHTML("beforebegin", html);
-          if (S.renderedCardCount >= visible.length) {
-            sentinel.remove();
-            S.libScrollObserver?.disconnect();
-            S.libScrollObserver = null;
-          }
-        } else {
-          container.insertAdjacentHTML("beforeend", html);
-        }
-        notifyLibraryResultsRendered();
-        warmCoverItems(slice, true);
-      } else {
-        S.renderedCardCount = nextCount;
-        if (!refreshLibraryResultsInPlace()) return;
-      }
-    }
+    revealTarget();
+    return;
   }
-
-  const appName = visible[target].appName;
-  requestAnimationFrame(() => {
-    const card = document.querySelector<HTMLElement>(`[data-lib-item="${CSS.escape(appName)}"]`);
-    card?.scrollIntoView({
-      behavior: instant || S.reduceEffects ? "auto" : "smooth",
-      block: "start",
-    });
-  });
+  if (S.renderedCardCount <= target) {
+    const nextCount = Math.min(visible.length, target + INITIAL_CARD_CHUNK);
+    pauseScrollObserverForJump();
+    if (document.querySelector("#lib-results .lib-groups")) {
+      // A non-letter grouped jump can only reveal the card once it is mounted.
+      mountGroupedUpTo(visible, nextCount, generation, revealTarget);
+    } else {
+      mountFlatUpTo(visible, nextCount, generation, revealTarget);
+    }
+    return;
+  }
+  revealTarget();
 }
 
 registerAlphaJumpHandler(jumpToLibraryLetter);
@@ -686,12 +754,13 @@ export function renderEpicItems(): string {
 
   if (S.epicViewMode === "split") {
     warmCoverItems(visible.slice(0, 24));
+    syncLibraryCoverPreload([], 0, "");
     return renderSplitLibrary(visible, contextHtml);
   }
 
-  const prefetchCount = S.reduceEffects ? Math.min(8, PREFETCH_COVERS) : PREFETCH_COVERS;
   const sourceList = S.libPagination ? renderedSlice(visible) : visible;
   const groups = libraryGroupsFor(sourceList);
+  const preloadSig = coverPreloadSignature();
   if (groups.length > 0) {
     const maxCards = S.libPagination ? sourceList.length : S.renderedCardCount;
     const grouped = renderGroupedLibraryItems(
@@ -703,14 +772,11 @@ export function renderEpicItems(): string {
     const sentinelHtml = !S.libPagination && grouped.hasMore
       ? `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`
       : "";
-    const mounted = new Set(grouped.mountedItems.map((item) => item.appName));
     const ordered = groups
       .filter((group) => !group.collapsed)
       .flatMap((group) => group.items);
-    const ahead = S.libPagination
-      ? []
-      : ordered.filter((item) => !mounted.has(item.appName)).slice(0, prefetchCount);
-    warmCoverItems([...grouped.mountedItems, ...ahead]);
+    warmCoverItems(grouped.mountedItems);
+    syncLibraryCoverPreload(ordered, grouped.mountedCount, preloadSig);
     return `${contextHtml}${grouped.html}${sentinelHtml}${renderLibraryPager(visible.length)}`;
   }
 
@@ -719,8 +785,8 @@ export function renderEpicItems(): string {
     ? `<div id="lib-scroll-sentinel" class="lib-sentinel"></div>`
     : "";
   const itemsHtml = chunk.map(renderItem).join("");
-  const ahead = S.libPagination ? [] : visible.slice(chunk.length, chunk.length + prefetchCount);
-  warmCoverItems([...chunk, ...ahead]);
+  warmCoverItems(chunk);
+  syncLibraryCoverPreload(visible, chunk.length, preloadSig);
 
   return `${contextHtml}${renderResults(itemsHtml, sentinelHtml)}${renderLibraryPager(visible.length)}`;
 }
@@ -750,38 +816,144 @@ export async function primeVisibleCovers(): Promise<void> {
   await primeCachedImages(urls, IMAGE_COVER_WIDTH);
 }
 
+/**
+ * Idle cover warming and look-ahead preloading.
+ *
+ * Cover work used to start in bursts while the player was scrolling: each
+ * appended chunk queued its covers immediately and the added DOM, decodes and
+ * IPC traffic landed in the same frames as the scroll. One background pump now
+ * paces that work instead:
+ *
+ *   - it never starts a batch while the grid is scrolling (the scroll-settle
+ *     class clears ~140 ms after the last scroll event);
+ *   - it sends at most one 16-URL batch at a time and waits for Rust to answer;
+ *   - covers of mounted cards go first, then the next PREFETCH_COVERS covers in
+ *     display order stay warm ahead of the mounted frontier, so scrolling into
+ *     the next chunk paints from the disk/memory cache instead of the network.
+ */
+const WARM_BATCH = 16;
 const pendingWarmCoverUrls = new Set<string>();
-let warmCoversScheduled = false;
+let warmTimer = 0;
+/** Remote cover URL per item in display order ("" for local/missing covers). */
+let preloadOrder: string[] = [];
+let preloadCursor = 0;
+let preloadSig = "";
+let warmVisibilityWired = false;
 
-function flushPendingWarmCovers(): void {
-  warmCoversScheduled = false;
-  if (pendingWarmCoverUrls.size === 0) return;
-  const urls = [...pendingWarmCoverUrls];
-  pendingWarmCoverUrls.clear();
-  // warmImages reads the disk first in both modes and only downloads while
-  // online; retries are handled there too.
-  warmImages(urls, IMAGE_COVER_WIDTH);
+function libraryScrolling(): boolean {
+  return Boolean(viewEl?.classList.contains("lib-card-scrolling"));
 }
 
-function scheduleWarmCovers(): void {
-  if (warmCoversScheduled) return;
-  warmCoversScheduled = true;
-  // One shared idle pass coalesces chunks added during a long scroll instead of
-  // firing a separate timeout callback for every chunk.
-  const idleHost = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
-  };
-  if (typeof idleHost.requestIdleCallback === "function") {
-    idleHost.requestIdleCallback(flushPendingWarmCovers, { timeout: 2000 });
-  } else {
-    window.setTimeout(flushPendingWarmCovers, 1500);
+function scheduleWarmCovers(delay = 120): void {
+  if (warmTimer) return;
+  warmTimer = window.setTimeout(pumpCoverWarm, delay);
+}
+
+function pumpCoverWarm(): void {
+  warmTimer = 0;
+  if (S.view !== "library") return;
+  // Keep heavy image work out of active scrolling; resume once it settles.
+  if (libraryScrolling()) {
+    scheduleWarmCovers(180);
+    return;
   }
+  if (document.visibilityState === "hidden") return;
+  if (!isTauri) {
+    pendingWarmCoverUrls.clear();
+    return;
+  }
+  if (imageWarmBusy()) {
+    scheduleWarmCovers(140);
+    return;
+  }
+  const batch: string[] = [];
+  const takePending = (limit: number): void => {
+    for (const url of pendingWarmCoverUrls) {
+      if (batch.length >= limit) break;
+      batch.push(url);
+      pendingWarmCoverUrls.delete(url);
+    }
+  };
+  // 1) Cards already on screen (initial chunk and scrolled-in chunks): half the
+  //    batch, so their disk cache fills without starving the look-ahead.
+  takePending(WARM_BATCH / 2);
+  // 2) Then keep the covers just past the mounted frontier warm.
+  const lookahead = S.reduceEffects ? Math.min(24, PREFETCH_COVERS) : PREFETCH_COVERS;
+  const frontier = Math.min(preloadOrder.length, S.renderedCardCount);
+  const target = Math.min(preloadOrder.length, frontier + lookahead);
+  while (batch.length < WARM_BATCH && preloadCursor < target) {
+    const url = preloadOrder[preloadCursor++];
+    if (url) batch.push(url);
+  }
+  // Any slots the look-ahead did not use go back to on-screen covers.
+  if (batch.length < WARM_BATCH) takePending(WARM_BATCH);
+  if (batch.length > 0) {
+    // warmImages reads the disk first in both modes and only downloads while
+    // online; duplicates/cached URLs are skipped there and retries are handled.
+    warmImages(batch, IMAGE_COVER_WIDTH);
+    scheduleWarmCovers(90);
+    return;
+  }
+  if (pendingWarmCoverUrls.size > 0) scheduleWarmCovers(240);
+}
+
+/**
+ * Keeps the look-ahead window in step with the rendered library. The cursor is
+ * reset only when the result set or grouping changes, never on every render,
+ * so unrelated repaints do not restart the preload from the top.
+ */
+function syncLibraryCoverPreload(ordered: EpicSummary[], mountedCount: number, sig: string): void {
+  if (S.libPagination || S.epicViewMode === "split" || S.view !== "library") {
+    preloadOrder = [];
+    preloadCursor = 0;
+    preloadSig = "";
+    pendingWarmCoverUrls.clear();
+    return;
+  }
+  if (!warmVisibilityWired && typeof document !== "undefined") {
+    warmVisibilityWired = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && S.view === "library") scheduleWarmCovers();
+    });
+  }
+  if (sig !== preloadSig) {
+    preloadSig = sig;
+    preloadOrder = ordered.map((item) => {
+      const url = epicArtUrl(item);
+      return url.startsWith("http") ? url : "";
+    });
+    preloadCursor = Math.min(preloadOrder.length, Math.max(0, mountedCount));
+  } else if (preloadCursor < mountedCount) {
+    // A jump mounted past the cursor: skip the cards already on screen and
+    // keep the look-ahead ahead of the new frontier.
+    preloadCursor = Math.min(preloadOrder.length, mountedCount);
+  }
+  scheduleWarmCovers();
+}
+
+/** Fingerprint of the inputs that change the preload order. */
+function coverPreloadSignature(): string {
+  return [
+    S.query,
+    S.epicFilter,
+    S.epicSort,
+    S.libGroupBy,
+    enabledStoreKey(),
+    S.activeCollectionId ?? "",
+    String(S.libraryDataRev),
+    String(S.libFiltersRev),
+    S.appLanguage,
+    [...S.collapsedLibGroups].sort().join(","),
+    S.separateCopies ? "split" : "merged",
+  ].join("\x1f");
 }
 
 /**
  * Makes sure every cover the grid is about to paint is stored on disk. Online,
  * the disk cache answers first and misses are downloaded once; offline only the
- * disk cache is read, so covers seen online still paint later.
+ * disk cache is read, so covers seen online still paint later. Non-immediate
+ * calls only queue the URLs; the idle pump starts the transfer after scrolling
+ * settles so it can never compete with the scroll frames.
  */
 function warmCoverItems(items: EpicSummary[], immediate = false): void {
   if (S.view !== "library") return;
@@ -792,7 +964,7 @@ function warmCoverItems(items: EpicSummary[], immediate = false): void {
     return;
   }
   for (const url of urls) {
-    if (pendingWarmCoverUrls.size >= 128) break;
+    if (pendingWarmCoverUrls.size >= 160) break;
     pendingWarmCoverUrls.add(url);
   }
   if (pendingWarmCoverUrls.size > 0) scheduleWarmCovers();
@@ -1069,8 +1241,10 @@ export function setupLibScrollObserver(): void {
       if (sentinel.isConnected) S.libScrollObserver?.observe(sentinel);
     });
   }, {
+    // Mount the next chunk well before it enters the viewport so a normal or
+    // fast scroll never reaches empty space at the bottom of the grid.
     root: viewEl,
-    rootMargin: "200px",
+    rootMargin: "600px 0px",
   });
 
   S.libScrollObserver.observe(sentinel);

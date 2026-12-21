@@ -365,7 +365,7 @@ export function renderGroupedLibraryItems(
         const slice = group.items.slice(0, count);
         bodyHtml = `<div class="lib-group-body">${wrapContainer(slice.map(renderCard).join(""))}</div>`;
       }
-      return `<section class="lib-group${group.collapsed ? " is-collapsed" : ""}" data-lib-group="${esc(group.collapseKey)}">
+      return `<section class="lib-group${group.collapsed ? " is-collapsed" : ""}" data-lib-group="${esc(group.collapseKey)}" data-lib-first="${esc(group.items[0]?.appName ?? "")}">
         <button type="button" class="lib-group-head" data-act="toggle-lib-group" data-group-key="${esc(group.collapseKey)}" aria-expanded="${!group.collapsed}">
           <span class="lib-group-chevron">${chevron}</span>
           <span class="lib-group-title">${esc(group.label)}</span>

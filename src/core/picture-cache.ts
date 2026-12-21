@@ -26,9 +26,9 @@ const cachedPictures = new Map<string, string>();
 /** `url` → `width` → `data:` URL, so a fallback lookup never scans the LRU. */
 const cachedByUrl = new Map<string, Map<number, string>>();
 /** Keep the decoded data URLs bounded; a long session must not grow forever. */
-const PICTURE_CACHE_LIMIT = 96;
-/** Strings are UTF-16; a 16 MB payload is roughly 32 MB of JS memory. */
-const PICTURE_CACHE_BYTES_LIMIT = 16 * 1024 * 1024;
+const PICTURE_CACHE_LIMIT = 160;
+/** Strings are UTF-16; a 20 MB payload is roughly 40 MB of JS memory. */
+const PICTURE_CACHE_BYTES_LIMIT = 20 * 1024 * 1024;
 let cachedBytes = 0;
 /** Network cache requests in flight, so a repaint does not ask twice. */
 const requested = new Set<string>();
@@ -346,6 +346,15 @@ function drainImageBatches(): void {
         drainImageBatches();
       });
   }
+}
+
+/**
+ * True while warm batches are queued or in flight. Background preloaders use
+ * this to pace themselves instead of piling dozens of IPC batches on top of
+ * each other while the player is interacting with the library.
+ */
+export function imageWarmBusy(): boolean {
+  return activeImageBatches > 0 || pendingImageBatches.length > 0;
 }
 
 /**

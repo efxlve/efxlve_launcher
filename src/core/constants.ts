@@ -423,12 +423,16 @@ export const LIBRARY_RESULTS_EVENT = "efxlve:library-results";
 export const ACH_SUMMARY_CACHE_KEY = "ach-summary-cache-v2";
 /** Recently installed and updated game ids. */
 export const RECENT_INSTALLS_KEY = "efxlve-recent-installs";
-/** Initial number of library cards rendered before progressive chunking kicks in. */
-export const INITIAL_CARD_CHUNK = 48;
+/**
+ * Initial number of library cards rendered before progressive chunking kicks
+ * in. Sized for about two full screens of covers so the first scroll never
+ * runs into the chunk frontier while the rest of the library is still loading.
+ */
+export const INITIAL_CARD_CHUNK = 72;
 /** Number of extra library cards appended per scroll sentinel hit. */
-export const MORE_CARD_CHUNK = 36;
-/** Covers just past the rendered chunk that are fetched while the window is idle. */
-export const PREFETCH_COVERS = 24;
+export const MORE_CARD_CHUNK = 48;
+/** Covers past the rendered chunk that the idle preloader keeps warm. */
+export const PREFETCH_COVERS = 64;
 
 /** Real folder sizes measured off the filesystem, keyed by library key. */
 export const FOLDER_SIZES_KEY = "efxlve-folder-sizes";
