@@ -540,6 +540,9 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   max-height: none;
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--line);
+  /* A pinned rail can sit over themed or game-art backdrops, so it always
+     paints its own surface instead of leaving text on bare art. */
+  background: var(--surface-1);
 }
 /* Slide-over drawer mode (default unpinned desktop + Split view): opens from the
    right edge, where the Collections button lives, starting below #page-header and

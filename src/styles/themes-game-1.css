@@ -560,9 +560,13 @@ html[data-game-scene="on"] .gp-body,
 html[data-game-scene="on"] .gp-bar {
   background: transparent;
 }
+/* The Collections rail keeps the same frosted panel whether it is open as a
+   drawer, docked as the pinned column, or shown in Split view: bright hovered
+   art behind the library must never wash out its row text. */
 html[data-game-scene="on"] .lib-filter-panel,
 html[data-game-scene="on"] .lib-page.col-rail-collapsed .col-rail,
-html[data-game-scene="on"] .lib-page.is-split .col-rail {
+html[data-game-scene="on"] .lib-page.is-split .col-rail,
+html[data-game-scene="on"] .lib-page:not(.col-rail-collapsed):not(.is-split) .col-rail {
   background: color-mix(in srgb, var(--bg) 88%, rgba(255, 255, 255, 0.06));
   backdrop-filter: blur(20px) saturate(1.15);
 }
@@ -571,7 +575,9 @@ html[data-surface="gloss"][data-game-scene="on"] .lib-filter-panel,
 html[data-scheme="light"][data-game-scene="on"] .lib-page.col-rail-collapsed .col-rail,
 html[data-surface="gloss"][data-game-scene="on"] .lib-page.col-rail-collapsed .col-rail,
 html[data-scheme="light"][data-game-scene="on"] .lib-page.is-split .col-rail,
-html[data-surface="gloss"][data-game-scene="on"] .lib-page.is-split .col-rail {
+html[data-surface="gloss"][data-game-scene="on"] .lib-page.is-split .col-rail,
+html[data-scheme="light"][data-game-scene="on"] .lib-page:not(.col-rail-collapsed):not(.is-split) .col-rail,
+html[data-surface="gloss"][data-game-scene="on"] .lib-page:not(.col-rail-collapsed):not(.is-split) .col-rail {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(20px) saturate(1.1);
 }

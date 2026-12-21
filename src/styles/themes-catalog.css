@@ -980,6 +980,11 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 24px 60px rgba(0, 0, 0, 0.72);
 }
+/* The docked Collections rail uses the same dense plate as the HyperGlass
+   drawer so muted row text stays legible over a bright desktop wallpaper. */
+:root[data-surface="oled-hyperglass"] .lib-page:not(.col-rail-collapsed):not(.is-split):not(.no-rail) .col-rail {
+  background: linear-gradient(160deg, rgba(22, 24, 30, 0.97) 0%, rgba(9, 10, 13, 0.98) 100%);
+}
 
 /* Pill-shaped Liquid Glass navigation items (keeps narrow icon rail centered). */
 :root[data-surface="oled-hyperglass"] .sb-item > * {
