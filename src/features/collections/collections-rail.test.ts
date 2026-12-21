@@ -189,6 +189,27 @@ describe("collections rail", () => {
     expect(S.colRailQuery).toBe("");
   });
 
+  it("keeps rail search focus, caret and scroll position across an in-place refresh", () => {
+    seedYakuzaLibrary();
+    S.colRailQuery = "story";
+    S.colRailSearchOpen = true;
+    document.body.innerHTML = `<div class="lib-page"><div id="col-rail-host">${renderCollectionRail()}</div></div>`;
+    const input = document.getElementById("col-rail-search") as HTMLInputElement;
+    const scroll = document.querySelector<HTMLElement>(".col-rail-scroll")!;
+    input.focus();
+    input.setSelectionRange(1, 1);
+    scroll.scrollTop = 120;
+
+    refreshCollectionRailInPlace();
+
+    const nextInput = document.getElementById("col-rail-search") as HTMLInputElement;
+    expect(nextInput).not.toBe(input);
+    expect(document.activeElement).toBe(nextInput);
+    expect(nextInput.selectionStart).toBe(1);
+    expect(nextInput.selectionEnd).toBe(1);
+    expect(document.querySelector<HTMLElement>(".col-rail-scroll")?.scrollTop).toBe(120);
+  });
+
   it("starts the empty-collections add row hidden when a pre-set search excludes it", () => {
     S.epicCollections = [];
     S.colRailQuery = "zzz";

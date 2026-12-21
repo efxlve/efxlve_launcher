@@ -377,8 +377,26 @@ export function refreshCollectionRailInPlace(): void {
   const host = document.getElementById("col-rail-host");
   if (!host) return;
   const query = S.colRailQuery;
+  const scrollTop = host.querySelector<HTMLElement>(".col-rail-scroll")?.scrollTop ?? 0;
+  const active = document.activeElement;
+  const searchFocused = active instanceof HTMLInputElement && active.id === "col-rail-search";
+  const selectionStart = searchFocused ? active.selectionStart : null;
+  const selectionEnd = searchFocused ? active.selectionEnd : null;
   host.innerHTML = renderCollectionRail();
   if (query.trim()) filterCollectionRailRows(query);
+  const nextScroll = host.querySelector<HTMLElement>(".col-rail-scroll");
+  if (nextScroll) nextScroll.scrollTop = scrollTop;
+  // A background data arrival can refresh the rail while the reader types in
+  // its search box: keep the replacement input focused at the same caret.
+  if (searchFocused) {
+    const nextSearch = host.querySelector<HTMLInputElement>("#col-rail-search");
+    if (nextSearch) {
+      nextSearch.focus({ preventScroll: true });
+      if (selectionStart !== null && selectionEnd !== null) {
+        nextSearch.setSelectionRange(selectionStart, selectionEnd);
+      }
+    }
+  }
 }
 
 /** Filters rows in place while typing; never rebuilds the rail or the grid. */
