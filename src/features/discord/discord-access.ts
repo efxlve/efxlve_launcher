@@ -18,12 +18,14 @@ export interface DiscordAccessStatus {
   active: boolean;
   restartRequired: boolean;
   error: string | null;
+  profile?: string | null;
+  probeOk?: boolean | null;
 }
 
 export const discordAccessStatus = () => invoke<DiscordAccessStatus>("discord_access_status");
 
-export const discordAccessSet = (enabled: boolean) =>
-  invoke<DiscordAccessStatus>("discord_access_set", { enabled });
+export const discordAccessSet = (enabled: boolean, reprobe = false) =>
+  invoke<DiscordAccessStatus>("discord_access_set", { enabled, reprobe });
 
 /** Copies a backend status into the shared state the Social row reads. */
 export function applyDiscordAccessStatus(status: DiscordAccessStatus): void {

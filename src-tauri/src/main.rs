@@ -547,12 +547,15 @@ pub struct EpicSettings {
     /// settings written before the switch existed.
     #[serde(default)]
     pub exophase_enabled: Option<bool>,
-    /// Route the embedded Discord page through the bundled ByeDPI relay on
+    /// Route the embedded Discord page through the on-demand ByeDPI relay on
     /// Windows when the network blocks Discord (poisoned DNS + SNI DPI). Off by
     /// default; WebView2 proxy switches are read at startup, so a change takes
     /// effect on the next launcher start.
     #[serde(default)]
     pub discord_access_enabled: Option<bool>,
+    /// Selected ByeDPI desync strategy profile id (allowlisted in `discord_access::byedpi`).
+    #[serde(default)]
+    pub discord_access_profile: Option<String>,
 }
 
 fn default_true() -> bool {

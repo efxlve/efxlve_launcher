@@ -10,6 +10,87 @@ pub(super) const BYEDPI_ZIP_SHA256: &str = "70d2c94147193cb915f9c6eb5144b8d404da
 pub(super) const CIADPI_SHA256: &str = "eb53ceeeb981cc6735ac24bb1e51e725280b86630e80fdf19ddc4ee4a5b54ef4";
 const BYEDPI_DOWNLOAD_LIMIT: usize = 2 * 1024 * 1024;
 
+/// A named ByeDPI v0.17.3 desync strategy. Settings only persist the stable
+/// profile `id`, never arbitrary command-line flags.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ByeDpiProfile {
+    pub id: &'static str,
+    pub args: &'static [&'static str],
+}
+
+/// Curated ByeDPI v0.17.3 profiles tried in order during connection probing.
+/// Ordered from the proven general Turkish-ISP default to minimal/alternative
+/// split, disorder, TLS record and TTL-fake strategies so networks that reject
+/// one technique still find a working path quickly.
+pub(super) const PROFILES: &[ByeDpiProfile] = &[
+    ByeDpiProfile {
+        id: "split-disorder-tlsrec",
+        args: &[
+            "--split",
+            "1",
+            "--disorder",
+            "3+s",
+            "--mod-http=h,d",
+            "--auto=torst",
+            "--tlsrec",
+            "1+s",
+        ],
+    },
+    ByeDpiProfile {
+        id: "tlsrec-sni",
+        args: &["--tlsrec", "1+s"],
+    },
+    ByeDpiProfile {
+        id: "split-sni-disorder",
+        args: &["--split", "1+s", "--disorder", "2", "--auto=torst"],
+    },
+    ByeDpiProfile {
+        id: "disorder-tlsrec",
+        args: &["--disorder", "1", "--auto=torst", "--tlsrec", "1+s"],
+    },
+    ByeDpiProfile {
+        id: "split-disorder-chain",
+        args: &["-s1", "-At", "-d2", "-r1+s", "-An"],
+    },
+    ByeDpiProfile {
+        id: "fake-ttl8",
+        args: &["--fake", "-1", "--ttl", "8"],
+    },
+];
+
+/// Resolves a saved profile id against the allowlist, defaulting to `PROFILES[0]`.
+pub(super) fn profile_by_id(id: Option<&str>) -> &'static ByeDpiProfile {
+    let Some(target) = id.map(str::trim).filter(|value| !value.is_empty()) else {
+        return &PROFILES[0];
+    };
+    PROFILES
+        .iter()
+        .find(|profile| profile.id == target)
+        .unwrap_or(&PROFILES[0])
+}
+
+/// Returns profiles in probe order: the saved profile first (if known) so a
+/// healthy setup verifies on the first try, followed by every remaining profile.
+pub(super) fn candidate_profiles(preferred: Option<&str>) -> Vec<&'static ByeDpiProfile> {
+    let mut out = Vec::with_capacity(PROFILES.len());
+    if let Some(first) = preferred
+        .map(str::trim)
+        .and_then(|target| PROFILES.iter().find(|profile| profile.id == target))
+    {
+        out.push(first);
+    }
+    for profile in PROFILES {
+        if !out.iter().any(|existing| existing.id == profile.id) {
+            out.push(profile);
+        }
+    }
+    out
+}
+
+pub(super) fn is_http_status_line(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"HTTP/1.")
+}
+
 /// An ephemeral port on 127.0.0.1 for a loopback listener.
 pub(crate) fn free_loopback_port() -> Result<u16, String> {
     let listener =
@@ -74,38 +155,59 @@ mod imp {
     use super::super::{pac, relay};
     use super::super::{discord_access_status, translated_error, ACTIVE, STARTUP_ERROR};
     use super::{
-        ciadpi_hash_matches, extract_ciadpi_from_zip, free_loopback_port, sha256_hex,
-        verify_installed_ciadpi, BYEDPI_DOWNLOAD_LIMIT, BYEDPI_VERSION, BYEDPI_ZIP_NAME,
-        BYEDPI_ZIP_SHA256,
+        candidate_profiles, ciadpi_hash_matches, extract_ciadpi_from_zip, free_loopback_port,
+        is_http_status_line, profile_by_id, sha256_hex, verify_installed_ciadpi, ByeDpiProfile,
+        BYEDPI_DOWNLOAD_LIMIT, BYEDPI_VERSION, BYEDPI_ZIP_NAME, BYEDPI_ZIP_SHA256, PROFILES,
     };
     use std::io;
-    use std::net::{SocketAddr, TcpStream as StdTcpStream, TcpListener as StdTcpListener};
-    use std::path::Path;
+    use std::net::{Ipv4Addr, SocketAddr, TcpListener as StdTcpListener, TcpStream as StdTcpStream};
+    use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
-    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
     use tauri::Manager;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
+    use tokio::time::timeout;
+    use tokio_rustls::TlsConnector;
 
     const CIADPI_LICENSE: &str = include_str!("../../assets/byedpi/LICENSE");
+    const PROBE_HOST: &str = "discord.com";
+    const PROBE_CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
     static DOWNLOAD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    /// ByeDPI desync parameters proven for Discord behind Turkish ISPs: split
-    /// and reorder the first TLS/HTTP packet, with `--auto=torst` trying the
-    /// listed group after a reset or timeout trigger.
-    const CIADPI_ARGS: &[&str] = &[
-        "--split",
-        "1",
-        "--disorder",
-        "3+s",
-        "--mod-http=h,d",
-        "--auto=torst",
-        "--tlsrec",
-        "1+s",
-    ];
+    static PROBE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     static CHILD: Mutex<Option<Child>> = Mutex::new(None);
-    static PID_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+    static PID_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
+    static ACTIVE_PORT: AtomicU16 = AtomicU16::new(0);
+    static ACTIVE_PROFILE: Mutex<&'static ByeDpiProfile> = Mutex::new(&PROFILES[0]);
+    static MONITOR_PAUSED: AtomicBool = AtomicBool::new(false);
 
-    pub(crate) fn start(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, u16), String> {
+    struct MonitorPauseGuard;
+
+    impl Drop for MonitorPauseGuard {
+        fn drop(&mut self) {
+            MONITOR_PAUSED.store(false, Ordering::SeqCst);
+        }
+    }
+
+    struct ProbeChild {
+        child: Child,
+        log_path: PathBuf,
+    }
+
+    impl Drop for ProbeChild {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            let _ = std::fs::remove_file(&self.log_path);
+        }
+    }
+
+    pub(crate) fn start(
+        app: &tauri::AppHandle,
+        profile_id: Option<&str>,
+    ) -> Result<(PathBuf, u16), String> {
         let start_error =
             |detail: String| translated_error("settings.discordAccessErrStart", Some(&detail));
         let dir = app
@@ -118,13 +220,18 @@ mod imp {
         let exe_path = dir.join("ciadpi.exe");
         write_license_file(&dir);
         verify_installed_ciadpi(&exe_path)?;
-    
+
+        let profile = profile_by_id(profile_id);
+        if let Ok(mut slot) = ACTIVE_PROFILE.lock() {
+            *slot = profile;
+        }
         let byedpi_port = free_loopback_port().map_err(&start_error)?;
-        spawn_ciadpi(&exe_path, byedpi_port).map_err(&start_error)?;
-    
+        ACTIVE_PORT.store(byedpi_port, Ordering::SeqCst);
+        spawn_ciadpi(&exe_path, byedpi_port, profile.args).map_err(&start_error)?;
+
         let started = (|| -> Result<(), String> {
             wait_for_port(byedpi_port, Duration::from_secs(3)).map_err(&start_error)?;
-    
+
             let relay_listener = StdTcpListener::bind(("127.0.0.1", 0))
                 .map_err(|error| start_error(format!("relay bind: {error}")))?;
             let relay_port = relay_listener
@@ -134,7 +241,7 @@ mod imp {
             relay_listener
                 .set_nonblocking(true)
                 .map_err(|error| start_error(format!("relay nonblocking: {error}")))?;
-    
+
             let pac_listener = StdTcpListener::bind(("127.0.0.1", 0))
                 .map_err(|error| start_error(format!("PAC bind: {error}")))?;
             let pac_port = pac_listener
@@ -144,7 +251,7 @@ mod imp {
             pac_listener
                 .set_nonblocking(true)
                 .map_err(|error| start_error(format!("PAC nonblocking: {error}")))?;
-    
+
             // Publish the PAC argument before spawning the relay/PAC tasks so
             // no task starts while the process environment is being mutated.
             let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok();
@@ -152,7 +259,7 @@ mod imp {
                 "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
                 pac::with_pac_arg(existing.as_deref(), pac_port),
             );
-    
+
             tauri::async_runtime::spawn(async move {
                 match TcpListener::from_std(relay_listener) {
                     Ok(listener) => relay::serve_relay(listener, byedpi_port).await,
@@ -169,9 +276,10 @@ mod imp {
                     )),
                 }
             });
-    
+
             crate::perf::write_line_global(&format!(
-                "boot: discord access relay active (byedpi 127.0.0.1:{byedpi_port}, relay 127.0.0.1:{relay_port}, pac 127.0.0.1:{pac_port})"
+                "boot: discord access relay active (profile {}, byedpi 127.0.0.1:{byedpi_port}, relay 127.0.0.1:{relay_port}, pac 127.0.0.1:{pac_port})",
+                profile.id
             ));
             Ok(())
         })();
@@ -198,7 +306,8 @@ mod imp {
     }
 
     pub(crate) fn shutdown() {
-        ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+        ACTIVE.store(false, Ordering::SeqCst);
+        ACTIVE_PORT.store(0, Ordering::SeqCst);
         kill_current_child();
     }
 
@@ -207,8 +316,7 @@ mod imp {
     /// small fixed number of times; only when every attempt fails does the
     /// status drop to inactive with an error. Status changes are emitted so an
     /// open Settings page reflects them without a manual refresh.
-    pub(crate) fn spawn_monitor(app: tauri::AppHandle, exe_path: std::path::PathBuf, byedpi_port: u16) {
-        use std::sync::atomic::Ordering;
+    pub(crate) fn spawn_monitor(app: tauri::AppHandle, exe_path: PathBuf, byedpi_port: u16) {
         use tauri::Emitter;
         const MAX_RESTARTS: u32 = 2;
         tauri::async_runtime::spawn(async move {
@@ -217,6 +325,9 @@ mod imp {
                 tokio::time::sleep(Duration::from_secs(2)).await;
                 if !ACTIVE.load(Ordering::SeqCst) {
                     break;
+                }
+                if MONITOR_PAUSED.load(Ordering::SeqCst) {
+                    continue;
                 }
                 let exit = match CHILD.lock() {
                     Ok(mut slot) => match slot.as_mut() {
@@ -230,6 +341,9 @@ mod imp {
                     Err(_) => None,
                 };
                 let Some(reason) = exit else { continue };
+                if MONITOR_PAUSED.load(Ordering::SeqCst) {
+                    continue;
+                }
                 // Reap the dead process before a replacement takes its port.
                 kill_current_child();
                 if !ACTIVE.load(Ordering::SeqCst) {
@@ -248,11 +362,15 @@ mod imp {
                     }
                     restarts += 1;
                     let exe_for_spawn = exe_path.clone();
+                    let profile = ACTIVE_PROFILE
+                        .lock()
+                        .map(|slot| *slot)
+                        .unwrap_or(&PROFILES[0]);
                     let attempt = tokio::task::spawn_blocking(move || -> Result<(), String> {
                         if !ACTIVE.load(Ordering::SeqCst) {
                             return Err("launcher is shutting down".to_string());
                         }
-                        spawn_ciadpi(&exe_for_spawn, byedpi_port)?;
+                        spawn_ciadpi(&exe_for_spawn, byedpi_port, profile.args)?;
                         wait_for_port(byedpi_port, Duration::from_secs(3))
                     })
                     .await
@@ -460,7 +578,231 @@ mod imp {
             })
     }
 
-    fn spawn_ciadpi(exe_path: &Path, port: u16) -> Result<(), String> {
+    /// Probes the curated ByeDPI strategy list against `discord.com` over real
+    /// TLS through temporary loopback instances and returns the first profile id
+    /// that receives an HTTP status line. Returns `None` if offline or if no
+    /// profile succeeded (callers keep the existing/default profile).
+    pub(crate) async fn probe_best_profile(
+        app: &tauri::AppHandle,
+        preferred_id: Option<&str>,
+    ) -> Option<&'static str> {
+        let _probe = PROBE_LOCK.lock().await;
+        let exe_path = app
+            .path()
+            .app_data_dir()
+            .ok()?
+            .join("discord-access")
+            .join("ciadpi.exe");
+        if !exe_path.exists() {
+            return None;
+        }
+        let http = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(3))
+            .build()
+            .ok()?;
+        let ips = match relay::resolve_ipv4s(&http, PROBE_HOST).await {
+            Ok(ips) if !ips.is_empty() => ips,
+            Ok(_) => return None,
+            Err(error) => {
+                crate::perf::write_line_global(&format!(
+                    "discord-access: profile probe skipped (DNS failed: {error})"
+                ));
+                return None;
+            }
+        };
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let mut roots = rustls::RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let tls_config = rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let connector = TlsConnector::from(Arc::new(tls_config));
+
+        for profile in candidate_profiles(preferred_id) {
+            if probe_single_profile(&exe_path, profile, &ips, &connector).await {
+                crate::perf::write_line_global(&format!(
+                    "discord-access: verified ByeDPI profile {}",
+                    profile.id
+                ));
+                return Some(profile.id);
+            }
+        }
+        crate::perf::write_line_global(
+            "discord-access: no ByeDPI profile reached discord.com during probe",
+        );
+        None
+    }
+
+    async fn probe_single_profile(
+        exe_path: &Path,
+        profile: &'static ByeDpiProfile,
+        ips: &[Ipv4Addr],
+        connector: &TlsConnector,
+    ) -> bool {
+        let Ok(probe_port) = free_loopback_port() else {
+            return false;
+        };
+        let exe = exe_path.to_path_buf();
+        let Ok(Ok(guard)) = tokio::task::spawn_blocking(move || {
+            let mut guard = spawn_probe_ciadpi(&exe, probe_port, profile.args)?;
+            wait_for_probe_port(&mut guard.child, probe_port, Duration::from_secs(2))?;
+            Ok::<ProbeChild, String>(guard)
+        })
+        .await
+        else {
+            return false;
+        };
+
+        let mut ok = false;
+        for &ip in ips.iter().take(2) {
+            if probe_discord_tls(probe_port, ip, connector).await {
+                ok = true;
+                break;
+            }
+        }
+        // Explicitly reap the probe child off the async worker thread.
+        let _ = tokio::task::spawn_blocking(move || drop(guard)).await;
+        ok
+    }
+
+    async fn probe_discord_tls(port: u16, ip: Ipv4Addr, connector: &TlsConnector) -> bool {
+        let Ok(server_name) = rustls::pki_types::ServerName::try_from(PROBE_HOST) else {
+            return false;
+        };
+        let server_name = server_name.to_owned();
+        let attempt = timeout(PROBE_CONNECT_TIMEOUT, async move {
+            let tcp = relay::connect_via_byedpi(port, ip, 443).await.ok()?;
+            let mut tls = connector.connect(server_name, tcp).await.ok()?;
+            let req = format!(
+                "HEAD /robots.txt HTTP/1.1\r\nHost: {PROBE_HOST}\r\nUser-Agent: efxlve-launcher\r\nConnection: close\r\n\r\n"
+            );
+            tls.write_all(req.as_bytes()).await.ok()?;
+            tls.flush().await.ok()?;
+            let mut buf = [0u8; 16];
+            let n = tls.read(&mut buf).await.ok()?;
+            is_http_status_line(&buf[..n]).then_some(())
+        })
+        .await;
+        matches!(attempt, Ok(Some(())))
+    }
+
+    /// Hot-swaps the running ByeDPI process on its existing loopback port when
+    /// a probe selects a different profile while the relay is already active.
+    pub(crate) async fn apply_profile_if_active(app: &tauri::AppHandle, profile_id: &str) {
+        if !ACTIVE.load(Ordering::SeqCst) {
+            return;
+        }
+        let port = ACTIVE_PORT.load(Ordering::SeqCst);
+        if port == 0 {
+            return;
+        }
+        let next = profile_by_id(Some(profile_id));
+        let previous = ACTIVE_PROFILE
+            .lock()
+            .map(|slot| *slot)
+            .unwrap_or(&PROFILES[0]);
+        if previous.id == next.id {
+            return;
+        }
+        let Ok(dir) = app.path().app_data_dir() else {
+            return;
+        };
+        let exe_path = dir.join("discord-access").join("ciadpi.exe");
+        if !exe_path.exists() {
+            return;
+        }
+
+        let _probe = PROBE_LOCK.lock().await;
+        MONITOR_PAUSED.store(true, Ordering::SeqCst);
+        let _pause_guard = MonitorPauseGuard;
+
+        if let Ok(mut slot) = ACTIVE_PROFILE.lock() {
+            *slot = next;
+        }
+        let exe_for_swap = exe_path.clone();
+        let swapped = tokio::task::spawn_blocking(move || -> Result<(), String> {
+            kill_current_child();
+            spawn_ciadpi(&exe_for_swap, port, next.args)?;
+            wait_for_port(port, Duration::from_secs(3))
+        })
+        .await
+        .unwrap_or_else(|error| Err(error.to_string()));
+
+        match swapped {
+            Ok(()) => {
+                crate::perf::write_line_global(&format!(
+                    "discord-access: switched active ByeDPI profile from {} to {}",
+                    previous.id, next.id
+                ));
+            }
+            Err(error) => {
+                crate::perf::write_line_global(&format!(
+                    "discord-access: failed switching ByeDPI to {} ({error}); restoring {}",
+                    next.id, previous.id
+                ));
+                if let Ok(mut slot) = ACTIVE_PROFILE.lock() {
+                    *slot = previous;
+                }
+                let _ = tokio::task::spawn_blocking(move || {
+                    kill_current_child();
+                    let _ = spawn_ciadpi(&exe_path, port, previous.args);
+                    let _ = wait_for_port(port, Duration::from_secs(3));
+                })
+                .await;
+            }
+        }
+    }
+
+    fn spawn_probe_ciadpi(exe_path: &Path, port: u16, args: &[&str]) -> Result<ProbeChild, String> {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let log_path = exe_path.with_file_name(format!("ciadpi-probe-{port}.log"));
+        let log = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&log_path)
+            .map_err(|error| format!("open {}: {error}", log_path.display()))?;
+        let log_err = log
+            .try_clone()
+            .map_err(|error| format!("clone {} handle: {error}", log_path.display()))?;
+        let port_text = port.to_string();
+        let mut command = Command::new(exe_path);
+        command
+            .arg("--ip")
+            .arg("127.0.0.1")
+            .arg("--port")
+            .arg(&port_text)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(log))
+            .stderr(Stdio::from(log_err))
+            .creation_flags(CREATE_NO_WINDOW);
+        let child = command
+            .spawn()
+            .map_err(|error| format!("start {}: {error}", exe_path.display()))?;
+        Ok(ProbeChild { child, log_path })
+    }
+
+    fn wait_for_probe_port(child: &mut Child, port: u16, limit: Duration) -> Result<(), String> {
+        let addr = SocketAddr::from(([127, 0, 0, 1], port));
+        let deadline = Instant::now() + limit;
+        loop {
+            if let Ok(Some(status)) = child.try_wait() {
+                return Err(format!("ByeDPI probe exited early: {status}"));
+            }
+            if StdTcpStream::connect_timeout(&addr, Duration::from_millis(120)).is_ok() {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err("ByeDPI probe did not start listening".to_string());
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    }
+
+    fn spawn_ciadpi(exe_path: &Path, port: u16, args: &[&str]) -> Result<(), String> {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         // ByeDPI v0.17.3 stops desyncing the first TLS packet when stdout and
@@ -485,7 +827,7 @@ mod imp {
             .arg("127.0.0.1")
             .arg("--port")
             .arg(&port_text)
-            .args(CIADPI_ARGS)
+            .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::from(log))
             .stderr(Stdio::from(log_err))
@@ -534,7 +876,10 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub(super) use imp::{cleanup_stale, ensure_ciadpi, shutdown, spawn_monitor, start};
+pub(super) use imp::{
+    apply_profile_if_active, cleanup_stale, ensure_ciadpi, probe_best_profile, shutdown,
+    spawn_monitor, start,
+};
 
 #[cfg(test)]
 mod tests {
@@ -594,6 +939,29 @@ mod tests {
     fn free_loopback_port_returns_a_usable_ephemeral_port() {
         let port = free_loopback_port().expect("ephemeral port");
         assert!(port > 0);
+    }
+
+    #[test]
+    fn profile_allowlist_has_unique_ids_and_falls_back_to_default() {
+        let mut seen = std::collections::HashSet::new();
+        for profile in PROFILES {
+            assert!(!profile.id.is_empty());
+            assert!(!profile.args.is_empty());
+            assert!(seen.insert(profile.id), "duplicate profile id {}", profile.id);
+        }
+        assert_eq!(profile_by_id(None).id, PROFILES[0].id);
+        assert_eq!(profile_by_id(Some("--evil-flag")).id, PROFILES[0].id);
+        assert_eq!(profile_by_id(Some("tlsrec-sni")).id, "tlsrec-sni");
+
+        let ordered = candidate_profiles(Some("fake-ttl8"));
+        assert_eq!(ordered.len(), PROFILES.len());
+        assert_eq!(ordered[0].id, "fake-ttl8");
+        assert_eq!(ordered[1].id, PROFILES[0].id);
+
+        assert!(is_http_status_line(b"HTTP/1.1 200 OK\r\n"));
+        assert!(is_http_status_line(b"HTTP/1.0 301"));
+        assert!(!is_http_status_line(b""));
+        assert!(!is_http_status_line(b"\x15\x03\x03"));
     }
 
 }

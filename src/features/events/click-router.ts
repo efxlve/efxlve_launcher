@@ -1746,6 +1746,9 @@ document.addEventListener("click", (e) => {
     void discordAccessSet(next)
       .then((status) => {
         applyDiscordAccessStatus(status);
+        if (next && status.probeOk === false) {
+          toast(i18nT("settings.discordAccessProbeFail"), "");
+        }
       })
       .catch((e: unknown) => {
         S.discordAccessEnabled = !next;
@@ -1762,12 +1765,33 @@ document.addEventListener("click", (e) => {
     S.discordAccessBusy = true;
     S.discordAccessError = "";
     render();
-    void discordAccessSet(true)
+    void discordAccessSet(true, true)
       .then((status) => {
         applyDiscordAccessStatus(status);
       })
       .catch((e: unknown) => {
         S.discordAccessError = String(e);
+        toast(localizeMessage(String(e)), "err");
+      })
+      .finally(() => {
+        S.discordAccessBusy = false;
+        render();
+      });
+  } else if (act === "reprobe-discord-access") {
+    // Re-tests the curated ByeDPI strategy profiles against Discord and
+    // hot-swaps an already-active relay onto the first working profile.
+    if (S.discordAccessBusy) return;
+    S.discordAccessBusy = true;
+    render();
+    void discordAccessSet(true, true)
+      .then((status) => {
+        applyDiscordAccessStatus(status);
+        toast(
+          status.probeOk ? i18nT("settings.discordAccessProbeOk") : i18nT("settings.discordAccessProbeFail"),
+          status.probeOk ? "ok" : "",
+        );
+      })
+      .catch((e: unknown) => {
         toast(localizeMessage(String(e)), "err");
       })
       .finally(() => {

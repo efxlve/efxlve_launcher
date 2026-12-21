@@ -30,16 +30,18 @@ describe("Discord access settings notices", () => {
     expect(formatDiscordAccessError("offline")).toBe("The Discord relay could not start: offline");
   });
 
-  it("waits for a busy download before showing the restart reminder", () => {
+  it("waits for a busy setup/probe before showing the restart reminder and retest button", () => {
     S.discordAccessEnabled = true;
     S.discordAccessActive = false;
     S.discordAccessBusy = true;
     const busy = renderDiscordAccessNotices();
-    expect(busy).toContain("Downloading");
+    expect(busy).toContain("testing connection");
     expect(busy).not.toContain("Restart the launcher");
+    expect(busy).not.toContain('data-act="reprobe-discord-access"');
 
     S.discordAccessBusy = false;
     const idle = renderDiscordAccessNotices();
     expect(idle).toContain("Restart the launcher");
+    expect(idle).toContain('data-act="reprobe-discord-access"');
   });
 });

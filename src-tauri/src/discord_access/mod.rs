@@ -5,9 +5,11 @@
 //! the SHA-256-pinned ByeDPI release (`ciadpi.exe`, MIT), starts it as a
 //! loopback SOCKS5 proxy, plus a tiny loopback HTTP CONNECT relay and a PAC
 //! server. The relay resolves Discord hostnames over DNS-over-HTTPS
-//! (Cloudflare with a Google fallback), hands the resolved IPv4 address to
-//! ByeDPI, and ByeDPI reshapes the first TLS packet. Only the Discord domains
-//! in the PAC script use the relay; every other webview request stays direct.
+//! (Cloudflare and Google JSON, plus AdGuard, OpenDNS and NextDNS RFC 8484
+//! fallbacks), hands the resolved IPv4 address to ByeDPI, and ByeDPI reshapes
+//! the first TLS packet using the verified strategy profile for this network.
+//! Only the Discord domains in the PAC script use the relay; every other
+//! webview request stays direct (preserving any configured system proxy).
 //!
 //! WebView2 reads its proxy configuration when the environment is created, so
 //! the setting applies on the next launcher start: startup writes the PAC URL
@@ -36,6 +38,11 @@ pub struct DiscordAccessStatus {
     pub restart_required: bool,
     /// Startup failure reason when the setting is on but the relay did not start.
     pub error: Option<String>,
+    /// Saved ByeDPI desync profile id (when the relay is enabled).
+    pub profile: Option<String>,
+    /// Result of an explicit connection probe when returned from `discord_access_set`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub probe_ok: Option<bool>,
 }
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -81,15 +88,14 @@ pub fn apply_startup(app: &tauri::AppHandle) {
     #[cfg(windows)]
     byedpi::cleanup_stale(app);
 
-    let enabled = crate::load_settings(app)
-        .discord_access_enabled
-        .unwrap_or(false);
+    let settings = crate::load_settings(app);
+    let enabled = settings.discord_access_enabled.unwrap_or(false);
     if !enabled {
         return;
     }
 
     #[cfg(windows)]
-    match byedpi::start(app) {
+    match byedpi::start(app, settings.discord_access_profile.as_deref()) {
         Ok((exe_path, byedpi_port)) => {
             ACTIVE.store(true, Ordering::SeqCst);
             byedpi::spawn_monitor(app.clone(), exe_path, byedpi_port);
@@ -117,12 +123,16 @@ pub fn shutdown() {
 
 #[tauri::command]
 pub fn discord_access_status(app: tauri::AppHandle) -> DiscordAccessStatus {
-    let enabled = crate::load_settings(&app)
-        .discord_access_enabled
-        .unwrap_or(false);
+    let settings = crate::load_settings(&app);
+    let enabled = settings.discord_access_enabled.unwrap_or(false);
     let active = ACTIVE.load(Ordering::SeqCst);
     let error = if enabled {
         STARTUP_ERROR.lock().ok().and_then(|slot| slot.clone())
+    } else {
+        None
+    };
+    let profile = if enabled {
+        Some(byedpi::profile_by_id(settings.discord_access_profile.as_deref()).id.to_string())
     } else {
         None
     };
@@ -132,32 +142,52 @@ pub fn discord_access_status(app: tauri::AppHandle) -> DiscordAccessStatus {
         active,
         restart_required: cfg!(windows) && enabled != active,
         error,
+        profile,
+        probe_ok: None,
     }
 }
 
 /// Saves the toggle. WebView2 proxy switches are fixed at startup, so the
 /// running session keeps its current mode until the launcher restarts. Turning
-/// the setting on downloads and verifies the pinned ByeDPI binary now so the
-/// next start can use it without embedding it in the launcher executable.
+/// the setting on downloads and verifies the pinned ByeDPI binary, then probes
+/// a short list of desync strategies against Discord so the saved profile fits
+/// the user's ISP. Passing `reprobe = true` re-runs the probe and hot-swaps an
+/// already-active relay without needing a restart.
 #[tauri::command]
 pub async fn discord_access_set(
     app: tauri::AppHandle,
     enabled: bool,
+    reprobe: Option<bool>,
 ) -> Result<DiscordAccessStatus, String> {
     if !cfg!(windows) {
+        let _ = reprobe;
         return Ok(discord_access_status(app));
     }
+    let mut probe_ok: Option<bool> = None;
+    let mut settings = crate::load_settings(&app);
     #[cfg(windows)]
     if enabled {
         byedpi::ensure_ciadpi(&app).await?;
         if let Ok(mut slot) = STARTUP_ERROR.lock() {
             *slot = None;
         }
+        let should_probe = reprobe.unwrap_or(false) || settings.discord_access_profile.is_none();
+        if should_probe {
+            let found = byedpi::probe_best_profile(&app, settings.discord_access_profile.as_deref()).await;
+            if let Some(profile_id) = found {
+                settings.discord_access_profile = Some(profile_id.to_string());
+                byedpi::apply_profile_if_active(&app, profile_id).await;
+                probe_ok = Some(true);
+            } else {
+                probe_ok = Some(false);
+            }
+        }
     }
-    let mut settings = crate::load_settings(&app);
     settings.discord_access_enabled = Some(enabled);
     crate::save_settings(&app, &settings);
-    Ok(discord_access_status(app))
+    let mut status = discord_access_status(app);
+    status.probe_ok = probe_ok;
+    Ok(status)
 }
 
 #[cfg(test)]

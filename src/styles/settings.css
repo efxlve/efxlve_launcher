@@ -482,6 +482,7 @@
 }
 .settings-value { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .settings-note-warn { color: var(--warn); }
+.settings-note-actions { margin-top: 6px; }
 .settings-range { width: 160px; accent-color: var(--accent); }
 .settings-range-val { font-size: 12px; font-variant-numeric: tabular-nums; min-width: 36px; }
 .app-update-status { color: var(--text-2); }

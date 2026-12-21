@@ -19,20 +19,24 @@ export function formatDiscordAccessError(raw: string): string {
     : t("settings.discordAccessError").replace("{0}", raw);
 }
 
-/** Busy indicator, restart reminder and inline error with its Repair button. */
+/** Busy indicator, restart reminder, connection test button and inline error with Repair. */
 export function renderDiscordAccessNotices(): string {
   const repairButton = S.discordAccessActive
     ? ""
     : ` <button type="button" class="btn ghost small" data-act="repair-discord-access"${S.discordAccessBusy ? " disabled" : ""}>${icon("download", 12)} <span>${esc(t("settings.discordAccessRepair"))}</span></button>`;
+  const retestAction = S.discordAccessEnabled && !S.discordAccessError && !S.discordAccessBusy
+    ? `<div class="settings-note-actions"><button type="button" class="btn ghost small" data-act="reprobe-discord-access">${icon("refresh", 12)} <span>${esc(t("settings.discordAccessRetest"))}</span></button></div>`
+    : "";
   return (
     (S.discordAccessBusy
-      ? `<div class="settings-note-warn">${esc(t("common.downloadingNow"))}</div>`
+      ? `<div class="settings-note-warn">${esc(t("settings.discordAccessTesting"))}</div>`
       : "") +
     (!S.discordAccessBusy && S.discordAccessEnabled !== S.discordAccessActive
       ? `<div class="settings-note-warn">${esc(t("settings.discordAccessRestart"))}</div>`
       : "") +
     (S.discordAccessEnabled && S.discordAccessError
       ? `<div class="settings-note-warn">${esc(formatDiscordAccessError(S.discordAccessError))}${repairButton}</div>`
-      : "")
+      : "") +
+    retestAction
   );
 }

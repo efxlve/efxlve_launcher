@@ -148,6 +148,118 @@ pub(crate) fn parse_doh_answers(json: &str) -> Vec<std::net::Ipv4Addr> {
     out
 }
 
+/// Builds a minimal RFC 1035 / RFC 8484 wire-format `A` query for `host`.
+/// Used by DoH resolvers that only speak `application/dns-message` (such as
+/// AdGuard, OpenDNS and profileless NextDNS).
+pub(crate) fn build_dns_a_query(host: &str) -> Option<Vec<u8>> {
+    let host = host.trim().trim_end_matches('.');
+    if !valid_proxy_host(host) {
+        return None;
+    }
+    let mut packet = Vec::with_capacity(12 + host.len() + 6);
+    // RFC 8484 §4.1 recommends ID 0 for HTTP cacheability; RD=1, QDCOUNT=1.
+    packet.extend_from_slice(&[
+        0x00, 0x00, // ID
+        0x01, 0x00, // Flags: standard query, recursion desired
+        0x00, 0x01, // QDCOUNT = 1
+        0x00, 0x00, // ANCOUNT = 0
+        0x00, 0x00, // NSCOUNT = 0
+        0x00, 0x00, // ARCOUNT = 0
+    ]);
+    for label in host.split('.') {
+        if label.is_empty() || label.len() > 63 {
+            return None;
+        }
+        packet.push(label.len() as u8);
+        packet.extend(label.bytes().map(|b| b.to_ascii_lowercase()));
+    }
+    packet.push(0x00); // Root label
+    packet.extend_from_slice(&[0x00, 0x01, 0x00, 0x01]); // QTYPE=A, QCLASS=IN
+    Some(packet)
+}
+
+fn skip_dns_name(packet: &[u8], mut offset: usize) -> Option<usize> {
+    for _ in 0..128 {
+        let len = *packet.get(offset)?;
+        if len == 0 {
+            return Some(offset + 1);
+        }
+        if len & 0xC0 == 0xC0 {
+            // Compression pointer terminates the encoded name in this record.
+            return (offset + 2 <= packet.len()).then_some(offset + 2);
+        }
+        if len & 0xC0 != 0 {
+            return None;
+        }
+        offset = offset.checked_add(1 + usize::from(len))?;
+        if offset > packet.len() {
+            return None;
+        }
+    }
+    None
+}
+
+/// Extracts deduplicated IPv4 `A` records from an RFC 1035 DNS wire response.
+pub(crate) fn parse_dns_a_response(packet: &[u8]) -> Vec<std::net::Ipv4Addr> {
+    if packet.len() < 12 {
+        return Vec::new();
+    }
+    let is_response = (packet[2] & 0x80) != 0;
+    let rcode = packet[3] & 0x0F;
+    if !is_response || rcode != 0 {
+        return Vec::new();
+    }
+    let qdcount = u16::from_be_bytes([packet[4], packet[5]]);
+    let ancount = u16::from_be_bytes([packet[6], packet[7]]);
+    let mut offset = 12;
+    for _ in 0..qdcount {
+        let Some(next) = skip_dns_name(packet, offset) else {
+            return Vec::new();
+        };
+        let Some(after_q) = next.checked_add(4) else {
+            return Vec::new();
+        };
+        if after_q > packet.len() {
+            return Vec::new();
+        }
+        offset = after_q;
+    }
+    let mut out = Vec::new();
+    for _ in 0..ancount {
+        let Some(next) = skip_dns_name(packet, offset) else {
+            break;
+        };
+        let Some(rdata_start) = next.checked_add(10) else {
+            break;
+        };
+        if rdata_start > packet.len() {
+            break;
+        }
+        let rtype = u16::from_be_bytes([packet[next], packet[next + 1]]);
+        let rclass = u16::from_be_bytes([packet[next + 2], packet[next + 3]]);
+        let rdlength = usize::from(u16::from_be_bytes([packet[next + 8], packet[next + 9]]));
+        let Some(rdata_end) = rdata_start.checked_add(rdlength) else {
+            break;
+        };
+        if rdata_end > packet.len() {
+            break;
+        }
+        if rtype == 1 && rclass == 1 && rdlength == 4 {
+            let ip = std::net::Ipv4Addr::new(
+                packet[rdata_start],
+                packet[rdata_start + 1],
+                packet[rdata_start + 2],
+                packet[rdata_start + 3],
+            );
+            if !out.contains(&ip) {
+                out.push(ip);
+            }
+        }
+        offset = rdata_end;
+    }
+    out
+}
+
 /// Returns how many peeked bytes complete the header when `peeked` is
 /// appended to `head` (no delimiter is assumed to be in `head` yet).
 pub(super) fn header_end_in_peek(head: &[u8], peeked: &[u8]) -> Option<usize> {
@@ -181,6 +293,7 @@ mod imp {
     use std::collections::HashMap;
     use std::io;
     use std::net::{Ipv4Addr, SocketAddr};
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Mutex, OnceLock};
     use std::time::{Duration, Instant};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -190,18 +303,34 @@ mod imp {
     const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
     const HEAD_LIMIT: usize = 8192;
     const DOH_TIMEOUT: Duration = Duration::from_secs(3);
+    const DOH_RESPONSE_LIMIT: usize = 64 * 1024;
     const DNS_TTL: Duration = Duration::from_secs(600);
     /// A plain-DNS fallback can carry a poisoned ISP answer, so never pin it
     /// for the full DoH cache lifetime.
     const FALLBACK_DNS_TTL: Duration = Duration::from_secs(15);
-    /// Cloudflare and Google DoH endpoints; IP literals first so a poisoned
-    /// system resolver cannot break the lookup itself.
-    const DOH_ENDPOINTS: &[&str] = &[
-        "https://1.1.1.1/dns-query",
-        "https://8.8.8.8/resolve",
-        "https://cloudflare-dns.com/dns-query",
-        "https://dns.google/resolve",
+
+    #[derive(Clone, Copy)]
+    enum DohKind {
+        Json,
+        Wire,
+    }
+
+    /// DoH endpoints tried in order; IP literals come first so a poisoned system
+    /// resolver cannot break the lookup itself. The last working endpoint index
+    /// is remembered so subsequent Discord subdomains skip blocked providers.
+    const DOH_ENDPOINTS: &[(&str, DohKind)] = &[
+        ("https://1.1.1.1/dns-query", DohKind::Json),
+        ("https://8.8.8.8/resolve", DohKind::Json),
+        ("https://cloudflare-dns.com/dns-query", DohKind::Json),
+        ("https://dns.google/resolve", DohKind::Json),
+        ("https://unfiltered.adguard-dns.com/dns-query", DohKind::Wire),
+        ("https://doh.opendns.com/dns-query", DohKind::Wire),
+        // Profileless RFC 8484 fallback: stays reachable on strict ISPs (such as
+        // Vodafone TR) where Cloudflare, Google and AdGuard DoH are blocked.
+        ("https://dns.nextdns.io/", DohKind::Wire),
     ];
+
+    static PREFERRED_DOH: AtomicUsize = AtomicUsize::new(0);
 
     #[derive(Clone)]
     struct DnsCacheEntry {
@@ -395,7 +524,7 @@ mod imp {
     /// Runs the SOCKS5 handshake against ByeDPI for an already resolved IPv4
     /// address (ByeDPI's SOCKS5 server would otherwise resolve the hostname
     /// through the possibly poisoned system resolver).
-    async fn connect_via_byedpi(
+    pub(crate) async fn connect_via_byedpi(
         byedpi_port: u16,
         ip: Ipv4Addr,
         port: u16,
@@ -459,7 +588,7 @@ mod imp {
     /// 15–20 parallel DoH requests. Falls back to the system resolver only when
     /// every DoH endpoint is unreachable, and caches that answer briefly so a
     /// poisoned plain-DNS reply cannot stick around.
-    async fn resolve_ipv4s(http: &reqwest::Client, host: &str) -> Result<Vec<Ipv4Addr>, String> {
+    pub(crate) async fn resolve_ipv4s(http: &reqwest::Client, host: &str) -> Result<Vec<Ipv4Addr>, String> {
         if let Some(ips) = cached_ips(host) {
             return Ok(ips);
         }
@@ -493,14 +622,34 @@ mod imp {
         result
     }
 
-    async fn resolve_ipv4s_uncached(
+    async fn read_capped_body(mut response: reqwest::Response, limit: usize) -> Option<Vec<u8>> {
+        if response
+            .content_length()
+            .is_some_and(|length| length as usize > limit)
+        {
+            return None;
+        }
+        let mut out = Vec::new();
+        while let Some(chunk) = response.chunk().await.ok()? {
+            if out.len() + chunk.len() > limit {
+                return None;
+            }
+            out.extend_from_slice(&chunk);
+        }
+        Some(out)
+    }
+
+    async fn query_doh_endpoint(
         http: &reqwest::Client,
+        endpoint: &str,
+        kind: DohKind,
         host: &str,
-    ) -> Result<Vec<Ipv4Addr>, String> {
-        for endpoint in DOH_ENDPOINTS {
-            let lookup = async {
+        wire_query: Option<&[u8]>,
+    ) -> Option<Vec<Ipv4Addr>> {
+        match kind {
+            DohKind::Json => {
                 let response = http
-                    .get(*endpoint)
+                    .get(endpoint)
                     .query(&[("name", host), ("type", "A")])
                     .header("accept", "application/dns-json")
                     .send()
@@ -509,11 +658,43 @@ mod imp {
                 if !response.status().is_success() {
                     return None;
                 }
-                let body = response.text().await.ok()?;
+                let bytes = read_capped_body(response, DOH_RESPONSE_LIMIT).await?;
+                let body = String::from_utf8(bytes).ok()?;
                 let ips = parse_doh_answers(&body);
                 if ips.is_empty() { None } else { Some(ips) }
-            };
-            if let Some(ips) = lookup.await {
+            }
+            DohKind::Wire => {
+                let query = wire_query?;
+                let response = http
+                    .post(endpoint)
+                    .header("content-type", "application/dns-message")
+                    .header("accept", "application/dns-message")
+                    .body(query.to_vec())
+                    .send()
+                    .await
+                    .ok()?;
+                if !response.status().is_success() {
+                    return None;
+                }
+                let bytes = read_capped_body(response, DOH_RESPONSE_LIMIT).await?;
+                let ips = parse_dns_a_response(&bytes);
+                if ips.is_empty() { None } else { Some(ips) }
+            }
+        }
+    }
+
+    async fn resolve_ipv4s_uncached(
+        http: &reqwest::Client,
+        host: &str,
+    ) -> Result<Vec<Ipv4Addr>, String> {
+        let wire_query = build_dns_a_query(host);
+        let count = DOH_ENDPOINTS.len();
+        let start = PREFERRED_DOH.load(Ordering::Relaxed) % count;
+        for step in 0..count {
+            let idx = (start + step) % count;
+            let (endpoint, kind) = DOH_ENDPOINTS[idx];
+            if let Some(ips) = query_doh_endpoint(http, endpoint, kind, host, wire_query.as_deref()).await {
+                PREFERRED_DOH.store(idx, Ordering::Relaxed);
                 remember_ips(host, &ips, DNS_TTL);
                 return Ok(ips);
             }
@@ -559,7 +740,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub(super) use imp::{read_http_head, serve_relay};
+pub(super) use imp::{connect_via_byedpi, read_http_head, resolve_ipv4s, serve_relay};
 
 #[cfg(test)]
 mod tests {
@@ -658,6 +839,73 @@ mod tests {
             Some(1)
         );
         assert_eq!(header_end_in_peek(b"GET / HTTP/1.1\r\n", b"Host: disco"), None);
+    }
+
+    #[test]
+    fn dns_wire_query_and_response_roundtrip_extracts_ipv4_records() {
+        let query = build_dns_a_query("Discord.COM.").expect("valid wire query");
+        assert_eq!(&query[..12], &[0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(
+            &query[12..],
+            &[7, b'd', b'i', b's', b'c', b'o', b'r', b'd', 3, b'c', b'o', b'm', 0, 0, 1, 0, 1]
+        );
+        assert!(build_dns_a_query("").is_none());
+        assert!(build_dns_a_query("bad/host").is_none());
+        assert!(build_dns_a_query("a..b").is_none());
+
+        // Construct an RFC 1035 response containing:
+        // 1) Question for discord.com
+        // 2) CNAME answer using a compression pointer to offset 12
+        // 3) First A record: 162.159.136.232
+        // 4) Duplicate A record: 162.159.136.232 (must be deduplicated)
+        // 5) AAAA record (type 28, must be skipped)
+        // 6) Second A record: 162.159.135.232
+        let mut resp = vec![
+            0x00, 0x00, // ID
+            0x81, 0x80, // QR=1, RD=1, RA=1, RCODE=0
+            0x00, 0x01, // QDCOUNT=1
+            0x00, 0x05, // ANCOUNT=5
+            0x00, 0x00, 0x00, 0x00,
+        ];
+        resp.extend_from_slice(&query[12..]);
+        // CNAME -> edge.discord.com
+        resp.extend_from_slice(&[
+            0xC0, 0x0C, 0x00, 0x05, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x07,
+            4, b'e', b'd', b'g', b'e', 0xC0, 0x0C,
+        ]);
+        // A 162.159.136.232
+        resp.extend_from_slice(&[
+            0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04,
+            162, 159, 136, 232,
+        ]);
+        // Duplicate A 162.159.136.232
+        resp.extend_from_slice(&[
+            0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04,
+            162, 159, 136, 232,
+        ]);
+        // AAAA (type 28, 16 bytes)
+        resp.extend_from_slice(&[
+            0xC0, 0x0C, 0x00, 0x1C, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x10,
+            0x26, 0x06, 0x47, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+        ]);
+        // A 162.159.135.232
+        resp.extend_from_slice(&[
+            0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04,
+            162, 159, 135, 232,
+        ]);
+        assert_eq!(
+            parse_dns_a_response(&resp),
+            vec![
+                std::net::Ipv4Addr::new(162, 159, 136, 232),
+                std::net::Ipv4Addr::new(162, 159, 135, 232),
+            ]
+        );
+        // Non-zero RCODE (NXDOMAIN) and truncated/query packets yield empty lists.
+        let mut nxdomain = resp.clone();
+        nxdomain[3] = 0x83;
+        assert!(parse_dns_a_response(&nxdomain).is_empty());
+        assert!(parse_dns_a_response(&query).is_empty());
+        assert!(parse_dns_a_response(&resp[..10]).is_empty());
     }
 
 }
