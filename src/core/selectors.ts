@@ -693,9 +693,23 @@ export function libraryBaseSummaries(options: LibraryBaseOptions = {}): EpicSumm
   const out: EpicSummary[] = [];
   for (const list of groups.values()) {
     if (prefer) {
-      const chosen = list.find((item) => prefer.has(item.appName));
-      if (chosen) {
-        out.push(chosen);
+      const preferred = list.filter((item) => prefer.has(item.appName));
+      if (preferred.length > 0) {
+        // An installed preferred member always wins. If the stored member is
+        // uninstalled (an old collection still holding the Steam key after the
+        // EA App copy became the installed selectable copy), let the installed
+        // copy represent the title; without any installed copy keep the
+        // collection's own choice.
+        const installedPreferred = preferred.find((item) => item.installed);
+        if (installedPreferred) {
+          out.push(installedPreferred);
+          continue;
+        }
+        if (list.some((item) => item.installed)) {
+          out.push(pickShownCopy(list));
+          continue;
+        }
+        out.push(preferred[0]);
         continue;
       }
     }

@@ -158,6 +158,27 @@ describe("EA App copies of Steam purchases", () => {
     expect(steamOnly[0].installed).toBe(false);
   });
 
+  it("lets the installed EA App copy represent the title in an old collection that stored the Steam key", () => {
+    setLibrary(
+      [storeItem("steam", "123", "EA SPORTS FC 25", false)],
+      [storeItem("ea", "555", "EA SPORTS FC 25", true, "D:\\EA Games\\FC 25")],
+    );
+    const rows = libraryBaseSummaries({ prefer: new Set(["steam::123"]) });
+    expect(rows.map((row) => row.appName)).toEqual(["ea::555"]);
+
+    // A preferred copy that is installed keeps its place over an installed sibling.
+    setLibrary(
+      [storeItem("steam", "123", "EA SPORTS FC 25", true, "C:\\Steam\\common\\FC25")],
+      [storeItem("ea", "555", "EA SPORTS FC 25", true, "D:\\EA Games\\FC 25")],
+    );
+    expect(libraryBaseSummaries({ prefer: new Set(["ea::555"]) }).map((row) => row.appName)).toEqual([
+      "ea::555",
+    ]);
+    expect(libraryBaseSummaries({ prefer: new Set(["steam::123"]) }).map((row) => row.appName)).toEqual([
+      "steam::123",
+    ]);
+  });
+
   it("lets the EA App copy show when the Steam copy is hidden", () => {
     setLibrary(
       [storeItem("steam", "123", "EA SPORTS FC 25", false)],
