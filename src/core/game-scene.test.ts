@@ -60,9 +60,18 @@ describe("game scene hover during library scroll", () => {
     const card = document.querySelector<HTMLElement>("[data-lib-item]")!;
     const view = document.getElementById("view")!;
 
+    // A hover settle timer that was pending when scrolling begins is cancelled
+    // and never paints the pre-scroll card behind the moving grid.
+    view.classList.remove("lib-card-scrolling");
+    card.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    vi.advanceTimersByTime(30);
+    view.classList.add("lib-card-scrolling");
+    view.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersByTime(300);
+    expect(probes).toEqual([]);
+
     // Cards sliding under a stationary pointer while the grid scrolls must not
     // start hero-art decodes or backdrop layer swaps.
-    view.classList.add("lib-card-scrolling");
     card.dispatchEvent(new Event("pointerover", { bubbles: true }));
     vi.advanceTimersByTime(600);
     expect(probes).toEqual([]);

@@ -517,11 +517,14 @@ function mountGroupedUpTo(
     done();
     return;
   }
-  // Only the cards mounted for the destination need covers. Cards mounted on
-  // the way past skipped shelves are off screen and would otherwise fill the
-  // bounded pending queue and drop the target letter's own covers.
-  if (nextCount >= targetCount) warmCoverItems(appended.added);
-  notifyLibraryResultsRendered();
+  // Only the cards mounted for the destination need covers, and only the final
+  // turn announces the new result set: cards mounted on the way past skipped
+  // shelves are off screen and would otherwise fill the bounded pending queue
+  // and drop the target letter's own covers.
+  if (nextCount >= targetCount) {
+    warmCoverItems(appended.added);
+    notifyLibraryResultsRendered();
+  }
   if (nextCount < targetCount) {
     requestAnimationFrame(() => mountGroupedUpTo(visible, targetCount, generation, done));
     return;
@@ -559,8 +562,10 @@ function mountFlatUpTo(
   if (sentinel && container.contains(sentinel)) sentinel.insertAdjacentHTML("beforebegin", html);
   else container.insertAdjacentHTML("beforeend", html);
   perfMarkMs("library:jump-step", performance.now() - stepStarted);
-  if (nextCount >= targetCount) warmCoverItems(slice);
-  notifyLibraryResultsRendered();
+  if (nextCount >= targetCount) {
+    warmCoverItems(slice);
+    notifyLibraryResultsRendered();
+  }
   if (nextCount < targetCount) {
     requestAnimationFrame(() => mountFlatUpTo(visible, targetCount, generation, done));
     return;

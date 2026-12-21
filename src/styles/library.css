@@ -803,6 +803,9 @@ html[dir="rtl"] .col-rail-search-clear { right: auto; left: 4px; }
 .pgrid[data-cover-size="micro"] .cover-stat { font-size: 10px; padding: 2px 5px; }
 .pgrid[data-cover-size="micro"] .cover-stat svg { width: 10px; height: 10px; }
 .lib-sentinel { grid-column: 1 / -1; height: 24px; pointer-events: none; }
+/* Inside grouped shelves the sentinel sits between flex sections; cancel the
+   flex gaps with a 1 px probe so no visible blank gap opens at the frontier. */
+.lib-groups > .lib-sentinel { height: 1px; margin-block: -8px; }
 .pcard {
   position: relative; cursor: pointer; min-width: 0;
 }

@@ -193,19 +193,12 @@ let hoverWired = false;
 function scheduleCardScene(appName: string): void {
   lastHoveredAppName = appName;
   if (hoverTimer) window.clearTimeout(hoverTimer);
-  const run = (): void => {
+  hoverTimer = window.setTimeout(() => {
     hoverTimer = 0;
-    if (!S.gameScene || S.currentModalAppName) return;
-    // Cards sliding under a stationary pointer fire pointerover during a scroll;
-    // never decode/swap the blurred backdrop until the grid has settled.
-    if (sceneScrollActive()) {
-      hoverTimer = window.setTimeout(run, 90);
-      return;
-    }
+    if (!S.gameScene || S.view !== "library" || S.currentModalAppName || sceneScrollActive()) return;
     const art = artForApp(appName);
     if (art) paintScene(art);
-  };
-  hoverTimer = window.setTimeout(run, 65);
+  }, 65);
 }
 
 /**
@@ -216,6 +209,18 @@ function scheduleCardScene(appName: string): void {
 export function initGameSceneHover(): void {
   if (hoverWired) return;
   hoverWired = true;
+
+  // Starting a scroll cancels a hover backdrop that has not settled yet, so a
+  // card passed 60 ms earlier cannot repaint the scene behind the scroll.
+  viewEl?.addEventListener(
+    "scroll",
+    () => {
+      if (!hoverTimer) return;
+      window.clearTimeout(hoverTimer);
+      hoverTimer = 0;
+    },
+    { passive: true },
+  );
 
   document.addEventListener(
     "pointerover",

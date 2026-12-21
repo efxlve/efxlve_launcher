@@ -205,6 +205,11 @@ async function runAchievementPass(): Promise<void> {
   achPassRunning = true;
   try {
     if (S.offlineMode) return;
+    // Never walk the grid and fire store lookups while the player is scrolling.
+    if (S.view === "library" && document.getElementById("view")?.classList.contains("lib-card-scrolling")) {
+      achPassQueued = true;
+      return;
+    }
     const cards = [...document.querySelectorAll<HTMLElement>("#view [data-lib-item]")];
     const eaTitles = new Set(
       S.companionSummaries
