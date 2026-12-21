@@ -102,7 +102,7 @@
   "settings.discordAlwaysTitle": "เปิด Discord ค้างไว้",
   "settings.discordAlwaysDesc": "โหลดหน้า Discord ไว้เบื้องหลังเพื่อให้ข้อความและสายเข้ามาระหว่างเล่นเกม ใช้ CPU จริงขณะว่าง — บนโน้ตบุ๊กควรปิดไว้",
   "settings.discordAccessTitle": "การเข้าถึง Discord",
-  "settings.discordAccessDesc": "ส่งหน้า Discord ของตัวเรียกใช้ผ่านรีเลย์ ByeDPI ในตัวที่ใช้ DNS แบบเข้ารหัสเมื่อเครือข่ายบล็อก Discord (เช่น ในตุรกี) รองรับเฉพาะ Windows หน้าอื่นยังเชื่อมต่อโดยตรงเหมือนเดิม",
+  "settings.discordAccessDesc": "ส่งหน้า Discord ของตัวเรียกใช้ผ่านรีเลย์ ByeDPI ที่ดาวน์โหลดตามต้องการที่ใช้ DNS แบบเข้ารหัสเมื่อเครือข่ายบล็อก Discord (เช่น ในตุรกี) รองรับเฉพาะ Windows หน้าอื่นยังเชื่อมต่อโดยตรงเหมือนเดิม",
   "settings.discordAccessRestart": "รีสตาร์ตตัวเรียกใช้เพื่อใช้การเปลี่ยนแปลงนี้",
   "settings.discordAccessError": "ไม่สามารถเริ่มรีเลย์ Discord ได้: {0}",
   "settings.discordAccessNeedRepair": "ตัวช่วย ByeDPI หายไปหรือเสียหาย เลือกซ่อมแซม แล้วรีสตาร์ตตัวเรียกใช้",

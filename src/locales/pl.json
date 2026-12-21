@@ -102,7 +102,7 @@
   "settings.discordAlwaysTitle": "Trzymaj Discord otwarty",
   "settings.discordAlwaysDesc": "Utrzymuje stronę Discord w tle, aby wiadomości i połączenia docierały w trakcie gry. Zużywa realny CPU w spoczynku — na laptopach zostaw wyłączone.",
   "settings.discordAccessTitle": "Dostęp do Discorda",
-  "settings.discordAccessDesc": "Kieruje stronę Discorda w launcherze przez wbudowany przekaźnik ByeDPI z szyfrowanym DNS, gdy sieć blokuje Discorda (na przykład w Turcji). Tylko Windows; pozostałe strony łączą się bezpośrednio.",
+  "settings.discordAccessDesc": "Kieruje stronę Discorda w launcherze przez pobierany na żądanie przekaźnik ByeDPI z szyfrowanym DNS, gdy sieć blokuje Discorda (na przykład w Turcji). Tylko Windows; pozostałe strony łączą się bezpośrednio.",
   "settings.discordAccessRestart": "Uruchom launcher ponownie, aby zastosować tę zmianę.",
   "settings.discordAccessError": "Nie udało się uruchomić przekaźnika Discord: {0}",
   "settings.discordAccessNeedRepair": "Brakuje pomocnika ByeDPI lub jest uszkodzony. Wybierz Napraw, a następnie uruchom launcher ponownie.",

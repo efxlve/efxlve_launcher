@@ -102,7 +102,7 @@
   "settings.discordAlwaysTitle": "Mantener Discord abierto",
   "settings.discordAlwaysDesc": "Mantiene la página de Discord cargada en segundo plano para recibir mensajes y llamadas mientras juegas. Consume CPU real en reposo: déjalo desactivado en portátiles.",
   "settings.discordAccessTitle": "Acceso a Discord",
-  "settings.discordAccessDesc": "Envía la página de Discord del launcher a través de un relé ByeDPI integrado con DNS cifrado cuando tu red bloquea Discord (por ejemplo, en Turquía). Solo Windows; las demás páginas siguen conectándose directamente.",
+  "settings.discordAccessDesc": "Envía la página de Discord del launcher a través de un relé ByeDPI descargado bajo demanda con DNS cifrado cuando tu red bloquea Discord (por ejemplo, en Turquía). Solo Windows; las demás páginas siguen conectándose directamente.",
   "settings.discordAccessRestart": "Reinicia el launcher para aplicar este cambio.",
   "settings.discordAccessError": "No se pudo iniciar el relé de Discord: {0}",
   "settings.discordAccessNeedRepair": "Falta el asistente ByeDPI o está dañado. Elige Reparar y luego reinicia el launcher.",

@@ -102,7 +102,7 @@
   "settings.discordAlwaysTitle": "إبقاء Discord مفتوحًا",
   "settings.discordAlwaysDesc": "يبقي صفحة Discord محمّلة في الخلفية لتصل الرسائل والمكالمات أثناء اللعب. يستهلك CPU فعليًا في وضع الخمول — اتركه مغلقًا على الحواسيب المحمولة.",
   "settings.discordAccessTitle": "الوصول إلى Discord",
-  "settings.discordAccessDesc": "يوجّه صفحة Discord في المشغّل عبر مرحّل ByeDPI مدمج مع DNS مشفّر عندما تحجب شبكتك Discord (مثلًا في تركيا). لنظام Windows فقط؛ تبقى الصفحات الأخرى مباشرة.",
+  "settings.discordAccessDesc": "يوجّه صفحة Discord في المشغّل عبر مرحّل ByeDPI يُنزَّل عند الطلب مع DNS مشفّر عندما تحجب شبكتك Discord (مثلًا في تركيا). لنظام Windows فقط؛ تبقى الصفحات الأخرى مباشرة.",
   "settings.discordAccessRestart": "أعد تشغيل المشغّل لتطبيق هذا التغيير.",
   "settings.discordAccessError": "تعذّر تشغيل مرحّل Discord: {0}",
   "settings.discordAccessNeedRepair": "مساعد ByeDPI مفقود أو تالف. اختر إصلاح ثم أعد تشغيل المشغّل.",

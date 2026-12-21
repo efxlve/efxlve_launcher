@@ -102,7 +102,7 @@
   "settings.discordAlwaysTitle": "Discord を開いたままにする",
   "settings.discordAlwaysDesc": "Discord ページをバックグラウンドで読み込んだままにし、プレイ中もメッセージや通話を受け取ります。アイドル時の CPU 消費が大きいため、ノート PC ではオフのままを推奨。",
   "settings.discordAccessTitle": "Discord アクセス",
-  "settings.discordAccessDesc": "ネットワークが Discord をブロックしている場合（トルコなど）、ランチャーの Discord ページを暗号化 DNS 付きの内蔵 ByeDPI リレー経由で開きます。Windows 専用。他のページは直接接続のままです。",
+  "settings.discordAccessDesc": "ネットワークが Discord をブロックしている場合（トルコなど）、ランチャーの Discord ページを暗号化 DNS 付きのオンデマンドでダウンロードする ByeDPI リレー経由で開きます。Windows 専用。他のページは直接接続のままです。",
   "settings.discordAccessRestart": "この変更を適用するにはランチャーを再起動してください。",
   "settings.discordAccessError": "Discord リレーを開始できませんでした: {0}",
   "settings.discordAccessNeedRepair": "ByeDPI ヘルパーが見つからないか破損しています。[修復] を選んでからランチャーを再起動してください。",

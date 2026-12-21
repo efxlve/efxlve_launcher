@@ -102,7 +102,7 @@
   "settings.discordAlwaysTitle": "Держать Discord открытым",
   "settings.discordAlwaysDesc": "Держит страницу Discord загруженной в фоне, чтобы сообщения и звонки приходили во время игры. Заметно расходует CPU в простое — на ноутбуках лучше выключить.",
   "settings.discordAccessTitle": "Доступ к Discord",
-  "settings.discordAccessDesc": "Открывает страницу Discord в лаунчере через встроенный релей ByeDPI с зашифрованным DNS, если сеть блокирует Discord (например, в Турции). Только Windows; остальные страницы остаются прямыми.",
+  "settings.discordAccessDesc": "Открывает страницу Discord в лаунчере через загружаемый по запросу релей ByeDPI с зашифрованным DNS, если сеть блокирует Discord (например, в Турции). Только Windows; остальные страницы остаются прямыми.",
   "settings.discordAccessRestart": "Перезапустите лаунчер, чтобы применить это изменение.",
   "settings.discordAccessError": "Не удалось запустить релей Discord: {0}",
   "settings.discordAccessNeedRepair": "Помощник ByeDPI отсутствует или повреждён. Выберите «Исправить», затем перезапустите лаунчер.",

@@ -102,7 +102,7 @@
   "settings.discordAlwaysTitle": "Discord geöffnet lassen",
   "settings.discordAlwaysDesc": "Hält die Discord-Seite im Hintergrund geladen, damit Nachrichten und Anrufe während des Spielens ankommen. Kostet im Leerlauf spürbar CPU — auf Laptops besser aus lassen.",
   "settings.discordAccessTitle": "Discord-Zugriff",
-  "settings.discordAccessDesc": "Leitet die Discord-Seite des Launchers über ein integriertes ByeDPI-Relay mit verschlüsseltem DNS, wenn dein Netzwerk Discord blockiert (zum Beispiel in der Türkei). Nur Windows; andere Seiten bleiben direkt.",
+  "settings.discordAccessDesc": "Leitet die Discord-Seite des Launchers über ein heruntergeladenes ByeDPI-Relay mit verschlüsseltem DNS, wenn dein Netzwerk Discord blockiert (zum Beispiel in der Türkei). Nur Windows; andere Seiten bleiben direkt.",
   "settings.discordAccessRestart": "Starte den Launcher neu, um diese Änderung zu übernehmen.",
   "settings.discordAccessError": "Das Discord-Relay konnte nicht gestartet werden: {0}",
   "settings.discordAccessNeedRepair": "Der ByeDPI-Helfer fehlt oder ist beschädigt. Wähle Reparieren und starte dann den Launcher neu.",

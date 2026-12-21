@@ -117,7 +117,7 @@
   "settings.discordAlwaysTitle": "Discord açık kalsın",
   "settings.discordAlwaysDesc": "Discord sayfasını arka planda yüklü tutar; oyun oynarken mesajlar ve aramalar gelir. Boştayken ciddi CPU harcar — dizüstünde kapalı bırak.",
   "settings.discordAccessTitle": "Discord erişimi",
-  "settings.discordAccessDesc": "Ağınız Discord'u engellediğinde (örneğin Türkiye'de) launcher'ın Discord sayfasını şifreli DNS kullanan gömülü ByeDPI aktarıcısı üzerinden açar. Yalnızca Windows'ta çalışır; diğer sayfalar doğrudan bağlanmaya devam eder.",
+  "settings.discordAccessDesc": "Ağınız Discord'u engellediğinde (örneğin Türkiye'de) launcher'ın Discord sayfasını şifreli DNS kullanan indirilen ByeDPI aktarıcısı üzerinden açar. Yalnızca Windows'ta çalışır; diğer sayfalar doğrudan bağlanmaya devam eder.",
   "settings.discordAccessRestart": "Bu değişikliği uygulamak için launcher'ı yeniden başlatın.",
   "settings.discordAccessError": "Discord aktarıcısı başlatılamadı: {0}",
   "settings.discordAccessNeedRepair": "ByeDPI yardımcı programı eksik veya bozuk. Onar'ı seçin, ardından launcher'ı yeniden başlatın.",
