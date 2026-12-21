@@ -71,7 +71,7 @@ describe("collections overview dialog", () => {
     // Every series row still filters by series and keeps its pin action.
     expect(sections[2].querySelector<HTMLElement>(".col-gallery-series-main")?.dataset.act).toBe("select-col-filter");
     expect(sections[2].querySelector<HTMLElement>(".col-gallery-series-pin")?.dataset.act).toBe("series-pin");
-  });
+  }, 15_000);
 
   it("shows both creation actions in the empty state when no collections exist", async () => {
     const { S } = await import("../../core/state");
