@@ -75,4 +75,16 @@ describe("FLIP transition helper", () => {
     expect(el.style.transition).toBe("");
     expect(el.style.transform).toBe("");
   });
+
+  it("removes the previous transitionend listener when a swap is interrupted", () => {
+    installFrames();
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    animateFlip(el, 10, 0, 150);
+    flushFrames();
+    const remove = vi.spyOn(el, "removeEventListener");
+    animateFlip(el, 20, 0, 150);
+    expect(remove).toHaveBeenCalledWith("transitionend", expect.any(Function));
+    remove.mockRestore();
+  });
 });

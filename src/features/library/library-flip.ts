@@ -29,9 +29,11 @@ export function cancelFlip(el: HTMLElement): void {
     cancelAnimationFrame(state.raf);
     state.raf = 0;
   }
-  state.version++;
+  // Drop the listener while it still matches the active version: finish()
+  // ignores itself once the version has been bumped.
   state.cleanup?.();
   state.cleanup = null;
+  state.version++;
   el.style.transition = "";
   el.style.transform = "";
 }
