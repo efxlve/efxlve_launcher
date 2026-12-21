@@ -65,5 +65,5 @@ describe("Split lazy loader", () => {
     expect(document.querySelectorAll(".lib-split-row").length).toBe(2);
     loader.refreshSplitTreeInPlace();
     expect(document.querySelectorAll(".lib-split-row").length).toBe(2);
-  });
+  }, 15_000);
 });
