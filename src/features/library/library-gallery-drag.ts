@@ -6,11 +6,11 @@
  * consumed.
  */
 
-import { reorderPinnedCollections } from "../../core/collection-pins";
 import { S } from "../../core/state";
 import { toast } from "../../core/toast";
 import { epicReorderCollections } from "../../epic";
 import { refreshCollectionRailInPlace } from "../collections/collections-rail";
+import { animateFlip, cancelFlip } from "./library-flip";
 
 /** Set while a collection gallery card is dragged so the following click does not select it. */
 let collectionDragged = false;
@@ -31,6 +31,9 @@ export function initCollectionTabs(): void {
   let startX = 0;
   let startY = 0;
   let moved = false;
+  let activePointerId: number | null = null;
+  let captureCard: HTMLElement | null = null;
+  let cardRects = new Map<HTMLElement, DOMRect>();
 
   const cardOf = (target: EventTarget | null): HTMLElement | null => {
     if (!(target instanceof Element)) return null;
@@ -41,6 +44,8 @@ export function initCollectionTabs(): void {
   };
 
   document.addEventListener("pointerdown", (e) => {
+    // A second finger during an active drag must not steal the drag.
+    if (dragging) return;
     if (collectionClickResetTimer) {
       window.clearTimeout(collectionClickResetTimer);
       collectionClickResetTimer = 0;
@@ -56,10 +61,21 @@ export function initCollectionTabs(): void {
     startX = e.clientX;
     startY = e.clientY;
     moved = false;
+    activePointerId = e.pointerId;
+    captureCard = galleryCard;
+    cardRects = new Map();
+    if (typeof galleryCard.setPointerCapture === "function") {
+      try {
+        galleryCard.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic pointer events in tests have no active pointer to capture.
+      }
+    }
   });
 
   document.addEventListener("pointermove", (e) => {
     if (!draggedEl || !dragging) return;
+    if (activePointerId === null || e.pointerId !== activePointerId) return;
     const container = draggedEl.parentElement;
     if (!container) return;
     const cards = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")];
@@ -69,23 +85,42 @@ export function initCollectionTabs(): void {
       moved = true;
       collectionDragged = true;
       draggedEl.classList.add("col-card-dragging");
+      // Measure once at drag start; each reorder refreshes the cached rects
+      // from its own post-insert layout pass instead of reading every card on
+      // every pointermove pixel.
+      cardRects = measureGalleryCards(cards);
     }
     e.preventDefault();
     for (const other of cards) {
       if (other === draggedEl) continue;
-      const rect = other.getBoundingClientRect();
+      const rect = cardRects.get(other);
+      if (!rect) continue;
       if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
         const isAfter = e.clientX > rect.left + rect.width / 2;
         const target = isAfter ? other.nextElementSibling : other;
         if (draggedEl.nextElementSibling !== target && target !== draggedEl) {
-          slideGalleryCards(container, draggedEl, target);
+          cardRects = slideGalleryCards(container, draggedEl, target);
         }
         break;
       }
     }
   });
 
+  const releaseCapture = (): void => {
+    if (activePointerId === null || !captureCard) return;
+    if (typeof captureCard.releasePointerCapture === "function") {
+      try {
+        captureCard.releasePointerCapture(activePointerId);
+      } catch {
+        // Capture may already have been released implicitly on pointerup.
+      }
+    }
+    activePointerId = null;
+    captureCard = null;
+  };
+
   const finish = (): void => {
+    releaseCapture();
     if (!draggedEl || !dragging) return;
     draggedEl.classList.remove("col-card-dragging");
     const didMove = moved;
@@ -93,6 +128,7 @@ export function initCollectionTabs(): void {
     draggedEl = null;
     dragging = false;
     moved = false;
+    cardRects = new Map();
     if (!didMove || !container) return;
     const ids = [...container.querySelectorAll<HTMLElement>(".col-gallery-card")]
       .map((el) => el.dataset.colId)
@@ -105,56 +141,69 @@ export function initCollectionTabs(): void {
     }, 0);
   };
 
-  document.addEventListener("pointerup", finish);
-  document.addEventListener("pointercancel", finish);
+  const finishFor = (event: PointerEvent): void => {
+    if (activePointerId !== null && event.pointerId !== activePointerId) return;
+    finish();
+  };
+
+  document.addEventListener("pointerup", finishFor);
+  document.addEventListener("pointercancel", finishFor);
   window.addEventListener("blur", finish);
 }
 
+function measureGalleryCards(cards: HTMLElement[]): Map<HTMLElement, DOMRect> {
+  return new Map(cards.map((el) => [el, el.getBoundingClientRect()]));
+}
+
 /** Slide gallery grid cards into their new order with a 2D FLIP animation. */
-function slideGalleryCards(grid: HTMLElement, dragged: HTMLElement, before: Element | null): void {
+function slideGalleryCards(
+  grid: HTMLElement,
+  dragged: HTMLElement,
+  before: Element | null,
+): Map<HTMLElement, DOMRect> {
   const cards = [...grid.querySelectorAll<HTMLElement>(".col-gallery-card")];
   // Cancel any in-flight FLIP transforms before measuring the new layout.
-  for (const el of cards) {
-    el.style.transition = "none";
-    el.style.transform = "";
-  }
+  for (const el of cards) cancelFlip(el);
   const from = new Map(cards.map((el) => {
     const r = el.getBoundingClientRect();
     return [el, { x: r.left, y: r.top }];
   }));
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   grid.insertBefore(dragged, before);
-  if (reduce) return;
+  const next = new Map<HTMLElement, DOMRect>();
   for (const el of cards) {
+    const curr = el.getBoundingClientRect();
+    next.set(el, curr);
+    if (reduce) continue;
     const prev = from.get(el);
     if (!prev) continue;
-    const curr = el.getBoundingClientRect();
-    const dx = prev.x - curr.x;
-    const dy = prev.y - curr.y;
+    const dx = prev.x - curr.left;
+    const dy = prev.y - curr.top;
     if (dx === 0 && dy === 0) continue;
-    el.style.transition = "none";
-    el.style.transform = `translate(${dx}px, ${dy}px)`;
-    requestAnimationFrame(() => {
-      el.style.transition = "transform 160ms cubic-bezier(0.2, 0, 0, 1)";
-      el.style.transform = "";
-      el.addEventListener("transitionend", () => {
-        el.style.transition = "";
-      }, { once: true });
-    });
+    animateFlip(el, dx, dy, 160);
   }
+  return next;
 }
 
 export async function persistCollectionOrder(ids: string[]): Promise<void> {
   const byId = new Map(S.epicCollections.map((c) => [c.id, c]));
-  S.epicCollections = ids.flatMap((id) => {
+  const ordered = ids.flatMap((id) => {
     const col = byId.get(id);
-    return col ? [col] : [];
+    if (!col) return [];
+    byId.delete(id);
+    return [col];
   });
-  reorderPinnedCollections(ids);
+  // Keep collections that arrived while the drag was in flight instead of
+  // dropping them; the backend appends unknown ids the same way. The pinned
+  // chip order is the player's own and stays untouched by a gallery reorder.
+  ordered.push(...byId.values());
+  S.epicCollections = ordered;
+  const orderedIds = ordered.map((col) => col.id);
   S.libraryDataRev++;
   refreshCollectionRailInPlace();
   try {
-    await epicReorderCollections(ids);
+    await epicReorderCollections(orderedIds);
   } catch (err) {
     toast(String(err));
   }

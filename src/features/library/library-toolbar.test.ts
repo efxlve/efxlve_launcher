@@ -241,6 +241,32 @@ describe("library toolbar", () => {
     expect([...S.pinnedCollections]).toEqual(["c1", "c2", "c3"]);
   });
 
+  it("ignores a second pointer during a pinned chip drag", () => {
+    S.epicCollections = [
+      { id: "c1", name: "Story", app_names: [] },
+      { id: "c2", name: "Co-op", app_names: [] },
+    ];
+    S.pinnedCollections = new Set(["c1", "c2"]);
+    document.body.innerHTML = renderLibraryNavStrip();
+    initPinnedChipDrag();
+    const pointer = (type: string, clientX: number, pointerId: number) =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 0, pointerId });
+    const chip = (id: string) =>
+      document.querySelector<HTMLElement>(`.lib-pinned-chip[data-col-id="${id}"]`)!;
+
+    chip("c1").dispatchEvent(pointer("pointerdown", 0, 7));
+    chip("c1").dispatchEvent(pointer("pointermove", 10, 8));
+    expect(chip("c1").classList.contains("is-dragging")).toBe(false);
+    chip("c1").dispatchEvent(pointer("pointerup", 10, 8));
+    expect([...S.pinnedCollections]).toEqual(["c1", "c2"]);
+
+    chip("c1").dispatchEvent(pointer("pointermove", 10, 7));
+    expect(chip("c1").classList.contains("is-dragging")).toBe(true);
+    chip("c1").dispatchEvent(pointer("pointerup", 10, 7));
+    expect([...S.pinnedCollections]).toEqual(["c2", "c1"]);
+    consumePinnedChipDragClick();
+  });
+
   it("does not swallow the click of a single pinned chip moved slightly", () => {
     S.epicCollections = [{ id: "c1", name: "Story", app_names: [] }];
     S.pinnedCollections = new Set(["c1"]);

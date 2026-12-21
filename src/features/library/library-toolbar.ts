@@ -28,6 +28,7 @@ import { getGroupByOptions } from "./library-groups";
 import { getSortOptions } from "./library-sort";
 import { libFiltersActiveCount } from "./library-filters";
 import { syncDensityMenu, viewMenuHtml } from "./library-options";
+import { animateFlip, cancelFlip } from "./library-flip";
 import {
   storeFilterCounts,
   storeFilterLabel,
@@ -341,8 +342,7 @@ export function syncLibraryToolbar(): void {
 function clearPinnedChipDragMarks(): void {
   document.querySelectorAll<HTMLElement>("#lib-pinned-chips .lib-pinned-chip").forEach((chip) => {
     chip.classList.remove("is-dragging");
-    chip.style.transition = "";
-    chip.style.transform = "";
+    cancelFlip(chip);
   });
 }
 
@@ -355,10 +355,7 @@ function slidePinnedChips(
   const chips = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip")];
   // Drop any in-flight FLIP transform before measuring so a fast second swap
   // starts from true layout positions instead of an animated offset.
-  for (const el of chips) {
-    el.style.transition = "none";
-    el.style.transform = "";
-  }
+  for (const el of chips) cancelFlip(el);
   const from = new Map(chips.map((el) => [el, el.getBoundingClientRect().left]));
   host.insertBefore(dragged, before);
   const centers = new Map<HTMLElement, number>();
@@ -372,15 +369,7 @@ function slidePinnedChips(
     if (prev === undefined) continue;
     const dx = prev - now.left;
     if (dx === 0) continue;
-    el.style.transition = "none";
-    el.style.transform = `translateX(${dx}px)`;
-    requestAnimationFrame(() => {
-      el.style.transition = "transform 150ms cubic-bezier(0.2, 0, 0, 1)";
-      el.style.transform = "";
-      el.addEventListener("transitionend", () => {
-        el.style.transition = "";
-      }, { once: true });
-    });
+    animateFlip(el, dx, 0, 150);
   }
   return centers;
 }
@@ -412,6 +401,8 @@ export function initPinnedChipDrag(): void {
   let hostRect: DOMRect | null = null;
   let chipCenters = new Map<HTMLElement, number>();
   let clickResetTimer = 0;
+  let activePointerId: number | null = null;
+  let captureEl: HTMLElement | null = null;
 
   const chipOf = (target: EventTarget | null): HTMLElement | null => {
     if (!(target instanceof Element)) return null;
@@ -432,6 +423,8 @@ export function initPinnedChipDrag(): void {
   };
 
   document.addEventListener("pointerdown", (event) => {
+    // A second finger during an active drag must not steal the drag.
+    if (dragging) return;
     if (clickResetTimer) {
       window.clearTimeout(clickResetTimer);
       clickResetTimer = 0;
@@ -451,12 +444,22 @@ export function initPinnedChipDrag(): void {
     moved = false;
     startX = event.clientX;
     startY = event.clientY;
+    activePointerId = event.pointerId;
+    captureEl = chip;
+    if (typeof chip.setPointerCapture === "function") {
+      try {
+        chip.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic pointer events in tests have no active pointer to capture.
+      }
+    }
     rtl = getComputedStyle(host).direction === "rtl";
     measure(host);
   });
 
   document.addEventListener("pointermove", (event) => {
     if (!dragged || !dragging) return;
+    if (activePointerId === null || event.pointerId !== activePointerId) return;
     const host = dragged.parentElement;
     if (!host) return;
     const chips = [...host.querySelectorAll<HTMLElement>(".lib-pinned-chip")];
@@ -487,7 +490,21 @@ export function initPinnedChipDrag(): void {
     chipCenters = centers;
   });
 
+  const releaseCapture = (): void => {
+    if (activePointerId === null || !captureEl) return;
+    if (typeof captureEl.releasePointerCapture === "function") {
+      try {
+        captureEl.releasePointerCapture(activePointerId);
+      } catch {
+        // Capture may already have been released implicitly on pointerup.
+      }
+    }
+    activePointerId = null;
+    captureEl = null;
+  };
+
   const finish = (): void => {
+    releaseCapture();
     if (!dragged || !dragging) return;
     const el = dragged;
     const didMove = moved;
@@ -518,8 +535,13 @@ export function initPinnedChipDrag(): void {
     }
   };
 
-  document.addEventListener("pointerup", finish);
-  document.addEventListener("pointercancel", finish);
+  const finishFor = (event: PointerEvent): void => {
+    if (activePointerId !== null && event.pointerId !== activePointerId) return;
+    finish();
+  };
+
+  document.addEventListener("pointerup", finishFor);
+  document.addEventListener("pointercancel", finishFor);
   window.addEventListener("blur", finish);
 }
 
