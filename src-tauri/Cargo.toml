@@ -1,6 +1,6 @@
 [package]
 name = "efxlve-launcher"
-version = "1.0.13"
+version = "1.0.14"
 license = "GPL-3.0-only"
 description = "Efxlve oyun mağazası launcher (Tauri v2 demo)"
 edition = "2021"
