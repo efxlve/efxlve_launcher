@@ -63,15 +63,22 @@ export interface GogResumableTransfer {
   language: string | null;
   withDlcs: boolean;
   dlcIds: string[];
+  /** True when the record continues an update of an installed game. */
+  isUpdate: boolean;
   startedAt: number;
+  /** Overall bytes already displayed, carried across resumes. */
+  doneBytes: number;
+  totalBytes: number;
 }
 
-export const gogResumableDownload = () =>
-  invoke<GogResumableTransfer | null>("gog_resumable_download");
+export const gogResumableDownloads = () =>
+  invoke<GogResumableTransfer[]>("gog_resumable_downloads");
 
-export const gogResumeInstall = () => invoke<void>("gog_resume_install");
+export const gogResumeInstall = (gameId: string) =>
+  invoke<void>("gog_resume_install", { gameId });
 
-export const gogClearResumable = () => invoke<void>("gog_clear_resumable");
+export const gogClearResumable = (gameId: string) =>
+  invoke<void>("gog_clear_resumable", { gameId });
 
 /** One save location in a game's GOG cloud storage. */
 export interface GogCloudLocation {

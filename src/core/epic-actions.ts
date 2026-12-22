@@ -36,7 +36,7 @@ import { closeManagePopup } from "../features/manage/manage-view";
 import { t, currentLanguage, localizeMessage } from "../i18n";
 import { clientName, delegateClientAction, delegateEnabled, delegatedStoreOf, installHandoffAction } from "./client-delegation";
 import { askConfirm } from "./confirm-dialog";
-import { gogLaunchGame, gogResumableDownload, gogStopGame, gogUninstallGame } from "../gog";
+import { gogLaunchGame, gogResumableDownloads, gogStopGame, gogUninstallGame } from "../gog";
 import { steamGameAction } from "../steam";
 import { watchSteamAchievements } from "./steam-watch";
 import { companionLaunch } from "../companion";
@@ -620,9 +620,9 @@ export async function epicUninstall(appName: string): Promise<void> {
 export async function loadEpicResumableDownloads(): Promise<void> {
   if (!isTauri) return;
   try {
-    const [rows, gog, nile] = await Promise.all([
+    const [rows, gogTransfers, nile] = await Promise.all([
       epicResumableDownloads(),
-      gogResumableDownload().catch(() => null),
+      gogResumableDownloads().catch(() => []),
       nileResumableDownload().catch(() => null),
     ]);
     const running = new Set<string>(
@@ -630,17 +630,20 @@ export async function loadEpicResumableDownloads(): Promise<void> {
     );
     if (S.dlQueueStatus.active) running.add(S.dlQueueStatus.active);
     for (const id of S.dlQueueStatus.queue) running.add(id);
-    // A GOG transfer is one row: the arguments live on disk and gogdl resumes
-    // the partial files. Progress is unknown until it restarts.
-    if (gog) {
+    // GOG keeps one record per interrupted game: the arguments and the last
+    // percentage live on disk, and gogdl continues the files it already wrote.
+    for (const gog of gogTransfers) {
+      const appName = gog.gameId.startsWith("gog::") ? gog.gameId : `gog::${gog.gameId}`;
+      const done = Math.max(0, gog.doneBytes ?? 0);
+      const total = Math.max(0, gog.totalBytes ?? 0);
       rows.push({
-        appName: gog.gameId,
+        appName,
         installDir: gog.installPath,
         installTags: [],
         repair: false,
-        progress: 0,
-        downloadedBytes: 0,
-        totalBytes: 0,
+        progress: total > 0 ? Math.min(100, Math.max(0, Math.round((done / total) * 100))) : 0,
+        downloadedBytes: done,
+        totalBytes: total,
       });
     }
     // Same for Amazon: Nile re-hashes the folder it already wrote and skips
@@ -663,6 +666,9 @@ export async function loadEpicResumableDownloads(): Promise<void> {
     if (S.view === "downloads") render();
     else if (S.view === "library") {
       for (const id of S.epicResumable.keys()) patchLibraryCardDom(id);
+    }
+    if (S.currentModalAppName && S.epicResumable.has(S.currentModalAppName)) {
+      refreshGameActionUi(S.currentModalAppName);
     }
   } catch {
     // The list is an enhancement; a read failure must not block boot.

@@ -3,8 +3,8 @@
  *
  * gogdl owns one transfer slot in the backend. A second request made while
  * another GOG game is downloading is kept here and started when that transfer
- * ends; the queue is deliberately not persisted, while the active transfer's
- * own record survives a restart.
+ * ends; the queue survives a restart (localStorage), while every interrupted
+ * transfer keeps its own record on disk.
  */
 
 import { gogInstallGame } from "../gog";

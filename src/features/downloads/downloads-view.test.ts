@@ -4,7 +4,8 @@ import type { LibraryItem } from "../../core/types";
 import type { EpicSummary } from "../../epic";
 import { beginDlTransfer, endDlTransfer } from "../../core/download-metrics";
 import { t } from "../../i18n";
-import { dlActiveRowMeta, genericActiveJob, renderDownloads } from "./downloads-view";
+import { fmtBytes } from "../../core/utils";
+import { dlActiveRowMeta, fmtPercent, genericActiveJob, renderDownloads } from "./downloads-view";
 
 beforeEach(() => {
   S.steamDirectProgress = {};
@@ -274,6 +275,41 @@ describe("renderDownloads with concurrent store transfers", () => {
     expect(rowMeta).toContain("15.8 GB");
     expect(rowMeta).not.toContain("3.5 GB");
     expect(rowMeta).not.toContain("MiB/s");
+  });
+
+  it("lists every resumable GOG game with its saved progress and per-game actions", () => {
+    const other = { ...gogGame(), key: "gog::123", id: "123", title: "Second GOG Game" };
+    S.gogSummaries = [gogGame(), other];
+    S.gogSummariesMap = new Map([[other.id, other], ["1741843789", S.gogSummaries[0]]]);
+    S.epicResumable = new Map([
+      [DOGS_KEY, {
+        appName: DOGS_KEY,
+        installDir: "C:\\Games\\GOG",
+        installTags: [],
+        repair: false,
+        progress: 42,
+        downloadedBytes: 420 * 1024 * 1024,
+        totalBytes: 1000 * 1024 * 1024,
+      }],
+      ["gog::123", {
+        appName: "gog::123",
+        installDir: "C:\\Games\\GOG",
+        installTags: [],
+        repair: false,
+        progress: 10,
+        downloadedBytes: 10 * 1024 * 1024,
+        totalBytes: 100 * 1024 * 1024,
+      }],
+    ]);
+
+    const html = renderDownloads();
+    expect(html).toContain("Sleeping Dogs: Definitive Edition");
+    expect(html).toContain("Second GOG Game");
+    expect(html).toContain(`data-act="gog-clear-resumable" data-id="${DOGS_KEY}"`);
+    expect(html).toContain('data-act="gog-clear-resumable" data-id="gog::123"');
+    expect(html).toContain(fmtPercent(42));
+    expect(html).toContain(fmtBytes(420 * 1024 * 1024));
+    expect(html).toContain(fmtPercent(10));
   });
 
   it("hides a Steam update row while the direct update card is running", () => {

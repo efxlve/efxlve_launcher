@@ -385,7 +385,7 @@ JS calls `invoke("<rust name>", { camelCase })`. The object key drops underscore
 | `gog_move_game` | `gogMoveGame({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
 | `gog_pause_download` | `gogPauseDownload({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
 | `gog_remove_saved_account` | `gogRemoveSavedAccount({ ... })` | `src-tauri/src/gogdl/commands.rs` |
-| `gog_resumable_download` | `gogResumableDownload({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
+| `gog_resumable_downloads` | `gogResumableDownloads({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
 | `gog_resume_download` | `gogResumeDownload({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
 | `gog_resume_install` | `gogResumeInstall({ ... })` | `src-tauri/src/gogdl/transfers.rs` |
 | `gog_save_path` | `gogSavePath({ ... })` | `src-tauri/src/gogdl/commands.rs` |

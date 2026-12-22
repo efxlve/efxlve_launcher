@@ -81,6 +81,9 @@ export async function gogLoginWithCode(rawCode: string): Promise<void> {
     await loadSavedGogAccounts();
     toast(t("accounts.connected"));
     await syncGogLibrary();
+    // Partial installs recorded before signing in are local; offer them now
+    // that the account can actually resume them.
+    void loadEpicResumableDownloads();
   } catch (err) {
     S.gogSyncing = false;
     toast(String(err));
@@ -266,6 +269,9 @@ export async function gogLogoutAction(): Promise<void> {
 
 /** Check saved GOG session on app boot and hydrate cache-first. */
 export async function initGogSession(): Promise<void> {
+  // Interrupted installs are local records: load them before the account
+  // check so a slow or offline status lookup cannot hide a resumable row.
+  const resumablesLoaded = loadEpicResumableDownloads();
   // Install folder settings are local and independent of the account state, so
   // the install dialog has them even when Settings was never opened.
   try {
@@ -293,9 +299,9 @@ export async function initGogSession(): Promise<void> {
       
       await loadSavedGogAccounts();
       // A GOG transfer interrupted by the last exit is offered on Downloads;
-      // wake the persisted queue only when no resumable transfer is waiting,
-      // or starting the next game would overwrite its saved resume record.
-      void loadEpicResumableDownloads().then(() => {
+      // wake the persisted queue only when no resumable GOG transfer is
+      // waiting, so the queue does not start ahead of the player's resume.
+      void resumablesLoaded.then(() => {
         const hasResumable = [...S.epicResumable.keys()].some((key) => key.startsWith("gog::"));
         if (!hasResumable) void advanceGogQueue();
       });

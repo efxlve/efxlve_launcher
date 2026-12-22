@@ -218,7 +218,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
 
     case "gog-clear-resumable":
       if (id) {
-        void gogClearResumable()
+        void gogClearResumable(id)
           .then(() => {
             S.epicResumable.delete(id);
             if (S.view === "downloads") render();
@@ -313,7 +313,7 @@ export function handleDownloadsAction(act: string | undefined, t: HTMLElement, i
         const row = S.epicResumable.get(id)!;
         S.epicResumable.delete(id);
         if (S.view === "downloads") render();
-        void gogResumeInstall()
+        void gogResumeInstall(id)
           .then(() => toast(i18nT("dl.resumed"), ""))
           .catch((err) => {
             S.epicResumable.set(id, row);

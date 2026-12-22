@@ -790,8 +790,15 @@ export function epicActionButtons(
     const pct = resumable.progress > 0 ? ` %${resumable.progress}` : "";
     const main = `<button class="btn primary${btn}" data-act="dl-resume" data-id="${esc(s.appName)}" title="${esc(t("downloads.resume"))}">${icon("play", 14)} ${t("downloads.resume")}${pct}</button>`;
     if (opts.primaryOnly) return main;
+    // A saved row has no live process to cancel; the button forgets that
+    // store's saved arguments instead of calling the live-download cancel.
+    const cancelAct = s.appName.startsWith("gog::")
+      ? "gog-clear-resumable"
+      : s.appName.startsWith("amazon::")
+        ? "amazon-clear-resumable"
+        : "epic-cancel";
     return `${main}
-      <button class="btn danger small" data-act="epic-cancel" data-id="${esc(s.appName)}">${t("common.cancelShort")}</button>`;
+      <button class="btn danger small" data-act="${cancelAct}" data-id="${esc(s.appName)}">${t("common.cancelShort")}</button>`;
   }
   if (isAppDownloading(s.appName)) {
     const p = epicDlProgress(s.appName);

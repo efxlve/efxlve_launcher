@@ -79,6 +79,25 @@ describe("queued store actions", () => {
     expect(actions).not.toContain("epic-install");
   });
 
+  it("shows a saved GOG transfer with its progress and a per-game clear action", () => {
+    const gog = libraryItemToSummary(item("gog::1741843789", "gog"));
+    S.epicResumable.set(gog.appName, {
+      appName: gog.appName,
+      installDir: "C:\\Games\\GOG",
+      installTags: [],
+      repair: false,
+      progress: 42,
+      downloadedBytes: 420,
+      totalBytes: 1000,
+    });
+
+    const actions = epicActionButtons(gog, "full");
+    expect(actions).toContain('data-act="dl-resume"');
+    expect(actions).toContain("%42");
+    expect(actions).toContain('data-act="gog-clear-resumable"');
+    expect(actions).not.toContain('data-act="epic-cancel"');
+  });
+
   it("shows a disabled Queued action for a waiting Amazon install", async () => {
     const amazon = libraryItemToSummary(item("amazon::amzn-product", "amazon"));
 

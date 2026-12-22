@@ -990,9 +990,13 @@ export function renderDownloads(): string {
     ...itchQueued.map((entry) => `itch::${entry.id}`),
   ]);
   // Unfinished installs read from disk after a restart. They are not running,
-  // so they get their own rows instead of the active card.
+  // so they get their own rows instead of the active card. A GOG update keeps
+  // an installed game in the library too; the backend only returns records
+  // that still need resuming.
   const resumable = [...S.epicResumable.values()].filter(
-    (row) => !busyIds.has(row.appName) && !summaryOf(row.appName)?.installed,
+    (row) =>
+      !busyIds.has(row.appName)
+      && (row.appName.startsWith("gog::") || !summaryOf(row.appName)?.installed),
   );
   const resumableRows = resumable
     .map((row) => {
@@ -1071,7 +1075,7 @@ export function renderDownloads(): string {
       .filter((s) => !busyIds.has(s.appName)),
     ...steamUpdates,
     ...companionUpdates.filter((s) => !busyIds.has(s.appName)),
-  ];
+  ].filter((s) => !S.epicResumable.has(s.appName));
   const manageBtn = (id: string): string => `<button class="icon-btn" data-act="manage-game" data-id="${id}" title="${t("common.manage")}">${icon("settings", 16)}</button>`;
 
   const secondaryActiveRows = secondaryActive

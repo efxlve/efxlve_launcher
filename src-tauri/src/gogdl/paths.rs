@@ -1,6 +1,9 @@
 //! GOG binary and file system paths.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 
 use super::GogError;
@@ -8,24 +11,51 @@ use super::GogError;
 #[allow(dead_code)]
 pub const GOGDL_RELEASES_URL: &str =
     "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/latest";
-/// Pinned gogdl release. Bumping the tag re-downloads the binary on the next run.
-pub const GOGDL_VERSION: &str = "v1.3.1";
+/// Pinned gogdl release. Bumping the tag re-downloads the binary because the
+/// file on disk no longer matches the pinned digest.
+pub const GOGDL_VERSION: &str = "v1.4.1";
+
+/// One release asset: file name on GitHub and its published SHA-256.
+#[derive(Debug, Clone, Copy)]
+pub struct GogdlAsset {
+    pub name: &'static str,
+    pub sha256: &'static str,
+}
 
 /// Release asset for one platform, or `None` when gogdl publishes none.
-pub fn asset_for(os: &str, arch: &str) -> Option<&'static str> {
-    match (os, arch) {
-        ("windows", "x86_64") => Some("gogdl_windows_x86_64.exe"),
-        ("windows", "aarch64") => Some("gogdl_windows_arm64.exe"),
-        ("linux", "x86_64") => Some("gogdl_linux_x86_64"),
-        ("linux", "aarch64") => Some("gogdl_linux_arm64"),
-        ("macos", "x86_64") => Some("gogdl_macos_x86_64"),
-        ("macos", "aarch64") => Some("gogdl_macos_arm64"),
-        _ => None,
-    }
+pub fn asset_for(os: &str, arch: &str) -> Option<GogdlAsset> {
+    let asset = match (os, arch) {
+        ("windows", "x86_64") => GogdlAsset {
+            name: "gogdl_windows_x86_64.exe",
+            sha256: "ae91ff7fd5dab8d1231b374cfe6f4c8802cee26a20016f2f34b527df033f1861",
+        },
+        ("windows", "aarch64") => GogdlAsset {
+            name: "gogdl_windows_arm64.exe",
+            sha256: "b11daf5afc18cd4571a2b984c508f5ce98b1e3ad3b6053ccf794c2cce9b22a5b",
+        },
+        ("linux", "x86_64") => GogdlAsset {
+            name: "gogdl_linux_x86_64",
+            sha256: "685d550ee0ccc509e368da375822a44226206ffe39c5ed1bb8967014aab3dd2c",
+        },
+        ("linux", "aarch64") => GogdlAsset {
+            name: "gogdl_linux_arm64",
+            sha256: "3c7cb0ebda58b1cd13797f422cfe5dcc058df72f5a0d5160ed6c9f9862758428",
+        },
+        ("macos", "x86_64") => GogdlAsset {
+            name: "gogdl_macos_x86_64",
+            sha256: "9119a5c938b0734f80cb51d6640bb8c158bcef67059a0445c82f8ade42ce48a2",
+        },
+        ("macos", "aarch64") => GogdlAsset {
+            name: "gogdl_macos_arm64",
+            sha256: "5ddf2ae5382c8366ff97a48f7472bc3f60fe9cfb05cc9884282ca0e9bcfdd32f",
+        },
+        _ => return None,
+    };
+    Some(asset)
 }
 
 /// The asset that matches the running build.
-pub fn current_asset_name() -> Option<&'static str> {
+pub fn current_asset() -> Option<GogdlAsset> {
     asset_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
@@ -65,16 +95,46 @@ pub fn resolve_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
     Err(GogError::BinaryMissing)
 }
 
-/// Ensures gogdl is present on disk, downloading the platform build if missing.
-pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
-    if let Ok(p) = resolve_binary(app) {
-        return Ok(p);
+/// SHA-256 of a file on disk, streamed so a 12 MB binary is not kept in memory
+/// while it is hashed.
+fn file_sha256(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let read = file.read(&mut buf).ok()?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buf[..read]);
     }
-    let asset = current_asset_name()
+    Some(format!("{:x}", hasher.finalize()))
+}
+
+/// True when the file on disk is byte-identical to the pinned release asset.
+async fn binary_matches(path: &Path, sha256: &str) -> bool {
+    let path = path.to_path_buf();
+    let expected = sha256.to_string();
+    tokio::task::spawn_blocking(move || file_sha256(&path).as_deref() == Some(expected.as_str()))
+        .await
+        .unwrap_or(false)
+}
+
+/// Ensures the pinned gogdl release is on disk, replacing an older or damaged
+/// copy, and verifies its published SHA-256.
+pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
+    let asset = current_asset()
         .ok_or_else(|| GogError::DownloadFailed("@t:dl.platformUnsupported".into()))?;
     let target = downloaded_binary(app);
+    if target.is_file() && binary_matches(&target, asset.sha256).await {
+        return Ok(target);
+    }
+
     let dir = bin_dir(app);
-    let _ = tokio::fs::create_dir_all(&dir).await;
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| GogError::Io(e.to_string()))?;
     // A startup prepare and a first transfer can both reach this point. Give
     // each attempt its own part file and let the loser accept the winner's
     // binary instead of failing on the rename.
@@ -85,12 +145,12 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
     let part = dir.join(format!("{}.{stamp}.part", binary_name()));
 
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(120))
+        .timeout(Duration::from_secs(180))
         .build()
         .map_err(|e| GogError::Http(e.to_string()))?;
 
     let resp = client
-        .get(download_url_for_tag(GOGDL_VERSION, asset))
+        .get(download_url_for_tag(GOGDL_VERSION, asset.name))
         .send()
         .await
         .map_err(|e| GogError::Http(e.to_string()))?;
@@ -106,15 +166,21 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
         .bytes()
         .await
         .map_err(|e| GogError::Http(e.to_string()))?;
+    let digest = format!("{:x}", Sha256::digest(&bytes));
+    if digest != asset.sha256 {
+        return Err(GogError::DownloadFailed(format!(
+            "gogdl {GOGDL_VERSION} failed its checksum check"
+        )));
+    }
     tokio::fs::write(&part, &bytes)
         .await
         .map_err(|e| GogError::Io(e.to_string()))?;
 
     if let Err(error) = tokio::fs::rename(&part, &target).await {
         let _ = tokio::fs::remove_file(&part).await;
-        if target.is_file() {
+        if target.is_file() && binary_matches(&target, asset.sha256).await {
             // Another concurrent prepare finished first; its file is the same
-            // pinned release, so use it.
+            // pinned release.
             return Ok(target);
         }
         return Err(GogError::Io(error.to_string()));
@@ -309,7 +375,12 @@ mod tests {
             ("macos", "aarch64"),
         ] {
             let asset = asset_for(os, arch).expect("gogdl publishes this platform");
-            assert!(asset.ends_with(".exe") == (os == "windows"));
+            assert!(asset.name.ends_with(".exe") == (os == "windows"));
+            assert_eq!(asset.sha256.len(), 64, "sha256 must be a full digest");
+            assert!(
+                asset.sha256.chars().all(|c| c.is_ascii_hexdigit()),
+                "sha256 must be hex"
+            );
         }
         assert!(asset_for("macos", "riscv64").is_none());
     }
@@ -317,8 +388,19 @@ mod tests {
     #[test]
     fn url_matches_the_release_layout() {
         assert_eq!(
-            download_url_for_tag("v1.3.1", "gogdl_linux_x86_64"),
-            "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.3.1/gogdl_linux_x86_64"
+            download_url_for_tag("v1.4.1", "gogdl_linux_x86_64"),
+            "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_linux_x86_64"
         );
+    }
+
+    #[test]
+    fn checksum_hashes_file_bytes() {
+        let path = std::env::temp_dir().join(format!("efxlve_gogdl_checksum_{}", std::process::id()));
+        std::fs::write(&path, b"abc").unwrap();
+        assert_eq!(
+            file_sha256(&path).as_deref(),
+            Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        );
+        let _ = std::fs::remove_file(path);
     }
 }

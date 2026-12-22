@@ -2231,7 +2231,18 @@ fn main() {
                 perf::start_session();
             }
             media_bus::start_idle_reaper(app.handle().clone());
-            // A crash during a GOG transfer can leave a plaintext token file.
+            // A crash during a GOG transfer can leave a gogdl process still
+            // writing into the game folder and a plaintext token file behind.
+            // Sweep this installation's own binary first, then the token file,
+            // so the next resume cannot start a second writer on the files.
+            if let Ok(gogdl_bin) = gogdl::paths::resolve_binary(app.handle()) {
+                let stale = legendary::transfers::kill_stale_transfers(&gogdl_bin);
+                if stale > 0 {
+                    perf::write_line_global(&format!(
+                        "boot: ended {stale} gogdl process(es) left by an earlier run"
+                    ));
+                }
+            }
             gogdl::paths::cleanup_runtime_auth(app.handle());
             // A legendary transfer cannot be adopted by a new launcher
             // process: it still holds installed.json.lock and would fail every
@@ -3118,7 +3129,7 @@ fn main() {
             gogdl::transfers::gog_cancel_download,
             gogdl::transfers::gog_pause_download,
             gogdl::transfers::gog_resume_download,
-            gogdl::transfers::gog_resumable_download,
+            gogdl::transfers::gog_resumable_downloads,
             gogdl::transfers::gog_resume_install,
             gogdl::transfers::gog_clear_resumable,
             gogdl::transfers::gog_uninstall_game,
@@ -3299,6 +3310,9 @@ fn main() {
             // A transfer must not outlive the launcher: its workers would keep
             // writing and hold legendary's install lock for the next run.
             legendary::transfers::stop_transfer_on_exit(app_handle);
+            // Same for gogdl; its saved resume record stays on disk so the
+            // next launch offers the interrupted transfer again.
+            gogdl::transfers::stop_transfer_on_exit();
             // The last line of a run. Without it a log cannot tell a clean quit
             // from a process that died between two boots.
             perf::write_line_global("boot: exit");

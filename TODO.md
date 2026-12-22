@@ -22,6 +22,18 @@ Open work only. Delete the item when it lands.
   Settings action that stops the daemon, clears the version marker and
   re-downloads the pinned release when it is bumped.
 
+## GOG downloads field pass
+
+- The pinned gogdl helper is v1.4.1 and `ensure_binary` replaces an older or
+  damaged `bin/gogdl` after SHA-256 verification. Live pass still needed on a
+  signed-in account: confirm an existing v1.3.1 binary is replaced on the next
+  launch, then install a game, pause/resume it, cancel and resume another, kill
+  the launcher mid-download, and confirm every interrupted GOG transfer keeps
+  its own row and saved percentage across restarts without restarting from
+  zero. Also confirm an interrupted update and an add-on install keep the base
+  and installed DLC files, and that a completed install left unrecorded by an
+  exit is registered without downloading the files again.
+
 ## EA direct launch and content
 
 - Mirror's Edge Catalyst launches through the in-process LSX server
