@@ -199,6 +199,23 @@ fn clear_resumable(app: &AppHandle, game_id: &str) {
     set_resumable(app, game_id, None);
 }
 
+/// Clears a record written by this attempt (or an older one), leaving a newer
+/// attempt's resume record for the same game untouched.
+fn clear_resumable_through_attempt(app: &AppHandle, game_id: &str, attempt: u64) {
+    let clean = clean_game_id(game_id);
+    if clean.is_empty() {
+        return;
+    }
+    update_resumables(app, |map| {
+        if map
+            .get(&clean)
+            .is_some_and(|record| record.attempt <= attempt)
+        {
+            map.remove(&clean);
+        }
+    });
+}
+
 fn load_resumable(app: &AppHandle, game_id: &str) -> Option<GogResumableTransfer> {
     let clean = clean_game_id(game_id);
     if clean.is_empty() {
@@ -941,50 +958,66 @@ pub async fn gog_install_game(
 
     // Remember what was offered before this attempt: a failed first start has
     // nothing to resume, while a failed resume keeps its earlier record.
-    let previous_resumable = load_resumable(&app, &clean_id);
-    let (previous_done, previous_total) = previous_resumable
-        .as_ref()
-        .map(|record| (record.done_bytes, record.total_bytes))
-        .unwrap_or((0, 0));
-    // Keep the arguments on disk until the transfer either lands or is
-    // cancelled; a restart then offers it again and gogdl resumes the files.
-    save_resumable(
-        &app,
-        &GogResumableTransfer {
-            game_id: composite_id.clone(),
-            install_path: target_dir.to_string_lossy().to_string(),
-            language: language.clone(),
-            with_dlcs,
-            dlc_ids: dlc_ids.clone(),
-            is_update,
-            started_at: SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|duration| duration.as_secs())
-                .unwrap_or(0),
-            done_bytes: previous_done,
-            total_bytes: previous_total,
-            attempt: generation,
-        },
-    );
+    // Save and announce under the state lock so a cancel cannot clear the
+    // record and emit its cancellation between these steps and leave a ghost
+    // record or resume card behind; the cancel then runs after this block.
+    let (previous_resumable, previous_done, previous_total) = {
+        let state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        let still_owned = state_guard.as_ref().is_some_and(|st| {
+            !st.maintenance
+                && st.generation == generation
+                && st.active_game_id.as_deref() == Some(composite_id.as_str())
+                && !st.cancelled
+        });
+        if !still_owned || cancel_signal.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let previous_resumable = load_resumable(&app, &clean_id);
+        let (previous_done, previous_total) = previous_resumable
+            .as_ref()
+            .map(|record| (record.done_bytes, record.total_bytes))
+            .unwrap_or((0, 0));
+        // Keep the arguments on disk until the transfer either lands or is
+        // cancelled; a restart then offers it again and gogdl resumes the files.
+        save_resumable(
+            &app,
+            &GogResumableTransfer {
+                game_id: composite_id.clone(),
+                install_path: target_dir.to_string_lossy().to_string(),
+                language: language.clone(),
+                with_dlcs,
+                dlc_ids: dlc_ids.clone(),
+                is_update,
+                started_at: SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0),
+                done_bytes: previous_done,
+                total_bytes: previous_total,
+                attempt: generation,
+            },
+        );
 
-    // A resumed row already has a percentage; do not flash 0% before gogdl's
-    // first line arrives.
-    let start_progress = progress_percent(previous_done, previous_total);
-    let _ = app.emit(
-        "download-progress",
-        DlProgressPayload {
-            id: composite_id.clone(),
-            progress: start_progress,
-            done: false,
-            speed: "0 B/s".to_string(),
-            speed_bytes: 0,
-            disk_speed: "0 B/s".to_string(),
-            disk_bytes: 0,
-            eta: "--".to_string(),
-            downloaded_bytes: Some(previous_done),
-            total_bytes: (previous_total > 0).then_some(previous_total),
-        },
-    );
+        // A resumed row already has a percentage; do not flash 0% before gogdl's
+        // first line arrives.
+        let start_progress = progress_percent(previous_done, previous_total);
+        let _ = app.emit(
+            "download-progress",
+            DlProgressPayload {
+                id: composite_id.clone(),
+                progress: start_progress,
+                done: false,
+                speed: "0 B/s".to_string(),
+                speed_bytes: 0,
+                disk_speed: "0 B/s".to_string(),
+                disk_bytes: 0,
+                eta: "--".to_string(),
+                downloaded_bytes: Some(previous_done),
+                total_bytes: (previous_total > 0).then_some(previous_total),
+            },
+        );
+        (previous_resumable, previous_done, previous_total)
+    };
 
     let app_clone = app.clone();
     let comp_id_clone = composite_id.clone();
@@ -1562,7 +1595,7 @@ pub async fn gog_cancel_download(app: AppHandle, game_id: String) -> Result<(), 
     // the moment taskkill lands, and it must already know this was a cancel.
     // The shared flag also survives the early slot release below, so a cancel
     // that arrives before the child pid is recorded still ends that child.
-    let pid_to_kill = {
+    let (pid_to_kill, generation) = {
         let mut state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
         let Some(st) = state_guard.as_mut() else {
             return Err("@t:dl.noActive".to_string());
@@ -1572,31 +1605,42 @@ pub async fn gog_cancel_download(app: AppHandle, game_id: String) -> Result<(), 
         }
         st.cancelled = true;
         st.cancel_signal.store(true, Ordering::SeqCst);
-        st.child_pid.take()
+        (st.child_pid.take(), st.generation)
     };
 
     // Clear only this game's saved resume; other interrupted GOG games keep
-    // their own records.
-    clear_resumable(&app, &clean_id);
+    // their own records, and a newer attempt for this game owns its own.
+    clear_resumable_through_attempt(&app, &clean_id, generation);
     if let Some(pid) = pid_to_kill {
         kill_gogdl(pid).await;
     }
     // Release the single slot now: the monitor may never run again after the
     // kill, and a queued game must be allowed to start. The monitor checks the
-    // shared flag instead of this slot.
+    // shared flag instead of this slot. Only this generation's slot is ours:
+    // the killed monitor may already have released it and a new attempt may
+    // have claimed it, which must not be cleared or cancelled by this call.
     {
         let mut state_guard = GOG_DL_STATE.lock().unwrap_or_else(|e| e.into_inner());
-        if state_guard.as_ref().is_some_and(|state| {
-            state.active_game_id.as_deref() == Some(composite_id.as_str()) && !state.maintenance
-        }) {
+        let owned = state_guard.as_ref().is_some_and(|state| {
+            !state.maintenance
+                && state.generation == generation
+                && state.active_game_id.as_deref() == Some(composite_id.as_str())
+        });
+        let idle = state_guard.is_none();
+        if owned {
             *state_guard = None;
         }
+        if owned || idle {
+            // Emit before releasing the lock so a new attempt cannot start and
+            // receive its own progress before this older cancellation event.
+            let _ = app.emit(
+                "download-cancelled",
+                DlCancelledPayload {
+                    id: composite_id.clone(),
+                },
+            );
+        }
     }
-
-    let _ = app.emit(
-        "download-cancelled",
-        DlCancelledPayload { id: composite_id },
-    );
 
     Ok(())
 }
