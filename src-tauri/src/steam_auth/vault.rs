@@ -253,6 +253,14 @@ fn session_from_stored(stored: StoredSession) -> Option<SteamSession> {
 /// an error when the token or account metadata could not be persisted, so a
 /// caller migrating an older vault never deletes its only copy on failure.
 pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) -> Result<(), String> {
+    persist_session_in(&auth_dir(app), session)
+}
+
+/// Path-based core of `persist_session`. The accounts folder is created before
+/// the sealed file is written: on a clean data directory the first sign-in used
+/// to fail here (the metadata writer was the only place creating it), so every
+/// restart came back signed out.
+pub(super) fn persist_session_in(dir: &Path, session: &SteamSession) -> Result<(), String> {
     use zeroize::Zeroizing;
     let stored = StoredSession {
         account_name: session.account_name.clone(),
@@ -260,6 +268,8 @@ pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) -> Result
         refresh_token: session.refresh_token.clone(),
         saved_at: now_secs(),
     };
+    std::fs::create_dir_all(dir.join("accounts"))
+        .map_err(|_| "@t:steam.err.secureStore".to_string())?;
 
     #[cfg(unix)]
     let keychain_saved = serde_json::to_string(&stored)
@@ -270,21 +280,18 @@ pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) -> Result
     let keychain_saved = false;
 
     if keychain_saved {
-        let _ = std::fs::remove_file(vault_path(&auth_dir(app), &session.steam_id));
+        let _ = std::fs::remove_file(vault_path(dir, &session.steam_id));
     } else {
         let json = serde_json::to_vec(&stored)
             .map(Zeroizing::new)
             .map_err(|_| "@t:steam.err.secureStore".to_string())?;
         let mut sealed = dpapi::protect(&json)?;
-        let write = write_private(
-            &vault_path(&auth_dir(app), &session.steam_id),
-            &sealed,
-        );
+        let write = write_private(&vault_path(dir, &session.steam_id), &sealed);
         sealed.zeroize();
         write.map_err(|_| "@t:steam.err.secureStore".to_string())?;
     }
 
-    let mut accounts = load_meta(&auth_dir(app));
+    let mut accounts = load_meta(dir);
     for account in accounts.iter_mut() {
         account.is_active = account.steam_id == session.steam_id;
     }
@@ -303,7 +310,7 @@ pub fn persist_session(app: &tauri::AppHandle, session: &SteamSession) -> Result
             is_active: true,
         }),
     }
-    write_meta(&auth_dir(app), &accounts)
+    write_meta(dir, &accounts)
 }
 
 /// Marks every vault entry inactive without deleting it: signing out keeps the

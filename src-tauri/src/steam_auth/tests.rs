@@ -505,6 +505,38 @@ fn private_writes_tighten_existing_file_permissions() {
 }
 
 #[test]
+fn first_session_save_creates_the_accounts_folder() {
+    let dir = std::env::temp_dir().join(format!(
+        "efxlve_steam_first_save_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let session = SteamSession {
+        account_name: "efxlve".into(),
+        steam_id: "76561190000000001".into(),
+        refresh_token: "refresh-token".into(),
+        access_token: None,
+        access_token_exp: 0,
+    };
+    super::vault::persist_session_in(&dir, &session)
+        .expect("the first save into a fresh data directory must persist");
+    let accounts = load_meta(&dir);
+    assert_eq!(accounts.len(), 1);
+    assert!(accounts[0].is_active);
+    assert_eq!(accounts[0].steam_id, session.steam_id);
+    let sealed = vault_path(&dir, &session.steam_id);
+    if sealed.is_file() {
+        let plain = dpapi::unprotect(&std::fs::read(&sealed).expect("sealed file")).expect("unprotect");
+        let stored: StoredSession = serde_json::from_slice(&plain).expect("stored session");
+        assert_eq!(stored.refresh_token, session.refresh_token);
+    }
+    #[cfg(unix)]
+    let _ = crate::cloud_backup::secret_store::delete(&format!("steam_refresh_{}", session.steam_id));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn saved_accounts_meta_round_trips() {
     let dir = std::env::temp_dir().join("efxlve_steam_accounts_test");
     let _ = std::fs::remove_dir_all(&dir);
