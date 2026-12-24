@@ -500,6 +500,7 @@ fn usable(name: &str) -> bool {
         && low != "name"
         && low != "game_identifier"
         && !super::scan::is_component_row(&low)
+        && !super::scan::is_launcher_row(&low)
 }
 
 /// Direct child `key:` under the first `block:` line.

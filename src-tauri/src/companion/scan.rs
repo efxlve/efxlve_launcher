@@ -83,7 +83,7 @@ fn reg_sz(line: &str, key: &str) -> Option<String> {
 pub(crate) fn companion_store(name: &str, publisher: &str) -> Option<&'static str> {
     let name_l = name.to_lowercase();
     let pub_l = publisher.to_lowercase();
-    if is_component_row(&name_l) {
+    if is_component_row(&name_l) || is_launcher_row(&name_l) {
         return None;
     }
     if pub_l.contains("electronic arts") || pub_l.contains("ea swiss") || name_l.contains("ea sports") {
@@ -97,10 +97,7 @@ pub(crate) fn companion_store(name: &str, publisher: &str) -> Option<&'static st
     }
 }
 
-/// Launcher rows, overlays and anti-cheat components are not games. A Store
-/// package can be a launcher with its own game manifest: the Minecraft Launcher
-/// ships `Minecraft.exe`, and its tray process would otherwise be reported as a
-/// running title in the library and on Discord.
+/// Launcher rows, overlays and anti-cheat components are not games.
 pub(crate) fn is_component_row(name: &str) -> bool {
     name == "ea app"
         || name == "ea desktop"
@@ -116,7 +113,13 @@ pub(crate) fn is_component_row(name: &str) -> bool {
         || name.contains("overlay")
         || name.contains("redistributable")
         || name.contains("vcredist")
-        || name.ends_with("launcher")
+}
+
+/// A Store launcher package is not a game row in client catalogs, but it can
+/// still be a launchable library entry: the Minecraft Launcher registers as a
+/// GDK title with its own game manifest, so `xbox_installed` keeps it.
+pub(crate) fn is_launcher_row(name: &str) -> bool {
+    name.ends_with("launcher")
 }
 
 pub(crate) fn slug(name: &str) -> String {
@@ -416,13 +419,12 @@ mod tests {
     }
 
     #[test]
-    fn launcher_rows_are_not_games() {
-        // A Store launcher package carries a game manifest too; the name is
-        // what keeps it out of the library.
-        assert!(is_component_row("minecraft launcher"));
-        assert!(is_component_row("rockstar games launcher"));
-        assert!(!is_component_row("minecraft"));
-        assert!(!is_component_row("minecraft: java edition"));
+    fn launcher_rows_are_separate_from_components() {
+        assert!(is_launcher_row("minecraft launcher"));
+        assert!(is_launcher_row("rockstar games launcher"));
+        assert!(!is_launcher_row("minecraft"));
+        assert!(!is_launcher_row("minecraft: java edition"));
+        assert!(!is_component_row("minecraft launcher"));
     }
 
     #[test]

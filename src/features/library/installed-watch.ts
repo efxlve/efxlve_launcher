@@ -23,7 +23,13 @@ function installedGames(): InstalledWatchGame[] {
   for (const g of S.gogSummaries) if (g.installed) push(g.key, g.installPath, g.title);
   for (const g of S.amazonSummaries) if (g.installed) push(g.key, g.installPath, g.title);
   for (const g of S.itchSummaries) if (g.installed) push(g.key, g.installPath, g.title);
-  for (const g of S.companionSummaries) if (g.installed) push(g.key, g.installPath, g.title);
+  for (const g of S.companionSummaries) {
+    if (!g.installed) continue;
+    // Launcher packages (the Minecraft Launcher) stay in the library and launch
+    // normally, but their background tray process is not a running game.
+    if (g.source === "xbox" && /launcher$/i.test(g.title.trim())) continue;
+    push(g.key, g.installPath, g.title);
+  }
   // Custom games can be started outside the launcher too; the process watcher
   // gives them the same Running state and local playtime as a shortcut launch.
   for (const g of S.customSummaries) if (g.installed) push(g.key, g.installPath, g.title);

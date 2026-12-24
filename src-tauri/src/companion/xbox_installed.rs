@@ -16,6 +16,17 @@ use super::{scan, xbox_login::safe_aumid, FoundGame};
 /// refresh and the package walk is the slow part.
 static CACHE: Mutex<Option<(Instant, Vec<FoundGame>)>> = Mutex::new(None);
 
+/// Package family of the Store "Minecraft: Java Edition" stub. It only shows a
+/// "use the Launcher to play" splash; the game starts from the Minecraft
+/// Launcher package.
+const MINECRAFT_JAVA_STUB_FAMILY: &str = "Microsoft.MinecraftJavaEdition_8wekyb3d8bbwe";
+
+/// Store package families of the Minecraft Launcher that starts Java Edition.
+const MINECRAFT_LAUNCHER_FAMILIES: &[&str] = &[
+    "Microsoft.MinecraftLauncher_8wekyb3d8bbwe",
+    "Microsoft.4297127D64EC6_8wekyb3d8bbwe",
+];
+
 /// One registered package, free of WinRT types so the conversion stays testable.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct PackageRow {
@@ -79,9 +90,9 @@ pub(crate) fn games_from_rows(rows: &[PackageRow]) -> Vec<FoundGame> {
         let name = scan::xbox_display_name(&row.game_config)
             .or_else(|| non_empty(&row.display))
             .unwrap_or_else(|| row.identity.clone());
-        // A package is not always a game: the Minecraft Launcher registers as a
-        // GDK title with Minecraft.exe, and its background process kept the
-        // launcher reporting it as the running game (Discord included).
+        // Helper components are not games. Launcher packages stay: the
+        // Minecraft Launcher registers as a GDK title and belongs in the
+        // library as an installed, launchable row.
         if name.is_empty() || scan::is_component_row(&name.to_lowercase()) {
             continue;
         }
@@ -245,6 +256,64 @@ pub(crate) fn is_installed(family: &str) -> bool {
         let _ = family;
         false
     }
+}
+
+/// True when this Xbox row is the Store "Minecraft: Java Edition" activation
+/// stub rather than a playable game.
+pub(crate) fn is_minecraft_java_stub(game: &FoundGame) -> bool {
+    game.store == "xbox"
+        && (game.id.eq_ignore_ascii_case(MINECRAFT_JAVA_STUB_FAMILY)
+            || game.name.eq_ignore_ascii_case("Minecraft: Java Edition"))
+}
+
+/// True when this Xbox row is the Minecraft Launcher package that starts Java
+/// Edition.
+pub(crate) fn is_minecraft_launcher(game: &FoundGame) -> bool {
+    game.store == "xbox"
+        && (game.name.eq_ignore_ascii_case("Minecraft Launcher")
+            || MINECRAFT_LAUNCHER_FAMILIES
+                .iter()
+                .any(|family| game.id.eq_ignore_ascii_case(family)))
+}
+
+/// Installed Minecraft Launcher row that starts Java Edition, when it is in the
+/// library list.
+pub(crate) fn installed_minecraft_launcher(games: &[FoundGame]) -> Option<FoundGame> {
+    games
+        .iter()
+        .find(|game| {
+            is_minecraft_launcher(game)
+                && game.installed
+                && (!game.launch_exe.is_empty() || !game.launch_uri.is_empty())
+        })
+        .cloned()
+}
+
+/// AUMID of one installed package family, read from its manifest.
+pub(crate) fn installed_aumid(family: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        let package = package_for_family(family)?;
+        let install_path = package.InstalledPath().ok()?.to_string_lossy().to_string();
+        let manifest =
+            std::fs::read_to_string(Path::new(&install_path).join("AppxManifest.xml")).ok()?;
+        let app = app_id(&manifest)?;
+        let aumid = aumid_for(family, &app);
+        return (!aumid.is_empty()).then_some(aumid);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = family;
+        None
+    }
+}
+
+/// AUMID of the installed Minecraft Launcher package when it is not one of the
+/// GDK library rows (the older Store package).
+pub(crate) fn minecraft_launcher_aumid() -> Option<String> {
+    MINECRAFT_LAUNCHER_FAMILIES
+        .iter()
+        .find_map(|family| installed_aumid(family))
 }
 
 /// `PackageFullName` of one family, the argument the deployment API removes.
@@ -426,15 +495,63 @@ mod tests {
     }
 
     #[test]
-    fn a_launcher_package_is_not_a_library_row() {
-        let mut launcher = row("<Package />");
+    fn a_launcher_package_stays_an_installed_library_row() {
+        let mut launcher = row(
+            r#"<Package><Applications><Application Id="MinecraftLauncher" Executable="Minecraft.exe" /></Applications></Package>"#,
+        );
+        launcher.family = "Microsoft.MinecraftLauncher_8wekyb3d8bbwe".into();
         launcher.display = "Minecraft Launcher".into();
         launcher.game_config = r#"<Game>
-          <ExecutableList><Executable Name="Minecraft.exe" /></ExecutableList>
+          <ExecutableList><Executable Name="Minecraft.exe" Id="Game" /></ExecutableList>
           <ShellVisuals DefaultDisplayName="Minecraft Launcher" />
         </Game>"#
             .into();
-        assert!(games_from_rows(&[launcher]).is_empty());
+        let games = games_from_rows(&[launcher]);
+        assert_eq!(games.len(), 1);
+        let game = &games[0];
+        assert_eq!(game.name, "Minecraft Launcher");
+        assert_eq!(game.id, "Microsoft.MinecraftLauncher_8wekyb3d8bbwe");
+        assert!(game.installed);
+        assert_eq!(
+            game.launch_uri,
+            "aumid:Microsoft.MinecraftLauncher_8wekyb3d8bbwe!MinecraftLauncher"
+        );
+    }
+
+    #[test]
+    fn minecraft_java_stub_resolves_to_the_installed_launcher() {
+        let mut java = row(
+            r#"<Package><Applications><Application Id="MinecraftJava" Executable="Minecraft.Java.exe" /></Applications></Package>"#,
+        );
+        java.family = MINECRAFT_JAVA_STUB_FAMILY.into();
+        java.display = "Minecraft: Java Edition".into();
+        java.game_config = r#"<Game>
+          <ExecutableList><Executable Name="Minecraft.Java.exe" Id="Game" /></ExecutableList>
+          <ShellVisuals DefaultDisplayName="Minecraft: Java Edition" />
+        </Game>"#
+            .into();
+        let mut launcher = row(
+            r#"<Package><Applications><Application Id="MinecraftLauncher" Executable="Minecraft.exe" /></Applications></Package>"#,
+        );
+        launcher.family = MINECRAFT_LAUNCHER_FAMILIES[0].into();
+        launcher.display = "Minecraft Launcher".into();
+        launcher.game_config = r#"<Game>
+          <ExecutableList><Executable Name="Minecraft.exe" Id="Game" /></ExecutableList>
+          <ShellVisuals DefaultDisplayName="Minecraft Launcher" />
+        </Game>"#
+            .into();
+        let games = games_from_rows(&[java, launcher]);
+        let stub = games
+            .iter()
+            .find(|game| is_minecraft_java_stub(game))
+            .expect("the Java Edition stub should be a library row");
+        assert_eq!(stub.id, MINECRAFT_JAVA_STUB_FAMILY);
+        let resolved = installed_minecraft_launcher(&games).expect("the launcher row should be found");
+        assert_eq!(resolved.id, MINECRAFT_LAUNCHER_FAMILIES[0]);
+        assert_eq!(
+            resolved.launch_uri,
+            format!("aumid:{}!MinecraftLauncher", MINECRAFT_LAUNCHER_FAMILIES[0])
+        );
     }
 
     #[test]

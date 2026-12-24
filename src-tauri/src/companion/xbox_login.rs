@@ -921,6 +921,7 @@ pub(crate) fn merged_games(installed: &[FoundGame]) -> Vec<FoundGame> {
             // The Store library also lists launchers and helper packages; the
             // installed scan already keeps those out of the library.
             || super::scan::is_component_row(&store_game.name.to_lowercase())
+            || super::scan::is_launcher_row(&store_game.name.to_lowercase())
             || store_row_present(&games, &store_game)
         {
             continue;

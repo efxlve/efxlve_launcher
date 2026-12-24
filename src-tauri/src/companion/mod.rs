@@ -1023,9 +1023,26 @@ pub async fn companion_launch(app: tauri::AppHandle, store: String, id: String) 
     if !accounts::is_store(&store) || id.is_empty() {
         return Err("Unknown game".into());
     }
-    let Some(game) = discover(&store).into_iter().find(|g| g.id == id) else {
+    let games = discover(&store);
+    let Some(found) = games.iter().find(|g| g.id == id).cloned() else {
         client_diet::note_launch(&store);
         return launch::open_client(&store);
+    };
+    // The Store "Minecraft: Java Edition" package is only an activation splash
+    // that tells the player to use the Minecraft Launcher. Open the installed
+    // launcher directly instead of the splash (and its Store redirect).
+    let game = if store == "xbox" && xbox_installed::is_minecraft_java_stub(&found) {
+        if let Some(launcher) = xbox_installed::installed_minecraft_launcher(&games) {
+            launcher
+        } else {
+            let uri = match xbox_installed::minecraft_launcher_aumid() {
+                Some(aumid) => format!("aumid:{aumid}"),
+                None => "ms-windows-store://pdp/?ProductId=9PGW18NPBZV5".to_string(),
+            };
+            return launch::open_game(&uri, "");
+        }
+    } else {
+        found
     };
     let settings = crate::load_settings(&app);
     let direct = game.store == "ea" && ea_direct_enabled(settings.ea_direct_launch);
