@@ -1,6 +1,7 @@
 //! GOG binary and file system paths.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
@@ -138,11 +139,14 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
     // A startup prepare and a first transfer can both reach this point. Give
     // each attempt its own part file and let the loser accept the winner's
     // binary instead of failing on the rename.
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|value| value.as_nanos())
-        .unwrap_or(0);
-    let part = dir.join(format!("{}.{stamp}.part", binary_name()));
+    static PART_SEQ: AtomicU64 = AtomicU64::new(0);
+    let sequence = PART_SEQ.fetch_add(1, Ordering::Relaxed);
+    let part = dir.join(format!(
+        "{}.{}.{}.part",
+        binary_name(),
+        std::process::id(),
+        sequence
+    ));
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(180))
@@ -175,6 +179,13 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
     tokio::fs::write(&part, &bytes)
         .await
         .map_err(|e| GogError::Io(e.to_string()))?;
+    // Make the temporary executable before it becomes visible at the final
+    // path so a concurrent launch cannot hit a non-executable binary.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = tokio::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o755)).await;
+    }
 
     if let Err(error) = tokio::fs::rename(&part, &target).await {
         let _ = tokio::fs::remove_file(&part).await;
@@ -185,12 +196,6 @@ pub async fn ensure_binary(app: &AppHandle) -> Result<PathBuf, GogError> {
         }
         return Err(GogError::Io(error.to_string()));
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = tokio::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755)).await;
-    }
-
     Ok(target)
 }
 

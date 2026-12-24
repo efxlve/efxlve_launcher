@@ -2407,8 +2407,10 @@ fn main() {
             gogdl::presence::spawn(app.handle().clone());
             // A linked GOG account needs gogdl for installs and launches.
             // Prepare it in the background instead of making the first GOG
-            // transfer wait for a 12 MB download.
-            if gogdl::cache::load_auth_tokens(app.handle()).is_some() {
+            // transfer wait for a 12 MB download. Offline boot must not reach
+            // GitHub; a transfer prepared later still fetches it on demand.
+            let offline = crate::load_settings(app.handle()).offline_mode.unwrap_or(false);
+            if !offline && gogdl::cache::load_auth_tokens(app.handle()).is_some() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     let _ = gogdl::paths::ensure_binary(&handle).await;

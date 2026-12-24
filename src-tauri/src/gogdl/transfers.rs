@@ -1627,12 +1627,23 @@ pub async fn gog_cancel_download(app: AppHandle, game_id: String) -> Result<(), 
                 && state.active_game_id.as_deref() == Some(composite_id.as_str())
         });
         let idle = state_guard.is_none();
+        let same_game_slot = state_guard.as_ref().is_some_and(|state| {
+            !state.maintenance && state.active_game_id.as_deref() == Some(composite_id.as_str())
+        });
+        // A verify/repair that grabbed the slot for this same game while the
+        // kill was in flight owns the row now; do not emit a stale extra
+        // cancellation over its progress.
+        let same_game_maintenance = state_guard.as_ref().is_some_and(|state| {
+            state.maintenance && state.active_game_id.as_deref() == Some(composite_id.as_str())
+        });
         if owned {
             *state_guard = None;
         }
-        if owned || idle {
-            // Emit before releasing the lock so a new attempt cannot start and
-            // receive its own progress before this older cancellation event.
+        if !same_game_maintenance && (owned || idle || !same_game_slot) {
+            // Emit before releasing the lock so a new attempt for the same
+            // game cannot start and receive this older cancellation event. A
+            // different game that took the slot must not swallow it either:
+            // this game's UI row and suspended mods still need the event.
             let _ = app.emit(
                 "download-cancelled",
                 DlCancelledPayload {
