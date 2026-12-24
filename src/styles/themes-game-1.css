@@ -295,7 +295,7 @@
 :root[data-surface="neongrid"] .lib-nav-strip .lib-tab.active {
   color: #fcee0a;
 }
-:root[data-surface="neongrid"] .lib-page.col-rail-collapsed .col-rail,
+:root[data-surface="neongrid"] .lib-page:not(.is-split):not(.no-rail) .col-rail,
 :root[data-surface="neongrid"] .lib-page.is-split .col-rail {
   background: rgba(10, 12, 16, 0.97);
   border-left-color: rgba(252, 238, 10, 0.22);
@@ -564,7 +564,7 @@ html[data-game-scene="on"] .gp-bar {
    drawer, docked as the pinned column, or shown in Split view: bright hovered
    art behind the library must never wash out its row text. */
 html[data-game-scene="on"] .lib-filter-panel,
-html[data-game-scene="on"] .lib-page.col-rail-collapsed .col-rail,
+html[data-game-scene="on"] .lib-page:not(.is-split):not(.no-rail) .col-rail,
 html[data-game-scene="on"] .lib-page.is-split .col-rail,
 html[data-game-scene="on"] .lib-page:not(.col-rail-collapsed):not(.is-split) .col-rail {
   background: color-mix(in srgb, var(--bg) 88%, rgba(255, 255, 255, 0.06));
@@ -572,8 +572,8 @@ html[data-game-scene="on"] .lib-page:not(.col-rail-collapsed):not(.is-split) .co
 }
 html[data-scheme="light"][data-game-scene="on"] .lib-filter-panel,
 html[data-surface="gloss"][data-game-scene="on"] .lib-filter-panel,
-html[data-scheme="light"][data-game-scene="on"] .lib-page.col-rail-collapsed .col-rail,
-html[data-surface="gloss"][data-game-scene="on"] .lib-page.col-rail-collapsed .col-rail,
+html[data-scheme="light"][data-game-scene="on"] .lib-page:not(.is-split):not(.no-rail) .col-rail,
+html[data-surface="gloss"][data-game-scene="on"] .lib-page:not(.is-split):not(.no-rail) .col-rail,
 html[data-scheme="light"][data-game-scene="on"] .lib-page.is-split .col-rail,
 html[data-surface="gloss"][data-game-scene="on"] .lib-page.is-split .col-rail,
 html[data-scheme="light"][data-game-scene="on"] .lib-page:not(.col-rail-collapsed):not(.is-split) .col-rail,
@@ -850,7 +850,7 @@ html[data-game-scene="on"][data-surface] .col-gallery {
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
   .changelog-dialog, .lib-filter-panel, .col-gallery,
-  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
+  .lib-page:not(.is-split):not(.no-rail) .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: rgba(12, 16, 22, 0.92);
   border: 1px solid rgba(220, 38, 38, 0.24);

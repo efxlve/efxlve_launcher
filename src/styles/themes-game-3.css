@@ -161,7 +161,7 @@
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
   .changelog-dialog, .lib-filter-panel, .col-gallery,
-  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
+  .lib-page:not(.is-split):not(.no-rail) .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: rgba(16, 27, 18, 0.92);
   border: 2px solid rgba(180, 115, 40, 0.38);

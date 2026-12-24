@@ -159,7 +159,7 @@
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
   .changelog-dialog, .lib-filter-panel, .col-gallery,
-  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
+  .lib-page:not(.is-split):not(.no-rail) .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: rgba(11, 17, 28, 0.92);
   border: 1px solid rgba(0, 162, 255, 0.22);
@@ -465,7 +465,7 @@
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
   .changelog-dialog, .lib-filter-panel, .col-gallery,
-  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
+  .lib-page:not(.is-split):not(.no-rail) .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: linear-gradient(180deg, rgba(27, 23, 18, 0.94) 0%, rgba(16, 13, 10, 0.92) 100%);
   border: 1px solid rgba(229, 169, 60, 0.35);
@@ -776,7 +776,7 @@
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
   .changelog-dialog, .lib-filter-panel, .col-gallery,
-  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
+  .lib-page:not(.is-split):not(.no-rail) .col-rail, .lib-page.is-split .col-rail, .custom-game-modal
 ) {
   background: linear-gradient(180deg, rgba(23, 30, 41, 0.94) 0%, rgba(13, 17, 24, 0.92) 100%);
   border: 1px solid rgba(249, 115, 22, 0.35);

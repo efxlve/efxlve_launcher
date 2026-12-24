@@ -372,7 +372,7 @@
   .selective-dialog, .playtime-dialog, .cover-dialog, .col-modal-card, .move-modal-card,
   .ss-share-card, .modal-box, .manage-dialog, .storage-dialog, .hide-list-dialog,
   .changelog-dialog, .lib-filter-panel, .col-gallery,
-  .lib-page.col-rail-collapsed .col-rail, .lib-page.is-split .col-rail,
+  .lib-page:not(.is-split):not(.no-rail) .col-rail, .lib-page.is-split .col-rail,
   .custom-game-modal, .settings-nav,
   .sort-dropdown-menu, .panel-context-menu, .palette, .toast,
   .col-rail-create-menu, .rule-marker-palette

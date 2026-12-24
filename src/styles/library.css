@@ -538,7 +538,7 @@ html[dir="rtl"] .header-add-menu { right: auto; left: 0; }
   min-width: 0;
   height: calc(100dvh - var(--winbar-h, 34px) - var(--header-h, 60px) - 28px);
   max-height: none;
-  padding-inline-start: 12px;
+  padding: 12px 12px 14px;
   border-inline-start: 1px solid var(--line);
   /* A pinned rail can sit over themed or game-art backdrops, so it always
      paints its own surface instead of leaving text on bare art. */

@@ -71,6 +71,27 @@ body.fullscreen-mode .lib-page.is-split .col-rail-backdrop {
   left: 0;
   right: 0;
 }
+/* At <=1100px the Collections rail is always a slide-over drawer, even when
+   the desktop pin is on (no .col-rail-collapsed class). It still has to start
+   below the couch bars instead of using the desktop bar heights and colliding
+   with the top navigation. */
+@media (max-width: 1100px) {
+  body.fullscreen-mode .lib-page .col-rail {
+    top: calc(var(--couch-bar-h) + var(--couch-subbar-h) + 8px);
+    right: 0;
+    left: auto;
+    height: calc(100dvh - var(--couch-bar-h) - var(--couch-subbar-h) - 8px);
+  }
+  html[dir="rtl"] body.fullscreen-mode .lib-page .col-rail {
+    left: 0;
+    right: auto;
+  }
+  body.fullscreen-mode .lib-page .col-rail-backdrop {
+    top: calc(var(--couch-bar-h) + var(--couch-subbar-h) + 8px);
+    left: 0;
+    right: 0;
+  }
+}
 
 /* Account switching fades the shell below the couch bar instead of painting
    over its navigation. */
